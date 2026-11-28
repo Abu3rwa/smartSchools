@@ -150,15 +150,21 @@ test("portable CSV names the column behind a broken key for every kind", () => {
 });
 
 // "Copy AI prompt" embeds this reference, so the file the assistant is shown has to be a lesson the
-// importer accepts, and it has to demonstrate every slide type and every kind the prompt names.
-test("the AI prompt's reference lesson imports every slide type and question kind", () => {
+// importer accepts, and it has to demonstrate the two slide types and every kind the prompt names:
+// designed HTML for every teaching moment, questions for checks.
+test("the AI prompt's reference lesson is designed HTML plus every question kind", () => {
   const result = parseLiveLessonCsv(LIVE_LESSON_AI_REFERENCE_CSV);
   assert.equal(result.ok, true, JSON.stringify(result.errors));
   assert.deepEqual(result.lesson.slides.map((slide) => slide.type), [
-    "opening", "goals", "content", "html", "examples",
+    "html", "html", "html", "html", "html",
     "question", "question", "question", "question", "question", "question", "question",
-    "activity", "exit-ticket", "question",
+    "html", "html", "question",
   ]);
+  assert.ok(
+    result.lesson.slides.every((slide) =>
+      slide.type === "html" ? slide.html.trim() && !slide.question : !slide.html && slide.question),
+    "teaching slides carry designed HTML and question slides carry none",
+  );
   assert.deepEqual(
     result.lesson.slides.filter((slide) => slide.question).map((slide) => slide.question.kind),
     ["mcq", "multi_select", "tf", "matching", "ordering", "fill_in_blank", "numeric", "text"],

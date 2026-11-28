@@ -16,18 +16,17 @@ ROW RULES
 - Length limits: slide title 200 characters, body 5,000, html 100,000, speaker notes 2,000.
 
 SLIDE RULES
-- slide_type is one of: opening, goals, content, html, examples, question, activity, exit-ticket.
+- Every slide is either slide_type html or slide_type question. Teaching slides are always html: the opening, the goals, every content and examples slide, the activity, and the closing instruction. Do not use any other slide_type.
 - How many slides the lesson has is my decision, not yours: build exactly the number of teaching slides and question slides I ask for at the end of this prompt. If I leave it open, choose the balance the objective needs (a new topic usually teaches more than it quizzes; a revision or practice lesson quizzes more than it teaches) and say what you chose in the opening slide's speaker notes.
-- Use one opening slide and one goals slide, then teaching slides, then the questions, ending with an activity or exit-ticket slide.
-- Teaching slides (opening, goals, content, html, examples, activity, exit-ticket) use only title, body, html, examples_json, image_url and speaker_notes. Leave question_kind, question_prompt, every question_* column, correct_answer and explanation empty on them.
-- examples_json is a JSON array of short strings, for example ["Her laugh was as bright as a bell"].
-- image_url is optional: leave it empty unless I give you a real https:// image address.
-- Question slides use slide_type question with question_kind and the columns that kind needs.
-- An exit-ticket slide is a closing instruction slide with title and body only. The final graded question is a separate question slide.
-- html must be non-empty on html slides and empty on every other slide type. Never put question text, answer options, or answer keys inside HTML.
+- Use one opening html slide and one goals html slide, then teaching html slides, then the questions, ending with a practice activity or exit ticket written as a teaching html slide.
+- Teaching slides carry everything in title, html and speaker_notes: the slide title, its full design with all visible text inside html, and optional teacher notes. Leave body, examples_json, image_url, question_kind, question_prompt, every other question_* column, correct_answer and explanation empty on them.
+- Put examples and any illustration inside the HTML design itself; never use the examples_json or image_url columns.
+- Question slides use slide_type question with question_kind and the columns that kind needs, and an empty html column.
+- The closing slide (a practice activity or an exit ticket) is a teaching html slide with the instruction written into its design and no question columns. The final graded question is a separate question slide.
+- html must be non-empty on every teaching slide and empty on every question slide. Never put question text, answer options, or answer keys inside HTML.
 
 HTML SLIDE DESIGN
-- An html slide is one full-screen presentation canvas, not a web page, and you supply its entire visual design in that cell. The app supplies lesson metadata and live-session controls only.
+- Every teaching slide is an html slide: one full-screen presentation canvas, not a web page, and you supply its entire visual design in that cell. The app supplies lesson metadata and live-session controls only.
 - There is no fixed template: choose each slide's own columns, structure and artwork so the sequence looks varied but consistent. Grids, cards, timelines, labelled diagrams, and comparison columns are all welcome.
 - Make it cheerful and child-appropriate for the supplied grade: relevant colour, high contrast, emoji or self-contained inline artwork for icons, never icon or image files.
 - Presentation-sized text: headings at least 2.5rem where supported, body at least 1.125rem, short lines, only a few key points per slide. Use responsive sizing such as CSS clamp() without letting text fall below those sizes, and never solve overflow by shrinking text.
@@ -57,10 +56,10 @@ LESSON QUALITY
 - Do not invent unsupported facts. Build the best reasonable lesson from the content I supplied, and note any essential assumption briefly in that slide's speaker_notes.
 - Quote any example sentence or term with single quotes inside cells, or double the CSV quotes, so the file still parses.
 
-REFERENCE CSV (a reference, not a lesson plan: every slide type and every question kind appears once so each column is shown filled. Copy the header row and the cell conventions exactly. Delete the rows you do not need, keep the rest, and add as many slides of each kind as I asked for):
+REFERENCE CSV (a reference, not a lesson plan: designed HTML slides for each teaching moment and every question kind once, so each column is shown filled. Copy the header row and the cell conventions exactly. Delete the rows you do not need, keep the rest, and add as many slides of each kind as I asked for):
 ${LIVE_LESSON_AI_REFERENCE_CSV}
 
-Before returning, verify: valid CSV quoting; 32 fields on every row; the ten metadata cells identical on every row with format_version 2 and is_done false; slide_order continuous from 1 to the number of slides with no gaps; html non-empty only on html slides; question columns and explanation empty on every teaching slide; exit-ticket slides carrying no question columns; every question_kind valid with its own required columns filled; every correct answer matching an option that exists; levels_json empty everywhere; and the slide counts matching what I asked for.
+Before returning, verify: valid CSV quoting; 32 fields on every row; the ten metadata cells identical on every row with format_version 2 and is_done false; slide_order continuous from 1 to the number of slides with no gaps; every teaching slide slide_type html with non-empty html; every question slide slide_type question with empty html; no other slide_type used; question columns and explanation empty on every teaching slide; every question_kind valid with its own required columns filled; every correct answer matching an option that exists; levels_json empty everywhere; and the slide counts matching what I asked for.
 
 LESSON DETAILS
 Lesson title: [LESSON TITLE]
@@ -68,9 +67,8 @@ Subject: [SUBJECT]
 Grade: [GRADE]
 Language: [LANGUAGE, such as en or ar]
 Duration: [OPTIONAL DURATION]
-Teaching slides: [NUMBER, for example 8 — the opener, goals, and what you teach]
+Teaching slides: [NUMBER, for example 8 — the opener, goals, and what you teach, all designed HTML]
 Question slides: [NUMBER, for example 4]
-Designed HTML slides: [HOW MANY, for example 3, or 0 if every teaching slide should use plain title and content]
 Learning objectives: [PASTE OBJECTIVES]
 Lesson content, vocabulary, examples, and required questions: [PASTE YOUR CONTENT]
 `;

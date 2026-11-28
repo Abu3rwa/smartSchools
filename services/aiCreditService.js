@@ -43,9 +43,9 @@ export const roundCents = (value) =>
 export const creditRates = (env = process.env, modelName) => {
   const model =
     modelName || env.WRITING_AI_MODEL || env.OPENAI_MODEL || "gpt-5.4-mini";
-  const defaults = /^gpt-5\.4-mini(?:-\d{4}-\d{2}-\d{2})?$/.test(model)
-    ? MINI_RATES
-    : {};
+  const defaults =
+    ratesForModel(model, env) ||
+    (/^gpt-5\.4-mini(?:-\d{4}-\d{2}-\d{2})?$/.test(model) ? MINI_RATES : {});
   const rates = { model };
   for (const [field, key] of [
     ["inputPerMillionCents", "AI_CREDIT_INPUT_CENTS_PER_MILLION"],
