@@ -86,11 +86,18 @@ const ReportedCell = ({ cell, levelCount, student, standard, t, onOverride }) =>
     reported.needsConfirmation ? t('unitResults.reported.confirm') : ''
   ].filter(Boolean).join(' · ');
   const clickable = Boolean(onOverride);
+  const cellLabel = [
+    student.name || student.id,
+    standard.code || standard.name,
+    t(presentation.labelKey),
+    ...badges.map((badge) => t(badge.labelKey))
+  ].filter(Boolean).join(' · ');
 
   return (
     <td
       className={`reported ${presentation.tone}`}
       title={title}
+      aria-label={clickable ? cellLabel : undefined}
       onClick={clickable ? () => onOverride(student, standard, cell) : undefined}
       role={clickable ? 'button' : undefined}
       tabIndex={clickable ? 0 : undefined}
@@ -137,10 +144,11 @@ const StandardMasteryGrid = ({
         <table className="teacher-ae-heatmap unit-results-grid">
           <thead>
             <tr>
-              <th className="unit-results-student-col">{t('unitResults.grid.student')}</th>
+              <th scope="col" className="unit-results-student-col">{t('unitResults.grid.student')}</th>
               {standards.map((standard) => (
                 <th
                   key={standard.id}
+                  scope="col"
                   title={standard.name || standard.code}
                   className={standard.isPriority ? 'unit-results-priority-col' : ''}
                 >

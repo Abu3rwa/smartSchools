@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { HiOutlineX, HiStar } from 'react-icons/hi';
 
+import useFocusTrap from '../../../../../hooks/useFocusTrap';
 import useUnitHub from './useUnitHub';
 import UnitAssessmentsSection from './UnitAssessmentsSection';
 import UnitResourcesSection from './UnitResourcesSection';
@@ -23,6 +24,14 @@ const UnitHubDrawer = ({ open, onClose, classId, subjectId, academicYear, unit }
   const [linkOpen, setLinkOpen] = useState(false);
   const [standardsTarget, setStandardsTarget] = useState(null);
   const [formTagsTarget, setFormTagsTarget] = useState(null);
+  const drawerRef = useRef(null);
+
+  // While a child dialog is open, Escape belongs to that dialog only.
+  useFocusTrap({
+    active: Boolean(open),
+    containerRef: drawerRef,
+    onEscape: linkOpen || standardsTarget || formTagsTarget ? undefined : () => onClose?.()
+  });
 
   const {
     hub,
@@ -67,10 +76,12 @@ const UnitHubDrawer = ({ open, onClose, classId, subjectId, academicYear, unit }
   return (
     <div className="unit-hub-overlay" role="presentation" onClick={onClose}>
       <aside
+        ref={drawerRef}
         className="unit-hub-drawer"
         role="dialog"
         aria-modal="true"
         aria-labelledby="unit-hub-title"
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="unit-hub-header">

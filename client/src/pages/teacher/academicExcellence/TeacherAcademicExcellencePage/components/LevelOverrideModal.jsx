@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import useFocusTrap from '../../../../../hooks/useFocusTrap';
 import { reportedLevelPresentation } from '../utils/unitResultsPresentation';
 
 const LevelOverrideModal = ({ target, levelCount = 4, t, busy = false, onSave, onClear, onClose }) => {
@@ -6,6 +7,15 @@ const LevelOverrideModal = ({ target, levelCount = 4, t, busy = false, onSave, o
   const [level, setLevel] = useState(startingLevel);
   const [reason, setReason] = useState(target?.reported?.overridden ? (target?.reported?.overrideReason || '') : '');
   const [showReasonError, setShowReasonError] = useState(false);
+  const dialogRef = useRef(null);
+  const levelRef = useRef(null);
+
+  useFocusTrap({
+    active: Boolean(target),
+    containerRef: dialogRef,
+    initialFocusRef: levelRef,
+    onEscape: busy ? undefined : onClose
+  });
 
   if (!target) return null;
 
@@ -23,10 +33,12 @@ const LevelOverrideModal = ({ target, levelCount = 4, t, busy = false, onSave, o
   return (
     <div className="unit-results-modal-backdrop" role="presentation" onClick={onClose}>
       <div
+        ref={dialogRef}
         className="unit-results-modal"
         role="dialog"
         aria-modal="true"
         aria-label={t('unitResults.override.title')}
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
       >
         <header className="unit-results-modal-header">
@@ -42,7 +54,7 @@ const LevelOverrideModal = ({ target, levelCount = 4, t, busy = false, onSave, o
 
         <label className="unit-results-field">
           <span>{t('unitResults.override.levelLabel')}</span>
-          <select value={level} onChange={(event) => setLevel(Number(event.target.value))} disabled={busy}>
+          <select ref={levelRef} value={level} onChange={(event) => setLevel(Number(event.target.value))} disabled={busy}>
             {levels.map((option) => (
               <option key={option} value={option}>
                 {option} — {t(reportedLevelPresentation(option, levelCount).labelKey)}

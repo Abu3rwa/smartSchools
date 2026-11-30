@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { HiOutlineArrowLeft, HiOutlineDownload, HiOutlineUpload, HiOutlineX } from 'react-icons/hi';
+import useFocusTrap from '../../../../../hooks/useFocusTrap';
 import { downloadBlob } from '../../../../../utils/downloadBlob';
 import { useCurriculumCsvImport } from './useCurriculumCsvImport';
 import { missingDecisionCodes } from './csvImportState';
@@ -67,6 +68,15 @@ const CurriculumCsvImportModal = ({ map, onClose, onApplied }) => {
         initialOptions
     });
 
+    const dialogRef = useRef(null);
+    const chooseFileButtonRef = useRef(null);
+    useFocusTrap({
+        active: true,
+        containerRef: dialogRef,
+        initialFocusRef: chooseFileButtonRef,
+        onEscape: state.busy ? undefined : onClose
+    });
+
     const errorKey = state.error ? ERROR_MESSAGE_KEYS[state.error.code] : '';
     const errorMessage = errorKey
         ? t(`curriculumLoop:csvImport.errors.${errorKey}`)
@@ -114,7 +124,7 @@ const CurriculumCsvImportModal = ({ map, onClose, onApplied }) => {
                 <button type="button" className="btn btn-secondary btn-sm" onClick={handleDownloadTemplate}>
                     <HiOutlineDownload size={16} /> {t('curriculumLoop:csvImport.actions.downloadTemplate')}
                 </button>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => fileInputRef.current?.click()}>
+                <button ref={chooseFileButtonRef} type="button" className="btn btn-secondary btn-sm" onClick={() => fileInputRef.current?.click()}>
                     <HiOutlineUpload size={16} /> {state.fileName || t('curriculumLoop:csvImport.actions.chooseFile')}
                 </button>
                 <input
@@ -261,7 +271,7 @@ const CurriculumCsvImportModal = ({ map, onClose, onApplied }) => {
 
     return (
         <div className="csv-import-overlay" role="presentation">
-            <div className="csv-import-modal" role="dialog" aria-modal="true" aria-labelledby="csv-import-title">
+            <div ref={dialogRef} className="csv-import-modal" role="dialog" aria-modal="true" aria-labelledby="csv-import-title" tabIndex={-1}>
                 <div className="csv-import-header">
                     <h2 id="csv-import-title">{t('curriculumLoop:csvImport.title')}</h2>
                     <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label={t('curriculumLoop:csvImport.actions.close')}>

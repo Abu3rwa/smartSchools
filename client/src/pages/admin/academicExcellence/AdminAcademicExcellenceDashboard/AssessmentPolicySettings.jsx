@@ -28,7 +28,7 @@ const SettingsRow = ({ label, hint, children }) => (
   </div>
 );
 
-const NumberField = ({ value, min, max, step = 1, disabled, onChange }) => (
+const NumberField = ({ value, min, max, step = 1, disabled, onChange, label }) => (
   <input
     type="number"
     min={min}
@@ -36,6 +36,7 @@ const NumberField = ({ value, min, max, step = 1, disabled, onChange }) => (
     step={step}
     value={value}
     disabled={disabled}
+    aria-label={label}
     onChange={(event) => onChange(Number(event.target.value))}
     style={{ width: "80px", border: "1px solid var(--border-color, #d1d5db)", borderRadius: "6px", padding: "0.3rem" }}
   />
@@ -61,6 +62,7 @@ const AssessmentPolicySettings = ({ settings, updateSettingField }) => {
       <SettingsRow label={fieldLabel("levelCount")} hint={t("settings.policy.hints.levelCount")}>
         <select
           className="admin-ae-select"
+          aria-label={fieldLabel("levelCount")}
           value={policy.levelCount ?? 4}
           onChange={(event) => field("levelCount", Number(event.target.value))}
         >
@@ -71,12 +73,12 @@ const AssessmentPolicySettings = ({ settings, updateSettingField }) => {
       </SettingsRow>
 
       <SettingsRow label={fieldLabel("meetsPercent")} hint={t("settings.policy.hints.meetsPercent")}>
-        <NumberField value={policy.meetsPercent ?? 80} min={70} max={90} onChange={(v) => field("meetsPercent", v)} />
+        <NumberField value={policy.meetsPercent ?? 80} min={70} max={90} label={fieldLabel("meetsPercent")} onChange={(v) => field("meetsPercent", v)} />
         <span>%</span>
       </SettingsRow>
 
       <SettingsRow label={fieldLabel("developingPercent")} hint={t("settings.policy.hints.developingPercent")}>
-        <NumberField value={policy.developingPercent ?? 50} min={40} max={60} onChange={(v) => field("developingPercent", v)} />
+        <NumberField value={policy.developingPercent ?? 50} min={40} max={60} label={fieldLabel("developingPercent")} onChange={(v) => field("developingPercent", v)} />
         <span>%</span>
       </SettingsRow>
 
@@ -86,6 +88,7 @@ const AssessmentPolicySettings = ({ settings, updateSettingField }) => {
           value={sufficiency.instructionalMinPoints ?? 3}
           min={1}
           max={6}
+          label={fieldLabel("sufficiency.instructionalMinPoints")}
           onChange={(v) => field("sufficiency.instructionalMinPoints", v)}
         />
       </SettingsRow>
@@ -94,6 +97,7 @@ const AssessmentPolicySettings = ({ settings, updateSettingField }) => {
           value={sufficiency.reportedMinPoints ?? 6}
           min={4}
           max={20}
+          label={fieldLabel("sufficiency.reportedMinPoints")}
           onChange={(v) => field("sufficiency.reportedMinPoints", v)}
         />
       </SettingsRow>
@@ -102,6 +106,7 @@ const AssessmentPolicySettings = ({ settings, updateSettingField }) => {
           value={sufficiency.reportedMinOccasions ?? 2}
           min={1}
           max={4}
+          label={fieldLabel("sufficiency.reportedMinOccasions")}
           onChange={(v) => field("sufficiency.reportedMinOccasions", v)}
         />
       </SettingsRow>
@@ -109,6 +114,7 @@ const AssessmentPolicySettings = ({ settings, updateSettingField }) => {
       <SettingsRow label={fieldLabel("aggregation")} hint={t("settings.policy.hints.aggregation")}>
         <select
           className="admin-ae-select"
+          aria-label={fieldLabel("aggregation")}
           value={policy.aggregation ?? "latest"}
           onChange={(event) => field("aggregation", event.target.value)}
         >
@@ -124,6 +130,7 @@ const AssessmentPolicySettings = ({ settings, updateSettingField }) => {
           min={0.5}
           max={0.8}
           step={0.05}
+          label={fieldLabel("latestWeight")}
           onChange={(v) => field("latestWeight", v)}
         />
       </SettingsRow>
@@ -133,6 +140,7 @@ const AssessmentPolicySettings = ({ settings, updateSettingField }) => {
           value={policy.consistencyLevelJump ?? 2}
           min={1}
           max={4}
+          label={fieldLabel("consistencyLevelJump")}
           onChange={(v) => field("consistencyLevelJump", v)}
         />
       </SettingsRow>
@@ -143,12 +151,14 @@ const AssessmentPolicySettings = ({ settings, updateSettingField }) => {
           value={reassessment.maxPerStandard ?? 2}
           min={0}
           max={10}
+          label={fieldLabel("reassessment.maxPerStandard")}
           onChange={(v) => field("reassessment.maxPerStandard", v)}
         />
       </SettingsRow>
       <SettingsRow label={fieldLabel("reassessment.scoring")} hint={t("settings.policy.hints.reassessmentScoring")}>
         <select
           className="admin-ae-select"
+          aria-label={fieldLabel("reassessment.scoring")}
           value={reassessment.scoring ?? "latest"}
           onChange={(event) => field("reassessment.scoring", event.target.value)}
         >
@@ -160,6 +170,9 @@ const AssessmentPolicySettings = ({ settings, updateSettingField }) => {
       <SettingsRow label={fieldLabel("reassessment.correctiveRequired")} hint={t("settings.policy.hints.correctiveRequired")}>
         <button
           type="button"
+          role="switch"
+          aria-checked={reassessment.correctiveRequired !== false}
+          aria-label={fieldLabel("reassessment.correctiveRequired")}
           className={`admin-ae-toggle ${reassessment.correctiveRequired !== false ? "on" : "off"}`}
           onClick={() => field("reassessment.correctiveRequired", reassessment.correctiveRequired === false)}
         />

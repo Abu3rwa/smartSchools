@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HiOutlineX } from 'react-icons/hi';
 
+import useFocusTrap from '../../../../../hooks/useFocusTrap';
 import curriculumLoopService from '../../../../../services/curriculumLoopService';
 import standardService from '../../../../../services/standardService';
 
@@ -22,6 +23,13 @@ const FormQuestionTagModal = ({
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
+  const dialogRef = useRef(null);
+
+  useFocusTrap({
+    active: true,
+    containerRef: dialogRef,
+    onEscape: saving ? undefined : onClose
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -111,7 +119,14 @@ const FormQuestionTagModal = ({
 
   return (
     <div className="unit-hub-modal-overlay" role="presentation">
-      <div className="unit-hub-modal unit-hub-form-tags-modal" role="dialog" aria-modal="true" aria-labelledby="form-question-tags-title">
+      <div
+        ref={dialogRef}
+        className="unit-hub-modal unit-hub-form-tags-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="form-question-tags-title"
+        tabIndex={-1}
+      >
         <div className="unit-hub-modal-header">
           <div>
             <h3 id="form-question-tags-title">{t('hub.formTags.title')}</h3>

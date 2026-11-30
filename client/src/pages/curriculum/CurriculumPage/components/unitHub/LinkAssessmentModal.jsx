@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HiOutlineX } from 'react-icons/hi';
 
+import useFocusTrap from '../../../../../hooks/useFocusTrap';
 import curriculumLoopService from '../../../../../services/curriculumLoopService';
 import AssessmentStandardsModal from '../../../../../components/assessmentStandards/AssessmentStandardsModal';
 import FormQuestionTagModal from './FormQuestionTagModal';
@@ -29,6 +30,13 @@ const LinkAssessmentModal = ({
   const [selectedId, setSelectedId] = useState('');
   const [catalog, setCatalog] = useState({ key: '', tests: [], quizzes: [], forms: [], error: '' });
   const [tagTarget, setTagTarget] = useState(null);
+  const dialogRef = useRef(null);
+
+  useFocusTrap({
+    active: !tagTarget,
+    containerRef: dialogRef,
+    onEscape: busy ? undefined : onClose
+  });
 
   const scopeKey = [classId, subjectId, academicYear || ''].join(':');
 
@@ -105,7 +113,14 @@ const LinkAssessmentModal = ({
 
   return (
     <div className="unit-hub-modal-overlay" role="presentation">
-      <div className="unit-hub-modal" role="dialog" aria-modal="true" aria-labelledby="unit-hub-link-title">
+      <div
+        ref={dialogRef}
+        className="unit-hub-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="unit-hub-link-title"
+        tabIndex={-1}
+      >
         <div className="unit-hub-modal-header">
           <h3 id="unit-hub-link-title">{t('hub.linkAssessment.title')}</h3>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label={t('hub.close')}>

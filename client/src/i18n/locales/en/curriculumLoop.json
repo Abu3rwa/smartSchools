@@ -237,14 +237,14 @@
       "unitPlaceholder": "Choose a unit"
     },
     "grid": {
-      "title": "Standards by student",
+      "title": "Current status by student",
       "reportedTitle": "Reported levels by student",
       "student": "Student",
       "lowerPrecision": "Score covers the whole assessment, not one question."
     },
     "mode": {
       "label": "Level view",
-      "current": "Current status",
+      "current": "Current status (for teaching)",
       "reported": "Reported level"
     },
     "levels": {
