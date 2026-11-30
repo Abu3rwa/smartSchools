@@ -58,7 +58,7 @@ const buildModels = ({
         find: () => query(assignments)
     },
     Standard: {
-        findById: () => query(standard)
+        findOne: () => query(standard)
     },
     Grade: {
         findOne: () => query(gradeRow),

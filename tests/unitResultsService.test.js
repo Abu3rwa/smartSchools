@@ -196,6 +196,36 @@ test('a single thin row is insufficient and is not counted as not_yet', async ()
     assert.deepEqual(summaryOne.notYetStudentIds, ['stu-2']);
 });
 
+test('the school policy controls the instructional sufficiency bar', async () => {
+    const evidencePayload = {
+        students: [{ id: 'stu-1', name: 'Amy' }],
+        rows: [evidenceRow('stu-1', 'std-1', 90, { scoredPoints: 2 })],
+        sources: []
+    };
+
+    const defaultService = buildService({ evidencePayload });
+    const defaultResult = await defaultService.getUnitResults(scope);
+    const defaultCell = defaultResult.cells.find((cell) => cell.studentId === 'stu-1' && cell.standardId === 'std-1');
+    assert.equal(defaultCell.level, 'insufficient');
+
+    const relaxedService = buildService({
+        evidencePayload,
+        policy: {
+            levelCount: 4,
+            meetsPercent: 80,
+            developingPercent: 50,
+            aggregation: 'latest',
+            latestWeight: 0.65,
+            consistencyLevelJump: 2,
+            sufficiency: { instructionalMinPoints: 2, reportedMinPoints: 6, reportedMinOccasions: 2 },
+            reassessment: { maxPerStandard: 2, scoring: 'latest', correctiveRequired: true }
+        }
+    });
+    const relaxedResult = await relaxedService.getUnitResults(scope);
+    const relaxedCell = relaxedResult.cells.find((cell) => cell.studentId === 'stu-1' && cell.standardId === 'std-1');
+    assert.equal(relaxedCell.level, 'met');
+});
+
 test('a unit with no evidence still lists its standards as no_evidence', async () => {
     const service = buildService({
         evidencePayload: { students: [], rows: [], sources: [] }

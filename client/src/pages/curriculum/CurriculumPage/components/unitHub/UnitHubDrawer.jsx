@@ -56,7 +56,7 @@ const UnitHubDrawer = ({ open, onClose, classId, subjectId, academicYear, unit }
   };
 
   const handleViewResults = () => {
-    const unitKey = unit?.unitKey || hub?.unit?.unitKey;
+    const unitKey = unit?.unitKey || hub?.unit?.key;
     if (!unitKey || !classId || !subjectId) return;
     const params = new URLSearchParams({ tab: 'unitResults', classId, subjectId, unitKey });
     if (academicYear) params.set('academicYear', academicYear);
@@ -86,7 +86,7 @@ const UnitHubDrawer = ({ open, onClose, classId, subjectId, academicYear, unit }
               type="button"
               className="btn btn-primary btn-sm"
               onClick={handleViewResults}
-              disabled={!unit?.unitKey && !hub?.unit?.unitKey}
+              disabled={!unit?.unitKey && !hub?.unit?.key}
             >
               {t('hub.viewResults')}
             </button>

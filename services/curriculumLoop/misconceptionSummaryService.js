@@ -247,7 +247,7 @@ export const createMisconceptionSummaryService = ({
             };
         }
 
-        const cacheKey = `${unitKey}:${String(standardId)}:${questionFingerprint(questions)}`;
+        const cacheKey = `${String(req.schoolId)}:${unitKey}:${String(standardId)}:${questionFingerprint(questions)}`;
         const hit = cache.get(cacheKey);
         if (hit) return { ...hit, cached: true };
 

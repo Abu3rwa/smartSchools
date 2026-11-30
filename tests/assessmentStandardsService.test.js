@@ -66,7 +66,7 @@ const buildModels = ({
                 insertMany: recordGradeWrite('insertMany')
             },
             Class: {
-                findById: () => chain(classDoc)
+                findOne: () => chain(classDoc)
             },
             Standard: {
                 find: (filter) => {

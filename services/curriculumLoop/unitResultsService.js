@@ -156,7 +156,8 @@ export const createUnitResultsService = ({
                     .filter((row) => toId(row.studentId) === student.id);
                 const { status, basis, evidenceCount, scoredPoints, occasions } = currentStatusFor({
                     evidenceRows: studentRows,
-                    standard
+                    standard,
+                    policy
                 });
 
                 const computedReported = reportedLevelFor({ evidenceRows: studentRows, standard, policy });

@@ -5,6 +5,8 @@ import {
     normalizeAssessmentPolicy
 } from '../utils/academicExcellenceSettings.js';
 
+const MAX_POLICY_HISTORY = 50;
+
 const toIdString = (value) => {
     if (!value) return '';
     if (typeof value === 'string') return value.trim();
@@ -93,7 +95,7 @@ export const updateSchoolAcademicExcellenceSettings = async (schoolId, updates =
                 at: new Date(),
                 by: options.updatedBy || null,
                 changes: policyChanges
-            }]
+            }].slice(-MAX_POLICY_HISTORY)
             : history,
         notificationDefaults: {
             ...current.notificationDefaults,

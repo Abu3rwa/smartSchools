@@ -70,7 +70,7 @@ export const createUnitResourceService = ({
         return toResourcePayload(created);
     };
 
-    const removeResource = async ({ req, classId, subjectId, unitKey, resourceId }) => {
+    const removeResource = async ({ req, unitKey, resourceId }) => {
         const resource = await ResourceModel.findById(resourceId).lean();
         assertCondition(
             resource && String(resource.school) === String(req.schoolId),
@@ -80,10 +80,12 @@ export const createUnitResourceService = ({
         );
         assertCondition(String(resource.unitKey) === String(unitKey), 404, 'The resource was not found', { code: 'RESOURCE_NOT_FOUND' });
 
+        // Authorize against the stored resource scope; query parameters must not
+        // widen access to a resource that belongs to another class or subject.
         await assertClassSubjectStaffAccess({
             req,
-            classId: classId || String(resource.class),
-            subjectId: subjectId || String(resource.subject),
+            classId: String(resource.class),
+            subjectId: String(resource.subject),
             resolveTeacher,
             canTeach
         });

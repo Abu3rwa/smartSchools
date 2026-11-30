@@ -128,6 +128,34 @@ test('resources can only be removed by staff of the class and subject', async ()
     );
 });
 
+test('a query scope cannot be used to remove a resource stored for another class', async () => {
+    const service = buildService({
+        stored: { _id: 'resource-1', school: 'school-1', unitKey: 'unit-1', class: 'class-2', subject: 'subject-2' },
+        canTeach: async (_teacherId, classId, subjectId) => classId === 'class-1' && subjectId === 'subject-1'
+    });
+
+    await expectError(
+        service.removeResource({ req: buildReq('teacher'), classId: 'class-1', subjectId: 'subject-1', unitKey: 'unit-1', resourceId: 'resource-1' }),
+        403
+    );
+});
+
+test('removal authorizes against the resource scope, not the query scope', async () => {
+    const service = buildService({
+        stored: { _id: 'resource-1', school: 'school-1', unitKey: 'unit-1', class: 'class-1', subject: 'subject-1' },
+        canTeach: async (_teacherId, classId, subjectId) => classId === 'class-1' && subjectId === 'subject-1'
+    });
+
+    const result = await service.removeResource({
+        req: buildReq('teacher'),
+        classId: 'class-9',
+        subjectId: 'subject-9',
+        unitKey: 'unit-1',
+        resourceId: 'resource-1'
+    });
+    assert.equal(result.id, 'resource-1');
+});
+
 test('a resource of another school is not found', async () => {
     const service = buildService({ stored: { _id: 'resource-1', school: 'school-2', unitKey: 'unit-1' } });
     await expectError(

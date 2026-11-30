@@ -103,7 +103,7 @@ export const createUnitAssessmentService = ({
             }
 
             const standard = assignment.standard
-                ? await models.Standard.findById(assignment.standard).select('category').lean()
+                ? await models.Standard.findOne({ _id: assignment.standard, school: schoolId }).select('category').lean()
                 : null;
             const kind = deriveAssessmentKind(assignment, standard);
             assertCondition(
@@ -242,7 +242,7 @@ export const createUnitAssessmentService = ({
 
         const [assignments, existingGroups, formAssignments] = await Promise.all([
             assignmentIds.length
-                ? models.StandardAssignment.find({ _id: { $in: assignmentIds } }).select('title').lean()
+                ? models.StandardAssignment.find({ _id: { $in: assignmentIds }, school: schoolId }).select('title').lean()
                 : Promise.resolve([]),
             groupIds.length
                 ? models.Grade.distinct('assessmentGroupId', {
@@ -254,7 +254,7 @@ export const createUnitAssessmentService = ({
                 })
                 : Promise.resolve([]),
             formAssignmentIds.length
-                ? models.Assignment.find({ _id: { $in: formAssignmentIds } }).select('title').lean()
+                ? models.Assignment.find({ _id: { $in: formAssignmentIds }, school: schoolId }).select('title').lean()
                 : Promise.resolve([])
         ]);
 

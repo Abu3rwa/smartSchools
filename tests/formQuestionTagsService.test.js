@@ -57,7 +57,7 @@ const buildModels = ({
                 }
             },
             Class: {
-                findById: () => chain(classDoc)
+                findOne: () => chain(classDoc)
             },
             Standard: {
                 find: (filter) => {

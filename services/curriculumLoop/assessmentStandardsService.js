@@ -165,11 +165,13 @@ export const createAssessmentStandardsService = ({
             { code: 'TAG_STANDARD_INACTIVE', details: archived.map((doc) => String(doc._id)) }
         );
 
-        const classDoc = classId ? await models.Class.findById(classId).select('grade').lean() : null;
+        const classDoc = classId
+            ? await models.Class.findOne({ _id: classId, school: schoolId }).select('grade').lean()
+            : null;
         const classGrade = Number(classDoc?.grade);
         const outsideGrade = Number.isFinite(classGrade)
             ? docs
-                .filter((doc) => Number(doc.gradeLevel) !== classGrade)
+                .filter((doc) => Number.isFinite(Number(doc.gradeLevel)) && Number(doc.gradeLevel) !== classGrade)
                 .map((doc) => String(doc._id))
             : [];
 

@@ -72,7 +72,7 @@ export const createStandardsTestEvidenceSource = ({
 
         if (assignments.length === 0) return { rows: [], sources: [] };
 
-        const standardDocs = await models.Standard.find({ _id: { $in: [...standardIdSet] } })
+        const standardDocs = await models.Standard.find({ _id: { $in: [...standardIdSet] }, school: schoolId })
             .select('_id category')
             .lean();
         const standardById = new Map(standardDocs.map((doc) => [toId(doc._id), doc]));
