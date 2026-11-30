@@ -146,7 +146,6 @@ test('unit results keep 30 students x 3 standards x 12 assessments under one sec
         flags: 1
     });
     assert.ok(duration < TIME_BUDGET_MS, `results took ${duration.toFixed(1)} ms`);
-    console.log(`unit results: ${STUDENT_COUNT} students x ${STANDARD_COUNT} standards x ${ASSESSMENT_COUNT} assessments (${evidenceRows.length} rows) in ${duration.toFixed(1)} ms`);
 });
 
 test('evidence collection merges a full year of rows under one second', async () => {
@@ -207,5 +206,4 @@ test('evidence collection merges a full year of rows under one second', async ()
     assert.equal(collected.rows[0].purpose, 'summative');
     assert.deepEqual(callCounts, { loadRoster: 1, test: 1, quiz: 1, form: 1 });
     assert.ok(duration < TIME_BUDGET_MS, `evidence merge took ${duration.toFixed(1)} ms`);
-    console.log(`evidence merge: ${rows.length} rows in ${duration.toFixed(1)} ms`);
 });
