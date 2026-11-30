@@ -1,15 +1,17 @@
 /**
  * Idempotent backfill: assigns stable unitKey / itemKey / lessonKey values to
- * curriculum maps that are missing them. Run with --dry-run (default) to print
- * counts per school; pass --apply to write. Does not change status, version or
- * any other field. Needs the user's approval before it touches production.
+ * one school's curriculum maps that are missing them. Run with --dry-run
+ * (default) to print counts; pass --apply to write. A school reference is
+ * mandatory so the script can never touch another tenant. Does not change
+ * status, version or any other field. Needs the user's approval before --apply.
  *
- * Usage: node scripts/backfillCurriculumUnitKeys.js [--apply]
+ * Usage: node scripts/backfillCurriculumUnitKeys.js --school <id|slug|name> [--apply]
  */
 import 'dotenv/config';
 import mongoose from 'mongoose';
 import CurriculumMap from '../models/CurriculumMap.js';
 import { ensureSectionKeys } from '../services/curriculumLoop/unitKeys.js';
+import { argValue, resolveSchoolRef } from './schoolLookup.js';
 
 const MONGO_URI = process.env.MONGO_URI || process.env.MONGODB_URI;
 
@@ -20,46 +22,59 @@ if (!MONGO_URI) {
 
 const apply = process.argv.includes('--apply');
 const DRY_RUN = !apply;
+const schoolRef = argValue('--school');
 
-const hasMissingKeys = (sections = []) => (sections || []).some((section) => {
-    if (!String(section?.unitKey || '').trim()) return true;
-    return (section?.items || []).some((item) => {
-        if (!String(item?.itemKey || '').trim()) return true;
-        return (item?.plannedLessons || []).some((lesson) => !String(lesson?.lessonKey || '').trim());
-    });
-});
+if (!schoolRef) {
+    console.error('Usage: node scripts/backfillCurriculumUnitKeys.js --school <id|slug|name> [--apply]');
+    process.exit(1);
+}
+
+const countMissingKeys = (sections = []) => {
+    const counts = { sections: 0, items: 0, lessons: 0 };
+    for (const section of sections || []) {
+        if (!String(section?.unitKey || '').trim()) counts.sections += 1;
+        for (const item of section?.items || []) {
+            if (!String(item?.itemKey || '').trim()) counts.items += 1;
+            for (const lesson of item?.plannedLessons || []) {
+                if (!String(lesson?.lessonKey || '').trim()) counts.lessons += 1;
+            }
+        }
+    }
+    return counts;
+};
 
 const run = async () => {
     await mongoose.connect(MONGO_URI);
 
-    const maps = await CurriculumMap.find({})
+    const school = await resolveSchoolRef(schoolRef);
+
+    const maps = await CurriculumMap.find({ school: school._id })
         .select('school title sections.unitKey sections.items.itemKey sections.items.plannedLessons.lessonKey')
         .setOptions({ skipTenantFilter: true })
         .lean();
 
-    const perSchool = new Map();
     let mapsUpdated = 0;
+    const samples = [];
 
     for (const map of maps) {
-        if (!hasMissingKeys(map.sections)) continue;
+        const counts = countMissingKeys(map.sections);
+        if (counts.sections + counts.items + counts.lessons === 0) continue;
 
         const keyedSections = ensureSectionKeys(map.sections || []);
         mapsUpdated += 1;
-
-        const schoolKey = String(map.school);
-        perSchool.set(schoolKey, (perSchool.get(schoolKey) || 0) + 1);
+        if (samples.length < 3) samples.push({ title: map.title, counts });
 
         if (!DRY_RUN) {
             await CurriculumMap.updateOne(
-                { _id: map._id },
+                { _id: map._id, school: school._id },
                 { $set: { sections: keyedSections } }
             );
         }
     }
 
-    console.log(`${DRY_RUN ? '[dry-run] would update' : 'updated'} ${mapsUpdated} of ${maps.length} maps`);
-    for (const [schoolId, count] of perSchool) {
-        console.log(`  school ${schoolId}: ${count} map(s)`);
+    console.log(`${DRY_RUN ? '[dry-run] would update' : 'updated'} ${mapsUpdated} of ${maps.length} maps for ${school.name} (${school._id})`);
+    for (const sample of samples) {
+        console.log(`  - ${sample.title}: ${sample.counts.sections} section key(s), ${sample.counts.items} item key(s), ${sample.counts.lessons} lesson key(s) missing`);
     }
 
     await mongoose.disconnect();
