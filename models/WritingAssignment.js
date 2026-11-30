@@ -82,6 +82,15 @@ const writingAssignmentSchema = new mongoose.Schema(
     // that class. Missing on older documents, which were always whole-class.
     audienceMode: { type: String, enum: ['class', 'selected'], default: 'class' },
     dueDate: { type: Date },
+    // The gradebook category the task is shown under in the student hub; the
+    // published score still writes the standards gradebook only.
+    gradebookCategory: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      maxlength: 40,
+      default: 'project'
+    },
     isActive: { type: Boolean, default: true },
     isTemplate: { type: Boolean, default: false },
     minWords: { type: Number, default: 0, min: 0, max: 5000 },

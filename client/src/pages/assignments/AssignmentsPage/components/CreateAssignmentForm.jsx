@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   HiOutlineInformationCircle,
   HiOutlineUpload,
@@ -6,16 +6,20 @@ import {
 } from "react-icons/hi";
 import { useTranslation } from "react-i18next";
 import LessonPlanLinkSelector from "../../../../components/grades/LessonPlanLinkSelector";
+import InfoTip from "../../../../components/common/InfoTip";
+import googleFormsService from "../../../../services/googleFormsService";
 import LinkEditor from "./LinkEditor";
 import AttachmentEditor from "./AttachmentEditor";
 import DriveAttachmentEditor from "./DriveAttachmentEditor";
 import GoogleFormQuestionEditor from "./GoogleFormQuestionEditor";
+import InAppQuizQuestionEditor from "./InAppQuizQuestionEditor";
 import AssignmentQuestionDrafter from "./AssignmentQuestionDrafter";
 import AssignmentDraftAssistant from "./AssignmentDraftAssistant";
 import {
   applyDraftFields,
   buildSourceOptions,
 } from "../utils/assignmentDrafting";
+import { resolveInAppCategory } from "../utils/assignmentCategory";
 
 const uniqueById = (items = []) =>
   Array.from(
@@ -48,11 +52,15 @@ const CreateAssignmentForm = ({
   classroom,
   existingClassroomLink,
   googleFormPublished,
+  inAppQuizPublished,
+  gradebookCategories = [],
 }) => {
-  const { t } = useTranslation(["assignments"]);
+  const { t, i18n } = useTranslation(["assignments"]);
+  const preferArabic = i18n.language?.startsWith("ar");
   const titleInputRef = useRef(null);
   const bodyRef = useRef(null);
   const googleFormRef = useRef(null);
+  const inAppQuizRef = useRef(null);
   const publishingRef = useRef(null);
   const resourcesRef = useRef(null);
   const onCloseRef = useRef(onClose);
@@ -95,19 +103,79 @@ const CreateAssignmentForm = ({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [open, submitting]);
 
+  // Only the school-level kill switch hides the destination. Unknown state
+  // (request failed) keeps Google Forms selectable, as the server still gatekeeps.
+  const [googleFormsDisabled, setGoogleFormsDisabled] = useState(false);
+  useEffect(() => {
+    if (!open) return undefined;
+    let active = true;
+    googleFormsService
+      .getStatus()
+      .then((response) => {
+        if (active) setGoogleFormsDisabled(response?.data?.enabled === false);
+      })
+      .catch(() => {
+        if (active) setGoogleFormsDisabled(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open]);
+
   if (!open) return null;
 
   const isGoogleForm = Boolean(form.createGoogleForm || googleFormPublished);
+  const isInAppQuiz = Boolean(form.createInAppQuiz || inAppQuizPublished);
+  const inAppQuizLocked = Boolean(inAppQuizPublished);
+  const destination = isGoogleForm ? "google" : isInAppQuiz ? "inapp" : "none";
+  const destinationLocked = Boolean(googleFormPublished || inAppQuizPublished);
   const selectedType = assignmentTypes.find(
     (item) => String(item.id) === String(form.assignmentTypeId),
   );
   const isLessonSummary = selectedType?.key === "lesson_summary";
+  const inAppCategory = resolveInAppCategory({
+    typeCategory: selectedType?.gradebookCategory,
+    storedCategory: form.inAppQuizCategory,
+    categories: gradebookCategories,
+  });
+  const inAppCategoryLabel = preferArabic
+    ? inAppCategory.labelAr
+    : inAppCategory.label;
+  const categoriesKnown = gradebookCategories.length > 0;
+  const inAppCategoryWarning =
+    isInAppQuiz && categoriesKnown && !inAppCategory.isActive;
   const classes = uniqueById(availableClasses);
   const subjects = uniqueById(availableSubjects);
   const sourceOptions = buildSourceOptions({
     pendingFiles: form.pendingDriveFiles || [],
     driveAttachments: form.existingDriveAttachments || [],
   });
+
+  const handleDestinationChange = (next) => {
+    if (next === destination) return;
+    if (destinationLocked || submitting) return;
+    const clearingQuiz =
+      destination === "inapp" && (form.inAppQuizQuestions || []).length > 0;
+    if (
+      clearingQuiz &&
+      !window.confirm(
+        t("assignments:form.clearQuizConfirm", {
+          count: (form.inAppQuizQuestions || []).length,
+        }),
+      )
+    ) {
+      return;
+    }
+    setForm((prev) => ({
+      ...prev,
+      createGoogleForm: next === "google",
+      createInAppQuiz: next === "inapp",
+      ...(next === "google"
+        ? {}
+        : { googleFormQuestions: [], scope: "class", studentIds: [] }),
+      ...(next === "inapp" ? {} : { inAppQuizQuestions: [] }),
+    }));
+  };
 
   const closeIfAllowed = () => {
     if (!submitting) onClose();
@@ -177,12 +245,22 @@ const CreateAssignmentForm = ({
             <button type="button" onClick={() => scrollToSection(null)}>
               {t("assignments:drawer.detailsSection")}
             </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection(googleFormRef)}
-            >
-              {t("assignments:drawer.googleFormSection")}
-            </button>
+            {isGoogleForm && (
+              <button
+                type="button"
+                onClick={() => scrollToSection(googleFormRef)}
+              >
+                {t("assignments:drawer.googleFormSection")}
+              </button>
+            )}
+            {isInAppQuiz && (
+              <button
+                type="button"
+                onClick={() => scrollToSection(inAppQuizRef)}
+              >
+                {t("assignments:drawer.inAppQuizSection")}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => scrollToSection(publishingRef)}
@@ -246,6 +324,9 @@ const CreateAssignmentForm = ({
                     setForm((prev) => ({
                       ...prev,
                       assignmentTypeId: event.target.value,
+                      ...(prev.createInAppQuiz && !inAppQuizLocked
+                        ? { inAppQuizCategory: "" }
+                        : {}),
                     }))
                   }
                   disabled={submitting}
@@ -256,8 +337,55 @@ const CreateAssignmentForm = ({
                     </option>
                   ))}
                 </select>
+                {isInAppQuiz && inAppCategory.isActive && (
+                  <span className="assignments-field__hint">
+                    {t("assignments:form.gradedAs", {
+                      category: inAppCategoryLabel,
+                    })}
+                  </span>
+                )}
               </div>
-              {!isLessonSummary && (
+              <div className="assignments-field">
+                <span className="assignments-field__label">
+                  {t("assignments:form.destination")}
+                  <InfoTip
+                    text={t("assignments:form.destinationHelp")}
+                    label={t("assignments:form.destination")}
+                    disabled={submitting}
+                  />
+                </span>
+                <select
+                  value={destination}
+                  onChange={(event) =>
+                    handleDestinationChange(event.target.value)
+                  }
+                  disabled={submitting || destinationLocked}
+                >
+                  <option value="none">
+                    {t("assignments:form.destinationNone")}
+                  </option>
+                  <option value="inapp">
+                    {t("assignments:form.destinationInApp")}
+                  </option>
+                  <option
+                    value="google"
+                    disabled={googleFormsDisabled || isLessonSummary}
+                  >
+                    {t("assignments:form.destinationGoogle")}
+                  </option>
+                </select>
+                {googleFormsDisabled && (
+                  <span className="assignments-field__hint assignments-field__hint--warning">
+                    {t("assignments:form.destinationGoogleDisabled")}
+                  </span>
+                )}
+                {!googleFormsDisabled && isLessonSummary && (
+                  <span className="assignments-field__hint">
+                    {t("assignments:form.destinationGoogleLessonSummary")}
+                  </span>
+                )}
+              </div>
+              {!isLessonSummary && !isInAppQuiz && (
                 <div className="assignments-field">
                   <label>{t("assignments:form.maxMarks")}</label>
                   <input
@@ -361,47 +489,14 @@ const CreateAssignmentForm = ({
               </div>
             </div>
 
-            <div
-              className="assignments-drawer__section-label"
-              ref={googleFormRef}
-            >
-              {t("assignments:drawer.googleFormSection")}
-            </div>
-            <div className="assignments-option-card">
-              <div className="assignments-option-row">
-                <div className="assignments-option-row__copy">
-                  <strong>{t("assignments:googleForms.createForm")}</strong>
-                  <span>{t("assignments:googleForms.createFormHelp")}</span>
-                </div>
-                <label className="assignments-switch">
-                  <input
-                    type="checkbox"
-                    checked={isGoogleForm}
-                    disabled={submitting || googleFormPublished}
-                    onChange={(event) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        createGoogleForm: event.target.checked,
-                        ...(event.target.checked
-                          ? {}
-                          : {
-                              googleFormQuestions: [],
-                              scope: "class",
-                              studentIds: [],
-                            }),
-                      }))
-                    }
-                  />
-                  <span
-                    className="assignments-switch__track"
-                    aria-hidden="true"
-                  />
-                </label>
-              </div>
-            </div>
-
             {isGoogleForm && (
               <>
+                <div
+                  className="assignments-drawer__section-label"
+                  ref={googleFormRef}
+                >
+                  {t("assignments:drawer.googleFormSection")}
+                </div>
                 <div className="google-form-assignment-scope">
                   <h4>{t("assignments:googleForms.assignmentScope")}</h4>
                   <label>
@@ -521,6 +616,53 @@ const CreateAssignmentForm = ({
               </>
             )}
 
+            {isInAppQuiz && (
+              <>
+                <div
+                  className="assignments-drawer__section-label"
+                  ref={inAppQuizRef}
+                >
+                  {t("assignments:drawer.inAppQuizSection")}
+                </div>
+                {inAppCategoryWarning && (
+                  <p className="assignments-drawer__notice">
+                    {t("assignments:form.noCategoryWarning")}
+                  </p>
+                )}
+                <div className="assignments-form-grid">
+                  <div className="assignments-field">
+                    <label>{t("assignments:inAppQuiz.resultsVisibility")}</label>
+                    <select
+                      value={
+                        form.inAppQuizResultsVisibility || "manual_release"
+                      }
+                      onChange={(event) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          inAppQuizResultsVisibility: event.target.value,
+                        }))
+                      }
+                      disabled={submitting || inAppQuizLocked}
+                    >
+                      <option value="manual_release">
+                        {t("assignments:inAppQuiz.visibility.manual_release")}
+                      </option>
+                      <option value="immediate">
+                        {t("assignments:inAppQuiz.visibility.immediate")}
+                      </option>
+                    </select>
+                  </div>
+                </div>
+                <InAppQuizQuestionEditor
+                  questions={form.inAppQuizQuestions || []}
+                  onChange={(inAppQuizQuestions) =>
+                    setForm((prev) => ({ ...prev, inAppQuizQuestions }))
+                  }
+                  disabled={submitting || inAppQuizLocked}
+                />
+              </>
+            )}
+
             <div
               className="assignments-drawer__section-label"
               ref={publishingRef}
@@ -530,8 +672,13 @@ const CreateAssignmentForm = ({
             <div className="assignments-option-card">
               <div className="assignments-option-row">
                 <div className="assignments-option-row__copy">
-                  <strong>{t("assignments:drawer.notifyFamilies")}</strong>
-                  <span>{t("assignments:drawer.notifyFamiliesHelp")}</span>
+                  <span className="assignments-option-row__title">
+                    <strong>{t("assignments:drawer.notifyFamilies")}</strong>
+                    <InfoTip
+                      text={t("assignments:drawer.notifyFamiliesHelp")}
+                      label={t("assignments:drawer.notifyFamilies")}
+                    />
+                  </span>
                 </div>
                 <label className="assignments-switch">
                   <input
@@ -582,8 +729,13 @@ const CreateAssignmentForm = ({
               {!isLessonSummary && (
                 <div className="assignments-option-row">
                   <div className="assignments-option-row__copy">
-                    <strong>{t("assignments:drawer.notifyOnGrade")}</strong>
-                    <span>{t("assignments:drawer.notifyOnGradeHelp")}</span>
+                    <span className="assignments-option-row__title">
+                      <strong>{t("assignments:drawer.notifyOnGrade")}</strong>
+                      <InfoTip
+                        text={t("assignments:drawer.notifyOnGradeHelp")}
+                        label={t("assignments:drawer.notifyOnGrade")}
+                      />
+                    </span>
                   </div>
                   <label className="assignments-switch">
                     <input

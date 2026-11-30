@@ -1,8 +1,8 @@
-import { AI_LANGUAGE_OPTIONS } from '../../../constants/aiLanguages';
+import { AI_LANGUAGE_OPTIONS } from '../../../constants/aiLanguages.js';
 import {
     AI_GENERATED_QUESTION_TYPES,
     DEFAULT_PRACTICE_QUESTION_TYPES,
-} from '../../../constants/practiceQuestionTypes';
+} from '../../../constants/practiceQuestionTypes.js';
 
 // The generator only authors these types; a teacher adds the objective ones from the pool
 // editor or a CSV import, so they stay out of the allowed-type choices.
@@ -57,6 +57,7 @@ export const createInitialFormData = (semester = 1) => ({
     instructions: '',
     aiLanguages: ['en'],
     importedQuestions: [],
+    gradebookCategory: '',
     practiceConfig: {
         ...DEFAULT_PRACTICE_CONFIG,
         allowedQuestionTypes: [...DEFAULT_PRACTICE_CONFIG.allowedQuestionTypes],

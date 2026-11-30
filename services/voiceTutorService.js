@@ -10,6 +10,9 @@ import TutorLesson from "../models/TutorLesson.js";
 import TutorWallet from "../models/TutorWallet.js";
 import Subject from "../models/Subject.js";
 import Student from "../models/Student.js";
+import Class from "../models/Class.js";
+import HomeworkHelpSession from "../models/HomeworkHelpSession.js";
+import HomeworkHelperPreference from "../models/HomeworkHelperPreference.js";
 import AiCreditAccount from "../models/AiCreditAccount.js";
 
 import { connectAi } from "../utils/connectAi.js";
@@ -52,6 +55,17 @@ import {
   transcribeAudio,
 } from "./voiceSpeech.js";
 import { classRoster, scrubVoiceTurn } from "./voiceTutorPrivacy.js";
+import {
+  buildTutorSource,
+  VOICE_MAX_TURNS_PER_SESSION,
+} from "./tutorSourceCore.js";
+import { HOMEWORK_PROMPT_VERSIONS } from "./homeworkPromptVersions.js";
+import { homeworkPlatformOn } from "./homeworkHelperService.js";
+import { getReviewLesson, liveLessonsOn } from "./liveLessonService.js";
+import {
+  allowedHomeworkModes,
+  detectRequestedMode,
+} from "./homeworkHelperCore.js";
 
 const badRequest = (message) =>
   Object.assign(new Error(message), { statusCode: 400 });
@@ -61,6 +75,43 @@ const forbidden = (message, code) =>
   Object.assign(new Error(message), { statusCode: 403, code });
 const paymentRequired = (message, code = "VOICE_TUTOR_NO_CREDIT") =>
   Object.assign(new Error(message), { statusCode: 402, code });
+
+const explainRefused = (until) =>
+  until
+    ? Object.assign(
+        new Error("Full answers are paused for this class right now."),
+        {
+          statusCode: 403,
+          code: "HOMEWORK_EXPLAIN_BLOCKED",
+          data: { until: until.toISOString() },
+        },
+      )
+    : Object.assign(new Error('A parent can turn on "Show me how".'), {
+        statusCode: 403,
+        code: "HOMEWORK_MODE_NOT_ALLOWED",
+      });
+
+/** The §2.1 mode gate, shared with the written helper; a client mode is never trusted. */
+const sourceModesFor = async ({
+  schoolId,
+  student,
+  classId,
+  settings = null,
+}) => {
+  const resolvedSettings = settings || (await getTutorSettings(schoolId));
+  const [preference, classAccess] = await Promise.all([
+    HomeworkHelperPreference.findOne({
+      school: schoolId,
+      student: student._id,
+    }).lean(),
+    getClassAccess(schoolId, classId || student.currentClass),
+  ]);
+  return allowedHomeworkModes({
+    settings: resolvedSettings,
+    preference,
+    classAccess,
+  });
+};
 
 const MAX_SESSION_MESSAGES = 60;
 const MAX_TRANSCRIPT_CHARS = 1000;
@@ -550,13 +601,20 @@ export const activeVoiceSession = async ({ schoolId, student }) => {
     updatedAt: { $gte: new Date(Date.now() - ACTIVE_SESSION_WINDOW_MS) },
   })
     .sort({ updatedAt: -1 })
-    .select("_id lessonLabel subjectName updatedAt")
+    .select("_id lessonLabel subjectName source.kind source.problemCount source.title updatedAt")
     .lean();
   if (!row) return null;
   return {
     id: String(row._id),
     lessonLabel: row.lessonLabel || "",
     subjectName: row.subjectName || "",
+    source: row.source?.kind
+      ? {
+          kind: row.source.kind,
+          title: row.source.title || "",
+          problemCount: Number(row.source.problemCount) || 0,
+        }
+      : null,
     updatedAt: row.updatedAt || null,
   };
 };
@@ -640,6 +698,20 @@ const shapeSession = (session, wallet, config) => ({
   lesson: session.lesson
     ? { id: String(session.lesson), label: session.lessonLabel || "" }
     : null,
+  // A source session talks about the child's homework; the text itself stays on
+  // the server, so the board only needs its size.
+  source: session.source?.kind
+    ? {
+        kind: session.source.kind,
+        title: session.source.title || "",
+        problemCount: Number(session.source.problemCount) || 0,
+        chars: Number(session.source.chars) || 0,
+        truncated: Boolean(session.source.truncated),
+      }
+    : null,
+  ...(session.source?.kind
+    ? { mode: session.mode === "explain" ? "explain" : "guide" }
+    : {}),
   messages: (session.messages || []).map(publicMessage),
   messageCount: session.messageCount || 0,
   creditsSpent: session.creditsSpent || 0,
@@ -688,15 +760,458 @@ const openingTurn = (lessonTitle, language = "en") => {
   };
 };
 
+/**
+ * The first turn of a homework session. It is fixed, not generated: the child
+ * already sees the problems, so the only useful opening is an invitation to
+ * start. It costs no AI call and opens the board as soon as it is saved.
+ */
+const sourceOpeningTurn = (language = "en") => {
+  const arabic = language === "ar";
+  const lead = arabic
+    ? "لننظر إلى واجبك معًا."
+    : "Let's look at your homework together.";
+  const followUp = arabic
+    ? "اختر مسألة وأخبرني بما تعرفه عنها، أو أين تحتاج المساعدة."
+    : "Pick a problem and tell me what you already know, or where you are stuck.";
+  return {
+    role: "tutor",
+    text: `${lead} ${followUp}`,
+    spoken: `${lead} ${followUp}`,
+    lead,
+    emphasis: "",
+    blocks: [],
+    followUp,
+    stage: "prompt",
+    credits: 0,
+    promptVersion: HOMEWORK_PROMPT_VERSIONS.source,
+    at: new Date(),
+  };
+};
+
+const homeworkProblemText = (problems = []) =>
+  problems
+    .map(
+      (problem) =>
+        `${problem.label || Number(problem.index) + 1}. ${String(problem.text || "").trim()}`,
+    )
+    .filter((line) => line.replace(/^\S+\.\s*/, "").trim())
+    .join("\n\n");
+
+/**
+ * A voice session that talks about a homework page instead of a lesson. The
+ * source is the scrubbed text the photo read already stored; the image is
+ * never read again, and no lesson or standards are consulted.
+ */
+const startSourceVoiceSession = async ({
+  schoolId,
+  student,
+  homeworkSessionId,
+  language = "",
+  lazy = false,
+  timing = null,
+}) => {
+  const marks = timing || createTurnTiming();
+  if (!homeworkPlatformOn()) {
+    throw Object.assign(
+      new Error("The homework helper is not available right now."),
+      { statusCode: 503, code: "HOMEWORK_DISABLED_PLATFORM" },
+    );
+  }
+  const config = await sessionConfig(schoolId);
+  marks.step("config");
+  const wallet = await assertVoiceAccess({ schoolId, student, config });
+  marks.step("access");
+
+  const homeworkId = objectId(homeworkSessionId);
+  if (!homeworkId) throw badRequest("Pick the homework you want to talk about.");
+  const homework = await HomeworkHelpSession.findOne({
+    _id: homeworkId,
+    school: schoolId,
+    student: student._id,
+  })
+    .select(
+      "grade class subject language languageLevel problems purgedAt",
+    )
+    .lean();
+  if (!homework) throw notFound("That homework is not yours.");
+  if (homework.purgedAt)
+    throw badRequest("This homework is no longer available.");
+  const problems = (homework.problems || []).filter(
+    (problem) => String(problem.text || "").trim(),
+  );
+  const sourceText = homeworkProblemText(problems);
+  if (!sourceText)
+    throw badRequest("This homework has no questions to talk about yet.");
+  marks.step("context");
+
+  const settings = await getTutorSettings(schoolId);
+  if (settings.homeworkEnabled !== true) {
+    throw forbidden("Homework help is turned off right now.", "HOMEWORK_OFF");
+  }
+  // The child sees both modes before the first turn and can tap either.
+  const modes = await sourceModesFor({
+    schoolId,
+    student,
+    classId: homework.class || student.currentClass,
+    settings,
+  });
+
+  const roster = await classRoster({
+    schoolId,
+    classId: homework.class || student.currentClass,
+  });
+  const name = [student.firstName, student.lastName]
+    .map((part) => String(part || "").trim())
+    .filter(Boolean)
+    .join(" ");
+  const built = buildTutorSource({
+    kind: "photo",
+    text: sourceText,
+    origin: String(homework._id),
+    name,
+    roster,
+  });
+  const source = {
+    ...built,
+    problemCount: problems.length,
+  };
+  const sessionLanguage =
+    String(language || homework.language).slice(0, 2).toLowerCase() === "ar"
+      ? "ar"
+      : "en";
+  const languageLevel = homework.languageLevel || "on_level";
+  const subjectName = homework.subject
+    ? (
+        await Subject.findOne({ _id: homework.subject, school: schoolId })
+          .select("name")
+          .lean()
+      )?.name || ""
+    : "";
+  marks.step("source");
+
+  const turnId = new mongoose.Types.ObjectId();
+  const message = { ...sourceOpeningTurn(sessionLanguage), turnId };
+  const speechSegments = [
+    { kind: "lead", text: message.lead },
+    { kind: "followUp", text: message.followUp },
+  ].filter((segment) => segment.text);
+  const speechSeconds = Math.min(
+    config.maxSpeechSeconds,
+    speechSecondsFor(speechSegments, message.spoken),
+  );
+  message.segments = speechSegments.map((segment, index) => ({
+    kind: segment.kind,
+    index,
+    text: segment.text,
+  }));
+  let clips = [];
+  let speech = null;
+  let audioFailed = false;
+  if (!lazy) {
+    ({ clips, speech, audioFailed } = await speakReply({
+      segments: speechSegments,
+      spoken: message.spoken,
+      config,
+      schoolId,
+      event: "voice_tutor_source_opening_tts",
+    }));
+  }
+  message.speechSeconds = lazy || clips.length || speech ? speechSeconds : 0;
+  marks.step("speech");
+
+  // The opening is free to the student; only its spoken seconds reach the ledger.
+  const providerCostCents = message.speechSeconds
+    ? voiceCostCents({
+        speechSeconds: message.speechSeconds,
+        modelRates: config.meters.modelRates,
+        ttsCentsPerMinute: config.meters.ttsCentsPerMinute,
+      })
+    : 0;
+  if (providerCostCents > 0) {
+    await chargeUsage({
+      schoolId,
+      userId: student.user,
+      feature: "voice-tutor-opening",
+      outcome: "done",
+      rates: config.meters.modelRates,
+      extraCostCents: providerCostCents,
+      chargedCents: 0,
+      audio: {
+        transcriptSeconds: 0,
+        speechSeconds: message.speechSeconds,
+        sttModel: config.sttModel,
+        ttsModel: config.ttsModel,
+      },
+      refs: { student: student._id },
+    });
+  }
+
+  const session = await TutorVoiceSession.create({
+    school: schoolId,
+    student: student._id,
+    user: student.user,
+    subject: homework.subject || undefined,
+    subjectName,
+    source,
+    promptVersion: HOMEWORK_PROMPT_VERSIONS.source,
+    classId: homework.class || student.currentClass || undefined,
+    grade: homework.grade,
+    language: sessionLanguage,
+    languageLevel,
+    mode: "guide",
+    messages: [message],
+    messageCount: 1,
+    providerCostCents,
+    chargedCents: 0,
+    profitCents: -providerCostCents,
+  });
+  marks.step("save");
+  const shaped = shapeSession(session.toObject(), wallet, config);
+  const base = {
+    ...shaped,
+    lesson: null,
+    allowedModes: modes.allowed,
+    explainBlockedUntil: modes.explainBlockedUntil,
+    explainReason: modes.explainReason,
+    turnId: String(turnId),
+    audioFailed,
+  };
+  if (lazy) {
+    return {
+      ...base,
+      audio: null,
+      segments: [],
+      clips: clipMetadata(message.segments),
+      audioPending: true,
+    };
+  }
+  return {
+    ...base,
+    audio: audioSource(speech),
+    segments: clips,
+  };
+};
+
+/**
+ * A voice session that reviews one finished live lesson. Same opening shape and
+ * free first turn as a photo source, but the words come only from the lesson
+ * the student may already replay, read through safeSlide.
+ */
+const startLessonSourceVoiceSession = async ({
+  schoolId,
+  student,
+  liveSessionId,
+  language = "",
+  lazy = false,
+  timing = null,
+}) => {
+  const marks = timing || createTurnTiming();
+  if (!homeworkPlatformOn() || !liveLessonsOn()) {
+    throw Object.assign(new Error("That lesson is not available to review."), {
+      statusCode: 404,
+      code: "HOMEWORK_LESSON_NOT_FOUND",
+      expose: true,
+    });
+  }
+  const config = await sessionConfig(schoolId);
+  marks.step("config");
+  const wallet = await assertVoiceAccess({ schoolId, student, config });
+  marks.step("access");
+
+  const lesson = await getReviewLesson({
+    schoolId,
+    user: { _id: student.user },
+    sessionId: liveSessionId,
+  });
+  if (!String(lesson.text || "").trim()) {
+    throw badRequest("This lesson has no words to review.");
+  }
+  marks.step("context");
+
+  const settings = await getTutorSettings(schoolId);
+  if (settings.homeworkEnabled !== true) {
+    throw forbidden("Homework help is turned off right now.", "HOMEWORK_OFF");
+  }
+  const modes = await sourceModesFor({
+    schoolId,
+    student,
+    classId: lesson.classId,
+    settings,
+  });
+
+  const [classDoc, roster] = await Promise.all([
+    Class.findOne({ _id: lesson.classId, school: schoolId })
+      .select("grade academicYear")
+      .lean(),
+    classRoster({ schoolId, classId: lesson.classId }),
+  ]);
+  const grade =
+    Number(classDoc?.grade) || (await studentScope({ schoolId, student })).grade;
+  const name = [student.firstName, student.lastName]
+    .map((part) => String(part || "").trim())
+    .filter(Boolean)
+    .join(" ");
+  const built = buildTutorSource({
+    kind: "lesson",
+    text: lesson.text,
+    origin: lesson.origin,
+    name,
+    roster,
+  });
+  const source = {
+    ...built,
+    title: lesson.title,
+    subjectName: lesson.subjectName,
+  };
+  const sessionLanguage =
+    String(language).slice(0, 2).toLowerCase() === "ar" ? "ar" : "en";
+  const languageLevel = await studentLanguageLevel({
+    schoolId,
+    student,
+    grade,
+  });
+  marks.step("source");
+
+  const turnId = new mongoose.Types.ObjectId();
+  const title =
+    lesson.title ||
+    (sessionLanguage === "ar" ? "هذا الدرس" : "this lesson");
+  const message = {
+    ...openingTurn(title, sessionLanguage),
+    turnId,
+    promptVersion: HOMEWORK_PROMPT_VERSIONS.sourceLesson,
+  };
+  const speechSegments = [
+    { kind: "lead", text: message.lead },
+    { kind: "followUp", text: message.followUp },
+  ].filter((segment) => segment.text);
+  const speechSeconds = Math.min(
+    config.maxSpeechSeconds,
+    speechSecondsFor(speechSegments, message.spoken),
+  );
+  message.segments = speechSegments.map((segment, index) => ({
+    kind: segment.kind,
+    index,
+    text: segment.text,
+  }));
+  let clips = [];
+  let speech = null;
+  let audioFailed = false;
+  if (!lazy) {
+    ({ clips, speech, audioFailed } = await speakReply({
+      segments: speechSegments,
+      spoken: message.spoken,
+      config,
+      schoolId,
+      event: "voice_tutor_source_opening_tts",
+    }));
+  }
+  message.speechSeconds = lazy || clips.length || speech ? speechSeconds : 0;
+  marks.step("speech");
+
+  const providerCostCents = message.speechSeconds
+    ? voiceCostCents({
+        speechSeconds: message.speechSeconds,
+        modelRates: config.meters.modelRates,
+        ttsCentsPerMinute: config.meters.ttsCentsPerMinute,
+      })
+    : 0;
+  if (providerCostCents > 0) {
+    await chargeUsage({
+      schoolId,
+      userId: student.user,
+      feature: "voice-tutor-opening",
+      outcome: "done",
+      rates: config.meters.modelRates,
+      extraCostCents: providerCostCents,
+      chargedCents: 0,
+      audio: {
+        transcriptSeconds: 0,
+        speechSeconds: message.speechSeconds,
+        sttModel: config.sttModel,
+        ttsModel: config.ttsModel,
+      },
+      refs: { student: student._id },
+    });
+  }
+
+  const session = await TutorVoiceSession.create({
+    school: schoolId,
+    student: student._id,
+    user: student.user,
+    subjectName: lesson.subjectName,
+    lessonLabel: lesson.title,
+    source,
+    promptVersion: HOMEWORK_PROMPT_VERSIONS.sourceLesson,
+    classId: lesson.classId,
+    grade,
+    language: sessionLanguage,
+    languageLevel,
+    mode: "guide",
+    messages: [message],
+    messageCount: 1,
+    providerCostCents,
+    chargedCents: 0,
+    profitCents: -providerCostCents,
+  });
+  marks.step("save");
+  const shaped = shapeSession(session.toObject(), wallet, config);
+  const base = {
+    ...shaped,
+    lesson: null,
+    allowedModes: modes.allowed,
+    explainBlockedUntil: modes.explainBlockedUntil,
+    explainReason: modes.explainReason,
+    turnId: String(turnId),
+    audioFailed,
+  };
+  if (lazy) {
+    return {
+      ...base,
+      audio: null,
+      segments: [],
+      clips: clipMetadata(message.segments),
+      audioPending: true,
+    };
+  }
+  return {
+    ...base,
+    audio: audioSource(speech),
+    segments: clips,
+  };
+};
+
 export const startVoiceSession = async ({
   schoolId,
   student,
   subjectId,
   lessonId,
+  homeworkSessionId = null,
+  liveSessionId = null,
   language = "en",
   lazy = false,
   timing = null,
 }) => {
+  if (liveSessionId) {
+    return startLessonSourceVoiceSession({
+      schoolId,
+      student,
+      liveSessionId,
+      language,
+      lazy,
+      timing,
+    });
+  }
+  if (homeworkSessionId) {
+    return startSourceVoiceSession({
+      schoolId,
+      student,
+      homeworkSessionId,
+      language,
+      lazy,
+      timing,
+    });
+  }
   const marks = timing || createTurnTiming();
   const config = await sessionConfig(schoolId);
   marks.step("config");
@@ -917,6 +1432,16 @@ export const getVoiceSession = async ({ schoolId, student, sessionId }) => {
   const shaped = shapeSession(session.toObject(), wallet, config);
   if (lesson) shaped.lesson = publicLesson(lesson);
   if (subject) shaped.subject = { id: String(session.subject), name: subject.name };
+  if (session.source?.kind) {
+    const modes = await sourceModesFor({
+      schoolId,
+      student,
+      classId: session.classId,
+    });
+    shaped.allowedModes = modes.allowed;
+    shaped.explainBlockedUntil = modes.explainBlockedUntil;
+    shaped.explainReason = modes.explainReason;
+  }
   return shaped;
 };
 
@@ -952,7 +1477,9 @@ const findTurnSession = async ({ schoolId, student, sessionId }) => {
     student: student._id,
   })
     // $slice cannot be combined with "messages.<field>" paths (path collision).
-    .select("status classId language languageLevel grade subject lesson rightCount")
+    .select(
+      "status classId language languageLevel grade subject subjectName lesson source mode promptVersion rightCount messageCount",
+    )
     .slice("messages", -8)
     .lean();
   if (!session) throw notFound("This voice session is not yours.");
@@ -970,6 +1497,8 @@ export const buildTurnMessages = ({
   turnId,
   price = 0,
   speechSeconds = 0,
+  promptVersion = "",
+  mode = "",
   at = new Date(),
 }) => {
   const storedSegments = (segments || speechSegmentsFor(parsed)).map(
@@ -982,12 +1511,17 @@ export const buildTurnMessages = ({
   return {
     segments: storedSegments,
     messages: [
-      {
-        role: "student",
-        text: transcript,
-        transcriptSeconds,
-        at,
-      },
+      // A straight-answer request may carry no words of its own.
+      ...(transcript
+        ? [
+            {
+              role: "student",
+              text: transcript,
+              transcriptSeconds,
+              at,
+            },
+          ]
+        : []),
       {
         role: "tutor",
         turnId,
@@ -1003,7 +1537,9 @@ export const buildTurnMessages = ({
         stage: parsed.stage,
         verdict: parsed.verdict || "",
         wrapUp: Boolean(parsed.wrapUp),
+        mode,
         lessonIds: lessons.map((lesson) => lesson._id),
+        ...(promptVersion ? { promptVersion } : {}),
         tokens: Number(reply?.totalTokenCount) || 0,
         credits: price,
         speechSeconds,
@@ -1026,6 +1562,7 @@ export const askVoice = async ({
   text = "",
   durationMs = 0,
   lazy = false,
+  mode = "",
   timing = null,
 }) => {
   const marks = timing || createTurnTiming();
@@ -1034,6 +1571,19 @@ export const askVoice = async ({
     throw badRequest(
       "This voice session has ended. Start a new lesson to keep talking.",
     );
+  if ((Number(session.messageCount) || 0) >= VOICE_MAX_TURNS_PER_SESSION) {
+    // Close it now so the resume card cannot offer a session that is full.
+    await TutorVoiceSession.updateOne(
+      { _id: session._id, school: schoolId, student: student._id, status: "active" },
+      { $set: { status: "ended", endedAt: new Date() } },
+    );
+    throw Object.assign(
+      new Error(
+        "This lesson has reached its turn limit. Start a new lesson to keep talking.",
+      ),
+      { statusCode: 409, code: "VOICE_SESSION_FULL" },
+    );
+  }
   marks.step("session");
 
   const config = await sessionConfig(schoolId);
@@ -1042,11 +1592,37 @@ export const askVoice = async ({
   const wallet = await assertVoiceAccess({ schoolId, student, config });
   marks.step("access");
 
+  // A homework session reads only the stored source; a lesson session keeps
+  // its pinned lesson, standards and subject exactly as before.
+  const isSource = Boolean(session.source?.kind);
+  const requestedMode = String(mode || "").trim();
+  let sourceModes = null;
+  if (isSource) {
+    if (requestedMode && !["guide", "explain"].includes(requestedMode)) {
+      throw badRequest("Pick how you want help.");
+    }
+    sourceModes = await sourceModesFor({
+      schoolId,
+      student,
+      classId: session.classId,
+    });
+    if (
+      requestedMode === "explain" &&
+      !sourceModes.allowed.includes("explain")
+    ) {
+      throw explainRefused(sourceModes.explainBlockedUntil);
+    }
+  }
+  marks.step("modes");
+
   let transcript = String(text || "")
     .trim()
     .slice(0, MAX_TRANSCRIPT_CHARS);
   let transcriptSeconds = 0;
-  if (!transcript) {
+  // A tapped worked-solution request carries no words and has no recording.
+  const tappedExplain =
+    isSource && requestedMode === "explain" && !transcript && !audio;
+  if (!transcript && !tappedExplain) {
     const audioResult = await transcribeAudio({
       buffer: audio,
       mimeType,
@@ -1059,40 +1635,71 @@ export const askVoice = async ({
       Math.min(config.maxTranscriptSeconds, Number(durationMs) / 1000 || 0),
     );
   }
-  if (!transcript) throw badRequest("Say something first, then send it.");
-  marks.step("transcribe");
 
-  const [subjectDoc, standards, lessons, roster] = await Promise.all([
-    Subject.findOne({ _id: session.subject, school: schoolId })
-      .select("name")
-      .lean(),
-    sessionStandards({
-      schoolId,
-      subjectId: session.subject,
-      grade: session.grade,
-    }),
-    // The session is pinned to one lesson, so the turn reads that lesson only.
-    pickLessons({
-      schoolId,
-      subjectId: session.subject,
-      grade: session.grade,
-      question: transcript,
-      lessonId: session.lesson,
-      pinned: true,
-    }),
-    classRoster({
-      schoolId,
-      classId: session.classId || student.currentClass,
-    }),
-  ]);
-  if (!lessons.length)
-    throw badRequest(
-      "This lesson is no longer available. Ask your teacher to check it.",
+  const explainAnsweringCheck =
+    isSource &&
+    ["solution", "feedback"].includes(
+      [...(session.messages || [])]
+        .reverse()
+        .find((row) => row.role === "tutor")?.stage || "",
     );
+  // The mode is chosen by tap or by voice; a request the gate forbids falls
+  // back to the guide ladder, which has its own stuck rules.
+  let turnMode = "guide";
+  if (isSource) {
+    const wantsExplain =
+      requestedMode === "explain" ||
+      detectRequestedMode(transcript) === "explain";
+    if (wantsExplain && sourceModes.allowed.includes("explain")) {
+      turnMode = "explain";
+    }
+  }
+  // A tap on "Show me the steps" has no words of its own.
+  if (!transcript && turnMode !== "explain") {
+    throw badRequest("Say something first, then send it.");
+  }
+  if (!transcript && explainAnsweringCheck) {
+    throw badRequest("Say your answer first, then send it.");
+  }
+  marks.step("transcribe");
+  const roster = await classRoster({
+    schoolId,
+    classId: session.classId || student.currentClass,
+  });
+  let subjectDoc = null;
+  let standards = [];
+  let lessons = [];
+  if (!isSource) {
+    const context = await Promise.all([
+      Subject.findOne({ _id: session.subject, school: schoolId })
+        .select("name")
+        .lean(),
+      sessionStandards({
+        schoolId,
+        subjectId: session.subject,
+        grade: session.grade,
+      }),
+      // The session is pinned to one lesson, so the turn reads that lesson only.
+      pickLessons({
+        schoolId,
+        subjectId: session.subject,
+        grade: session.grade,
+        question: transcript,
+        lessonId: session.lesson,
+        pinned: true,
+      }),
+    ]);
+    [subjectDoc, standards, lessons] = context;
+    if (!lessons.length)
+      throw badRequest(
+        "This lesson is no longer available. Ask your teacher to check it.",
+      );
+  }
   marks.step("context");
 
-  const lessonRow =
-    lessons.find((row) => String(row._id) === String(session.lesson)) || null;
+  const lessonRow = isSource
+    ? null
+    : lessons.find((row) => String(row._id) === String(session.lesson)) || null;
   const prior = (session.messages || []).map((message) => ({
     role: message.role,
     text: message.text,
@@ -1112,21 +1719,31 @@ export const askVoice = async ({
     student,
     roster,
   });
+  // A tapped worked-solution request carries no words of its own.
+  const turnText =
+    safe.transcript ||
+    (turnMode === "explain" ? "(The student asked for the worked solution.)" : "");
   const prompt = buildVoicePrompt({
-    transcript: safe.transcript,
+    transcript: turnText,
     lessons,
     standards,
-    subjectName: subjectDoc?.name || "this subject",
+    subjectName: isSource
+      ? session.subjectName ||
+        session.source.title ||
+        (session.language === "ar" ? "الواجبات" : "homework")
+      : subjectDoc?.name || "this subject",
     grade: session.grade,
     language: session.language,
     languageLevel: session.languageLevel,
     lesson: lessonRow,
+    source: isSource ? session.source : null,
     board: safe.prior,
     tries: countVoiceTries(prior),
     assessmentMode: true,
     firstReply,
     rightSoFar,
     questionType: nextQuestionType(prior),
+    mode: turnMode,
   });
 
   let reply;
@@ -1153,7 +1770,20 @@ export const askVoice = async ({
   }
   marks.step("ai");
 
-  const parsed = readVoiceReply(reply?.text, { lessons });
+  const parsed = readVoiceReply(reply?.text, {
+    lessons,
+    evidenceSource: isSource
+      ? {
+          text: session.source.text,
+          label: session.source.kind === "lesson"
+            ? session.source.title ||
+              (session.language === "ar" ? "هذا الدرس" : "this lesson")
+            : session.language === "ar"
+              ? "واجبك"
+              : "your homework",
+        }
+      : null,
+  });
   if (!parsed) {
     logger.warn("voice_tutor_reply_unusable", { schoolId: String(schoolId) });
     throw Object.assign(
@@ -1163,6 +1793,14 @@ export const askVoice = async ({
         code: "VOICE_TUTOR_EMPTY",
       },
     );
+  }
+  // The straight-answer turn is one of two shapes; an untagged reply counts
+  // as the solution, exactly as the written helper treats a missing tag.
+  if (turnMode === "explain") {
+    if (!["solution", "feedback"].includes(parsed.stage)) {
+      parsed.stage = "solution";
+    }
+    parsed.wrapUp = false;
   }
 
   const speechSegments = speechSegmentsFor(parsed);
@@ -1203,6 +1841,7 @@ export const askVoice = async ({
     sttCentsPerMinute: config.meters.sttCentsPerMinute,
     ttsCentsPerMinute: config.meters.ttsCentsPerMinute,
   });
+  // S-D4: voice charges its own AI-credit balance; TutorWallet is only the pause switch here.
   const price = config.messageCredits;
   const turnId = new mongoose.Types.ObjectId();
   const { segments: storedSegments, messages } = buildTurnMessages({
@@ -1215,6 +1854,16 @@ export const askVoice = async ({
     turnId,
     price,
     speechSeconds: billedSpeechSeconds,
+    promptVersion: isSource
+      ? session.source.kind === "lesson"
+        ? turnMode === "explain"
+          ? HOMEWORK_PROMPT_VERSIONS.explainVoiceLesson
+          : HOMEWORK_PROMPT_VERSIONS.sourceLesson
+        : turnMode === "explain"
+          ? HOMEWORK_PROMPT_VERSIONS.explainVoice
+          : HOMEWORK_PROMPT_VERSIONS.source
+      : "",
+    mode: isSource ? turnMode : "",
   });
 
   const [charge] = await Promise.all([
@@ -1242,6 +1891,7 @@ export const askVoice = async ({
         $push: {
           messages: { $each: messages, $slice: -MAX_SESSION_MESSAGES },
         },
+        $set: isSource ? { mode: turnMode } : {},
         $inc: {
           messageCount: 1,
           rightCount: rightNow,
@@ -1277,6 +1927,14 @@ export const askVoice = async ({
     questionType: parsed.questionType,
     spoken: parsed.spoken,
     lesson: publicLesson(lessonRow),
+    ...(isSource
+      ? {
+          mode: turnMode,
+          allowedModes: sourceModes.allowed,
+          explainBlockedUntil: sourceModes.explainBlockedUntil,
+          explainReason: sourceModes.explainReason,
+        }
+      : {}),
     turnId: String(turnId),
     audioFailed,
     voice: walletCopy(after, price),
@@ -1295,6 +1953,76 @@ export const askVoice = async ({
     audio: audioSource(speech),
     segments: clips,
   };
+};
+
+/**
+ * Hearing check before a turn is judged. A source session transcribes without
+ * answering, so the child can fix a mis-heard answer first. Lesson sessions
+ * keep their existing one-shot flow; only the provider cost reaches the ledger.
+ */
+export const transcribeVoiceTurn = async ({
+  schoolId,
+  student,
+  sessionId,
+  audio = null,
+  mimeType = "audio/webm",
+  durationMs = 0,
+}) => {
+  const session = await findTurnSession({ schoolId, student, sessionId });
+  if (session.status !== "active")
+    throw badRequest(
+      "This voice session has ended. Start a new lesson to keep talking.",
+    );
+  if (!session.source?.text)
+    throw badRequest("The transcript can only be checked for attached homework.");
+  if ((Number(session.messageCount) || 0) >= VOICE_MAX_TURNS_PER_SESSION) {
+    throw Object.assign(
+      new Error(
+        "This lesson has reached its turn limit. Start a new lesson to keep talking.",
+      ),
+      { statusCode: 409, code: "VOICE_SESSION_FULL" },
+    );
+  }
+  const config = await sessionConfig(schoolId);
+  await assertVoiceAccess({ schoolId, student, config });
+
+  const { text } = await transcribeAudio({
+    buffer: audio,
+    mimeType,
+    model: config.sttModel,
+    language: session.language || "en",
+  });
+  const transcript = String(text || "")
+    .trim()
+    .slice(0, MAX_TRANSCRIPT_CHARS);
+  const transcriptSeconds = Math.max(
+    0,
+    Math.min(config.maxTranscriptSeconds, Number(durationMs) / 1000 || 0),
+  );
+  const providerCostCents = voiceCostCents({
+    transcriptSeconds,
+    modelRates: config.meters.modelRates,
+    sttCentsPerMinute: config.meters.sttCentsPerMinute,
+  });
+  if (providerCostCents > 0) {
+    await chargeUsage({
+      schoolId,
+      userId: student.user,
+      feature: "voice-tutor-transcribe",
+      outcome: "done",
+      rates: config.meters.modelRates,
+      extraCostCents: providerCostCents,
+      chargedCents: 0,
+      audio: {
+        transcriptSeconds,
+        speechSeconds: 0,
+        sttModel: config.sttModel,
+        ttsModel: config.ttsModel,
+      },
+      refs: { student: student._id },
+    });
+  }
+  return { transcript, chars: transcript.length };
 };
 
 /**

@@ -25,6 +25,13 @@ const practiceService = {
         return response.data;
     },
 
+    // Teacher/Admin: Release submitted assessment results to students and record
+    // the released scores in the gradebook.
+    releaseAssessmentResults: async (assignmentId) => {
+        const response = await api.post(`/practice/assessment/${assignmentId}/release`);
+        return response.data;
+    },
+
     // Student: Get practice history for a standard
     getPracticeHistory: async (standardId, params = {}) => {
         const response = await api.get(`/practice/history/${standardId}`, { params });

@@ -124,6 +124,10 @@
     "header": {
       "back": "العودة إلى المعايير"
     },
+    "context": {
+      "marks": "{{value}} درجة",
+      "countsToward": "تُحتسب ضمن {{category}}."
+    },
     "loading": {
       "preparing": "جارٍ إعداد سؤال مخصص لك..."
     },

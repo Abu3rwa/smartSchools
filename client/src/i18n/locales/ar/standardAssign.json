@@ -87,7 +87,8 @@
   },
   "confirm": {
     "removeAssignment": "إزالة هذا الإسناد؟",
-    "releaseSubmittedResults": "إتاحة {{count}} نتيجة مُرسلة للطلاب؟"
+    "releaseSubmittedResults": "إتاحة {{count}} نتيجة مُرسلة للطلاب؟",
+    "discardUnsavedChanges": "لديك تغييرات غير محفوظة. إغلاق دون حفظ؟"
   },
   "difficulty": {
     "easy": "سهل",
@@ -106,7 +107,8 @@
     "class": "الفصل",
     "searchPlaceholder": "ابحث في الإسنادات...",
     "semester": "الفصل الدراسي",
-    "subject": "المادة"
+    "subject": "المادة",
+    "kind": "النوع"
   },
   "form": {
     "aria": {
@@ -130,6 +132,7 @@
       "selectClassForSubjects": "اختر فصلًا لتحميل المواد المتاحة.",
       "selectClassSubjectStandard": "اختر الفصل والمادة أولًا لتحميل المعايير.",
       "separateGradebookHint": "تُسجَّل محاولات التقييم في سجل درجات SB منفصل.",
+      "generalTestCategory": "تُسجَّل الدرجات الصادرة في جدول درجات الإسنادات تحت هذه الفئة.",
       "showingStandardsForGrade": "عرض المعايير للصف {{grade}}",
       "teacherSubjectsOnly": "يتم عرض المواد المسندة لك فقط لهذا الفصل.",
       "useAssignButtonBelow": "استخدم زر الإسناد أدناه لحفظ هذا الإسناد."
@@ -142,6 +145,7 @@
       "classRequired": "الفصل *",
       "dueDateOptional": "تاريخ الاستحقاق (اختياري)",
       "endTimeOptional": "وقت الانتهاء (اختياري)",
+      "gradebookCategory": "فئة سجل الدرجات",
       "instructionsOptional": "التعليمات (اختياري)",
       "lockStudentOptions": "قفل خيارات الطالب (منع تغيير مرشحات الأسئلة).",
       "maxMarks": "الدرجة القصوى",
@@ -161,6 +165,7 @@
     },
     "options": {
       "gradedAssessmentSb": "تقييم بدرجات (سجل SB)",
+      "gradebookCategoryDefault": "افتراضي (عمل صفي)",
       "immediate": "فوري",
       "manualRelease": "إتاحة يدوية",
       "none": "بدون",
@@ -193,7 +198,8 @@
       "searchPlaceholder": "ابحث عن الطلاب بالاسم أو الرقم",
       "selectedCount": "تم تحديد {{count}}",
       "specificStudents": "طلاب محددون",
-      "wholeClass": "كل الفصل ({{count}} طالب)"
+      "wholeClass": "كل الفصل ({{count}} طالب)",
+      "generalTestWholeClass": "تُسند الاختبارات العامة إلى الفصل كاملاً."
     },
     "summary": {
       "class": "الفصل",
@@ -209,6 +215,50 @@
       "subject": "المادة",
       "title": "ملخص الإسناد",
       "untitledAssignment": "إسناد بدون عنوان"
+    },
+    "sections": {
+      "kind": "نوع الإسناد",
+      "what": "المعيار والتفاصيل",
+      "mode": "الوضع",
+      "who": "الفئة",
+      "when": "تاريخ الاستحقاق والملاحظات",
+      "more": "خيارات إضافية"
+    },
+    "kind": {
+      "standardsTitle": "تقييم على معيار",
+      "standardsDescription": "تدريب أو تقييم مرتبط بمعيار.",
+      "generalTitle": "اختبار عام",
+      "generalDescription": "أسئلتك المستوردة؛ لا يلزم معيار."
+    },
+    "more": {
+      "defaultLine": "الافتراضي: {{questions}} سؤال · جميع الأنواع · بلا حد زمني",
+      "customCount": "{{value}} إعدادات مخصصة"
+    },
+    "draft": {
+      "banner": "لديك إسناد غير مكتمل من {{time}}.",
+      "resume": "استئناف",
+      "discard": "تجاهل",
+      "saving": "جارٍ حفظ المسودة…",
+      "saved": "تم حفظ المسودة · {{time}}",
+      "savedJustNow": "تم حفظ المسودة · الآن",
+      "unavailable": "لم تُحفظ المسودة على هذا الجهاز",
+      "importedOmitted": "المسودة أكبر من الحد مع الأسئلة المستوردة، لذلك لم تُضمّن. أعد استيرادها بعد الاستئناف.",
+      "clearedClass": "الفصل",
+      "clearedSubject": "المادة",
+      "clearedStandard": "المعيار",
+      "clearedNotice": "تمت استعادة مسودتك. حُذفت العناصر غير المتاحة: {{fields}}."
+    },
+    "validation": {
+      "classRequired": "اختر فصلاً.",
+      "subjectRequired": "اختر مادة.",
+      "subjectUnavailable": "هذه المادة غير متاحة للفصل المحدد.",
+      "standardRequired": "اختر معياراً.",
+      "titleRequired": "أدخل اسم الإسناد.",
+      "studentsRequired": "اختر طالباً واحداً على الأقل.",
+      "importedQuestionsRequired": "استورد سؤالاً واحداً على الأقل لإنشاء اختبار عام.",
+      "grammarLevelRequired": "اختر مستوى نحواً واحداً على الأقل.",
+      "endAfterStart": "يجب أن يكون وقت الإغلاق بعد وقت الفتح.",
+      "passMarksTooHigh": "لا يمكن أن تتجاوز درجة النجاح الدرجة القصوى."
     }
   },
   "header": {
@@ -230,7 +280,8 @@
     "poolSize": "الحجم:",
     "questionsHeader": "الأسئلة",
     "semester": "الفصل الدراسي",
-    "workflow": "سير العمل:"
+    "workflow": "سير العمل:",
+    "kindHeader": "النوع"
   },
   "modal": {
     "assignStandardTitle": "إسناد معيار",
@@ -468,6 +519,7 @@
     "descriptionFallback": "لا يوجد وصف متاح لهذا المعيار حتى الآن."
   },
   "toasts": {
+    "reteachLinkFailed": "تم حفظ الإسناد، لكن تعذّر ربطه بدورة إعادة التعليم.",
     "assessmentResultsReleased": "تمت إتاحة نتائج التقييم",
     "assignmentNameRequired": "اسم الإسناد مطلوب.",
     "assignmentRemoved": "تمت إزالة الإسناد",

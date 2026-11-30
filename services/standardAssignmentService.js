@@ -105,19 +105,26 @@ export const sanitizeImportedQuestions = (input) => {
         if (!questionText) return { questions: [], error: `${label}: question text is required` };
 
         if (questionType === 'multiple_choice') {
-            const options = IMPORT_MC_LABELS.map((optionLabel, index) => {
-                const source = Array.isArray(item.options) ? item.options[index] : null;
-                return { label: optionLabel, text: str(source?.text, 500) };
-            });
-            if (options.some((option) => !option.text)) {
-                return { questions: [], error: `${label}: all four options are required` };
+            // The practice engine serves up to four options, so a question may carry two,
+            // three or four. Labels stay positional (A, B, ...) so the stored key matches
+            // what the student sees.
+            const provided = Array.isArray(item.options) ? item.options.slice(0, IMPORT_MC_LABELS.length) : [];
+            const options = provided.map((option, index) => ({
+                label: IMPORT_MC_LABELS[index],
+                text: str(option?.text, 500),
+            }));
+            if (options.length < 2) {
+                return { questions: [], error: `${label}: at least two options are required` };
             }
-            if (new Set(options.map((option) => option.text.toLowerCase())).size < 4) {
+            if (options.some((option) => !option.text)) {
+                return { questions: [], error: `${label}: every option needs text` };
+            }
+            if (new Set(options.map((option) => option.text.toLowerCase())).size < options.length) {
                 return { questions: [], error: `${label}: options must be distinct` };
             }
             const correctAnswer = str(item.correctAnswer, 1).toUpperCase();
-            if (!IMPORT_MC_LABELS.includes(correctAnswer)) {
-                return { questions: [], error: `${label}: correct answer must be A, B, C or D` };
+            if (!options.some((option) => option.label === correctAnswer)) {
+                return { questions: [], error: `${label}: correct answer must match one of the options` };
             }
             questions.push({ questionText, questionType, options, correctAnswer, explanation, difficulty, ...passageFields });
         } else if (questionType === 'true_false') {
@@ -468,6 +475,7 @@ export async function createStandardAssignmentWithPool(opts = {}) {
         title,
         academicYear = null,
         semester = null,
+        gradebookCategory = null,
         practiceConfig,
         assessmentConfig,
         preGeneratedQuestionCount,
@@ -505,6 +513,7 @@ export async function createStandardAssignmentWithPool(opts = {}) {
         students,
         dueDate,
         instructions,
+        gradebookCategory,
         notifyParents,
         notifyStudents,
         practiceConfig: resolvedPracticeConfig,

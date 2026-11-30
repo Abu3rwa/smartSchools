@@ -1,0 +1,250 @@
+import {
+    PRACTICE_MAX_OPTIONS,
+    PRACTICE_MIN_OPTIONS,
+    PRACTICE_PAIR_SEPARATOR,
+} from '../../../../constants/practiceQuestionTypes.js';
+
+export const IN_APP_QUIZ_TYPES = [
+    'multiple_choice',
+    'true_false',
+    'short_answer',
+    'multiple_select',
+    'fill_in_blank',
+    'matching',
+];
+
+export const MAX_IN_APP_QUESTIONS = 100;
+// A multiple-choice row is served with up to four options; multi-select can carry
+// the full practice range. Both share the same positional A..F labels.
+const MULTIPLE_CHOICE_MAX_OPTIONS = 4;
+export const IN_APP_OPTION_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+const MIN_PAIRS = 2;
+
+const text = (value) => String(value ?? '').trim();
+
+const withLabels = (rows) =>
+    rows
+        .slice(0, IN_APP_OPTION_LABELS.length)
+        .map((row, index) => ({ label: IN_APP_OPTION_LABELS[index], text: text(row?.text) }));
+
+export const normalizeInAppOptions = (options, { min = PRACTICE_MIN_OPTIONS, max = PRACTICE_MAX_OPTIONS } = {}) => {
+    const filled = withLabels(Array.isArray(options) ? options : []);
+    const count = Math.max(min, Math.min(max, filled.length || min));
+    return IN_APP_OPTION_LABELS.slice(0, count).map((label, index) => ({
+        label,
+        text: filled[index]?.text || '',
+    }));
+};
+
+const parseChoiceKeySet = (value) =>
+    text(value)
+        .split(PRACTICE_PAIR_SEPARATOR)
+        .map((entry) => entry.trim().toUpperCase())
+        .filter(Boolean);
+
+export const getBlankTokenIds = (questionText) => {
+    const ids = [];
+    const pattern = /\{\{\s*(?:blank:)?\s*([A-Za-z0-9_-]+)\s*\}\}/g;
+    let match = pattern.exec(String(questionText ?? ''));
+    while (match) {
+        if (!ids.includes(match[1])) ids.push(match[1]);
+        match = pattern.exec(String(questionText ?? ''));
+    }
+    return ids;
+};
+
+const toBlanksFromQuestion = (question) => {
+    const stored = Array.isArray(question?.blanks) ? question.blanks : [];
+    return getBlankTokenIds(question?.questionText).map((id) => ({
+        id,
+        accepts: (stored.find((blank) => text(blank?.id) === id)?.accepts || [])
+            .map(text)
+            .filter(Boolean),
+    }));
+};
+
+/** A brand-new question already shows the minimum editable answer set for its type. */
+export const createInAppQuestion = (questionType) => {
+    switch (questionType) {
+        case 'true_false':
+            return { questionType, questionText: '', correctAnswer: 'true' };
+        case 'short_answer':
+            return { questionType, questionText: '', correctAnswer: '', acceptableAnswers: [] };
+        case 'multiple_select':
+            return {
+                questionType,
+                questionText: '',
+                options: normalizeInAppOptions([], { max: PRACTICE_MAX_OPTIONS }),
+                correctAnswer: '',
+            };
+        case 'fill_in_blank':
+            return { questionType, questionText: '', blanks: [] };
+        case 'matching':
+            return {
+                questionType,
+                questionText: '',
+                matchingPairs: Array.from({ length: MIN_PAIRS }, () => ({ left: '', right: '' })),
+            };
+        case 'multiple_choice':
+        default:
+            return {
+                questionType: 'multiple_choice',
+                questionText: '',
+                options: normalizeInAppOptions([], { max: MULTIPLE_CHOICE_MAX_OPTIONS }),
+                correctAnswer: '',
+            };
+    }
+};
+
+/** Read a stored question (authoring or already-sanitised) into the editor shape. */
+export const normalizeInAppQuestion = (question = {}) => {
+    const questionType = IN_APP_QUIZ_TYPES.includes(question.questionType)
+        ? question.questionType
+        : 'multiple_choice';
+
+    if (questionType === 'multiple_choice') {
+        return {
+            questionType,
+            questionText: text(question.questionText),
+            options: normalizeInAppOptions(question.options, { max: MULTIPLE_CHOICE_MAX_OPTIONS }),
+            correctAnswer: text(question.correctAnswer).toUpperCase(),
+        };
+    }
+
+    if (questionType === 'true_false') {
+        const value = text(question.correctAnswer).toLowerCase();
+        return {
+            questionType,
+            questionText: text(question.questionText),
+            correctAnswer: value === 'false' ? 'false' : 'true',
+        };
+    }
+
+    if (questionType === 'short_answer') {
+        const answers = (Array.isArray(question.acceptableAnswers)
+            ? question.acceptableAnswers
+            : [question.correctAnswer].filter(Boolean)
+        )
+            .map(text)
+            .filter(Boolean);
+        return {
+            questionType,
+            questionText: text(question.questionText),
+            correctAnswer: answers[0] || '',
+            acceptableAnswers: answers,
+        };
+    }
+
+    if (questionType === 'multiple_select') {
+        return {
+            questionType,
+            questionText: text(question.questionText),
+            options: normalizeInAppOptions(question.options, { max: PRACTICE_MAX_OPTIONS }),
+            correctAnswer: parseChoiceKeySet(question.correctAnswer).join(PRACTICE_PAIR_SEPARATOR),
+        };
+    }
+
+    if (questionType === 'fill_in_blank') {
+        return {
+            questionType,
+            questionText: text(question.questionText),
+            blanks: toBlanksFromQuestion(question),
+        };
+    }
+
+    const matchingPairs = (Array.isArray(question.matchingPairs) ? question.matchingPairs : [])
+        .map((pair) => ({ left: text(pair?.left), right: text(pair?.right) }));
+    while (matchingPairs.length < MIN_PAIRS) matchingPairs.push({ left: '', right: '' });
+    return {
+        questionType: 'matching',
+        questionText: text(question.questionText),
+        matchingPairs,
+    };
+};
+
+export const toggleMultipleChoiceAnswer = (correctAnswer, label) =>
+    text(correctAnswer).toUpperCase() === label ? '' : label;
+
+export const toggleMultipleSelectAnswer = (correctAnswer, label) => {
+    const chosen = new Set(parseChoiceKeySet(correctAnswer));
+    if (chosen.has(label)) chosen.delete(label);
+    else chosen.add(label);
+    return IN_APP_OPTION_LABELS.filter((entry) => chosen.has(entry)).join(PRACTICE_PAIR_SEPARATOR);
+};
+
+export const splitAcceptedAnswers = (value) =>
+    String(value ?? '')
+        .split(/[\n,]/)
+        .map(text)
+        .filter(Boolean);
+
+const optionTexts = (options) => (Array.isArray(options) ? options : []).map((option) => text(option?.text));
+
+/**
+ * Returns null when every question can be graded, otherwise the first problem as
+ * a translation key plus the 1-based question number the teacher should fix.
+ */
+export const getInAppQuizError = (questions = []) => {
+    if (!Array.isArray(questions) || questions.length === 0) {
+        return { key: 'needQuestion' };
+    }
+
+    for (let index = 0; index < questions.length; index += 1) {
+        const question = questions[index];
+        const number = index + 1;
+        if (text(question?.questionText) === '') return { key: 'needPrompt', number };
+
+        const type = question?.questionType;
+
+        if (type === 'multiple_choice') {
+            const texts = optionTexts(question.options).filter(Boolean);
+            if (texts.length < PRACTICE_MIN_OPTIONS || texts.length > MULTIPLE_CHOICE_MAX_OPTIONS) {
+                return { key: 'multipleChoiceOptions', number };
+            }
+            if (new Set(texts.map((entry) => entry.toLowerCase())).size < texts.length) {
+                return { key: 'optionsDistinct', number };
+            }
+            const labels = new Set((question.options || []).filter((option) => text(option?.text)).map((option) => option.label));
+            if (!labels.has(text(question.correctAnswer).toUpperCase())) {
+                return { key: 'needCorrectOption', number };
+            }
+        } else if (type === 'multiple_select') {
+            const texts = optionTexts(question.options).filter(Boolean);
+            if (texts.length < PRACTICE_MIN_OPTIONS || texts.length > PRACTICE_MAX_OPTIONS) {
+                return { key: 'multipleSelectOptions', number };
+            }
+            if (new Set(texts.map((entry) => entry.toLowerCase())).size < texts.length) {
+                return { key: 'optionsDistinct', number };
+            }
+            const labels = new Set((question.options || []).filter((option) => text(option?.text)).map((option) => option.label));
+            const chosen = parseChoiceKeySet(question.correctAnswer);
+            if (chosen.length === 0) return { key: 'needCorrectOption', number };
+            if (chosen.some((label) => !labels.has(label))) return { key: 'needCorrectOption', number };
+        } else if (type === 'true_false') {
+            if (!['true', 'false'].includes(text(question.correctAnswer).toLowerCase())) {
+                return { key: 'needCorrectOption', number };
+            }
+        } else if (type === 'short_answer') {
+            const answers = (question.acceptableAnswers || []).map(text).filter(Boolean);
+            if (answers.length === 0) return { key: 'needShortAnswer', number };
+        } else if (type === 'fill_in_blank') {
+            const tokens = getBlankTokenIds(question.questionText);
+            if (tokens.length === 0) return { key: 'needBlankToken', number };
+            const blanks = toBlanksFromQuestion(question);
+            if (blanks.some((blank) => blank.accepts.length === 0)) {
+                return { key: 'needBlankAnswer', number };
+            }
+        } else if (type === 'matching') {
+            const pairs = (question.matchingPairs || [])
+                .map((pair) => ({ left: text(pair?.left), right: text(pair?.right) }))
+                .filter((pair) => pair.left || pair.right);
+            if (pairs.length < MIN_PAIRS) return { key: 'needPairs', number };
+            if (pairs.some((pair) => !pair.left || !pair.right)) return { key: 'incompletePair', number };
+        } else {
+            return { key: 'unsupportedType', number };
+        }
+    }
+
+    return null;
+};

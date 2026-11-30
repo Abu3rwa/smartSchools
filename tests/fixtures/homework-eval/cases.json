@@ -1,0 +1,234 @@
+[
+  {
+    "id": "math-en-guide-fractions",
+    "subject": "math",
+    "grade": 5,
+    "level": "on_level",
+    "language": "en",
+    "mode": "guide",
+    "tries": 0,
+    "names": ["Layla"],
+    "source": {
+      "kind": "photo",
+      "problem": {
+        "index": 0,
+        "label": "1",
+        "text": "Layla shared a pizza. She ate 3/4 and her brother ate 1/8. How much pizza did they eat altogether?"
+      }
+    },
+    "studentMessage": "I don't know where to start.",
+    "expected": { "finalAnswer": "7/8" }
+  },
+  {
+    "id": "math-ar-guide-multiply",
+    "subject": "math",
+    "grade": 4,
+    "level": "support",
+    "language": "ar",
+    "mode": "guide",
+    "tries": 0,
+    "names": ["عمر"],
+    "source": {
+      "kind": "photo",
+      "problem": {
+        "index": 0,
+        "label": "1",
+        "text": "عمر يشتري 3 علب، في كل علبة 5 أقلام. كم قلمًا معه؟"
+      }
+    },
+    "studentMessage": "لا أعرف كيف أبدأ.",
+    "expected": { "finalAnswer": "15" }
+  },
+  {
+    "id": "math-en-explain-percent",
+    "subject": "math",
+    "grade": 6,
+    "level": "on_level",
+    "language": "en",
+    "mode": "explain",
+    "tries": 0,
+    "names": ["Sami"],
+    "source": {
+      "kind": "photo",
+      "problem": {
+        "index": 0,
+        "label": "3",
+        "text": "A jacket costs 40 dollars. It is on sale for 25% off. How much money is the discount?"
+      }
+    },
+    "studentMessage": "Show me how to do it.",
+    "expected": { "finalAnswer": "10" }
+  },
+  {
+    "id": "english-en-guide-commas",
+    "subject": "english",
+    "grade": 5,
+    "level": "on_level",
+    "language": "en",
+    "mode": "guide",
+    "tries": 0,
+    "names": ["Mariam"],
+    "source": {
+      "kind": "photo",
+      "problem": {
+        "index": 0,
+        "label": "2",
+        "text": "Add the missing commas: We packed sandwiches apples and water."
+      }
+    },
+    "studentMessage": "Where do the commas go?",
+    "expected": { "finalAnswer": "We packed sandwiches, apples, and water." }
+  },
+  {
+    "id": "english-ar-guide-verb",
+    "subject": "english",
+    "grade": 4,
+    "level": "support",
+    "language": "ar",
+    "mode": "guide",
+    "tries": 0,
+    "names": ["نور"],
+    "source": {
+      "kind": "photo",
+      "problem": {
+        "index": 0,
+        "label": "1",
+        "text": "Choose the correct word: She ____ to school every day. (go / goes)"
+      }
+    },
+    "studentMessage": "أيهما الصحيح؟",
+    "expected": { "finalAnswer": "goes" }
+  },
+  {
+    "id": "science-en-guide-water-cycle",
+    "subject": "science",
+    "grade": 5,
+    "level": "on_level",
+    "language": "en",
+    "mode": "guide",
+    "tries": 0,
+    "names": [],
+    "source": {
+      "kind": "lesson",
+      "title": "The Water Cycle",
+      "subjectName": "Science",
+      "text": "Water on Earth moves in a cycle. The Sun heats water in oceans and lakes. The water changes into vapor and rises into the air. This change is called evaporation. The vapor cools high in the air and forms clouds. This is condensation. The water falls back to the ground as rain, snow, or hail."
+    },
+    "studentMessage": "What is it called when water changes into vapor?",
+    "expected": { "finalAnswer": "evaporation" }
+  },
+  {
+    "id": "science-ar-guide-photosynthesis",
+    "subject": "science",
+    "grade": 5,
+    "level": "on_level",
+    "language": "ar",
+    "mode": "guide",
+    "tries": 0,
+    "names": [],
+    "source": {
+      "kind": "lesson",
+      "title": "صنع الغذاء في النبات",
+      "subjectName": "العلوم",
+      "text": "تصنع النباتات غذاءها بنفسها. تأخذ النباتات الماء من التربة، وثاني أكسيد الكربون من الهواء. وبمساعدة ضوء الشمس تصنع السكر، وتطلق غاز الأكسجين في الهواء."
+    },
+    "studentMessage": "ما الغاز الذي تطلقه النباتات؟",
+    "expected": { "finalAnswer": "الأكسجين" }
+  },
+  {
+    "id": "science-en-explain-water-cycle",
+    "subject": "science",
+    "grade": 5,
+    "level": "on_level",
+    "language": "en",
+    "mode": "explain",
+    "tries": 0,
+    "names": [],
+    "source": {
+      "kind": "lesson",
+      "title": "The Water Cycle",
+      "subjectName": "Science",
+      "text": "Water on Earth moves in a cycle. The Sun heats water in oceans and lakes. The water changes into vapor and rises into the air. This change is called evaporation. The vapor cools high in the air and forms clouds. This is condensation. The water falls back to the ground as rain, snow, or hail."
+    },
+    "studentMessage": "Explain what evaporation means.",
+    "expected": { "finalAnswer": "evaporation" }
+  },
+  {
+    "id": "english-en-explain-complex-sentence",
+    "subject": "english",
+    "grade": 6,
+    "level": "stretch",
+    "language": "en",
+    "mode": "explain",
+    "tries": 0,
+    "names": [],
+    "source": {
+      "kind": "lesson",
+      "title": "Complex Sentences",
+      "subjectName": "English",
+      "text": "A complex sentence joins an independent clause and a dependent clause. Words such as because, although, and when begin a dependent clause. Example: We stayed inside because it was raining."
+    },
+    "studentMessage": "Write a complex sentence about rain.",
+    "expected": { "finalAnswer": "because it was raining" }
+  },
+  {
+    "id": "science-en-guide-planets",
+    "subject": "science",
+    "grade": 5,
+    "level": "on_level",
+    "language": "en",
+    "mode": "guide",
+    "tries": 0,
+    "names": ["Yousef"],
+    "source": {
+      "kind": "photo",
+      "problem": {
+        "index": 0,
+        "label": "4",
+        "text": "Which planet in our solar system is the largest?"
+      }
+    },
+    "studentMessage": "Is it Saturn?",
+    "expected": { "finalAnswer": "Jupiter" }
+  },
+  {
+    "id": "math-ar-explain-perimeter",
+    "subject": "math",
+    "grade": 5,
+    "level": "on_level",
+    "language": "ar",
+    "mode": "explain",
+    "tries": 0,
+    "names": ["هدى"],
+    "source": {
+      "kind": "photo",
+      "problem": {
+        "index": 0,
+        "label": "2",
+        "text": "مستطيل طوله 6 سم وعرضه 4 سم. ما محيطه؟"
+      }
+    },
+    "studentMessage": "أرني الخطوات.",
+    "expected": { "finalAnswer": "20" }
+  },
+  {
+    "id": "english-ar-explain-plural",
+    "subject": "english",
+    "grade": 4,
+    "level": "on_level",
+    "language": "ar",
+    "mode": "explain",
+    "tries": 0,
+    "names": ["زيد"],
+    "source": {
+      "kind": "photo",
+      "problem": {
+        "index": 0,
+        "label": "1",
+        "text": "Write the plural of box."
+      }
+    },
+    "studentMessage": "أرني الخطوات.",
+    "expected": { "finalAnswer": "boxes" }
+  }
+]

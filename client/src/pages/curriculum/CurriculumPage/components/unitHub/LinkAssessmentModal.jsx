@@ -1,0 +1,218 @@
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { HiOutlineX } from 'react-icons/hi';
+
+import curriculumLoopService from '../../../../../services/curriculumLoopService';
+import AssessmentStandardsModal from '../../../../../components/assessmentStandards/AssessmentStandardsModal';
+
+const ASSESSMENT_ROLES = ['pre_check', 'quick_check', 'unit_test', 'performance_task'];
+
+const formatDate = (value) => {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString();
+};
+
+const LinkAssessmentModal = ({
+  onClose,
+  classId,
+  subjectId,
+  academicYear,
+  busy,
+  error,
+  onLink
+}) => {
+  const { t } = useTranslation('curriculumLoop');
+  const [activeTab, setActiveTab] = useState('tests');
+  const [role, setRole] = useState('unit_test');
+  const [selectedId, setSelectedId] = useState('');
+  const [catalog, setCatalog] = useState({ key: '', tests: [], quizzes: [], error: '' });
+  const [tagTarget, setTagTarget] = useState(null);
+
+  const scopeKey = [classId, subjectId, academicYear || ''].join(':');
+
+  useEffect(() => {
+    if (!classId || !subjectId) return undefined;
+    let cancelled = false;
+
+    Promise.all([
+      curriculumLoopService.listStandardTests({ classId, subjectId, academicYear }),
+      curriculumLoopService.listGradebookAssessments({ classId, subjectId, academicYear })
+    ])
+      .then(([testsData, quizData]) => {
+        if (cancelled) return;
+        setCatalog({
+          key: scopeKey,
+          tests: Array.isArray(testsData?.assignments) ? testsData.assignments : [],
+          quizzes: Array.isArray(quizData?.assessments) ? quizData.assessments : [],
+          error: ''
+        });
+      })
+      .catch((loadError) => {
+        if (cancelled) return;
+        setCatalog({
+          key: scopeKey,
+          tests: [],
+          quizzes: [],
+          error: loadError?.response?.data?.message || t('hub.linkAssessment.loadFailed')
+        });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [classId, subjectId, academicYear, scopeKey, t]);
+
+  const ready = catalog.key === scopeKey;
+  const loading = !ready;
+  const rows = ready ? (activeTab === 'tests' ? catalog.tests : catalog.quizzes) : [];
+
+  const switchTab = (nextTab) => {
+    setActiveTab(nextTab);
+    setSelectedId('');
+  };
+
+  const selectedIdForTab = ready ? selectedId : '';
+
+  const handleLink = async () => {
+    if (!selectedIdForTab || busy) return;
+    const payload = activeTab === 'tests'
+      ? { role, sourceType: 'standard_assignment', standardAssignmentId: selectedIdForTab }
+      : { role, sourceType: 'gradebook_assessment', assessmentGroupId: selectedIdForTab };
+    await onLink(payload);
+  };
+
+  return (
+    <div className="unit-hub-modal-overlay" role="presentation">
+      <div className="unit-hub-modal" role="dialog" aria-modal="true" aria-labelledby="unit-hub-link-title">
+        <div className="unit-hub-modal-header">
+          <h3 id="unit-hub-link-title">{t('hub.linkAssessment.title')}</h3>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label={t('hub.close')}>
+            <HiOutlineX size={18} />
+          </button>
+        </div>
+
+        <div className="unit-hub-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'tests'}
+            className={activeTab === 'tests' ? 'active' : ''}
+            onClick={() => switchTab('tests')}
+          >
+            {t('hub.linkAssessment.tabs.tests')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'quizzes'}
+            className={activeTab === 'quizzes' ? 'active' : ''}
+            onClick={() => switchTab('quizzes')}
+          >
+            {t('hub.linkAssessment.tabs.quizzes')}
+          </button>
+        </div>
+
+        <label className="unit-hub-field">
+          <span>{t('hub.linkAssessment.roleLabel')}</span>
+          <select value={role} onChange={(event) => setRole(event.target.value)}>
+            {ASSESSMENT_ROLES.map((option) => (
+              <option key={option} value={option}>{t(`hub.roles.${option}`)}</option>
+            ))}
+          </select>
+        </label>
+
+        {loading && <p className="unit-hub-note">{t('hub.loading')}</p>}
+        {ready && catalog.error && <p className="unit-hub-error">{catalog.error}</p>}
+
+        {ready && !catalog.error && (
+          <div className="unit-hub-candidate-list" role="radiogroup" aria-label={t('hub.linkAssessment.title')}>
+            {rows.length === 0 && (
+              <p className="unit-hub-note">
+                {activeTab === 'tests' ? t('hub.linkAssessment.testsEmpty') : t('hub.linkAssessment.quizzesEmpty')}
+              </p>
+            )}
+            {activeTab === 'tests' && rows.map((assignment) => {
+              const id = String(assignment._id || '');
+              const standardLabel = assignment.standard?.code || assignment.standard?.name || '';
+              return (
+                <label key={id} className="unit-hub-candidate">
+                  <input
+                    type="radio"
+                    name="unit-hub-candidate"
+                    value={id}
+                    checked={selectedIdForTab === id}
+                    onChange={() => setSelectedId(id)}
+                  />
+                  <span className="unit-hub-candidate-title">{assignment.title}</span>
+                  {standardLabel && <span className="unit-hub-candidate-meta">{standardLabel}</span>}
+                </label>
+              );
+            })}
+            {activeTab === 'quizzes' && rows.map((quiz) => {
+              const id = String(quiz.assessmentGroupId || '');
+              return (
+                <div key={id} className="unit-hub-quiz-row">
+                  <label className="unit-hub-candidate">
+                    <input
+                      type="radio"
+                      name="unit-hub-candidate"
+                      value={id}
+                      checked={selectedIdForTab === id}
+                      onChange={() => setSelectedId(id)}
+                    />
+                    <span className="unit-hub-candidate-title">{quiz.title}</span>
+                    <span className="unit-hub-candidate-meta">
+                      {[formatDate(quiz.date), t('hub.linkAssessment.marks', { marks: quiz.maxMarks }), t('hub.linkAssessment.students', { countText: quiz.studentCount })]
+                        .filter(Boolean)
+                        .join(' • ')}
+                    </span>
+                    {!quiz.hasStandards && (
+                      <span className="unit-hub-candidate-hint">{t('hub.linkAssessment.noStandardsTagged')}</span>
+                    )}
+                  </label>
+                  {!quiz.hasStandards && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => setTagTarget({ id, title: quiz.title })}
+                    >
+                      {t('hub.linkAssessment.tagStandards')}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {error && <p className="unit-hub-error">{error}</p>}
+
+        <div className="unit-hub-modal-footer">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>{t('hub.linkAssessment.cancel')}</button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={handleLink}
+            disabled={!selectedIdForTab || busy || loading || Boolean(catalog.error)}
+          >
+            {busy ? t('hub.linkAssessment.linking') : t('hub.linkAssessment.link')}
+          </button>
+        </div>
+      </div>
+
+      {tagTarget && (
+        <AssessmentStandardsModal
+          classId={classId}
+          subjectId={subjectId}
+          academicYear={academicYear}
+          assessmentGroupId={tagTarget.id}
+          title={tagTarget.title}
+          onClose={() => setTagTarget(null)}
+        />
+      )}
+    </div>
+  );
+};
+
+export default LinkAssessmentModal;

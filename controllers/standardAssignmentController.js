@@ -12,6 +12,7 @@ import InterventionCase from "../models/InterventionCase.js";
 import AssessmentAuditLog from "../models/AssessmentAuditLog.js";
 import { PRACTICE_QUESTION_TYPES } from "../constants/practiceQuestionTypes.js";
 import GrammarTest from "../models/GrammarTest.js";
+import Grade from "../models/Grade.js";
 import Class from "../models/Class.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
 import {
@@ -31,6 +32,11 @@ import {
 } from "../helpers/academicYearScope.js";
 import { resolveRequestedLanguages } from "../utils/aiLanguageUtils.js";
 import {
+  deriveAssessmentKind,
+  GENERAL_STANDARD_CATEGORY,
+  GRAMMAR_STANDARD_CATEGORY,
+} from "../utils/assessmentKind.js";
+import {
   buildDefaultAssignmentTitle,
   createStandardAssignmentWithPool,
   resolvePreGeneratedQuestionCount,
@@ -38,6 +44,10 @@ import {
   validateQuestionPoolDefinitions,
   DEFAULT_PREGENERATED_QUESTION_COUNT,
 } from "../services/standardAssignmentService.js";
+import {
+  resolveOrCreateGeneralStandard,
+  resolveOrCreateGrammarStandard,
+} from "../services/hiddenStandardService.js";
 import standardsPracticeAIService from "../services/standardsPracticeAiService.js";
 import {
   generateGrammarQuestion,
@@ -46,6 +56,10 @@ import {
   normalizeGrammarLevels,
 } from "../services/grammarAssessmentService.js";
 import notificationService from "../services/notificationService.js";
+import {
+  gradeTypeFromGradebookCategory,
+  resolveGradebookCategory,
+} from "../utils/gradebookCategories.js";
 import logger from "../utils/logger.js";
 
 const normalizeTitle = (value = "") => String(value || "").trim();
@@ -114,101 +128,6 @@ const normalizeRegenDifficulty = (value) => {
     ? normalized
     : "medium";
 };
-
-const GRAMMAR_STANDARD_CATEGORY = "grammar_assessment";
-const GENERAL_STANDARD_CATEGORY = "general_assessment";
-
-// Assignments need a Standard anchor even when the teacher is not teaching one.
-// These stay inactive so the standards library and mastery reporting ignore them.
-const resolveHiddenStandardGrade = (classDoc) => {
-  const parsedGrade = Math.trunc(Number(classDoc?.grade));
-  return Number.isFinite(parsedGrade)
-    ? Math.min(12, Math.max(1, parsedGrade))
-    : 1;
-};
-
-const buildHiddenStandardCode = ({ prefix, gradeLevel, subjectId }) => {
-  const subjectPart = String(subjectId || "")
-    .slice(-6)
-    .toUpperCase();
-  return `${prefix}-G${gradeLevel}-${subjectPart}`;
-};
-
-const resolveOrCreateHiddenStandard = async ({
-  schoolId,
-  subjectId,
-  classDoc,
-  subjectDoc,
-  userId,
-  category,
-  codePrefix,
-  buildName,
-  buildDescription,
-}) => {
-  const gradeLevel = resolveHiddenStandardGrade(classDoc);
-  const existing = await Standard.findOne({
-    school: schoolId,
-    subject: subjectId,
-    gradeLevel,
-    category,
-  }).sort({ updatedAt: -1 });
-
-  if (existing) return existing;
-
-  const code = buildHiddenStandardCode({
-    prefix: codePrefix,
-    gradeLevel,
-    subjectId,
-  });
-
-  try {
-    return await Standard.create({
-      school: schoolId,
-      code,
-      name: buildName(gradeLevel),
-      description: buildDescription({
-        gradeLevel,
-        subjectName: subjectDoc?.name || "English",
-      }),
-      subject: subjectId,
-      gradeLevel,
-      category,
-      masteryThreshold: 80,
-      masteryMinQuestions: 5,
-      isActive: false,
-      createdBy: userId,
-    });
-  } catch (error) {
-    if (error?.code === 11000) {
-      const conflictResolved = await Standard.findOne({
-        school: schoolId,
-        code,
-      });
-      if (conflictResolved) return conflictResolved;
-    }
-    throw error;
-  }
-};
-
-const resolveOrCreateGrammarStandard = (options) =>
-  resolveOrCreateHiddenStandard({
-    ...options,
-    category: GRAMMAR_STANDARD_CATEGORY,
-    codePrefix: "GRAMMAR",
-    buildName: (gradeLevel) => `Grammar Assessment (Grade ${gradeLevel})`,
-    buildDescription: ({ gradeLevel, subjectName }) =>
-      `Internal grammar assessment mapping for ${subjectName} grade ${gradeLevel}.`,
-  });
-
-const resolveOrCreateGeneralStandard = (options) =>
-  resolveOrCreateHiddenStandard({
-    ...options,
-    category: GENERAL_STANDARD_CATEGORY,
-    codePrefix: "GENERAL",
-    buildName: (gradeLevel) => `General Test (Grade ${gradeLevel})`,
-    buildDescription: ({ gradeLevel, subjectName }) =>
-      `Internal general test mapping for ${subjectName} grade ${gradeLevel}; not tied to a curriculum standard.`,
-  });
 
 /**
  * @desc    Get assignments (teacher sees own, admin sees all)
@@ -323,7 +242,10 @@ export const getAssignments = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     data: {
-      assignments,
+      assignments: assignments.map((assignment) => ({
+        ...assignment.toObject(),
+        assessmentKind: deriveAssessmentKind(assignment),
+      })),
       pagination: {
         page: parseInt(page),
         limit: parseInt(limit),
@@ -544,6 +466,30 @@ export const createAssignment = asyncHandler(async (req, res) => {
       .json({ success: false, message: "Subject not found" });
   }
 
+  // A General test's score is recorded in the category gradebook, so its
+  // category must be one the school actually uses.
+  let gradebookCategory = null;
+  if (generalTestEnabled) {
+    const resolvedCategory = await resolveGradebookCategory({
+      schoolId: req.schoolId,
+      academicYear: classDoc.academicYear || effectiveAcademicYear,
+      requested: req.body?.gradebookCategory,
+    });
+    if (!resolvedCategory.isValid) {
+      return res.status(400).json({
+        success: false,
+        message: "Unknown gradebook category",
+        errors: [
+          {
+            path: "gradebookCategory",
+            message: "Choose one of the school's gradebook categories",
+          },
+        ],
+      });
+    }
+    gradebookCategory = resolvedCategory.category;
+  }
+
   let standard = null;
   if (standardId) {
     standard = await Standard.findById(standardId);
@@ -694,6 +640,7 @@ export const createAssignment = asyncHandler(async (req, res) => {
       title: resolvedTitle,
       academicYear: classDoc.academicYear || effectiveAcademicYear,
       semester: assignmentSemester,
+      gradebookCategory,
       practiceConfig: resolvedPracticeConfig,
       assessmentConfig: parsedAssessmentConfig,
       preGeneratedQuestionCount: resolvePreGeneratedQuestionCount(
@@ -946,6 +893,32 @@ export const updateAssignment = asyncHandler(async (req, res) => {
     });
   }
 
+  const previousGradebookCategory = assignment.gradebookCategory || null;
+  let nextGradebookCategory = previousGradebookCategory;
+  if (
+    standard.category === GENERAL_STANDARD_CATEGORY &&
+    req.body.gradebookCategory !== undefined
+  ) {
+    const resolvedCategory = await resolveGradebookCategory({
+      schoolId: req.schoolId,
+      academicYear: classDoc.academicYear || effectiveAcademicYear,
+      requested: req.body.gradebookCategory,
+    });
+    if (!resolvedCategory.isValid) {
+      return res.status(400).json({
+        success: false,
+        message: "Unknown gradebook category",
+        errors: [
+          {
+            path: "gradebookCategory",
+            message: "Choose one of the school's gradebook categories",
+          },
+        ],
+      });
+    }
+    nextGradebookCategory = resolvedCategory.category;
+  }
+
   let nextTeacherId = assignment.teacher?.toString();
   if (req.user.role === "teacher") {
     const teacher = await resolveTeacherProfile(req);
@@ -1033,6 +1006,7 @@ export const updateAssignment = asyncHandler(async (req, res) => {
   updates.subject = nextSubjectId;
   updates.teacher = nextTeacherId;
   updates.academicYear = classDoc.academicYear || effectiveAcademicYear;
+  updates.gradebookCategory = nextGradebookCategory;
   for (const field of allowedFields) {
     if (req.body[field] === undefined) continue;
     if (field === "practiceConfig") {
@@ -1176,6 +1150,22 @@ export const updateAssignment = asyncHandler(async (req, res) => {
     .populate("class", "name grade section")
     .populate("subject", "name code")
     .populate("students", "firstName lastName studentId");
+
+  // A released score must follow the category the teacher just chose.
+  if (
+    nextGradebookCategory &&
+    nextGradebookCategory !== previousGradebookCategory
+  ) {
+    await Grade.updateMany(
+      { school: req.schoolId, standardAssignment: assignment._id },
+      {
+        $set: {
+          category: nextGradebookCategory,
+          gradeType: gradeTypeFromGradebookCategory(nextGradebookCategory),
+        },
+      },
+    );
+  }
 
   res.json({
     success: true,

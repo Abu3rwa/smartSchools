@@ -1,11 +1,8 @@
-import { SEMESTER_OPTIONS } from '../../constants';
-
 const StandardAssignStepCoreSetup = ({
     t,
     formData,
     setFormData,
     selectedClass,
-    availableStandards,
     getStandardOptionLabel,
     getStandardDescription,
     selectedStandard,
@@ -24,24 +21,16 @@ const StandardAssignStepCoreSetup = ({
     filteredStandardOptions,
     selectedStandardLabel,
     isArabicOrIslamicSubjectName,
-    showAdvanced,
-    setShowAdvanced,
-    grammarOnly = false
-}) => (
+    grammarOnly = false,
+    errors = {}
+}) => {
+    const renderError = (key) => (
+        errors[key] ? <p className="assign-field-error" role="alert">{errors[key]}</p> : null
+    );
+
+    return (
     <section className="assign-step-section">
-        <h4>{t('standardAssign:form.steps.coreSetup')}</h4>
-        <div className="form-group">
-            <label>{t('standardAssign:form.labels.assignmentNameRequired')}</label>
-            <input
-                type="text"
-                value={formData.title}
-                onChange={(event) =>
-                    setFormData({ ...formData, title: event.target.value })
-                }
-                placeholder={t('standardAssign:form.placeholders.assignmentName')}
-                required
-            />
-        </div>
+        <h4>{t('standardAssign:form.sections.what')}</h4>
 
         <div className="form-row">
             <div className="form-group">
@@ -49,6 +38,8 @@ const StandardAssignStepCoreSetup = ({
                 <select
                     value={formData.classId}
                     onChange={(event) => handleClassChange(event.target.value)}
+                    data-field="classId"
+                    aria-invalid={Boolean(errors.classId)}
                     required
                 >
                     <option value="">{t('standardAssign:form.options.selectClass')}</option>
@@ -58,6 +49,7 @@ const StandardAssignStepCoreSetup = ({
                         </option>
                     ))}
                 </select>
+                {renderError('classId')}
             </div>
             <div className="form-group">
                 <label>{t('standardAssign:form.labels.subjectRequired')}</label>
@@ -93,6 +85,8 @@ const StandardAssignStepCoreSetup = ({
                         });
                     }}
                     disabled={!formData.classId || subjectOptions.length === 0}
+                    data-field="subjectId"
+                    aria-invalid={Boolean(errors.subjectId)}
                     required
                 >
                     <option value="">{t('standardAssign:form.options.selectSubject')}</option>
@@ -119,45 +113,17 @@ const StandardAssignStepCoreSetup = ({
                         {t('standardAssign:form.hints.noSubjectsMapped')}
                     </small>
                 )}
+                {renderError('subjectId')}
             </div>
         </div>
 
         {!grammarOnly && (
             <div className="form-group">
-                <div className="assign-label-row">
-                    <label>
-                        {formData.generalTest
-                            ? t('standardAssign:form.labels.standardOptional')
-                            : t('standardAssign:form.labels.standardRequired')}
-                    </label>
-                    {!formData.generalTest && (
-                        <button
-                            type="button"
-                            className="assign-general-test-link"
-                            onClick={() => {
-                                const defaultTitle = [
-                                    t('standardAssign:form.generalTest.defaultTitle'),
-                                    selectedClass?.name
-                                ].filter(Boolean).join(' - ');
-                                setFormData({
-                                    ...formData,
-                                    generalTest: true,
-                                    standardId: '',
-                                    title: String(formData.title || '').trim()
-                                        ? formData.title
-                                        : defaultTitle,
-                                    practiceConfig: {
-                                        ...formData.practiceConfig,
-                                        sessionType: 'assessment'
-                                    }
-                                });
-                                if (!showAdvanced) setShowAdvanced(true);
-                            }}
-                        >
-                            {t('standardAssign:form.generalTest.useGeneral')}
-                        </button>
-                    )}
-                </div>
+                <label>
+                    {formData.generalTest
+                        ? t('standardAssign:form.labels.standardOptional')
+                        : t('standardAssign:form.labels.standardRequired')}
+                </label>
                 {formData.generalTest ? (
                     <div className="assign-general-test">
                         <div className="assign-general-test-copy">
@@ -166,19 +132,6 @@ const StandardAssignStepCoreSetup = ({
                                 {t('standardAssign:form.generalTest.hint')}
                             </small>
                         </div>
-                        <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() =>
-                                setFormData({
-                                    ...formData,
-                                    generalTest: false,
-                                    standardId: ''
-                                })
-                            }
-                        >
-                            {t('standardAssign:form.generalTest.chooseStandard')}
-                        </button>
                     </div>
                 ) : (
                     <>
@@ -193,6 +146,8 @@ const StandardAssignStepCoreSetup = ({
                                 disabled={!formData.classId || !formData.subjectId}
                                 aria-haspopup="listbox"
                                 aria-expanded={isStandardMenuOpen}
+                                data-field="standardId"
+                                aria-invalid={Boolean(errors.standardId)}
                             >
                                 <span
                                     className={`standard-picker-trigger-text ${
@@ -275,69 +230,27 @@ const StandardAssignStepCoreSetup = ({
                         )}
                     </>
                 )}
+                {renderError('standardId')}
             </div>
         )}
 
-        <div className="form-row">
-            <div className="form-group">
-                <label>{t('standardAssign:form.labels.assignmentModeRequired')}</label>
-                {grammarOnly || formData.generalTest ? (
-                    <input
-                        type="text"
-                        value={t('standardAssign:form.options.gradedAssessmentSb')}
-                        disabled
-                        readOnly
-                    />
-                ) : (
-                    <select
-                        value={
-                            formData.practiceConfig.sessionType === 'assessment'
-                                ? 'assessment'
-                                : 'practice'
-                        }
-                        onChange={(event) => {
-                            const nextMode =
-                                event.target.value === 'assessment'
-                                    ? 'assessment'
-                                    : 'practice';
-                            setFormData({
-                                ...formData,
-                                practiceConfig: {
-                                    ...formData.practiceConfig,
-                                    sessionType: nextMode
-                                }
-                            });
-                            if (nextMode === 'assessment' && !showAdvanced) {
-                                setShowAdvanced(true);
-                            }
-                        }}
-                        required
-                    >
-                        <option value="practice">{t('standardAssign:form.options.practiceNotGraded')}</option>
-                        <option value="assessment">{t('standardAssign:form.options.gradedAssessmentSb')}</option>
-                    </select>
-                )}
-            </div>
-            <div className="form-group">
-                <label>{t('standardAssign:form.labels.semesterRequired')}</label>
-                <select
-                    value={formData.semester || 1}
-                    onChange={(event) =>
-                        setFormData({ ...formData, semester: event.target.value })
-                    }
-                    required
-                >
-                    {SEMESTER_OPTIONS.map((semesterOption) => (
-                        <option key={semesterOption} value={semesterOption}>
-                            {t('standardAssign:form.options.semesterOption', {
-                                semester: semesterOption
-                            })}
-                        </option>
-                    ))}
-                </select>
-            </div>
+        <div className="form-group">
+            <label>{t('standardAssign:form.labels.assignmentNameRequired')}</label>
+            <input
+                type="text"
+                value={formData.title}
+                onChange={(event) =>
+                    setFormData({ ...formData, title: event.target.value })
+                }
+                placeholder={t('standardAssign:form.placeholders.assignmentName')}
+                data-field="title"
+                aria-invalid={Boolean(errors.title)}
+                required
+            />
+            {renderError('title')}
         </div>
     </section>
-);
+    );
+};
 
 export default StandardAssignStepCoreSetup;

@@ -33,6 +33,10 @@ export const DEFAULT_ASSIGNMENT_FORM = {
   removeAttachmentIds: [],
   createGoogleForm: false,
   googleFormQuestions: [],
+  createInAppQuiz: false,
+  inAppQuizQuestions: [],
+  inAppQuizCategory: "",
+  inAppQuizResultsVisibility: "manual_release",
   scope: "class",
   studentIds: [],
 };
@@ -47,6 +51,8 @@ export const createDefaultAssignmentForm = () => ({
   removeAttachmentIds: [],
   createGoogleForm: false,
   googleFormQuestions: [],
+  createInAppQuiz: false,
+  inAppQuizQuestions: [],
   scope: "class",
   studentIds: [],
 });

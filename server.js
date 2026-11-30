@@ -97,6 +97,7 @@ import parentGradebookRoutes from "./routes/parentGradebookRoutes.js";
 import calendarRoutes from "./routes/calendarRoutes.js";
 import communicationEmailRoutes from "./routes/communicationEmailRoutes.js";
 import curriculumMapRoutes from "./routes/curriculumMapRoutes.js";
+import curriculumLoopRoutes from "./routes/curriculumLoopRoutes.js";
 import curriculumSettingsRoutes from "./routes/curriculumSettingsRoutes.js";
 import academicExcellenceRoutes from "./routes/academicExcellenceRoutes.js";
 import sbrRoutes from "./routes/sbrRoutes.js";
@@ -135,6 +136,7 @@ import { releaseStaleBuilderHolds } from "./jobs/builderCreditHoldJob.js";
 import { runSupportReminderSweep } from "./jobs/supportReminderJob.js";
 import { runWritingFeedbackEmailRetry } from "./jobs/writingFeedbackEmailRetryJob.js";
 import { runReadingTranscriptPurgeJob } from "./jobs/readingTranscriptPurgeJob.js";
+import { runHomeworkTranscriptPurgeJob } from "./jobs/homeworkTranscriptPurgeJob.js";
 import { runInboxAssistantJob } from "./jobs/inboxAssistantJob.js";
 import { runInboxNewsletterAutoReplyJob } from "./jobs/inboxNewsletterAutoReplyJob.js";
 import { runInboxHomeworkAutoReplyJob } from "./jobs/inboxHomeworkAutoReplyJob.js";
@@ -274,6 +276,8 @@ app.use("/api/live", express.json({ limit: "3mb" }));
 // SkillPath CSV imports carry up to 5 MiB of text inside JSON; must parse
 // before the 1mb global parser below or the body is rejected early.
 app.use("/api/language-games/import", express.json({ limit: "8mb" }));
+// Curriculum CSV imports send up to 1 MiB of CSV text inside JSON.
+app.use("/api/curriculum-maps/:mapId/import/csv", express.json({ limit: "3mb" }));
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
@@ -431,6 +435,7 @@ app.use("/api/parent", parentGradebookRoutes);
 app.use("/api/calendar", calendarRoutes);
 app.use("/api/communication-email", communicationEmailRoutes);
 app.use("/api/curriculum-maps", curriculumMapRoutes);
+app.use("/api/curriculum-loop", curriculumLoopRoutes);
 app.use("/api/curriculum-settings", curriculumSettingsRoutes);
 app.use("/api/academic-excellence", academicExcellenceRoutes);
 app.use("/api/student-grouping", studentGroupingRoutes);
@@ -474,6 +479,7 @@ const ATTENDANCE_REMINDER_SCHEDULER_INTERVAL_MS = 15 * 60 * 1000; // 15 minutes
 const CURRICULUM_AI_IMPORT_SCHEDULER_INTERVAL_MS = 15 * 1000; // 15 seconds
 const ACADEMIC_EXCELLENCE_NIGHTLY_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const READING_TRANSCRIPT_PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const HOMEWORK_TRANSCRIPT_PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const INBOX_ASSISTANT_JOB_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
 
 const httpServer = createServer(app);
@@ -767,6 +773,19 @@ const server = httpServer.listen(PORT, () => {
     // First run 5 minutes after startup, then every 24 hours.
     setTimeout(runReadingTranscriptPurge, 5 * 60 * 1000);
     activeIntervals.push(setInterval(runReadingTranscriptPurge, READING_TRANSCRIPT_PURGE_INTERVAL_MS));
+  }
+
+  if (process.env.RUN_HOMEWORK_TRANSCRIPT_PURGE_JOB !== "false") {
+    const runHomeworkTranscriptPurge = async () => {
+      try {
+        await runHomeworkTranscriptPurgeJob();
+      } catch (err) {
+        reportJobError("Homework transcript purge job", err);
+      }
+    };
+    // First run 5 minutes after startup, then every 24 hours.
+    setTimeout(runHomeworkTranscriptPurge, 5 * 60 * 1000);
+    activeIntervals.push(setInterval(runHomeworkTranscriptPurge, HOMEWORK_TRANSCRIPT_PURGE_INTERVAL_MS));
   }
 
   if (process.env.RUN_INBOX_ASSISTANT_JOB !== "false") {

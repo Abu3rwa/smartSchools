@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -11,6 +12,8 @@ import {
   HiOutlineDownload,
 } from 'react-icons/hi';
 import { format } from 'date-fns';
+import { selectHasFeature } from '../../../../store/slices/schoolFeaturesSlice';
+import { selectUser } from '../../../../store/slices/authSlice';
 import { getStatusLabel } from '../constants.js';
 import AdminEvaluationButton from '../../../../components/lessonPlan/AdminEvaluationButton.jsx';
 
@@ -32,7 +35,23 @@ const LessonPlanTable = ({
 }) => {
   const { t } = useTranslation(['lessonPlan']);
   const navigate = useNavigate();
+  const user = useSelector(selectUser);
+  const hasCurriculumLoop = useSelector((state) => selectHasFeature(state, 'curriculumLoop'));
+  const hasAcademicIntelligence = useSelector((state) => selectHasFeature(state, 'academicIntelligence'));
+  const canOpenUnitResults = hasCurriculumLoop
+    && hasAcademicIntelligence
+    && Boolean(user)
+    && user.role !== 'super_admin';
   const [openActionMenuLessonId, setOpenActionMenuLessonId] = useState(null);
+
+  const openUnitResults = (lesson) => {
+    const classId = lesson.class?._id || lesson.class;
+    const subjectId = lesson.subject?._id || lesson.subject;
+    const unitKey = lesson.curriculumLink?.unitKey;
+    if (!classId || !subjectId || !unitKey) return;
+    const params = new URLSearchParams({ tab: 'unitResults', classId, subjectId, unitKey });
+    navigate(`/portal/teacher-academic-excellence?${params.toString()}`);
+  };
 
   useEffect(() => {
     const onDocumentClick = (event) => {
@@ -75,6 +94,34 @@ const LessonPlanTable = ({
                 <td>
                   <div className="lesson-title-cell">
                     <span className="lesson-title">{lesson.title}</span>
+                    {lesson.curriculumLinkInfo?.status === 'ok' && (
+                      <span className="lesson-unit-label">
+                        {lesson.curriculumLinkInfo.weekTitle
+                          ? t('lessonPlan:unitLink.labelWithWeek', {
+                              unit: lesson.curriculumLinkInfo.unitTitle,
+                              week: lesson.curriculumLinkInfo.weekTitle,
+                            })
+                          : t('lessonPlan:unitLink.label', {
+                              unit: lesson.curriculumLinkInfo.unitTitle,
+                            })}
+                      </span>
+                    )}
+                    {lesson.curriculumLinkInfo?.status === 'unit_missing' && (
+                      <span className="lesson-unit-label is-missing">
+                        {t('lessonPlan:unitLink.unitMissingShort')}
+                      </span>
+                    )}
+                    {canOpenUnitResults
+                      && lesson.curriculumLinkInfo?.status === 'ok'
+                      && lesson.curriculumLink?.unitKey && (
+                      <button
+                        type="button"
+                        className="lesson-unit-results-link"
+                        onClick={() => openUnitResults(lesson)}
+                      >
+                        {t('lessonPlan:unitLink.viewResults')}
+                      </button>
+                    )}
                   </div>
                 </td>
                 {canFilterAsAdmin && (

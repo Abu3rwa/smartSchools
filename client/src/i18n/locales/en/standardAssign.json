@@ -87,7 +87,8 @@
   },
   "confirm": {
     "removeAssignment": "Remove this assignment?",
-    "releaseSubmittedResults": "Release {{count}} submitted result(s) to students?"
+    "releaseSubmittedResults": "Release {{count}} submitted result(s) to students?",
+    "discardUnsavedChanges": "You have unsaved changes. Close without saving?"
   },
   "difficulty": {
     "easy": "Easy",
@@ -106,7 +107,8 @@
     "class": "Class",
     "searchPlaceholder": "Search assignments...",
     "semester": "Semester",
-    "subject": "Subject"
+    "subject": "Subject",
+    "kind": "Kind"
   },
   "form": {
     "aria": {
@@ -130,6 +132,7 @@
       "selectClassForSubjects": "Select a class to load available subjects.",
       "selectClassSubjectStandard": "Select class and subject first to load standards.",
       "separateGradebookHint": "Assessment attempts are tracked in a separate SB gradebook.",
+      "generalTestCategory": "Released scores are recorded in the Assignments grade table under this category.",
       "showingStandardsForGrade": "Showing standards for grade {{grade}}",
       "teacherSubjectsOnly": "Showing only subjects assigned to you for this class.",
       "useAssignButtonBelow": "Use the Assign button below to save this assignment."
@@ -142,6 +145,7 @@
       "classRequired": "Class *",
       "dueDateOptional": "Due Date (Optional)",
       "endTimeOptional": "End Time (Optional)",
+      "gradebookCategory": "Gradebook Category",
       "instructionsOptional": "Instructions (Optional)",
       "lockStudentOptions": "Lock student options (prevent changing question filters).",
       "maxMarks": "Max Marks",
@@ -161,6 +165,7 @@
     },
     "options": {
       "gradedAssessmentSb": "Graded Assessment (SB Gradebook)",
+      "gradebookCategoryDefault": "Default (Classwork)",
       "immediate": "Immediate",
       "manualRelease": "Manual Release",
       "none": "None",
@@ -193,7 +198,8 @@
       "searchPlaceholder": "Search students by name or ID",
       "selectedCount": "{{count}} selected",
       "specificStudents": "Specific students",
-      "wholeClass": "Whole class ({{count}} students)"
+      "wholeClass": "Whole class ({{count}} students)",
+      "generalTestWholeClass": "General tests are assigned to the whole class."
     },
     "summary": {
       "class": "Class",
@@ -209,6 +215,50 @@
       "subject": "Subject",
       "title": "Assignment Summary",
       "untitledAssignment": "Untitled assignment"
+    },
+    "sections": {
+      "kind": "Assignment type",
+      "what": "Standard and details",
+      "mode": "Mode",
+      "who": "Audience",
+      "when": "Due date and notes",
+      "more": "More options"
+    },
+    "kind": {
+      "standardsTitle": "Standards assessment",
+      "standardsDescription": "Practice or graded work tied to a standard.",
+      "generalTitle": "General test",
+      "generalDescription": "Your own imported questions; no standard needed."
+    },
+    "more": {
+      "defaultLine": "Defaults: {{questions}} questions · all types · no time limit",
+      "customCount": "{{value}} custom settings"
+    },
+    "draft": {
+      "banner": "You have an unfinished assignment from {{time}}.",
+      "resume": "Resume",
+      "discard": "Discard",
+      "saving": "Saving draft…",
+      "saved": "Draft saved · {{time}}",
+      "savedJustNow": "Draft saved · just now",
+      "unavailable": "Draft not saved on this device",
+      "importedOmitted": "The draft is too large with imported questions, so they were left out. Re-import them after resuming.",
+      "clearedClass": "class",
+      "clearedSubject": "subject",
+      "clearedStandard": "standard",
+      "clearedNotice": "Restored your draft. Unavailable items were cleared: {{fields}}."
+    },
+    "validation": {
+      "classRequired": "Select a class.",
+      "subjectRequired": "Select a subject.",
+      "subjectUnavailable": "This subject is not available for the selected class.",
+      "standardRequired": "Select a standard.",
+      "titleRequired": "Enter an assignment name.",
+      "studentsRequired": "Choose at least one student.",
+      "importedQuestionsRequired": "Import at least one question to build a general test.",
+      "grammarLevelRequired": "Select at least one grammar level.",
+      "endAfterStart": "The close time must be after the open time.",
+      "passMarksTooHigh": "Pass mark cannot be higher than the max mark."
     }
   },
   "header": {
@@ -230,7 +280,8 @@
     "poolSize": "Pool:",
     "questionsHeader": "Questions",
     "semester": "Semester",
-    "workflow": "Workflow:"
+    "workflow": "Workflow:",
+    "kindHeader": "Kind"
   },
   "modal": {
     "assignStandardTitle": "Assign Standard",
@@ -468,6 +519,7 @@
     "descriptionFallback": "No description available for this standard yet."
   },
   "toasts": {
+    "reteachLinkFailed": "The assignment was saved, but it could not be linked to the reteach cycle.",
     "assessmentResultsReleased": "Assessment results released",
     "assignmentNameRequired": "Assignment name is required.",
     "assignmentRemoved": "Assignment removed",

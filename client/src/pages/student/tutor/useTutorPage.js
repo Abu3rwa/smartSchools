@@ -23,15 +23,12 @@ export const useTutorPage = () => {
   const [practice, setPractice] = useState(null);
   const [practiceBusy, setPracticeBusy] = useState(false);
   const [practiceResult, setPracticeResult] = useState(null);
+  const [homework, setHomework] = useState(null);
   const grade = home?.grade ?? null;
 
   const load = useCallback(async (nextSubjectId = '') => {
     const data = unwrap(await tutorService.me(nextSubjectId ? { subjectId: nextSubjectId } : {}));
     setHome(data);
-    if (!nextSubjectId && data.subjects?.length === 1) {
-      setSubjectId(data.subjects[0].id);
-      return data.subjects[0].id;
-    }
     return nextSubjectId;
   }, []);
 
@@ -39,10 +36,14 @@ export const useTutorPage = () => {
     let active = true;
     (async () => {
       try {
-        const data = unwrap(await tutorService.me());
+        const [data, homeworkData] = await Promise.all([
+          tutorService.me().then(unwrap),
+          // A missing or switched-off homework helper must never block the tutor.
+          tutorService.homeworkHome().then(unwrap).catch(() => null)
+        ]);
         if (!active) return;
         setHome(data);
-        if (data.subjects?.length === 1) setSubjectId(data.subjects[0].id);
+        setHomework(homeworkData);
       } catch (fetchError) {
         if (active) setError(errorText(fetchError) || i18n.t('tutor:errors.load'));
       } finally {
@@ -162,6 +163,7 @@ export const useTutorPage = () => {
 
   return {
     home,
+    homework,
     loading,
     subjectId,
     subjectLoading,
@@ -177,6 +179,10 @@ export const useTutorPage = () => {
     startPractice,
     submitPractice,
     clearPractice: () => { setPractice(null); setPracticeResult(null); },
+    syncBalance: (balance) => {
+      if (!balance) return;
+      setHome((current) => (current ? { ...current, wallet: { ...current.wallet, ...balance } } : current));
+    },
     reload: load,
     setError
   };

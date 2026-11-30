@@ -43,6 +43,7 @@ import {
     normalizeLegacyStatus
 } from './curriculumTemplateDefaults.js';
 import { createCurriculumAiImportService } from './curriculumAiImportService.js';
+import { curriculumCsvImportService } from '../curriculumLoop/csvImport/curriculumCsvImportService.js';
 import { objectiveRefinementService } from '../objectiveRefinementService.js';
 
 const toComparableTime = (value) => new Date(value).getTime();
@@ -313,6 +314,7 @@ export const createCurriculumMapService = ({
     notificationService = curriculumNotificationService,
     exportService = curriculumExportService,
     aiImportService = null,
+    csvImportService = curriculumCsvImportService,
     objectiveService = objectiveRefinementService
 } = {}) => {
     const resolvedAiImportService = aiImportService || createCurriculumAiImportService({
@@ -409,6 +411,44 @@ export const createCurriculumMapService = ({
         await repository.saveCurriculumMap(map);
         const latest = await repository.findCurriculumMapById(map._id);
         return hydrateMapForResponse({ map: latest, settings });
+    },
+
+    async previewCurriculumMapCsvImport({ req }) {
+        const map = await repository.findCurriculumMapById(req.params.mapId);
+        assertCondition(map, 404, 'Curriculum map not found');
+        assertCondition(isDepartmentAllowed(req.departmentId, map.department), 403, 'Map outside your department scope');
+        await ensureTeacherMapScope({ repository, req, map });
+        ensureCanEditMap({ req, map });
+
+        return csvImportService.previewCsvImport({
+            map,
+            csvText: req.body.csvText,
+            options: req.body.options
+        });
+    },
+
+    async applyCurriculumMapCsvImport({ req }) {
+        const map = await repository.findCurriculumMapById(req.params.mapId);
+        assertCondition(map, 404, 'Curriculum map not found');
+        assertCondition(isDepartmentAllowed(req.departmentId, map.department), 403, 'Map outside your department scope');
+        await ensureTeacherMapScope({ repository, req, map });
+        ensureCanEditMap({ req, map });
+        assertCondition(EDITABLE_STATUSES.includes(map.status), 409, 'Only draft or revision-needed maps can be edited');
+        assertMapVersion(req, map);
+        const result = await csvImportService.applyCsvImport({
+            req,
+            map,
+            csvText: req.body.csvText,
+            options: req.body.options,
+            unmatchedCodeDecisions: req.body.unmatchedCodeDecisions
+        });
+
+        const settings = await getCurriculumSettings(repository, req.schoolId);
+        const latest = await repository.findCurriculumMapById(map._id);
+        return {
+            map: hydrateMapForResponse({ map: latest, settings }),
+            result
+        };
     },
 
     async deleteCurriculumMap({ req }) {

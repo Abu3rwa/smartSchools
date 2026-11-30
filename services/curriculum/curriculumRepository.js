@@ -71,6 +71,18 @@ const findCurrentCurriculumMapByScope = async ({ schoolId, academicYear, classId
     isCurrent: true
 });
 
+const findCurrentMapsByScopes = async ({ schoolId, academicYear = null, scopes = [] }) => {
+    if (!Array.isArray(scopes) || scopes.length === 0) return [];
+    return CurriculumMap.find({
+        school: schoolId,
+        isCurrent: true,
+        ...(academicYear ? { academicYear } : {}),
+        $or: scopes.map(({ classId, subjectId }) => ({ classId, subject: subjectId }))
+    })
+        .select('classId subject academicYear sections.unitKey sections.title sections.items.itemKey sections.items.title updatedAt')
+        .lean();
+};
+
 const createCurriculumMap = async (payload) => CurriculumMap.create(payload);
 const saveCurriculumMap = async (map) => map.save();
 const deleteCurriculumMapById = async (mapId) => CurriculumMap.findByIdAndDelete(mapId);
@@ -209,6 +221,7 @@ export const createCurriculumRepository = () => ({
     countCurriculumMaps,
     findCurriculumMapById,
     findCurrentCurriculumMapByScope,
+    findCurrentMapsByScopes,
     createCurriculumMap,
     saveCurriculumMap,
     deleteCurriculumMapById,

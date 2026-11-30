@@ -21,6 +21,8 @@ const AssignmentRowActions = ({
     onDeleteAssignment,
     onSendReminder,
     onOpenGoogleFormResults,
+    onReleaseInAppQuiz,
+    releasingInAppQuiz,
     sendingReminder,
     publishingAssignment,
     classroom
@@ -99,6 +101,15 @@ const AssignmentRowActions = ({
     const canManageAssignment = Boolean(canCreateAssignments);
     const isDraft = assignment.status === 'draft';
     const canGrade = (assignment.status === 'published' || assignment.status === 'closed') && assignment.isGraded !== false;
+    const inAppQuizId = assignment.inAppQuiz?.standardAssignmentId;
+    const canReleaseInAppQuiz = Boolean(
+        canManageAssignment
+        && inAppQuizId
+        && assignment.status !== 'draft'
+        && assignment.inAppQuiz?.resultsVisibility === 'manual_release'
+        && onReleaseInAppQuiz
+    );
+    const isReleasingQuiz = releasingInAppQuiz === assignment.id;
     const isPublishing = publishingAssignment === assignment.id;
     const isReminding = sendingReminder === assignment.id;
 
@@ -166,6 +177,18 @@ const AssignmentRowActions = ({
                 <button type="button" role="menuitem" onClick={() => run(() => onOpenGoogleFormResults(assignment))}>
                     <HiOutlineClipboardCheck aria-hidden="true" />
                     {t('assignments:googleForms.responses')}
+                </button>
+            )}
+
+            {canReleaseInAppQuiz && (
+                <button
+                    type="button"
+                    role="menuitem"
+                    disabled={isReleasingQuiz}
+                    onClick={() => run(() => onReleaseInAppQuiz(assignment))}
+                >
+                    <HiOutlineClipboardCheck aria-hidden="true" />
+                    {t('assignments:inAppQuiz.releaseAction')}
                 </button>
             )}
 

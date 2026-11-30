@@ -28,6 +28,10 @@
 }
 
 .result-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
   margin: 0 0 6px;
   font-size: 0.78rem;
   font-weight: 700;
@@ -74,6 +78,19 @@
 
 .result-stat strong.fail {
   color: var(--danger-700, #991b1b);
+}
+
+.result-category-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.result-category-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 .result-questions {

@@ -3,13 +3,12 @@ import { useTranslation } from "react-i18next";
 import { PRACTICE_TABLE_HEADERS } from "../constants";
 import { getMasteryColor, getScheduleView, getStatusBadge } from "../utils/practiceDashboardPresentation";
 import { formatStandardLabel } from "../../../../../utils/standardLabel";
+import AssessmentKindBadge from "../../../../../components/shared/AssessmentKindBadge";
+import { isHiddenStandardKind } from "../../../../../utils/assessmentKind";
+import { buildAssessmentExpectation } from "../../../../../utils/assessmentExpectation";
 
 const getAssignmentViewModel = (assignment, onOpenPractice, onOpenHistory, now, t, locale) => {
   const badge = getStatusBadge(assignment);
-  const sessionType = assignment.practiceConfig?.sessionType === "assessment"
-    ? "assessment"
-    : "practice";
-  const sessionTypeLabel = t(`dashboard.sessionTypes.${sessionType}`);
   const assessmentComplete = Boolean(assignment.assessmentProgress?.isComplete);
   const isReview = assignment.mastery?.masteryStatus === "needs_review" || assignment.mastery?.needsReview;
   const isMastered = assignment.mastery?.isMastered && !assignment.mastery?.needsReview;
@@ -66,8 +65,6 @@ const getAssignmentViewModel = (assignment, onOpenPractice, onOpenHistory, now, 
   return {
     badge: { ...badge, label: t(badge.labelKey) },
     schedule,
-    sessionType,
-    sessionTypeLabel,
     progressPercent,
     progressText,
     progressHint,
@@ -112,6 +109,16 @@ const PracticeAssignmentsTable = ({ assignments, onOpenPractice, onOpenHistory }
     );
   };
 
+  const renderExpectation = (assignment) => {
+    const parts = buildAssessmentExpectation(assignment, t, locale);
+    if (parts.length === 0) return null;
+    return (
+      <p className="assignment-expectation" title={parts.join(" · ")}>
+        {parts.join(" · ")}
+      </p>
+    );
+  };
+
   return (
     <>
     <div className="table-container desktop-assignments">
@@ -134,13 +141,14 @@ const PracticeAssignmentsTable = ({ assignments, onOpenPractice, onOpenHistory }
                     <span className="standard-name" style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
                       {assignment.title || t("dashboard.untitled")}
                     </span>
-                    <span className="standard-code">
-                      {formatStandardLabel(assignment.standard) || t("dashboard.notAvailable")}
-                    </span>
-                    <span className={`assignment-type-badge assignment-type-badge--${view.sessionType}`}>
-                      {view.sessionTypeLabel}
-                    </span>
+                    {!isHiddenStandardKind(assignment.assessmentKind) ? (
+                      <span className="standard-code">
+                        {formatStandardLabel(assignment.standard) || t("dashboard.notAvailable")}
+                      </span>
+                    ) : null}
+                    <AssessmentKindBadge kind={assignment.assessmentKind} />
                     {renderSchedule(view)}
+                    {renderExpectation(assignment)}
                   </div>
                 </td>
                 <td>{assignment.subject?.name || "-"}</td>
@@ -184,11 +192,11 @@ const PracticeAssignmentsTable = ({ assignments, onOpenPractice, onOpenHistory }
                 <span className="standard-name" style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
                   {assignment.title || t("dashboard.untitled")}
                 </span>
-                <span className="standard-code">{formatStandardLabel(assignment.standard) || t("dashboard.notAvailable")}</span>
+                {!isHiddenStandardKind(assignment.assessmentKind) ? (
+                  <span className="standard-code">{formatStandardLabel(assignment.standard) || t("dashboard.notAvailable")}</span>
+                ) : null}
               </div>
-              <span className={`assignment-type-badge assignment-type-badge--${view.sessionType}`}>
-                {view.sessionTypeLabel}
-              </span>
+              <AssessmentKindBadge kind={assignment.assessmentKind} />
             </div>
 
             <div className="assignment-card-status-row">
@@ -199,6 +207,7 @@ const PracticeAssignmentsTable = ({ assignments, onOpenPractice, onOpenHistory }
             </div>
 
             {renderSchedule(view)}
+            {renderExpectation(assignment)}
 
             <div className="progress-cell student-first-progress">
               <div className="progress-bar-wrapper" title={view.progressText}>

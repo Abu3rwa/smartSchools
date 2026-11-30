@@ -5,6 +5,8 @@ import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { HiOutlineChevronLeft } from "react-icons/hi";
 import assignmentService from "../../../services/assignmentService";
+import gradebookConfigService from "../../../services/gradebookConfigService";
+import practiceService from "../../../services/practiceService";
 import { selectClasses } from "../../../store/slices/classSlice";
 import { selectSubjects } from "../../../store/slices/subjectSlice";
 import {
@@ -38,6 +40,8 @@ import {
   sortGradeStudentsByName,
 } from "./utils/assignmentPresentation";
 import { driveUploadErrorMessage } from "./utils/driveAttachmentErrors";
+import { getInAppQuizError } from "./utils/inAppQuizQuestions";
+import { resolveInAppCategory } from "./utils/assignmentCategory";
 import "./AssignmentsPage.css";
 
 const PAGE_SIZE = 10;
@@ -67,6 +71,7 @@ const AssignmentsPage = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [bulkBusy, setBulkBusy] = useState("");
+  const [gradebookCategories, setGradebookCategories] = useState([]);
 
   useEffect(() => {
     if (
@@ -246,6 +251,23 @@ const AssignmentsPage = () => {
   }, [academicYear, dispatch, user?.role]);
 
   useEffect(() => {
+    let active = true;
+    gradebookConfigService
+      .getCategories(academicYear)
+      .then((result) => {
+        if (active) {
+          setGradebookCategories(Array.isArray(result?.data) ? result.data : []);
+        }
+      })
+      .catch(() => {
+        if (active) setGradebookCategories([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [academicYear]);
+
+  useEffect(() => {
     if (!selectedClass && availableClasses.length > 0) {
       setSelectedClass(availableClasses[0]._id);
     }
@@ -342,7 +364,9 @@ const AssignmentsPage = () => {
           ? form.links
           : undefined,
       dueDate: form.dueDate || undefined,
-      maxMarks: Number(form.maxMarks || 10),
+      maxMarks: form.createInAppQuiz
+        ? Math.max(1, (form.inAppQuizQuestions || []).length)
+        : Number(form.maxMarks || 10),
       publishNow,
       classroomPublish:
         pendingDriveFiles.length > 0 ? undefined : postToClassroom || undefined,
@@ -373,6 +397,18 @@ const AssignmentsPage = () => {
       editingAssignment?.googleForm &&
       !editingAssignment.googleForm.responderUri
         ? { metadata: null }
+        : {}),
+      ...(form.createInAppQuiz && (form.inAppQuizQuestions || []).length > 0
+        ? {
+            metadata: {
+              inAppQuiz: {
+                questions: form.inAppQuizQuestions,
+                gradebookCategory: form.inAppQuizCategory || undefined,
+                resultsVisibility:
+                  form.inAppQuizResultsVisibility || "manual_release",
+              },
+            },
+          }
         : {}),
       academicYear,
       removeAttachmentIds:
@@ -425,6 +461,37 @@ const AssignmentsPage = () => {
           }),
         );
         return;
+      }
+    }
+
+    if (form.createInAppQuiz) {
+      const inAppQuizQuestions = form.inAppQuizQuestions || [];
+      if (publishNow && inAppQuizQuestions.length === 0) {
+        toast.error(t("assignments:inAppQuiz.validation.needQuestion"));
+        return;
+      }
+      if (inAppQuizQuestions.length > 0) {
+        const problem = getInAppQuizError(inAppQuizQuestions);
+        if (problem) {
+          toast.error(
+            t(`assignments:inAppQuiz.validation.${problem.key}`, {
+              number: problem.number,
+            }),
+          );
+          return;
+        }
+        const selectedType = assignmentTypes.find(
+          (item) => String(item.id) === String(form.assignmentTypeId),
+        );
+        const category = resolveInAppCategory({
+          typeCategory: selectedType?.gradebookCategory,
+          storedCategory: form.inAppQuizCategory,
+          categories: gradebookCategories,
+        });
+        if (gradebookCategories.length > 0 && !category.isActive) {
+          toast.error(t("assignments:form.noCategoryToast"));
+          return;
+        }
       }
     }
 
@@ -594,6 +661,13 @@ const AssignmentsPage = () => {
         ? assignment.googleForm.questions
         : [],
       createGoogleForm: Boolean(assignment.googleForm),
+      createInAppQuiz: Boolean(assignment.inAppQuiz),
+      inAppQuizQuestions: Array.isArray(assignment.inAppQuiz?.questions)
+        ? assignment.inAppQuiz.questions
+        : [],
+      inAppQuizCategory: assignment.inAppQuiz?.gradebookCategory || "",
+      inAppQuizResultsVisibility:
+        assignment.inAppQuiz?.resultsVisibility || "manual_release",
       scope: assignment.scope || "class",
       studentIds: Array.isArray(assignment.studentIds)
         ? assignment.studentIds
@@ -616,7 +690,8 @@ const AssignmentsPage = () => {
       form.links?.length ||
       form.attachmentFiles?.length ||
       form.pendingDriveFiles?.length ||
-      form.googleFormQuestions?.length,
+      form.googleFormQuestions?.length ||
+      form.inAppQuizQuestions?.length,
     );
 
   const onCancelEdit = async () => {
@@ -776,6 +851,31 @@ const AssignmentsPage = () => {
       );
     } finally {
       setSendingReminder(null);
+    }
+  };
+
+  const [releasingInAppQuiz, setReleasingInAppQuiz] = useState(null);
+  const onReleaseInAppQuiz = async (assignment) => {
+    const quizId = assignment?.inAppQuiz?.standardAssignmentId;
+    if (!quizId || releasingInAppQuiz) return;
+    if (!window.confirm(t("assignments:inAppQuiz.releaseConfirm"))) return;
+    setReleasingInAppQuiz(assignment.id);
+    try {
+      const res = await practiceService.releaseAssessmentResults(quizId);
+      const updated = res?.data?.updatedCount ?? 0;
+      if (updated > 0) {
+        toast.success(t("assignments:inAppQuiz.releaseSuccess"));
+      } else {
+        toast(t("assignments:inAppQuiz.releaseNothing"), { icon: "ℹ️" });
+      }
+      await fetchAssignments();
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message ||
+          t("assignments:inAppQuiz.releaseFailed"),
+      );
+    } finally {
+      setReleasingInAppQuiz(null);
     }
   };
 
@@ -1178,6 +1278,8 @@ const AssignmentsPage = () => {
     onDeleteAssignment,
     onSendReminder,
     onOpenGoogleFormResults: loadGoogleFormResults,
+    onReleaseInAppQuiz,
+    releasingInAppQuiz,
     sendingReminder,
     publishingAssignment,
     classroom,
@@ -1275,6 +1377,10 @@ const AssignmentsPage = () => {
           googleFormPublished={Boolean(
             editingAssignment?.googleForm?.responderUri,
           )}
+          inAppQuizPublished={Boolean(
+            editingAssignment?.inAppQuiz?.standardAssignmentId,
+          )}
+          gradebookCategories={gradebookCategories}
         />
 
         <GoogleFormResultsPanel

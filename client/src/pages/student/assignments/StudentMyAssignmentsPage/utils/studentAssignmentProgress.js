@@ -71,6 +71,24 @@ export const deriveStudentAssignmentCard = (assignment = {}) => {
     return withProgress({ actionKey: 'student.actions.view', actionType: 'detail', destination: detailDestination });
   }
 
+  // Writing keeps its own workspace; the hub card is a doorway to it, never a
+  // second editor.
+  if (feedType === 'writing') {
+    const writingDestination = assignment.writingProjectId
+      ? `/portal/writing/project/${assignment.writingProjectId}`
+      : '/portal/writing';
+    if (state === 'completed') {
+      return withProgress({ actionKey: 'student.actions.view_result', actionType: 'writing', destination: writingDestination });
+    }
+    if (state === 'submitted') {
+      return withProgress({ actionKey: 'student.actions.view_submission', actionType: 'writing', destination: writingDestination });
+    }
+    if (state === 'in_progress') {
+      return withProgress({ actionKey: 'student.actions.continue', actionType: 'writing', destination: writingDestination });
+    }
+    return withProgress({ actionKey: 'student.actions.start', actionType: 'writing', destination: writingDestination });
+  }
+
   if (feedType === 'google_form') {
     if (!state || state === 'not_started') {
       const responderUri = assignment.googleForm?.responderUri;

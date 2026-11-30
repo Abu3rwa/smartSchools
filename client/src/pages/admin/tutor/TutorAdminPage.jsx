@@ -57,6 +57,12 @@ export default function TutorAdminPage() {
       draft.enabled !== settings.enabled
       || draft.practiceEnabled !== settings.practiceEnabled
       || Number(draft.defaultCredits) !== settings.defaultCredits
+      || Boolean(draft.homeworkEnabled) !== Boolean(settings.homeworkEnabled)
+      || Boolean(draft.homeworkExplainAllowed) !== Boolean(settings.homeworkExplainAllowed)
+      || Number(draft.homeworkReadCost) !== settings.homeworkReadCost
+      || Number(draft.homeworkDailyUploadLimit) !== settings.homeworkDailyUploadLimit
+      || Number(draft.homeworkSchoolDailyReadLimit) !== settings.homeworkSchoolDailyReadLimit
+      || String(draft.timezone || '').trim() !== settings.timezone
     )
   );
 
@@ -65,7 +71,13 @@ export default function TutorAdminPage() {
       await saveSettings({
         enabled: Boolean(draft.enabled),
         practiceEnabled: Boolean(draft.practiceEnabled),
-        defaultCredits: Number(draft.defaultCredits)
+        defaultCredits: Number(draft.defaultCredits),
+        homeworkEnabled: Boolean(draft.homeworkEnabled),
+        homeworkExplainAllowed: Boolean(draft.homeworkExplainAllowed),
+        homeworkReadCost: Number(draft.homeworkReadCost),
+        homeworkDailyUploadLimit: Number(draft.homeworkDailyUploadLimit),
+        homeworkSchoolDailyReadLimit: Number(draft.homeworkSchoolDailyReadLimit),
+        timezone: String(draft.timezone || '').trim()
       });
       toast.success(t('tutor:admin.settings.saved'));
     } catch (error) {
@@ -270,6 +282,98 @@ export default function TutorAdminPage() {
                       onChange={(event) => setDraft({ ...draft, defaultCredits: event.target.value })}
                     />
                     <small>{t('tutor:admin.settings.defaultCreditsHint')}</small>
+                  </label>
+                </div>
+
+                <div className="ta-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={saveDraft}
+                    disabled={!dirty || savingSettings}
+                  >
+                    {savingSettings ? t('tutor:admin.settings.saving') : t('tutor:admin.settings.save')}
+                  </button>
+                  {dirty && <span className="ta-hint">{t('tutor:admin.settings.unsaved')}</span>}
+                </div>
+              </section>
+            )}
+
+            {draft && (
+              <section className="ta-card" aria-labelledby="ta-homework-title">
+                <header className="ta-card-head">
+                  <h2 id="ta-homework-title">{t('tutor:admin.homework.title')}</h2>
+                  <p>{t('tutor:admin.homework.hint')}</p>
+                </header>
+
+                <div className="ta-switches">
+                  <label className="ta-switch">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draft.homeworkEnabled)}
+                      onChange={(event) => setDraft({ ...draft, homeworkEnabled: event.target.checked })}
+                    />
+                    <span>
+                      <strong>{t('tutor:admin.homework.enabled')}</strong>
+                      <small>{t('tutor:admin.homework.enabledHint')}</small>
+                    </span>
+                  </label>
+                  <label className="ta-switch">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draft.homeworkExplainAllowed)}
+                      onChange={(event) => setDraft({ ...draft, homeworkExplainAllowed: event.target.checked })}
+                    />
+                    <span>
+                      <strong>{t('tutor:admin.homework.explain')}</strong>
+                      <small>{t('tutor:admin.homework.explainHint')}</small>
+                    </span>
+                  </label>
+                </div>
+
+                <div className="ta-numbers">
+                  <label>
+                    <span>{t('tutor:admin.homework.readCost')}</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="10"
+                      value={draft.homeworkReadCost}
+                      onChange={(event) => setDraft({ ...draft, homeworkReadCost: event.target.value })}
+                    />
+                    <small>{t('tutor:admin.homework.readCostHint')}</small>
+                  </label>
+                  <label>
+                    <span>{t('tutor:admin.homework.dailyLimit')}</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="50"
+                      value={draft.homeworkDailyUploadLimit}
+                      onChange={(event) => setDraft({ ...draft, homeworkDailyUploadLimit: event.target.value })}
+                    />
+                    <small>{t('tutor:admin.homework.dailyLimitHint')}</small>
+                  </label>
+                  <label>
+                    <span>{t('tutor:admin.homework.schoolLimit')}</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="100000"
+                      value={draft.homeworkSchoolDailyReadLimit}
+                      onChange={(event) => setDraft({ ...draft, homeworkSchoolDailyReadLimit: event.target.value })}
+                    />
+                    <small>{t('tutor:admin.homework.schoolLimitHint')}</small>
+                  </label>
+                  <label>
+                    <span>{t('tutor:admin.homework.timezone')}</span>
+                    <input
+                      type="text"
+                      value={draft.timezone || ''}
+                      placeholder="Africa/Tripoli"
+                      onChange={(event) => setDraft({ ...draft, timezone: event.target.value })}
+                    />
+                    <small>{t('tutor:admin.homework.timezoneHint')}</small>
                   </label>
                 </div>
 

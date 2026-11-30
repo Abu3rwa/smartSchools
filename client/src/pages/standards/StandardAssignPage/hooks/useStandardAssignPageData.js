@@ -1,8 +1,11 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import api from '../../../../config/api';
+import gradebookConfigService from '../../../../services/gradebookConfigService';
+import curriculumLoopService from '../../../../services/curriculumLoopService';
 import {
     clearAssignmentProgress,
     createAssignment,
@@ -39,6 +42,8 @@ import {
     getStandardOptionLabel as getStandardOptionLabelBase,
     parseNullablePositiveInt
 } from '../utils/standardAssignPagePresentation';
+import { readReteachAssignParams } from '../../../../utils/reteachPrefill';
+import useStandardAssignDraft from './useStandardAssignDraft';
 
 const useStandardAssignPageData = (options = {}) => {
     const { grammarOnly = false } = options;
@@ -75,6 +80,7 @@ const useStandardAssignPageData = (options = {}) => {
     const [savingQuestionPool, setSavingQuestionPool] = useState(false);
     const [regeneratingQuestionIndex, setRegeneratingQuestionIndex] = useState(null);
     const [classes, setClasses] = useState([]);
+    const [gradebookCategories, setGradebookCategories] = useState([]);
     const [students, setStudents] = useState([]);
     const [submitting, setSubmitting] = useState(false);
     const [editingAssignmentId, setEditingAssignmentId] = useState(null);
@@ -95,6 +101,18 @@ const useStandardAssignPageData = (options = {}) => {
     });
     const [showAdvanced, setShowAdvanced] = useState(false);
     const [poolActionLoadingId, setPoolActionLoadingId] = useState(null);
+    const initialEditFormDataRef = useRef(null);
+    const [searchParams, setSearchParams] = useSearchParams();
+    const reteachPrefillAppliedRef = useRef(false);
+    const pendingReteachRef = useRef(null);
+
+    const draft = useStandardAssignDraft({
+        userId: user?._id || user?.id || '',
+        scope: grammarOnly ? 'grammar' : 'standard',
+        open: showAssignModal,
+        enabled: showAssignModal && !editingAssignmentId,
+        formData
+    });
 
     // Filters state
     const [filters, setFilters] = useState({
@@ -102,6 +120,7 @@ const useStandardAssignPageData = (options = {}) => {
         subjectId: '',
         semester: '',
         academicYear: '',
+        kind: '',
         search: ''
     });
 
@@ -150,6 +169,7 @@ const useStandardAssignPageData = (options = {}) => {
             if (filters.subjectId && a.subject?._id !== filters.subjectId) return false;
             if (filters.semester && String(a.semester) !== String(filters.semester)) return false;
             if (filters.academicYear && a.academicYear !== filters.academicYear) return false;
+            if (filters.kind && a.assessmentKind !== filters.kind) return false;
             if (search) {
                 const haystack = [
                     a.title,
@@ -240,6 +260,30 @@ const useStandardAssignPageData = (options = {}) => {
         loadClasses();
     }, [dispatch, academicYear, selectedSemester]);
 
+    // A General test's released score lands in the school's gradebook, so the
+    // category choices come from the school's real configuration.
+    useEffect(() => {
+        let cancelled = false;
+        gradebookConfigService
+            .getCategories(academicYear)
+            .then((payload) => {
+                if (cancelled) return;
+                const categories = Array.isArray(payload?.data)
+                    ? payload.data
+                    : Array.isArray(payload?.data?.categories)
+                        ? payload.data.categories
+                        : [];
+                setGradebookCategories(categories);
+            })
+            .catch(() => {
+                if (cancelled) return;
+                setGradebookCategories([]);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [academicYear]);
+
     useEffect(() => {
         if (editingAssignmentId) return;
         setFormData((previous) => ({
@@ -248,7 +292,7 @@ const useStandardAssignPageData = (options = {}) => {
         }));
     }, [selectedSemester, editingAssignmentId]);
 
-    const loadStudents = async (classId) => {
+    const loadStudents = useCallback(async (classId) => {
         if (!classId) {
             setStudents([]);
             return;
@@ -259,9 +303,39 @@ const useStandardAssignPageData = (options = {}) => {
         } catch (error) {
             console.error('Failed to load students', error);
         }
-    };
+    }, [academicYear]);
+
+    // A reteach action hands off a pre-built cycle: open the existing create
+    // modal with its standard and students, and attach the new assignment to
+    // that cycle after it is saved.
+    useEffect(() => {
+        if (reteachPrefillAppliedRef.current) return;
+        const plan = readReteachAssignParams(searchParams);
+        if (!plan.active) return;
+
+        reteachPrefillAppliedRef.current = true;
+        pendingReteachRef.current = { cycleId: plan.cycleId, actionType: plan.actionType };
+        setEditingAssignmentId(null);
+        setFormData((previous) => ({
+            ...previous,
+            ...plan.formData,
+            practiceConfig: {
+                ...previous.practiceConfig,
+                ...plan.formData.practiceConfig
+            }
+        }));
+        if (plan.formData.practiceConfig.sessionType === 'assessment') {
+            setShowAdvanced(true);
+        }
+        if (plan.formData.classId) {
+            loadStudents(plan.formData.classId);
+        }
+        setShowAssignModal(true);
+        setSearchParams({}, { replace: true });
+    }, [searchParams, setSearchParams, loadStudents]);
 
     const resetAssignModalState = () => {
+        pendingReteachRef.current = null;
         const base = createInitialFormData(selectedSemester);
         const nextFormData = grammarOnly
             ? {
@@ -280,6 +354,7 @@ const useStandardAssignPageData = (options = {}) => {
         setFormData(nextFormData);
         setShowAdvanced(Boolean(grammarOnly));
         setStudents([]);
+        initialEditFormDataRef.current = null;
     };
 
     const openCreateModal = () => {
@@ -291,6 +366,129 @@ const useStandardAssignPageData = (options = {}) => {
         setShowAssignModal(false);
         resetAssignModalState();
     };
+
+    const subjectsAvailableForClass = (classId) => {
+        const schoolClass = classes.find((item) => item._id === classId);
+        if (!schoolClass) return [];
+        const scoped = getScopedClassSubjects(
+            schoolClass,
+            !hasAllSubjectAccess && isTeacher,
+            user?._id || user?.id
+        );
+        if (scoped.length > 0) return scoped;
+        return hasAllSubjectAccess ? subjects : [];
+    };
+
+    const isStandardAvailableFor = (standardId, classId, subjectId) => {
+        const schoolClass = classes.find((item) => item._id === classId);
+        const standard = standards.find((item) => String(item._id) === String(standardId));
+        if (!standard) return false;
+        if (schoolClass?.grade && Number(standard.gradeLevel) !== Number(schoolClass.grade)) {
+            return false;
+        }
+        const standardSubjectId = getEntityId(standard.subject);
+        return !subjectId || standardSubjectId === getEntityId(subjectId);
+    };
+
+    const hasCustomDraftState = (data) => Boolean(
+        data.practiceConfig?.questionLimit ||
+        data.practiceConfig?.timeLimitSeconds ||
+        data.practiceConfig?.availability?.startAt ||
+        data.practiceConfig?.availability?.endAt ||
+        data.practiceConfig?.lockStudentOptions ||
+        String(data.gradebookCategory || '') !== '' ||
+        (Array.isArray(data.importedQuestions) && data.importedQuestions.length > 0) ||
+        (data.assessmentConfig && (
+            String(data.assessmentConfig.maxMarks ?? '') !== '100' ||
+            String(data.assessmentConfig.passMarks ?? '') !== '50' ||
+            data.assessmentConfig.resultsVisibility !== 'immediate' ||
+            Boolean(data.assessmentConfig.resultsReleaseAt)
+        ))
+    );
+
+    const handleResumeDraft = () => {
+        const draftData = draft.resumeDraft();
+        const saved = draftData?.formData;
+        if (!saved) return;
+
+        const base = createInitialFormData(selectedSemester);
+        const restored = {
+            ...base,
+            ...saved,
+            students: Array.isArray(saved.students) ? saved.students : [],
+            practiceConfig: {
+                ...base.practiceConfig,
+                ...saved.practiceConfig,
+                availability: {
+                    ...base.practiceConfig.availability,
+                    ...(saved.practiceConfig?.availability || {})
+                }
+            },
+            assessmentConfig: {
+                ...base.assessmentConfig,
+                ...(saved.assessmentConfig || {})
+            }
+        };
+
+        const clearedFields = [];
+        if (restored.classId && !classes.some((item) => item._id === restored.classId)) {
+            restored.classId = '';
+            restored.subjectId = '';
+            restored.standardId = '';
+            restored.students = [];
+            clearedFields.push(t('standardAssign:form.draft.clearedClass'));
+        }
+
+        if (restored.classId && restored.subjectId) {
+            const allowedSubjects = subjectsAvailableForClass(restored.classId);
+            const subjectStillAllowed = allowedSubjects.some(
+                (item) => getEntityId(item) === getEntityId(restored.subjectId)
+            );
+            if (!subjectStillAllowed) {
+                restored.subjectId = '';
+                restored.standardId = '';
+                restored.students = [];
+                clearedFields.push(t('standardAssign:form.draft.clearedSubject'));
+            }
+        }
+
+        if (
+            !restored.generalTest &&
+            restored.standardId &&
+            !isStandardAvailableFor(restored.standardId, restored.classId, restored.subjectId)
+        ) {
+            restored.standardId = '';
+            clearedFields.push(t('standardAssign:form.draft.clearedStandard'));
+        }
+
+        setFormData(restored);
+        setStudents([]);
+        if (restored.classId) {
+            loadStudents(restored.classId);
+        }
+        setShowAdvanced(hasCustomDraftState(restored));
+
+        if (clearedFields.length > 0) {
+            toast(t('standardAssign:form.draft.clearedNotice', {
+                fields: clearedFields.join(', ')
+            }));
+        }
+        if (draftData.omittedImportedQuestions) {
+            toast.error(t('standardAssign:form.draft.importedOmitted'));
+        }
+    };
+
+    const handleDiscardDraft = () => {
+        draft.discardDraft();
+    };
+
+    const confirmDiscardMessage =
+        editingAssignmentId &&
+        initialEditFormDataRef.current &&
+        !submitting &&
+        JSON.stringify(formData) !== JSON.stringify(initialEditFormDataRef.current)
+            ? t('standardAssign:confirm.discardUnsavedChanges')
+            : '';
 
     const handleClassChange = (classId) => {
         const schoolClass = classes.find((item) => item._id === classId);
@@ -328,6 +526,7 @@ const useStandardAssignPageData = (options = {}) => {
             : nextForm;
         setEditingAssignmentId(assignment?._id || null);
         setFormData(nextFormResolved);
+        initialEditFormDataRef.current = nextFormResolved;
         if (nextFormResolved.classId) {
             await loadStudents(nextFormResolved.classId);
         }
@@ -417,6 +616,10 @@ const useStandardAssignPageData = (options = {}) => {
         const payload = {
             ...formData,
             generalTest: isGeneralTest,
+            gradebookCategory:
+                isGeneralTest && formData.gradebookCategory
+                    ? formData.gradebookCategory
+                    : null,
             questionPoolSource: Array.isArray(formData.importedQuestions) && formData.importedQuestions.length > 0
                 ? 'imported'
                 : 'generated',
@@ -492,6 +695,9 @@ const useStandardAssignPageData = (options = {}) => {
                 : createAssignment.fulfilled.match(result);
 
             if (success) {
+                if (!editingAssignmentId) {
+                    draft.clearDraft();
+                }
                 toast.success(
                     editingAssignmentId
                         ? (grammarOnly
@@ -509,6 +715,23 @@ const useStandardAssignPageData = (options = {}) => {
                                 ? t('standardAssign:toasts.generalTestCreated')
                                 : t('standardAssign:toasts.standardAssigned'))
                 );
+
+                const pendingReteach = pendingReteachRef.current;
+                pendingReteachRef.current = null;
+                const createdAssignmentId = result.payload?.assignment?._id;
+                if (!editingAssignmentId && pendingReteach && createdAssignmentId) {
+                    try {
+                        await curriculumLoopService.attachReteachAction({
+                            cycleId: pendingReteach.cycleId,
+                            type: pendingReteach.actionType,
+                            refId: createdAssignmentId,
+                            refModel: 'StandardAssignment'
+                        });
+                    } catch {
+                        toast.error(t('standardAssign:toasts.reteachLinkFailed'));
+                    }
+                }
+
                 setShowAssignModal(false);
                 resetAssignModalState();
                 dispatch(fetchAssignments({ academicYear, semester: selectedSemester }));
@@ -936,6 +1159,7 @@ const useStandardAssignPageData = (options = {}) => {
         savingQuestionPool,
         regeneratingQuestionIndex,
         classes,
+        gradebookCategories,
         students,
         submitting,
         editingAssignmentId,
@@ -943,6 +1167,13 @@ const useStandardAssignPageData = (options = {}) => {
         setFormData,
         showAdvanced,
         setShowAdvanced,
+        confirmDiscardMessage,
+        draftStatus: draft.status,
+        draftSavedAt: draft.lastSavedAt,
+        draftOmittedImportedQuestions: draft.omittedImportedQuestions,
+        pendingDraft: draft.pendingDraft,
+        handleResumeDraft,
+        handleDiscardDraft,
         poolActionLoadingId,
         isAdmin,
         isTeacher,

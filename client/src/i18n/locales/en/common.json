@@ -39,5 +39,23 @@
     "previous": "Previous",
     "next": "Next",
     "pageOf": "Page {{page}} of {{pages}}"
+  },
+  "assessmentKinds": {
+    "standards_practice": "Standards practice",
+    "standards_test": "Standards test",
+    "general_test": "General test",
+    "grammar_test": "Grammar test",
+    "writing": "Writing",
+    "unknown": "Assignment"
+  },
+  "assessmentExpectation": {
+    "graded": "Graded",
+    "notGraded": "Practice, not graded",
+    "questions": "{{value}} questions",
+    "timeLimit": "{{value}} min time limit",
+    "resultsImmediate": "Results shown on submit",
+    "resultsManual": "Results released by teacher",
+    "due": "Due {{date}}",
+    "closes": "Closes {{date}}"
   }
 }

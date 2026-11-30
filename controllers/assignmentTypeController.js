@@ -1,53 +1,64 @@
 import AssignmentType from '../models/AssignmentType.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
+import { normalizeGradebookCategoryKey } from '../utils/gradebookCategories.js';
 
+// Each system type records under the gradebook category of the same name when
+// one exists. Exam, Lesson Summary and Other have no matching default category.
 const DEFAULT_ASSIGNMENT_TYPES = [
     {
         key: 'homework',
         name: 'Homework',
         sortOrder: 10,
+        gradebookCategory: 'homework',
         defaults: { maxMarks: 10, allowLateSubmission: true, notifyOnAssign: true, notifyOnGrade: true }
     },
     {
         key: 'lesson_summary',
         name: 'Lesson Summary',
         sortOrder: 15,
+        gradebookCategory: '',
         defaults: { maxMarks: 0, allowLateSubmission: false, notifyOnAssign: true, notifyOnGrade: false }
     },
     {
         key: 'classwork',
         name: 'Classwork',
         sortOrder: 20,
+        gradebookCategory: 'classwork',
         defaults: { maxMarks: 10, allowLateSubmission: false, notifyOnAssign: false, notifyOnGrade: true }
     },
     {
         key: 'quiz',
         name: 'Quiz',
         sortOrder: 30,
+        gradebookCategory: 'quiz',
         defaults: { maxMarks: 20, allowLateSubmission: false, notifyOnAssign: false, notifyOnGrade: true }
     },
     {
         key: 'test',
         name: 'Test',
         sortOrder: 40,
+        gradebookCategory: 'test',
         defaults: { maxMarks: 100, allowLateSubmission: false, notifyOnAssign: false, notifyOnGrade: true }
     },
     {
         key: 'project',
         name: 'Project',
         sortOrder: 50,
+        gradebookCategory: 'project',
         defaults: { maxMarks: 100, allowLateSubmission: false, notifyOnAssign: true, notifyOnGrade: true }
     },
     {
         key: 'exam',
         name: 'Exam',
         sortOrder: 60,
+        gradebookCategory: '',
         defaults: { maxMarks: 100, allowLateSubmission: false, notifyOnAssign: false, notifyOnGrade: true }
     },
     {
         key: 'other',
         name: 'Other',
         sortOrder: 999,
+        gradebookCategory: '',
         defaults: { maxMarks: 10, allowLateSubmission: false, notifyOnAssign: false, notifyOnGrade: true }
     }
 ];
@@ -81,6 +92,8 @@ const normalizeDefaults = (value = {}) => ({
     notifyOnGrade: toBool(value.notifyOnGrade, true)
 });
 
+const normalizeCategory = (value) => normalizeGradebookCategoryKey(value).slice(0, 60);
+
 export const ensureDefaultAssignmentTypes = async (schoolId, userId = null) => {
     const operations = DEFAULT_ASSIGNMENT_TYPES.map((item) => ({
         updateOne: {
@@ -93,6 +106,7 @@ export const ensureDefaultAssignmentTypes = async (schoolId, userId = null) => {
                     isSystem: true,
                     isActive: true,
                     sortOrder: item.sortOrder,
+                    gradebookCategory: item.gradebookCategory,
                     defaults: item.defaults,
                     createdBy: userId
                 }
@@ -100,8 +114,22 @@ export const ensureDefaultAssignmentTypes = async (schoolId, userId = null) => {
             upsert: true
         }
     }));
+    // Types created before the mapping existed have no field at all. Only those
+    // are filled, so a school that cleared a category on purpose keeps it clear.
+    const categoryFills = DEFAULT_ASSIGNMENT_TYPES
+        .filter((item) => item.gradebookCategory)
+        .map((item) => ({
+            updateMany: {
+                filter: {
+                    school: schoolId,
+                    key: item.key,
+                    gradebookCategory: { $exists: false }
+                },
+                update: { $set: { gradebookCategory: item.gradebookCategory } }
+            }
+        }));
     if (operations.length > 0) {
-        await AssignmentType.bulkWrite(operations, { ordered: false });
+        await AssignmentType.bulkWrite([...operations, ...categoryFills], { ordered: false });
     }
 };
 
@@ -110,6 +138,7 @@ const mapType = (row) => ({
     key: row.key,
     name: row.name,
     description: row.description || '',
+    gradebookCategory: row.gradebookCategory || '',
     isSystem: row.isSystem === true,
     isActive: row.isActive !== false,
     sortOrder: Number(row.sortOrder || 0),
@@ -177,6 +206,7 @@ export const createAssignmentType = asyncHandler(async (req, res) => {
         key: requestedKey,
         name,
         description: String(body.description || '').trim(),
+        gradebookCategory: normalizeCategory(body.gradebookCategory),
         isSystem: false,
         isActive: body.isActive === undefined ? true : toBool(body.isActive, true),
         sortOrder: Number.isFinite(Number(body.sortOrder)) ? Number(body.sortOrder) : 1000,
@@ -218,6 +248,10 @@ export const updateAssignmentType = asyncHandler(async (req, res) => {
 
     if (body.description !== undefined) {
         row.description = String(body.description || '').trim();
+    }
+
+    if (body.gradebookCategory !== undefined) {
+        row.gradebookCategory = normalizeCategory(body.gradebookCategory);
     }
 
     if (body.isActive !== undefined) {

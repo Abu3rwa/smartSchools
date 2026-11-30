@@ -1,0 +1,177 @@
+import api from '../config/api';
+
+const toData = (response) => response?.data?.data ?? {};
+
+const scopeParams = ({ classId, subjectId, academicYear }) => {
+    const params = { classId, subjectId };
+    if (academicYear) params.academicYear = academicYear;
+    return params;
+};
+
+export const curriculumLoopService = {
+    async listUnits({ classId, subjectId, academicYear }) {
+        const response = await api.get('/curriculum-loop/units', { params: scopeParams({ classId, subjectId, academicYear }) });
+        return toData(response);
+    },
+
+    async getUnitHub({ classId, subjectId, academicYear, unitKey }) {
+        const response = await api.get(`/curriculum-loop/units/${encodeURIComponent(unitKey)}/hub`, {
+            params: scopeParams({ classId, subjectId, academicYear })
+        });
+        return toData(response);
+    },
+
+    async linkUnitAssessment({ classId, subjectId, academicYear, unitKey, payload }) {
+        const response = await api.post(
+            `/curriculum-loop/units/${encodeURIComponent(unitKey)}/assessments`,
+            payload,
+            { params: scopeParams({ classId, subjectId, academicYear }) }
+        );
+        return toData(response);
+    },
+
+    async unlinkUnitAssessment({ unitKey, linkId }) {
+        const response = await api.delete(
+            `/curriculum-loop/units/${encodeURIComponent(unitKey)}/assessments/${encodeURIComponent(linkId)}`
+        );
+        return toData(response);
+    },
+
+    async addUnitResource({ classId, subjectId, academicYear, unitKey, payload }) {
+        const response = await api.post(
+            `/curriculum-loop/units/${encodeURIComponent(unitKey)}/resources`,
+            payload,
+            { params: scopeParams({ classId, subjectId, academicYear }) }
+        );
+        return toData(response);
+    },
+
+    async removeUnitResource({ unitKey, resourceId }) {
+        const response = await api.delete(
+            `/curriculum-loop/units/${encodeURIComponent(unitKey)}/resources/${encodeURIComponent(resourceId)}`
+        );
+        return toData(response);
+    },
+
+    async listGradebookAssessments({ classId, subjectId, academicYear }) {
+        const response = await api.get('/curriculum-loop/gradebook-assessments', {
+            params: scopeParams({ classId, subjectId, academicYear })
+        });
+        return toData(response);
+    },
+
+    async listStandardTests({ classId, subjectId, academicYear, limit = 100 }) {
+        const response = await api.get('/standard-assignments', {
+            params: { ...scopeParams({ classId, subjectId, academicYear }), limit }
+        });
+        return toData(response);
+    },
+
+    async getAssessmentTags({ classId, subjectId, academicYear, assessmentGroupId }) {
+        const response = await api.get(
+            `/curriculum-loop/gradebook-assessments/${encodeURIComponent(assessmentGroupId)}/standards`,
+            { params: scopeParams({ classId, subjectId, academicYear }) }
+        );
+        return toData(response);
+    },
+
+    async setAssessmentTags({ classId, subjectId, academicYear, assessmentGroupId, standards }) {
+        const response = await api.put(
+            `/curriculum-loop/gradebook-assessments/${encodeURIComponent(assessmentGroupId)}/standards`,
+            { standards },
+            { params: scopeParams({ classId, subjectId, academicYear }) }
+        );
+        return toData(response);
+    },
+
+    async getUnitResults({ classId, subjectId, academicYear, unitKey }) {
+        const response = await api.get(`/curriculum-loop/units/${encodeURIComponent(unitKey)}/results`, {
+            params: scopeParams({ classId, subjectId, academicYear })
+        });
+        return toData(response);
+    },
+
+    async createReteachCycle({ classId, subjectId, academicYear, payload }) {
+        const response = await api.post('/curriculum-loop/reteach-cycles', payload, {
+            params: scopeParams({ classId, subjectId, academicYear })
+        });
+        return toData(response);
+    },
+
+    async listReteachCycles({ classId, subjectId, academicYear, unitKey, standardId }) {
+        const params = scopeParams({ classId, subjectId, academicYear });
+        if (unitKey) params.unitKey = unitKey;
+        if (standardId) params.standardId = standardId;
+        const response = await api.get('/curriculum-loop/reteach-cycles', { params });
+        return toData(response);
+    },
+
+    async getReteachCycle({ id }) {
+        const response = await api.get(`/curriculum-loop/reteach-cycles/${encodeURIComponent(id)}`);
+        return toData(response);
+    },
+
+    async attachReteachAction({ cycleId, type, refId, refModel }) {
+        const action = { type, refId };
+        if (refModel) action.refModel = refModel;
+        const response = await api.patch(
+            `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}`,
+            { action }
+        );
+        return toData(response);
+    },
+
+    async closeReteachCycle({ cycleId }) {
+        const response = await api.patch(
+            `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}`,
+            { status: 'closed' }
+        );
+        return toData(response);
+    },
+
+    async setLevelOverride({ classId, subjectId, academicYear, standardId, studentId, level, reason }) {
+        const response = await api.put(
+            `/curriculum-loop/standards/${encodeURIComponent(standardId)}/students/${encodeURIComponent(studentId)}/level-override`,
+            { level, reason },
+            { params: scopeParams({ classId, subjectId, academicYear }) }
+        );
+        return toData(response);
+    },
+
+    async clearLevelOverride({ classId, subjectId, academicYear, standardId, studentId }) {
+        const response = await api.delete(
+            `/curriculum-loop/standards/${encodeURIComponent(standardId)}/students/${encodeURIComponent(studentId)}/level-override`,
+            { params: scopeParams({ classId, subjectId, academicYear }) }
+        );
+        return toData(response);
+    },
+
+    async getAssessmentScores({ classId, subjectId, academicYear, assessmentGroupId }) {
+        const response = await api.get(
+            `/curriculum-loop/gradebook-assessments/${encodeURIComponent(assessmentGroupId)}/scores`,
+            { params: scopeParams({ classId, subjectId, academicYear }) }
+        );
+        return toData(response);
+    },
+
+    async setAssessmentScores({ classId, subjectId, academicYear, assessmentGroupId, entries }) {
+        const response = await api.put(
+            `/curriculum-loop/gradebook-assessments/${encodeURIComponent(assessmentGroupId)}/scores`,
+            { entries },
+            { params: scopeParams({ classId, subjectId, academicYear }) }
+        );
+        return toData(response);
+    },
+
+    async previewMapCsvImport(mapId, payload) {
+        const response = await api.post(`/curriculum-maps/${mapId}/import/csv/preview`, payload);
+        return toData(response);
+    },
+
+    async applyMapCsvImport(mapId, payload) {
+        const response = await api.post(`/curriculum-maps/${mapId}/import/csv/apply`, payload);
+        return toData(response);
+    }
+};
+
+export default curriculumLoopService;

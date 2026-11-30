@@ -1,0 +1,348 @@
+{
+  "csvImport": {
+    "title": "Import lessons from CSV",
+    "intro": "Upload a pacing or template CSV to add lessons to this map. Existing content is kept.",
+    "saveFirst": "Save the map before importing lessons.",
+    "fields": {
+      "file": "CSV file",
+      "format": "Detected format",
+      "targetUnit": "Target unit",
+      "startWeek": "Starting week number",
+      "newUnitTitle": "New unit title"
+    },
+    "formats": {
+      "pacing": "Pacing file",
+      "template": "Template file"
+    },
+    "targetUnit": {
+      "existing": "Add to an existing unit",
+      "new": "Create a new unit"
+    },
+    "steps": {
+      "upload": "1. Choose file",
+      "preview": "2. Preview",
+      "apply": "3. Apply"
+    },
+    "actions": {
+      "open": "Import from CSV",
+      "chooseFile": "Choose file",
+      "preview": "Preview import",
+      "previewing": "Previewing…",
+      "apply": "Apply import",
+      "applying": "Applying…",
+      "back": "Back",
+      "close": "Close",
+      "downloadTemplate": "Download template"
+    },
+    "labels": {
+      "item": "Item",
+      "lessons": "Lessons",
+      "standards": "Standards"
+    },
+    "counts": {
+      "rows": "Rows read",
+      "lessons": "Lessons to add",
+      "skippedDifferentiation": "Differentiation rows skipped",
+      "skippedEmpty": "Empty lesson rows skipped",
+      "invalidDates": "Rows without a valid date",
+      "duplicates": "Duplicate lessons skipped",
+      "invalidWeeks": "Rows without a valid week",
+      "missingUnits": "Rows without a unit"
+    },
+    "warnings": {
+      "week_out_of_range": "{{countText}} lessons fall beyond week 53 and will be skipped."
+    },
+    "unmatched": {
+      "title": "Standards not found in your library",
+      "hint": "Choose what to do with each code. Nothing is dropped without your choice.",
+      "skip": "Skip",
+      "keep": "Keep as custom entry"
+    },
+    "success": "Lessons imported",
+    "successWithCounts": "Lessons imported: {{countText}}",
+    "errors": {
+      "fileRequired": "Choose a CSV file first.",
+      "notCsv": "Choose a file with a .csv extension.",
+      "tooLarge": "The file is larger than 1 MB. Split it and try again.",
+      "tooManyRows": "The file has more than 1,000 rows. Split it and try again.",
+      "invalidFormat": "The CSV headers do not match a supported format.",
+      "unitRequired": "Choose a target unit or enter a title for a new unit.",
+      "targetUnitMissing": "The selected unit is no longer in this map. Reload and choose again.",
+      "decisionsRequired": "Choose skip or keep for every unmatched standard code.",
+      "versionConflict": "The map changed since you opened it. Reload before importing.",
+      "featureLocked": "Curriculum import is not enabled for this school.",
+      "previewFailed": "The preview could not be built. Check the file and try again.",
+      "applyFailed": "The import was not applied. Nothing was changed."
+    }
+  },
+  "hub": {
+    "open": "Unit hub",
+    "title": "Unit hub",
+    "close": "Close",
+    "loading": "Loading unit hub…",
+    "loadFailed": "The unit hub could not be loaded.",
+    "actionFailed": "The change was not saved.",
+    "retry": "Try again",
+    "weekSingle": "Week {{week}}",
+    "weekRange": "Weeks {{start}}–{{end}}",
+    "viewResults": "View results",
+    "standards": {
+      "title": "Standards",
+      "empty": "This unit has no standards yet."
+    },
+    "roles": {
+      "pre_check": "Pre-check",
+      "quick_check": "Quick check",
+      "unit_test": "Unit test",
+      "performance_task": "Performance task"
+    },
+    "assessments": {
+      "title": "Assessments",
+      "link": "Link assessment",
+      "empty": "No assessments are linked to this unit yet.",
+      "unlink": "Unlink",
+      "standards": "Standards",
+      "sourceRemoved": "Source removed",
+      "sourceTypes": {
+        "standard_assignment": "Standards test",
+        "gradebook_assessment": "Gradebook quiz"
+      }
+    },
+    "resources": {
+      "title": "Resources",
+      "empty": "No resources yet.",
+      "add": "Add resource",
+      "remove": "Remove",
+      "titleLabel": "Title",
+      "urlLabel": "Link (http or https)",
+      "kindLabel": "Type",
+      "standardLabel": "Standard (optional)",
+      "noStandard": "No standard",
+      "kinds": {
+        "link": "Link",
+        "drive_file": "Drive file",
+        "live_lesson": "Live lesson"
+      }
+    },
+    "linkAssessment": {
+      "title": "Link an assessment",
+      "tabs": {
+        "tests": "Standards tests",
+        "quizzes": "Gradebook quizzes"
+      },
+      "roleLabel": "Assessment role",
+      "loadFailed": "The assessment lists could not be loaded.",
+      "testsEmpty": "No standards tests were found for this class and subject.",
+      "quizzesEmpty": "No gradebook quizzes were found for this class and subject.",
+      "noStandardsTagged": "No standards tagged yet.",
+      "tagStandards": "Tag standards",
+      "marks": "Out of {{marks}}",
+      "students": "{{countText}} students",
+      "cancel": "Cancel",
+      "link": "Link",
+      "linking": "Linking…"
+    }
+  },
+  "priority": {
+    "mark": "Mark as priority",
+    "marked": "Priority standard",
+    "toggle": "Toggle priority for {{code}}"
+  },
+  "assessmentStandards": {
+    "title": "Quiz standards",
+    "subtitle": "Tag the standards this quiz measures. You can also score each standard to track mastery.",
+    "loading": "Loading standards…",
+    "loadFailed": "The standards could not be loaded.",
+    "actionFailed": "The change was not saved.",
+    "retry": "Try again",
+    "taggedTitle": "Tagged standards",
+    "empty": "No standards are tagged yet.",
+    "addLabel": "Add a standard",
+    "addPlaceholder": "Choose a standard…",
+    "remove": "Remove",
+    "pointsToggle": "Score each standard out of its own points",
+    "pointsLabel": "Points",
+    "total": "{{total}} of {{max}} points",
+    "student": "Student",
+    "save": "Save standards",
+    "saving": "Saving…",
+    "saved": "Standards saved.",
+    "needOne": "Tag at least one standard.",
+    "tooMany": "Tag no more than ten standards.",
+    "needAllPoints": "Enter points for every tagged standard, or turn scoring off.",
+    "invalidPoints": "Points must be zero or more.",
+    "pointsOverMax": "The points add up to more than the assessment maximum of {{max}}.",
+    "confirmRemoveScored": "Removing this standard deletes the points already entered for it. Continue?",
+    "prunedNotice": "Removed points from {{countText}} saved score(s).",
+    "outsideGradeNotice": "Saved. Some standards are from another grade level.",
+    "enterScores": "Enter scores",
+    "scoresTitle": "Per-standard scores",
+    "scoresIntro": "Enter each student's points per standard. These scores are stored separately and never change the gradebook marks.",
+    "scoresEmpty": "This quiz has no students yet.",
+    "saveScores": "Save scores",
+    "savingScores": "Saving…",
+    "scoresSaved": "Scores saved.",
+    "saveScoresFailed": "The scores were not saved.",
+    "outOf": "out of {{max}}"
+  },
+  "unitResults": {
+    "tab": "Unit results",
+    "title": "Unit results",
+    "subtitle": "Standards mastery for this unit, with a suggested next step per standard.",
+    "refresh": "Refresh",
+    "retry": "Try again",
+    "loading": "Loading unit results…",
+    "loadFailed": "Unit results could not be loaded.",
+    "unitsLoading": "Loading units…",
+    "unitsFailed": "The units for this class and subject could not be loaded.",
+    "needScope": "Choose a class and a subject above to see unit results.",
+    "unitsEmpty": "This class and subject have no curriculum units yet.",
+    "unitsEmptyHint": "Publish a curriculum map with units, then return here.",
+    "standardsEmpty": "This unit has no standards tagged yet.",
+    "standardsEmptyHint": "Add standards to the unit in the curriculum map.",
+    "studentsEmpty": "This class has no students yet.",
+    "studentsEmptyHint": "Add students to the class, then return here.",
+    "noEvidence": "No evidence yet for this unit.",
+    "noEvidenceHint": "Link a standards test or tag a gradebook quiz for this unit, then check back.",
+    "decisionPanel": "Suggested response per standard",
+    "priority": "Priority standard",
+    "scope": {
+      "class": "Class",
+      "subject": "Subject"
+    },
+    "filters": {
+      "unitLabel": "Unit",
+      "unitPlaceholder": "Choose a unit"
+    },
+    "grid": {
+      "title": "Standards by student",
+      "reportedTitle": "Reported levels by student",
+      "student": "Student",
+      "lowerPrecision": "Score covers the whole assessment, not one question."
+    },
+    "mode": {
+      "label": "Level view",
+      "current": "Current status",
+      "reported": "Reported level"
+    },
+    "levels": {
+      "met": "Met",
+      "notYet": "Not yet",
+      "insufficient": "Not enough evidence",
+      "noEvidence": "No evidence"
+    },
+    "reported": {
+      "hint": "Reported levels summarize all evidence for the unit. Provisional levels need more evidence before they count.",
+      "overridden": "Overridden",
+      "provisional": "Provisional",
+      "confirm": "Needs confirmation"
+    },
+    "reportedLevels": {
+      "none": "No level",
+      "beginning": "Beginning",
+      "developing": "Developing",
+      "meets": "Meets",
+      "exceeds": "Exceeds"
+    },
+    "override": {
+      "title": "Override reported level",
+      "cancel": "Cancel",
+      "levelLabel": "Reported level",
+      "reasonLabel": "Reason",
+      "reasonPlaceholder": "Why is the reported level being changed?",
+      "reasonRequired": "Enter a reason of at least 3 characters.",
+      "clear": "Clear override",
+      "save": "Save override",
+      "saving": "Saving…",
+      "saved": "Reported level updated.",
+      "saveFailed": "The reported level was not saved."
+    },
+    "counts": {
+      "met": "Met",
+      "notYet": "Not yet",
+      "noEvidence": "No evidence"
+    },
+    "flags": {
+      "absences": "Absences while this unit ran",
+      "absencesShort": "Abs",
+      "support": "Has a support plan",
+      "supportShort": "Plan"
+    },
+    "decision": {
+      "title": "Suggested response",
+      "none": "No reteach needed. Keep collecting evidence.",
+      "individual": "A few students need targeted support and a re-check; the class moves on.",
+      "smallGroup": "A small group needs support. Pull them together; the rest of the class moves on.",
+      "wholeClass": "Most assessed students are not yet secure. Reteach with the whole class before moving on.",
+      "noEvidenceYet": "No evidence yet for this standard."
+    },
+    "itemAnalysis": {
+      "title": "Item analysis",
+      "empty": "No question-level data for this standard yet.",
+      "incorrect": "{{percent}}% answered incorrectly",
+      "mostChosen": "Most chose “{{option}}”",
+      "noMajority": "Answers were spread across options",
+      "questionFallback": "Untitled question"
+    },
+    "sources": {
+      "title": "Evidence sources",
+      "unlinked": "Not linked to this unit"
+    }
+  },
+  "reteach": {
+    "menuLabel": "Reteach actions",
+    "planLesson": "Plan reteach lesson",
+    "assignPractice": "Assign practice",
+    "scheduleRecheck": "Schedule re-check",
+    "lessonTitle": "Reteach: {{code}}",
+    "createFailed": "The reteach cycle could not be started. Try again.",
+    "historyUnavailable": "Earlier reteach cycles could not be loaded. Starting an action will open a new cycle."
+  },
+  "settings": {
+    "policy": {
+      "heading": "Assessment & mastery policy",
+      "intro": "These defaults decide when a standard counts as mastered and which reported level a student receives. Changes are recorded in the history below.",
+      "sufficiencyHeading": "Evidence sufficiency",
+      "reassessmentHeading": "Reassessment",
+      "historyHeading": "Recent changes",
+      "historyEmpty": "No policy changes recorded yet.",
+      "fields": {
+        "levelCount": "Reported level scale",
+        "meetsPercent": "Meets cut-off",
+        "developingPercent": "Developing cut-off",
+        "instructionalMinPoints": "Minimum points to teach on",
+        "reportedMinPoints": "Minimum points to report a level",
+        "reportedMinOccasions": "Minimum assessment occasions",
+        "aggregation": "Score aggregation",
+        "latestWeight": "Weight of latest score",
+        "consistencyLevelJump": "Level jump that needs confirmation",
+        "reassessmentMax": "Reassessments per standard",
+        "reassessmentScoring": "Reassessment scoring",
+        "correctiveRequired": "Require corrective action before re-check"
+      },
+      "hints": {
+        "levelCount": "3, 4, or 5 levels. Meets is level 3 (or 4 on a five-level scale).",
+        "meetsPercent": "Accuracy at or above this is Meets (70–90%).",
+        "developingPercent": "Accuracy at or above this, but below Meets, is Developing (40–60%).",
+        "instructionalMinPoints": "Below this many points, the current status shows as not enough evidence.",
+        "reportedMinPoints": "Points needed across occasions before a reported level is shown.",
+        "reportedMinOccasions": "Separate assessment occasions needed before a reported level is shown.",
+        "aggregation": "How evidence points combine into one score.",
+        "latestWeight": "Used by the decaying average (0.5–0.8).",
+        "consistencyLevelJump": "A swing this many levels between scores is flagged for confirmation.",
+        "reassessmentMax": "0 means no limit.",
+        "reassessmentScoring": "Which score counts when a standard is reassessed.",
+        "correctiveRequired": "A reteach or practice action must be recorded before a re-check."
+      },
+      "aggregations": {
+        "latest": "Latest score",
+        "decaying_average": "Decaying average (recent scores weigh more)",
+        "median_last_3": "Median of last three"
+      },
+      "reassessmentScorings": {
+        "latest": "Latest score",
+        "highest_of_last_two": "Highest of the last two"
+      }
+    }
+  }
+}

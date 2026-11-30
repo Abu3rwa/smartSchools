@@ -31,6 +31,7 @@ const NEEDS_CONTENT_RULES = [
     '../services/lessonPlanEvaluationService.js',
     '../services/curriculum/curriculumAiImportService.js',
     '../services/standards_practice_ai_service/promptBuilder.js',
+    '../services/curriculumLoop/misconceptionSummaryService.js',
     '../controllers/academicExcellenceTeacherController.js',
     '../controllers/academicExcellenceStudentController.js',
     '../controllers/socialStudiesLessonController.js'
@@ -49,6 +50,7 @@ const NEEDS_PRIVACY_RULES = [
     '../services/liveLessonMarkDraftService.js',
     '../services/lessonPlanEvaluationService.js',
     '../services/standards_practice_ai_service/promptBuilder.js',
+    '../services/curriculumLoop/misconceptionSummaryService.js',
     '../controllers/academicExcellenceStudentController.js'
 ];
 

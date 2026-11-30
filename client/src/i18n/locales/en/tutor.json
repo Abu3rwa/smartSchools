@@ -1,6 +1,13 @@
 {
   "title": "AI Tutor",
   "subtitle": "Pick a subject you're learning and let's work it out together — one step at a time.",
+  "modes": {
+    "label": "Ways to get help",
+    "chat": "Text chat",
+    "chatHint": "Type your questions and work through them step by step.",
+    "voiceHint": "Talk with the tutor and draw on a shared board.",
+    "current": "You're here"
+  },
   "loading": "Opening the tutor…",
   "unavailableTitle": "The tutor is not available",
   "retry": "Try again",
@@ -84,12 +91,155 @@
     "practice": "The practice could not be created. Please try again.",
     "practiceSubmit": "The answers could not be checked. Please try again."
   },
+  "homework": {
+    "title": "Homework helper",
+    "intro": "Photograph one part of your homework. I'll read it, list the problems, and help you work each one out.",
+    "loading": "Opening the homework helper…",
+    "takePhoto": "Take a photo",
+    "choosePhoto": "Choose a photo",
+    "attachPhoto": "Add a photo of your homework",
+    "attachTitle": "Help with a photo",
+    "attachLesson": "Review a class lesson",
+    "pasteHint": "You can also paste a photo into the box.",
+    "source": {
+      "photo": "Photo · {{n}} problems",
+      "remove": "Remove this photo",
+      "lesson": "Lesson · {{title}}",
+      "removeLesson": "Close this lesson review"
+    },
+    "readCost": "Reading a photo costs {{n}} questions.",
+    "uploadsLeft": "Photos left today: {{n}}",
+    "factsLabel": "How the homework helper works",
+    "cropTitle": "Show me just the problem",
+    "cropWarning": "Drag a box around one question, or one small group of questions. Leave out names, class lists, and anything personal.",
+    "cropPreviewAlt": "Preview of your homework photo",
+    "cropDragHint": "Drag to draw a box. Drag inside the box to move it.",
+    "useCrop": "Read this part",
+    "retake": "Choose a different photo",
+    "reading": "Reading your homework…",
+    "stillReading": "Still working — a long page can take a few more seconds.",
+    "cancel": "Cancel",
+    "problems": "Problems on this page",
+    "progress": "{{solved}} of {{total}} done",
+    "recent": "Recent homework",
+    "newPhoto": "Photograph another page",
+    "backToProblems": "All problems",
+    "backToChat": "Back to the chat",
+    "tryAnother": "Try another photo",
+    "backToTutor": "Back to the tutor",
+    "dismiss": "Dismiss",
+    "threadEmpty": "Start by telling me what you already tried, or ask a question.",
+    "lessonThreadEmpty": "Ask anything about this lesson. I'll answer only from what the lesson says.",
+    "sessionClosed": "This homework session is finished. Photograph another page to keep going.",
+    "lessonClosed": "This lesson's chat is full. Open the lesson again to keep going.",
+    "openingLesson": "Opening “{{title}}”…",
+    "openingLessonPlain": "Opening the lesson…",
+    "lessonPicker": {
+      "title": "Lessons to review",
+      "body": "Pick a lesson your class finished. I'll answer only from what the lesson says.",
+      "loading": "Loading your lessons…",
+      "empty": "No finished lessons to review yet.",
+      "review": "Review this lesson"
+    },
+    "placeholder": "Type what you tried, or ask a question…",
+    "counter": "{{n}}/1500",
+    "send": "Send",
+    "sending": "Sending…",
+    "languageLabel": "Reply language",
+    "language": {
+      "en": "English",
+      "ar": "Arabic",
+      "en_ar": "English and Arabic"
+    },
+    "subjectLabel": "Subject",
+    "subjectAny": "Let the helper guess",
+    "modeLabel": "How should I help?",
+    "mode": {
+      "guide": "Guide me",
+      "explain": "Show me the steps",
+      "explainLocked": "Step-by-step answers aren't switched on for you yet. You can still get hints and feedback.",
+      "explainBlockedUntil": "Full answers are paused for this class until {{date}}. You can still get hints and feedback.",
+      "whyParent": "Ask a parent to turn this on.",
+      "whySchool": "Your school hasn't turned this on.",
+      "whyClass": "Paused until {{date}}."
+    },
+    "showSteps": "Show me the steps",
+    "status": {
+      "open": "Not done yet",
+      "solved": "Solved",
+      "explained": "Shown the steps"
+    },
+    "stage": {
+      "try": "Your turn",
+      "hint": "Hint",
+      "answer": "Answer",
+      "solution": "Step by step",
+      "feedback": "Feedback"
+    },
+    "subjectGuess": {
+      "math": "Math",
+      "english": "English",
+      "science": "Science",
+      "social_studies": "Social studies",
+      "arabic": "Arabic",
+      "religious_studies": "Religious studies",
+      "other": "Homework"
+    },
+    "safety": {
+      "reply": "I can't help with that here. Please talk to a grown-up you trust — your teacher, your family, or the school office."
+    },
+    "errors": {
+      "off": "The homework helper is switched off for now.",
+      "platformOff": "The homework helper is not available right now. Please try again later.",
+      "badImage": "That photo could not be read. Try a clearer photo in good light.",
+      "useCrop": "That photo has a format the helper cannot read. Take a new photo with the camera, or save it as a JPEG.",
+      "dailyLimit": "You've used all your homework photos for today. Come back tomorrow.",
+      "schoolLimit": "The school has used all its homework photos for today. Try again tomorrow.",
+      "noCredit": "You're out of questions. Ask your teacher or the school office for more.",
+      "unreadable": "I couldn't find a problem in that part of the photo. Try a sharper photo with just one problem.",
+      "subjectUnsupported": "That subject isn't supported yet. Try math, English, science, or social studies.",
+      "aiFailed": "The helper could not answer just now. Please try again.",
+      "sessionFull": "This homework session is full. Photograph a new page.",
+      "turnInProgress": "The helper is still answering. Please wait a moment.",
+      "modeNotAllowed": "That way of helping isn't allowed for your class.",
+      "explainBlocked": "Full answers are paused for this class until {{date}}.",
+      "notFound": "That homework session was not found. Start again with a new photo.",
+      "lessonNotFound": "That lesson is not available to review. Pick another one.",
+      "lessonList": "Your lessons could not load. Please try again.",
+      "classLocked": "The tutor is locked for your class. Speak to the school office if you need it.",
+      "classPaused": "The tutor is paused for your class. Try again later.",
+      "studentPaused": "Your tutor questions are paused. Speak to your teacher or the school office.",
+      "generic": "Something went wrong. Please try again."
+    }
+  },
   "voice": {
     "title": "Voice sessions",
     "premium": "Premium",
     "creditsCount": "{{n}} credits",
     "perMessage": "credits per message",
     "resumeTitle": "Continue where you left off",
+    "homework": {
+      "title": "Talk about a homework photo",
+      "body": "Photograph one page. I'll read it, show you the problems, then you can talk them through out loud.",
+      "start": "Talk about this homework",
+      "rail": "Homework",
+      "resumeTitle": "Homework · {{n}} problems",
+      "sourceName": "Homework photo"
+    },
+    "lessonSource": {
+      "title": "Review a class lesson",
+      "body": "Pick a lesson your class finished. I'll talk it through with you, using only what the lesson says.",
+      "loading": "Loading your lessons…",
+      "empty": "No finished lessons to review yet.",
+      "rail": "Lesson review",
+      "notFound": "That lesson is not available to review. Pick another one."
+    },
+    "heard": {
+      "title": "Did I hear you right?",
+      "hint": "Fix any words before I answer.",
+      "send": "Send this",
+      "sayAgain": "Say it again"
+    },
     "subjectsLabel": "Choose a subject",
     "subjectLessons": "{{subject}} lessons",
     "loading": "Opening the voice tutor…",
@@ -142,6 +292,7 @@
     "status": {
       "idle": "Ready when you are",
       "listening": "Listening…",
+      "hearing": "Writing down what you said…",
       "thinking": "Putting that together…",
       "speaking": "AI Tutor · reading the board to you",
       "outOfCredit": "You're out of voice messages"
@@ -210,6 +361,7 @@
       "load": "Could not open the voice tutor.",
       "start": "The voice session could not be started. Please try again.",
       "turn": "Your answer could not be sent. Nothing was charged — please try again.",
+      "hear": "That recording could not be heard. Nothing was charged — please say it again.",
       "mic": "The microphone could not be opened. Allow microphone access for this site, then hold the button again.",
       "micUnsupported": "This browser cannot record audio. Try Chrome, Edge or Safari on a phone."
     }
@@ -234,7 +386,38 @@
     "loadingThread": "Opening the conversation…",
     "emptyThread": "This conversation has no messages.",
     "tutorLabel": "AI Tutor",
-    "studentLabel": "Student"
+    "studentLabel": "Student",
+    "tabs": {
+      "aria": "Tutor sections",
+      "conversations": "Chats",
+      "homework": "Homework"
+    },
+    "homework": {
+      "listTitle": "Homework sessions",
+      "threadTitle": "Homework session",
+      "loading": "Loading homework sessions…",
+      "loadFailed": "Homework sessions could not be loaded.",
+      "loadFailedSession": "This homework session could not be loaded.",
+      "emptyTitle": "No homework sessions yet",
+      "emptyBody": "When a student photographs homework, the session appears here.",
+      "modeNote": "“Guide me” is the patient-teacher mode: the helper gives hints and steps, and the final answer only after the student has tried twice. “Show me the steps” works the whole solution step by step.",
+      "readOnly": "This tab is read-only. A student sees only their own sessions.",
+      "progress": "{{done}} of {{total}} done",
+      "problemN": "Problem {{n}}",
+      "safetyBadge": "Safety flags: {{n}}",
+      "active": "In progress",
+      "problemsTitle": "Problems",
+      "struggled": "Needed extra help",
+      "emptyThread": "This session has no messages.",
+      "pickSession": "Pick a homework session to read it.",
+      "purgedBadge": "Transcript cleared",
+      "purged": "The message text was removed by the retention policy. Problem status, safety flags and charges are kept.",
+      "flags": {
+        "safeguarding": "Safeguarding check",
+        "off_topic": "Off-topic message",
+        "output_blocked": "Unsafe answer blocked"
+      }
+    }
   },
   "admin": {
     "title": "AI Tutor control",
@@ -271,6 +454,22 @@
       "saveFailed": "The settings could not be saved.",
       "discard": "Discard",
       "unsaved": "You have unsaved changes."
+    },
+    "homework": {
+      "title": "Homework helper",
+      "hint": "Students photograph one problem and get guided help. These settings apply to the whole school; per-class step-by-step access is in the Class access tab.",
+      "enabled": "Homework helper is on",
+      "enabledHint": "When off, students cannot photograph homework.",
+      "explain": "Step-by-step answers",
+      "explainHint": "When off, students get hints and feedback only. When on, a parent must also allow it for their child.",
+      "readCost": "Questions per photo",
+      "readCostHint": "Charged when the photo is read. 1–10.",
+      "dailyLimit": "Photos per student per day",
+      "dailyLimitHint": "1–50.",
+      "schoolLimit": "Photos per school per day",
+      "schoolLimitHint": "A safety cap shared by every student. Up to 100000.",
+      "timezone": "School time zone",
+      "timezoneHint": "Used for the daily photo limits. Example: Africa/Tripoli."
     },
     "classes": {
       "title": "Classes",

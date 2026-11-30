@@ -147,11 +147,20 @@ export const studentPassageSchema = z.object({
     contentHash: z.string().optional()
 }).nullable().optional();
 
+export const sessionAssignmentSchema = z.object({
+    title: z.string().nullable().optional(),
+    assessmentKind: z.string().nullable().optional(),
+    gradebookCategory: z.string().nullable().optional(),
+    gradebookMarks: z.number().nullable().optional(),
+    academicYear: z.string().nullable().optional()
+}).optional();
+
 export const generateQuestionResponseSchema = z.object({
     status: z.enum(['mastered', 'question', 'session_complete']),
     message: z.string().nullable().optional(),
     studentFirstName: z.string().nullable().optional(),
     assignmentInstructions: z.string().nullable().optional(),
+    assignment: sessionAssignmentSchema,
     mastery: masterySchema.optional(),
     suggestRemediation: z.boolean().optional(),
     sessionContext: sessionContextSchema,

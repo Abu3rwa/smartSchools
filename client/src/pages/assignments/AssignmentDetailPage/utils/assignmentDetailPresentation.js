@@ -10,6 +10,20 @@ export const getSafeUrl = (value) => {
   }
 };
 
+// Mirrors the results page: Arabic locales read Arabic-Indic digits, others
+// follow the page locale, so a released score reads the same on both screens.
+export const formatNumber = (value, locale) => {
+  if (value === null || value === undefined || value === '') return '';
+  const number = Number(value);
+  if (!Number.isFinite(number)) return '';
+  const tag = String(locale || '').startsWith('ar') ? 'ar-EG-u-nu-arab' : locale || 'en-GB';
+  try {
+    return new Intl.NumberFormat(tag, { maximumFractionDigits: 2 }).format(number);
+  } catch {
+    return String(number);
+  }
+};
+
 export const formatDateTime = (value, locale) => {
   if (!value) return '';
   const parsed = new Date(value);

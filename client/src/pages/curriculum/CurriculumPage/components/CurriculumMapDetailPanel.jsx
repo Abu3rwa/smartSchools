@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { HiStar } from 'react-icons/hi';
 import {
   buildWorkflowActions,
   getStatusClassName,
 } from '../utils/curriculumPresentation';
+import UnitHubDrawer from './unitHub/UnitHubDrawer';
 
 const CurriculumMapDetailPanel = ({
   map,
@@ -19,9 +21,11 @@ const CurriculumMapDetailPanel = ({
   canPublishMap,
   canDeleteMap,
   transitionLoading,
+  hasCurriculumLoop = false,
 }) => {
-  const { t } = useTranslation(['curriculum']);
+  const { t } = useTranslation(['curriculum', 'curriculumLoop']);
   const [transitionNote, setTransitionNote] = useState('');
+  const [hubUnit, setHubUnit] = useState(null);
   const [commentForm, setCommentForm] = useState({
     targetType: 'map',
     sectionId: '',
@@ -36,6 +40,11 @@ const CurriculumMapDetailPanel = ({
     () => buildWorkflowActions({ map, canReview: canReviewMap, canPublish: canPublishMap, canEdit: canEditMap }),
     [map, canEditMap, canPublishMap, canReviewMap]
   );
+  const hubScope = useMemo(() => ({
+    classId: String(map?.classId?._id || map?.classId || ''),
+    subjectId: String(map?.subject?._id || map?.subject || ''),
+    academicYear: map?.academicYear || '',
+  }), [map?.classId, map?.subject, map?.academicYear]);
 
   if (!map) {
     return (
@@ -101,7 +110,18 @@ const CurriculumMapDetailPanel = ({
       <div className="map-sections-readonly">
         {sections.map((section) => (
           <section key={section._id || section.title} className="readonly-section-card">
-            <h3>{section.title}</h3>
+            <div className="readonly-section-header">
+              <h3>{section.title}</h3>
+              {hasCurriculumLoop && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setHubUnit({ unitKey: section.unitKey, title: section.title })}
+                >
+                  {t('curriculumLoop:hub.open')}
+                </button>
+              )}
+            </div>
             <div className="readonly-items-table-wrap">
               <table className="readonly-items-table">
                 <thead>
@@ -119,7 +139,26 @@ const CurriculumMapDetailPanel = ({
                     <tr key={item._id || item.title}>
                       <td>{item.title}</td>
                       <td>{item.startWeek ? `W${item.startWeek}-${item.endWeek || item.startWeek}` : ''}</td>
-                      <td>{Array.isArray(item.standards) ? item.standards.map((s) => s.code || s.title).filter(Boolean).join(', ') : ''}</td>
+                      <td>
+                        {Array.isArray(item.standards) && item.standards.length > 0 ? (
+                          <span className="readonly-standard-chips">
+                            {item.standards.map((standard, standardIndex) => (
+                              <span
+                                key={`${standard.code || standard.title || 'standard'}-${standardIndex}`}
+                                className={`standard-chip${standard.isPriority ? ' is-priority' : ''}`}
+                              >
+                                {standard.isPriority && (
+                                  <HiStar
+                                    aria-label={t('curriculumLoop:priority.marked')}
+                                    title={t('curriculumLoop:priority.marked')}
+                                  />
+                                )}
+                                {standard.code || standard.title}
+                              </span>
+                            ))}
+                          </span>
+                        ) : ''}
+                      </td>
                       <td>{Array.isArray(item.skills) ? item.skills.join(', ') : ''}</td>
                       <td>{Array.isArray(item.learningObjectives) ? item.learningObjectives.join('; ') : ''}</td>
                       <td>{Array.isArray(item.performanceTasks) ? item.performanceTasks.join('; ') : ''}</td>
@@ -225,6 +264,15 @@ const CurriculumMapDetailPanel = ({
             ))}
         </ul>
       </div>
+
+      <UnitHubDrawer
+        open={Boolean(hubUnit)}
+        onClose={() => setHubUnit(null)}
+        classId={hubScope.classId}
+        subjectId={hubScope.subjectId}
+        academicYear={hubScope.academicYear}
+        unit={hubUnit}
+      />
     </div>
   );
 };

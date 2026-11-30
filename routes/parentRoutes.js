@@ -6,6 +6,7 @@ import {
     getParentChildAcademicStatsController,
     getParentChildAttendanceSummaryController,
     getParentChildGradesController,
+    getParentChildHomeworkSessionController,
     getParentChildReportsController,
     getParentChildSbrReportByIdController,
     getParentChildSbrReportsController,
@@ -20,10 +21,12 @@ import {
     getParentSettingsController,
     getParentUpdateByIdController,
     getParentUpdatesController,
+    listParentChildHomeworkController,
     markAllParentUpdatesAsReadController,
     markParentUpdateAsReadController,
     markParentMessageThreadReadController,
     replyToParentMessageThreadController,
+    updateParentChildHomeworkPreferenceController,
     updateParentSettingsController
 } from '../controllers/parentController.js';
 import { authorize, protect } from '../middleware/auth.js';
@@ -76,6 +79,29 @@ router.get(
     param('childId').isMongoId().withMessage('Invalid childId format'),
     validate,
     getParentChildTimetableController
+);
+router.get(
+    '/children/:childId/homework',
+    requireFeature('studentAiTutor'),
+    param('childId').isMongoId().withMessage('Invalid childId format'),
+    validate,
+    listParentChildHomeworkController
+);
+router.put(
+    '/children/:childId/homework/preference',
+    requireFeature('studentAiTutor'),
+    param('childId').isMongoId().withMessage('Invalid childId format'),
+    body('allowedModes').isArray().withMessage('allowedModes must be a list'),
+    validate,
+    updateParentChildHomeworkPreferenceController
+);
+router.get(
+    '/children/:childId/homework/:sessionId',
+    requireFeature('studentAiTutor'),
+    param('childId').isMongoId().withMessage('Invalid childId format'),
+    param('sessionId').isMongoId().withMessage('Invalid sessionId format'),
+    validate,
+    getParentChildHomeworkSessionController
 );
 router.get(
     '/children/:childId/reports',

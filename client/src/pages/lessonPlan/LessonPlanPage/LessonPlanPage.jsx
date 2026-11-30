@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { useSearchParams } from 'react-router-dom';
 import { HiOutlinePlus, HiOutlineUpload, HiOutlineDownload, HiOutlineClipboardCopy } from 'react-icons/hi';
 import { buildLessonPlanCsvPrompt } from '../../../utils/lessonPlanCsvPrompt.js';
+import { readReteachLessonParams } from '../../../utils/reteachPrefill.js';
 import lessonService from '../../../services/lessonService.js';
+import curriculumLoopService from '../../../services/curriculumLoopService.js';
 import ImportLessonPlansModal from '../../../components/lessonPlan/ImportLessonPlansModal.jsx';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
@@ -80,7 +83,13 @@ const LessonPlanPage = () => {
     endDateFilter,
   });
 
-  const [showModal, setShowModal] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [initialReteachPlan] = useState(() => readReteachLessonParams(searchParams));
+  const pendingReteachRef = useRef(
+    initialReteachPlan.active ? initialReteachPlan.cycleId : null
+  );
+
+  const [showModal, setShowModal] = useState(Boolean(initialReteachPlan.active));
   const [showImportModal, setShowImportModal] = useState(false);
 
   const handleCopyAiPrompt = async () => {
@@ -101,7 +110,10 @@ const LessonPlanPage = () => {
     }
   };
   const [editingId, setEditingId] = useState(null);
-  const [formData, setFormData] = useState(getInitialFormData);
+  const [formData, setFormData] = useState(() => ({
+    ...getInitialFormData(),
+    ...(initialReteachPlan.active ? initialReteachPlan.formData : {})
+  }));
   const [generatingSection, setGeneratingSection] = useState(false);
   const [generatedStandards, setGeneratedStandards] = useState([]);
   const [adminNoteLessonId, setAdminNoteLessonId] = useState(null);
@@ -117,6 +129,14 @@ const LessonPlanPage = () => {
   });
 
   const { getAvailableDraft, clear: clearDraft } = useLessonPlanPersistence(editingId, formData);
+
+  // The prefill is read once from the URL; clearing it keeps a refresh or a
+  // later "New lesson" click from reopening the reteach lesson.
+  useEffect(() => {
+    if (initialReteachPlan.active) {
+      setSearchParams({}, { replace: true });
+    }
+  }, [initialReteachPlan.active, setSearchParams]);
 
   const checkAndPromptDraft = (lesson = null) => {
     const draft = getAvailableDraft(lesson?.updatedAt);
@@ -171,6 +191,7 @@ const LessonPlanPage = () => {
   };
 
   const closeModal = () => {
+    pendingReteachRef.current = null;
     setShowModal(false);
     setEditingId(null);
     setFormData(getInitialFormData());
@@ -250,6 +271,21 @@ const LessonPlanPage = () => {
       if (createLesson.fulfilled.match(result)) {
         toast.success(t('lessonPlan:toasts.saved'));
         clearDraft(); // Clear persistence on success
+        const cycleId = pendingReteachRef.current;
+        pendingReteachRef.current = null;
+        const createdLessonId = result.payload?.lesson?._id;
+        if (cycleId && createdLessonId) {
+          try {
+            await curriculumLoopService.attachReteachAction({
+              cycleId,
+              type: 'reteach_lesson',
+              refId: createdLessonId,
+              refModel: 'LessonPlan'
+            });
+          } catch {
+            toast.error(t('lessonPlan:toasts.reteachLinkFailed'));
+          }
+        }
         closeModal();
       } else {
         toast.error(result.payload || t('lessonPlan:toasts.saveFailed'));
@@ -463,6 +499,7 @@ const LessonPlanPage = () => {
         setFormData={setFormData}
         classes={filters.classes}
         subjects={subjects}
+        academicYear={academicYear}
         onSubmit={handleSubmitForm}
         onGenerateSection={handleGenerateFromTitle}
         generatingSection={generatingSection}

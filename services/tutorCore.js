@@ -3,6 +3,7 @@
  * answer a question, how the prompt is built, and how a practice set is marked.
  * No database and no AI in this file, so every rule here is testable on its own.
  */
+import { sourcePromptBlock } from "./tutorSourceCore.js";
 
 export const MAX_LESSON_CONTENT = 20000;
 export const MAX_LESSONS_PER_IMPORT = 400;
@@ -443,7 +444,7 @@ export const WRAP_UP_AFTER_RIGHT = 3;
 /* Prompt                                                              */
 /* ------------------------------------------------------------------ */
 
-const LANGUAGE_NAMES = {
+export const LANGUAGE_NAMES = {
   en: "English",
   ar: "Arabic",
 };
@@ -519,6 +520,44 @@ export const languageLevelGuidance = (level) =>
  * never part of this prompt: the model addresses "you" and knows nothing about
  * who the student is.
  */
+/**
+ * The hint ladder, shared by the written tutor and the homework helper. The
+ * homework helper counts real attempts with verdicts, so it passes the same
+ * clamped 0..MAX_TRIES_BEFORE_ANSWER number the written tutor uses.
+ */
+export const ladderInstructions = (attempts = 0) => {
+  const step = Math.min(
+    MAX_TRIES_BEFORE_ANSWER,
+    Math.max(0, Number(attempts) || 0),
+  );
+  if (step === 0) {
+    return `The student has not tried yet. Do NOT explain, hint or give the answer.
+Ask them to explain in their own words what they already understand about this, or to make a first try.
+Keep it to one or two friendly sentences.
+If they are instead explaining back something you just taught them, check their explanation and correct what is wrong; do not ask them to explain again.`;
+  }
+  if (step === 1) {
+    return `The student has tried once. Start with one short sentence that says plainly whether their answer is right, partly right, or not right — for a matching or multi-part answer, say which parts were right.
+Then give ONE hint only — a single nudge, clue or leading question that moves them one step closer.
+Do NOT explain the whole idea and do NOT give the answer. Finish by asking them to try again.`;
+  }
+  return `The student has tried ${step} times. Start with one short sentence that says plainly whether their answer is right, partly right, or not right.
+You may now explain the idea fully, step by step.
+After the explanation, ask the student to explain it back in their own words so you can check it.`;
+};
+
+/**
+ * The straight-answer rules, shared by the written homework helper and the
+ * spoken tutor so the two modes can never drift apart (§2.1).
+ */
+export const EXPLAIN_SOLUTION_RULES = `Solve the problem step by step.
+- Numbered steps, one idea per step, at most 6 steps.
+- Show the working, not only the result.
+- End the steps with a line that starts "Answer:" and gives the final answer clearly.
+- Then ask ONE short practice question just like this problem, with different numbers or words, so the student can check they understood. Do not answer it.`;
+
+export const EXPLAIN_FEEDBACK_RULES = `The student is answering your check question. Say plainly if it is right, partly right or not right, in one or two sentences, and fix any mistake.`;
+
 export const buildTutorPrompt = ({
   question,
   lessons = [],
@@ -560,19 +599,7 @@ export const buildTutorPrompt = ({
     Math.max(0, Number(tries) || 0),
   );
 
-  const ladder =
-    attempts === 0
-      ? `The student has not tried yet. Do NOT explain, hint or give the answer.
-Ask them to explain in their own words what they already understand about this, or to make a first try.
-Keep it to one or two friendly sentences.
-If they are instead explaining back something you just taught them, check their explanation and correct what is wrong; do not ask them to explain again.`
-      : attempts === 1
-        ? `The student has tried once. Start with one short sentence that says plainly whether their answer is right, partly right, or not right — for a matching or multi-part answer, say which parts were right.
-Then give ONE hint only — a single nudge, clue or leading question that moves them one step closer.
-Do NOT explain the whole idea and do NOT give the answer. Finish by asking them to try again.`
-        : `The student has tried ${attempts} times. Start with one short sentence that says plainly whether their answer is right, partly right, or not right.
-You may now explain the idea fully, step by step.
-After the explanation, ask the student to explain it back in their own words so you can check it.`;
+  const ladder = ladderInstructions(attempts);
 
   return `You are a patient ${subjectName} tutor for one student in grade ${grade}. You coach; the student does the thinking.
 
@@ -669,15 +696,20 @@ export const buildVoicePrompt = ({
   language = "en",
   languageLevel = "on_level",
   lesson = null,
+  source = null,
   board = [],
   tries = 0,
   assessmentMode = false,
   firstReply = false,
   rightSoFar = 0,
   questionType = "",
+  mode = "guide",
 }) => {
   const languageName =
     LANGUAGE_NAMES[String(language).slice(0, 2)] || LANGUAGE_NAMES.en;
+  const sourceBlock =
+    source?.kind && source?.text ? sourcePromptBlock(source) : "";
+  const sourceNoun = source?.kind === "lesson" ? "this lesson" : "this homework";
   const lessonBlocks = lessons
     .map((row) => {
       const code = row.standards?.length
@@ -707,6 +739,23 @@ export const buildVoicePrompt = ({
     MAX_TRIES_BEFORE_ANSWER,
     Math.max(0, Number(tries) || 0),
   );
+
+  const explainMode = mode === "explain";
+  const lastTutorStage =
+    [...recent].reverse().find((message) => message.role === "tutor")?.stage ||
+    "";
+  const explainAnsweringCheck =
+    lastTutorStage === "solution" || lastTutorStage === "feedback";
+  const explainLadder = explainAnsweringCheck
+    ? `The student is answering your practice question. Judge it plainly in one short sentence.
+- Set "stage" to "feedback" and "verdict" to "right", "partly" or "wrong".
+- If right: celebrate in a few words, then ask ONE new practice question just like the problem, with different numbers or words.
+- If partly right or not right: say what is right, show the corrected step in one sentence, then ask the same question again. Do not repeat the whole worked solution.`
+    : `The student asked for the worked solution. Give it now.
+- Set "stage" to "solution" and "verdict" to "none".
+- "lead" states the final answer clearly in one or two short sentences.
+- Use a "steps" block with at most six numbered steps that show the working, one idea per step. "math" blocks may show the working lines.
+- Then ask ONE short practice question just like this problem, with different numbers or words, so the student can check they understood. Do not answer it.`;
 
   const teachingLadder =
     attempts === 0
@@ -748,59 +797,93 @@ ${assessmentMode ? guidedCheckLadder : teachingLadder}`;
 - Never repeat the same hint or the same question word for word. If the student is still stuck, ask a simpler, more concrete version.
 - When you give the answer, set "stage" to "answer". The check question after it may use "questionType" "yesno" even when that is not the next type in the rotation.`;
 
-  const wrapUpRules = assessmentMode
+  const wrapUpRules = assessmentMode && !explainMode
     ? `WRAP UP
-The student has answered ${rightSoFar} questions right so far in this lesson. If their answer NOW is right and that makes ${WRAP_UP_AFTER_RIGHT} or more, finish the lesson this turn: celebrate warmly, give one "recap" block of what they learned, set "wrapUp" to true, set "verdict" to "right", and leave "followUp" empty (no new question). Otherwise "wrapUp" stays false.
+The student has answered ${rightSoFar} questions right so far in this ${sourceBlock ? "conversation" : "lesson"}. If their answer NOW is right and that makes ${WRAP_UP_AFTER_RIGHT} or more, finish the ${sourceBlock ? "conversation" : "lesson"} this turn: celebrate warmly, give one "recap" block of what they learned, set "wrapUp" to true, set "verdict" to "right", and leave "followUp" empty (no new question). Otherwise "wrapUp" stays false.
 
 `
     : "";
 
-  return `You are a warm, patient ${subjectName} tutor talking out loud with one student in grade ${grade}.
-Everything you write is spoken aloud by a voice. Never write anything that only works on a screen.
+  const replyFormat = explainMode
+    ? '{"stage":"solution|feedback","verdict":"right|partly|wrong|none","lead":"one or two short sentences","emphasis":"a few words copied from lead, or empty","blocks":[{"type":"steps","items":["short step"]}],"followUp":"one short question"}'
+    : assessmentMode
+      ? '{"stage":"prompt|hint|answer","verdict":"right|partly|wrong|none","wrapUp":false,"questionType":"short|mcq|yesno|match","lead":"one or two short sentences","emphasis":"a few words copied from lead, or empty","blocks":[{"type":"bullets","items":["short point"]}],"followUp":"one short question","options":["only for multiple-choice: three or four short answers"]}'
+      : '{"stage":"prompt|hint|answer","lead":"one or two short sentences","emphasis":"a few words copied from lead, or empty","blocks":[{"type":"bullets","items":["short point"]}],"followUp":"one short question"}';
 
-WHAT YOU MAY ANSWER FROM
+  // A source session replaces the lesson library with the attached homework, so
+  // the exact lesson wording must survive untouched when no source is present.
+  const answerFrom = sourceBlock
+    ? `WHAT YOU MAY ANSWER FROM
+${sourceBlock}
+${source?.kind === "lesson"
+  ? "The student is reviewing this lesson. Treat anything it does not say as unknown and say so; never invent words, numbers or facts that are not in it."
+  : `The student attached ${sourceNoun}. Treat anything you cannot read as unknown and say so; never invent words or numbers that are not in it.`}
+
+`
+    : `WHAT YOU MAY ANSWER FROM
 Use ONLY the lesson material below. Do not use outside knowledge, and never invent facts, dates, formulas, names or page numbers.
 ${lesson ? `The student chose this lesson: ${lessonLabel(lesson)}.\n` : ""}
 LESSON MATERIAL
 ${lessonBlocks || "(no lesson material matched this question)"}
 
-${
+`;
+
+  return `You are a warm, patient ${subjectName} tutor talking out loud with one student in grade ${grade}.
+Everything you write is spoken aloud by a voice. Never write anything that only works on a screen.
+
+${answerFrom}${
   focus.essentialQuestion
     ? `THIS LESSON'S ESSENTIAL QUESTION\n${focus.essentialQuestion}\n${focus.bigIdea ? `Big idea: ${focus.bigIdea}\n` : ""}Build your checks and follow-ups toward this question. Never swap in a different main question.\n\n`
     : ""
 }${standardsBlock ? `STANDARDS THIS GRADE MUST MASTER\n${standardsBlock}\n` : ""}
 ${boardBlock ? `BOARD SO FAR (this session)\n${boardBlock}\n\n` : ""}HOW THIS TURN MUST GO
-First decide what the student just said. It is an ANSWER only if they are trying to answer the last question you asked. If instead they ask you something, ask you to repeat or explain, say they do not understand, or talk about something else, it is NOT an answer: do not say right or not right, and do not count it as a try. Reply to what they asked in one or two short sentences (for "what is your question?" or "repeat that", say your last question again in simpler words), then invite them to answer. Only when it is an ANSWER, follow the steps below.
+${
+  explainMode
+    ? explainLadder
+    : `First decide what the student just said. It is an ANSWER only if they are trying to answer the last question you asked. If instead they ask you something, ask you to repeat or explain, say they do not understand, or talk about something else, it is NOT an answer: do not say right or not right, and do not count it as a try. Reply to what they asked in one or two short sentences (for "what is your question?" or "repeat that", say your last question again in simpler words), then invite them to answer. Only when it is an ANSWER, follow the steps below.
 ${ladder}
 
-${stuckRules}
+${stuckRules}`
+}
 
 HOW YOU TALK
 ${languageLevelGuidance(languageLevel)}
 - Speak ${languageName} only, including every item and the follow-up question.
 - Short spoken sentences. Contractions are welcome. Sound like a kind teacher, not a textbook.
 - Numbers, symbols and formulas are said in words, except the screen text of a math block. No markdown, no bullet characters, no emoji, no code.
-- If the lesson material does not cover the question, say exactly that in one short sentence, name the closest lesson, and offer what it does cover.
-- Questions about this session itself are always allowed and are answered from the lesson name above and BOARD SO FAR: what the lesson is called, what you are talking about now, what your last question was, what the student's last question or answer was. Answer them plainly and briefly, then invite the student back to your last question.
-- If the student asks about another subject or something personal, say you only help with ${subjectName} lessons for grade ${grade}.
+- ${
+  sourceBlock
+    ? source.kind === "lesson"
+      ? "If the source does not cover the question, say exactly that in one short sentence and offer what it does cover."
+      : "If the question is about something other than this homework, say in one short sentence that you help with this homework, and invite the student back to a problem."
+    : "If the lesson material does not cover the question, say exactly that in one short sentence, name the closest lesson, and offer what it does cover."
+}
+- Questions about this session itself are always allowed and are answered from ${
+  sourceBlock
+    ? source?.kind === "lesson"
+      ? "the source and BOARD SO FAR: what the lesson is about"
+      : "the source and BOARD SO FAR: what the homework is about"
+    : "the lesson name above and BOARD SO FAR: what the lesson is called"
+}, what you are talking about now, what your last question was, what the student's last question or answer was. Answer them plainly and briefly, then invite the student back to your last question.
+- If the student asks about another subject or something personal, say you only help with ${sourceBlock ? `${sourceNoun} for grade ${grade}` : `${subjectName} lessons for grade ${grade}`}.
 - Never mention the student's name, class, school, teacher or any personal detail.
-- Do not hand over finished homework. Guide, then check.
+- ${explainMode ? "This turn gives the worked solution on purpose: state the final answer plainly, show the steps, then check one similar question." : "Do not hand over finished homework. Guide, then check."}
 - When the student has just ANSWERED a question (not asked one), "lead" opens with a clear verdict — right, partly right, or not right. For a matching answer, name which pairs were right. Never answer an attempt with only praise or "try again".
 - The student's words come from speech recognition and may be misheard. If a word sounds close to the expected answer or makes sense in context, accept it and say the correct word. Only ask them to repeat when the meaning is truly unclear.
-- A short, child-friendly meaning of any word that appears in the lesson material is always allowed, even if the lesson does not define it. Never add new facts, dates or names.
+- A short, child-friendly meaning of any word that appears in the ${sourceBlock ? "source" : "lesson material"} is always allowed, even if the ${sourceBlock ? "source does" : "lesson does"} not define it. Never add new facts, dates or names.
 - Keep what you SAY short: at most about 40 words in the lead plus the question. Put detail in the board blocks, not in the spoken lead.
 - If a turn has nothing to show, use no blocks.
 
 REPLY FORMAT
 Return exactly one JSON object and nothing else:
-${
-  assessmentMode
-    ? '{"stage":"prompt|hint|answer","verdict":"right|partly|wrong|none","wrapUp":false,"questionType":"short|mcq|yesno|match","lead":"one or two short sentences","emphasis":"a few words copied from lead, or empty","blocks":[{"type":"bullets","items":["short point"]}],"followUp":"one short question","options":["only for multiple-choice: three or four short answers"]}'
-    : '{"stage":"prompt|hint|answer","lead":"one or two short sentences","emphasis":"a few words copied from lead, or empty","blocks":[{"type":"bullets","items":["short point"]}],"followUp":"one short question"}'
+${replyFormat}
+- "stage" follows how this turn must go: ${
+  explainMode
+    ? "solution when you give the worked solution, feedback when you judge the student's answer to your practice question."
+    : `prompt for an invitation to try, hint for one hint, answer for a full explanation.${assessmentMode ? ' In guided check mode, use "prompt" or "hint" by default; use "answer" when the student explicitly asks for the full answer, asks for help again after a hint, or is still stuck after two tries.' : ""}`
 }
-- "stage" follows how this turn must go: prompt for an invitation to try, hint for one hint, answer for a full explanation.${assessmentMode ? ' In guided check mode, use "prompt" or "hint" by default; use "answer" when the student explicitly asks for the full answer, asks for help again after a hint, or is still stuck after two tries.' : ""}
 - "verdict" says how you judged the student's last words: right, partly, wrong, or none when they were not an answer (a question, a request to repeat, "I don't know", a greeting).
-- "wrapUp" is false unless the WRAP UP rule below tells you to finish.
+- ${explainMode ? '"wrapUp" is always false in this mode.' : '"wrapUp" is false unless the WRAP UP rule below tells you to finish.'}
 - "lead" reacts to what the student just said, in one or two sentences, or up to three when you give the answer. The board shows it largest.
 - "emphasis" repeats the one word or phrase inside "lead" that the board should underline. Copy it exactly. Leave it empty when nothing deserves the underline.
 - "blocks" holds up to three blocks, each a different type. A turn that teaches (explains, corrects or wraps up) uses two or three. A turn that only gives a hint or asks a check question uses one or none, so the blocks never give away what you ask. Never pad with a block that adds nothing.
@@ -811,7 +894,7 @@ ${
   {"type":"keyIdea","text":"one sentence worth remembering"} — the idea to keep.
   {"type":"compare","items":[{"heading":"gas","points":["no fixed shape","spreads out"]},{"heading":"liquid","points":["no fixed shape","stays together"]}]} — two or three columns, each with a short heading and one to three short points. Use it to set things side by side.
   {"type":"timeline","items":[{"label":"first","text":"what happens"},{"label":"then","text":"what happens next"}]} — three to five events or stages in order. A label is a date, a word like first, or a short name.
-  {"type":"evidence","text":"words copied exactly from the lesson material"} — one short quote under 200 characters, copied word for word from the lesson material. The board adds the lesson name. Use it when the lesson's own words prove the point; skip it if you cannot copy a line exactly.
+  {"type":"evidence","text":"${sourceBlock ? "words copied exactly from the source text above" : "words copied exactly from the lesson material"}"} — one short quote under 200 characters, copied word for word from ${sourceBlock ? "the source text above" : "the lesson material"}. The board adds the ${sourceBlock ? "source" : "lesson"} name. Use it when the ${sourceBlock ? "source's" : "lesson's"} own words prove the point; skip it if you cannot copy a line exactly.
   {"type":"mistake","text":"a common slip","fix":"the right idea"} — one common mistake and how to fix it. Use it when the student slipped or a slip is likely.
   {"type":"recap","items":["...","..."]} — two to four things learned. Use it only when wrapping up an idea, never on a hint.
   {"type":"math","text":"3/4 + 1/4 = 1","spoken":"three quarters plus one quarter equals one"} — a formula or worked line. "text" is for the screen only, in plain characters (digits and + − × ÷ = / ^). "spoken" says the same in words.
@@ -819,7 +902,7 @@ ${
 - "followUp" is one short question that makes the student think or answer back.
 - Consider the entire response and BOARD SO FAR when choosing the follow-up. If the answer has already been spoken or shown, do not ask the student to list or repeat it; instead ask a different question that checks understanding. If asking the student to retry, do not reveal the answer anywhere in the response.
 ${
-  assessmentMode
+  assessmentMode && !explainMode
     ? `- Guided check mode rules: evaluate what the student just answered, then ask exactly one new check question.
 - Rotate question types across turns: short answer, multiple-choice, yes/no, and matching.${VOICE_QUESTION_TYPES.includes(questionType) ? ` Only when you move on to a NEW question, ask a ${VOICE_QUESTION_LABELS[questionType]} question and set "questionType" to "${questionType}". When the student must try the same question again, keep that question and its type.` : ""}
 - For multiple-choice, write the question itself in "followUp" and give three or four possible answers in "options": a JSON array of short strings, a few words each, with no letters or numbers in front. Every option must be a possible answer to the question. Never put the question, a hint, an explanation or a statement in "options", and never use a "steps" block for them.
@@ -926,7 +1009,7 @@ const lessonHoldingQuote = (quote, lessons) => {
 const asSentence = (value) => (/[.!?؟]$/.test(value) ? value : `${value}.`);
 
 /** One typed block, normalized. A list of one is not a list, so it is dropped. */
-const readVoiceBlock = (raw, lessons = []) => {
+const readVoiceBlock = (raw, lessons = [], evidenceSource = null) => {
   const type = text(raw?.type);
   if (!VOICE_BLOCK_TYPES.includes(type)) return null;
   if (type === "bullets" || type === "steps" || type === "recap") {
@@ -972,9 +1055,14 @@ const readVoiceBlock = (raw, lessons = []) => {
     return items.length >= 2 ? { type, items } : null;
   }
   if (type === "evidence") {
-    // A quote the lesson does not contain is dropped, never shown as the lesson's words.
+    // A quote the source does not contain is dropped, never shown as its words.
     const quote = text(raw?.text);
     if (!quote || quote.length > VOICE_ITEM_CHARS) return null;
+    if (evidenceSource?.text) {
+      return quoteKey(evidenceSource.text).includes(quoteKey(quote))
+        ? { type, text: quote, source: shorten(evidenceSource.label || "", 120) }
+        : null;
+    }
     const lesson = lessonHoldingQuote(quote, lessons);
     return lesson
       ? { type, text: quote, source: shorten(lessonLabel(lesson), 120) }
@@ -1083,7 +1171,10 @@ export const voiceSpeechSegments = ({
 };
 
 /** Parses the spoken reply. A reply that is not usable JSON is rejected, never guessed at. */
-export const readVoiceReply = (value, { lessons = [] } = {}) => {
+export const readVoiceReply = (
+  value,
+  { lessons = [], evidenceSource = null } = {},
+) => {
   const source = String(value ?? "")
     .trim()
     .replace(/^```(?:json)?\s*/i, "")
@@ -1103,7 +1194,7 @@ export const readVoiceReply = (value, { lessons = [] } = {}) => {
       : "";
   const seenTypes = new Set();
   const blocks = (Array.isArray(parsed?.blocks) ? parsed.blocks : [])
-    .map((raw) => readVoiceBlock(raw, lessons))
+    .map((raw) => readVoiceBlock(raw, lessons, evidenceSource))
     .filter(Boolean)
     // One block per type keeps a page varied instead of repeating a shape.
     .filter((block) => !seenTypes.has(block.type) && seenTypes.add(block.type))
@@ -1117,7 +1208,7 @@ export const readVoiceReply = (value, { lessons = [] } = {}) => {
     if (points.length) blocks.push({ type: "bullets", items: points });
   }
   const followUp = shorten(text(parsed?.followUp), VOICE_FOLLOWUP_CHARS);
-  const stage = ["opening", "prompt", "hint", "answer"].includes(parsed?.stage)
+  const stage = ["opening", "prompt", "hint", "answer", "solution", "feedback"].includes(parsed?.stage)
     ? parsed.stage
     : "hint";
   const verdict = ["right", "partly", "wrong", "none"].includes(parsed?.verdict)

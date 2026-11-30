@@ -3,6 +3,7 @@ import Student from '../models/Student.js';
 import { resolveAcademicYearForRequest } from '../helpers/academicYearScope.js';
 import * as tutorService from '../services/tutorService.js';
 import * as voiceTutorService from '../services/voiceTutorService.js';
+import * as homeworkService from '../services/homeworkHelperService.js';
 
 const isAdminUser = (user) => ['admin', 'super_admin'].includes(String(user?.role || ''));
 
@@ -108,6 +109,8 @@ export const startVoiceSession = asyncHandler(async (req, res) => {
         student,
         subjectId: req.body?.subjectId,
         lessonId: req.body?.lessonId,
+        homeworkSessionId: req.body?.homeworkSessionId || null,
+        liveSessionId: req.body?.liveSessionId || null,
         language: req.body?.language,
         lazy: lazyAudio(req.body),
         timing
@@ -135,10 +138,24 @@ export const voiceTurn = asyncHandler(async (req, res) => {
         mimeType: req.file?.mimetype || 'audio/webm',
         text: req.body?.text || '',
         durationMs: Number(req.body?.durationMs) || 0,
+        mode: req.body?.mode || '',
         lazy: lazyAudio(req.body),
         timing
     }));
     res.status(201).json(body);
+});
+
+export const voiceTranscribe = asyncHandler(async (req, res) => {
+    const student = await studentForRequest(req);
+    const data = await voiceTutorService.transcribeVoiceTurn({
+        schoolId: req.schoolId,
+        student,
+        sessionId: req.params.sessionId,
+        audio: req.file?.buffer || null,
+        mimeType: req.file?.mimetype || 'audio/webm',
+        durationMs: Number(req.body?.durationMs) || 0
+    });
+    res.json({ success: true, data });
 });
 
 export const voiceClip = asyncHandler(async (req, res) => {
@@ -197,6 +214,110 @@ export const answerPractice = asyncHandler(async (req, res) => {
         student,
         setId: req.params.practiceId,
         answers: req.body?.answers
+    });
+    res.json({ success: true, data });
+});
+
+/* ------------------------------------------------------------------ */
+/* Homework helper                                                     */
+/* ------------------------------------------------------------------ */
+
+export const homeworkHome = asyncHandler(async (req, res) => {
+    const student = await studentForRequest(req);
+    const data = await homeworkService.getHomeworkHome({
+        schoolId: req.schoolId,
+        student,
+        uiLanguage: languageOf(req.query?.language || req.headers['accept-language'])
+    });
+    res.json({ success: true, data });
+});
+
+export const startHomework = asyncHandler(async (req, res) => {
+    const student = await studentForRequest(req);
+    const data = await homeworkService.startHomeworkSession({
+        schoolId: req.schoolId,
+        student,
+        file: req.file || null,
+        subjectId: req.body?.subjectId || null,
+        language: req.body?.language || '',
+        uiLanguage: languageOf(req.headers['accept-language']),
+        uploadRequestId: req.body?.uploadRequestId || ''
+    });
+    res.status(201).json({ success: true, data });
+});
+
+export const homeworkLessons = asyncHandler(async (req, res) => {
+    const student = await studentForRequest(req);
+    const data = await homeworkService.listLessonReviews({
+        schoolId: req.schoolId,
+        student
+    });
+    res.json({ success: true, data });
+});
+
+export const startHomeworkLesson = asyncHandler(async (req, res) => {
+    const student = await studentForRequest(req);
+    const data = await homeworkService.startLessonReviewSession({
+        schoolId: req.schoolId,
+        student,
+        liveSessionId: req.params.lessonId,
+        language: req.body?.language || '',
+        uiLanguage: languageOf(req.headers['accept-language'])
+    });
+    res.status(201).json({ success: true, data });
+});
+
+export const getHomeworkSession = asyncHandler(async (req, res) => {
+    const student = await studentForRequest(req);
+    const data = await homeworkService.getMyHomeworkSession({
+        schoolId: req.schoolId,
+        student,
+        sessionId: req.params.sessionId
+    });
+    res.json({ success: true, data });
+});
+
+export const homeworkTurn = asyncHandler(async (req, res) => {
+    const student = await studentForRequest(req);
+    const data = await homeworkService.homeworkTurn({
+        schoolId: req.schoolId,
+        student,
+        sessionId: req.params.sessionId,
+        problemIndex: req.body?.problemIndex,
+        mode: req.body?.mode || 'guide',
+        message: req.body?.message || '',
+        requestId: req.body?.requestId || ''
+    });
+    res.status(201).json({ success: true, data });
+});
+
+export const updateHomeworkExplainBlock = asyncHandler(async (req, res) => {
+    const data = await homeworkService.setHomeworkExplainBlock({
+        schoolId: req.schoolId,
+        user: req.user,
+        classId: req.params.classId,
+        until: req.body?.until ?? null
+    });
+    res.json({ success: true, data });
+});
+
+export const homeworkStaffList = asyncHandler(async (req, res) => {
+    const data = await homeworkService.listHomeworkForStaff({
+        schoolId: req.schoolId,
+        user: req.user,
+        isAdmin: isAdminUser(req.user),
+        classId: req.query.classId || null,
+        studentId: req.query.studentId || null
+    });
+    res.json({ success: true, data });
+});
+
+export const homeworkStaffSession = asyncHandler(async (req, res) => {
+    const data = await homeworkService.getHomeworkForStaffSession({
+        schoolId: req.schoolId,
+        user: req.user,
+        isAdmin: isAdminUser(req.user),
+        sessionId: req.params.sessionId
     });
     res.json({ success: true, data });
 });

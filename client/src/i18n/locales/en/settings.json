@@ -58,7 +58,8 @@
     "gradeAnalytics": "Grade Analytics",
     "parentGradebook": "Parent Gradebook",
     "traditionalReportCards": "Traditional Report Cards",
-    "studentSupport": "Student Support"
+    "studentSupport": "Student Support",
+    "curriculumLoop": "Curriculum Assessment Loop"
   },
   "upgradePrompt": {
     "lockedTitle": "{{feature}} is locked",

@@ -27,6 +27,11 @@
     border-bottom: 1px solid var(--border-color);
 }
 
+.grade-entry-standards-action {
+    display: flex;
+    justify-content: flex-end;
+}
+
 .grade-entry-title {
     display: flex;
     flex-wrap: wrap;

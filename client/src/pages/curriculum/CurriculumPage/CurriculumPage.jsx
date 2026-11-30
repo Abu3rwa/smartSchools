@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 
 import { selectUser } from '../../../store/slices/authSlice';
+import { selectHasFeature } from '../../../store/slices/schoolFeaturesSlice';
 import { PERMISSIONS } from '../../../constants/permissions';
 import curriculumService from '../../../services/curriculumService';
 import CurriculumMapListPanel from './components/CurriculumMapListPanel';
@@ -20,8 +21,9 @@ import './CurriculumPage.css';
 const hasAnyPermission = (permissions = [], keys = []) => keys.some((key) => permissions.includes(key));
 
 const CurriculumPage = () => {
-  const { t } = useTranslation(['curriculum']);
+  const { t } = useTranslation(['curriculum', 'curriculumLoop']);
   const user = useSelector(selectUser);
+  const hasCurriculumLoop = useSelector((state) => selectHasFeature(state, 'curriculumLoop'));
   const permissions = Array.isArray(user?.permissions) ? user.permissions : [];
   const isAdminLike = ['admin', 'department_principal'].includes(user?.role);
   const isTeacher = user?.role === 'teacher';
@@ -281,6 +283,18 @@ const CurriculumPage = () => {
     );
   };
 
+  const handleCsvImportApplied = (payload) => {
+    const importedMap = payload?.map;
+    if (importedMap) {
+      setEditorState((prev) => ({
+        ...prev,
+        draft: { ...toEditorDraftFromMap(importedMap), _id: importedMap._id },
+      }));
+    }
+    refreshMaps();
+    setStatusText(t('curriculumLoop:csvImport.successWithCounts', { countText: payload?.result?.addedLessons ?? 0 }));
+  };
+
   const handleRefineObjectives = async (payload) => {
     let result = null;
     await runAction(
@@ -430,6 +444,8 @@ const CurriculumPage = () => {
               onApplyImportJob={handleApplyImportJob}
               onConnectGoogleDrive={handleConnectGoogleDrive}
               onRefineObjectives={handleRefineObjectives}
+              onCsvImportApplied={handleCsvImportApplied}
+              csvImportEnabled={hasCurriculumLoop}
               onSave={handleSaveMap}
               onCancel={() => setEditorState({ mode: 'view', draft: null })}
               saving={savingMap}
@@ -449,6 +465,7 @@ const CurriculumPage = () => {
               canPublishMap={canPublishMap}
               canDeleteMap={canDeleteMap}
               transitionLoading={transitionLoading}
+              hasCurriculumLoop={hasCurriculumLoop}
             />
           )}
         </div>

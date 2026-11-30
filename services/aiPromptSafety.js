@@ -95,6 +95,18 @@ const normalize = (text) => String(text || "").replace(/\s+/g, " ").toLowerCase(
 
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+// \b word boundaries only know ASCII, so an Arabic name such as "عمر" never
+// matches at all. Non-Latin names get a plain replace; over-scrubbing a word
+// that is also a name is the safe side of that trade.
+const scrubNonLatinNames = (value, names, placeholder) => {
+    let text = value;
+    for (const name of names) {
+        if (!/[^\x00-\x7f]/.test(name)) continue;
+        text = text.replace(new RegExp(escapeRegExp(name), "g"), placeholder);
+    }
+    return text;
+};
+
 // Latin terms must match whole words, so "amen" never hits "lament" and
 // "rape" never hits "grape". Arabic terms are matched as written.
 const termPattern = (term, flags = "i") => {
@@ -193,6 +205,11 @@ export function scrubForPrompt(value, {
         { names: [...(ownIsCommonWord ? [] : [own]), ...safeParts].filter((entry) => entry.length >= 2) },
         { placeholder, phoneNumbers, minNameLength: 2 }
     );
+    text = scrubNonLatinNames(
+        text,
+        [...(ownIsCommonWord ? [] : [own]), ...safeParts].filter((entry) => entry.length >= 2),
+        placeholder
+    );
     const caseSensitiveNames = [...(ownIsCommonWord ? [own] : []), ...wordParts];
     if (caseSensitiveNames.length) {
         text = scrubPersonalText(
@@ -218,6 +235,7 @@ export function scrubForPrompt(value, {
     });
     if (others.length) {
         text = scrubPersonalText(text, { names: others }, { caseSensitive: true, placeholder: rosterPlaceholder, phoneNumbers: false });
+        text = scrubNonLatinNames(text, others, rosterPlaceholder);
     }
     return text;
 }

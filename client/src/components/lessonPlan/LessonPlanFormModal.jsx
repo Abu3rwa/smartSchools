@@ -4,12 +4,15 @@
  */
 import { useRef, useState } from 'react';
 import lessonService from '../../services/lessonService';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { HiOutlineDocumentText, HiOutlineCheckCircle, HiOutlineCloudUpload, HiOutlineLightningBolt } from 'react-icons/hi';
 import AISuggestButton from './AISuggestButton.jsx';
 import StandardsSuggester from './StandardsSuggester.jsx';
+import CurriculumUnitPicker from './CurriculumUnitPicker.jsx';
 import { buildLessonPayload } from './lessonPlanConstants.js';
+import { selectHasFeature } from '../../store/slices/schoolFeaturesSlice';
 import { AI_LANGUAGE_OPTIONS } from '../../constants/aiLanguages';
 import { buildRequestedLanguages } from '../../constants/aiLanguages';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +26,7 @@ const LessonPlanFormModal = ({
   setFormData,
   classes,
   subjects,
+  academicYear,
   onSubmit,
   onGenerateSection,
   generatingSection,
@@ -30,6 +34,7 @@ const LessonPlanFormModal = ({
 }) => {
   const { t } = useTranslation(['lessonPlan']);
   const dispatch = useDispatch();
+  const hasCurriculumLoop = useSelector((state) => selectHasFeature(state, 'curriculumLoop'));
   const [extracting, setExtracting] = useState(false);
   const [extractProgress, setExtractProgress] = useState(0);
   const [suggestingTitle, setSuggestingTitle] = useState(false);
@@ -75,6 +80,55 @@ const LessonPlanFormModal = ({
       i === index ? { ...s, [field]: value } : s
     );
     setFormData({ ...formData, stages: next });
+  };
+
+  const handleIdentityChange = (field, value) => {
+    setFormData((prev) => {
+      const next = { ...prev, [field]: value };
+      if (hasCurriculumLoop && String(prev[field] || '') !== String(value || '')) {
+        // A new class/subject means a different map; drop the old link.
+        next.curriculumLink = editingId ? null : undefined;
+      }
+      return next;
+    });
+  };
+
+  const handleAddUnitStandard = (standard) => {
+    const code = String(standard?.code || '').trim();
+    const name = String(standard?.name || '').trim();
+    if (!code && !name) return;
+    const exists = (formData.manualStandards || []).some((entry) => {
+      const entryCode = String(entry?.code || '').trim().toUpperCase();
+      if (code && entryCode) return entryCode === code.toUpperCase();
+      return Boolean(name) && String(entry?.name || '').trim() === name;
+    });
+    if (exists) {
+      toast(t('lessonPlan:unitLink.alreadyAdded', { code: code || name }));
+      return;
+    }
+    setFormData((prev) => ({
+      ...prev,
+      manualStandards: [
+        ...(prev.manualStandards || []),
+        { code, name, description: String(standard?.description || '') },
+      ],
+    }));
+  };
+
+  const handlePlannedLesson = (plannedLesson) => {
+    setFormData((prev) => {
+      const next = { ...prev };
+      if (!String(prev.title || '').trim() && plannedLesson?.title) {
+        next.title = plannedLesson.title;
+      }
+      if (!prev.date && plannedLesson?.date) {
+        const plannedDate = new Date(plannedLesson.date);
+        if (!Number.isNaN(plannedDate.getTime())) {
+          next.date = format(plannedDate, 'yyyy-MM-dd');
+        }
+      }
+      return next;
+    });
   };
 
   const handleSubmit = (e) => {
@@ -197,7 +251,7 @@ const LessonPlanFormModal = ({
                 <label>{t('lessonPlan:teacherForm.fields.class')} *</label>
                 <select
                   value={formData.classId}
-                  onChange={(e) => setFormData({ ...formData, classId: e.target.value })}
+                  onChange={(e) => handleIdentityChange('classId', e.target.value)}
                   required
                 >
                   <option value="">{t('lessonPlan:teacherForm.select.selectClass')}</option>
@@ -210,7 +264,7 @@ const LessonPlanFormModal = ({
                 <label>{t('lessonPlan:teacherForm.fields.subject')} *</label>
                 <select
                   value={formData.subjectId}
-                  onChange={(e) => setFormData({ ...formData, subjectId: e.target.value })}
+                  onChange={(e) => handleIdentityChange('subjectId', e.target.value)}
                   required
                 >
                   <option value="">{t('lessonPlan:teacherForm.select.selectSubject')}</option>
@@ -220,6 +274,18 @@ const LessonPlanFormModal = ({
                 </select>
               </div>
             </div>
+
+            {hasCurriculumLoop && (
+              <CurriculumUnitPicker
+                classId={formData.classId}
+                subjectId={formData.subjectId}
+                academicYear={academicYear}
+                value={formData.curriculumLink}
+                onChange={(link) => setFormData((prev) => ({ ...prev, curriculumLink: link }))}
+                onPlannedLesson={handlePlannedLesson}
+                onAddStandard={handleAddUnitStandard}
+              />
+            )}
 
             {!editingId && (
               <div style={{ padding: '12px 16px', background: 'var(--bg-secondary)', borderRadius: '8px', marginBottom: '16px', border: '1px solid var(--border-color)', display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>

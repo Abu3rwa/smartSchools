@@ -1,5 +1,9 @@
 import { HiOutlineSearch } from 'react-icons/hi';
 import { useTranslation } from 'react-i18next';
+import {
+    ASSESSMENT_KIND_VALUES,
+    getAssessmentKindLabelKey
+} from '../../../../utils/assessmentKind';
 
 const StandardAssignFiltersBar = ({ filters, onFilterChange, options }) => {
     const { t } = useTranslation(['standardAssign']);
@@ -18,6 +22,19 @@ const StandardAssignFiltersBar = ({ filters, onFilterChange, options }) => {
                     aria-label={t('standardAssign:filters.searchPlaceholder', 'Search assignments...')}
                 />
             </div>
+
+            <select
+                value={filters.kind || ''}
+                aria-label={t('standardAssign:filters.kind', 'Kind')}
+                onChange={(event) => onFilterChange('kind', event.target.value)}
+            >
+                <option value="">{t('standardAssign:filters.all', 'All')}</option>
+                {ASSESSMENT_KIND_VALUES.map((kind) => (
+                    <option key={kind} value={kind}>
+                        {t(getAssessmentKindLabelKey(kind))}
+                    </option>
+                ))}
+            </select>
 
             <select
                 value={filters.classId}

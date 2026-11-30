@@ -27,6 +27,7 @@ import {
 import ParentMessageThread from '../models/ParentMessageThread.js';
 import Teacher from '../models/Teacher.js';
 import Class from '../models/Class.js';
+import * as homeworkService from '../services/homeworkHelperService.js';
 import {
     appendMessageToThread,
     applyReadReceiptsForUser,
@@ -1203,3 +1204,38 @@ export const markParentMessageThreadReadController = asyncHandler(async (req, re
     });
 });
 
+
+/* ------------------------------------------------------------------ */
+/* Homework helper (read-only summaries + parent preference)           */
+/* ------------------------------------------------------------------ */
+
+export const listParentChildHomeworkController = asyncHandler(async (req, res) => {
+    const data = await homeworkService.listChildHomework({
+        schoolId: req.schoolId,
+        parentUser: req.user,
+        childId: req.params.childId,
+        limit: req.query.limit
+    });
+    res.status(200).json({ success: true, data });
+});
+
+export const updateParentChildHomeworkPreferenceController = asyncHandler(async (req, res) => {
+    const data = await homeworkService.setChildHomeworkPreference({
+        schoolId: req.schoolId,
+        parentUser: req.user,
+        childId: req.params.childId,
+        allowedModes: req.body?.allowedModes,
+        defaultLanguage: req.body?.defaultLanguage
+    });
+    res.status(200).json({ success: true, data });
+});
+
+export const getParentChildHomeworkSessionController = asyncHandler(async (req, res) => {
+    const data = await homeworkService.getChildHomeworkSession({
+        schoolId: req.schoolId,
+        parentUser: req.user,
+        childId: req.params.childId,
+        sessionId: req.params.sessionId
+    });
+    res.status(200).json({ success: true, data });
+});

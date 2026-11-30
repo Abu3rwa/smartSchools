@@ -13,6 +13,7 @@ import {
 import { assertCondition, createHttpError } from './curriculumErrors.js';
 import { normalizeCurriculumSettings } from './curriculumTemplateDefaults.js';
 import { buildAuditEntry } from './curriculumUtils.js';
+import { ensureSectionKeys } from '../curriculumLoop/unitKeys.js';
 
 const EDITABLE_STATUSES = new Set(['draft', 'revision_requested', 'rejected']);
 const PROMPT_VERSION = 'curriculum_map_import_v1';
@@ -143,7 +144,8 @@ const normalizeSuggestedItems = (items = []) => items.map((rawItem, index) => ({
         code: safeTrim(standard?.code),
         title: safeTrim(standard?.title),
         description: safeTrim(standard?.description),
-        framework: safeTrim(standard?.framework)
+        framework: safeTrim(standard?.framework),
+        isPriority: standard?.isPriority === true
     })),
     skills: toStringList(rawItem?.skills),
     learningObjectives: toStringList(rawItem?.learningObjectives || rawItem?.objectives),
@@ -471,7 +473,7 @@ export const createCurriculumAiImportService = ({
             const existingSections = normalizeSections(map.sections || []);
             const startOrder = existingSections.length;
             const appendSections = sectionsToApply.map((section, index) => toMapSectionPayload(section, startOrder + index));
-            const mergedSections = normalizeSections([...existingSections, ...appendSections]);
+            const mergedSections = ensureSectionKeys(normalizeSections([...existingSections, ...appendSections]));
 
             map.sections = mergedSections;
             map.units = buildLegacyUnitsFromSections({ sections: mergedSections });

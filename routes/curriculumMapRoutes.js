@@ -24,9 +24,18 @@ import {
 } from '../controllers/curriculumMapController.js';
 import { PERMISSIONS } from '../config/permissions.js';
 import { authorizeWithPermission, protect, resolveDepartmentScope } from '../middleware/auth.js';
+import { requireFeature } from '../middleware/featureGate.js';
 import { validateRequestSchema } from '../middleware/schemaValidator.js';
 import { requireSchoolContext } from '../middleware/tenantIsolation.js';
 import { uploadCurriculumSourceFile } from '../middleware/uploadCurriculumSource.js';
+import {
+    applyCurriculumMapCsvImport,
+    previewCurriculumMapCsvImport
+} from '../controllers/curriculumLoopController.js';
+import {
+    curriculumCsvApplyBodySchema,
+    curriculumCsvPreviewBodySchema
+} from '../validators/curriculumLoopValidators.js';
 import {
     curriculumImportApplyBodySchema,
     curriculumImportGoogleDocBodySchema,
@@ -293,6 +302,42 @@ router.get(
     ),
     validateRequestSchema({ paramsSchema: curriculumIdParamsSchema }),
     getCurriculumMapHistory
+);
+
+router.post(
+    '/:mapId/import/csv/preview',
+    authorizeWithPermission(
+        ['admin', 'department_principal', 'teacher'],
+        [
+            PERMISSIONS.EDIT_CURRICULUM_MAPS,
+            PERMISSIONS.EDIT_OWN_CURRICULUM_MAP,
+            PERMISSIONS.EDIT_ANY_CURRICULUM_MAP
+        ]
+    ),
+    requireFeature('curriculumLoop'),
+    validateRequestSchema({
+        paramsSchema: curriculumIdParamsSchema,
+        bodySchema: curriculumCsvPreviewBodySchema
+    }),
+    previewCurriculumMapCsvImport
+);
+
+router.post(
+    '/:mapId/import/csv/apply',
+    authorizeWithPermission(
+        ['admin', 'department_principal', 'teacher'],
+        [
+            PERMISSIONS.EDIT_CURRICULUM_MAPS,
+            PERMISSIONS.EDIT_OWN_CURRICULUM_MAP,
+            PERMISSIONS.EDIT_ANY_CURRICULUM_MAP
+        ]
+    ),
+    requireFeature('curriculumLoop'),
+    validateRequestSchema({
+        paramsSchema: curriculumIdParamsSchema,
+        bodySchema: curriculumCsvApplyBodySchema
+    }),
+    applyCurriculumMapCsvImport
 );
 
 router.post(

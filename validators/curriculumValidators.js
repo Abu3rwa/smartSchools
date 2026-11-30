@@ -42,7 +42,17 @@ const standardLinkSchema = z.object({
     code: z.string().trim().max(120).optional(),
     title: z.string().trim().max(300).optional(),
     description: z.string().trim().max(2000).optional(),
-    framework: z.string().trim().max(200).optional()
+    framework: z.string().trim().max(200).optional(),
+    isPriority: z.boolean().optional()
+});
+
+const stableKeySchema = z.string().trim().max(64).optional();
+
+const plannedLessonSchema = z.object({
+    lessonKey: stableKeySchema,
+    title: z.string().trim().max(220).optional(),
+    date: z.coerce.date().optional().nullable(),
+    standards: z.array(standardLinkSchema).max(200).optional()
 });
 
 const customFieldValueSchema = z.object({
@@ -56,6 +66,7 @@ const customFieldValueSchema = z.object({
 
 const curriculumItemSchema = z.object({
     _id: z.string().optional(),
+    itemKey: stableKeySchema,
     title: z.string().trim().min(1).max(220),
     type: z.enum(CURRICULUM_ITEM_TYPES).optional(),
     orderIndex: z.coerce.number().int().min(0).optional(),
@@ -70,11 +81,13 @@ const curriculumItemSchema = z.object({
     performanceTasks: z.array(z.string().trim().max(1000)).max(100).optional(),
     assessment: z.string().trim().max(4000).optional(),
     notes: z.string().trim().max(4000).optional(),
-    customFieldValues: z.array(customFieldValueSchema).max(150).optional()
+    customFieldValues: z.array(customFieldValueSchema).max(150).optional(),
+    plannedLessons: z.array(plannedLessonSchema).max(60).optional()
 });
 
 const curriculumSectionSchema = z.object({
     _id: z.string().optional(),
+    unitKey: stableKeySchema,
     title: z.string().trim().min(1).max(220),
     orderIndex: z.coerce.number().int().min(0).optional(),
     sectionType: z.string().trim().max(60).optional(),

@@ -121,6 +121,14 @@ const gradeSchema = new mongoose.Schema({
         default: null,
         index: true
     },
+    // General tests live in StandardAssignment; one Grade row per student so the
+    // score shows under its category without being counted twice.
+    standardAssignment: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'StandardAssignment',
+        default: null,
+        index: true
+    },
     homeworkAssignment: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'HomeworkAssignment',
@@ -160,7 +168,7 @@ const gradeSchema = new mongoose.Schema({
     },
     gradingSource: {
         type: String,
-        enum: ['manual', 'homework_submission', 'live_session', 'google_forms', 'google_forms_review', 'spelling_assessment'],
+        enum: ['manual', 'homework_submission', 'live_session', 'google_forms', 'google_forms_review', 'spelling_assessment', 'standard_test'],
         default: 'manual'
     },
     // Phase 1: Gradebook Enhancement — optional fields (backward-compatible)
@@ -228,6 +236,10 @@ gradeSchema.index({ school: 1, assessmentGroupId: 1, teacher: 1 });
 gradeSchema.index(
     { school: 1, assignment: 1, student: 1 },
     { unique: true, partialFilterExpression: { assignment: { $exists: true, $ne: null } } }
+);
+gradeSchema.index(
+    { school: 1, standardAssignment: 1, student: 1 },
+    { unique: true, partialFilterExpression: { standardAssignment: { $type: 'objectId' } } }
 );
 gradeSchema.index(
     { school: 1, spellingSession: 1 },

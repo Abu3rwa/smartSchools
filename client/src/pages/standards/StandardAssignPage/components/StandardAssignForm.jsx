@@ -1,15 +1,41 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { HiOutlineCheck } from 'react-icons/hi2';
-import { AI_STANDARD_LANGUAGE_OPTIONS } from '../constants';
-import StandardAssignSummaryPanel from './standardAssignForm/StandardAssignSummaryPanel';
+import {
+    AI_STANDARD_LANGUAGE_OPTIONS,
+    DEFAULT_PRACTICE_CONFIG,
+    DEFAULT_ASSESSMENT_CONFIG,
+    createInitialFormData
+} from '../constants';
+import { isArabicOrIslamicSubjectName } from './standardAssignForm/standardAssignFormUtils';
+import StandardAssignKindPicker from './standardAssignForm/StandardAssignKindPicker';
 import StandardAssignStepCoreSetup from './standardAssignForm/StandardAssignStepCoreSetup';
 import StandardAssignStepAudience from './standardAssignForm/StandardAssignStepAudience';
 import StandardAssignStepRules from './standardAssignForm/StandardAssignStepRules';
-import {
-    formatDateValue,
-    isArabicOrIslamicSubjectName
-} from './standardAssignForm/standardAssignFormUtils';
+import { isFreshlySaved } from '../utils/standardAssignDraft';
+import { formatRelativeTime } from '../../../../utils/relativeTime';
+
+const MORE_FIELDS = new Set(['importedQuestions', 'grammarLevels', 'timing', 'passMarks']);
+const FIELD_ORDER = [
+    'classId',
+    'subjectId',
+    'standardId',
+    'title',
+    'students',
+    'importedQuestions',
+    'grammarLevels',
+    'timing',
+    'passMarks'
+];
+
+const setsEqual = (left = [], right = []) => {
+    if (left.length !== right.length) return false;
+    return left.every((value) => right.includes(value));
+};
+
+const parseNumber = (value) => {
+    const parsed = Number.parseInt(value, 10);
+    return Number.isFinite(parsed) ? parsed : null;
+};
 
 const StandardAssignForm = ({
     formData,
@@ -20,6 +46,7 @@ const StandardAssignForm = ({
     getStandardDescription,
     selectedStandard,
     classes,
+    gradebookCategories = [],
     handleClassChange,
     subjectOptions,
     subjects,
@@ -30,10 +57,22 @@ const StandardAssignForm = ({
     setShowAdvanced,
     getEntityId,
     grammarOnly = false,
-    isEditing = false
+    isEditing = false,
+    onSubmit,
+    onClose,
+    submitting = false,
+    submitLabel,
+    submitBusyLabel,
+    draftStatus = 'idle',
+    draftSavedAt = null,
+    draftOmittedImportedQuestions = false,
+    pendingDraft = null,
+    onResumeDraft,
+    onDiscardDraft
 }) => {
     const { t, i18n } = useTranslation(['standardAssign']);
     const locale = i18n.resolvedLanguage === 'ar' ? 'ar' : undefined;
+    const relativeLocale = i18n.resolvedLanguage === 'ar' ? 'ar' : 'en-GB';
 
     const formatQuestionType = (type) =>
         t(`standardAssign:questionTypes.${type}`, {
@@ -43,19 +82,15 @@ const StandardAssignForm = ({
                 .join(' ')
         });
 
-    const [currentStep, setCurrentStep] = useState(1);
     const [studentScope, setStudentScope] = useState(
         Array.isArray(formData.students) && formData.students.length > 0 ? 'specific' : 'whole'
     );
     const [studentSearch, setStudentSearch] = useState('');
     const [standardSearch, setStandardSearch] = useState('');
     const [isStandardMenuOpen, setIsStandardMenuOpen] = useState(false);
-    const [openPanels, setOpenPanels] = useState({
-        question: true,
-        timing: false,
-        assessment: formData.practiceConfig.sessionType === 'assessment'
-    });
+    const [submitAttempted, setSubmitAttempted] = useState(false);
     const standardPickerRef = useRef(null);
+    const bodyRef = useRef(null);
     const isGeneralTest = Boolean(formData.generalTest);
 
     const selectedStudents = Array.isArray(formData.students) ? formData.students : [];
@@ -67,6 +102,9 @@ const StandardAssignForm = ({
         : [];
     const primaryAiLanguage = selectedAiLanguages[0] || 'en';
     const secondaryAiLanguage = selectedAiLanguages[1] || '';
+    const isGradedKind = isGeneralTest || grammarOnly ||
+        formData.practiceConfig.sessionType === 'assessment';
+
     const applyAiLanguages = (primary, secondary = '') => {
         const next = [primary, secondary].filter(Boolean);
         const deduped = Array.from(new Set(next)).slice(0, 2);
@@ -75,19 +113,11 @@ const StandardAssignForm = ({
             aiLanguages: deduped.length > 0 ? deduped : ['en']
         });
     };
-    const getAiLanguageLabel = (code) =>
-        AI_STANDARD_LANGUAGE_OPTIONS.find((item) => item.value === code)?.label || code;
 
     useEffect(() => {
         setStudentSearch('');
         setStudentScope(selectedStudents.length > 0 ? 'specific' : 'whole');
     }, [formData.classId]);
-
-    useEffect(() => {
-        if (formData.practiceConfig.sessionType === 'assessment') {
-            setOpenPanels((previous) => ({ ...previous, assessment: true }));
-        }
-    }, [formData.practiceConfig.sessionType]);
 
     useEffect(() => {
         setIsStandardMenuOpen(false);
@@ -166,21 +196,6 @@ const StandardAssignForm = ({
         });
     }, [availableStandards, standardSearch, getStandardOptionLabel, getStandardDescription]);
 
-    // A general test covers the whole class and skips the audience step.
-    const stepItems = [
-        { id: 1, title: t('standardAssign:form.steps.coreSetup') },
-        { id: 2, title: t('standardAssign:form.steps.audienceDetails') },
-        { id: 3, title: t('standardAssign:form.steps.rulesRelease') }
-    ].filter((step) => !(isGeneralTest && step.id === 2));
-
-    const isStep1Valid =
-        String(formData.title || '').trim().length > 0 &&
-        Boolean(formData.classId) &&
-        Boolean(formData.subjectId) &&
-        (grammarOnly || isGeneralTest || Boolean(formData.standardId));
-
-    const isStep2Valid = studentScope === 'whole' || selectedStudents.length > 0;
-
     const toggleStudent = (studentId) => {
         const alreadySelected = selectedStudents.includes(studentId);
         const nextStudents = alreadySelected
@@ -205,30 +220,6 @@ const StandardAssignForm = ({
     const clearSelectedStudents = () => {
         setFormData({ ...formData, students: [] });
     };
-
-    const togglePanel = (panel) => {
-        setOpenPanels((previous) => ({ ...previous, [panel]: !previous[panel] }));
-    };
-
-    const goToStep = (targetStep) => {
-        if (targetStep <= currentStep) {
-            setCurrentStep(targetStep);
-            return;
-        }
-
-        if (currentStep === 1 && !isStep1Valid) return;
-        if (currentStep === 2 && !isStep2Valid) return;
-        setCurrentStep(targetStep);
-    };
-
-    const canReachStep = (targetStep) => {
-        if (targetStep <= 1) return true;
-        if (targetStep === 2) return isStep1Valid;
-        return isStep1Valid && (isGeneralTest || isStep2Valid);
-    };
-
-    const nextStep = currentStep === 1 && isGeneralTest ? 3 : currentStep + 1;
-    const previousStep = currentStep === 3 && isGeneralTest ? 1 : currentStep - 1;
 
     const importedCount = Array.isArray(formData.importedQuestions)
         ? formData.importedQuestions.length
@@ -257,163 +248,214 @@ const StandardAssignForm = ({
         t
     ]);
 
-    const summaryItems = useMemo(() => {
-        const items = [
-            {
-                key: 'name',
-                label: t('standardAssign:form.summary.name'),
-                value: String(formData.title || '').trim() || t('standardAssign:form.summary.untitledAssignment')
-            },
-            {
-                key: 'class',
-                label: t('standardAssign:form.summary.class'),
-                value: selectedClass?.name || t('standardAssign:common.notSelected')
-            },
-            {
-                key: 'subject',
-                label: t('standardAssign:form.summary.subject'),
-                value: selectedSubjectName
-            },
-            {
-                key: 'mode',
-                label: t('standardAssign:form.summary.mode'),
-                value: formData.practiceConfig.sessionType === 'assessment'
-                    ? t('standardAssign:modes.gradedAssessment')
-                    : t('standardAssign:modes.practice')
-            },
-            {
-                key: 'learners',
-                label: t('standardAssign:form.summary.learners'),
-                value: studentScope === 'whole'
-                    ? t('standardAssign:form.studentScope.wholeClass', { count: students.length })
-                    : t('standardAssign:form.studentScope.selectedCount', { count: selectedStudents.length })
-            },
-            {
-                key: 'dueDate',
-                label: t('standardAssign:form.summary.dueDate'),
-                value: formatDateValue(formData.dueDate, locale, t('standardAssign:common.notSet'))
-            },
-            {
-                key: 'preGenerated',
-                label: t('standardAssign:form.summary.preGenerated'),
-                value: importedCount > 0
-                    ? t('standardAssign:form.summary.importedCount', { count: importedCount })
-                    : t('standardAssign:form.summary.preGeneratedCount', { count: formData.preGeneratedQuestionCount || 10 })
-            }
-        ];
+    const customSettingsCount = useMemo(() => {
+        const practice = formData.practiceConfig || {};
+        const assessment = formData.assessmentConfig || {};
+        const initial = createInitialFormData();
+        let count = 0;
 
-        if (grammarOnly) {
-            items.push({
-                key: 'grammarLevels',
-                label: t('standardAssign:form.summary.grammarLevels', {
-                    defaultValue: 'Grammar Levels'
-                }),
-                value: selectedGrammarLevels.length > 0
-                    ? selectedGrammarLevels
-                        .map((level) =>
-                            t(`standardAssign:grammarLevels.${level}`, {
-                                defaultValue: level
-                                    .split('_')
-                                    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-                                    .join(' ')
-                            })
-                        )
-                        .join(', ')
-                    : t('standardAssign:form.summary.noneSelected', { defaultValue: 'None selected' })
-            });
-        } else {
-            items.splice(3, 0, {
-                key: 'standard',
-                label: t('standardAssign:form.summary.standard'),
-                value: isGeneralTest
-                    ? t('standardAssign:form.generalTest.summaryLabel')
-                    : selectedStandardLabel
-            });
-            items.push({
-                key: 'aiLanguages',
-                label: t('standardAssign:form.summary.aiLanguages'),
-                value: selectedAiLanguages.map((code) => getAiLanguageLabel(code)).join(' + ')
-            });
+        if (String(practice.questionLimit ?? '') !== String(DEFAULT_PRACTICE_CONFIG.questionLimit ?? '')) count += 1;
+        if (String(practice.timeLimitSeconds ?? '') !== String(DEFAULT_PRACTICE_CONFIG.timeLimitSeconds ?? '')) count += 1;
+        if (String(formData.preGeneratedQuestionCount ?? '') !== String(initial.preGeneratedQuestionCount)) count += 1;
+        if (!setsEqual(practice.allowedQuestionTypes || [], DEFAULT_PRACTICE_CONFIG.allowedQuestionTypes)) count += 1;
+        if (!setsEqual(practice.allowedDifficulties || [], DEFAULT_PRACTICE_CONFIG.allowedDifficulties)) count += 1;
+        if (practice.lockStudentOptions) count += 1;
+        if (practice.availability?.startAt || practice.availability?.endAt) count += 1;
+
+        if (isGradedKind) {
+            if (String(assessment.maxMarks ?? '') !== String(DEFAULT_ASSESSMENT_CONFIG.maxMarks)) count += 1;
+            if (String(assessment.passMarks ?? '') !== String(DEFAULT_ASSESSMENT_CONFIG.passMarks)) count += 1;
+            if (assessment.resultsVisibility !== DEFAULT_ASSESSMENT_CONFIG.resultsVisibility) count += 1;
+            if (assessment.resultsReleaseAt) count += 1;
         }
 
-        items.push(
-            {
-                key: 'notifyParents',
-                label: t('standardAssign:form.summary.notifyParents', { defaultValue: 'Notify Parents' }),
-                value: formData.notifyParents !== false
-                    ? t('standardAssign:common.yes', { defaultValue: 'Yes' })
-                    : t('standardAssign:common.no', { defaultValue: 'No' })
-            },
-            {
-                key: 'notifyStudents',
-                label: t('standardAssign:form.summary.notifyStudents', { defaultValue: 'Notify Students' }),
-                value: formData.notifyStudents !== false
-                    ? t('standardAssign:common.yes', { defaultValue: 'Yes' })
-                    : t('standardAssign:common.no', { defaultValue: 'No' })
-            }
-        );
+        return count;
+    }, [formData, isGradedKind]);
 
-        return items;
-    }, [
-        t,
-        formData.title,
-        formData.practiceConfig.sessionType,
-        formData.dueDate,
-        formData.preGeneratedQuestionCount,
-        importedCount,
-        formData.notifyParents,
-        formData.notifyStudents,
-        selectedClass?.name,
-        selectedSubjectName,
-        selectedStandardLabel,
-        studentScope,
-        students.length,
-        selectedStudents.length,
-        selectedAiLanguages,
-        selectedGrammarLevels,
-        locale,
-        grammarOnly,
-        isGeneralTest
-    ]);
+    const scrollToField = (field) => {
+        const container = bodyRef.current;
+        if (!container) return;
+        const node = container.querySelector(`[data-field="${field}"]`);
+        if (!node) return;
+        node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const focusable = node.matches('input, select, textarea, button')
+            ? node
+            : node.querySelector('input, select, textarea, button');
+        if (focusable) focusable.focus({ preventScroll: true });
+    };
+
+    const collectErrors = () => {
+        const nextErrors = {};
+
+        if (!formData.classId) {
+            nextErrors.classId = t('standardAssign:form.validation.classRequired');
+        }
+
+        if (!formData.subjectId) {
+            nextErrors.subjectId = t('standardAssign:form.validation.subjectRequired');
+        } else if (
+            subjectOptions.length === 0 ||
+            !subjectOptions.some(
+                (subject) => getEntityId(subject) === getEntityId(formData.subjectId)
+            )
+        ) {
+            nextErrors.subjectId = isTeacher && subjectOptions.length === 0
+                ? t('standardAssign:form.hints.noSubjectsMapped')
+                : t('standardAssign:form.validation.subjectUnavailable');
+        }
+
+        const needsStandard = !grammarOnly && !isGeneralTest;
+        if (needsStandard && !formData.standardId) {
+            nextErrors.standardId = t('standardAssign:form.validation.standardRequired');
+        }
+
+        if (!String(formData.title || '').trim()) {
+            nextErrors.title = t('standardAssign:form.validation.titleRequired');
+        }
+
+        if (
+            !isGeneralTest &&
+            studentScope === 'specific' &&
+            selectedStudents.length === 0
+        ) {
+            nextErrors.students = t('standardAssign:form.validation.studentsRequired');
+        }
+
+        if (isGeneralTest && importedCount === 0) {
+            nextErrors.importedQuestions = t(
+                'standardAssign:form.validation.importedQuestionsRequired'
+            );
+        }
+
+        if (
+            Boolean(formData.practiceConfig.enableGrammarLeveling) &&
+            selectedGrammarLevels.length === 0
+        ) {
+            nextErrors.grammarLevels = t('standardAssign:form.validation.grammarLevelRequired');
+        }
+
+        const startAtRaw = formData.practiceConfig.availability?.startAt || '';
+        const endAtRaw = formData.practiceConfig.availability?.endAt || '';
+        const startAt = startAtRaw ? new Date(startAtRaw) : null;
+        const endAt = endAtRaw ? new Date(endAtRaw) : null;
+        if (startAt && endAt && endAt.getTime() < startAt.getTime()) {
+            nextErrors.timing = t('standardAssign:form.validation.endAfterStart');
+        }
+
+        if (isGradedKind) {
+            const maxMarks = parseNumber(formData.assessmentConfig.maxMarks);
+            const passMarks = parseNumber(formData.assessmentConfig.passMarks);
+            if (maxMarks !== null && passMarks !== null && passMarks > maxMarks) {
+                nextErrors.passMarks = t('standardAssign:form.validation.passMarksTooHigh');
+            }
+        }
+
+        return nextErrors;
+    };
+
+    const errors = submitAttempted ? collectErrors() : {};
+
+    const handleSubmit = (event) => {
+        event.preventDefault();
+        if (submitting) return;
+
+        // Validate on the first submit too, not only after submitAttempted flips.
+        const nextErrors = collectErrors();
+        setSubmitAttempted(true);
+        const firstInvalid = FIELD_ORDER.find((field) => nextErrors[field]);
+        if (firstInvalid) {
+            if (MORE_FIELDS.has(firstInvalid)) {
+                if (!showAdvanced) setShowAdvanced(true);
+                window.setTimeout(() => scrollToField(firstInvalid), 80);
+            } else {
+                scrollToField(firstInvalid);
+            }
+            return;
+        }
+
+        onSubmit(event);
+    };
+
+    const handleModeChange = (mode) => {
+        setFormData({
+            ...formData,
+            practiceConfig: {
+                ...formData.practiceConfig,
+                sessionType: mode
+            }
+        });
+        if (mode === 'assessment' && !showAdvanced) {
+            setShowAdvanced(true);
+        }
+    };
+
+    const isJustSaved = isFreshlySaved(draftSavedAt);
+    let draftLabel = '';
+    if (!isEditing) {
+        if (draftStatus === 'saving') {
+            draftLabel = t('standardAssign:form.draft.saving');
+        } else if (draftStatus === 'saved') {
+            draftLabel = isJustSaved
+                ? t('standardAssign:form.draft.savedJustNow')
+                : t('standardAssign:form.draft.saved', {
+                    time: formatRelativeTime(draftSavedAt, relativeLocale)
+                });
+        } else if (draftStatus === 'unavailable') {
+            draftLabel = t('standardAssign:form.draft.unavailable');
+        }
+    }
+
+    const pendingDraftTime = pendingDraft?.savedAt
+        ? new Date(pendingDraft.savedAt).toLocaleString(locale === 'ar' ? 'ar' : 'en-GB', {
+            dateStyle: 'medium',
+            timeStyle: 'short'
+        })
+        : '';
 
     return (
-        <div className="modal-body standard-assign-form-body">
-            <div className="assign-stepper" role="group" aria-label={t('standardAssign:form.aria.assignmentSetupSteps')}>
-                {stepItems.map((step) => {
-                    const isActive = currentStep === step.id;
-                    const isCompleted = currentStep > step.id;
-                    const isLocked = !isActive && !isCompleted && !canReachStep(step.id);
-                    const stateClass = [
-                        isActive ? 'active' : '',
-                        isCompleted ? 'completed' : '',
-                        isLocked ? 'is-locked' : ''
-                    ].filter(Boolean).join(' ');
-                    return (
-                        <button
-                            key={step.id}
-                            type="button"
-                            className={`assign-step ${stateClass}`.trim()}
-                            onClick={() => goToStep(step.id)}
-                            aria-current={isActive ? 'step' : undefined}
-                        >
-                            <span className="assign-step-index">
-                                {isCompleted
-                                    ? <HiOutlineCheck aria-hidden="true" />
-                                    : step.id}
-                            </span>
-                            <span className="assign-step-title">{step.title}</span>
-                        </button>
-                    );
-                })}
-            </div>
+        <form className="standard-assign-form" onSubmit={handleSubmit} noValidate>
+            <div className="modal-body standard-assign-form-body" ref={bodyRef}>
+                {pendingDraft ? (
+                    <div className="assign-draft-banner" role="status">
+                        <span>
+                            {t('standardAssign:form.draft.banner', {
+                                time: pendingDraftTime
+                            })}
+                        </span>
+                        <span className="assign-draft-banner__actions">
+                            <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={onResumeDraft}
+                            >
+                                {t('standardAssign:form.draft.resume')}
+                            </button>
+                            <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={onDiscardDraft}
+                            >
+                                {t('standardAssign:form.draft.discard')}
+                            </button>
+                        </span>
+                    </div>
+                ) : null}
 
-            {currentStep === 1 && (
+                <StandardAssignKindPicker
+                    t={t}
+                    formData={formData}
+                    setFormData={setFormData}
+                    selectedClass={selectedClass}
+                    showAdvanced={showAdvanced}
+                    setShowAdvanced={setShowAdvanced}
+                    grammarOnly={grammarOnly}
+                />
+
                 <StandardAssignStepCoreSetup
                     t={t}
                     formData={formData}
                     setFormData={setFormData}
                     selectedClass={selectedClass}
-                    availableStandards={availableStandards}
                     getStandardOptionLabel={getStandardOptionLabel}
                     getStandardDescription={getStandardDescription}
                     selectedStandard={selectedStandard}
@@ -432,13 +474,57 @@ const StandardAssignForm = ({
                     filteredStandardOptions={filteredStandardOptions}
                     selectedStandardLabel={selectedStandardLabel}
                     isArabicOrIslamicSubjectName={isArabicOrIslamicSubjectName}
-                    showAdvanced={showAdvanced}
-                    setShowAdvanced={setShowAdvanced}
                     grammarOnly={grammarOnly}
+                    errors={errors}
                 />
-            )}
 
-            {currentStep === 2 && (
+                <section className="assign-step-section">
+                    <h4>{t('standardAssign:form.sections.mode')}</h4>
+                    {grammarOnly || isGeneralTest ? (
+                        <p className="assign-mode-readonly">
+                            <span className="assign-mode-readonly__label">
+                                {t('standardAssign:form.labels.assignmentModeRequired')}
+                            </span>
+                            <span className="assign-mode-readonly__value">
+                                {t('standardAssign:form.options.gradedAssessmentSb')}
+                            </span>
+                        </p>
+                    ) : (
+                        <div
+                            className="assign-mode-segment"
+                            role="radiogroup"
+                            aria-label={t('standardAssign:form.labels.assignmentModeRequired')}
+                        >
+                            <button
+                                type="button"
+                                role="radio"
+                                aria-checked={formData.practiceConfig.sessionType !== 'assessment'}
+                                className={`assign-mode-option ${
+                                    formData.practiceConfig.sessionType !== 'assessment'
+                                        ? 'is-selected'
+                                        : ''
+                                }`}
+                                onClick={() => handleModeChange('practice')}
+                            >
+                                {t('standardAssign:form.options.practiceNotGraded')}
+                            </button>
+                            <button
+                                type="button"
+                                role="radio"
+                                aria-checked={formData.practiceConfig.sessionType === 'assessment'}
+                                className={`assign-mode-option ${
+                                    formData.practiceConfig.sessionType === 'assessment'
+                                        ? 'is-selected'
+                                        : ''
+                                }`}
+                                onClick={() => handleModeChange('assessment')}
+                            >
+                                {t('standardAssign:form.options.gradedAssessmentSb')}
+                            </button>
+                        </div>
+                    )}
+                </section>
+
                 <StandardAssignStepAudience
                     t={t}
                     formData={formData}
@@ -455,53 +541,74 @@ const StandardAssignForm = ({
                     toggleStudent={toggleStudent}
                     selectAllVisibleStudents={selectAllVisibleStudents}
                     clearSelectedStudents={clearSelectedStudents}
+                    generalTest={isGeneralTest}
+                    errors={errors}
                 />
-            )}
 
-            {currentStep === 3 && (
-                <StandardAssignStepRules
-                    t={t}
-                    formData={formData}
-                    setFormData={setFormData}
-                    openPanels={openPanels}
-                    togglePanel={togglePanel}
-                    primaryAiLanguage={primaryAiLanguage}
-                    secondaryAiLanguage={secondaryAiLanguage}
-                    applyAiLanguages={applyAiLanguages}
-                    formatQuestionType={formatQuestionType}
-                    grammarOnly={grammarOnly}
-                    isEditing={isEditing}
-                    importContext={importContext}
-                />
-            )}
-
-            <div className="assign-step-actions">
-                <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => goToStep(previousStep)}
-                    disabled={currentStep === 1}
-                >
-                    {t('standardAssign:actions.back')}
-                </button>
-                {currentStep < 3 ? (
+                <section className="assign-step-section assign-more-section">
                     <button
                         type="button"
-                        className="btn btn-primary"
-                        onClick={() => goToStep(nextStep)}
-                        disabled={(currentStep === 1 && !isStep1Valid) || (currentStep === 2 && !isStep2Valid)}
+                        className="assign-more-toggle"
+                        aria-expanded={Boolean(showAdvanced)}
+                        onClick={() => setShowAdvanced(!showAdvanced)}
                     >
-                        {t('standardAssign:actions.next')}
+                        <span className="assign-more-toggle__label">
+                            {t('standardAssign:form.sections.more')}
+                        </span>
+                        <span className="assign-more-toggle__summary">
+                            {customSettingsCount > 0
+                                ? t('standardAssign:form.more.customCount', {
+                                    count: customSettingsCount
+                                })
+                                : t('standardAssign:form.more.defaultLine', {
+                                    count: formData.preGeneratedQuestionCount || 10
+                                })}
+                        </span>
+                        <span className="assign-more-toggle__icon" aria-hidden="true">
+                            {showAdvanced ? '−' : '+'}
+                        </span>
                     </button>
-                ) : (
-                    <small className="text-muted">
-                        {t('standardAssign:form.hints.useAssignButtonBelow')}
-                    </small>
-                )}
+                    {showAdvanced ? (
+                        <div className="assign-more-panel">
+                            <StandardAssignStepRules
+                                t={t}
+                                formData={formData}
+                                setFormData={setFormData}
+                                primaryAiLanguage={primaryAiLanguage}
+                                secondaryAiLanguage={secondaryAiLanguage}
+                                applyAiLanguages={applyAiLanguages}
+                                formatQuestionType={formatQuestionType}
+                                grammarOnly={grammarOnly}
+                                isEditing={isEditing}
+                                importContext={importContext}
+                                gradebookCategories={gradebookCategories}
+                                language={i18n.resolvedLanguage || 'en'}
+                                errors={errors}
+                            />
+                        </div>
+                    ) : null}
+                </section>
             </div>
 
-            <StandardAssignSummaryPanel t={t} summaryItems={summaryItems} />
-        </div>
+            <div className="modal-footer standard-assign-footer">
+                <div className="standard-assign-footer__status">
+                    {draftLabel ? <span>{draftLabel}</span> : null}
+                    {draftOmittedImportedQuestions && !isEditing ? (
+                        <small className="text-muted">
+                            {t('standardAssign:form.draft.importedOmitted')}
+                        </small>
+                    ) : null}
+                </div>
+                <div className="standard-assign-footer__actions">
+                    <button type="button" className="btn btn-secondary" onClick={onClose}>
+                        {t('standardAssign:actions.cancel')}
+                    </button>
+                    <button type="submit" className="btn btn-primary" disabled={submitting}>
+                        {submitting && submitBusyLabel ? submitBusyLabel : submitLabel}
+                    </button>
+                </div>
+            </div>
+        </form>
     );
 };
 

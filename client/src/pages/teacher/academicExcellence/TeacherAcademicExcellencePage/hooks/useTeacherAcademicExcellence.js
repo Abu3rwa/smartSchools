@@ -34,7 +34,7 @@ const mapObjectivePerformanceToAEObjective = (item, index) => {
   };
 };
 
-const useTeacherAcademicExcellence = () => {
+const useTeacherAcademicExcellence = ({ initialClassId = "", initialSubjectId = "" } = {}) => {
   const academicYear = useSelector(selectCurrentAcademicYear);
 
   const [loading, setLoading] = useState(false);
@@ -42,9 +42,9 @@ const useTeacherAcademicExcellence = () => {
 
   // Filters
   const [classes, setClasses] = useState([]);
-  const [selectedClassId, setSelectedClassId] = useState("");
+  const [selectedClassId, setSelectedClassId] = useState(initialClassId);
   const [subjects, setSubjects] = useState([]);
-  const [selectedSubjectId, setSelectedSubjectId] = useState("");
+  const [selectedSubjectId, setSelectedSubjectId] = useState(initialSubjectId);
   const [trackingMode, setTrackingMode] = useState("objectives");
 
   // Data

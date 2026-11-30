@@ -331,3 +331,54 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Assessment policy (curriculum loop) ─────── */
+.admin-ae-setting-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.admin-ae-setting-hint {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--text-secondary, #6b7280);
+}
+
+.admin-ae-setting-note {
+  margin: 0 0 0.25rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary, #6b7280);
+}
+
+.admin-ae-policy-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.admin-ae-policy-history li {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 0.82rem;
+}
+
+.admin-ae-policy-history-date {
+  flex: 0 0 auto;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.admin-ae-policy-history-changes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.admin-ae-policy-history-change {
+  color: var(--text-secondary, #6b7280);
+}

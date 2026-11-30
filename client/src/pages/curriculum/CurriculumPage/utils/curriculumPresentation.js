@@ -10,21 +10,37 @@ const toStandardsText = (standards = []) => (
     : ''
 );
 
-const standardsFromText = (value = '') => toArrayFromText(value).map((code) => ({
+export const standardPriorityKey = (code = '') => String(code || '').trim().toUpperCase();
+
+const toPriorityMap = (standards = []) => (Array.isArray(standards) ? standards : [])
+  .reduce((map, standard) => {
+    if (standard?.isPriority === true) {
+      const key = standardPriorityKey(standard.code || standard.title);
+      if (key) map[key] = true;
+    }
+    return map;
+  }, {});
+
+export const splitStandardLines = (value = '') => toArrayFromText(value);
+
+const standardsFromText = (value = '', priorities = {}) => toArrayFromText(value).map((code) => ({
   standardId: null,
   sourceType: 'custom_entry',
   code,
   title: '',
   description: '',
   framework: '',
+  isPriority: Boolean(priorities[standardPriorityKey(code)]),
 }));
 
 const toEditorItem = (item = {}) => ({
+  itemKey: item.itemKey || '',
   title: item.title || '',
   type: item.type || 'instructional_block',
   startWeek: item.startWeek || '',
   endWeek: item.endWeek || '',
   standardsText: item.standardsText || toStandardsText(item.standards || []),
+  standardPriorities: item.standardPriorities || toPriorityMap(item.standards || []),
   skillsText: item.skillsText || toListText(item.skills || []),
   objectives: Array.isArray(item.objectives)
     ? item.objectives
@@ -36,9 +52,11 @@ const toEditorItem = (item = {}) => ({
   essentialQuestionsText: item.essentialQuestionsText || toListText(item.essentialQuestions || []),
   activitiesText: item.activitiesText || toListText(item.activitiesResources || []),
   notes: item.notes || '',
+  plannedLessons: Array.isArray(item.plannedLessons) ? item.plannedLessons : [],
 });
 
 const toEditorSection = (section = {}, index = 0) => ({
+  unitKey: section.unitKey || '',
   title: section.title || `Section ${index + 1}`,
   sectionType: section.sectionType || 'period',
   items: Array.isArray(section.items) && section.items.length > 0
@@ -47,12 +65,13 @@ const toEditorSection = (section = {}, index = 0) => ({
 });
 
 const toPayloadItem = (item = {}, index = 0) => ({
+  itemKey: item.itemKey || '',
   title: item.title || `Instructional Block ${index + 1}`,
   type: item.type || 'instructional_block',
   orderIndex: index,
   startWeek: item.startWeek ? Number(item.startWeek) : null,
   endWeek: item.endWeek ? Number(item.endWeek) : item.startWeek ? Number(item.startWeek) : null,
-  standards: standardsFromText(item.standardsText),
+  standards: standardsFromText(item.standardsText, item.standardPriorities),
   skills: toArrayFromText(item.skillsText),
   learningObjectives: Array.isArray(item.objectives)
     ? item.objectives
@@ -63,6 +82,7 @@ const toPayloadItem = (item = {}, index = 0) => ({
   essentialQuestions: toArrayFromText(item.essentialQuestionsText),
   activitiesResources: toArrayFromText(item.activitiesText),
   notes: item.notes || '',
+  plannedLessons: Array.isArray(item.plannedLessons) ? item.plannedLessons : [],
 });
 
 const createEmptyItem = () => toEditorItem();
@@ -95,6 +115,7 @@ export const toEditorDraftFromMap = (map = {}) => ({
   subjectId: map.subject?._id || map.subject || '',
   title: map.title || '',
   description: map.description || '',
+  updatedAt: map.updatedAt || '',
   templateKey: map.templateKey || 'default-flex-template',
   structure: {
     periodType: map?.structure?.periodType || 'term',
@@ -121,6 +142,7 @@ export const toMapPayloadFromDraft = (draft = {}) => ({
     itemLabel: draft?.structure?.itemLabel || 'Week',
   },
   sections: (draft.sections || []).map((section, index) => ({
+    unitKey: section.unitKey || '',
     title: section.title || `Section ${index + 1}`,
     sectionType: section.sectionType || 'period',
     orderIndex: index,

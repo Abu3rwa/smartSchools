@@ -6,7 +6,9 @@ import {
 } from "recharts";
 import { PERMISSIONS } from "../../../../constants/permissions";
 import { selectUser } from "../../../../store/slices/authSlice";
+import { selectHasFeature } from "../../../../store/slices/schoolFeaturesSlice";
 import useSchoolAEAnalytics from "./hooks/useSchoolAEAnalytics";
+import AssessmentPolicySettings from "./AssessmentPolicySettings";
 import "./AdminAcademicExcellenceDashboard.css";
 
 const labelFromMastery = (value) =>
@@ -51,6 +53,7 @@ const PaginationBar = ({ page, total, pageSize, onPage }) => {
 
 const AdminAcademicExcellenceDashboard = () => {
   const user = useSelector(selectUser);
+  const hasCurriculumLoop = useSelector((state) => selectHasFeature(state, "curriculumLoop"));
   const [activeTab, setActiveTab] = useState("analytics");
 
   // Local settings state
@@ -599,6 +602,10 @@ const AdminAcademicExcellenceDashboard = () => {
                   onClick={() => updateSettingField("notificationDefaults.onWeeklyDigest", !(localSettings.notificationDefaults?.onWeeklyDigest !== false))}
                 />
               </div>
+
+              {hasCurriculumLoop && (
+                <AssessmentPolicySettings settings={localSettings} updateSettingField={updateSettingField} />
+              )}
 
               <button
                 type="button"

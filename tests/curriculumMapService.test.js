@@ -316,3 +316,53 @@ test('deleteCurriculumMap deletes map and import artifacts for authorized manage
     assert.equal(deleted.sources, true);
     assert.equal(deleted.map, true);
 });
+
+test('updateCurriculumMap keeps stable unit and item keys', async () => {
+    const map = {
+        _id: 'map-1',
+        title: 'Map',
+        academicYear: '2026-2027',
+        classId: 'class-1',
+        subject: 'sub-1',
+        grade: 5,
+        department: null,
+        status: 'draft',
+        version: 1,
+        templateKey: 'default-flex-template',
+        planningTemplate: {},
+        sections: [{
+            unitKey: 'unit-1',
+            orderIndex: 0,
+            title: 'Unit 1',
+            items: [{ itemKey: 'item-1', title: 'Week 1' }]
+        }],
+        workflow: {},
+        auditTrail: []
+    };
+
+    const service = createCurriculumMapService({
+        repository: {
+            findCurriculumMapById: async () => map,
+            saveCurriculumMap: async () => map,
+            findSchoolById: async () => ({ settings: { curriculum: {} } })
+        },
+        notificationService: { notifyUsers: async () => ({ sent: 0 }) }
+    });
+
+    const result = await service.updateCurriculumMap({
+        req: makeReq({
+            params: { mapId: 'map-1' },
+            user: { _id: 'admin-1', role: 'admin', permissions: [] },
+            body: {
+                sections: [{
+                    unitKey: 'unit-1',
+                    title: 'Unit 1',
+                    items: [{ itemKey: 'item-1', title: 'Week 1 edited' }]
+                }]
+            }
+        })
+    });
+
+    assert.equal(result.sections[0].unitKey, 'unit-1');
+    assert.equal(result.sections[0].items[0].itemKey, 'item-1');
+});

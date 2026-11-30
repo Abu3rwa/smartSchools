@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
+import { useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import api from "../../../../config/api";
 import { PERMISSIONS } from "../../../../constants/permissions";
 import { selectUser } from "../../../../store/slices/authSlice";
+import { selectHasFeature } from "../../../../store/slices/schoolFeaturesSlice";
 import useTeacherAcademicExcellence from "./hooks/useTeacherAcademicExcellence";
 
 // Modals & Drawers (existing)
@@ -18,6 +21,7 @@ import AEStudentMonitorTab  from "./components/AEStudentMonitorTab";
 import AETaskQueueTab       from "./components/AETaskQueueTab";
 import AEExclusionsTab      from "./components/AEExclusionsTab";
 import AENotificationsTab   from "./components/AENotificationsTab";
+import UnitResultsTab       from "./components/UnitResultsTab";
 
 import { TABS, PAGE_SIZE } from "./constants";
 import "./TeacherAcademicExcellencePage.css";
@@ -26,7 +30,15 @@ import { PageLoader } from "@/components/ui";
 // ─── Page ────────────────────────────────────────────────────────────
 const TeacherAcademicExcellencePage = () => {
   const user = useSelector(selectUser);
-  const [activeTab, setActiveTab] = useState("overview");
+  const { t } = useTranslation("curriculumLoop");
+  const hasCurriculumLoop = useSelector((state) => selectHasFeature(state, "curriculumLoop"));
+  const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab") || "";
+  const requestedClassId = searchParams.get("classId") || "";
+  const requestedSubjectId = searchParams.get("subjectId") || "";
+  const requestedUnitKey = searchParams.get("unitKey") || "";
+  const requestedAcademicYear = searchParams.get("academicYear") || "";
+  const [activeTab, setActiveTab] = useState(requestedTab || "overview");
 
   // ── Modal / drawer state ──
   const [assignModal,       setAssignModal]       = useState(null);
@@ -73,7 +85,10 @@ const TeacherAcademicExcellencePage = () => {
     assignTask, bulkAssignTasks, createAIPracticeAssignment, fetchAIPracticePool,
     reviewTask, createExclusion, toggleExclusion, deleteExclusion,
     renameObjective, deleteObjective, deleteObjectivesBulk, saveNotificationPrefs, toggleStudentAE, refresh,
-  } = useTeacherAcademicExcellence();
+  } = useTeacherAcademicExcellence({
+    initialClassId: requestedClassId,
+    initialSubjectId: requestedSubjectId,
+  });
 
   // ── Permission helper ──
   const hasPermission = useCallback(
@@ -160,6 +175,17 @@ const TeacherAcademicExcellencePage = () => {
     setStudentsPage(1);   setTasksPage(1);   setExclusionsPage(1);
     setSelectedObjectiveIds([]);
   }, [selectedClassId, selectedSubjectId]);
+
+  const selectedClassLabel = useMemo(() => {
+    const cls = classes.find((item) => item._id === selectedClassId);
+    return cls?.name || cls?.className || selectedClassId || "";
+  }, [classes, selectedClassId]);
+
+  const selectedSubjectLabel = useMemo(() => {
+    const entry = subjects.find((sub) => (sub?._id || sub) === selectedSubjectId);
+    if (!entry) return selectedSubjectId || "";
+    return typeof entry === "string" ? entry : (entry.name || selectedSubjectId || "");
+  }, [subjects, selectedSubjectId]);
 
   useEffect(() => {
     const objectiveIdSet = new Set(
@@ -333,6 +359,11 @@ const TeacherAcademicExcellencePage = () => {
   }, [fetchAIPracticePool, poolEditorModal]);
 
   // ── Render ──
+  const tabs = hasCurriculumLoop
+    ? [...TABS, { key: "unitResults", label: t("unitResults.tab") }]
+    : TABS;
+  const effectiveTab = tabs.some((tab) => tab.key === activeTab) ? activeTab : "overview";
+
   return (
     <div className="teacher-academic-excellence-page">
 
@@ -372,11 +403,11 @@ const TeacherAcademicExcellencePage = () => {
 
       {/* Tabs */}
       <nav className="teacher-ae-tabs">
-        {TABS.map((tab) => (
+        {tabs.map((tab) => (
           <button
             key={tab.key}
             type="button"
-            className={`teacher-ae-tab${activeTab === tab.key ? " active" : ""}`}
+            className={`teacher-ae-tab${effectiveTab === tab.key ? " active" : ""}`}
             onClick={() => setActiveTab(tab.key)}
           >
             {tab.label}
@@ -385,7 +416,7 @@ const TeacherAcademicExcellencePage = () => {
       </nav>
 
       {/* ── Tab panels ── */}
-      {activeTab === "overview" && (
+      {effectiveTab === "overview" && (
         <AEOverviewTab
           kpis={kpis}
           heatmapData={effectiveHeatmapData}
@@ -417,7 +448,7 @@ const TeacherAcademicExcellencePage = () => {
         />
       )}
 
-      {activeTab === "students" && (
+      {effectiveTab === "students" && (
         <AEStudentMonitorTab
           students={students}
           classSummary={classSummary}
@@ -431,7 +462,7 @@ const TeacherAcademicExcellencePage = () => {
         />
       )}
 
-      {activeTab === "tasks" && (
+      {effectiveTab === "tasks" && (
         <AETaskQueueTab
           taskQueue={taskQueue}
           tasksPage={tasksPage}
@@ -446,7 +477,7 @@ const TeacherAcademicExcellencePage = () => {
         />
       )}
 
-      {activeTab === "exclusions" && (
+      {effectiveTab === "exclusions" && (
         <AEExclusionsTab
           exclusions={exclusions}
           exclusionsPage={exclusionsPage}
@@ -461,12 +492,23 @@ const TeacherAcademicExcellencePage = () => {
         />
       )}
 
-      {activeTab === "notifications" && (
+      {effectiveTab === "notifications" && (
         <AENotificationsTab
           localNotifPrefs={localNotifPrefs}
           savingNotifs={savingNotifs}
           onUpdateField={updateNotifField}
           onSave={handleSaveNotifPrefs}
+        />
+      )}
+
+      {effectiveTab === "unitResults" && hasCurriculumLoop && (
+        <UnitResultsTab
+          classId={selectedClassId}
+          subjectId={selectedSubjectId}
+          classLabel={selectedClassLabel}
+          subjectLabel={selectedSubjectLabel}
+          initialUnitKey={requestedUnitKey}
+          academicYear={requestedAcademicYear}
         />
       )}
 

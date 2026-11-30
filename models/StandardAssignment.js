@@ -55,6 +55,15 @@ const standardAssignmentSchema = new mongoose.Schema({
     dueDate: {
         type: Date
     },
+    // Only set for General tests (the teacher's own questions): the gradebook
+    // category its released score is recorded under.
+    gradebookCategory: {
+        type: String,
+        trim: true,
+        lowercase: true,
+        maxlength: 40,
+        default: null
+    },
     instructions: {
         type: String,
         trim: true

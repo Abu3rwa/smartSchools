@@ -2,6 +2,13 @@ import mongoose from "mongoose";
 import { tenantIsolationPlugin } from "../middleware/tenantIsolation.js";
 import { normalizeLessonObjectives } from '../helpers/lessonObjectives.js';
 
+const curriculumLinkSchema = new mongoose.Schema({
+  unitKey: { type: String, trim: true, required: true, maxlength: 64 },
+  itemKey: { type: String, trim: true, default: null, maxlength: 64 },
+  lessonKey: { type: String, trim: true, default: null, maxlength: 64 },
+  mapId: { type: mongoose.Schema.Types.ObjectId, ref: 'CurriculumMap', default: null }
+}, { _id: false });
+
 const lessonPlanSchema = new mongoose.Schema(
   {
     school: {
@@ -98,6 +105,12 @@ const lessonPlanSchema = new mongoose.Schema(
         timing: { type: String, default: "" },
       },
     ],
+    // Optional link to a unit/week/lesson in the class+subject curriculum map.
+    // Resolution always goes through the current map; mapId is kept for audit.
+    curriculumLink: {
+      type: curriculumLinkSchema,
+      default: null
+    },
     // Linked curriculum standards (AI-detected or manually selected)
     standardIds: [
       {

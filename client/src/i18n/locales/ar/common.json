@@ -39,5 +39,23 @@
     "previous": "السابق",
     "next": "التالي",
     "pageOf": "الصفحة {{page}} من {{pages}}"
+  },
+  "assessmentKinds": {
+    "standards_practice": "تدريب على معايير",
+    "standards_test": "اختبار معايير",
+    "general_test": "اختبار عام",
+    "grammar_test": "اختبار نحوي",
+    "writing": "كتابة",
+    "unknown": "إسناد"
+  },
+  "assessmentExpectation": {
+    "graded": "درجات محتسبة",
+    "notGraded": "تدريب دون درجات",
+    "questions": "عدد الأسئلة: {{value}}",
+    "timeLimit": "مدة الاختبار {{value}} دقيقة",
+    "resultsImmediate": "تظهر النتائج بعد التسليم",
+    "resultsManual": "يعتمد إصدار النتائج على المعلم",
+    "due": "الاستحقاق {{date}}",
+    "closes": "الإغلاق {{date}}"
   }
 }

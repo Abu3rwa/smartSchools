@@ -54,6 +54,7 @@ const practiceCoreSlice = createSlice({
         lastResult: null,
         practiceStatus: null,
         sessionInfo: null,
+        sessionAssignment: null,
         sessionContext: null,
         statusMessage: null,
         studentFirstName: null,
@@ -75,6 +76,7 @@ const practiceCoreSlice = createSlice({
             state.practiceStatus = null;
             state.statusMessage = null;
             state.sessionContext = null;
+            state.sessionAssignment = null;
             state.suggestRemediation = false;
             state.assignmentInstructions = null;
         },
@@ -108,6 +110,7 @@ const practiceCoreSlice = createSlice({
                 state.practiceStatus = action.payload.status;
                 state.statusMessage = action.payload.message || null;
                 state.sessionInfo = action.payload.session || null;
+                state.sessionAssignment = action.payload.assignment || null;
                 state.sessionContext = action.payload.sessionContext || state.sessionContext;
                 state.studentFirstName = action.payload.studentFirstName || state.studentFirstName;
                 state.assignmentInstructions = action.payload.assignmentInstructions || state.assignmentInstructions;
@@ -152,6 +155,7 @@ export const selectSubmitting = (state) => state.practice?.submitting || false;
 export const selectPracticeError = (state) => state.practice?.error;
 export const selectPracticeStatus = (state) => state.practice?.practiceStatus;
 export const selectPracticeSessionInfo = (state) => state.practice?.sessionInfo;
+export const selectPracticeSessionAssignment = (state) => state.practice?.sessionAssignment || null;
 export const selectPracticeStatusMessage = (state) => state.practice?.statusMessage;
 export const selectPracticeStudentFirstName = (state) => state.practice?.studentFirstName;
 export const selectPracticeAssignmentInstructions = (state) => state.practice?.assignmentInstructions;

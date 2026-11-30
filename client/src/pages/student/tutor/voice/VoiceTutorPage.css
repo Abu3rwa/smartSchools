@@ -2089,8 +2089,9 @@
 }
 .vt-dock-side {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 4px 10px;
   min-width: 0;
   font-size: 0.84rem;
   color: var(--vt-muted);
@@ -2100,6 +2101,69 @@
   text-align: end;
   flex-wrap: wrap;
   row-gap: 4px;
+}
+/* the source mode row sits on its own line above the orb */
+.vt-modes {
+  grid-column: 1 / -1;
+  justify-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
+  max-width: 100%;
+}
+/* Only the two buttons carry the segmented background. */
+.vt-mode-pick {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--vt-surface-2);
+}
+.vt-modes button {
+  flex: 0 1 auto;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--vt-muted);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.vt-modes button.is-active {
+  background: var(--vt-surface);
+  color: var(--vt-teal-deep);
+  box-shadow: var(--vt-shadow-xs);
+}
+.vt-modes button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.vt-mode-why {
+  flex: 0 1 auto;
+  padding: 0 6px;
+  text-align: center;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  color: var(--vt-muted);
+}
+.vt-hold-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.vt-send-hint {
+  white-space: nowrap;
 }
 .vt-kbd {
   display: inline-flex;
@@ -2177,6 +2241,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
   font-size: 0.78rem;
   color: var(--vt-muted);
   cursor: pointer;
@@ -2868,6 +2933,17 @@
   .vt-dock {
     gap: 8px;
   }
+  /* The mode row is a control, not a banner: keep it to one compact line. */
+  .vt-mode-pick {
+    padding: 2px;
+  }
+  .vt-modes button {
+    padding: 5px 10px;
+    font-size: 0.84rem;
+  }
+  .vt-mode-why {
+    font-size: 0.82rem;
+  }
   .vt-dock-side {
     flex-direction: column;
     align-items: flex-start;
@@ -2956,6 +3032,10 @@
 
 /* Very narrow phones (320 to 360px). */
 @media (max-width: 360px) {
+  /* The toggle label is wider than its side column; break it at words. */
+  .vt-tap-toggle {
+    white-space: normal;
+  }
   .vt-lead {
     font-size: clamp(1.15rem, 6.4vw, 1.4rem);
   }
@@ -3011,6 +3091,10 @@
 
 /* Fingers need bigger targets than a mouse. */
 @media (pointer: coarse) {
+  /* A keyboard keycap means nothing on a phone. */
+  .vt-kbd {
+    display: none;
+  }
   .vt-subject-tab,
   .vt-link-btn,
   .vt-replay,
@@ -3128,3 +3212,328 @@
 .vt-done { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:14px 18px; border-radius:16px; border:1px solid color-mix(in srgb, var(--primary,var(--primary-600)) 25%, var(--vt-line)); background: var(--vt-soft); }
 .vt-done strong { flex: 1 1 200px; font-size: 1rem; }
 .vt-done-actions { display:flex; flex-wrap:wrap; gap:8px; }
+
+/* ---------------- homework into voice ---------------- */
+
+/* The reused crop and reading steps read the homework tokens. */
+.vt-hw {
+  --hw-teal: var(--vt-teal-deep);
+  --hw-ink: var(--vt-ink);
+  --hw-muted: var(--vt-muted);
+  --hw-line: var(--vt-line);
+  --hw-surface: var(--vt-surface);
+  --hw-surface-2: var(--vt-surface-2);
+  --hw-soft: var(--vt-soft);
+  --hw-amber: var(--vt-amber-ink);
+  --hw-amber-soft: color-mix(in srgb, var(--vt-amber) 16%, transparent);
+  --hw-green: var(--vt-teal-ink);
+  --hw-green-soft: var(--vt-soft);
+
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 18px 20px;
+  border: 1px solid var(--vt-line);
+  border-radius: 16px;
+  background: var(--vt-surface);
+  box-shadow: var(--vt-shadow-sm);
+}
+.vt-hw-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+.vt-hw-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--vt-soft);
+  color: var(--vt-teal-deep);
+}
+.vt-hw-head-text {
+  min-width: 0;
+}
+.vt-hw-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--vt-ink);
+}
+.vt-hw-head-text p {
+  margin: 3px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--vt-muted);
+}
+.vt-hw-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.vt-hw-pick {
+  flex: 1 1 150px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 2px solid var(--vt-line);
+  border-radius: 12px;
+  background: var(--vt-surface-2);
+  color: var(--vt-body-soft);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color 0.16s var(--vt-ease),
+    background-color 0.16s var(--vt-ease),
+    color 0.16s var(--vt-ease);
+}
+.vt-hw-pick:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+  background: var(--vt-soft);
+  color: var(--vt-teal-deep);
+}
+.vt-hw-pick:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.vt-hw-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--vt-muted);
+}
+.vt-hw-facts .is-warn {
+  color: var(--vt-amber-ink);
+  font-weight: 700;
+}
+.vt-hw-ready {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.vt-hw-chip {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--vt-teal) 30%, transparent);
+  background: var(--vt-soft);
+  color: var(--vt-teal-deep);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.vt-hw .vt-start-btn {
+  padding: 13px 18px;
+  font-size: 0.92rem;
+}
+.vt-hw .vt-link-btn {
+  align-self: flex-start;
+}
+.vt-hw-failed {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.vt-hw-failed p[role="alert"] {
+  margin: 0;
+  padding: 10px 13px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--vt-error) 30%, transparent);
+  background: color-mix(in srgb, var(--vt-error) 8%, var(--vt-surface));
+  color: var(--vt-error-ink);
+  font-size: 0.86rem;
+}
+.vt-hw-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* The finished-lesson launcher: the same card as the photo one, one row per lesson. */
+.vt-review {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  border: 1px solid var(--vt-line);
+  border-radius: 16px;
+  background: var(--vt-surface);
+  box-shadow: var(--vt-shadow-sm);
+}
+.vt-review-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+.vt-review-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--vt-soft);
+  color: var(--vt-teal-deep);
+}
+.vt-review-head-text {
+  min-width: 0;
+}
+.vt-review-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--vt-ink);
+}
+.vt-review-head-text p {
+  margin: 3px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--vt-muted);
+}
+.vt-review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.vt-review-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--vt-line);
+  border-radius: 11px;
+  background: var(--vt-surface);
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.vt-review-row:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--vt-teal-deep) 40%, transparent);
+  background: color-mix(in srgb, var(--vt-soft) 45%, var(--vt-surface));
+}
+.vt-review-row:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.vt-review-row > svg {
+  flex: none;
+  color: var(--vt-teal-deep);
+}
+.vt-review-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.vt-review-main strong {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.vt-review-main span {
+  font-size: 0.78rem;
+  color: var(--vt-muted);
+}
+
+/* The heard words replace the mic row until the child sends or says it again. */
+.vt-dock .vt-heard {
+  grid-column: 1 / -1;
+}
+.vt-heard {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  width: 100%;
+  max-width: 620px;
+  margin-inline: auto;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--vt-teal) 26%, var(--vt-line));
+  border-radius: 16px;
+  background: var(--vt-surface);
+  box-shadow: var(--vt-shadow-md);
+}
+.vt-heard-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+}
+.vt-heard-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--vt-ink);
+}
+.vt-heard-hint {
+  font-size: 0.78rem;
+  color: var(--vt-muted);
+}
+.vt-heard-row {
+  display: flex;
+  gap: 10px;
+}
+.vt-heard-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 2px solid var(--vt-line-strong);
+  border-radius: 10px;
+  background: var(--vt-surface);
+  color: var(--vt-ink);
+  font: inherit;
+  font-size: 0.95rem;
+}
+.vt-heard-input:focus {
+  border-color: color-mix(in srgb, var(--primary) 50%, transparent);
+}
+.vt-heard-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.vt-heard-actions .vt-replay {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 480px) {
+  .vt-hw {
+    padding: 13px;
+    border-radius: 14px;
+  }
+  .vt-hw-pick {
+    flex-basis: 100%;
+  }
+  .vt-heard {
+    padding: 11px 12px;
+  }
+}
+
+@media (pointer: coarse) {
+  .vt-hw-pick,
+  .vt-heard-input,
+  .vt-heard-actions .btn,
+  .vt-heard-actions .vt-replay {
+    min-height: 44px;
+  }
+}

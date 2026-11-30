@@ -16,6 +16,7 @@ const StandardAssignModal = ({
     getStandardDescription,
     selectedStandard,
     classes,
+    gradebookCategories,
     handleClassChange,
     subjectOptions,
     subjects,
@@ -29,11 +30,19 @@ const StandardAssignModal = ({
     modalCreateTitle,
     modalEditTitle,
     submitCreateLabel,
-    submitEditLabel
+    submitEditLabel,
+    confirmDiscardMessage = '',
+    draftStatus,
+    draftSavedAt,
+    draftOmittedImportedQuestions,
+    pendingDraft,
+    onResumeDraft,
+    onDiscardDraft
 }) => {
     const { t } = useTranslation(['standardAssign']);
     const dialogRef = useRef(null);
     const onCloseRef = useRef(onClose);
+    const confirmDiscardRef = useRef(confirmDiscardMessage);
     const resolvedCreateTitle =
         modalCreateTitle || t('standardAssign:modal.assignStandardTitle');
     const resolvedEditTitle =
@@ -45,7 +54,15 @@ const StandardAssignModal = ({
 
     useEffect(() => {
         onCloseRef.current = onClose;
+        confirmDiscardRef.current = confirmDiscardMessage;
     });
+
+    const requestClose = () => {
+        if (confirmDiscardRef.current && !window.confirm(confirmDiscardRef.current)) {
+            return;
+        }
+        onCloseRef.current();
+    };
 
     // onClose is re-created on every parent render; keeping it out of the deps
     // stops this effect from stealing focus back to the dialog on each keystroke.
@@ -53,7 +70,12 @@ const StandardAssignModal = ({
         if (!showAssignModal) return undefined;
 
         const handleKeyDown = (event) => {
-            if (event.key === 'Escape') onCloseRef.current();
+            if (event.key === 'Escape') {
+                if (confirmDiscardRef.current && !window.confirm(confirmDiscardRef.current)) {
+                    return;
+                }
+                onCloseRef.current();
+            }
         };
 
         document.addEventListener('keydown', handleKeyDown);
@@ -66,7 +88,7 @@ const StandardAssignModal = ({
     if (!showAssignModal) return null;
 
     return (
-        <div className="modal-overlay" onClick={onClose}>
+        <div className="modal-overlay" onClick={requestClose}>
             <div
                 className="modal"
                 role="dialog"
@@ -85,49 +107,53 @@ const StandardAssignModal = ({
                     <button
                         type="button"
                         className="modal-close"
-                        onClick={onClose}
+                        onClick={requestClose}
                         aria-label={t('standardAssign:actions.close')}
                     >
                         &times;
                     </button>
                 </div>
-                <form onSubmit={onSubmit}>
-                    <StandardAssignForm
-                        formData={formData}
-                        setFormData={setFormData}
-                        selectedClass={selectedClass}
-                        availableStandards={availableStandards}
-                        getStandardOptionLabel={getStandardOptionLabel}
-                        getStandardDescription={getStandardDescription}
-                        selectedStandard={selectedStandard}
-                        classes={classes}
-                        handleClassChange={handleClassChange}
-                        subjectOptions={subjectOptions}
-                        subjects={subjects}
-                        isTeacher={isTeacher}
-                        classSubjects={classSubjects}
-                        students={students}
-                        showAdvanced={showAdvanced}
-                        setShowAdvanced={setShowAdvanced}
-                        getEntityId={getEntityId}
-                        grammarOnly={grammarOnly}
-                        isEditing={Boolean(editingAssignmentId)}
-                    />
-                    <div className="modal-footer">
-                        <button type="button" className="btn btn-secondary" onClick={onClose}>
-                            {t('standardAssign:actions.cancel')}
-                        </button>
-                        <button type="submit" className="btn btn-primary" disabled={submitting}>
-                            {submitting
-                                ? editingAssignmentId
-                                    ? t('standardAssign:actions.saving')
-                                    : t('standardAssign:actions.assigning')
-                                : editingAssignmentId
-                                  ? resolvedEditActionLabel
-                                  : resolvedCreateActionLabel}
-                        </button>
-                    </div>
-                </form>
+                <StandardAssignForm
+                    formData={formData}
+                    setFormData={setFormData}
+                    selectedClass={selectedClass}
+                    availableStandards={availableStandards}
+                    getStandardOptionLabel={getStandardOptionLabel}
+                    getStandardDescription={getStandardDescription}
+                    selectedStandard={selectedStandard}
+                    classes={classes}
+                    gradebookCategories={gradebookCategories}
+                    handleClassChange={handleClassChange}
+                    subjectOptions={subjectOptions}
+                    subjects={subjects}
+                    isTeacher={isTeacher}
+                    classSubjects={classSubjects}
+                    students={students}
+                    showAdvanced={showAdvanced}
+                    setShowAdvanced={setShowAdvanced}
+                    getEntityId={getEntityId}
+                    grammarOnly={grammarOnly}
+                    isEditing={Boolean(editingAssignmentId)}
+                    onSubmit={onSubmit}
+                    onClose={requestClose}
+                    submitting={submitting}
+                    submitLabel={
+                        editingAssignmentId
+                            ? resolvedEditActionLabel
+                            : resolvedCreateActionLabel
+                    }
+                    submitBusyLabel={
+                        editingAssignmentId
+                            ? t('standardAssign:actions.saving')
+                            : t('standardAssign:actions.assigning')
+                    }
+                    draftStatus={draftStatus}
+                    draftSavedAt={draftSavedAt}
+                    draftOmittedImportedQuestions={draftOmittedImportedQuestions}
+                    pendingDraft={pendingDraft}
+                    onResumeDraft={onResumeDraft}
+                    onDiscardDraft={onDiscardDraft}
+                />
             </div>
         </div>
     );

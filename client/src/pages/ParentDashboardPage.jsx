@@ -6,6 +6,7 @@ import {
     HiOutlineAcademicCap,
     HiOutlineArrowPath,
     HiOutlineCalendarDays,
+    HiOutlineCamera,
     HiOutlineChatBubbleLeftRight,
     HiOutlineChevronRight,
     HiOutlineClipboardDocumentCheck,
@@ -117,6 +118,10 @@ const ChildCard = ({ child, locale, t }) => {
                 <Link className="pd-action" to={`/portal/parent-gradebook?child=${child.id}`}>
                     <HiOutlineAcademicCap size={17} />
                     <span>{t('actions.grades')}</span>
+                </Link>
+                <Link className="pd-action" to={`/portal/parent/homework/${child.id}`}>
+                    <HiOutlineCamera size={17} />
+                    <span>{t('actions.homework')}</span>
                 </Link>
                 <Link className="pd-action" to="/portal/parent/support">
                     <HiOutlineClipboardDocumentCheck size={17} />

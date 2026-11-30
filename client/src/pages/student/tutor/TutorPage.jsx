@@ -5,6 +5,7 @@ import {
   HiOutlineAcademicCap,
   HiOutlineArrowLeft,
   HiOutlineBadgeCheck,
+  HiOutlineCamera,
   HiOutlineChatAlt2,
   HiOutlineChevronRight,
   HiOutlineClock,
@@ -14,11 +15,15 @@ import {
   HiOutlineMenu,
   HiOutlineMicrophone,
   HiOutlinePause,
+  HiOutlinePhotograph,
   HiOutlineRefresh,
   HiOutlineSparkles,
   HiOutlineX
 } from 'react-icons/hi';
 import { useTutorPage } from './useTutorPage.js';
+import HomeworkChat from './homework/HomeworkFlow.jsx';
+import { formatSourceDate } from './homework/homeworkState.js';
+import tutorService from '../../../services/tutorService.js';
 import './TutorPage.css';
 
 const ACCESS_ICON = {
@@ -44,6 +49,7 @@ export default function TutorPage() {
   const { t } = useTranslation(['tutor']);
   const {
     home,
+    homework,
     loading,
     subjectId,
     subjectLoading,
@@ -59,16 +65,25 @@ export default function TutorPage() {
     startPractice,
     submitPractice,
     clearPractice,
+    syncBalance,
     reload
   } = useTutorPage();
 
   const [draft, setDraft] = useState('');
   const [lessonId, setLessonId] = useState(null);
   const [railOpen, setRailOpen] = useState(false);
+  const [attachOpen, setAttachOpen] = useState(false);
+  const [pendingPhoto, setPendingPhoto] = useState(null);
+  const [lessonPickerOpen, setLessonPickerOpen] = useState(false);
+  const [pendingLesson, setPendingLesson] = useState(null);
+  const [uploadsUsed, setUploadsUsed] = useState(0);
   const [answers, setAnswers] = useState({});
   const pickLesson = (id) => { setLessonId(id); setRailOpen(false); };
   const threadRef = useRef(null);
   const inputRef = useRef(null);
+  const attachRef = useRef(null);
+  const takeRef = useRef(null);
+  const chooseRef = useRef(null);
 
   useEffect(() => {
     if (threadRef.current) threadRef.current.scrollTop = threadRef.current.scrollHeight;
@@ -79,6 +94,48 @@ export default function TutorPage() {
   const allowed = home?.access?.allowed !== false;
   const canAsk = allowed && credits > 0 && !asking && Boolean(subjectId);
   const AccessIcon = ACCESS_ICON[home?.access?.reason] || HiOutlineSparkles;
+
+  // The photo helper lives in this chat: the composer opens it, the flow's own
+  // steps take over until the child leaves or a read fails.
+  const homeworkOn = homework?.enabled === true;
+  const readCost = Number(homework?.readCost) || 2;
+  const uploadsLeft = homeworkOn
+    ? Math.max(0, Number(homework?.uploadsLeftToday ?? 0) - uploadsUsed)
+    : 0;
+  const photoBlocked = uploadsLeft <= 0 || credits < readCost;
+  const attachable = homeworkOn && allowed;
+
+  useEffect(() => {
+    if (!attachOpen) return undefined;
+    const closeOnOutside = (event) => {
+      if (!attachRef.current?.contains(event.target)) setAttachOpen(false);
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setAttachOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [attachOpen]);
+
+  const beginPhoto = (file) => {
+    if (!file) return;
+    setAttachOpen(false);
+    setPendingPhoto({ file, key: Date.now() });
+  };
+
+  const onPaste = (event) => {
+    if (!attachable || photoBlocked) return;
+    const item = Array.from(event.clipboardData?.items || [])
+      .find((entry) => String(entry.type || '').startsWith('image/'));
+    const file = item?.getAsFile?.();
+    if (!file) return;
+    event.preventDefault();
+    beginPhoto(file);
+  };
 
   const lastPractice = useMemo(
     () => practiceSets.find((set) => set.status === 'submitted'),
@@ -173,11 +230,26 @@ export default function TutorPage() {
             <HiOutlineLightningBolt size={15} aria-hidden="true" />
             {t('tutor:credits.left', { n: credits })}
           </span>
-          <Link className="btn btn-secondary btn-sm tt-voice-link" to="/portal/tutor/voice">
-            <HiOutlineMicrophone size={15} aria-hidden="true" />
-            {t('tutor:voice.title')}
-          </Link>
         </header>
+
+        <nav className="tt-modes" aria-label={t('tutor:modes.label')}>
+          <Link className="tt-mode is-active" to="/portal/tutor" aria-current="page">
+            <span className="tt-mode-icon" aria-hidden="true"><HiOutlineChatAlt2 size={21} /></span>
+            <span className="tt-mode-main">
+              <strong>{t('tutor:modes.chat')}</strong>
+              <span>{t('tutor:modes.chatHint')}</span>
+            </span>
+            <span className="tt-mode-tag">{t('tutor:modes.current')}</span>
+          </Link>
+          <Link className="tt-mode" to="/portal/tutor/voice">
+            <span className="tt-mode-icon" aria-hidden="true"><HiOutlineMicrophone size={21} /></span>
+            <span className="tt-mode-main">
+              <strong>{t('tutor:voice.title')}</strong>
+              <span>{t('tutor:modes.voiceHint')}</span>
+            </span>
+            <HiOutlineChevronRight size={17} aria-hidden="true" className="tt-mode-go" />
+          </Link>
+        </nav>
 
         {home.access?.allowed === false && (
           <div className="tt-blocked">
@@ -258,6 +330,47 @@ export default function TutorPage() {
 
       <div className="tt-body">
         <section className="tt-chat" aria-label={t('tutor:chatTitle')}>
+          <input
+            ref={takeRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            hidden
+            onChange={(event) => { beginPhoto(event.target.files?.[0]); event.target.value = ''; }}
+          />
+          <input
+            ref={chooseRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(event) => { beginPhoto(event.target.files?.[0]); event.target.value = ''; }}
+          />
+          {pendingPhoto ? (
+            <HomeworkChat
+              key={pendingPhoto.key}
+              initialFile={pendingPhoto.file}
+              initialHome={homework}
+              subjectId={subjectId}
+              onExit={() => setPendingPhoto(null)}
+              onPickAnother={() => chooseRef.current?.click()}
+              onBalance={syncBalance}
+              onRead={() => setUploadsUsed((count) => count + 1)}
+            />
+          ) : pendingLesson ? (
+            <HomeworkChat
+              key={`lesson-${pendingLesson.id}`}
+              initialLesson={pendingLesson}
+              initialHome={homework}
+              onExit={() => setPendingLesson(null)}
+              onBalance={syncBalance}
+            />
+          ) : lessonPickerOpen ? (
+            <LessonPicker
+              onPick={(lesson) => { setLessonPickerOpen(false); setPendingLesson(lesson); }}
+              onClose={() => setLessonPickerOpen(false)}
+            />
+          ) : (
+            <>
           <div className="tt-thread" ref={threadRef}>
             {home.access?.allowed === false && (
               <div className="tt-blocked tt-blocked--inline">
@@ -410,6 +523,62 @@ export default function TutorPage() {
                 </p>
               ) : null}
               <div className="tt-composer-row">
+                {attachable && (
+                  <div className="tt-attach" ref={attachRef}>
+                    <button
+                      type="button"
+                      className="tt-attach-btn"
+                      aria-label={t('tutor:homework.attachPhoto')}
+                      aria-haspopup="menu"
+                      aria-expanded={attachOpen}
+                      onClick={() => setAttachOpen((open) => !open)}
+                    >
+                      <HiOutlineCamera size={19} aria-hidden="true" />
+                    </button>
+                    {attachOpen && (
+                      <div className="tt-attach-menu" role="menu" aria-label={t('tutor:homework.attachPhoto')}>
+                        <p className="tt-attach-title">{t('tutor:homework.attachTitle')}</p>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={photoBlocked}
+                          onClick={() => takeRef.current?.click()}
+                        >
+                          <HiOutlineCamera size={16} aria-hidden="true" />
+                          {t('tutor:homework.takePhoto')}
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={photoBlocked}
+                          onClick={() => chooseRef.current?.click()}
+                        >
+                          <HiOutlinePhotograph size={16} aria-hidden="true" />
+                          {t('tutor:homework.choosePhoto')}
+                        </button>
+                        {homework?.lessonsEnabled === true && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => { setAttachOpen(false); setLessonPickerOpen(true); }}
+                          >
+                            <HiOutlineAcademicCap size={16} aria-hidden="true" />
+                            {t('tutor:homework.attachLesson')}
+                          </button>
+                        )}
+                        <p className="tt-attach-facts">{t('tutor:homework.readCost', { n: readCost })}</p>
+                        <p className="tt-attach-facts">{t('tutor:homework.uploadsLeft', { n: uploadsLeft })}</p>
+                        {uploadsLeft <= 0 && (
+                          <p className="tt-attach-warn">{t('tutor:homework.errors.dailyLimit')}</p>
+                        )}
+                        {uploadsLeft > 0 && credits < readCost && (
+                          <p className="tt-attach-warn">{t('tutor:homework.errors.noCredit')}</p>
+                        )}
+                        <p className="tt-attach-hint">{t('tutor:homework.pasteHint')}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
                 <textarea
                   ref={inputRef}
                   value={draft}
@@ -419,6 +588,7 @@ export default function TutorPage() {
                   disabled={credits === 0 || asking}
                   onChange={(event) => setDraft(event.target.value)}
                   onKeyDown={onKeyDown}
+                  onPaste={onPaste}
                   aria-label={placeholder}
                 />
                 <button type="button" className="btn btn-primary btn-sm" onClick={send} disabled={!canAsk || !draft.trim()}>
@@ -430,6 +600,8 @@ export default function TutorPage() {
                 </button>
               </div>
             </div>
+          )}
+            </>
           )}
         </section>
 
@@ -499,16 +671,16 @@ export default function TutorPage() {
                     {unit.unitTitle}
                   </p>
                 )}
-                {unit.lessons.map((lesson) => (
+                {(unit.lessons || []).map((lesson) => (
                   <LessonRow key={lesson.id} lesson={lesson} active={lessonId === lesson.id} onPick={pickLesson} />
                 ))}
-                {unit.chapters.map((chapter) => (
+                {(unit.chapters || []).map((chapter) => (
                   <div key={`${unit.unitNumber}-${chapter.chapterNumber}`} className="tt-chapter">
                     <p className="tt-chapter-title">
                       <span>{t('tutor:chapter', { n: chapter.chapterNumber })}</span>
                       {chapter.chapterTitle}
                     </p>
-                    {chapter.lessons.map((lesson) => (
+                    {(chapter.lessons || []).map((lesson) => (
                       <LessonRow key={lesson.id} lesson={lesson} active={lessonId === lesson.id} onPick={pickLesson} />
                     ))}
                   </div>
@@ -537,6 +709,69 @@ export default function TutorPage() {
             </div>
           )}
         </aside>
+      </div>
+    </div>
+  );
+}
+
+/** The class's finished lessons, newest first; picking one opens its review in the column. */
+function LessonPicker({ onPick, onClose }) {
+  const { t, i18n } = useTranslation(['tutor']);
+  const [lessons, setLessons] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const data = (await tutorService.homeworkLessons())?.data?.data;
+        if (active) setLessons(Array.isArray(data?.lessons) ? data.lessons : []);
+      } catch {
+        if (active) setError(t('tutor:homework.errors.lessonList'));
+      }
+    })();
+    return () => { active = false; };
+  }, [t]);
+
+  return (
+    <div className="tt-hw">
+      <div className="tt-hw-scroll">
+        <div className="hw-lessons">
+          <header className="hw-block-head">
+            <h2>{t('tutor:homework.lessonPicker.title')}</h2>
+            <p>{t('tutor:homework.lessonPicker.body')}</p>
+          </header>
+
+          {error ? (
+            <p className="hw-alert" role="alert">{error}</p>
+          ) : lessons === null ? (
+            <div className="hw-reading" aria-live="polite">
+              <div className="spinner" />
+              <p>{t('tutor:homework.lessonPicker.loading')}</p>
+            </div>
+          ) : lessons.length === 0 ? (
+            <p className="hw-thread-empty">{t('tutor:homework.lessonPicker.empty')}</p>
+          ) : (
+            <div className="hw-lesson-list">
+              {lessons.map((lesson) => (
+                <button key={lesson.id} type="button" className="hw-lesson" onClick={() => onPick(lesson)}>
+                  <span className="hw-lesson-main">
+                    <strong dir="auto">{lesson.title}</strong>
+                    <span dir="auto">
+                      {[lesson.className, formatSourceDate(lesson.endedAt, i18n.language)].filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                  <HiOutlineChevronRight size={17} aria-hidden="true" className="hw-problem-go" />
+                </button>
+              ))}
+            </div>
+          )}
+
+          <button type="button" className="btn btn-ghost btn-sm hw-new-photo" onClick={onClose}>
+            <HiOutlineArrowLeft size={15} aria-hidden="true" />
+            {t('tutor:homework.backToChat')}
+          </button>
+        </div>
       </div>
     </div>
   );

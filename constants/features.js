@@ -205,6 +205,12 @@ export const FEATURES = {
         label: 'SkillPath Leaderboards',
         description: 'Class and school practice leaderboards with weekly, monthly and all-time boards, plus teacher reward notes.',
         plans: ['professional', 'enterprise']
+    },
+    curriculumLoop: {
+        key: 'curriculumLoop',
+        label: 'Curriculum Assessment Loop',
+        description: 'Turn curriculum map units into an assessment plan, collect evidence per standard and see reteach decisions. Enabled per school by the platform team.',
+        plans: []
     }
 };
 

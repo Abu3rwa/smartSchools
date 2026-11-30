@@ -24,10 +24,9 @@ import {
 } from '../services/grammarAssessmentService.js';
 import notificationService from '../services/notificationService.js';
 import logger from '../utils/logger.js';
+import { GRAMMAR_STANDARD_CATEGORY } from '../utils/assessmentKind.js';
 
 // ── Constants ──────────────────────────────────────────────────────────────
-
-const GRAMMAR_STANDARD_CATEGORY = 'grammar_assessment';
 const DEFAULT_QUESTION_COUNT = 10;
 const MAX_QUESTION_COUNT = 50;
 const ALLOWED_QUESTION_TYPES = ['multiple_choice', 'true_false'];

@@ -1065,7 +1065,7 @@
   right: 0;
   bottom: 0;
   z-index: 1201;
-  width: min(560px, 100vw);
+  width: min(760px, 100vw);
   background: var(--bg-secondary);
   border-inline-start: 1px solid var(--border-color-hover);
   box-shadow: var(--shadow-lg);
@@ -1222,6 +1222,24 @@
   color: var(--text-secondary);
 }
 
+.assignments-field__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 18px;
+}
+
+.assignments-field__hint {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.assignments-field__hint--warning {
+  color: var(--status-warning);
+  font-weight: 600;
+}
+
 .assignments-field input:not([type="checkbox"]):not([type="radio"]),
 .assignments-field select,
 .assignments-field textarea {
@@ -1342,6 +1360,12 @@
 
 .assignments-option-row__copy {
   min-width: 0;
+}
+
+.assignments-option-row__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .assignments-option-row__copy strong {
@@ -1634,6 +1658,12 @@
   color: var(--text-primary);
 }
 
+.assignments-page .quiz-builder__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .assignments-page .quiz-builder__intro p {
   margin: 3px 0 0;
   font-size: 12px;
@@ -1688,6 +1718,10 @@
 .assignments-page .quiz-builder__stat strong {
   font-size: 12.5px;
   color: var(--text-primary);
+}
+
+.assignments-page .quiz-builder__stat .info-tip {
+  align-self: center;
 }
 
 .assignments-page .quiz-builder__csv {
@@ -1771,6 +1805,36 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+.assignments-page .quiz-builder__empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.assignments-page .quiz-field__hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.assignments-page .quiz-option__pair-sep {
+  flex: none;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.assignments-page .quiz-option input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
 }
 
 .assignments-page .quiz-builder__list {

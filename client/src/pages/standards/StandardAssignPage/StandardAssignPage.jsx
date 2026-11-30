@@ -54,6 +54,7 @@ const StandardAssignPage = ({
         savingQuestionPool,
         regeneratingQuestionIndex,
         classes,
+        gradebookCategories,
         students,
         submitting,
         editingAssignmentId,
@@ -61,6 +62,13 @@ const StandardAssignPage = ({
         setFormData,
         showAdvanced,
         setShowAdvanced,
+        confirmDiscardMessage,
+        draftStatus,
+        draftSavedAt,
+        draftOmittedImportedQuestions,
+        pendingDraft,
+        handleResumeDraft,
+        handleDiscardDraft,
         poolActionLoadingId,
         isAdmin,
         isTeacher,
@@ -168,6 +176,7 @@ const StandardAssignPage = ({
                 getStandardDescription={getStandardDescription}
                 selectedStandard={selectedStandard}
                 classes={classes}
+                gradebookCategories={gradebookCategories}
                 handleClassChange={handleClassChange}
                 subjectOptions={subjectOptions}
                 subjects={subjects}
@@ -178,6 +187,13 @@ const StandardAssignPage = ({
                 setShowAdvanced={setShowAdvanced}
                 getEntityId={getEntityId}
                 grammarOnly={grammarOnly}
+                confirmDiscardMessage={confirmDiscardMessage}
+                draftStatus={draftStatus}
+                draftSavedAt={draftSavedAt}
+                draftOmittedImportedQuestions={draftOmittedImportedQuestions}
+                pendingDraft={pendingDraft}
+                onResumeDraft={handleResumeDraft}
+                onDiscardDraft={handleDiscardDraft}
                 modalCreateTitle={modalCreateTitle}
                 modalEditTitle={modalEditTitle}
                 submitCreateLabel={modalCreateActionLabel}

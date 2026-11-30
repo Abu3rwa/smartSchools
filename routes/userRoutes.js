@@ -8,6 +8,8 @@ import Student from '../models/Student.js';
 import Teacher from '../models/Teacher.js';
 import Class from '../models/Class.js';
 import TeacherPeriodAssignment from '../models/TeacherPeriodAssignment.js';
+import HomeworkHelpSession from '../models/HomeworkHelpSession.js';
+import HomeworkHelperPreference from '../models/HomeworkHelperPreference.js';
 import {
     buildStudentAccountRemovalUpdate,
     buildTeacherAccountRemovalUpdate,
@@ -101,8 +103,18 @@ router.delete('/:id', async (req, res) => {
             }).select('_id').session(transaction);
 
             if (linkedStudents.length) {
+                const studentIds = linkedStudents.map((student) => student._id);
+                // §13.9: homework transcripts belong to the child and leave with the account.
+                await HomeworkHelpSession.deleteMany(
+                    { student: { $in: studentIds }, ...(schoolId ? { school: schoolId } : {}) },
+                    { session: transaction },
+                );
+                await HomeworkHelperPreference.deleteMany(
+                    { student: { $in: studentIds }, ...(schoolId ? { school: schoolId } : {}) },
+                    { session: transaction },
+                );
                 await Student.updateMany(
-                    { _id: { $in: linkedStudents.map((student) => student._id) } },
+                    { _id: { $in: studentIds } },
                     buildStudentAccountRemovalUpdate(),
                     { session: transaction },
                 );

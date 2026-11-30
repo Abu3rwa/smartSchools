@@ -1,11 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import i18n from "../../../../i18n/index.js";
 import tutorService from "../../../../services/tutorService.js";
+import { formatBlockDate } from "../homework/homeworkState.js";
 import { createClipQueue } from "./clipQueue.js";
 
 const unwrap = (response) => response?.data?.data;
 const errorText = (error) => error?.response?.data?.message || "";
 const blobOf = async (request) => (await request).data;
+/** A refused mode switch is the child's own tap, so it answers in their language. */
+const modeErrorText = (error) => {
+  const body = error?.response?.data || {};
+  if (body.code === "HOMEWORK_MODE_NOT_ALLOWED") {
+    return i18n.t("tutor:homework.errors.modeNotAllowed");
+  }
+  if (body.code === "HOMEWORK_EXPLAIN_BLOCKED") {
+    return i18n.t("tutor:homework.errors.explainBlocked", {
+      date: formatBlockDate(body.data?.until, i18n.language),
+    });
+  }
+  return "";
+};
 
 const TAP_MS = 700;
 const SEGMENT_GAP_MS = 260;
@@ -53,6 +67,11 @@ const readTapMode = () => {
  */
 export const useVoiceTutor = () => {
   const [home, setHome] = useState(null);
+  // The homework launcher's own read cost and daily photos, when it is on.
+  const [homework, setHomework] = useState(null);
+  // The class's finished lessons, listed only when the live-lesson switch is on.
+  const [reviewLessons, setReviewLessons] = useState(null);
+  const [reviewLoading, setReviewLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [outlineLoading, setOutlineLoading] = useState(false);
   const [subjectId, setSubjectId] = useState("");
@@ -74,6 +93,8 @@ export const useVoiceTutor = () => {
   const [pendingStudentText, setPendingStudentText] = useState("");
   // What the student just said: { text, status: "sending" | "sent" | "failed", voice }
   const [lastSaid, setLastSaid] = useState(null);
+  // A homework session shows the heard words first, so the child can fix them.
+  const [heard, setHeard] = useState(null);
 
   const recorderRef = useRef(null);
   // A press can end while the browser is still asking for microphone access.
@@ -107,6 +128,9 @@ export const useVoiceTutor = () => {
   const cancelListeningRef = useRef(null);
   const tapModeRef = useRef(tapToToggle);
   const textOnlyRef = useRef(false);
+  const heardRef = useRef(null);
+  // The mode of the next spoken turn in a homework session (guide | explain).
+  const modeRef = useRef("guide");
 
   const canRecord =
     typeof navigator !== "undefined" &&
@@ -119,6 +143,8 @@ export const useVoiceTutor = () => {
   phaseRef.current = phase;
   tapModeRef.current = tapToToggle;
   textOnlyRef.current = textOnly;
+  heardRef.current = heard;
+  modeRef.current = session?.mode === "explain" ? "explain" : "guide";
 
   const setMic = useCallback((value) => {
     micStatusRef.current = value;
@@ -158,6 +184,44 @@ export const useVoiceTutor = () => {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const data = unwrap(await tutorService.homeworkHome());
+        if (active && mountedRef.current) setHomework(data || null);
+      } catch {
+        // Homework help off means no launcher at all, never an error on this page.
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Only fetched when the home payload says the live-lesson switch is on, and
+  // only the child's own class lessons that a teacher shared for replay.
+  useEffect(() => {
+    if (homework?.lessonsEnabled !== true) return undefined;
+    let active = true;
+    setReviewLoading(true);
+    (async () => {
+      try {
+        const data = unwrap(await tutorService.homeworkLessons());
+        if (active && mountedRef.current) {
+          setReviewLessons(Array.isArray(data?.lessons) ? data.lessons : []);
+        }
+      } catch {
+        if (active && mountedRef.current) setReviewLessons([]);
+      } finally {
+        if (active && mountedRef.current) setReviewLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [homework?.lessonsEnabled]);
 
   useEffect(() => {
     if (!subjectId) return undefined;
@@ -481,14 +545,19 @@ export const useVoiceTutor = () => {
   }, []);
 
   const sendTurn = useCallback(
-    async ({ blob, durationMs, text } = {}) => {
+    async ({ blob, durationMs, text, mode: modeOverride } = {}) => {
       const id = sessionRef.current?.id;
       if (!id || phaseRef.current === "thinking") return null;
+      const requestedMode = sessionRef.current?.source
+        ? modeOverride || modeRef.current
+        : "";
       stopPlayback({ reveal: false });
       setPhase("thinking");
       setError("");
-      setLastSaid({ text: text || "", status: "sending", voice: !text });
-      retryRef.current = { blob, durationMs, text };
+      setLastSaid(
+        text || blob ? { text: text || "", status: "sending", voice: !text } : null,
+      );
+      retryRef.current = { blob, durationMs, text, mode: modeOverride };
       setCanRetry(true);
       setPendingStudentText(text || "");
       mark("voice-upload");
@@ -499,21 +568,21 @@ export const useVoiceTutor = () => {
             text,
             durationMs,
             lazy: true,
+            mode: requestedMode,
           }),
         );
         if (!mountedRef.current) return null;
         retryRef.current = null;
         setCanRetry(false);
-        setLastSaid({
-          text: data.transcript || text || "",
-          status: "sent",
-          voice: false,
-        });
+        const saidText = data.transcript || text || "";
+        setLastSaid(
+          saidText ? { text: saidText, status: "sent", voice: false } : null,
+        );
         setPendingStudentText("");
         const at = new Date().toISOString();
         const said = {
           role: "student",
-          text: data.transcript || text || "",
+          text: saidText,
           at,
         };
         const tutor = {
@@ -527,16 +596,34 @@ export const useVoiceTutor = () => {
           options: data.options,
           questionType: data.questionType,
           stage: data.stage,
+          mode: data.mode || "",
           wrapUp: Boolean(data.wrapUp),
           turnId: data.turnId,
           clips: data.clips || [],
           at,
         };
+        if (data.mode === "guide" || data.mode === "explain") {
+          modeRef.current = data.mode;
+        }
         setSession((current) =>
           current
             ? {
                 ...current,
-                messages: [...current.messages, said, tutor],
+                mode: data.mode || current.mode,
+                allowedModes: data.allowedModes || current.allowedModes,
+                explainBlockedUntil:
+                  data.explainBlockedUntil === undefined
+                    ? current.explainBlockedUntil
+                    : data.explainBlockedUntil,
+                explainReason:
+                  data.explainReason === undefined
+                    ? current.explainReason
+                    : data.explainReason,
+                messages: [
+                  ...current.messages,
+                  ...(saidText ? [said] : []),
+                  tutor,
+                ],
                 creditsSpent:
                   (current.creditsSpent || 0) + (current.voice?.price || 0),
                 voice: data.voice || current.voice,
@@ -554,13 +641,71 @@ export const useVoiceTutor = () => {
           setLastSaid((current) =>
             current ? { ...current, status: "failed" } : current,
           );
-          setError(errorText(turnError) || i18n.t("tutor:voice.errors.turn"));
+          setError(
+            modeErrorText(turnError) ||
+              errorText(turnError) ||
+              i18n.t("tutor:voice.errors.turn"),
+          );
         }
         return null;
       }
     },
     [playReply, stopPlayback],
   );
+
+  /** Hear first, judge second: a homework session's recording becomes words to check. */
+  const hearTurn = useCallback(
+    async ({ blob, durationMs } = {}) => {
+      const id = sessionRef.current?.id;
+      if (!id || ["thinking", "hearing"].includes(phaseRef.current)) return null;
+      stopPlayback({ reveal: false });
+      setPhase("hearing");
+      setError("");
+      setLastSaid(null);
+      try {
+        const data = unwrap(
+          await tutorService.voiceTranscribe(id, { audio: blob, durationMs }),
+        );
+        if (!mountedRef.current) return null;
+        setHeard({ text: data.transcript || "", id: Date.now() });
+        setPhase("idle");
+        return data;
+      } catch (hearError) {
+        if (mountedRef.current) {
+          setPhase("idle");
+          setError(errorText(hearError) || i18n.t("tutor:voice.errors.hear"));
+        }
+        return null;
+      }
+    },
+    [stopPlayback],
+  );
+
+  /** The corrected words go as a typed turn, so the recording is never heard twice. */
+  const confirmHeard = useCallback(
+    (text) => {
+      const words = String(text || "").trim();
+      if (!words) return null;
+      setHeard(null);
+      return sendTurn({ text: words });
+    },
+    [sendTurn],
+  );
+
+  const sayAgain = useCallback(() => setHeard(null), []);
+
+  /** One photo read happened: the launcher card behind the board must agree. */
+  const noteHomeworkRead = useCallback((data = {}) => {
+    setHomework((current) =>
+      current
+        ? {
+            ...current,
+            uploadsLeftToday: Math.max(0, Number(current.uploadsLeftToday || 0) - 1),
+            balance: data?.balance || current.balance,
+          }
+        : current,
+    );
+  }, []);
 
   const finishListening = useCallback(
     async ({ cancelled = false } = {}) => {
@@ -594,13 +739,18 @@ export const useVoiceTutor = () => {
         showShortTap();
         return;
       }
+      if (sessionRef.current?.source) {
+        await hearTurn({ blob, durationMs: elapsed });
+        return;
+      }
       await sendTurn({ blob, durationMs: elapsed });
     },
-    [sendTurn, showShortTap, stopAutoStop],
+    [hearTurn, sendTurn, showShortTap, stopAutoStop],
   );
 
   const startListening = useCallback(async () => {
-    if (recorderRef.current || phaseRef.current === "thinking") return;
+    if (recorderRef.current || ["thinking", "hearing"].includes(phaseRef.current)) return;
+    if (heardRef.current) return;
     if (!sessionRef.current) return;
     if (sessionRef.current.voice?.canAsk === false) return;
     // Talking over the tutor stops the clip and shows the rest of the turn.
@@ -664,6 +814,23 @@ export const useVoiceTutor = () => {
     const pending = retryRef.current;
     if (!pending) return null;
     return sendTurn(pending);
+  }, [sendTurn]);
+
+  /** Tapping Guide changes only the next spoken turn; Explain asks for a solution now. */
+  const chooseMode = useCallback((value) => {
+    const next = value === "explain" ? "explain" : "guide";
+    modeRef.current = next;
+    setSession((current) =>
+      current?.source ? { ...current, mode: next } : current,
+    );
+  }, []);
+
+  const requestExplain = useCallback(() => {
+    const current = sessionRef.current;
+    if (!current?.source || current.mode === "explain") return null;
+    if (!(current.allowedModes || []).includes("explain")) return null;
+    if (phaseRef.current === "thinking") return null;
+    return sendTurn({ mode: "explain" });
   }, [sendTurn]);
 
   const stopListening = useCallback(() => finishListening(), [finishListening]);
@@ -746,7 +913,8 @@ export const useVoiceTutor = () => {
       }
       if (ctrlRef.current.held) return;
       if (
-        phaseRef.current === "thinking" ||
+        ["thinking", "hearing"].includes(phaseRef.current) ||
+        heardRef.current ||
         sessionRef.current?.voice?.canAsk === false
       ) {
         return;
@@ -772,6 +940,27 @@ export const useVoiceTutor = () => {
     };
   }, [sessionActive]);
 
+  /** A fresh session adopts the board the server just saved and plays its opening. */
+  const adoptSession = useCallback(
+    (data) => {
+      if (!mountedRef.current) return;
+      setSession(data);
+      modeRef.current = data.mode === "explain" ? "explain" : "guide";
+      setLastSaid(null);
+      setHeard(null);
+      lastSegmentsRef.current = [];
+      lastSourceRef.current = "";
+      lastTurnRef.current = {
+        turnId: data.turnId,
+        clips: data.clips || [],
+      };
+      setPhase("idle");
+      mark("voice-board");
+      playReply(data, { sessionId: data.id });
+    },
+    [playReply],
+  );
+
   const startSession = useCallback(
     async (lessonId) => {
       if (!subjectId || !lessonId || starting) return null;
@@ -787,19 +976,7 @@ export const useVoiceTutor = () => {
             audio: "lazy",
           }),
         );
-        if (mountedRef.current) {
-          setSession(data);
-          setLastSaid(null);
-          lastSegmentsRef.current = [];
-          lastSourceRef.current = "";
-          lastTurnRef.current = {
-            turnId: data.turnId,
-            clips: data.clips || [],
-          };
-          setPhase("idle");
-          mark("voice-board");
-          playReply(data, { sessionId: data.id });
-        }
+        adoptSession(data);
         return data;
       } catch (startError) {
         if (mountedRef.current)
@@ -809,7 +986,74 @@ export const useVoiceTutor = () => {
         if (mountedRef.current) setStarting(false);
       }
     },
-    [ensureMic, playReply, starting, subjectId],
+    [adoptSession, ensureMic, starting, subjectId],
+  );
+
+  /**
+   * A voice session about the photo the child just had read. No language is
+   * sent: the session keeps the homework's own language for hearing and speech.
+   */
+  const startSourceSession = useCallback(
+    async (homeworkSessionId) => {
+      if (!homeworkSessionId || starting) return null;
+      setStarting(true);
+      setError("");
+      if (!textOnlyRef.current) await ensureMic();
+      try {
+        const data = unwrap(
+          await tutorService.startVoiceSession({
+            homeworkSessionId,
+            audio: "lazy",
+          }),
+        );
+        adoptSession(data);
+        return data;
+      } catch (startError) {
+        if (mountedRef.current)
+          setError(errorText(startError) || i18n.t("tutor:voice.errors.start"));
+        return null;
+      } finally {
+        if (mountedRef.current) setStarting(false);
+      }
+    },
+    [adoptSession, ensureMic, starting],
+  );
+
+  /**
+   * A voice session about a finished class lesson. The server answers only from
+   * the words the teacher showed the class, never from the teacher notes or keys.
+   */
+  const startLessonSourceSession = useCallback(
+    async (liveSessionId) => {
+      if (!liveSessionId || starting) return null;
+      setStarting(true);
+      setError("");
+      if (!textOnlyRef.current) await ensureMic();
+      try {
+        const data = unwrap(
+          await tutorService.startVoiceSession({
+            liveSessionId,
+            language: i18n.language,
+            audio: "lazy",
+          }),
+        );
+        adoptSession(data);
+        return data;
+      } catch (startError) {
+        if (mountedRef.current) {
+          const code = startError?.response?.data?.code;
+          setError(
+            code === "HOMEWORK_LESSON_NOT_FOUND"
+              ? i18n.t("tutor:voice.lessonSource.notFound")
+              : errorText(startError) || i18n.t("tutor:voice.errors.start"),
+          );
+        }
+        return null;
+      } finally {
+        if (mountedRef.current) setStarting(false);
+      }
+    },
+    [adoptSession, ensureMic, starting],
   );
 
   const resumeSession = useCallback(
@@ -822,6 +1066,7 @@ export const useVoiceTutor = () => {
         const data = unwrap(await tutorService.voiceSession(activeId));
         if (!mountedRef.current) return null;
         setSession(data);
+        setHeard(null);
         const lastStudent = [...(data.messages || [])]
           .reverse()
           .find((message) => message.role === "student");
@@ -889,6 +1134,7 @@ export const useVoiceTutor = () => {
     setListeningStartedAt(0);
     setSession(null);
     setLastSaid(null);
+    setHeard(null);
     if (!id) return;
     try {
       const data = unwrap(await tutorService.endVoiceSession(id));
@@ -925,6 +1171,9 @@ export const useVoiceTutor = () => {
 
   return {
     home,
+    homework,
+    reviewLessons,
+    reviewLoading,
     loading,
     outlineLoading,
     subjectId,
@@ -947,8 +1196,11 @@ export const useVoiceTutor = () => {
     canRetry,
     pendingStudentText,
     lastSaid,
+    heard,
     chooseSubject,
     startSession,
+    startSourceSession,
+    startLessonSourceSession,
     resumeSession,
     endActiveSession,
     leaveSession,
@@ -957,6 +1209,11 @@ export const useVoiceTutor = () => {
     cancelListening,
     answerByText,
     retrySend,
+    confirmHeard,
+    sayAgain,
+    chooseMode,
+    requestExplain,
+    noteHomeworkRead,
     replay,
     stopPlayback,
     checkMic,

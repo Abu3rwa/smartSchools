@@ -11,6 +11,7 @@ import { bulkAddGrades, bulkUpdateGrades, fetchGradesByAssessmentGroup, selectGr
 import { selectCurrentAcademicYear } from '../../../store/slices/uiSlice';
 import { fetchMyClasses, selectMyClasses } from '../../../store/slices/teacherSlice';
 import { selectIsTeacher, selectUser } from '../../../store/slices/authSlice';
+import { selectHasFeature } from '../../../store/slices/schoolFeaturesSlice';
 import GradeEntryHeader from './components/GradeEntryHeader';
 import GradeEntryCategoryTabs from './components/GradeEntryCategoryTabs';
 import GradeEntrySelectionForm from './components/GradeEntrySelectionForm';
@@ -21,6 +22,7 @@ import LessonPlanLinkButton from '../../../components/grades/LessonPlanLinkButto
 import GradeEntryEmailPreviewModal from './components/GradeEntryEmailPreviewModal';
 import ClassworkSelfCheckPanel from './components/ClassworkSelfCheckPanel';
 import ClassworkBehaviorModal from '../../../components/grades/ClassworkBehaviorModal';
+import AssessmentStandardsModal from '../../../components/assessmentStandards/AssessmentStandardsModal';
 import EmailLanguageControl from '../../../components/shared/EmailLanguageControl';
 import {
     getEmailLanguagePreference,
@@ -52,9 +54,11 @@ const GradeEntryPage = () => {
     const isTeacher = useSelector(selectIsTeacher);
     const user = useSelector(selectUser);
     const myClasses = useSelector(selectMyClasses);
+    const hasCurriculumLoop = useSelector((state) => selectHasFeature(state, 'curriculumLoop'));
     const [behaviorStudent, setBehaviorStudent] = useState(null);
     const [selfCheckRows, setSelfCheckRows] = useState([]);
     const [previewRequest, setPreviewRequest] = useState(null);
+    const [standardsOpen, setStandardsOpen] = useState(false);
     const [emailLanguage, setEmailLanguage] = useState(() => (
         getEmailLanguagePreference(user?._id || user?.id)
     ));
@@ -94,6 +98,7 @@ const GradeEntryPage = () => {
         resetGradesForStudents,
         setGrades,
         editMode,
+        editAssessmentGroupId,
         editGradeMap,
         enterEditMode,
         exitEditMode
@@ -614,6 +619,18 @@ const GradeEntryPage = () => {
                     noticeSlot={draftNoticeSlot}
                     disabled={false}
                 />
+
+                {editMode && editAssessmentGroupId && hasCurriculumLoop && selectedClass && selectedSubject && (
+                    <div className="grade-entry-standards-action">
+                        <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => setStandardsOpen(true)}
+                        >
+                            {t('grades:entry.standardsButton')}
+                        </button>
+                    </div>
+                )}
             </section>
 
             {selectedClass && selectedSubject && classStudents.length > 0 && (
@@ -668,6 +685,17 @@ const GradeEntryPage = () => {
 
             {(!selectedClass || !selectedSubject) && (
                 <GradeEntryEmptyState message={t('grades:entry.empty.selectClassSubject')} />
+            )}
+
+            {standardsOpen && selectedClass && selectedSubject && editAssessmentGroupId && (
+                <AssessmentStandardsModal
+                    classId={selectedClass}
+                    subjectId={selectedSubject}
+                    academicYear={academicYear}
+                    assessmentGroupId={editAssessmentGroupId}
+                    title={lessonTitle}
+                    onClose={() => setStandardsOpen(false)}
+                />
             )}
 
             {previewRequest && selectedClass && selectedSubject && (

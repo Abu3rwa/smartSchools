@@ -47,6 +47,59 @@
     color: var(--primary-400);
 }
 
+.practice-context {
+    margin: -4px 0 var(--spacing-md);
+}
+
+.practice-context-title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.practice-context-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.practice-context-category {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    background: color-mix(in srgb, var(--category-color, var(--primary-500)) 12%, var(--bg-card));
+    border: 1px solid color-mix(in srgb, var(--category-color, var(--primary-500)) 30%, var(--border-color));
+}
+
+.practice-context-category::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--category-color, var(--primary-500));
+}
+
+.practice-context-marks {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.practice-context-note {
+    margin: 8px 0 0;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    line-height: 1.4;
+}
+
 .practice-header-compact {
     display: flex;
     align-items: center;

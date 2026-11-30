@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -12,6 +13,7 @@ import {
 import {
   collectAssignmentResources,
   formatDateTime,
+  formatNumber,
   getSafeUrl,
 } from '../utils/assignmentDetailPresentation';
 import { formatRelativeTime } from '../../../../utils/relativeTime';
@@ -19,6 +21,7 @@ import { formatRelativeTime } from '../../../../utils/relativeTime';
 const AssignmentDetailContent = ({ assignment, lessonPlans, isParent }) => {
   const { t, i18n } = useTranslation(['assignments']);
   const locale = i18n.language?.startsWith('ar') ? 'ar-EG' : 'en-GB';
+  const [now] = useState(() => Date.now());
 
   const students = Array.isArray(assignment?.students) ? assignment.students : [];
   const gradeRows = students.filter((student) => student?.grade);
@@ -38,7 +41,7 @@ const AssignmentDetailContent = ({ assignment, lessonPlans, isParent }) => {
   const resultAvailability = assignment?.resultAvailability || null;
   const googleFormSync = assignment?.googleFormSync || null;
   const dueDateTime = assignment?.dueDate ? new Date(assignment.dueDate).getTime() : null;
-  const hasPassedDueDate = Number.isFinite(dueDateTime) && dueDateTime < Date.now();
+  const hasPassedDueDate = Number.isFinite(dueDateTime) && dueDateTime < now;
   const isClosed = resultAvailability?.isClosed
     || assignment?.status === 'closed'
     || hasPassedDueDate;
@@ -57,7 +60,7 @@ const AssignmentDetailContent = ({ assignment, lessonPlans, isParent }) => {
     if (state === 'graded' || resultAvailability?.isReleased) {
       return { tone: 'success', text: t('detail.resultBanner.released') };
     }
-    if (state === 'awaiting_review' || state === 'changed') {
+    if (state === 'awaiting_review' || state === 'changed' || state === 'awaiting_release') {
       return { tone: 'warning', text: t('detail.resultBanner.awaiting_review') };
     }
     if (state === 'submitted' || state === 'late') {
@@ -84,6 +87,17 @@ const AssignmentDetailContent = ({ assignment, lessonPlans, isParent }) => {
       time: formatRelativeTime(googleFormSync.lastSyncedAt, locale),
     });
   })();
+
+  // An in-app quiz is a linked StandardAssignment reached through the practice
+  // engine; the class assignment only carries the link and counts.
+  const quizId = assignment?.practiceAssignmentId
+    || assignment?.inAppQuiz?.standardAssignmentId
+    || null;
+  const hasInAppQuiz = Boolean(assignment?.inAppQuiz && quizId);
+  const quizState = resultAvailability?.state || '';
+  const quizReleased = Boolean(resultAvailability?.isReleased)
+    || quizState === 'released'
+    || quizState === 'graded';
 
   const metaParts = [
     assignment?.subject?.name
@@ -127,6 +141,61 @@ const AssignmentDetailContent = ({ assignment, lessonPlans, isParent }) => {
           <div className={`detail-banner ${resultBanner.tone}`} role="status">
             {resultBanner.text}
           </div>
+        ) : null}
+
+        {hasInAppQuiz ? (
+          <section className="detail-section">
+            <h2>
+              <HiOutlineChartBar size={18} />
+              {t('detail.inAppQuizTitle')}
+            </h2>
+            <p className="detail-meta">
+              {t('detail.inAppQuizQuestionsLabel', {
+                questions: formatNumber(assignment.inAppQuiz.questionCount, locale),
+              })}
+              {assignment.gradebookMarks
+                ? ` · ${t('detail.inAppQuizMarksLabel', {
+                    marks: formatNumber(assignment.gradebookMarks, locale),
+                  })}`
+                : ''}
+            </p>
+            {isParent ? (
+              <p className="muted">
+                {quizReleased
+                  ? t('detail.inAppQuizParentsReleased')
+                  : (quizState === 'awaiting_release' || quizState === 'submitted')
+                    ? t('detail.inAppQuizSubmitted')
+                    : t('detail.inAppQuizParentsHint')}
+              </p>
+            ) : quizReleased ? (
+              <>
+                {Number.isFinite(resultAvailability?.score) ? (
+                  <p className="detail-quiz-score">
+                    {t('detail.inAppQuizScore', {
+                      score: formatNumber(resultAvailability.score, locale),
+                      max: formatNumber(resultAvailability.maxScore, locale),
+                    })}
+                  </p>
+                ) : null}
+                <Link
+                  className="btn btn-primary"
+                  to={`/portal/my-assignments/${quizId}/results`}
+                >
+                  {t('detail.inAppQuizViewResults')}
+                </Link>
+              </>
+            ) : quizState === 'awaiting_release' || quizState === 'submitted' ? (
+              <p className="muted">{t('detail.inAppQuizSubmitted')}</p>
+            ) : isClosed ? (
+              <p className="muted">{t('detail.inAppQuizClosed')}</p>
+            ) : (
+              <Link className="btn btn-primary" to={`/portal/practice/${quizId}`}>
+                {quizState === 'in_progress'
+                  ? t('detail.inAppQuizContinue')
+                  : t('detail.inAppQuizStart')}
+              </Link>
+            )}
+          </section>
         ) : null}
 
         <section className="detail-section">

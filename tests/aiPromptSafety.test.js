@@ -40,6 +40,17 @@ test('the student name becomes the token and classmate names become neutral', ()
     assert.ok(scrubbed.includes(CLASSMATE_PLACEHOLDER));
 });
 
+test('Arabic names are scrubbed too, not only ASCII ones', () => {
+    const text = 'عمر كتب واجبه. أحسنت يا عمر!';
+    const scrubbed = scrubForPrompt(text, { name: 'عمر' });
+    assert.equal(scrubbed.includes('عمر'), false);
+    assert.ok(scrubbed.includes(STUDENT_TOKEN));
+
+    const classroom = scrubForPrompt('نور ذهبت إلى البيت.', { roster: ['نور'] });
+    assert.equal(classroom.includes('نور'), false);
+    assert.ok(classroom.includes(CLASSMATE_PLACEHOLDER));
+});
+
 test('phone scrubbing can be switched off so dates survive', () => {
     const text = 'On 2026-10-01 Sara read for ten minutes.';
     const prose = scrubForPrompt(text, { name: 'Sara', phoneNumbers: false });

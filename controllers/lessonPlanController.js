@@ -14,6 +14,10 @@ import {
     parseLessonPlanCsvForForm,
     processLessonPlanImport
 } from '../services/lessonPlanImportService.js';
+import {
+    attachCurriculumLinkInfo,
+    resolveCurriculumLinkForWrite
+} from '../services/curriculumLoop/lessonUnitLinkService.js';
 import { localizeSubject } from '../utils/emailLocalization.js';
 import {
     resolveRequestedLanguages,
@@ -142,6 +146,11 @@ export const getLessonPlans = asyncHandler(async (req, res) => {
         .lean();
 
     const total = await LessonPlan.countDocuments(query);
+    await attachCurriculumLinkInfo({
+        schoolId: req.schoolId,
+        academicYear: effectiveAcademicYear,
+        lessons
+    });
 
     res.json({
         success: true,
@@ -193,7 +202,17 @@ export const getLessonPlanById = asyncHandler(async (req, res) => {
         }
     }
 
-    res.json({ success: true, data: { lesson } });
+    let curriculumLinkInfo = null;
+    if (lesson.curriculumLink?.unitKey) {
+        const [plainLesson] = await attachCurriculumLinkInfo({
+            schoolId: req.schoolId,
+            academicYear: req.academicYear,
+            lessons: [lesson.toObject()]
+        });
+        curriculumLinkInfo = plainLesson.curriculumLinkInfo || null;
+    }
+
+    res.json({ success: true, data: { lesson, curriculumLinkInfo } });
 });
 
 /**
@@ -366,6 +385,10 @@ export const createLessonPlan = asyncHandler(async (req, res) => {
         extractedMaterialText: extractedMaterialText || (body.extractedMaterialText ?? '')
     };
 
+    if (body?.curriculumLink !== undefined) {
+        doc.curriculumLink = await resolveCurriculumLinkForWrite({ req, classId, subjectId });
+    }
+
     const lesson = await LessonPlan.create(doc);
     const populated = await LessonPlan.findById(lesson._id)
         .populate('class', 'name')
@@ -399,7 +422,7 @@ export const updateLessonPlan = asyncHandler(async (req, res) => {
         'class', 'subject', 'date', 'title', 'summary', 'description', 'homework',
         'previousKnowledge', 'teachingObjectives', 'objectives', 'vocabulary', 
         'characterTraitLinks', 'techIntegration', 'standardIds', 'manualStandards', 'stages',
-        'contextText', 'extractedMaterialText'
+        'contextText', 'extractedMaterialText', 'curriculumLink'
     ];
 
     if (req.file) {
@@ -433,6 +456,12 @@ export const updateLessonPlan = asyncHandler(async (req, res) => {
                 materials: s.materials ?? '',
                 timing: s.timing ?? ''
             }));
+        } else if (key === 'curriculumLink') {
+            existing.curriculumLink = await resolveCurriculumLinkForWrite({
+                req,
+                classId: existing.class,
+                subjectId: existing.subject
+            });
         } else if (typeof body[key] === 'string') {
             existing[key] = body[key];
         }

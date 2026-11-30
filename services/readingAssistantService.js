@@ -121,7 +121,7 @@ async function callAiWithOptionalUsage(prompt, tracking, feature, metadata) {
     throw err;
   } finally {
     await logAIUsage({
-      model: "gpt-5.4-mini",
+      model: response?.modelName || process.env.OPENAI_MODEL || "gpt-5.4-mini",
       feature,
       schoolId: tracking.schoolId,
       userId: tracking.userId,

@@ -87,6 +87,7 @@ const ParentNewslettersPage = lazy(() => import("./pages/parent/newsletters/Pare
 const ParentSupportPage = lazy(() => import("./pages/parent/support/ParentSupportPage/ParentSupportPage"));
 const ParentUpdatesPage = lazy(() => import("./pages/parent/updates/ParentUpdatesPage/ParentUpdatesPage"));
 const ParentTimetablePage = lazy(() => import("./pages/parent/timetable/ParentTimetablePage/ParentTimetablePage"));
+const ParentHomeworkPage = lazy(() => import("./pages/parent/homework/ParentHomeworkPage/ParentHomeworkPage"));
 const SupportHubPage = lazy(() => import("./pages/teacher/support/SupportHubPage/SupportHubPage"));
 const StudentSupportPage = lazy(() => import("./pages/student/support/StudentSupportPage/StudentSupportPage"));
 const SupportAccessPage = lazy(() => import("./pages/supportAccess/SupportAccessPage/SupportAccessPage"));
@@ -975,6 +976,16 @@ function App() {
               }
             />
             <Route
+              path="parent/homework/:childId"
+              element={
+                <RoleRoute roles={["parent"]}>
+                  <FeatureGate feature="studentAiTutor" showUpgradePrompt>
+                    <ParentHomeworkPage />
+                  </FeatureGate>
+                </RoleRoute>
+              }
+            />
+            <Route
               path="support"
               element={
                 <RoleRoute roles={["admin", "teacher", "counselor", "nurse"]}>
@@ -1763,6 +1774,7 @@ function App() {
                 </RoleRoute>
               }
             />
+            <Route path="tutor/homework" element={<Navigate to="/portal/tutor" replace />} />
             <Route
               path="tutor/students"
               element={

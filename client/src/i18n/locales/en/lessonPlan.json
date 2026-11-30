@@ -263,6 +263,7 @@
     "unknown": "Unknown"
   },
   "toasts": {
+    "reteachLinkFailed": "The lesson was saved, but it could not be linked to the reteach cycle.",
     "requireClassSubjectTitle": "Select Class, Subject, and enter a Title first",
     "sectionsGenerated": "Sections generated",
     "generationFailed": "Generation failed",
@@ -283,6 +284,26 @@
     "draftAvailable": "You have unsaved changes from {{time}}. Restore them?",
     "draftRestored": "Draft restored",
     "draftDiscarded": "Draft discarded"
+  },
+  "unitLink": {
+    "title": "Curriculum unit",
+    "hint": "Optional. Links this lesson to a unit, week and planned lesson in the class curriculum map.",
+    "unit": "Unit",
+    "week": "Week (optional)",
+    "lesson": "Planned lesson (optional)",
+    "none": "No link",
+    "anyWeek": "Any week",
+    "noLesson": "None",
+    "loading": "Loading units…",
+    "loadFailed": "Could not load curriculum units.",
+    "noMap": "No current curriculum map for this class and subject.",
+    "unitMissing": "The linked unit is no longer in the map. Pick another or clear the link.",
+    "standardsHint": "Add the unit's standards:",
+    "alreadyAdded": "{{code}} is already added.",
+    "label": "Unit: {{unit}}",
+    "labelWithWeek": "Unit: {{unit}} · {{week}}",
+    "unitMissingShort": "Unit no longer in the map",
+    "viewResults": "View unit results"
   }
 
 }

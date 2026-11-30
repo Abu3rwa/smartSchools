@@ -1,8 +1,12 @@
+import mongoose from "mongoose";
+
 import LiveGroup from "../models/LiveGroup.js";
 import LiveResponse from "../models/LiveResponse.js";
 import LiveSession from "../models/LiveSession.js";
 import LiveSessionEvent from "../models/LiveSessionEvent.js";
 import Student from "../models/Student.js";
+import { parseBooleanEnv } from "../config/booleanEnv.js";
+import { TUTOR_SOURCE_MAX_CHARS } from "./tutorSourceCore.js";
 import {
   buildLiveStudentQuestion,
   buildLiveTeacherAnswer,
@@ -290,3 +294,137 @@ export const formatRoster = (students, presenceMap = new Map()) =>
     name: student.name || `${student.firstName || ""} ${student.lastName || ""}`.trim(),
     presence: presenceMap.get(String(student.user?._id || student.studentId || "")) || "not_joined",
   }));
+
+/* ------------------------------------------------------------------ */
+/* Lessons to review (S4)                                              */
+/* ------------------------------------------------------------------ */
+
+export const liveLessonsOn = () => parseBooleanEnv(process.env.LIVE_LESSONS_ENABLED);
+
+/** Every way a lesson cannot be reviewed answers with the same not-found. */
+const reviewLessonError = () => Object.assign(
+  new Error("That lesson is not available to review."),
+  { statusCode: 404, code: "HOMEWORK_LESSON_NOT_FOUND", expose: true },
+);
+
+const cleanText = (value) => String(value ?? "")
+  .replace(/<[^>]*>/g, " ")
+  .replace(/&nbsp;/gi, " ")
+  .replace(/&amp;/gi, "&")
+  .replace(/&lt;/gi, "<")
+  .replace(/&gt;/gi, ">")
+  .replace(/&quot;/gi, '"')
+  .replace(/&#39;/gi, "'")
+  .replace(/\s+/g, " ")
+  .trim();
+
+/** One slide's student-visible words; safeSlide has already removed every key field. */
+export const reviewSlideText = (slide) => {
+  if (!slide) return "";
+  const lines = [];
+  if (slide.title) lines.push(cleanText(slide.title));
+  if (slide.body) lines.push(cleanText(slide.body));
+  if (slide.html) lines.push(cleanText(slide.html));
+  const examples = (Array.isArray(slide.examples) ? slide.examples : [])
+    .map(cleanText)
+    .filter(Boolean);
+  if (examples.length) lines.push(`Examples: ${examples.join("; ")}`);
+  if (slide.question?.prompt) {
+    lines.push(`Question: ${cleanText(slide.question.prompt)}`);
+    const options = (Array.isArray(slide.question.options) ? slide.question.options : [])
+      .map((row) => cleanText(row?.text))
+      .filter(Boolean);
+    if (options.length) lines.push(`Choices: ${options.join(" | ")}`);
+    const items = (Array.isArray(slide.question.orderingItems) ? slide.question.orderingItems : [])
+      .map((row) => cleanText(row?.text))
+      .filter(Boolean);
+    if (items.length) lines.push(`Items: ${items.join(" | ")}`);
+    if (slide.question.guidance) lines.push(`Guidance: ${cleanText(slide.question.guidance)}`);
+    if (Number(slide.question.minWords) > 0) lines.push(`Write at least ${Number(slide.question.minWords)} words.`);
+    if (Number(slide.question.maxWords) > 0) lines.push(`Write at most ${Number(slide.question.maxWords)} words.`);
+  }
+  return lines.join("\n");
+};
+
+/**
+ * The title and the student-visible words of a finished lesson, in slide
+ * order. Slides are read through safeSlide, so a teacher's notes, a level
+ * variant and every answer key are gone before this text can reach a prompt.
+ */
+export const lessonReviewText = (session) => {
+  const title = String(session?.lessonSnapshot?.title || "").trim();
+  const slides = (session?.lessonSnapshot?.slides || []).map(safeSlide);
+  const parts = title ? [title] : [];
+  let questionCount = 0;
+  let length = title.length;
+  for (const slide of slides) {
+    if (slide?.question?.prompt) questionCount += 1;
+    if (length > TUTOR_SOURCE_MAX_CHARS * 2) continue;
+    const chunk = reviewSlideText(slide);
+    if (!chunk) continue;
+    parts.push(chunk);
+    length += chunk.length + 2;
+  }
+  return { title, text: parts.join("\n\n"), slideCount: slides.length, questionCount };
+};
+
+/** The student's own finished lessons whose teacher shares the replay. */
+export const listReviewLessons = async ({ schoolId, user }) => {
+  if (!liveLessonsOn()) return [];
+  const student = await Student.findOne({ school: schoolId, user: user._id })
+    .select("currentClass enrolledClasses")
+    .lean();
+  const classIds = [...new Set([
+    student?.currentClass,
+    ...(student?.enrolledClasses || []),
+  ].filter(Boolean).map(String))];
+  const enrolled = [];
+  for (const classId of classIds) {
+    if (await isStudentEnrolled(classId, user._id)) enrolled.push(classId);
+  }
+  if (!enrolled.length) return [];
+
+  const rows = await LiveSession.find({
+    school: schoolId,
+    classId: { $in: enrolled },
+    status: "ended",
+    replayAvailable: true,
+  })
+    .sort({ endedAt: -1, _id: -1 })
+    .limit(50)
+    .select("lessonSnapshot.title classId endedAt")
+    .populate("classId", "name grade section")
+    .lean();
+
+  return rows.map((row) => ({
+    id: String(row._id),
+    title: row.lessonSnapshot?.title || "",
+    className: row.classId?.name || "",
+    endedAt: row.endedAt || null,
+  }));
+};
+
+/**
+ * One lesson the student may review. Another class's lesson, a lesson the
+ * teacher has not shared, a live lesson and a switched-off module all answer
+ * the same not-found, so the endpoint never reveals what exists.
+ */
+export const getReviewLesson = async ({ schoolId, user, sessionId }) => {
+  if (!liveLessonsOn() || !mongoose.isValidObjectId(sessionId)) throw reviewLessonError();
+  const session = await LiveSession.findOne({
+    _id: sessionId,
+    school: schoolId,
+    status: "ended",
+    replayAvailable: true,
+  })
+    .select("lessonSnapshot classId endedAt")
+    .lean();
+  if (!session) throw reviewLessonError();
+  if (!(await isStudentEnrolled(session.classId, user._id))) throw reviewLessonError();
+  return {
+    origin: String(session._id),
+    classId: session.classId,
+    subjectName: String(session.lessonSnapshot?.subject || "").trim(),
+    ...lessonReviewText(session),
+  };
+};

@@ -43,6 +43,15 @@ export function getInitialFormData() {
   };
 }
 
+const toCurriculumLink = (link) => {
+  if (!link?.unitKey) return undefined;
+  return {
+    unitKey: link.unitKey,
+    itemKey: link.itemKey || null,
+    lessonKey: link.lessonKey || null,
+  };
+};
+
 export function lessonToFormData(lesson) {
   const d = lesson.date ? new Date(lesson.date) : new Date();
   const stdIds = Array.isArray(lesson.standardIds)
@@ -77,6 +86,7 @@ export function lessonToFormData(lesson) {
     contextText: lesson.contextText || '',
     extractedMaterialText: lesson.extractedMaterialText || '',
     materialFile: null,
+    ...(toCurriculumLink(lesson.curriculumLink) ? { curriculumLink: toCurriculumLink(lesson.curriculumLink) } : {}),
   };
 }
 
@@ -108,6 +118,10 @@ export function buildLessonPayload(formData) {
     manualStandards,
     stages: formData.stages,
   };
+
+  if (formData.curriculumLink !== undefined) {
+    payload.curriculumLink = formData.curriculumLink;
+  }
 
   if (formData.materialFile) {
     const data = new FormData();

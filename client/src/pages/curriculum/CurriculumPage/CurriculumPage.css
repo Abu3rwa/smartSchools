@@ -225,6 +225,17 @@
   gap: 0.6rem;
 }
 
+.readonly-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.readonly-section-header h3 {
+  margin: 0;
+}
+
 .section-editor-header,
 .item-editor-header {
   display: flex;
@@ -253,6 +264,52 @@
 .curriculum-objectives-editor {
   display: grid;
   gap: 0.45rem;
+}
+
+.curriculum-standards-editor {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.curriculum-standard-chips,
+.readonly-standard-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.standard-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--surface-muted, transparent);
+  color: inherit;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  padding: 0.2rem 0.55rem;
+  cursor: pointer;
+}
+
+span.standard-chip {
+  cursor: default;
+}
+
+.standard-chip svg {
+  flex: none;
+  font-size: 0.9rem;
+}
+
+.standard-chip.is-priority {
+  border-color: var(--accent-color, #f59e0b);
+  color: var(--accent-color, #f59e0b);
+  background: var(--accent-soft, rgba(245, 158, 11, 0.12));
+}
+
+.standard-chip:focus-visible {
+  outline: 2px solid var(--accent-color, #f59e0b);
+  outline-offset: 1px;
 }
 
 .curriculum-objectives-header {

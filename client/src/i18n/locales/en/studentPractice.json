@@ -124,6 +124,10 @@
     "header": {
       "back": "Back to Standards"
     },
+    "context": {
+      "marks": "{{value}} marks",
+      "countsToward": "Counts toward {{category}}."
+    },
     "loading": {
       "preparing": "Preparing a personalized question for you..."
     },

@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { HiOutlineStar, HiStar } from 'react-icons/hi';
+import CurriculumCsvImportModal from './csvImport/CurriculumCsvImportModal';
+import { splitStandardLines, standardPriorityKey } from '../utils/curriculumPresentation';
 
 const moveInArray = (items = [], fromIndex, toIndex) => {
   if (toIndex < 0 || toIndex >= items.length) return items;
@@ -26,16 +29,19 @@ const CurriculumMapEditorPanel = ({
   onApplyImportJob,
   onConnectGoogleDrive,
   onRefineObjectives,
+  onCsvImportApplied,
+  csvImportEnabled = false,
   onSave,
   onCancel,
   saving,
 }) => {
-  const { t } = useTranslation(['curriculum']);
+  const { t } = useTranslation(['curriculum', 'curriculumLoop']);
   const [uploadFile, setUploadFile] = useState(null);
   const [googleDocInput, setGoogleDocInput] = useState('');
   const [selectedJobId, setSelectedJobId] = useState('');
   const [selectedSectionIds, setSelectedSectionIds] = useState([]);
   const [refiningObjectiveKeys, setRefiningObjectiveKeys] = useState({});
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
 
   const fieldConfig = Array.isArray(activeTemplate?.fields) ? activeTemplate.fields : [];
   const fieldEnabled = (fieldKey) => {
@@ -94,6 +100,16 @@ const CurriculumMapEditorPanel = ({
         };
       }),
     }));
+  };
+
+  const toggleStandardPriority = (sectionIndex, itemIndex, code) => {
+    const key = standardPriorityKey(code);
+    if (!key) return;
+    const current = draft.sections[sectionIndex]?.items?.[itemIndex]?.standardPriorities || {};
+    const next = { ...current };
+    if (next[key]) delete next[key];
+    else next[key] = true;
+    updateItem(sectionIndex, itemIndex, { standardPriorities: next });
   };
 
   const getItemObjectives = (item = {}) => {
@@ -331,6 +347,18 @@ const CurriculumMapEditorPanel = ({
         <textarea value={draft.description || ''} onChange={(event) => updateDraft('description', event.target.value)} />
       </label>
 
+      {csvImportEnabled && (
+        <div className="curriculum-ai-import-panel">
+          <div className="panel-header">
+            <h3>{t('curriculumLoop:csvImport.title')}</h3>
+            <button type="button" onClick={() => setCsvImportOpen(true)} disabled={!draft?._id}>
+              {t('curriculumLoop:csvImport.actions.open')}
+            </button>
+          </div>
+          {!draft?._id && <p className="empty-hint">{t('curriculumLoop:csvImport.saveFirst')}</p>}
+        </div>
+      )}
+
       <div className="curriculum-ai-import-panel">
         <div className="panel-header">
           <h3>{t('editor.import.title')}</h3>
@@ -518,13 +546,36 @@ const CurriculumMapEditorPanel = ({
                 </div>
 
                 {fieldEnabled('standards') && (
-                  <label>
-                    {activeTemplate?.labels?.standards || t('shared.standards')}
-                    <textarea
-                      value={item.standardsText || ''}
-                      onChange={(event) => updateItem(sectionIndex, itemIndex, { standardsText: event.target.value })}
-                    />
-                  </label>
+                  <div className="curriculum-standards-editor">
+                    <label>
+                      {activeTemplate?.labels?.standards || t('shared.standards')}
+                      <textarea
+                        value={item.standardsText || ''}
+                        onChange={(event) => updateItem(sectionIndex, itemIndex, { standardsText: event.target.value })}
+                      />
+                    </label>
+                    {splitStandardLines(item.standardsText).length > 0 && (
+                      <div className="curriculum-standard-chips">
+                        {splitStandardLines(item.standardsText).map((code) => {
+                          const active = Boolean(item.standardPriorities?.[standardPriorityKey(code)]);
+                          return (
+                            <button
+                              key={standardPriorityKey(code)}
+                              type="button"
+                              className={`standard-chip${active ? ' is-priority' : ''}`}
+                              aria-pressed={active}
+                              aria-label={t('curriculumLoop:priority.toggle', { code })}
+                              title={t(active ? 'curriculumLoop:priority.marked' : 'curriculumLoop:priority.mark')}
+                              onClick={() => toggleStandardPriority(sectionIndex, itemIndex, code)}
+                            >
+                              {active ? <HiStar aria-hidden="true" /> : <HiOutlineStar aria-hidden="true" />}
+                              <span>{code}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 )}
                 {fieldEnabled('skills') && (
                   <label>
@@ -628,6 +679,14 @@ const CurriculumMapEditorPanel = ({
           <button type="button" onClick={onSave} disabled={saving}>{saving ? t('shared.saving') : t('editor.saveMap')}</button>
         </div>
       </div>
+
+      {csvImportEnabled && csvImportOpen && draft?._id && (
+        <CurriculumCsvImportModal
+          map={draft}
+          onClose={() => setCsvImportOpen(false)}
+          onApplied={onCsvImportApplied}
+        />
+      )}
     </div>
   );
 };

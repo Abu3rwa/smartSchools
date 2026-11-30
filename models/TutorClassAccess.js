@@ -13,6 +13,8 @@ const tutorClassAccessSchema = new mongoose.Schema(
         school: { type: mongoose.Schema.Types.ObjectId, ref: 'School', required: true, index: true },
         class: { type: mongoose.Schema.Types.ObjectId, ref: 'Class', required: true, index: true },
         status: { type: String, enum: TUTOR_CLASS_STATES, default: 'on' },
+        // Exam weeks: "Show me how" stays off for this class until the date (§13.5).
+        homeworkExplainBlockedUntil: { type: Date, default: null },
         note: { type: String, trim: true, default: '', maxlength: 300 },
         updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
     },

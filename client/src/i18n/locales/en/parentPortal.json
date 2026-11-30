@@ -3,7 +3,8 @@
     "grades": "Grades",
     "letters": "Weekly letters",
     "report": "Character report",
-    "support": "Support plan"
+    "support": "Support plan",
+    "homework": "Homework helper"
   },
   "child": {
     "actionsLabel": "Links for {{name}}",
@@ -127,5 +128,40 @@
     "title": "Updates",
     "unread": "Unread",
     "unreadOnly": "Unread only"
+  },
+  "homework": {
+    "title": "Homework helper",
+    "intro": "The homework photos your child sent and the help they received.",
+    "back": "Back to dashboard",
+    "childLabel": "For {{name}}",
+    "settingsTitle": "Full answers",
+    "allowExplain": "Allow full answers",
+    "consent": "When this is on, your child can ask the tutor to show every step and the final answer. A school pause for exams still applies.",
+    "consentAt": "You allowed this on {{date}}.",
+    "schoolOff": "Your tutoring centre has not enabled full answers.",
+    "classBlocked": "Full answers are paused for this class until {{date}}.",
+    "defaultLanguage": "Reply language",
+    "defaultLanguageHint": "Used when a photo is read. Your child can change it for each photo.",
+    "languageInherit": "Same as the child",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved.",
+    "saveFailed": "We could not save your choice. Try again.",
+    "listTitle": "Recent homework",
+    "empty": "No homework photos yet.",
+    "summary": "{{solved}} of {{total}} solved",
+    "usedFullAnswers": "Used full answers",
+    "struggled": "Needed extra help on: {{list}}",
+    "open": "View conversation",
+    "transcriptTitle": "Conversation",
+    "transcriptBack": "Back to homework",
+    "transcriptEmpty": "No messages yet.",
+    "studentRole": "Child",
+    "tutorRole": "Tutor",
+    "loading": "Loading homework…",
+    "loadFailed": "We could not load this homework.",
+    "notFound": "This homework was not found.",
+    "disabled": "The homework helper is turned off for this school.",
+    "fullAnswer": "Full answer"
   }
 }

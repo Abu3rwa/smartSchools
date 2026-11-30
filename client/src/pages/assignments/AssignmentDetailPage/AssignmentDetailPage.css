@@ -147,6 +147,12 @@
   font-weight: 600;
 }
 
+.detail-quiz-score {
+  margin: 0 0 10px 0;
+  color: var(--primary-600);
+  font-weight: 700;
+}
+
 .grade-list {
   display: flex;
   flex-direction: column;

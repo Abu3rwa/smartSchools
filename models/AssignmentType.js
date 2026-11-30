@@ -27,6 +27,16 @@ const assignmentTypeSchema = new mongoose.Schema(
             maxlength: 500,
             default: ''
         },
+        // Gradebook category this type records under. An empty value means the
+        // type has no matching category, so an in-app quiz cannot be published
+        // under it without the school adding one.
+        gradebookCategory: {
+            type: String,
+            trim: true,
+            lowercase: true,
+            default: '',
+            maxlength: 60
+        },
         isSystem: {
             type: Boolean,
             default: false

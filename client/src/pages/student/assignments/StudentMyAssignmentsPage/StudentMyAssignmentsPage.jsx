@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -33,7 +33,7 @@ const StudentMyAssignmentsPage = () => {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const q = searchParams.get('q') || '';
-  const type = searchParams.get('type') || '';
+  const category = searchParams.get('category') || '';
   const state = searchParams.get('state') || '';
   const subject = searchParams.get('subject') || '';
   const semester = searchParams.get('semester') || '';
@@ -85,7 +85,7 @@ const StudentMyAssignmentsPage = () => {
       academicYear: year,
       semester,
       q,
-      type,
+      category,
       state,
       subject,
       sort,
@@ -125,13 +125,21 @@ const StudentMyAssignmentsPage = () => {
     updateParams({ [key]: value, page: 1 });
   };
 
+  const categoryMap = useMemo(() => {
+    const map = {};
+    (facets.categories || []).forEach((entry) => {
+      if (entry?.key) map[entry.key] = entry;
+    });
+    return map;
+  }, [facets.categories]);
+
   const goToPage = (nextPage) => {
     updateParams({ page: nextPage });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const hasFilters = Boolean(
-    q || type || state || subject || semester || sort !== 'assignedDate',
+    q || category || state || subject || semester || sort !== 'assignedDate',
   );
   const total = pagination?.total || 0;
   const from = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
@@ -175,6 +183,7 @@ const StudentMyAssignmentsPage = () => {
                 key={id}
                 assignment={assignment}
                 locale={locale}
+                categories={categoryMap}
               />
             );
           })}
@@ -221,7 +230,9 @@ const StudentMyAssignmentsPage = () => {
       <AssignmentsToolbar
         searchInput={searchInput}
         onSearchChange={setSearchInput}
-        type={type}
+        category={category}
+        categories={facets.categories}
+        total={pagination?.total || 0}
         state={state}
         subject={subject}
         subjects={facets.subjects}

@@ -31,6 +31,8 @@ import { renderStudentResultReportHtml } from "../services/studentResultReportSe
 import { buildPassageSnapshot } from "../services/assessment/passageService.js";
 import { describeObjectiveAnswer } from "../services/assessment/answerFormat.js";
 import { isAssessmentResultVisible } from "../services/assessment/resultVisibility.js";
+import { syncGeneralTestGrade } from "../services/generalTestGradebookService.js";
+import { getCategories } from "../services/gradebookConfigService.js";
 import { getParentLinkedStudents } from "../services/parentDashboardService.js";
 import {
   buildStudentPresentationFields,
@@ -64,6 +66,11 @@ import {
   integrityEventSchema,
 } from "../schemas/practiceSchemas.js";
 import { AI_GENERATED_QUESTION_TYPES } from "../constants/practiceQuestionTypes.js";
+import {
+  ASSESSMENT_KIND,
+  deriveAssessmentKind,
+} from "../utils/assessmentKind.js";
+import { normalizeGradebookCategoryKey } from "../utils/gradebookCategories.js";
 
 const DEFAULT_PRACTICE_CONFIG = {
   sessionType: "practice",
@@ -84,6 +91,20 @@ const DEFAULT_ASSESSMENT_CONFIG = {
   resultsReleaseAt: null,
 };
 const MC_LABELS = ["A", "B", "C", "D"];
+
+// The taking screen shows where the assessment counts, so the header travels
+// with the question response instead of costing an extra read per question.
+const buildSessionAssignmentHeader = (assignment, practiceConfig = {}) => ({
+  title: assignment.title || null,
+  assessmentKind: deriveAssessmentKind(assignment, assignment.standard),
+  gradebookCategory:
+    normalizeGradebookCategoryKey(assignment.gradebookCategory) || null,
+  gradebookMarks:
+    practiceConfig.sessionType === "assessment"
+      ? Number(assignment.assessmentConfig?.maxMarks) || null
+      : null,
+  academicYear: assignment.academicYear || assignment.class?.academicYear || null,
+});
 
 const resolveSemesterFromDate = (dateValue = new Date()) => {
   const date = dateValue instanceof Date ? dateValue : new Date(dateValue);
@@ -766,11 +787,21 @@ const upsertAssessmentGradebookProgress = async ({
     update.effectiveScore = existingEntry.manualScore;
   }
 
-  return StandardsGradebookEntry.findOneAndUpdate(
+  const savedEntry = await StandardsGradebookEntry.findOneAndUpdate(
     { school: schoolId, assignment: assignment._id, student: studentId },
     { $set: update },
     { new: true, upsert: true, setDefaultsOnInsert: true },
   );
+
+  // A released General test also lands in its gradebook category, from the same
+  // row that feeds the standards gradebook, so the two never disagree.
+  await syncGeneralTestGrade({
+    schoolId,
+    assignment,
+    entry: savedEntry,
+  });
+
+  return savedEntry;
 };
 
 // Reviewing a pending short answer turns it into an answered attempt, so the gradebook row has
@@ -807,7 +838,7 @@ const refreshAssessmentGradebookTotals = async ({
     maxMarks: maxScore,
   });
 
-  return StandardsGradebookEntry.findByIdAndUpdate(
+  const updatedEntry = await StandardsGradebookEntry.findByIdAndUpdate(
     entry._id,
     {
       $set: {
@@ -824,6 +855,14 @@ const refreshAssessmentGradebookTotals = async ({
     },
     { new: true },
   );
+
+  await syncGeneralTestGrade({
+    schoolId,
+    assignment,
+    entry: updatedEntry,
+  });
+
+  return updatedEntry;
 };
 
 const finalizeAssessmentSessionProgress = async ({
@@ -1359,8 +1398,19 @@ export const getMyAssignments = asyncHandler(async (req, res) => {
         ? isAssessmentResultVisible(getAssessmentConfig(a), assessmentEntry)
         : true;
 
+      const assessmentKind = deriveAssessmentKind(a, a.standard);
+      const hidesStandard =
+        assessmentKind === ASSESSMENT_KIND.GENERAL_TEST ||
+        assessmentKind === ASSESSMENT_KIND.GRAMMAR_TEST;
+      const base = a.toObject();
+
       return {
-        ...a.toObject(),
+        ...base,
+        standard:
+          hidesStandard && base.standard
+            ? { ...base.standard, code: "", name: "", description: "" }
+            : base.standard,
+        assessmentKind,
         mastery: isAssessment && !assessmentResultsVisible ? null : mastery,
         // Completing an assessment is not the same as mastering the standard;
         // the label must not claim mastery the attempts never established.
@@ -1515,6 +1565,7 @@ export const generateQuestion = asyncHandler(async (req, res) => {
         "Assessment already completed and submitted. You cannot continue this assessment.",
       studentFirstName: student.firstName || null,
       assignmentInstructions: assignment.instructions || null,
+      assignment: buildSessionAssignmentHeader(assignment, practiceConfig),
       question: null,
       session: null,
     });
@@ -1537,6 +1588,7 @@ export const generateQuestion = asyncHandler(async (req, res) => {
       message: "You have already mastered this standard!",
       studentFirstName: student.firstName || null,
       assignmentInstructions: assignment.instructions || null,
+      assignment: buildSessionAssignmentHeader(assignment, practiceConfig),
       question: null,
       session: null,
     });
@@ -1595,6 +1647,7 @@ export const generateQuestion = asyncHandler(async (req, res) => {
       message: statusMessage,
       studentFirstName: student.firstName || null,
       assignmentInstructions: assignment.instructions || null,
+      assignment: buildSessionAssignmentHeader(assignment, practiceConfig),
       question: null,
       session: buildSessionInfo(session, {
         hideCorrectness: assessmentResultsHidden,
@@ -1815,6 +1868,7 @@ export const generateQuestion = asyncHandler(async (req, res) => {
     message: null,
     studentFirstName: student.firstName || null,
     assignmentInstructions: assignment.instructions || null,
+    assignment: buildSessionAssignmentHeader(assignment, practiceConfig),
     suggestRemediation: suggestRemediation ?? false,
     sessionContext: assessmentResultsHidden
       ? {}
@@ -2040,7 +2094,9 @@ export const submitAnswer = asyncHandler(async (req, res) => {
   if (attempt.sessionType === "assessment") {
     const assessmentAssignment = await StandardAssignment.findById(
       attempt.assignment?._id || attempt.assignment,
-    ).select("assessmentConfig standard class subject academicYear semester");
+    ).select(
+      "assessmentConfig standard class subject teacher academicYear semester gradebookCategory title instructions dueDate",
+    );
     if (assessmentAssignment) {
       const gradebookEntry =
         session && session.status !== "active"
@@ -2929,7 +2985,7 @@ export const getMyAssessmentResults = asyncHandler(async (req, res) => {
       },
     ],
   })
-    .populate("standard", "code name")
+    .populate("standard", "code name category")
     .populate("subject", "name code")
     .populate("class", "name grade section academicYear")
     .sort({ createdAt: -1 })
@@ -3014,12 +3070,23 @@ export const getMyAssessmentResults = asyncHandler(async (req, res) => {
     const scale4 = Number.isFinite(percentage)
       ? percentageToScale4(percentage)
       : null;
+    const assessmentKind = deriveAssessmentKind(
+      assignment,
+      assignment.standard,
+    );
+    const hidesStandard =
+      assessmentKind === ASSESSMENT_KIND.GENERAL_TEST ||
+      assessmentKind === ASSESSMENT_KIND.GRAMMAR_TEST;
 
     items.push({
       assignmentId,
+      assessmentKind,
       title:
-        assignment.title || `${assignment.standard?.code || "STD"} Assessment`,
-      standard: assignment.standard || null,
+        assignment.title ||
+        (hidesStandard
+          ? "Assessment"
+          : `${assignment.standard?.code || "STD"} Assessment`),
+      standard: hidesStandard ? null : assignment.standard || null,
       subject: assignment.subject || null,
       class: assignment.class || null,
       academicYear:
@@ -3085,6 +3152,7 @@ export const getMyAssessmentResults = asyncHandler(async (req, res) => {
 
   const standardAccumulator = new Map();
   for (const item of gradedItems) {
+    if (!item.standard) continue;
     const standardId = item.standard?._id?.toString() || "unknown";
     if (!standardAccumulator.has(standardId)) {
       standardAccumulator.set(standardId, {
@@ -3185,7 +3253,7 @@ export const getMyAssessmentResultDetail = asyncHandler(async (req, res) => {
   }
 
   const assignment = await StandardAssignment.findById(req.params.assignmentId)
-    .populate("standard", "code name description")
+    .populate("standard", "code name description category")
     .populate("class", "name grade section academicYear")
     .populate("subject", "name code")
     .lean();
@@ -3259,14 +3327,49 @@ export const getMyAssessmentResultDetail = asyncHandler(async (req, res) => {
     ? percentageToScale4(percentage)
     : null;
 
+  const detailAssessmentKind = deriveAssessmentKind(
+    assignment,
+    assignment.standard,
+  );
+  const detailHidesStandard =
+    detailAssessmentKind === ASSESSMENT_KIND.GENERAL_TEST ||
+    detailAssessmentKind === ASSESSMENT_KIND.GRAMMAR_TEST;
+
+  // The result names its gradebook category the same way the gradebook does.
+  let gradebookCategoryLabel = null;
+  let gradebookCategoryLabelAr = null;
+  let gradebookCategoryColor = null;
+  if (assignment.gradebookCategory) {
+    const categoryKey = normalizeGradebookCategoryKey(
+      assignment.gradebookCategory,
+    );
+    const categories = await getCategories(
+      req.schoolId,
+      assignment.academicYear || assignment.class?.academicYear,
+    ).catch(() => []);
+    const matched = (categories || []).find(
+      (row) => normalizeGradebookCategoryKey(row.key) === categoryKey,
+    );
+    gradebookCategoryLabel = matched?.label || null;
+    gradebookCategoryLabelAr = matched?.labelAr || null;
+    gradebookCategoryColor = matched?.color || null;
+  }
+
   res.json({
     success: true,
     data: {
       assignmentId: String(assignment._id),
+      assessmentKind: detailAssessmentKind,
+      gradebookCategory: assignment.gradebookCategory || null,
+      gradebookCategoryLabel,
+      gradebookCategoryLabelAr,
+      gradebookCategoryColor,
       title:
         assignment.title ||
-        `${assignment.standard?.code || "STD"} Assessment`,
-      standard: assignment.standard || null,
+        (detailHidesStandard
+          ? "Assessment"
+          : `${assignment.standard?.code || "STD"} Assessment`),
+      standard: detailHidesStandard ? null : assignment.standard || null,
       subject: assignment.subject || null,
       class: assignment.class || null,
       submittedAt: entry?.submittedAt || null,
@@ -3510,6 +3613,18 @@ export const getAssessmentGradebook = asyncHandler(async (req, res) => {
               error: err?.message || String(err),
             });
           }
+          // Keep the category grade in step with the healed total.
+          await syncGeneralTestGrade({
+            schoolId: req.schoolId,
+            assignment,
+            entry: {
+              student: student._id,
+              status: existing.status,
+              score,
+              maxScore,
+              submittedAt: existing.submittedAt || null,
+            },
+          });
         }
         return {
           student: student.toObject(),
@@ -3586,6 +3701,7 @@ export const getAssessmentGradebook = asyncHandler(async (req, res) => {
         class: assignment.class,
         subject: assignment.subject,
         assessmentConfig: getAssessmentConfig(assignment),
+        gradebookCategory: assignment.gradebookCategory || null,
         practiceConfig: { sessionType: practiceConfig.sessionType },
         academicYear:
           assignment.academicYear || assignment.class?.academicYear || null,
@@ -4495,6 +4611,22 @@ export const releaseAssessmentResults = asyncHandler(async (req, res) => {
     await assignment.save();
   }
 
+  // Releasing a General test is what makes its category grade appear.
+  if (assignment.gradebookCategory) {
+    const releasedEntries = await StandardsGradebookEntry.find({
+      school: req.schoolId,
+      assignment: assignment._id,
+      status: "released",
+    })
+      .select("student status score maxScore submittedAt releasedAt")
+      .lean();
+    await Promise.all(
+      releasedEntries.map((entry) =>
+        syncGeneralTestGrade({ schoolId: req.schoolId, assignment, entry }),
+      ),
+    );
+  }
+
   const updatedCount = result.modifiedCount || 0;
   res.json({
     success: true,
@@ -5062,7 +5194,9 @@ export const overrideAttemptGrading = asyncHandler(async (req, res) => {
   await attempt.save();
 
   const assignment = await StandardAssignment.findById(attempt.assignment)
-    .select("class subject standard academicYear semester assessmentConfig")
+    .select(
+      "class subject standard teacher academicYear semester assessmentConfig gradebookCategory title instructions dueDate",
+    )
     .lean();
 
   try {

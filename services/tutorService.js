@@ -31,6 +31,7 @@ import AiCreditEntry from '../models/AiCreditEntry.js';
 
 import { connectAi } from '../utils/connectAi.js';
 import logger from '../utils/logger.js';
+import { isValidTimeZone } from '../utils/schoolTimezone.js';
 import aiService from './aiservice.js';
 import { recordUsage } from './aiCreditService.js';
 import {
@@ -60,7 +61,7 @@ import {
  * a missing OpenAI key fails loudly instead of quietly falling back to another
  * model that was never approved for student conversations.
  */
-const TUTOR_AI = { usage: false, provider: 'openai' };
+export const TUTOR_AI = { usage: false, provider: 'openai' };
 
 const MAX_QUESTION_CHARS = 1500;
 const MAX_CONVERSATION_MESSAGES = 80;
@@ -81,7 +82,13 @@ const objectId = (value) => (mongoose.isValidObjectId(value) ? new mongoose.Type
 export const DEFAULT_TUTOR_SETTINGS = {
     enabled: false,
     practiceEnabled: true,
-    defaultCredits: 30
+    defaultCredits: 30,
+    homeworkEnabled: false,
+    homeworkExplainAllowed: false,
+    homeworkReadCost: 2,
+    homeworkDailyUploadLimit: 5,
+    homeworkSchoolDailyReadLimit: 300,
+    timezone: 'Africa/Tripoli'
 };
 
 export const getTutorSettings = async (schoolId) => {
@@ -91,9 +98,23 @@ export const getTutorSettings = async (schoolId) => {
         enabled: row.enabled === true,
         practiceEnabled: row.practiceEnabled !== false,
         defaultCredits: Number(row.defaultCredits ?? DEFAULT_TUTOR_SETTINGS.defaultCredits),
+        homeworkEnabled: row.homeworkEnabled === true,
+        homeworkExplainAllowed: row.homeworkExplainAllowed === true,
+        homeworkReadCost: Number(row.homeworkReadCost ?? DEFAULT_TUTOR_SETTINGS.homeworkReadCost),
+        homeworkDailyUploadLimit: Number(row.homeworkDailyUploadLimit ?? DEFAULT_TUTOR_SETTINGS.homeworkDailyUploadLimit),
+        homeworkSchoolDailyReadLimit: Number(row.homeworkSchoolDailyReadLimit ?? DEFAULT_TUTOR_SETTINGS.homeworkSchoolDailyReadLimit),
+        timezone: isValidTimeZone(row.timezone) ? row.timezone : DEFAULT_TUTOR_SETTINGS.timezone,
         updatedAt: row.updatedAt || null
     };
 };
+
+const HOMEWORK_AUDIT_FIELDS = [
+    'homeworkEnabled',
+    'homeworkExplainAllowed',
+    'homeworkReadCost',
+    'homeworkDailyUploadLimit',
+    'homeworkSchoolDailyReadLimit'
+];
 
 export const saveTutorSettings = async ({ schoolId, userId, patch = {} }) => {
     const set = {};
@@ -105,8 +126,19 @@ export const saveTutorSettings = async ({ schoolId, userId, patch = {} }) => {
         if (typeof patch.practiceEnabled !== 'boolean') throw badRequest('practiceEnabled must be true or false.');
         set.practiceEnabled = patch.practiceEnabled;
     }
+    if (patch.homeworkEnabled !== undefined) {
+        if (typeof patch.homeworkEnabled !== 'boolean') throw badRequest('homeworkEnabled must be true or false.');
+        set.homeworkEnabled = patch.homeworkEnabled;
+    }
+    if (patch.homeworkExplainAllowed !== undefined) {
+        if (typeof patch.homeworkExplainAllowed !== 'boolean') throw badRequest('homeworkExplainAllowed must be true or false.');
+        set.homeworkExplainAllowed = patch.homeworkExplainAllowed;
+    }
     for (const [field, min, max, label] of [
-        ['defaultCredits', 0, 1000, 'default credit amount']
+        ['defaultCredits', 0, 1000, 'default credit amount'],
+        ['homeworkReadCost', 1, 10, 'homework read cost'],
+        ['homeworkDailyUploadLimit', 1, 50, 'daily homework upload limit'],
+        ['homeworkSchoolDailyReadLimit', 1, 100000, 'school daily homework read limit']
     ]) {
         if (patch[field] === undefined) continue;
         const value = Number(patch[field]);
@@ -115,14 +147,30 @@ export const saveTutorSettings = async ({ schoolId, userId, patch = {} }) => {
         }
         set[field] = value;
     }
+    if (patch.timezone !== undefined) {
+        if (!isValidTimeZone(patch.timezone)) throw badRequest('The timezone must be a valid IANA time zone.');
+        set.timezone = patch.timezone;
+    }
     if (!Object.keys(set).length) throw badRequest('Nothing to change.');
     set.updatedBy = userId;
+
+    const homeworkFields = HOMEWORK_AUDIT_FIELDS.filter((field) => field in set);
+    const before = homeworkFields.length ? await getTutorSettings(schoolId) : null;
 
     await TutorSettings.findOneAndUpdate(
         { school: schoolId },
         { $set: set, $setOnInsert: { school: schoolId } },
         { new: true, upsert: true, setDefaultsOnInsert: true }
     );
+    if (before) {
+        const pick = (row) => Object.fromEntries(homeworkFields.map((field) => [field, row[field]]));
+        logger.info('homework_settings_changed', {
+            schoolId: String(schoolId),
+            userId: String(userId),
+            before: pick(before),
+            after: pick({ ...before, ...set })
+        });
+    }
     return getTutorSettings(schoolId);
 };
 
@@ -282,7 +330,7 @@ export const standardsForGrade = async ({ schoolId, subjectId, grade, limit = 60
 /* Wallet                                                              */
 /* ------------------------------------------------------------------ */
 
-const walletShape = (wallet) => ({
+export const walletShape = (wallet) => ({
     credits: Math.max(0, Number(wallet?.credits) || 0),
     granted: Number(wallet?.granted) || 0,
     spent: Number(wallet?.spent) || 0,
@@ -356,16 +404,25 @@ export const setWalletPaused = async ({ schoolId, studentId, userId, paused }) =
     return { studentId: String(studentId), ...walletShape(wallet) };
 };
 
-/** Claims one credit for a question. Returns null when there is nothing to claim. */
-const claimCredit = async ({ schoolId, student, conversationId = null, practiceId = null, note = 'Tutor question' }) => {
+/** Claims credits for a question. Returns null when there is nothing to claim. */
+export const claimCredit = async ({
+    schoolId,
+    student,
+    conversationId = null,
+    practiceId = null,
+    homeworkId = null,
+    amount = 1,
+    note = 'Tutor question'
+}) => {
+    const cost = Math.max(1, Math.floor(Number(amount) || 1));
     const wallet = await TutorWallet.findOneAndUpdate(
         {
             school: schoolId,
             student: student._id,
             paused: { $ne: true },
-            credits: { $gte: 1 }
+            credits: { $gte: cost }
         },
-        { $inc: { credits: -1, spent: 1 } },
+        { $inc: { credits: -cost, spent: cost } },
         { new: true }
     ).lean();
     if (!wallet) return null;
@@ -373,19 +430,29 @@ const claimCredit = async ({ schoolId, student, conversationId = null, practiceI
         school: schoolId,
         student: student._id,
         type: 'spend',
-        credits: -1,
+        credits: -cost,
         balanceAfter: wallet.credits,
         note,
         conversation: conversationId,
-        practice: practiceId
+        practice: practiceId,
+        homework: homeworkId
     });
     return wallet;
 };
 
-const refundCredit = async ({ schoolId, student, conversationId = null, practiceId = null, note = 'Tutor failed to answer' }) => {
+export const refundCredit = async ({
+    schoolId,
+    student,
+    conversationId = null,
+    practiceId = null,
+    homeworkId = null,
+    amount = 1,
+    note = 'Tutor failed to answer'
+}) => {
+    const cost = Math.max(1, Math.floor(Number(amount) || 1));
     const wallet = await TutorWallet.findOneAndUpdate(
         { school: schoolId, student: student._id },
-        { $inc: { credits: 1, spent: -1 } },
+        { $inc: { credits: cost, spent: -cost } },
         { new: true }
     ).lean();
     if (!wallet) return null;
@@ -393,11 +460,12 @@ const refundCredit = async ({ schoolId, student, conversationId = null, practice
         school: schoolId,
         student: student._id,
         type: 'refund',
-        credits: 1,
+        credits: cost,
         balanceAfter: wallet.credits,
         note,
         conversation: conversationId,
-        practice: practiceId
+        practice: practiceId,
+        homework: homeworkId
     });
     return wallet;
 };
@@ -497,19 +565,52 @@ const conversationFor = async ({ schoolId, student, subjectId, classId, academic
     });
 };
 
-const assertStudentCanAsk = async ({ schoolId, student, settings, wallet, checkCredits = true }) => {
+/**
+ * One gate for both student surfaces. The voice tutor reads the voice switch;
+ * the homework helper reads its own switch. Class lock, class pause and a
+ * paused wallet block both.
+ */
+export const assertStudentCanAsk = async ({
+    schoolId,
+    student,
+    settings,
+    wallet,
+    checkCredits = true,
+    cost = 1,
+    homework = false
+}) => {
     const access = await getClassAccess(schoolId, student.currentClass);
-    const decision = resolveAccess({ settings, classAccess: access, walletPaid: wallet?.paused });
-    if (!decision.allowed) {
-        const copy = {
-            school_off: ['The AI tutor is turned off for your school right now.', 'TUTOR_SCHOOL_OFF'],
-            class_locked: ['The AI tutor is not available for your class.', 'TUTOR_CLASS_LOCKED'],
-            class_paused: ['The AI tutor is paused for your class right now.', 'TUTOR_CLASS_PAUSED'],
-            wallet_paused: ['Your tutor access is paused. Ask your teacher or the school office.', 'TUTOR_STUDENT_PAUSED']
-        }[decision.reason] || ['The AI tutor is not available right now.', 'TUTOR_UNAVAILABLE'];
-        throw forbidden(copy[0], copy[1]);
+    if (homework) {
+        if (!settings?.homeworkEnabled) {
+            throw forbidden('The homework helper is not turned on for your school.', 'HOMEWORK_OFF');
+        }
+        if (access?.status === 'locked') {
+            throw forbidden('The homework helper is not available for your class.', 'TUTOR_CLASS_LOCKED');
+        }
+        if (access?.status === 'paused') {
+            throw forbidden('The homework helper is paused for your class right now.', 'TUTOR_CLASS_PAUSED');
+        }
+        if (wallet?.paused) {
+            throw forbidden('Your homework helper access is paused. Ask your teacher or the school office.', 'TUTOR_STUDENT_PAUSED');
+        }
+    } else {
+        const decision = resolveAccess({ settings, classAccess: access, walletPaid: wallet?.paused });
+        if (!decision.allowed) {
+            const copy = {
+                school_off: ['The AI tutor is turned off for your school right now.', 'TUTOR_SCHOOL_OFF'],
+                class_locked: ['The AI tutor is not available for your class.', 'TUTOR_CLASS_LOCKED'],
+                class_paused: ['The AI tutor is paused for your class right now.', 'TUTOR_CLASS_PAUSED'],
+                wallet_paused: ['Your tutor access is paused. Ask your teacher or the school office.', 'TUTOR_STUDENT_PAUSED']
+            }[decision.reason] || ['The AI tutor is not available right now.', 'TUTOR_UNAVAILABLE'];
+            throw forbidden(copy[0], copy[1]);
+        }
     }
-    if (checkCredits && Number(wallet?.credits) <= 0) {
+    const credits = Number(wallet?.credits) || 0;
+    const need = Math.max(1, Math.floor(Number(cost) || 1));
+    if (checkCredits && (credits <= 0 || credits < need)) {
+        if (need > 1) {
+            throw paymentRequired(`This needs ${need} credits and you have ${Math.max(0, credits)}. Ask your teacher or the school office for more.`, 'TUTOR_NO_CREDIT');
+        }
         throw paymentRequired('You have used all your tutor questions. Ask your teacher or the school office for more.');
     }
 };
@@ -915,7 +1016,7 @@ export const getStudentHistory = async ({ schoolId, student, subjectId = null, l
 /* Teacher and admin reads                                             */
 /* ------------------------------------------------------------------ */
 
-const teacherClassIds = async ({ schoolId, user, isAdmin = false }) => {
+export const teacherClassIds = async ({ schoolId, user, isAdmin = false }) => {
     // Admins read the whole school; a teacher only the classes they lead or teach.
     if (isAdmin) {
         const all = await Class.find({ school: schoolId }).select('_id').lean();
@@ -930,14 +1031,9 @@ const teacherClassIds = async ({ schoolId, user, isAdmin = false }) => {
     return classes.map((row) => row._id);
 };
 
-/** A teacher sees only the students of the classes they teach; an admin sees the school. */
-export const conversationsForTeacher = async ({ schoolId, user, classId = null, studentId = null, limit = 50 }) => {
-    const isAdmin = ['admin', 'super_admin'].includes(String(user?.role || ''));
-    const classIds = await teacherClassIds({ schoolId, user, isAdmin });
-    if (!classIds.length) return { conversations: [], students: [] };
-    const classes = await Class.find({ school: schoolId, _id: { $in: classIds } }).select('name grade').lean();
-    const classNameById = new Map(classes.map((row) => [String(row._id), row.name]));
-
+/** The students a teacher may read: current class or enrollment in one of their classes. */
+export const studentsForStaff = async ({ schoolId, classIds, classId = null, studentId = null }) => {
+    if (!classIds.length) return [];
     const studentFilter = {
         school: schoolId,
         $or: [{ currentClass: { $in: classIds } }, { enrolledClasses: { $in: classIds } }]
@@ -949,12 +1045,27 @@ export const conversationsForTeacher = async ({ schoolId, user, classId = null, 
         studentFilter.$or = [{ currentClass: classId }, { enrolledClasses: classId }];
     }
     if (studentId) studentFilter._id = objectId(studentId);
-
-    const students = await Student.find(studentFilter)
+    return Student.find(studentFilter)
         .select('firstName lastName currentClass')
         .sort({ firstName: 1, lastName: 1 })
         .limit(400)
         .lean();
+};
+
+/** True when the student's class or one of their enrollments is in the list. */
+export const studentInClasses = (student, classIds) => [student?.currentClass, ...(student?.enrolledClasses || [])]
+    .filter(Boolean)
+    .some((id) => classIds.some((classId) => String(classId) === String(id)));
+
+/** A teacher sees only the students of the classes they teach; an admin sees the school. */
+export const conversationsForTeacher = async ({ schoolId, user, classId = null, studentId = null, limit = 50 }) => {
+    const isAdmin = ['admin', 'super_admin'].includes(String(user?.role || ''));
+    const classIds = await teacherClassIds({ schoolId, user, isAdmin });
+    if (!classIds.length) return { conversations: [], students: [] };
+    const classes = await Class.find({ school: schoolId, _id: { $in: classIds } }).select('name grade').lean();
+    const classNameById = new Map(classes.map((row) => [String(row._id), row.name]));
+
+    const students = await studentsForStaff({ schoolId, classIds, classId, studentId });
     const studentIds = students.map((row) => row._id);
     const studentById = new Map(students.map((row) => [String(row._id), row]));
 
@@ -1005,10 +1116,9 @@ export const conversationForTeacher = async ({ schoolId, user, isAdmin, conversa
             .select('currentClass enrolledClasses')
             .lean();
         const classIds = await teacherClassIds({ schoolId, user });
-        const inClass = [student?.currentClass, ...(student?.enrolledClasses || [])]
-            .filter(Boolean)
-            .some((id) => classIds.some((classId) => String(classId) === String(id)));
-        if (!inClass) throw forbidden('This conversation belongs to a student outside your classes.', 'TUTOR_CONVERSATION_OUT_OF_SCOPE');
+        if (!studentInClasses(student, classIds)) {
+            throw forbidden('This conversation belongs to a student outside your classes.', 'TUTOR_CONVERSATION_OUT_OF_SCOPE');
+        }
     }
     const [student, subject] = await Promise.all([
         Student.findOne({ school: schoolId, _id: conversation.student }).select('firstName lastName').lean(),

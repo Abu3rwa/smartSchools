@@ -19,6 +19,8 @@ const PracticeSessionPage = () => {
         generating,
         submittingAnswer,
         sessionInfo,
+        sessionAssignment,
+        gradebookCategoryMeta,
         statusMessage,
         assignmentInstructions,
         suggestRemediation,
@@ -60,7 +62,11 @@ const PracticeSessionPage = () => {
 
     return (
         <div className="practice-session">
-            <PracticeSessionHeader onBack={() => navigate('/portal/practice')} />
+            <PracticeSessionHeader
+                onBack={() => navigate('/portal/practice')}
+                assignment={sessionAssignment}
+                categoryMeta={gradebookCategoryMeta}
+            />
 
             <StudentGuidanceCard
                 activeQuestionGuidance={activeQuestionGuidance}

@@ -7,6 +7,8 @@ import {
   HiOutlineXCircle,
 } from 'react-icons/hi';
 import useStudentAssessmentResultData from './hooks/useStudentAssessmentResultData';
+import AssessmentKindBadge from '../../../../components/shared/AssessmentKindBadge';
+import { isHiddenStandardKind } from '../../../../utils/assessmentKind';
 import './StudentAssessmentResultsPage.css';
 
 const formatNumber = (value, locale) => {
@@ -33,7 +35,13 @@ const formatDate = (value, locale) => {
 const StudentAssessmentResultsPage = () => {
   const { t, i18n } = useTranslation(['assignments']);
   const locale = i18n.language?.startsWith('ar') ? 'ar-EG' : 'en-GB';
+  const isArabic = Boolean(i18n.language?.startsWith('ar'));
   const { loading, result, error, backDestination } = useStudentAssessmentResultData();
+  const categoryText = result?.gradebookCategory
+    ? (isArabic && result.gradebookCategoryLabelAr
+        ? result.gradebookCategoryLabelAr
+        : result.gradebookCategoryLabel || result.gradebookCategory)
+    : '';
 
   if (loading) {
     return (
@@ -72,16 +80,23 @@ const StudentAssessmentResultsPage = () => {
               {result.standard?.code
                 ? t('student.results.title') + ` · ${result.standard.code}`
                 : t('student.results.title')}
+              {result.assessmentKind ? <AssessmentKindBadge kind={result.assessmentKind} /> : null}
             </p>
             <h1>{result.title}</h1>
             <p className="result-meta">
-              {result.standard?.name ? `${result.standard.name}` : ''}
-              {result.subject?.name ? ` · ${result.subject.name}` : ''}
-              {result.submittedAt
-                ? ` · ${t('student.results.submittedOn', {
-                    date: formatDate(result.submittedAt, locale),
-                  })}`
-                : ''}
+              {[
+                !isHiddenStandardKind(result.assessmentKind)
+                  ? result.standard?.name
+                  : '',
+                result.subject?.name,
+                result.submittedAt
+                  ? t('student.results.submittedOn', {
+                      date: formatDate(result.submittedAt, locale),
+                    })
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </p>
 
             <div className="result-stats">
@@ -108,6 +123,25 @@ const StudentAssessmentResultsPage = () => {
                   {result.isPassed ? t('student.results.passed') : t('student.results.failed')}
                 </strong>
               </div>
+              {categoryText ? (
+                <>
+                  <div className="result-stat">
+                    <span>{t('student.results.category')}</span>
+                    <strong className="result-category-value">
+                      <i
+                        className="result-category-dot"
+                        style={{ background: result.gradebookCategoryColor || 'var(--primary-500)' }}
+                        aria-hidden="true"
+                      />
+                      {categoryText}
+                    </strong>
+                  </div>
+                  <div className="result-stat">
+                    <span>{t('student.results.gradebook')}</span>
+                    <strong className="pass">{t('student.results.recorded')}</strong>
+                  </div>
+                </>
+              ) : null}
             </div>
           </header>
 

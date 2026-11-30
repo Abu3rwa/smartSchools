@@ -1,15 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { HiOutlineSearch } from 'react-icons/hi';
-
-const TYPE_OPTIONS = [
-  '',
-  'google_form',
-  'practice',
-  'assessment',
-  'homework',
-  'classwork',
-  'grammar_test',
-];
+import AssignmentsCategoryChips from './AssignmentsCategoryChips';
 
 const STATE_OPTIONS = ['', 'upcoming', 'active', 'needs_review', 'completed'];
 
@@ -20,7 +11,9 @@ const SORT_OPTIONS = ['assignedDate', 'dueDate', 'title'];
 const AssignmentsToolbar = ({
   searchInput,
   onSearchChange,
-  type,
+  category = '',
+  categories = [],
+  total = 0,
   state,
   subject = '',
   subjects = [],
@@ -31,39 +24,48 @@ const AssignmentsToolbar = ({
   yearsLoading = false,
   onChange,
 }) => {
-  const { t } = useTranslation(['assignments']);
+  const { t, i18n } = useTranslation(['assignments']);
+  const isArabic = String(i18n.resolvedLanguage || '').startsWith('ar');
 
   return (
     <div className="assignments-toolbar">
-      <label className="assignments-search">
-        <HiOutlineSearch size={18} aria-hidden="true" />
-        <span className="visually-hidden">{t('student.filters.search')}</span>
-        <input
-          type="search"
-          value={searchInput}
-          onChange={(event) => onSearchChange(event.target.value)}
-          placeholder={t('student.filters.searchPlaceholder')}
-          autoComplete="off"
-        />
-      </label>
+      <div className="assignments-toolbar-top">
+        <label className="assignments-search">
+          <HiOutlineSearch size={18} aria-hidden="true" />
+          <span className="visually-hidden">{t('student.filters.search')}</span>
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(event) => onSearchChange(event.target.value)}
+            placeholder={t('student.filters.searchPlaceholder')}
+            autoComplete="off"
+          />
+        </label>
 
-      <div className="assignments-filter-row">
-        <label className="assignments-filter">
-          <span>{t('student.filters.type')}</span>
+        <label className="assignments-sort">
+          <span className="visually-hidden">{t('student.filters.sort')}</span>
           <select
-            value={type}
-            onChange={(event) => onChange('type', event.target.value)}
+            value={sort}
+            onChange={(event) => onChange('sort', event.target.value)}
           >
-            {TYPE_OPTIONS.map((value) => (
-              <option key={value || 'all'} value={value}>
-                {value
-                  ? t(`student.filters.types.${value}`)
-                  : t('student.filters.allTypes')}
+            {SORT_OPTIONS.map((value) => (
+              <option key={value} value={value}>
+                {t(`student.filters.sorts.${value}`)}
               </option>
             ))}
           </select>
         </label>
+      </div>
 
+      <AssignmentsCategoryChips
+        categories={categories}
+        value={category}
+        total={total}
+        isArabic={isArabic}
+        onChange={(key) => onChange('category', key)}
+      />
+
+      <div className="assignments-filter-row">
         <label className="assignments-filter">
           <span>{t('student.filters.state')}</span>
           <select
@@ -129,20 +131,6 @@ const AssignmentsToolbar = ({
             </select>
           </label>
         ) : null}
-
-        <label className="assignments-filter">
-          <span>{t('student.filters.sort')}</span>
-          <select
-            value={sort}
-            onChange={(event) => onChange('sort', event.target.value)}
-          >
-            {SORT_OPTIONS.map((value) => (
-              <option key={value} value={value}>
-                {t(`student.filters.sorts.${value}`)}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
     </div>
   );

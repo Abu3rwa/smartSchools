@@ -31,9 +31,17 @@ import AssignmentClassroomLink from "../models/AssignmentClassroomLink.js";
 import GoogleFormSubmission from "../models/GoogleFormSubmission.js";
 import GoogleFormGrading from "../models/GoogleFormGrading.js";
 import StandardAssignment from "../models/StandardAssignment.js";
+import {
+  ASSESSMENT_KIND,
+  deriveAssessmentKind,
+} from "../utils/assessmentKind.js";
 import PracticeAttempt from "../models/PracticeAttempt.js";
 import StandardsGradebookEntry from "../models/StandardsGradebookEntry.js";
+import WritingAssignment from "../models/WritingAssignment.js";
+import WritingProject from "../models/WritingProject.js";
 import { isAssessmentResultVisible } from "../services/assessment/resultVisibility.js";
+import { getCategories } from "../services/gradebookConfigService.js";
+import { normalizeGradebookCategoryKey } from "../utils/gradebookCategories.js";
 import { getClassIdsForAcademicYear } from "../helpers/academicYearScope.js";
 import { isValidAcademicYear } from "../utils/academicYear.js";
 import {
@@ -46,6 +54,12 @@ import {
   parsePageParam,
 } from "../utils/studentAssignmentFeed.js";
 import { syncAssignmentToClassroom } from "../services/classroomPublishService.js";
+import {
+  InAppQuizError,
+  materializeInAppQuiz,
+  resolveInAppQuizResultsVisibility,
+  sanitizeInAppQuizQuestions,
+} from "../services/inAppQuizService.js";
 import {
   createGoogleQuiz,
   validateGoogleFormQuestions,
@@ -166,6 +180,29 @@ const parsePositiveNumber = (value, fallback) => {
   return parsed;
 };
 
+/**
+ * In-app quiz config lives in `metadata.inAppQuiz` until it is published, when a
+ * General-test StandardAssignment is linked. Students only ever see the link and
+ * counts; the answer key stays teacher-only.
+ */
+const mapInAppQuizSummary = (assignment, { includeAnswerKey = false } = {}) => {
+  const inApp = assignment?.metadata?.inAppQuiz;
+  if (!inApp) return null;
+  const questionCount = Number(inApp.questionCount) || (
+    Array.isArray(inApp.questions) ? inApp.questions.length : 0
+  );
+  return {
+    standardAssignmentId: toId(inApp.standardAssignmentId) || null,
+    questionCount,
+    gradebookCategory: normalizeGradebookCategoryKey(inApp.gradebookCategory) || null,
+    resultsVisibility: resolveInAppQuizResultsVisibility(inApp.resultsVisibility),
+    isPublished: Boolean(inApp.standardAssignmentId),
+    ...(includeAnswerKey && Array.isArray(inApp.questions)
+      ? { questions: inApp.questions }
+      : {}),
+  };
+};
+
 const mapAssignmentSummary = (
   assignment,
   { includeAnswerKey = false, submission = null } = {},
@@ -183,6 +220,8 @@ const mapAssignmentSummary = (
         })
         .filter(Boolean)
     : [];
+
+  const inAppQuizSummary = mapInAppQuizSummary(assignment, { includeAnswerKey });
 
   return {
     id: assignment._id,
@@ -252,6 +291,21 @@ const mapAssignmentSummary = (
       : [],
     maxMarks: Number(assignment.maxMarks ?? 10),
     isGraded: assignment.isGraded !== false,
+    // The same category this assignment's grade row is written under, so the
+    // student filter and card speak the gradebook's language. An in-app quiz
+    // records its released score under the quiz's own category.
+    gradebookCategory:
+      inAppQuizSummary?.gradebookCategory ||
+      (assignment.isGraded !== false
+        ? gradeTypeCategoryFromAssignmentKey(
+            assignment.assignmentTypeKey || assignment.assignmentType?.key,
+          ).category
+        : null),
+    gradebookMarks: inAppQuizSummary
+      ? Number(assignment.maxMarks ?? inAppQuizSummary.questionCount ?? 0) || null
+      : assignment.isGraded !== false
+        ? Number(assignment.maxMarks ?? 10)
+        : null,
     allowLateSubmission: assignment.allowLateSubmission === true,
     notifyOnAssign: assignment.notifyOnAssign !== false,
     notifyAudience: parseNotifyAudience(assignment.notifyAudience, "both"),
@@ -285,6 +339,10 @@ const mapAssignmentSummary = (
               : null,
           }
         : null,
+    inAppQuiz: inAppQuizSummary,
+    // The quiz id the hub routes to for "take"/"results", mirroring how a
+    // grammar test points at its linked StandardAssignment.
+    practiceAssignmentId: inAppQuizSummary?.standardAssignmentId || null,
     publishedAt: assignment.publishedAt || null,
     createdAt: assignment.createdAt || null,
     academicYear: assignment.academicYear || "",
@@ -356,6 +414,9 @@ const mapGrammarTestSummary = (grammarTest) => ({
   publishedAt: grammarTest.questionWorkflow?.publishedAt || null,
   academicYear: grammarTest.academicYear || "",
   isGrammarTest: true,
+  assessmentKind: ASSESSMENT_KIND.GRAMMAR_TEST,
+  closesAt: grammarTest.practiceConfig?.availability?.endAt || null,
+  timeLimitSeconds: grammarTest.practiceConfig?.timeLimitSeconds ?? null,
   practiceAssignmentId: toId(grammarTest.linkedAssignment),
   class: grammarTest.class
     ? {
@@ -1042,7 +1103,11 @@ const feedTypeKeyOf = ({ source, assignmentTypeKey, sessionType }) => {
 
 const buildPracticeFeedSummary = (row) => {
   const sessionType = practiceTypeKeyOf(row);
-  const standard = row.standard
+  const assessmentKind = deriveAssessmentKind(row);
+  const hidesStandard =
+    assessmentKind === ASSESSMENT_KIND.GENERAL_TEST ||
+    assessmentKind === ASSESSMENT_KIND.GRAMMAR_TEST;
+  const standard = row.standard && !hidesStandard
     ? {
         id: toId(row.standard?._id || row.standard),
         code: row.standard?.code || "",
@@ -1052,6 +1117,11 @@ const buildPracticeFeedSummary = (row) => {
       }
     : null;
   const config = row.practiceConfig || {};
+  // General tests carry the gradebook category their released score lands in.
+  const gradebookCategory = normalizeGradebookCategoryKey(row.gradebookCategory);
+  const gradebookMarks = sessionType === "assessment"
+    ? Number(row.assessmentConfig?.maxMarks) || null
+    : null;
 
   return {
     id: toId(row._id),
@@ -1075,6 +1145,11 @@ const buildPracticeFeedSummary = (row) => {
     createdAt: row.createdAt || null,
     academicYear: row.academicYear || "",
     practiceAssignmentId: toId(row._id),
+    assessmentKind,
+    gradebookCategory: gradebookCategory || null,
+    gradebookMarks,
+    closesAt: config.availability?.endAt || null,
+    timeLimitSeconds: config.timeLimitSeconds ?? null,
     standard,
     class: row.class
       ? {
@@ -1097,6 +1172,56 @@ const buildPracticeFeedSummary = (row) => {
       resultsVisibility: config.resultsVisibility || null,
       resultsReleaseAt: config.resultsReleaseAt || null,
     },
+  };
+};
+
+const writingTotalPoints = (assignment) =>
+  (assignment.rubric || []).reduce(
+    (sum, item) => sum + (Number(item.maxScore) || 0),
+    0,
+  );
+
+// Writing is a kind in the same hub; its workspace, drafts and feedback stay
+// where they are, so the card only links to the existing project.
+const buildWritingFeedSummary = (assignment, project) => {
+  const totalPoints = writingTotalPoints(assignment);
+  return {
+    id: toId(assignment._id),
+    title: assignment.title || "Writing task",
+    instructions: assignment.instructions || "",
+    assignmentType: { id: "", key: "writing", name: "Writing" },
+    assignedDate: assignment.createdAt || null,
+    dueDate: assignment.dueDate || null,
+    status: assignment.isActive === false ? "closed" : "published",
+    maxMarks: totalPoints,
+    allowLateSubmission: false,
+    publishedAt: assignment.createdAt || null,
+    createdAt: assignment.createdAt || null,
+    academicYear: assignment.academicYear || "",
+    assessmentKind: "writing",
+    gradebookCategory:
+      normalizeGradebookCategoryKey(assignment.gradebookCategory) || "project",
+    gradebookMarks: totalPoints || null,
+    writingProjectId: project?._id ? toId(project._id) : "",
+    writingStage: project?.stage || "not_started",
+    writingDraftCount: project?.draftCount || 0,
+    writingType: assignment.writingType || "essay",
+    class: null,
+    subject: null,
+  };
+};
+
+const buildWritingProgress = (project) => {
+  const stage = project?.stage || "not_started";
+  let state = "in_progress";
+  if (stage === "completed") state = "completed";
+  else if (stage === "not_started") state = "not_started";
+  else if (stage === "submitted" || stage === "feedback_ready") state = "submitted";
+  return {
+    ...emptyStudentProgress(null),
+    state,
+    submittedAt: null,
+    isClosed: false,
   };
 };
 
@@ -1261,6 +1386,7 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
     ? req.query.sort
     : "assignedDate";
   const typeFilter = String(req.query?.type || "").toLowerCase();
+  const categoryFilter = normalizeGradebookCategoryKey(req.query?.category);
   const stateFilter = String(req.query?.state || "").toLowerCase();
   const subjectFilter = toId(req.query?.subject);
   const searchTerm = String(req.query?.q || "")
@@ -1290,7 +1416,7 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
         items: [],
         pagination: { page, limit, total: 0, totalPages: 0, hasMore: false },
         sourceErrors: [],
-        facets: { subjects: [] },
+        facets: { subjects: [], categories: [] },
         academicYear,
         semester,
       },
@@ -1385,23 +1511,43 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
         }
       : {}),
   })
-    .populate("standard", "code name masteryThreshold masteryMinQuestions")
+    .populate(
+      "standard",
+      "code name category masteryThreshold masteryMinQuestions",
+    )
     .populate("subject", "name code")
     .populate("class", "name grade section")
     .sort({ createdAt: -1 })
     .lean();
 
-  const [assignmentResult, grammarResult, practiceResult] = await Promise.all(
-    [
-      assignmentQuery.then((value) => ({ ok: true, value })),
-      grammarQuery.then((value) => ({ ok: true, value })),
-      practiceQuery.then((value) => ({ ok: true, value })),
-    ].map((promise) => promise.catch((error) => ({ ok: false, error }))),
-  );
+  // Writing tasks ride in the same hub; the workspace itself is unchanged.
+  const writingQuery = WritingAssignment.find({
+    school: req.schoolId,
+    students: student._id,
+    isActive: true,
+    isTemplate: false,
+    academicYear,
+  })
+    .select(
+      "title instructions writingType topic dueDate createdAt academicYear gradebookCategory rubric isActive",
+    )
+    .sort({ dueDate: 1, createdAt: -1 })
+    .lean();
+
+  const [assignmentResult, grammarResult, practiceResult, writingResult] =
+    await Promise.all(
+      [
+        assignmentQuery.then((value) => ({ ok: true, value })),
+        grammarQuery.then((value) => ({ ok: true, value })),
+        practiceQuery.then((value) => ({ ok: true, value })),
+        writingQuery.then((value) => ({ ok: true, value })),
+      ].map((promise) => promise.catch((error) => ({ ok: false, error }))),
+    );
 
   const assignmentRows = assignmentResult.ok ? assignmentResult.value : [];
   const grammarRows = grammarResult.ok ? grammarResult.value : [];
   const practiceRows = practiceResult.ok ? practiceResult.value : [];
+  const writingRows = writingResult.ok ? writingResult.value : [];
   if (!assignmentResult.ok)
     sourceErrors.push({
       source: "class_assignments",
@@ -1416,6 +1562,11 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
     sourceErrors.push({
       source: "practice",
       message: "Could not load practice assignments",
+    });
+  if (!writingResult.ok)
+    sourceErrors.push({
+      source: "writing",
+      message: "Could not load writing tasks",
     });
 
   const googleFormAssignmentIds = assignmentRows
@@ -1432,6 +1583,24 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
       return fallback;
     }
   };
+
+  const writingProjects =
+    writingRows.length > 0
+      ? await settle(
+          "writing_projects",
+          WritingProject.find({
+            school: req.schoolId,
+            student: student._id,
+            assignment: { $in: writingRows.map((row) => row._id) },
+          })
+            .select("assignment stage draftCount")
+            .lean(),
+          [],
+        )
+      : [];
+  const writingProjectByAssignment = new Map(
+    writingProjects.map((row) => [toId(row.assignment), row]),
+  );
 
   const [submissions, gradings, grades, attemptStats, assessmentEntries] =
     await Promise.all([
@@ -1570,6 +1739,35 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
       }),
       { studentId: student._id },
     );
+
+    // An in-app quiz keeps one card in the hub: the class assignment carries the
+    // quiz state, and the standalone practice row is skipped further down.
+    const linkedQuizId = toId(row.metadata?.inAppQuiz?.standardAssignmentId);
+    if (linkedQuizId) {
+      const linkedQuiz = practiceById.get(linkedQuizId) || null;
+      const progress = buildPracticeProgress({
+        sessionType: "assessment",
+        practiceConfig: linkedQuiz?.practiceConfig || {},
+        entry: entryByAssignment.get(linkedQuizId) || null,
+        stats: statsByAssignment.get(linkedQuizId) || null,
+        standard: null,
+        dueDate: summary.dueDate,
+        now,
+      });
+      items.push({
+        ...summary,
+        assessmentKind: ASSESSMENT_KIND.GENERAL_TEST,
+        practiceConfig: {
+          sessionType: "assessment",
+          questionLimit: summary.inAppQuiz?.questionCount ?? null,
+          resultsVisibility: summary.inAppQuiz?.resultsVisibility || "manual_release",
+        },
+        studentProgress: progress,
+        feedType: "assessment",
+      });
+      continue;
+    }
+
     const progress = buildClassAssignmentProgress({
       row,
       submission: submissionByAssignment.get(id) || null,
@@ -1640,6 +1838,15 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
     });
   }
 
+  for (const row of writingRows) {
+    const project = writingProjectByAssignment.get(toId(row._id)) || null;
+    items.push({
+      ...buildWritingFeedSummary(row, project),
+      studentProgress: buildWritingProgress(project),
+      feedType: "writing",
+    });
+  }
+
   // Subject choices come from the student's own feed so the filter never asks
   // for a subject the student has no assignments in.
   const subjectFacets = [];
@@ -1652,9 +1859,37 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
   }
   subjectFacets.sort((a, b) => a.name.localeCompare(b.name));
 
+  // The category filter mirrors the gradebook, so students pick "Homework"
+  // rather than a technical assessment type.
+  const categoryCounts = new Map();
+  for (const item of items) {
+    const key = normalizeGradebookCategoryKey(item.gradebookCategory);
+    if (!key) continue;
+    categoryCounts.set(key, (categoryCounts.get(key) || 0) + 1);
+  }
+  const configuredCategories = await getCategories(
+    req.schoolId,
+    academicYear,
+  ).catch(() => []);
+  const categoryFacets = configuredCategories.map((row) => {
+    const key = normalizeGradebookCategoryKey(row.key);
+    return {
+      key,
+      label: row.label || key,
+      labelAr: row.labelAr || "",
+      color: row.color || "",
+      count: categoryCounts.get(key) || 0,
+    };
+  });
+
   const filtered = items
     .filter((item) => {
       if (typeFilter && item.feedType !== typeFilter) return false;
+      if (
+        categoryFilter &&
+        normalizeGradebookCategoryKey(item.gradebookCategory) !== categoryFilter
+      )
+        return false;
       if (
         stateFilter &&
         !matchesFeedState(
@@ -1688,7 +1923,7 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
       items: pageItems,
       pagination,
       sourceErrors,
-      facets: { subjects: subjectFacets },
+      facets: { subjects: subjectFacets, categories: categoryFacets },
       academicYear,
       semester,
     },
@@ -1926,7 +2161,7 @@ export const getAssignmentDetail = asyncHandler(async (req, res) => {
   const primaryGrading = primaryItem
     ? gradingByStudent.get(primaryItem.id) || null
     : null;
-  const resultAvailability = primaryItem
+  let resultAvailability = primaryItem
     ? {
         state: primaryItem.resultState,
         isReleased: Boolean(primaryItem.grade),
@@ -1937,6 +2172,44 @@ export const getAssignmentDetail = asyncHandler(async (req, res) => {
         allowLateSubmission: assignment.allowLateSubmission === true,
       }
     : null;
+
+  // An in-app quiz grades through the practice engine, so its state comes from
+  // the student's StandardsGradebookEntry rather than a Grade row.
+  const inAppQuizId = toId(assignment.metadata?.inAppQuiz?.standardAssignmentId);
+  if (inAppQuizId && studentItems.length === 1) {
+    const entry = await StandardsGradebookEntry.findOne({
+      school: req.schoolId,
+      student: studentItems[0].id,
+      assignment: inAppQuizId,
+    })
+      .select("status score maxScore totalAnswered submittedAt releasedAt")
+      .lean();
+    const visible = isAssessmentResultVisible(
+      {
+        resultsVisibility:
+          assignment.metadata?.inAppQuiz?.resultsVisibility || "manual_release",
+        resultsReleaseAt: entry?.releasedAt || null,
+      },
+      entry,
+      new Date(),
+    );
+    let quizState = "not_started";
+    if (entry?.status === "released" || (entry && visible)) quizState = "released";
+    else if (entry?.status === "submitted") quizState = "awaiting_release";
+    else if (entry?.status === "in_progress") quizState = "in_progress";
+    resultAvailability = {
+      state: quizState,
+      isReleased: visible,
+      releasedAt: entry?.releasedAt || null,
+      submittedAt: entry?.submittedAt || null,
+      dueDate: assignment.dueDate || null,
+      isClosed: ["closed", "archived"].includes(assignment.status),
+      allowLateSubmission: false,
+      score: visible ? (entry?.score ?? null) : null,
+      maxScore: visible ? (entry?.maxScore ?? null) : null,
+      quizId: inAppQuizId,
+    };
+  }
   const googleFormSync = hasGoogleForm(assignment)
     ? {
         status:
@@ -2058,6 +2331,40 @@ export const createAssignment = asyncHandler(async (req, res) => {
     } catch (error) {
       return res.status(400).json({ success: false, message: error.message });
     }
+  }
+
+  // In-app delivery: the teacher's own question set is the quiz. It is
+  // validated now (fail fast) and turned into a linked General test on publish.
+  const rawInAppQuestions = metadata?.inAppQuiz?.questions;
+  const wantsInAppQuiz =
+    Array.isArray(rawInAppQuestions) && rawInAppQuestions.length > 0;
+  let sanitizedInAppQuestions = null;
+  if (wantsInAppQuiz) {
+    if (createGoogleForm) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Choose either an in-app quiz or a Google Form for this assignment, not both.",
+      });
+    }
+    const { questions, error } = sanitizeInAppQuizQuestions(rawInAppQuestions);
+    if (error) {
+      return res.status(400).json({ success: false, message: error });
+    }
+    sanitizedInAppQuestions = questions;
+    metadata = {
+      ...(metadata || {}),
+      inAppQuiz: {
+        ...metadata.inAppQuiz,
+        questions,
+        questionCount: questions.length,
+        gradebookCategory:
+          metadata.inAppQuiz.gradebookCategory || type.gradebookCategory || "",
+        resultsVisibility: resolveInAppQuizResultsVisibility(
+          metadata.inAppQuiz.resultsVisibility,
+        ),
+      },
+    };
   }
 
   let teacherId = toId(body.teacherId);
@@ -2193,17 +2500,22 @@ export const createAssignment = asyncHandler(async (req, res) => {
     instructions: String(body.instructions || "").trim(),
     assignedDate: parseDate(body.assignedDate, new Date()),
     dueDate,
-    status: publishNow && !createGoogleForm ? "published" : "draft",
+    status:
+      publishNow && !createGoogleForm && !sanitizedInAppQuestions
+        ? "published"
+        : "draft",
     scope,
     studentIds: scope === "selected_students" ? validSelectedStudentIds : [],
     lessonPlanIds: normalizedLessonPlanIds ?? [],
     links: validatedLinks,
     attachments: [],
     maxMarks: isGraded
-      ? parsePositiveNumber(
-          body.maxMarks,
-          Number(type.defaults?.maxMarks || 10),
-        )
+      ? sanitizedInAppQuestions
+        ? sanitizedInAppQuestions.length
+        : parsePositiveNumber(
+            body.maxMarks,
+            Number(type.defaults?.maxMarks || 10),
+          )
       : 0,
     isGraded,
     allowLateSubmission:
@@ -2220,8 +2532,14 @@ export const createAssignment = asyncHandler(async (req, res) => {
       : body.notifyOnGrade === undefined
         ? type.defaults?.notifyOnGrade !== false
         : parseBoolean(body.notifyOnGrade, true),
-    publishedAt: publishNow && !createGoogleForm ? new Date() : null,
-    publishedBy: publishNow && !createGoogleForm ? req.user._id : null,
+    publishedAt:
+      publishNow && !createGoogleForm && !sanitizedInAppQuestions
+        ? new Date()
+        : null,
+    publishedBy:
+      publishNow && !createGoogleForm && !sanitizedInAppQuestions
+        ? req.user._id
+        : null,
     metadata,
   });
 
@@ -2261,6 +2579,39 @@ export const createAssignment = asyncHandler(async (req, res) => {
               ? "Connect Google Forms before publishing this assignment."
               : "The assignment was saved as a draft, but Google Form creation failed. Check the Google Forms connection and configuration, then publish the draft.",
         code: error?.code || "GOOGLE_FORMS_CREATE_FAILED",
+      });
+    }
+  }
+
+  if (publishNow && sanitizedInAppQuestions) {
+    try {
+      const quiz = await materializeInAppQuiz({
+        assignment,
+        schoolId: req.schoolId,
+        actorUserId: req.user._id,
+      });
+      assignment.metadata = {
+        ...assignment.metadata,
+        inAppQuiz: { ...assignment.metadata.inAppQuiz, ...quiz },
+      };
+      assignment.status = "published";
+      assignment.publishedAt = new Date();
+      assignment.publishedBy = req.user._id;
+      await assignment.save();
+    } catch (error) {
+      logger.error("In-app quiz creation failed", {
+        assignmentId: String(assignment._id),
+        code: error?.code,
+        message: error?.message,
+      });
+      const failureStatus = error instanceof InAppQuizError ? error.status : 502;
+      return res.status(failureStatus).json({
+        success: false,
+        message:
+          error instanceof InAppQuizError
+            ? error.message
+            : "The assignment was saved as a draft, but the in-app quiz could not be created. Publish the draft to try again.",
+        code: error?.code || "IN_APP_QUIZ_CREATE_FAILED",
       });
     }
   }
@@ -2372,6 +2723,38 @@ export const publishAssignment = asyncHandler(async (req, res) => {
               ? "Connect Google Forms before publishing this assignment."
               : "Google Form creation failed. The assignment remains a draft.",
         code: error?.code || "GOOGLE_FORMS_CREATE_FAILED",
+      });
+    }
+  }
+
+  if (
+    assignment.metadata?.inAppQuiz?.questions?.length > 0 &&
+    !assignment.metadata?.inAppQuiz?.standardAssignmentId
+  ) {
+    try {
+      const quiz = await materializeInAppQuiz({
+        assignment,
+        schoolId: req.schoolId,
+        actorUserId: req.user._id,
+      });
+      assignment.metadata = {
+        ...assignment.metadata,
+        inAppQuiz: { ...assignment.metadata.inAppQuiz, ...quiz },
+      };
+    } catch (error) {
+      logger.error("In-app quiz publish failed", {
+        assignmentId: String(assignment._id),
+        code: error?.code,
+        message: error?.message,
+      });
+      const failureStatus = error instanceof InAppQuizError ? error.status : 502;
+      return res.status(failureStatus).json({
+        success: false,
+        message:
+          error instanceof InAppQuizError
+            ? error.message
+            : "The in-app quiz could not be created. The assignment remains a draft.",
+        code: error?.code || "IN_APP_QUIZ_CREATE_FAILED",
       });
     }
   }
@@ -3184,7 +3567,76 @@ export const updateAssignment = asyncHandler(async (req, res) => {
     : body.notifyOnGrade === undefined
       ? assignment.notifyOnGrade
       : parseBoolean(body.notifyOnGrade, assignment.notifyOnGrade);
+
+  // In-app quiz questions can be edited until the quiz is published; after that
+  // the linked General test is the source of truth and the set is locked.
+  const existingInAppQuiz = assignment.metadata?.inAppQuiz || null;
+  let sanitizedInAppQuestions = null;
+  if (body.metadata !== undefined) {
+    const rawInAppQuestions = metadata?.inAppQuiz?.questions;
+    const wantsInApp =
+      Array.isArray(rawInAppQuestions) && rawInAppQuestions.length > 0;
+    if (wantsInApp) {
+      if (isGoogleFormAssignment) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "Choose either an in-app quiz or a Google Form for this assignment, not both.",
+        });
+      }
+      const { questions, error } = sanitizeInAppQuizQuestions(rawInAppQuestions);
+      if (error) {
+        return res.status(400).json({ success: false, message: error });
+      }
+      if (existingInAppQuiz?.standardAssignmentId) {
+        const unchanged =
+          JSON.stringify(questions) ===
+          JSON.stringify(existingInAppQuiz.questions || []);
+        if (!unchanged) {
+          return res.status(400).json({
+            success: false,
+            message:
+              "The in-app quiz questions cannot be changed after it is published. Create a new draft to change the quiz.",
+          });
+        }
+      }
+      sanitizedInAppQuestions = questions;
+      metadata = {
+        ...(metadata || {}),
+        inAppQuiz: {
+          ...metadata.inAppQuiz,
+          questions,
+          questionCount: questions.length,
+          resultsVisibility: resolveInAppQuizResultsVisibility(
+            metadata.inAppQuiz.resultsVisibility,
+          ),
+        },
+      };
+    } else if (existingInAppQuiz?.standardAssignmentId) {
+      return res.status(400).json({
+        success: false,
+        message: "A published in-app quiz cannot be removed from its assignment.",
+      });
+    }
+  }
+
   assignment.metadata = metadata;
+  if (
+    sanitizedInAppQuestions &&
+    !assignment.metadata?.inAppQuiz?.gradebookCategory &&
+    type?.gradebookCategory
+  ) {
+    assignment.metadata = {
+      ...assignment.metadata,
+      inAppQuiz: {
+        ...assignment.metadata.inAppQuiz,
+        gradebookCategory: type.gradebookCategory,
+      },
+    };
+  }
+  if (sanitizedInAppQuestions) {
+    assignment.maxMarks = sanitizedInAppQuestions.length;
+  }
 
   if (
     status === "published" &&
@@ -3228,6 +3680,40 @@ export const updateAssignment = asyncHandler(async (req, res) => {
       });
     }
   }
+
+  if (
+    status === "published" &&
+    assignment.metadata?.inAppQuiz?.questions?.length > 0 &&
+    !assignment.metadata?.inAppQuiz?.standardAssignmentId
+  ) {
+    try {
+      const quiz = await materializeInAppQuiz({
+        assignment,
+        schoolId: req.schoolId,
+        actorUserId: req.user._id,
+      });
+      assignment.metadata = {
+        ...assignment.metadata,
+        inAppQuiz: { ...assignment.metadata.inAppQuiz, ...quiz },
+      };
+    } catch (error) {
+      logger.error("In-app quiz update/publish failed", {
+        assignmentId: String(assignment._id),
+        code: error?.code,
+        message: error?.message,
+      });
+      const failureStatus = error instanceof InAppQuizError ? error.status : 502;
+      return res.status(failureStatus).json({
+        success: false,
+        message:
+          error instanceof InAppQuizError
+            ? error.message
+            : "In-app quiz creation failed. The assignment remains unchanged.",
+        code: error?.code || "IN_APP_QUIZ_CREATE_FAILED",
+      });
+    }
+  }
+
   assignment.status = status;
 
   // Update links if provided

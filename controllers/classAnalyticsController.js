@@ -94,7 +94,7 @@ export const getClassInsights = asyncHandler(async (req, res) => {
     });
 
     await AITokenUsage.create({
-        model: 'gpt-5.4-mini',
+        model: process.env.OPENAI_MODEL || 'gpt-5.4-mini',
         feature: 'class_analytics_insights',
         school: req.schoolId,
         user: req.user._id,

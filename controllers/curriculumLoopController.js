@@ -1,0 +1,193 @@
+import { asyncHandler } from '../middleware/errorHandler.js';
+import { curriculumMapService } from '../services/curriculum/curriculumMapService.js';
+import { listCurrentUnits } from '../services/curriculumLoop/unitLookup.js';
+import { unitAssessmentService } from '../services/curriculumLoop/unitAssessmentService.js';
+import { unitResourceService } from '../services/curriculumLoop/unitResourceService.js';
+import { gradebookAssessmentCatalog } from '../services/curriculumLoop/gradebookAssessmentCatalog.js';
+import { assessmentStandardsService } from '../services/curriculumLoop/assessmentStandardsService.js';
+import { unitResultsService } from '../services/curriculumLoop/unitResultsService.js';
+import { misconceptionSummaryService } from '../services/curriculumLoop/misconceptionSummaryService.js';
+import { reteachCycleService } from '../services/curriculumLoop/reteachCycleService.js';
+import { standardLevelOverrideService } from '../services/curriculumLoop/standardLevelOverrideService.js';
+
+const createJsonHandler = (statusCode, action) => asyncHandler(async (req, res) => (
+    res.status(statusCode).json({ success: true, data: await action({ req }) })
+));
+
+const fromService = (service, methodName) => (payload) => service[methodName](payload);
+
+const unitScope = (req) => ({
+    classId: req.query.classId,
+    subjectId: req.query.subjectId,
+    academicYear: req.query.academicYear
+});
+
+const assessmentLinkFields = (body = {}) => ({
+    role: body.role,
+    sourceType: body.sourceType,
+    standardAssignmentId: body.standardAssignmentId || null,
+    assessmentGroupId: body.assessmentGroupId || null
+});
+
+const resourceFields = (body = {}) => ({
+    title: body.title,
+    url: body.url,
+    kind: body.kind,
+    standardId: body.standardId || null
+});
+
+export const createCurriculumLoopController = ({
+    mapService = curriculumMapService,
+    lookupService = { listCurrentUnits },
+    assessmentService = unitAssessmentService,
+    resourceService = unitResourceService,
+    catalogService = gradebookAssessmentCatalog,
+    standardsService = assessmentStandardsService,
+    resultsService = unitResultsService,
+    misconceptionService = misconceptionSummaryService,
+    reteachService = reteachCycleService,
+    overrideService = standardLevelOverrideService
+} = {}) => ({
+    previewCurriculumMapCsvImportController: createJsonHandler(
+        200,
+        fromService(mapService, 'previewCurriculumMapCsvImport')
+    ),
+    applyCurriculumMapCsvImportController: createJsonHandler(
+        200,
+        fromService(mapService, 'applyCurriculumMapCsvImport')
+    ),
+    listCurriculumUnitsController: createJsonHandler(
+        200,
+        (payload) => lookupService.listCurrentUnits(payload)
+    ),
+    getUnitHubController: createJsonHandler(200, ({ req }) => assessmentService.getUnitHub({
+        req,
+        ...unitScope(req),
+        unitKey: req.params.unitKey
+    })),
+    linkUnitAssessmentController: createJsonHandler(201, ({ req }) => assessmentService.linkAssessment({
+        req,
+        ...unitScope(req),
+        unitKey: req.params.unitKey,
+        ...assessmentLinkFields(req.body)
+    })),
+    unlinkUnitAssessmentController: createJsonHandler(200, ({ req }) => assessmentService.unlinkAssessment({
+        req,
+        unitKey: req.params.unitKey,
+        linkId: req.params.linkId
+    })),
+    addUnitResourceController: createJsonHandler(201, ({ req }) => resourceService.addResource({
+        req,
+        ...unitScope(req),
+        unitKey: req.params.unitKey,
+        ...resourceFields(req.body)
+    })),
+    removeUnitResourceController: createJsonHandler(200, ({ req }) => resourceService.removeResource({
+        req,
+        classId: req.query.classId,
+        subjectId: req.query.subjectId,
+        unitKey: req.params.unitKey,
+        resourceId: req.params.resourceId
+    })),
+    getUnitResultsController: createJsonHandler(200, ({ req }) => resultsService.getUnitResults({
+        req,
+        ...unitScope(req),
+        unitKey: req.params.unitKey
+    })),
+    getMisconceptionSummaryController: createJsonHandler(200, ({ req }) => misconceptionService.getSummary({
+        req,
+        ...unitScope(req),
+        unitKey: req.params.unitKey,
+        standardId: req.params.standardId
+    })),
+    createReteachCycleController: createJsonHandler(201, ({ req }) => reteachService.createCycle({
+        req,
+        ...unitScope(req),
+        unitKey: req.body.unitKey,
+        standardId: req.body.standardId,
+        decision: req.body.decision,
+        studentIds: req.body.studentIds
+    })),
+    listReteachCyclesController: createJsonHandler(200, ({ req }) => reteachService.listCycles({
+        req,
+        ...unitScope(req),
+        unitKey: req.query.unitKey,
+        standardId: req.query.standardId
+    })),
+    getReteachCycleController: createJsonHandler(200, ({ req }) => reteachService.getCycle({
+        req,
+        id: req.params.id
+    })),
+    updateReteachCycleController: createJsonHandler(200, ({ req }) => reteachService.updateCycle({
+        req,
+        id: req.params.id,
+        action: req.body.action,
+        status: req.body.status
+    })),
+    setStandardLevelOverrideController: createJsonHandler(200, ({ req }) => overrideService.setOverride({
+        req,
+        ...unitScope(req),
+        standardId: req.params.standardId,
+        studentId: req.params.studentId,
+        level: req.body.level,
+        reason: req.body.reason
+    })),
+    clearStandardLevelOverrideController: createJsonHandler(200, ({ req }) => overrideService.clearOverride({
+        req,
+        ...unitScope(req),
+        standardId: req.params.standardId,
+        studentId: req.params.studentId
+    })),
+    listGradebookAssessmentsController: createJsonHandler(200, ({ req }) => catalogService.listAssessments({
+        req,
+        ...unitScope(req)
+    })),
+    getGradebookAssessmentTagsController: createJsonHandler(200, ({ req }) => standardsService.getTags({
+        req,
+        ...unitScope(req),
+        assessmentGroupId: req.params.assessmentGroupId
+    })),
+    setGradebookAssessmentTagsController: createJsonHandler(200, ({ req }) => standardsService.setTags({
+        req,
+        ...unitScope(req),
+        assessmentGroupId: req.params.assessmentGroupId,
+        standards: req.body.standards
+    })),
+    getGradebookAssessmentScoresController: createJsonHandler(200, ({ req }) => standardsService.getScores({
+        req,
+        ...unitScope(req),
+        assessmentGroupId: req.params.assessmentGroupId
+    })),
+    setGradebookAssessmentScoresController: createJsonHandler(200, ({ req }) => standardsService.setScores({
+        req,
+        ...unitScope(req),
+        assessmentGroupId: req.params.assessmentGroupId,
+        entries: req.body.entries
+    }))
+});
+
+const curriculumLoopController = createCurriculumLoopController();
+
+export const {
+    previewCurriculumMapCsvImportController: previewCurriculumMapCsvImport,
+    applyCurriculumMapCsvImportController: applyCurriculumMapCsvImport,
+    listCurriculumUnitsController: listCurriculumUnits,
+    getUnitHubController: getUnitHub,
+    linkUnitAssessmentController: linkUnitAssessment,
+    unlinkUnitAssessmentController: unlinkUnitAssessment,
+    addUnitResourceController: addUnitResource,
+    removeUnitResourceController: removeUnitResource,
+    listGradebookAssessmentsController: listGradebookAssessments,
+    getUnitResultsController: getUnitResults,
+    getMisconceptionSummaryController: getMisconceptionSummary,
+    createReteachCycleController: createReteachCycle,
+    listReteachCyclesController: listReteachCycles,
+    getReteachCycleController: getReteachCycle,
+    updateReteachCycleController: updateReteachCycle,
+    setStandardLevelOverrideController: setStandardLevelOverride,
+    clearStandardLevelOverrideController: clearStandardLevelOverride,
+    getGradebookAssessmentTagsController: getGradebookAssessmentTags,
+    setGradebookAssessmentTagsController: setGradebookAssessmentTags,
+    getGradebookAssessmentScoresController: getGradebookAssessmentScores,
+    setGradebookAssessmentScoresController: setGradebookAssessmentScores
+} = curriculumLoopController;

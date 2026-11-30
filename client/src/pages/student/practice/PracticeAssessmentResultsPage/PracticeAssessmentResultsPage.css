@@ -45,3 +45,10 @@
 [dir="rtl"] .practice-assessment-results .back-link svg {
     transform: scaleX(-1);
 }
+
+.practice-assessment-results .assessment-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}

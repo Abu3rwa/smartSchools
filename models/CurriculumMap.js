@@ -61,7 +61,8 @@ const standardLinkSchema = new mongoose.Schema({
     code: { type: String, trim: true, default: '' },
     title: { type: String, trim: true, default: '' },
     description: { type: String, trim: true, default: '' },
-    framework: { type: String, trim: true, default: '' }
+    framework: { type: String, trim: true, default: '' },
+    isPriority: { type: Boolean, default: false }
 }, { _id: true });
 
 const customFieldValueSchema = new mongoose.Schema({
@@ -80,7 +81,15 @@ const customFieldValueSchema = new mongoose.Schema({
     }
 }, { _id: false });
 
+const plannedLessonSchema = new mongoose.Schema({
+    lessonKey: { type: String, trim: true, default: '' },
+    title: { type: String, trim: true, maxlength: 220, default: '' },
+    date: { type: Date, default: null },
+    standards: [standardLinkSchema]
+}, { _id: false });
+
 const curriculumItemSchema = new mongoose.Schema({
+    itemKey: { type: String, trim: true, default: '' },
     title: { type: String, trim: true, required: true, maxlength: 220 },
     type: {
         type: String,
@@ -102,10 +111,12 @@ const curriculumItemSchema = new mongoose.Schema({
     performanceTasks: [{ type: String, trim: true }],
     assessment: { type: String, trim: true, default: '' },
     notes: { type: String, trim: true, default: '' },
-    customFieldValues: [customFieldValueSchema]
+    customFieldValues: [customFieldValueSchema],
+    plannedLessons: [plannedLessonSchema]
 }, { _id: true });
 
 const curriculumSectionSchema = new mongoose.Schema({
+    unitKey: { type: String, trim: true, default: '' },
     title: { type: String, trim: true, required: true, maxlength: 220 },
     orderIndex: { type: Number, default: 0, min: 0 },
     sectionType: { type: String, trim: true, default: 'period' },

@@ -1,0 +1,244 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { createUnitResultsService } from '../services/curriculumLoop/unitResultsService.js';
+
+const chain = (value) => {
+    const wrapper = {
+        select: () => wrapper,
+        lean: async () => value
+    };
+    return wrapper;
+};
+
+const unit = {
+    unitKey: 'u1',
+    title: 'Fractions',
+    items: [{
+        startWeek: 1,
+        endWeek: 2,
+        standards: [
+            { standardId: 'std-1', code: '5.NF.1', title: 'Fractions', isPriority: true },
+            { standardId: 'std-2', code: '5.NF.2', title: 'Compare', isPriority: false }
+        ]
+    }]
+};
+
+const map = { academicYear: '2026-2027', sections: [unit] };
+
+const evidenceRow = (studentId, standardId, percent, overrides = {}) => ({
+    studentId,
+    standardId,
+    percent,
+    scale4: null,
+    date: '2026-11-06T00:00:00.000Z',
+    occasionDate: '2026-11-06',
+    sourceTitle: 'Test',
+    precision: 'question',
+    purpose: 'summative',
+    scoredPoints: 3,
+    questions: [],
+    ...overrides
+});
+
+const evidence = {
+    students: [
+        { id: 'stu-1', name: 'Amy' },
+        { id: 'stu-2', name: 'Bilal' },
+        { id: 'stu-3', name: 'Cara' }
+    ],
+    rows: [
+        evidenceRow('stu-1', 'std-1', 90, { questions: [
+            { questionKey: 'Q1', isCorrect: true, chosenOption: null },
+            { questionKey: 'Q2', isCorrect: false, chosenOption: 'B' }
+        ] }),
+        evidenceRow('stu-2', 'std-1', 40, { questions: [
+            { questionKey: 'Q1', isCorrect: false, chosenOption: 'A' },
+            { questionKey: 'Q2', isCorrect: false, chosenOption: 'A' }
+        ] }),
+        evidenceRow('stu-3', 'std-1', 30, { questions: [
+            { questionKey: 'Q1', isCorrect: true, chosenOption: null }
+        ] }),
+        evidenceRow('stu-1', 'std-2', 50),
+        evidenceRow('stu-2', 'std-2', 85)
+    ],
+    sources: [{ sourceType: 'standards_test', sourceId: 'sa-1', title: 'Test', date: '2026-11-06', role: 'unit_test', linked: true }]
+};
+
+const flags = new Map([['stu-1', { absences: 2, hasSupportCase: true }]]);
+
+const standardDocs = [
+    { _id: 'std-1', masteryThreshold: 80 },
+    { _id: 'std-2', masteryThreshold: 60 }
+];
+
+const buildService = (options = {}) => {
+    const serviceOptions = {
+        models: { Standard: { find: () => chain(standardDocs) } },
+        loadUnit: options.loadUnit || (async () => ({ map, unit })),
+        evidenceLoader: async () => options.evidencePayload || evidence,
+        settingsLoader: async () => ({ wholeClassPercent: 50, individualMaxStudents: 3 }),
+        policyLoader: async () => options.policy || {
+            levelCount: 4,
+            meetsPercent: 80,
+            developingPercent: 50,
+            aggregation: 'latest',
+            latestWeight: 0.65,
+            consistencyLevelJump: 2,
+            sufficiency: { instructionalMinPoints: 3, reportedMinPoints: 6, reportedMinOccasions: 2 },
+            reassessment: { maxPerStandard: 2, scoring: 'latest', correctiveRequired: true }
+        },
+        overrideLoader: async () => options.overrides || new Map(),
+        flagsLoader: async () => flags
+    };
+    if (options.assertAccess !== undefined) serviceOptions.assertAccess = options.assertAccess;
+    if (options.resolveTeacher !== undefined) serviceOptions.resolveTeacher = options.resolveTeacher;
+    if (options.canTeach !== undefined) serviceOptions.canTeach = options.canTeach;
+    return createUnitResultsService(serviceOptions);
+};
+
+const scope = {
+    req: { schoolId: 'school-1', user: { _id: 'admin-1', role: 'admin' } },
+    classId: 'class-1',
+    subjectId: 'subject-1',
+    academicYear: '2026-2027',
+    unitKey: 'u1'
+};
+
+test('composes the unit results payload', async () => {
+    const service = buildService();
+    const result = await service.getUnitResults(scope);
+
+    assert.equal(result.unit.key, 'u1');
+    assert.equal(result.unit.title, 'Fractions');
+    assert.equal(result.unit.dateRange.startWeek, 1);
+    assert.equal(result.unit.dateRange.endWeek, 2);
+    assert.ok(result.unit.dateRange.startDate instanceof Date);
+
+    assert.deepEqual(result.standards.map((standard) => standard.id), ['std-1', 'std-2']);
+
+    assert.deepEqual(result.students, [
+        { id: 'stu-1', name: 'Amy', flags: { absences: 2, hasSupportCase: true } },
+        { id: 'stu-2', name: 'Bilal', flags: { absences: 0, hasSupportCase: false } },
+        { id: 'stu-3', name: 'Cara', flags: { absences: 0, hasSupportCase: false } }
+    ]);
+
+    assert.equal(result.cells.length, 6);
+    const metCell = result.cells.find((cell) => cell.studentId === 'stu-1' && cell.standardId === 'std-1');
+    assert.equal(metCell.level, 'met');
+    assert.equal(metCell.latest.percent, 90);
+    assert.equal(metCell.evidenceCount, 1);
+    assert.equal(metCell.scoredPoints, 3);
+    assert.equal(metCell.occasions, 1);
+    assert.equal(metCell.reported.level, 3);
+    assert.equal(metCell.reported.provisional, true);
+    assert.equal(metCell.reported.overridden, false);
+    assert.equal(result.policy.levelCount, 4);
+    const emptyCell = result.cells.find((cell) => cell.studentId === 'stu-3' && cell.standardId === 'std-2');
+    assert.equal(emptyCell.level, 'no_evidence');
+    assert.equal(emptyCell.latest, null);
+
+    const summaryOne = result.standardSummaries.find((summary) => summary.standardId === 'std-1');
+    assert.equal(summaryOne.met, 1);
+    assert.equal(summaryOne.notYet, 2);
+    assert.equal(summaryOne.insufficient, 0);
+    assert.equal(summaryOne.noEvidence, 0);
+    assert.equal(summaryOne.decision, 'whole_class');
+    assert.deepEqual(summaryOne.notYetStudentIds, ['stu-2', 'stu-3']);
+    assert.equal(summaryOne.itemAnalysis.length, 1);
+    assert.equal(summaryOne.itemAnalysis[0].questionKey, 'Q1');
+    assert.equal(summaryOne.itemAnalysis[0].incorrectPercent, 33.33);
+    assert.deepEqual(summaryOne.itemAnalysis[0].mostChosenWrong, { chosenOption: 'A', count: 1 });
+
+    // Exactly half of the two assessed students → whole class.
+    const summaryTwo = result.standardSummaries.find((summary) => summary.standardId === 'std-2');
+    assert.equal(summaryTwo.decision, 'whole_class');
+
+    assert.deepEqual(result.sources, evidence.sources);
+});
+
+test('a teacher override replaces the reported level and records its reason', async () => {
+    const service = buildService({
+        overrides: new Map([['stu-1:std-1', { level: 4, reason: 'Portfolio review' }]])
+    });
+    const result = await service.getUnitResults(scope);
+
+    const cell = result.cells.find((entry) => entry.studentId === 'stu-1' && entry.standardId === 'std-1');
+    assert.equal(cell.reported.level, 4);
+    assert.equal(cell.reported.overridden, true);
+    assert.equal(cell.reported.overrideReason, 'Portfolio review');
+    assert.equal(cell.reported.provisional, false);
+});
+
+test('a single thin row is insufficient and is not counted as not_yet', async () => {
+    const service = buildService({
+        evidencePayload: {
+            students: [
+                { id: 'stu-1', name: 'Amy' },
+                { id: 'stu-2', name: 'Bilal' }
+            ],
+            rows: [
+                evidenceRow('stu-1', 'std-1', 95, { scoredPoints: 1 }),
+                evidenceRow('stu-2', 'std-1', 40, { scoredPoints: 4 })
+            ],
+            sources: []
+        }
+    });
+    const result = await service.getUnitResults(scope);
+
+    const thinCell = result.cells.find((cell) => cell.studentId === 'stu-1' && cell.standardId === 'std-1');
+    assert.equal(thinCell.level, 'insufficient');
+    assert.equal(thinCell.scoredPoints, 1);
+
+    const summaryOne = result.standardSummaries.find((summary) => summary.standardId === 'std-1');
+    assert.equal(summaryOne.insufficient, 1);
+    assert.equal(summaryOne.notYet, 1);
+    assert.deepEqual(summaryOne.notYetStudentIds, ['stu-2']);
+});
+
+test('a unit with no evidence still lists its standards as no_evidence', async () => {
+    const service = buildService({
+        evidencePayload: { students: [], rows: [], sources: [] }
+    });
+    const result = await service.getUnitResults(scope);
+
+    assert.deepEqual(result.cells, []);
+    assert.equal(result.standards.length, 2);
+    for (const summary of result.standardSummaries) {
+        assert.equal(summary.decision, 'none');
+        assert.equal(summary.notYet, 0);
+    }
+});
+
+test('a teacher not assigned to the class and subject is refused before loading the unit', async () => {
+    const service = buildService({
+        assertAccess: undefined,
+        resolveTeacher: async () => ({ _id: 'teacher-1' }),
+        canTeach: async () => false,
+        loadUnit: async () => {
+            throw new Error('loadUnit must not run when access is refused');
+        }
+    });
+
+    await assert.rejects(
+        service.getUnitResults({ ...scope, req: { schoolId: 'school-1', user: { _id: 'user-1', role: 'teacher' } } }),
+        (error) => {
+            assert.equal(error.statusCode, 403);
+            return true;
+        }
+    );
+});
+
+test('an administrator passes the staff check', async () => {
+    let loaded = false;
+    const service = buildService({
+        assertAccess: undefined,
+        loadUnit: async () => {
+            loaded = true;
+            return { map, unit };
+        }
+    });
+
+    await service.getUnitResults(scope);
+    assert.equal(loaded, true);
+});

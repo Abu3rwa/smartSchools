@@ -16,6 +16,7 @@ const tutorCreditEntrySchema = new mongoose.Schema(
         by: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
         conversation: { type: mongoose.Schema.Types.ObjectId, ref: 'TutorConversation', default: null },
         practice: { type: mongoose.Schema.Types.ObjectId, ref: 'TutorPracticeSet', default: null },
+        homework: { type: mongoose.Schema.Types.ObjectId, ref: 'HomeworkHelpSession', default: null },
         createdAt: { type: Date, default: Date.now }
     },
     { timestamps: false }

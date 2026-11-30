@@ -11,6 +11,7 @@ import {
     HiOutlineX
 } from 'react-icons/hi';
 import { useTranslation } from 'react-i18next';
+import InfoTip from '../../../../components/common/InfoTip';
 import {
     buildGoogleFormQuestionCsvTemplate,
     MAX_IMPORT_FILE_BYTES,
@@ -178,8 +179,14 @@ const GoogleFormQuestionEditor = ({ questions = [], onChange, disabled = false }
                         <HiOutlineClipboardList />
                     </span>
                     <div>
-                        <h4 id="quiz-builder-title">{t('assignments:googleForms.questionsTitle')}</h4>
-                        <p>{t('assignments:googleForms.questionsHelp')}</p>
+                        <h4 id="quiz-builder-title" className="quiz-builder__title">
+                            {t('assignments:googleForms.questionsTitle')}
+                            <InfoTip
+                                text={t('assignments:googleForms.questionsHelp')}
+                                label={t('assignments:googleForms.questionsTitle')}
+                                disabled={disabled}
+                            />
+                        </h4>
                     </div>
                 </div>
                 <div className="quiz-builder__actions">

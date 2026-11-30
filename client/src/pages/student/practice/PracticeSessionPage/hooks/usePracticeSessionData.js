@@ -7,10 +7,12 @@ import {
     selectCurrentQuestion, selectLastResult, selectGenerating, selectSubmitting,
     selectPracticeStatus, selectPracticeSessionInfo, selectPracticeStatusMessage,
     selectPracticeStudentFirstName, selectPracticeAssignmentInstructions,
-    selectPracticeSuggestRemediation, selectPracticeSessionContext,
+    selectPracticeSessionAssignment, selectPracticeSuggestRemediation,
+    selectPracticeSessionContext,
     selectPracticeError,
     clearCurrentQuestion, clearLastResult
 } from '../../../../../store/slices/practiceSlice';
+import gradebookConfigService from '../../../../../services/gradebookConfigService';
 import { selectUser } from '../../../../../store/slices/authSlice';
 import toast from 'react-hot-toast';
 import api from '../../../../../config/api';
@@ -39,6 +41,7 @@ const usePracticeSessionData = () => {
     const submittingAnswer = useSelector(selectSubmitting);
     const practiceStatus = useSelector(selectPracticeStatus);
     const sessionInfo = useSelector(selectPracticeSessionInfo);
+    const sessionAssignment = useSelector(selectPracticeSessionAssignment);
     const statusMessage = useSelector(selectPracticeStatusMessage);
     const studentFirstName = useSelector(selectPracticeStudentFirstName);
     const assignmentInstructions = useSelector(selectPracticeAssignmentInstructions);
@@ -56,6 +59,7 @@ const usePracticeSessionData = () => {
     const [sessionStats, setSessionStats] = useState({ asked: 0, correct: 0 });
     const [finalizingAssessment, setFinalizingAssessment] = useState(false);
     const [submitError, setSubmitError] = useState('');
+    const [gradebookCategoryMeta, setGradebookCategoryMeta] = useState(null);
 
     const lastIntegrityLogRef = useRef(0);
     const wasHiddenRef = useRef(false);
@@ -67,6 +71,43 @@ const usePracticeSessionData = () => {
             dispatch(clearLastResult());
         };
     }, [dispatch]);
+
+    // The taking screen shows where a graded assessment counts; the label is
+    // resolved once per session so custom school categories read correctly.
+    const sessionCategoryKey = sessionAssignment?.gradebookCategory || '';
+    const sessionAcademicYear = sessionAssignment?.academicYear || undefined;
+    useEffect(() => {
+        if (!sessionCategoryKey) {
+            setGradebookCategoryMeta(null);
+            return undefined;
+        }
+        let cancelled = false;
+        gradebookConfigService
+            .getCategories(sessionAcademicYear)
+            .then((payload) => {
+                if (cancelled) return;
+                const list = Array.isArray(payload?.data) ? payload.data : [];
+                const match = list.find(
+                    (row) => String(row.key || '').toLowerCase() === sessionCategoryKey.toLowerCase()
+                );
+                setGradebookCategoryMeta(
+                    match
+                        ? {
+                            key: match.key,
+                            label: match.label || match.key,
+                            labelAr: match.labelAr || '',
+                            color: match.color || ''
+                        }
+                        : null
+                );
+            })
+            .catch(() => {
+                if (!cancelled) setGradebookCategoryMeta(null);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [sessionCategoryKey, sessionAcademicYear]);
 
     useEffect(() => {
         const isValidAssignmentId = /^[a-fA-F0-9]{24}$/.test(assignmentId || '');
@@ -302,6 +343,8 @@ const usePracticeSessionData = () => {
         generating,
         submittingAnswer,
         sessionInfo,
+        sessionAssignment,
+        gradebookCategoryMeta,
         statusMessage,
         assignmentInstructions,
         suggestRemediation,

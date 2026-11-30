@@ -12,6 +12,7 @@ import {
     isDepartmentAllowed,
     toObjectIdString
 } from './curriculumUtils.js';
+import { ensureSectionKeys } from '../curriculumLoop/unitKeys.js';
 
 const toWeek = (value) => {
     const number = Number(value);
@@ -127,7 +128,15 @@ export const buildLegacyUnitsFromSections = ({ sections = [] }) => {
     return units;
 };
 
+const normalizePlannedLesson = (lesson = {}) => ({
+    lessonKey: String(lesson.lessonKey || '').trim(),
+    title: String(lesson.title || '').trim(),
+    date: lesson.date || null,
+    standards: Array.isArray(lesson.standards) ? lesson.standards : []
+});
+
 const normalizeItem = (item = {}, index = 0) => ({
+    itemKey: String(item.itemKey || '').trim(),
     title: String(item.title || '').trim() || `Instructional Block ${index + 1}`,
     type: item.type || 'instructional_block',
     orderIndex: Number.isFinite(Number(item.orderIndex)) ? Number(item.orderIndex) : index,
@@ -142,10 +151,12 @@ const normalizeItem = (item = {}, index = 0) => ({
     performanceTasks: toStringList(item.performanceTasks),
     assessment: String(item.assessment || '').trim(),
     notes: String(item.notes || '').trim(),
-    customFieldValues: Array.isArray(item.customFieldValues) ? item.customFieldValues : []
+    customFieldValues: Array.isArray(item.customFieldValues) ? item.customFieldValues : [],
+    plannedLessons: Array.isArray(item.plannedLessons) ? item.plannedLessons.map(normalizePlannedLesson) : []
 });
 
 const normalizeSection = (section = {}, index = 0) => ({
+    unitKey: String(section.unitKey || '').trim(),
     title: String(section.title || '').trim() || `Section ${index + 1}`,
     orderIndex: Number.isFinite(Number(section.orderIndex)) ? Number(section.orderIndex) : index,
     sectionType: String(section.sectionType || 'period').trim(),
@@ -181,9 +192,10 @@ export const buildNormalizedMapPayload = ({ body = {}, settings = {} }) => {
         requestedTemplateKey: body.templateKey
     });
     const sectionsFromBody = normalizeSections(body.sections || []);
-    const sections = sectionsFromBody.length > 0
+    const rawSections = sectionsFromBody.length > 0
         ? sectionsFromBody
         : buildSectionsFromLegacyUnits({ units: body.units || [], template: resolvedTemplate.template });
+    const sections = ensureSectionKeys(rawSections);
     const units = Array.isArray(body.units) && body.units.length > 0
         ? body.units
         : buildLegacyUnitsFromSections({ sections });
@@ -351,7 +363,7 @@ export const buildVersionPayload = ({ sourceMap, req, settings }) => {
         version: Number(source.version || 1) + 1,
         isCurrent: true,
         previousVersionMapId: source._id,
-        sections: source.sections || [],
+        sections: ensureSectionKeys(source.sections || []),
         units: source.units || [],
         planningTemplate: source.planningTemplate || {},
         createdBy: req.user._id,
@@ -379,7 +391,7 @@ export const buildClonePayload = ({ sourceMap, req, settings }) => {
         status: 'draft',
         version: 1,
         isCurrent: true,
-        sections: source.sections || [],
+        sections: ensureSectionKeys(source.sections || []),
         units: source.units || [],
         planningTemplate: source.planningTemplate || {},
         createdBy: req.user._id,

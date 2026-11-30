@@ -14,6 +14,11 @@ import { useEffect, useMemo, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import LoadingState from './LoadingState';
 import { formatStandardLabel } from '../../../../utils/standardLabel';
+import AssessmentKindBadge from '../../../../components/shared/AssessmentKindBadge';
+import {
+    ASSESSMENT_KIND,
+    isHiddenStandardKind
+} from '../../../../utils/assessmentKind';
 
 const StandardAssignList = ({
     loading,
@@ -62,11 +67,6 @@ const StandardAssignList = ({
         const normalized = String(status || '').toLowerCase();
         return t(`standardAssign:workflowStatus.${normalized}`, { defaultValue: normalized });
     };
-
-    const getSessionModeLabel = (sessionType = '') =>
-        sessionType === 'assessment'
-            ? t('standardAssign:modes.gradedAssessment')
-            : t('standardAssign:modes.practice');
 
     const getDueDateState = (dueDate) => {
         if (!dueDate) return 'no_due';
@@ -134,7 +134,7 @@ const StandardAssignList = ({
                         <tr>
                             <th>{t('standardAssign:list.assignmentTitle', 'Assignment Title')}</th>
                             <th>{t('standardAssign:list.classSubject', 'Class · Subject')}</th>
-                            <th>{t('standardAssign:list.modeHeader', 'Mode')}</th>
+                            <th>{t('standardAssign:list.kindHeader', 'Kind')}</th>
                             <th>{t('standardAssign:list.questionsHeader', 'Questions')}</th>
                             <th>{t('standardAssign:list.dueDate', 'Due')}</th>
                             <th className="assign-table__actions-col">{t('standardAssign:list.actions', 'Actions')}</th>
@@ -145,12 +145,16 @@ const StandardAssignList = ({
                             const isOwner = isAdmin ||
                                 assignment.teacher?.user?._id === user?._id ||
                                 assignment.teacher?.user === user?._id;
+                            const assignmentKind = assignment.assessmentKind;
                             const isAssessment = assignment.practiceConfig?.sessionType === 'assessment';
                             const hasQuestionPool = Number(assignment.questionWorkflow?.preGeneratedQuestionCount) > 0;
                             const workflowStatus = String(assignment.questionWorkflow?.status || '').toLowerCase();
                             const dueState = getDueDateState(assignment.dueDate);
                             const dueLabel = getDueDateStateLabel(dueState);
-                            const isGeneralTest = assignment.standard?.category === 'general_assessment';
+                            const isGeneralTest =
+                                assignmentKind === ASSESSMENT_KIND.GENERAL_TEST ||
+                                assignment.standard?.category === 'general_assessment';
+                            const isHiddenKind = isHiddenStandardKind(assignmentKind);
                             const standardDescription = isGeneralTest
                                 ? t('standardAssign:list.generalTestDescription')
                                 : getStandardDescription(assignment.standard);
@@ -173,7 +177,7 @@ const StandardAssignList = ({
                                                 )}
                                         </div>
                                         <span className="assign-table__sub" title={standardDescription}>
-                                            {isGeneralTest
+                                            {isHiddenKind
                                                 ? t('standardAssign:list.generalTest')
                                                 : (formatStandardLabel(assignment.standard) || assignment.standard?.code || '—')}
                                         </span>
@@ -185,9 +189,7 @@ const StandardAssignList = ({
                                         </div>
                                     </td>
                                     <td>
-                                        <span className={`assign-chip ${isAssessment ? 'assign-chip--assessment' : 'assign-chip--practice'}`}>
-                                            {getSessionModeLabel(assignment.practiceConfig?.sessionType)}
-                                        </span>
+                                        <AssessmentKindBadge kind={assignmentKind} />
                                     </td>
                                     <td>
                                         <div className="assign-table__stack">

@@ -58,7 +58,8 @@
     "gradeAnalytics": "تحليلات الدرجات",
     "parentGradebook": "دفتر درجات ولي الأمر",
     "traditionalReportCards": "شهادات التقويم التقليدية",
-    "studentSupport": "دعم الطلاب"
+    "studentSupport": "دعم الطلاب",
+    "curriculumLoop": "حلقة المنهج والتقييم"
   },
   "upgradePrompt": {
     "lockedTitle": "{{feature}} مقفلة",

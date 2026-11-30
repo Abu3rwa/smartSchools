@@ -13,7 +13,7 @@ const useStudentMyAssignmentsPaginated = ({
   academicYear,
   semester,
   q,
-  type,
+  category,
   state,
   subject,
   sort,
@@ -23,7 +23,7 @@ const useStudentMyAssignmentsPaginated = ({
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState(EMPTY_PAGINATION);
   const [sourceErrors, setSourceErrors] = useState([]);
-  const [facets, setFacets] = useState({ subjects: [] });
+  const [facets, setFacets] = useState({ subjects: [], categories: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadToken, setReloadToken] = useState(0);
@@ -46,7 +46,7 @@ const useStudentMyAssignmentsPaginated = ({
             academicYear: academicYear || undefined,
             semester: semester || undefined,
             q: q || undefined,
-            type: type || undefined,
+            category: category || undefined,
             state: state || undefined,
             subject: subject || undefined,
             sort: sort || undefined,
@@ -62,6 +62,7 @@ const useStudentMyAssignmentsPaginated = ({
         setSourceErrors(Array.isArray(data.sourceErrors) ? data.sourceErrors : []);
         setFacets({
           subjects: Array.isArray(data.facets?.subjects) ? data.facets.subjects : [],
+          categories: Array.isArray(data.facets?.categories) ? data.facets.categories : [],
         });
         hasLoadedRef.current = true;
       } catch (requestError) {
@@ -83,7 +84,7 @@ const useStudentMyAssignmentsPaginated = ({
     return () => {
       controller.abort();
     };
-  }, [academicYear, semester, q, type, state, subject, sort, page, limit, reloadToken]);
+  }, [academicYear, semester, q, category, state, subject, sort, page, limit, reloadToken]);
 
   return {
     items,

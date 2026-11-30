@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collectAssignmentResources, getSafeUrl } from './assignmentDetailPresentation.js';
+import { collectAssignmentResources, formatNumber, getSafeUrl } from './assignmentDetailPresentation.js';
 
 test('resources combine external links, Drive files and uploaded files', () => {
   const resources = collectAssignmentResources({
@@ -40,4 +40,14 @@ test('the same URL is listed once and credentialed URLs are rejected', () => {
 
   assert.equal(resources.length, 1);
   assert.equal(getSafeUrl('https://user:pass@example.com/doc'), null);
+});
+
+test('formatNumber shows scores in the page locale and blanks empty values', () => {
+  assert.equal(formatNumber(10, 'en-GB'), '10');
+  assert.equal(formatNumber(2.5, 'en-GB'), '2.5');
+  assert.equal(formatNumber('', 'en-GB'), '');
+  assert.equal(formatNumber(null, 'en-GB'), '');
+  assert.equal(formatNumber(undefined, 'en-GB'), '');
+  // Arabic reads Arabic-Indic digits, matching the results page.
+  assert.equal(formatNumber(3, 'ar-EG'), '٣');
 });

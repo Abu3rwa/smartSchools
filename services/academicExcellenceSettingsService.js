@@ -1,6 +1,9 @@
 import School from '../models/School.js';
 import AcademicExcellenceExclusion from '../models/AcademicExcellenceExclusion.js';
-import { normalizeAcademicExcellenceSettings } from '../utils/academicExcellenceSettings.js';
+import {
+    normalizeAcademicExcellenceSettings,
+    normalizeAssessmentPolicy
+} from '../utils/academicExcellenceSettings.js';
 
 const toIdString = (value) => {
     if (!value) return '';
@@ -53,11 +56,26 @@ export const getSchoolAcademicExcellenceSettings = async (schoolId) => {
     return normalizeAcademicExcellenceSettings(school?.settings?.academicExcellence || {});
 };
 
-export const updateSchoolAcademicExcellenceSettings = async (schoolId, updates = {}) => {
+export const updateSchoolAcademicExcellenceSettings = async (schoolId, updates = {}, options = {}) => {
     const school = await School.findById(schoolId);
     if (!school) return null;
 
     const current = normalizeAcademicExcellenceSettings(school?.settings?.academicExcellence || {});
+    const nextPolicy = normalizeAssessmentPolicy({
+        ...current.assessmentPolicy,
+        ...(updates.assessmentPolicy || {}),
+        sufficiency: {
+            ...current.assessmentPolicy?.sufficiency,
+            ...(updates.assessmentPolicy?.sufficiency || {})
+        },
+        reassessment: {
+            ...current.assessmentPolicy?.reassessment,
+            ...(updates.assessmentPolicy?.reassessment || {})
+        }
+    });
+    const policyChanges = diffPolicy(current.assessmentPolicy, nextPolicy);
+    const history = current.assessmentPolicyHistory || [];
+
     const merged = {
         ...current,
         ...updates,
@@ -65,6 +83,18 @@ export const updateSchoolAcademicExcellenceSettings = async (schoolId, updates =
             ...current.thresholds,
             ...(updates.thresholds || {})
         },
+        reteach: {
+            ...current.reteach,
+            ...(updates.reteach || {})
+        },
+        assessmentPolicy: nextPolicy,
+        assessmentPolicyHistory: policyChanges.length > 0
+            ? [...history, {
+                at: new Date(),
+                by: options.updatedBy || null,
+                changes: policyChanges
+            }]
+            : history,
         notificationDefaults: {
             ...current.notificationDefaults,
             ...(updates.notificationDefaults || {}),
@@ -85,6 +115,31 @@ export const updateSchoolAcademicExcellenceSettings = async (schoolId, updates =
     return normalizeAcademicExcellenceSettings(school.settings.academicExcellence);
 };
 
+const POLICY_PATHS = [
+    'levelCount',
+    'meetsPercent',
+    'developingPercent',
+    'sufficiency.instructionalMinPoints',
+    'sufficiency.reportedMinPoints',
+    'sufficiency.reportedMinOccasions',
+    'aggregation',
+    'latestWeight',
+    'consistencyLevelJump',
+    'reassessment.maxPerStandard',
+    'reassessment.scoring',
+    'reassessment.correctiveRequired'
+];
+
+const readPath = (source, path) => path.split('.').reduce(
+    (value, key) => (value === null || value === undefined ? undefined : value[key]),
+    source
+);
+
+// Records only real changes so a repeated save does not fill the history.
+const diffPolicy = (before = {}, after = {}) => POLICY_PATHS
+    .map((path) => ({ path, from: readPath(before, path), to: readPath(after, path) }))
+    .filter((change) => change.from !== change.to);
+
 export const getEffectiveAcademicExcellenceThresholds = async (schoolId, classId = null, subjectId = null) => {
     const settings = await getSchoolAcademicExcellenceSettings(schoolId);
     if (!settings) return null;
@@ -95,6 +150,16 @@ export const getEffectiveAcademicExcellenceThresholds = async (schoolId, classId
         thresholds: override?.thresholds || settings.thresholds,
         override: override || null
     };
+};
+
+export const getEffectiveReteachSettings = async (schoolId) => {
+    const settings = await getSchoolAcademicExcellenceSettings(schoolId);
+    return settings?.reteach || normalizeAcademicExcellenceSettings({}).reteach;
+};
+
+export const getEffectiveAssessmentPolicy = async (schoolId) => {
+    const settings = await getSchoolAcademicExcellenceSettings(schoolId);
+    return settings?.assessmentPolicy || normalizeAssessmentPolicy({});
 };
 
 export const createExclusion = async (creatorId, exclusionData = {}) => {
@@ -178,6 +243,8 @@ export default {
     getSchoolAcademicExcellenceSettings,
     updateSchoolAcademicExcellenceSettings,
     getEffectiveAcademicExcellenceThresholds,
+    getEffectiveReteachSettings,
+    getEffectiveAssessmentPolicy,
     createExclusion,
     toggleExclusion,
     getActiveExclusions

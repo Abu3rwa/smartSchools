@@ -142,6 +142,35 @@ mask-image:  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' f
 
 .lesson-table .lesson-title-cell {
     min-width: 220px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.lesson-unit-label {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.lesson-unit-label.is-missing {
+    color: var(--warning-600, #d97706);
+}
+
+.lesson-unit-results-link {
+    align-self: flex-start;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--primary);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.lesson-unit-results-link:hover {
+    color: var(--primary-hover, var(--primary));
 }
 
 .lesson-table .lesson-title {
@@ -769,4 +798,78 @@ mask-image:  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' f
     .lesson-table .lesson-title-cell {
         min-width: 150px;
     }
+}
+
+.lesson-unit-picker {
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+}
+
+.lesson-unit-picker-header h4 {
+    margin: 0 0 4px;
+    font-size: 14px;
+}
+
+.lesson-unit-picker-header p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.lesson-unit-picker .form-row {
+    margin-top: 12px;
+}
+
+.lesson-unit-picker-note {
+    margin: 8px 0 0;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.lesson-unit-picker-note.is-error {
+    color: var(--warning-600, #d97706);
+}
+
+.lesson-unit-standards {
+    margin-top: 12px;
+}
+
+.lesson-unit-standards > span {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.lesson-unit-standard-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.lesson-unit-standard-chips .standard-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.lesson-unit-standard-chips .standard-chip svg {
+    color: var(--warning-500, #f59e0b);
+}
+
+.lesson-unit-standard-chips .standard-chip:hover {
+    background: var(--bg-tertiary);
+}
+
+.lesson-unit-standard-chips .standard-chip.is-priority {
+    border-color: var(--warning-500, #f59e0b);
 }

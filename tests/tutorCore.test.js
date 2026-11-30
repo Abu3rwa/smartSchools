@@ -24,6 +24,9 @@ import {
   summarizeLessonsByUnit,
   validateLessonImport,
   walletNotice,
+  ladderInstructions,
+  LANGUAGE_NAMES,
+  EXPLAIN_SOLUTION_RULES,
 } from "../services/tutorCore.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -569,6 +572,54 @@ test("an opening reply keeps its opening stage and never counts as a try", () =>
     /Have you ever smelled something from across a room\?/,
   );
   assert.equal(countTries([{ role: "tutor", stage: "opening" }]), 0);
+});
+
+test("the straight-answer stages are accepted and the guide ladder never leaks into them", () => {
+  const solution = readVoiceReply(
+    '{"stage":"solution","verdict":"none","lead":"The answer is five.","blocks":[{"type":"steps","items":["Start at two.","Count on three more."]}],"followUp":"What is 4 + 1?"}',
+  );
+  assert.equal(solution.stage, "solution");
+  assert.equal(solution.verdict, "none");
+  assert.equal(solution.blocks[0].type, "steps");
+  const feedback = readVoiceReply(
+    '{"stage":"feedback","verdict":"partly","lead":"Close.","followUp":"Try again."}',
+  );
+  assert.equal(feedback.stage, "feedback");
+  assert.equal(feedback.verdict, "partly");
+});
+
+test("the explain voice prompt swaps the guide ladder for the shared solution rules", () => {
+  const base = {
+    transcript: "can you show me the steps",
+    lessons: [lesson("a")],
+    grade: 5,
+    language: "en",
+    assessmentMode: true,
+  };
+  const guide = buildVoicePrompt({ ...base, mode: "guide" });
+  const explain = buildVoicePrompt({ ...base, mode: "explain" });
+  // Guide at zero tries never hands over the answer and never carries the
+  // solution rules the written helper shares (§13.7 guide leak).
+  assert.equal(guide.includes(EXPLAIN_SOLUTION_RULES), false);
+  assert.match(guide, /Do NOT reveal the answer/);
+  assert.match(guide, /Do not hand over finished homework/);
+  assert.match(explain, /The student asked for the worked solution/);
+  assert.match(explain, /Set "stage" to "solution"/);
+  assert.match(explain, /Then ask ONE short practice question/);
+  assert.equal(explain.includes("Do not hand over finished homework"), false);
+  assert.equal(explain.includes("WHEN THE STUDENT IS STUCK"), false);
+  assert.equal(explain.includes("WRAP UP"), false);
+  // The feedback ladder takes over once the practice question is on the board.
+  const answering = buildVoicePrompt({
+    ...base,
+    mode: "explain",
+    board: [
+      { role: "student", text: "show me how" },
+      { role: "tutor", stage: "solution", spoken: "Two plus three is five." },
+    ],
+  });
+  assert.match(answering, /The student is answering your practice question/);
+  assert.equal(answering.includes("The student asked for the worked solution"), false);
 });
 
 test("a spoken reply is parsed into a lead and typed blocks", () => {
@@ -1300,4 +1351,40 @@ test("student-facing credit and access copy carries no prices or jargon", () => 
   for (const copy of studentStrings) {
     assert.equal(/cent|token|USD|\$|API|model/i.test(copy), false, copy);
   }
+});
+
+test("the extracted ladder leaves every written-tutor prompt byte-identical", () => {
+  // Fixtures were captured from buildTutorPrompt before ladderInstructions existed (§5.3).
+  const fixtures = JSON.parse(read("tests/fixtures/tutorPrompt.ladder.json"));
+  const input = {
+    question: "Why is 3/4 bigger than 2/3?",
+    lessons: [
+      {
+        title: "Comparing fractions",
+        unit: "Unit 2",
+        content: "A fraction shows equal parts of a whole.",
+      },
+    ],
+    standards: [
+      { code: "5.NF.2", description: "Compare fractions with unlike denominators." },
+    ],
+    subjectName: "Math",
+    grade: 5,
+    language: "en",
+    languageLevel: "support",
+    selectedLesson: null,
+    history: [{ role: "student", text: "I think 2/3 is bigger because 3 is bigger." }],
+  };
+  for (const tries of [0, 1, 2]) {
+    assert.equal(buildTutorPrompt({ ...input, tries }), fixtures[String(tries)]);
+  }
+});
+
+test("the ladder is the single source both prompts read", () => {
+  assert.equal(typeof ladderInstructions, "function");
+  assert.match(ladderInstructions(0), /has not tried yet/);
+  assert.match(ladderInstructions(1), /tried once/);
+  assert.match(ladderInstructions(2), /tried 2 times/);
+  assert.equal(ladderInstructions(99), ladderInstructions(2));
+  assert.equal(LANGUAGE_NAMES.ar, "Arabic");
 });

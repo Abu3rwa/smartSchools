@@ -140,6 +140,7 @@
       "rowLabel": "Preview email for {{name}}"
     },
     "setupLabel": "Grade entry setup",
+    "standardsButton": "Quiz standards",
     "draft": {
       "restored": "Restored your unsaved draft from {{time}}.",
       "discard": "Discard draft",

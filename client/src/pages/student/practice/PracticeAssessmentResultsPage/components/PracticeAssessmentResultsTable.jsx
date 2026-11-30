@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { formatStandardLabel } from "../../../../../utils/standardLabel";
+import AssessmentKindBadge from "../../../../../components/shared/AssessmentKindBadge";
+import { isHiddenStandardKind } from "../../../../../utils/assessmentKind";
 
 const formatStatus = (status) =>
   String(status || "not_started")
@@ -35,8 +37,17 @@ export default function PracticeAssessmentResultsTable({ items }) {
           ) : (
             items.map((item) => (
               <tr key={item.assignmentId}>
-                <td>{item.title}</td>
-                <td>{formatStandardLabel(item.standard) || t("results.notAvailable")}</td>
+                <td>
+                  <div className="assessment-cell">
+                    <span>{item.title}</span>
+                    {item.assessmentKind ? <AssessmentKindBadge kind={item.assessmentKind} /> : null}
+                  </div>
+                </td>
+                <td>
+                  {isHiddenStandardKind(item.assessmentKind)
+                    ? "—"
+                    : formatStandardLabel(item.standard) || t("results.notAvailable")}
+                </td>
                 <td>{translateStatus(item.status)}</td>
                 <td>
                   {item.score !== null && item.score !== undefined

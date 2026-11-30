@@ -24,6 +24,7 @@ import {
   normalizeWordSupport,
   resolveWritingWordSupport,
 } from "./writingWordSupportService.js";
+import { resolveGradebookCategory } from "../utils/gradebookCategories.js";
 import {
   STAGE_LABELS,
   buildDraftSections,
@@ -413,6 +414,14 @@ export const createAssignment = async ({
       })
     : null;
 
+  const category = await resolveGradebookCategory({
+    schoolId,
+    academicYear,
+    requested: payload.gradebookCategory,
+    fallback: "project",
+  });
+  if (!category.isValid) throw badRequest("Unknown gradebook category.");
+
   const assignment = await WritingAssignment.create({
     school: schoolId,
     academicYear: academicYear || undefined,
@@ -429,6 +438,7 @@ export const createAssignment = async ({
     students: audience.students,
     audienceMode: audienceModeFor(payload),
     dueDate: payload.dueDate ? new Date(payload.dueDate) : undefined,
+    gradebookCategory: category.category || "project",
     isActive: payload.isActive !== false,
     isTemplate: payload.isTemplate === true,
     minWords: Math.max(Number(payload.minWords) || 0, 0),
@@ -504,6 +514,16 @@ export const updateAssignment = async ({
     assignment.dueDate = payload.dueDate
       ? new Date(payload.dueDate)
       : undefined;
+  if (payload.gradebookCategory !== undefined) {
+    const category = await resolveGradebookCategory({
+      schoolId,
+      academicYear: assignment.academicYear,
+      requested: payload.gradebookCategory,
+      fallback: assignment.gradebookCategory || "project",
+    });
+    if (!category.isValid) throw badRequest("Unknown gradebook category.");
+    assignment.gradebookCategory = category.category || "project";
+  }
   if (payload.isActive !== undefined)
     assignment.isActive = payload.isActive !== false;
   if (payload.isTemplate !== undefined)

@@ -136,6 +136,7 @@ export const buildAssignmentEditForm = (assignment, selectedSemester) => {
         dueDate: toDateInput(assignment?.dueDate),
         instructions: assignment?.instructions || '',
         aiLanguages: normalizeAiLanguages(assignment?.questionWorkflow?.aiLanguages),
+        gradebookCategory: assignment?.gradebookCategory || '',
         practiceConfig: {
             sessionType: assignment?.practiceConfig?.sessionType || 'practice',
             questionLimit: assignment?.practiceConfig?.questionLimit || '',

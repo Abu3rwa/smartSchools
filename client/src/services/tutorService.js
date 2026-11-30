@@ -13,15 +13,25 @@ export const tutorService = {
   voiceHome: (params, options = {}) => api.get('/tutor/voice', { params, ...options }),
   startVoiceSession: (body) => api.post('/tutor/voice/sessions', body),
   voiceSession: (id) => api.get(`/tutor/voice/sessions/${id}`),
-  voiceTurn: (id, { audio, text, durationMs, lazy = false } = {}) => {
+  voiceTurn: (id, { audio, text, durationMs, lazy = false, mode = "" } = {}) => {
     const form = new FormData();
     if (audio) form.append('audio', audio, `turn-${Date.now()}.webm`);
     if (lazy) form.append('audio', 'lazy');
     if (text) form.append('text', text);
     if (durationMs) form.append('durationMs', String(durationMs));
+    if (mode) form.append('mode', mode);
     return api.post(`/tutor/voice/sessions/${id}/turn`, form, {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 180000
+    });
+  },
+  voiceTranscribe: (id, { audio, durationMs } = {}) => {
+    const form = new FormData();
+    if (audio) form.append('audio', audio, `hear-${Date.now()}.webm`);
+    if (durationMs) form.append('durationMs', String(durationMs));
+    return api.post(`/tutor/voice/sessions/${id}/transcribe`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 120000
     });
   },
   voiceClip: (id, turnId, clipIndex, options = {}) => api.get(
@@ -30,9 +40,23 @@ export const tutorService = {
   ),
   endVoiceSession: (id) => api.post(`/tutor/voice/sessions/${id}/end`),
 
+  // Student homework helper
+  homeworkHome: (params) => api.get('/tutor/homework', { params }),
+  startHomework: (form, options = {}) => api.post('/tutor/homework/sessions', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 180000,
+    ...options
+  }),
+  homeworkSession: (id) => api.get(`/tutor/homework/sessions/${id}`),
+  homeworkTurn: (id, body) => api.post(`/tutor/homework/sessions/${id}/turn`, body, { timeout: 120000 }),
+  homeworkLessons: () => api.get('/tutor/homework/lessons'),
+  startLessonHomework: (lessonId, options = {}) => api.post(`/tutor/homework/lessons/${lessonId}/start`, {}, options),
+
   // Teacher
   conversations: (params) => api.get('/tutor/conversations', { params }),
   conversation: (id) => api.get(`/tutor/conversations/${id}`),
+  homeworkStaff: (params) => api.get('/tutor/homework/staff', { params }),
+  homeworkStaffSession: (id) => api.get(`/tutor/homework/staff/${id}`),
 
   // Admin
   overview: () => api.get('/tutor/admin/overview'),
