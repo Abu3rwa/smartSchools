@@ -105,8 +105,10 @@
       "sourceRemoved": "المصدر محذوف",
       "sourceTypes": {
         "standard_assignment": "اختبار معايير",
-        "gradebook_assessment": "اختبار من دفتر الدرجات"
-      }
+        "gradebook_assessment": "اختبار من دفتر الدرجات",
+        "google_form": "اختبار من نماذج Google"
+      },
+      "questionTags": "روابط الأسئلة"
     },
     "resources": {
       "title": "المصادر",
@@ -128,7 +130,8 @@
       "title": "ربط تقييم",
       "tabs": {
         "tests": "اختبارات المعايير",
-        "quizzes": "اختبارات دفتر الدرجات"
+        "quizzes": "اختبارات دفتر الدرجات",
+        "forms": "نماذج Google"
       },
       "roleLabel": "دور التقييم",
       "loadFailed": "تعذّرت تحميل قوائم التقييمات.",
@@ -140,7 +143,26 @@
       "students": "{{countText}} طالبًا",
       "cancel": "إلغاء",
       "link": "ربط",
-      "linking": "جارٍ الربط…"
+      "linking": "جارٍ الربط…",
+      "formsEmpty": "لا توجد اختبارات نماذج Google لهذا الصف والمادة.",
+      "noQuestionsTagged": "لم يتم ربط أي سؤال بمعيار بعد.",
+      "tagQuestions": "ربط الأسئلة",
+      "formQuestions": "{{tagged}} من {{total}} سؤالًا مرتبطة"
+    },
+    "formTags": {
+      "title": "ربط أسئلة النموذج",
+      "subtitle": "اربط كل سؤال بالمعيار الذي يقيسه. الأسئلة المرتبطة والمصححة فقط تُحتسب كدليل.",
+      "loadFailed": "تعذّر تحميل أسئلة النموذج.",
+      "noQuestions": "لا توجد أسئلة في هذا النموذج لربطها.",
+      "standardLabel": "المعيار",
+      "noStandard": "بلا معيار",
+      "points": "{{points}} نقطة",
+      "taggedCount": "{{tagged}} من {{total}} مرتبطة",
+      "save": "حفظ الروابط",
+      "saving": "جارٍ الحفظ…",
+      "saved": "تم حفظ الروابط.",
+      "saveFailed": "تعذّر حفظ الروابط.",
+      "outsideGradeNotice": "بعض المعايير خارج صف هذه الفئة. تم حفظها مع ذلك."
     }
   },
   "priority": {

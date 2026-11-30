@@ -12,6 +12,7 @@ import {
     UNIT_ASSESSMENT_SOURCE_TYPES
 } from '../../constants/curriculumLoop.js';
 import StandardAssignment from '../../models/StandardAssignment.js';
+import Assignment from '../../models/Assignment.js';
 import Grade from '../../models/Grade.js';
 import Standard from '../../models/Standard.js';
 import CurriculumUnitAssessment from '../../models/CurriculumUnitAssessment.js';
@@ -29,12 +30,13 @@ const toLinkPayload = (link = {}, sourceRemoved = false) => ({
     title: String(link.titleSnapshot || ''),
     standardAssignmentId: link.standardAssignment ? String(link.standardAssignment) : null,
     assessmentGroupId: link.assessmentGroupId ? String(link.assessmentGroupId) : null,
+    formAssignmentId: link.googleFormAssignment ? String(link.googleFormAssignment) : null,
     sourceRemoved
 });
 
 export const createUnitAssessmentService = ({
     repository = curriculumRepository,
-    models = { StandardAssignment, Grade, Standard, CurriculumUnitAssessment },
+    models = { StandardAssignment, Assignment, Grade, Standard, CurriculumUnitAssessment },
     resolveTeacher = resolveTeacherProfile,
     canTeach = isTeacherAuthorizedForClassSubject,
     resourceLister = (scope) => unitResourceService.listResourcesForUnit(scope)
@@ -43,11 +45,38 @@ export const createUnitAssessmentService = ({
         sourceType,
         standardAssignmentId,
         assessmentGroupId,
+        formAssignmentId,
         schoolId,
         classId,
         subjectId,
         academicYear
     }) => {
+        if (sourceType === 'google_form') {
+            assertCondition(formAssignmentId, 400, 'Choose a Google Form quiz to link', { code: 'ASSESSMENT_LINK_SOURCE_REQUIRED' });
+
+            const formAssignment = await models.Assignment.findOne({
+                _id: formAssignmentId,
+                school: schoolId,
+                class: classId,
+                subject: subjectId,
+                academicYear,
+                assignmentTypeKey: 'google_form'
+            }).select('title').lean();
+            assertCondition(
+                formAssignment,
+                404,
+                'The Google Form quiz was not found',
+                { code: 'ASSESSMENT_SOURCE_MISSING' }
+            );
+
+            return {
+                standardAssignment: null,
+                assessmentGroupId: null,
+                googleFormAssignment: formAssignment._id,
+                titleSnapshot: String(formAssignment.title || '').slice(0, 200)
+            };
+        }
+
         if (sourceType === 'standard_assignment') {
             assertCondition(standardAssignmentId, 400, 'Choose a standards test to link', { code: 'ASSESSMENT_LINK_SOURCE_REQUIRED' });
 
@@ -87,6 +116,7 @@ export const createUnitAssessmentService = ({
             return {
                 standardAssignment: assignment._id,
                 assessmentGroupId: null,
+                googleFormAssignment: null,
                 titleSnapshot: String(assignment.title || '').slice(0, 200)
             };
         }
@@ -104,7 +134,7 @@ export const createUnitAssessmentService = ({
         assertCondition(gradeRow, 404, 'The gradebook quiz was not found', { code: 'ASSESSMENT_SOURCE_MISSING' });
 
         const title = String(gradeRow.title || gradeRow.category || gradeRow.gradeType || '').slice(0, 200);
-        return { standardAssignment: null, assessmentGroupId: groupId, titleSnapshot: title };
+        return { standardAssignment: null, assessmentGroupId: groupId, googleFormAssignment: null, titleSnapshot: title };
     };
 
     const linkAssessment = async ({
@@ -116,7 +146,8 @@ export const createUnitAssessmentService = ({
         role,
         sourceType,
         standardAssignmentId = null,
-        assessmentGroupId = null
+        assessmentGroupId = null,
+        formAssignmentId = null
     }) => {
         assertCondition(UNIT_ASSESSMENT_ROLES.includes(role), 400, 'Choose an assessment role', { code: 'ASSESSMENT_LINK_ROLE_INVALID' });
         assertCondition(UNIT_ASSESSMENT_SOURCE_TYPES.includes(sourceType), 400, 'Unknown assessment source', { code: 'ASSESSMENT_LINK_SOURCE_INVALID' });
@@ -130,6 +161,7 @@ export const createUnitAssessmentService = ({
             sourceType,
             standardAssignmentId,
             assessmentGroupId,
+            formAssignmentId,
             schoolId: req.schoolId,
             classId,
             subjectId,
@@ -144,7 +176,8 @@ export const createUnitAssessmentService = ({
             unitKey: String(unitKey),
             sourceType,
             standardAssignment: source.standardAssignment,
-            assessmentGroupId: source.assessmentGroupId
+            assessmentGroupId: source.assessmentGroupId,
+            googleFormAssignment: source.googleFormAssignment
         }).lean();
         assertCondition(!existing, 409, 'This assessment is already linked to the unit', { code: 'ASSESSMENT_LINK_EXISTS' });
 
@@ -160,6 +193,7 @@ export const createUnitAssessmentService = ({
                 sourceType,
                 standardAssignment: source.standardAssignment,
                 assessmentGroupId: source.assessmentGroupId,
+                googleFormAssignment: source.googleFormAssignment,
                 titleSnapshot: source.titleSnapshot,
                 createdBy: req.user?._id || null
             });
@@ -202,8 +236,11 @@ export const createUnitAssessmentService = ({
         const groupIds = links
             .filter((link) => link.sourceType === 'gradebook_assessment' && link.assessmentGroupId)
             .map((link) => link.assessmentGroupId);
+        const formAssignmentIds = links
+            .filter((link) => link.sourceType === 'google_form' && link.googleFormAssignment)
+            .map((link) => link.googleFormAssignment);
 
-        const [assignments, existingGroups] = await Promise.all([
+        const [assignments, existingGroups, formAssignments] = await Promise.all([
             assignmentIds.length
                 ? models.StandardAssignment.find({ _id: { $in: assignmentIds } }).select('title').lean()
                 : Promise.resolve([]),
@@ -215,16 +252,25 @@ export const createUnitAssessmentService = ({
                     academicYear,
                     assessmentGroupId: { $in: groupIds }
                 })
+                : Promise.resolve([]),
+            formAssignmentIds.length
+                ? models.Assignment.find({ _id: { $in: formAssignmentIds } }).select('title').lean()
                 : Promise.resolve([])
         ]);
 
         const existingAssignmentIds = new Set(assignments.map((assignment) => String(assignment._id)));
         const existingGroupIds = new Set(existingGroups.map((groupId) => String(groupId)));
+        const existingFormIds = new Set(formAssignments.map((assignment) => String(assignment._id)));
 
         return links.map((link) => {
-            const removed = link.sourceType === 'standard_assignment'
-                ? !existingAssignmentIds.has(String(link.standardAssignment))
-                : !existingGroupIds.has(String(link.assessmentGroupId));
+            let removed;
+            if (link.sourceType === 'standard_assignment') {
+                removed = !existingAssignmentIds.has(String(link.standardAssignment));
+            } else if (link.sourceType === 'google_form') {
+                removed = !existingFormIds.has(String(link.googleFormAssignment));
+            } else {
+                removed = !existingGroupIds.has(String(link.assessmentGroupId));
+            }
             return toLinkPayload(link, removed);
         });
     };

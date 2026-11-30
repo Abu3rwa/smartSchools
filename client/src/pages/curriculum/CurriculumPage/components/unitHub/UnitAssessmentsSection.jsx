@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 const ASSESSMENT_ROLES = ['pre_check', 'quick_check', 'unit_test', 'performance_task'];
 
-const UnitAssessmentsSection = ({ assessments, busy, onOpenLink, onUnlink, onOpenStandards }) => {
+const UnitAssessmentsSection = ({ assessments, busy, onOpenLink, onUnlink, onOpenStandards, onOpenFormTags }) => {
   const { t } = useTranslation('curriculumLoop');
 
   const grouped = ASSESSMENT_ROLES
@@ -44,6 +44,16 @@ const UnitAssessmentsSection = ({ assessments, busy, onOpenLink, onUnlink, onOpe
                       disabled={busy}
                     >
                       {t('hub.assessments.standards')}
+                    </button>
+                  )}
+                  {item.sourceType === 'google_form' && item.formAssignmentId && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => onOpenFormTags(item)}
+                      disabled={busy}
+                    >
+                      {t('hub.assessments.questionTags')}
                     </button>
                   )}
                   <button

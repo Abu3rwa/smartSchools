@@ -14,9 +14,11 @@ import { hasAnyEvidence, indexSummaries } from '../utils/unitResultsPresentation
 import { buildReteachAssignQuery, buildReteachLessonQuery } from '../../../../../utils/reteachPrefill';
 import curriculumLoopService from '../../../../../services/curriculumLoopService';
 
-const sourceTypeLabelKey = (sourceType) => (sourceType === 'standards_test'
-  ? 'hub.assessments.sourceTypes.standard_assignment'
-  : 'hub.assessments.sourceTypes.gradebook_assessment');
+const sourceTypeLabelKey = (sourceType) => {
+  if (sourceType === 'standards_test') return 'hub.assessments.sourceTypes.standard_assignment';
+  if (sourceType === 'google_form') return 'hub.assessments.sourceTypes.google_form';
+  return 'hub.assessments.sourceTypes.gradebook_assessment';
+};
 
 const ErrorState = ({ message, onRetry, t }) => (
   <div className="teacher-ae-error unit-results-error">

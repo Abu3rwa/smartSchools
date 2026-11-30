@@ -15,7 +15,11 @@ const googleFormSubmissionSchema = new mongoose.Schema({
         _id: false,
         questionId: { type: String, required: true },
         question: { type: String, default: '' },
-        values: [{ type: String, trim: true }]
+        values: [{ type: String, trim: true }],
+        // Per-answer grading for quiz forms; null when the question is ungraded
+        // or the form is not a quiz. Never coerced to zero.
+        score: { type: Number, default: null, min: 0 },
+        correct: { type: Boolean, default: null }
     }]
 }, { timestamps: true });
 

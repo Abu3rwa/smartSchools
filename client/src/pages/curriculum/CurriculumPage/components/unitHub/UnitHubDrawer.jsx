@@ -7,6 +7,7 @@ import useUnitHub from './useUnitHub';
 import UnitAssessmentsSection from './UnitAssessmentsSection';
 import UnitResourcesSection from './UnitResourcesSection';
 import LinkAssessmentModal from './LinkAssessmentModal';
+import FormQuestionTagModal from './FormQuestionTagModal';
 import AssessmentStandardsModal from '../../../../../components/assessmentStandards/AssessmentStandardsModal';
 import './UnitHubDrawer.css';
 
@@ -21,6 +22,7 @@ const UnitHubDrawer = ({ open, onClose, classId, subjectId, academicYear, unit }
   const navigate = useNavigate();
   const [linkOpen, setLinkOpen] = useState(false);
   const [standardsTarget, setStandardsTarget] = useState(null);
+  const [formTagsTarget, setFormTagsTarget] = useState(null);
 
   const {
     hub,
@@ -138,6 +140,10 @@ const UnitHubDrawer = ({ open, onClose, classId, subjectId, academicYear, unit }
                 assessmentGroupId: item.assessmentGroupId,
                 title: item.title
               })}
+              onOpenFormTags={(item) => setFormTagsTarget({
+                assignmentId: item.formAssignmentId,
+                title: item.title
+              })}
             />
 
             <UnitResourcesSection
@@ -173,6 +179,18 @@ const UnitHubDrawer = ({ open, onClose, classId, subjectId, academicYear, unit }
               setStandardsTarget(null);
               reload();
             }}
+          />
+        )}
+
+        {formTagsTarget && (
+          <FormQuestionTagModal
+            classId={classId}
+            subjectId={subjectId}
+            academicYear={academicYear}
+            assignmentId={formTagsTarget.assignmentId}
+            title={formTagsTarget.title}
+            onClose={() => setFormTagsTarget(null)}
+            onSaved={() => reload()}
           />
         )}
       </aside>

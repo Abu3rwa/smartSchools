@@ -45,7 +45,12 @@ const quizRow = {
     role: null
 };
 
-const build = ({ testResult = { rows: [], sources: [] }, quizResult = { rows: [], sources: [] }, links = [] } = {}) => {
+const build = ({
+    testResult = { rows: [], sources: [] },
+    quizResult = { rows: [], sources: [] },
+    formResult = { rows: [], sources: [] },
+    links = []
+} = {}) => {
     const calls = {};
 
     return {
@@ -60,6 +65,12 @@ const build = ({ testResult = { rows: [], sources: [] }, quizResult = { rows: []
             collect: async (scope) => {
                 calls.quizScope = scope;
                 return quizResult;
+            }
+        },
+        formSource: {
+            collect: async (scope) => {
+                calls.formScope = scope;
+                return formResult;
             }
         },
         loadRoster: async (args) => {
@@ -86,7 +97,7 @@ const scope = {
 };
 
 test('merges both sources, attaches roles and link state, and sorts by date', async () => {
-    const { calls, testSource, quizSource, loadRoster, models } = build({
+    const { calls, testSource, quizSource, formSource, loadRoster, models } = build({
         testResult: {
             rows: [testRow],
             sources: [{ sourceType: 'standards_test', sourceId: 'sa-1', title: 'Fractions test', date: '2026-11-05T00:00:00.000Z' }]
@@ -97,7 +108,7 @@ test('merges both sources, attaches roles and link state, and sorts by date', as
         },
         links: [{ role: 'unit_test', sourceType: 'standard_assignment', standardAssignment: 'sa-1', assessmentGroupId: null }]
     });
-    const service = createCollectUnitEvidence({ testSource, quizSource, loadRoster, models });
+    const service = createCollectUnitEvidence({ testSource, quizSource, formSource, loadRoster, models });
 
     const result = await service.collectUnitEvidence(scope);
 
@@ -133,9 +144,46 @@ test('merges both sources, attaches roles and link state, and sorts by date', as
     assert.equal(result.sources[0].sourceId, 'g-1');
 });
 
+test('a google form row picks up its link role and source state', async () => {
+    const formRow = {
+        studentId: 'stu-1',
+        standardId: 'std-1',
+        sourceType: 'google_form',
+        sourceId: 'form-1',
+        sourceTitle: 'Fractions form',
+        date: new Date('2026-11-12T00:00:00.000Z'),
+        percent: 75,
+        role: null
+    };
+    const { formSource, loadRoster, models } = build({
+        formResult: {
+            rows: [formRow],
+            sources: [{ sourceType: 'google_form', sourceId: 'form-1', title: 'Fractions form', date: '2026-11-12T00:00:00.000Z' }]
+        },
+        links: [{ role: 'quick_check', sourceType: 'google_form', googleFormAssignment: 'form-1' }]
+    });
+    const service = createCollectUnitEvidence({
+        testSource: { collect: async () => ({ rows: [], sources: [] }) },
+        quizSource: { collect: async () => ({ rows: [], sources: [] }) },
+        formSource,
+        loadRoster,
+        models
+    });
+
+    const result = await service.collectUnitEvidence(scope);
+
+    assert.equal(result.rows.length, 1);
+    assert.equal(result.rows[0].role, 'quick_check');
+    assert.equal(result.rows[0].purpose, 'formative');
+    assert.equal(result.sources.length, 1);
+    assert.equal(result.sources[0].sourceType, 'google_form');
+    assert.equal(result.sources[0].linked, true);
+    assert.equal(result.sources[0].role, 'quick_check');
+});
+
 test('a unit without standards returns the roster but collects nothing', async () => {
-    const { calls, testSource, quizSource, loadRoster, models } = build();
-    const service = createCollectUnitEvidence({ testSource, quizSource, loadRoster, models });
+    const { calls, testSource, quizSource, formSource, loadRoster, models } = build();
+    const service = createCollectUnitEvidence({ testSource, quizSource, formSource, loadRoster, models });
 
     const result = await service.collectUnitEvidence({ ...scope, unit: { unitKey: 'u2', items: [] } });
 
@@ -147,10 +195,11 @@ test('a unit without standards returns the roster but collects nothing', async (
 });
 
 test('an empty roster skips both sources', async () => {
-    const { calls, testSource, quizSource, models } = build();
+    const { calls, testSource, quizSource, formSource, models } = build();
     const service = createCollectUnitEvidence({
         testSource,
         quizSource,
+        formSource,
         loadRoster: async () => [],
         models
     });

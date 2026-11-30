@@ -60,6 +60,30 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
+    async listFormAssessments({ classId, subjectId, academicYear }) {
+        const response = await api.get('/curriculum-loop/form-assessments', {
+            params: scopeParams({ classId, subjectId, academicYear })
+        });
+        return toData(response);
+    },
+
+    async getFormQuestionTags({ classId, subjectId, academicYear, assignmentId }) {
+        const response = await api.get(
+            `/curriculum-loop/form-assessments/${encodeURIComponent(assignmentId)}/standards`,
+            { params: scopeParams({ classId, subjectId, academicYear }) }
+        );
+        return toData(response);
+    },
+
+    async setFormQuestionTags({ classId, subjectId, academicYear, assignmentId, tags }) {
+        const response = await api.put(
+            `/curriculum-loop/form-assessments/${encodeURIComponent(assignmentId)}/standards`,
+            { tags },
+            { params: scopeParams({ classId, subjectId, academicYear }) }
+        );
+        return toData(response);
+    },
+
     async listStandardTests({ classId, subjectId, academicYear, limit = 100 }) {
         const response = await api.get('/standard-assignments', {
             params: { ...scopeParams({ classId, subjectId, academicYear }), limit }

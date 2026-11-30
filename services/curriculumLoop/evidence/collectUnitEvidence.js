@@ -4,16 +4,19 @@ import CurriculumUnitAssessment from '../../../models/CurriculumUnitAssessment.j
 import { resolveEvidencePurpose } from './evidenceRow.js';
 import { standardsTestEvidenceSource } from './standardsTestEvidenceSource.js';
 import { gradebookEvidenceSource } from './gradebookEvidenceSource.js';
+import { googleFormEvidenceSource } from './googleFormEvidenceSource.js';
 
 const toId = (value) => (value ? String(value) : '');
 
-const rowLinkKey = (row) => (row.sourceType === 'standards_test'
-    ? `standard_assignment:${toId(row.sourceId)}`
-    : `gradebook_assessment:${toId(row.sourceId)}`);
+const linkKeyFor = (sourceType, sourceId) => {
+    if (sourceType === 'standards_test') return `standard_assignment:${toId(sourceId)}`;
+    if (sourceType === 'google_form') return `google_form:${toId(sourceId)}`;
+    return `gradebook_assessment:${toId(sourceId)}`;
+};
 
-const sourceLinkKey = (source) => (source.sourceType === 'standards_test'
-    ? `standard_assignment:${toId(source.sourceId)}`
-    : `gradebook_assessment:${toId(source.sourceId)}`);
+const rowLinkKey = (row) => linkKeyFor(row.sourceType, row.sourceId);
+
+const sourceLinkKey = (source) => linkKeyFor(source.sourceType, source.sourceId);
 
 const toDate = (value) => {
     const date = value ? new Date(value) : null;
@@ -23,6 +26,7 @@ const toDate = (value) => {
 export const createCollectUnitEvidence = ({
     testSource = standardsTestEvidenceSource,
     quizSource = gradebookEvidenceSource,
+    formSource = googleFormEvidenceSource,
     loadRoster = listClassStudents,
     models = { CurriculumUnitAssessment }
 } = {}) => {
@@ -50,9 +54,10 @@ export const createCollectUnitEvidence = ({
         const unitKey = String(unit?.unitKey || unit?.key || '');
         const scope = { schoolId, classId, subjectId, academicYear, standardIds, studentIds };
 
-        const [testResult, quizResult, links] = await Promise.all([
+        const [testResult, quizResult, formResult, links] = await Promise.all([
             testSource.collect(scope),
             quizSource.collect(scope),
+            formSource.collect(scope),
             models.CurriculumUnitAssessment.find({
                 school: schoolId,
                 class: classId,
@@ -60,7 +65,7 @@ export const createCollectUnitEvidence = ({
                 academicYear,
                 unitKey
             })
-                .select('role sourceType standardAssignment assessmentGroupId')
+                .select('role sourceType standardAssignment assessmentGroupId googleFormAssignment')
                 .lean()
         ]);
 
@@ -68,11 +73,13 @@ export const createCollectUnitEvidence = ({
         for (const link of links) {
             const sourceId = link.sourceType === 'standard_assignment'
                 ? link.standardAssignment
-                : link.assessmentGroupId;
+                : link.sourceType === 'google_form'
+                    ? link.googleFormAssignment
+                    : link.assessmentGroupId;
             roleByLinkKey.set(`${toId(link.sourceType)}:${toId(sourceId)}`, link.role);
         }
 
-        const rows = [...testResult.rows, ...quizResult.rows]
+        const rows = [...testResult.rows, ...quizResult.rows, ...formResult.rows]
             .map((row) => {
                 const role = roleByLinkKey.get(rowLinkKey(row)) || null;
                 return {
@@ -84,7 +91,7 @@ export const createCollectUnitEvidence = ({
             .sort((a, b) => b.date - a.date);
 
         const sourceByKey = new Map();
-        for (const source of [...testResult.sources, ...quizResult.sources]) {
+        for (const source of [...testResult.sources, ...quizResult.sources, ...formResult.sources]) {
             const key = sourceLinkKey(source);
             if (sourceByKey.has(key)) continue;
             sourceByKey.set(key, {

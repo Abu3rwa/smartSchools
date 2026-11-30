@@ -53,7 +53,8 @@ export const unitAssessmentLinkBodySchema = z.object({
     role: z.enum(UNIT_ASSESSMENT_ROLES),
     sourceType: z.enum(UNIT_ASSESSMENT_SOURCE_TYPES),
     standardAssignmentId: objectIdString.optional(),
-    assessmentGroupId: z.string().trim().min(1).max(128).optional()
+    assessmentGroupId: z.string().trim().min(1).max(128).optional(),
+    formAssignmentId: objectIdString.optional()
 }).passthrough().superRefine((body, ctx) => {
     if (body.sourceType === 'standard_assignment' && !body.standardAssignmentId) {
         ctx.addIssue({
@@ -67,6 +68,13 @@ export const unitAssessmentLinkBodySchema = z.object({
             code: 'custom',
             path: ['assessmentGroupId'],
             message: 'Choose a gradebook quiz to link'
+        });
+    }
+    if (body.sourceType === 'google_form' && !body.formAssignmentId) {
+        ctx.addIssue({
+            code: 'custom',
+            path: ['formAssignmentId'],
+            message: 'Choose a Google Form quiz to link'
         });
     }
 });
@@ -107,6 +115,17 @@ export const assessmentScoresBodySchema = z.object({
             points: z.number().min(0).nullable()
         })).max(10)
     })).min(1).max(200)
+}).passthrough();
+
+export const formAssessmentParamsSchema = z.object({
+    assignmentId: objectIdString
+}).passthrough();
+
+export const formQuestionTagsBodySchema = z.object({
+    tags: z.array(z.object({
+        questionId: z.string().trim().min(1).max(128),
+        standardId: objectIdString.nullable().optional()
+    })).max(200)
 }).passthrough();
 
 export const reteachCyclesQuerySchema = curriculumUnitsQuerySchema.extend({

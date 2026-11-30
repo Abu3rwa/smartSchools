@@ -4,6 +4,8 @@ import { listCurrentUnits } from '../services/curriculumLoop/unitLookup.js';
 import { unitAssessmentService } from '../services/curriculumLoop/unitAssessmentService.js';
 import { unitResourceService } from '../services/curriculumLoop/unitResourceService.js';
 import { gradebookAssessmentCatalog } from '../services/curriculumLoop/gradebookAssessmentCatalog.js';
+import { formAssessmentCatalog } from '../services/curriculumLoop/formAssessmentCatalog.js';
+import { formQuestionTagsService } from '../services/curriculumLoop/formQuestionTagsService.js';
 import { assessmentStandardsService } from '../services/curriculumLoop/assessmentStandardsService.js';
 import { unitResultsService } from '../services/curriculumLoop/unitResultsService.js';
 import { misconceptionSummaryService } from '../services/curriculumLoop/misconceptionSummaryService.js';
@@ -26,7 +28,8 @@ const assessmentLinkFields = (body = {}) => ({
     role: body.role,
     sourceType: body.sourceType,
     standardAssignmentId: body.standardAssignmentId || null,
-    assessmentGroupId: body.assessmentGroupId || null
+    assessmentGroupId: body.assessmentGroupId || null,
+    formAssignmentId: body.formAssignmentId || null
 });
 
 const resourceFields = (body = {}) => ({
@@ -42,6 +45,8 @@ export const createCurriculumLoopController = ({
     assessmentService = unitAssessmentService,
     resourceService = unitResourceService,
     catalogService = gradebookAssessmentCatalog,
+    formCatalogService = formAssessmentCatalog,
+    formTagsService = formQuestionTagsService,
     standardsService = assessmentStandardsService,
     resultsService = unitResultsService,
     misconceptionService = misconceptionSummaryService,
@@ -163,6 +168,21 @@ export const createCurriculumLoopController = ({
         ...unitScope(req),
         assessmentGroupId: req.params.assessmentGroupId,
         entries: req.body.entries
+    })),
+    listFormAssessmentsController: createJsonHandler(200, ({ req }) => formCatalogService.listAssessments({
+        req,
+        ...unitScope(req)
+    })),
+    getFormQuestionTagsController: createJsonHandler(200, ({ req }) => formTagsService.getTags({
+        req,
+        ...unitScope(req),
+        assignmentId: req.params.assignmentId
+    })),
+    setFormQuestionTagsController: createJsonHandler(200, ({ req }) => formTagsService.setTags({
+        req,
+        ...unitScope(req),
+        assignmentId: req.params.assignmentId,
+        tags: req.body.tags
     }))
 });
 
@@ -189,5 +209,8 @@ export const {
     getGradebookAssessmentTagsController: getGradebookAssessmentTags,
     setGradebookAssessmentTagsController: setGradebookAssessmentTags,
     getGradebookAssessmentScoresController: getGradebookAssessmentScores,
-    setGradebookAssessmentScoresController: setGradebookAssessmentScores
+    setGradebookAssessmentScoresController: setGradebookAssessmentScores,
+    listFormAssessmentsController: listFormAssessments,
+    getFormQuestionTagsController: getFormQuestionTags,
+    setFormQuestionTagsController: setFormQuestionTags
 } = curriculumLoopController;

@@ -105,8 +105,10 @@
       "sourceRemoved": "Source removed",
       "sourceTypes": {
         "standard_assignment": "Standards test",
-        "gradebook_assessment": "Gradebook quiz"
-      }
+        "gradebook_assessment": "Gradebook quiz",
+        "google_form": "Google Form quiz"
+      },
+      "questionTags": "Question tags"
     },
     "resources": {
       "title": "Resources",
@@ -128,7 +130,8 @@
       "title": "Link an assessment",
       "tabs": {
         "tests": "Standards tests",
-        "quizzes": "Gradebook quizzes"
+        "quizzes": "Gradebook quizzes",
+        "forms": "Google Forms"
       },
       "roleLabel": "Assessment role",
       "loadFailed": "The assessment lists could not be loaded.",
@@ -140,7 +143,26 @@
       "students": "{{countText}} students",
       "cancel": "Cancel",
       "link": "Link",
-      "linking": "Linking…"
+      "linking": "Linking…",
+      "formsEmpty": "No Google Form quizzes were found for this class and subject.",
+      "noQuestionsTagged": "No questions tagged with a standard yet.",
+      "tagQuestions": "Tag questions",
+      "formQuestions": "{{tagged}} of {{total}} questions tagged"
+    },
+    "formTags": {
+      "title": "Tag form questions",
+      "subtitle": "Attach each question to the standard it measures. Only graded, tagged questions count as evidence.",
+      "loadFailed": "The form questions could not be loaded.",
+      "noQuestions": "This form has no questions to tag.",
+      "standardLabel": "Standard",
+      "noStandard": "No standard",
+      "points": "{{points}} pts",
+      "taggedCount": "{{tagged}} of {{total}} tagged",
+      "save": "Save tags",
+      "saving": "Saving…",
+      "saved": "Tags saved.",
+      "saveFailed": "The tags could not be saved.",
+      "outsideGradeNotice": "Some standards are outside this class grade. They are still saved."
     }
   },
   "priority": {

@@ -1,10 +1,10 @@
 export const UNIT_ASSESSMENT_ROLES = ['pre_check', 'quick_check', 'unit_test', 'performance_task'];
 
-export const UNIT_ASSESSMENT_SOURCE_TYPES = ['standard_assignment', 'gradebook_assessment'];
+export const UNIT_ASSESSMENT_SOURCE_TYPES = ['standard_assignment', 'gradebook_assessment', 'google_form'];
 
 export const UNIT_RESOURCE_KINDS = ['link', 'drive_file', 'live_lesson'];
 
-export const EVIDENCE_SOURCE_TYPES = ['standards_test', 'gradebook_assessment'];
+export const EVIDENCE_SOURCE_TYPES = ['standards_test', 'gradebook_assessment', 'google_form'];
 
 export const EVIDENCE_PRECISION = ['question', 'standard_section', 'whole_assessment'];
 

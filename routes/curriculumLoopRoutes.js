@@ -22,7 +22,10 @@ import {
     getGradebookAssessmentTags,
     setGradebookAssessmentTags,
     getGradebookAssessmentScores,
-    setGradebookAssessmentScores
+    setGradebookAssessmentScores,
+    listFormAssessments,
+    getFormQuestionTags,
+    setFormQuestionTags
 } from '../controllers/curriculumLoopController.js';
 import {
     curriculumUnitsQuerySchema,
@@ -35,6 +38,8 @@ import {
     assessmentGroupParamsSchema,
     assessmentTagsBodySchema,
     assessmentScoresBodySchema,
+    formAssessmentParamsSchema,
+    formQuestionTagsBodySchema,
     reteachCyclesQuerySchema,
     reteachCycleBodySchema,
     reteachCycleIdParamSchema,
@@ -196,6 +201,28 @@ router.put(
         bodySchema: assessmentScoresBodySchema
     }),
     setGradebookAssessmentScores
+);
+
+router.get(
+    '/form-assessments',
+    validateRequestSchema({ querySchema: curriculumUnitsQuerySchema }),
+    listFormAssessments
+);
+
+router.get(
+    '/form-assessments/:assignmentId/standards',
+    validateRequestSchema({ paramsSchema: formAssessmentParamsSchema, querySchema: curriculumUnitsQuerySchema }),
+    getFormQuestionTags
+);
+
+router.put(
+    '/form-assessments/:assignmentId/standards',
+    validateRequestSchema({
+        paramsSchema: formAssessmentParamsSchema,
+        querySchema: curriculumUnitsQuerySchema,
+        bodySchema: formQuestionTagsBodySchema
+    }),
+    setFormQuestionTags
 );
 
 export default router;

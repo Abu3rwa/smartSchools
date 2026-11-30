@@ -274,14 +274,27 @@ export const createGoogleQuiz = async ({
 };
 
 const responseAnswers = (response, questions) =>
-  Object.entries(response.answers || {}).map(([questionId, answer]) => ({
-    questionId,
-    question:
-      questions.find((item) => item.questionId === questionId)?.title || "",
-    values: (answer.textAnswers?.answers || []).map((item) =>
-      String(item.value || "").slice(0, 5000),
-    ),
-  }));
+  Object.entries(response.answers || {}).map(([questionId, answer]) => {
+    const grade = answer.grade || {};
+    const rawScore = grade.score;
+    const score =
+      rawScore === null ||
+      rawScore === undefined ||
+      rawScore === "" ||
+      !Number.isFinite(Number(rawScore))
+        ? null
+        : Number(rawScore);
+    return {
+      questionId,
+      question:
+        questions.find((item) => item.questionId === questionId)?.title || "",
+      values: (answer.textAnswers?.answers || []).map((item) =>
+        String(item.value || "").slice(0, 5000),
+      ),
+      score,
+      correct: typeof grade.correct === "boolean" ? grade.correct : null,
+    };
+  });
 
 /** Stable fingerprint of a response's answers, so a changed reply can be detected after grading. */
 export const googleFormResponseVersion = (answers = []) => {

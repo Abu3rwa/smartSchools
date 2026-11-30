@@ -53,6 +53,11 @@ const curriculumUnitAssessmentSchema = new mongoose.Schema({
         default: null,
         maxlength: 128
     },
+    googleFormAssignment: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Assignment',
+        default: null
+    },
     titleSnapshot: {
         type: String,
         trim: true,
@@ -67,7 +72,7 @@ const curriculumUnitAssessmentSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 curriculumUnitAssessmentSchema.index(
-    { school: 1, class: 1, subject: 1, academicYear: 1, unitKey: 1, sourceType: 1, standardAssignment: 1, assessmentGroupId: 1 },
+    { school: 1, class: 1, subject: 1, academicYear: 1, unitKey: 1, sourceType: 1, standardAssignment: 1, assessmentGroupId: 1, googleFormAssignment: 1 },
     { unique: true }
 );
 curriculumUnitAssessmentSchema.index({ school: 1, class: 1, subject: 1, academicYear: 1, unitKey: 1 });
