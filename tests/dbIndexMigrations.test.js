@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+    migrateCurriculumUnitAssessmentIndexes,
     migrateSubjectCodeIndex,
     migrateSupportPlanIndexes,
     migrateSupportRespondentIndexes,
@@ -255,4 +256,65 @@ test('support plan migration keeps a cycle index that already skips null cycles'
 
     assert.deepEqual(state.dropped, []);
     assert.deepEqual(state.created, []);
+});
+
+test('curriculum unit assessment migration replaces the pre-Google-Forms unique index', async () => {
+    const state = createDatabase([
+        { name: '_id_', key: { _id: 1 } },
+        {
+            name: 'school_1_class_1_subject_1_academicYear_1_unitKey_1_sourceType_1_standardAssignment_1_assessmentGroupId_1',
+            key: {
+                school: 1, class: 1, subject: 1, academicYear: 1, unitKey: 1,
+                sourceType: 1, standardAssignment: 1, assessmentGroupId: 1
+            },
+            unique: true
+        }
+    ]);
+
+    await migrateCurriculumUnitAssessmentIndexes(state.db);
+
+    assert.deepEqual(state.dropped, [
+        'school_1_class_1_subject_1_academicYear_1_unitKey_1_sourceType_1_standardAssignment_1_assessmentGroupId_1'
+    ]);
+    assert.equal(state.created.length, 1);
+    assert.deepEqual(state.created[0].key, {
+        school: 1, class: 1, subject: 1, academicYear: 1, unitKey: 1,
+        sourceType: 1, standardAssignment: 1, assessmentGroupId: 1, googleFormAssignment: 1
+    });
+    assert.equal(state.created[0].options.unique, true);
+    assert.equal(
+        state.created[0].options.name,
+        'school_1_class_1_subject_1_academicYear_1_unitKey_1_sourceType_1_standardAssignment_1_assessmentGroupId_1_googleFormAssignment_1'
+    );
+});
+
+test('curriculum unit assessment migration keeps the current unique index', async () => {
+    const state = createDatabase([
+        { name: '_id_', key: { _id: 1 } },
+        {
+            name: 'school_1_class_1_subject_1_academicYear_1_unitKey_1_sourceType_1_standardAssignment_1_assessmentGroupId_1_googleFormAssignment_1',
+            key: {
+                school: 1, class: 1, subject: 1, academicYear: 1, unitKey: 1,
+                sourceType: 1, standardAssignment: 1, assessmentGroupId: 1, googleFormAssignment: 1
+            },
+            unique: true
+        }
+    ]);
+
+    await migrateCurriculumUnitAssessmentIndexes(state.db);
+
+    assert.deepEqual(state.dropped, []);
+    assert.deepEqual(state.created, []);
+});
+
+test('curriculum unit assessment migration builds the unique index on a fresh database', async () => {
+    const state = createDatabase([]);
+    state.db.listCollections = () => ({ hasNext: async () => false });
+
+    await migrateCurriculumUnitAssessmentIndexes(state.db);
+
+    assert.deepEqual(state.dropped, []);
+    assert.equal(state.created.length, 1);
+    assert.equal(state.created[0].options.name,
+        'school_1_class_1_subject_1_academicYear_1_unitKey_1_sourceType_1_standardAssignment_1_assessmentGroupId_1_googleFormAssignment_1');
 });

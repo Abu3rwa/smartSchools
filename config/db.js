@@ -355,8 +355,70 @@ export const migrateSupportPlanIndexes = async (db = mongoose.connection.db) => 
   }
 };
 
-const migrateClassUniqueIndex = async () => {
-  const db = mongoose.connection.db;
+// The unit-assessment unique key gained `googleFormAssignment` when Google
+// Forms became a link source, and Mongoose will not replace an index whose key
+// changed. The old key is dropped here and the current one ensured; no document
+// is read or rewritten.
+const CURRICULUM_UNIT_ASSESSMENT_KEY = {
+  school: 1,
+  class: 1,
+  subject: 1,
+  academicYear: 1,
+  unitKey: 1,
+  sourceType: 1,
+  standardAssignment: 1,
+  assessmentGroupId: 1,
+  googleFormAssignment: 1
+};
+const CURRICULUM_UNIT_ASSESSMENT_INDEX_NAME = 'school_1_class_1_subject_1_academicYear_1_unitKey_1_sourceType_1_standardAssignment_1_assessmentGroupId_1_googleFormAssignment_1';
+
+const isCurrentUnitAssessmentIndex = (index) => (
+  index.unique === true
+  && index.key?.school === 1
+  && index.key?.unitKey === 1
+  && index.key?.googleFormAssignment === 1
+  && Object.keys(index.key).length === Object.keys(CURRICULUM_UNIT_ASSESSMENT_KEY).length
+);
+
+export const migrateCurriculumUnitAssessmentIndexes = async (db = mongoose.connection.db) => {
+  if (!db) {
+    throw new Error('MongoDB is not connected; cannot verify the curriculum unit assessment index.');
+  }
+
+  const collection = db.collection('curriculumunitassessments');
+  const collectionExists = await db.listCollections({ name: 'curriculumunitassessments' }).hasNext();
+  if (!collectionExists) {
+    await collection.createIndex(CURRICULUM_UNIT_ASSESSMENT_KEY, {
+      unique: true,
+      name: CURRICULUM_UNIT_ASSESSMENT_INDEX_NAME
+    });
+    logger.success('Created curriculum unit assessment unique index');
+    return;
+  }
+
+  const indexes = await collection.indexes();
+  const staleIndexes = indexes.filter((index) => (
+    index.unique === true
+    && index.key?.school === 1
+    && index.key?.unitKey === 1
+    && !isCurrentUnitAssessmentIndex(index)
+  ));
+  for (const staleIndex of staleIndexes) {
+    await collection.dropIndex(staleIndex.name);
+    logger.success(`Dropped superseded curriculum unit assessment index ${staleIndex.name}`);
+  }
+
+  const currentIndexes = await collection.indexes();
+  if (!currentIndexes.some(isCurrentUnitAssessmentIndex)) {
+    await collection.createIndex(CURRICULUM_UNIT_ASSESSMENT_KEY, {
+      unique: true,
+      name: CURRICULUM_UNIT_ASSESSMENT_INDEX_NAME
+    });
+    logger.success('Created curriculum unit assessment unique index');
+  }
+};
+
+const migrateClassUniqueIndex = async () => {  const db = mongoose.connection.db;
   if (!db) {
     throw new Error('MongoDB is not connected; cannot verify the class unique index.');
   }
@@ -418,6 +480,7 @@ const connectDB = async () => {
     await migrateTeacherEmployeeIdIndex();
     await migrateSubjectCodeIndex();
     await migrateWritingDraftNumberIndex();
+    await migrateCurriculumUnitAssessmentIndexes();
     await migrateClassUniqueIndex();
     await migrateSupportRespondentIndexes();
     await migrateSupportPlanIndexes();
