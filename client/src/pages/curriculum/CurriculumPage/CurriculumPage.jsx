@@ -173,19 +173,19 @@ const CurriculumPage = () => {
     };
   }, [selectedMapId]);
 
-  const refreshImportState = useCallback(async (mapId) => {
+  const refreshImportState = useCallback(async (mapId, { silent = false } = {}) => {
     if (!mapId) {
       setImportState({ sources: [], jobs: [] });
       return;
     }
-    setImportLoading(true);
+    if (!silent) setImportLoading(true);
     try {
       const data = await curriculumService.listMapImportSources(mapId);
       setImportState(data || { sources: [], jobs: [] });
     } catch (error) {
-      setStatusText(error?.response?.data?.message || t('messages.importJobsLoadFailed'));
+      if (!silent) setStatusText(error?.response?.data?.message || t('messages.importJobsLoadFailed'));
     } finally {
-      setImportLoading(false);
+      if (!silent) setImportLoading(false);
     }
   }, [t]);
 
@@ -197,6 +197,18 @@ const CurriculumPage = () => {
     }
     refreshImportState(mapId);
   }, [editorState.mode, editorState?.draft?._id, refreshImportState]);
+
+  const hasActiveImportJob = (Array.isArray(importState.jobs) ? importState.jobs : [])
+    .some((job) => job.status === 'queued' || job.status === 'processing');
+
+  useEffect(() => {
+    const mapId = editorState?.draft?._id;
+    if (!mapId || !hasActiveImportJob) return undefined;
+    const timer = setInterval(() => {
+      refreshImportState(mapId, { silent: true });
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [editorState?.draft?._id, hasActiveImportJob, refreshImportState]);
 
   const runAction = async (runner, successMessage) => {
     setStatusText('');
