@@ -10,6 +10,7 @@ import UnitResultsFilters from './UnitResultsFilters';
 import StandardMasteryGrid from './StandardMasteryGrid';
 import StandardDecisionCard from './StandardDecisionCard';
 import LevelOverrideModal from './LevelOverrideModal';
+import CurriculumLoopGuideModal from '../../../../../components/curriculumLoop/CurriculumLoopGuideModal';
 import { hasAnyEvidence, indexSummaries } from '../utils/unitResultsPresentation';
 import { buildReteachAssignQuery, buildReteachLessonQuery } from '../../../../../utils/reteachPrefill';
 import curriculumLoopService from '../../../../../services/curriculumLoopService';
@@ -216,6 +217,7 @@ const UnitResultsTab = ({ classId, subjectId, classLabel, subjectLabel, initialU
   const [levelMode, setLevelMode] = useState('current');
   const [overrideTarget, setOverrideTarget] = useState(null);
   const [overrideBusy, setOverrideBusy] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const openOverride = (student, standard, cell) => {
     const reported = cell?.reported || null;
@@ -302,6 +304,13 @@ const UnitResultsTab = ({ classId, subjectId, classLabel, subjectLabel, initialU
         >
           {t('unitResults.refresh')}
         </button>
+        <button
+          type="button"
+          className="teacher-ae-btn"
+          onClick={() => setGuideOpen(true)}
+        >
+          {t('guide.open')}
+        </button>
       </div>
     </div>
   );
@@ -311,6 +320,7 @@ const UnitResultsTab = ({ classId, subjectId, classLabel, subjectLabel, initialU
       <section className="teacher-ae-panel">
         {header}
         <EmptyState title={t('unitResults.needScope')} />
+        <CurriculumLoopGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
       </section>
     );
   }
@@ -370,6 +380,8 @@ const UnitResultsTab = ({ classId, subjectId, classLabel, subjectLabel, initialU
           onClose={() => { if (!overrideBusy) setOverrideTarget(null); }}
         />
       )}
+
+      <CurriculumLoopGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
     </section>
   );
 };

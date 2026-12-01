@@ -6,6 +6,7 @@ import { selectUser } from '../../../store/slices/authSlice';
 import { selectHasFeature } from '../../../store/slices/schoolFeaturesSlice';
 import { PERMISSIONS } from '../../../constants/permissions';
 import curriculumService from '../../../services/curriculumService';
+import CurriculumLoopGuideModal from '../../../components/curriculumLoop/CurriculumLoopGuideModal';
 import CurriculumMapListPanel from './components/CurriculumMapListPanel';
 import CurriculumMapEditorPanel from './components/CurriculumMapEditorPanel';
 import CurriculumMapDetailPanel from './components/CurriculumMapDetailPanel';
@@ -58,6 +59,7 @@ const CurriculumPage = () => {
   ]);
 
   const [activeTab, setActiveTab] = useState('maps');
+  const [guideOpen, setGuideOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [statusText, setStatusText] = useState('');
   const [maps, setMaps] = useState([]);
@@ -393,8 +395,15 @@ const CurriculumPage = () => {
   return (
     <div className="curriculum-page">
       <div className="curriculum-page-header">
-        <h1>{t('page.title')}</h1>
-        <p>{t('page.description')}</p>
+        <div>
+          <h1>{t('page.title')}</h1>
+          <p>{t('page.description')}</p>
+        </div>
+        {hasCurriculumLoop && (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setGuideOpen(true)}>
+            {t('curriculumLoop:guide.open')}
+          </button>
+        )}
       </div>
 
       <div className="curriculum-tabs">
@@ -480,6 +489,8 @@ const CurriculumPage = () => {
           saving={settingsSaving}
         />
       )}
+
+      <CurriculumLoopGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>
   );
 };

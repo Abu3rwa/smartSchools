@@ -366,5 +366,94 @@
         "highest_of_last_two": "Highest of the last two"
       }
     }
+  },
+  "guide": {
+    "open": "Guide",
+    "title": "Curriculum, assessment and decision loop",
+    "subtitle": "Plan a unit, collect evidence from your assessments, read mastery, and start the reteach.",
+    "close": "Close",
+    "tocLabel": "Jump to a section",
+    "sections": [
+      {
+        "heading": "What this does",
+        "intro": "The loop turns assessments you already record into a per-standard picture and suggests the next teaching move.",
+        "points": [
+          "It reads standards tests, gradebook quizzes tagged with standards, and Google Form quizzes whose questions are tagged.",
+          "It never changes marks, gradebook totals or report cards. Per-standard scores are kept beside the quiz.",
+          "Students and parents see no new page."
+        ]
+      },
+      {
+        "heading": "Prepare a unit",
+        "intro": "A unit lives in a curriculum map for one class, one subject and the current academic year.",
+        "numbered": true,
+        "points": [
+          "Open Curriculum Planning, then Maps, then New Map (or open the existing map), and save it.",
+          "Import from CSV adds lessons to a saved map. The template needs Unit, Week and Lesson; Date, Standards, Skills, Objectives, Essential Questions and Resources are optional. A pacing file needs Date, Instructional Group, Teaching Level, Lesson and Standards.",
+          "The preview shows rows read, lessons to add and rows skipped. For a standard code that is not in your library, choose Skip or Keep as custom entry.",
+          "A file is limited to 1 MB and 1,000 rows; duplicate lessons and weeks past 53 are skipped.",
+          "An import returns the map to Draft. Review it, then publish."
+        ]
+      },
+      {
+        "heading": "Link lessons and assessments",
+        "points": [
+          "On a lesson, open Curriculum unit and choose the unit, week and planned lesson. The row then shows the unit and a View unit results link.",
+          "In the Unit hub, press Link assessment and choose a standards test, gradebook quiz or Google Form. Give it a role: pre-check, quick check, unit test or performance task.",
+          "General and grammar tests cannot be linked. The hub tells you and nothing is saved."
+        ]
+      },
+      {
+        "heading": "Tag a quiz",
+        "intro": "Only tagged evidence counts.",
+        "points": [
+          "Gradebook quiz: open Grade entry for the quiz, press Quiz standards, and add up to ten standards. Optionally give each standard points that add up to the quiz maximum.",
+          "With points set, Enter scores records points per student per standard. These never change the quiz marks.",
+          "Google Form quiz: Unit hub, Link assessment, Google Forms, Tag questions. One standard per question; only graded questions with points count."
+        ]
+      },
+      {
+        "heading": "Read Unit results",
+        "points": [
+          "Open Academic Excellence and choose the Unit results tab, then the class, subject and unit.",
+          "Current status (for teaching) uses the latest evidence and the minimum-points bar; below the bar a cell reads Not enough evidence.",
+          "Reported level follows the school policy. It stays Provisional until enough points and occasions exist, and Needs confirmation after a big jump.",
+          "Each cell shows a symbol and a word, never colour alone. A tilde means the score covers the whole assessment. Flags show absences and a support plan.",
+          "Suggested response per standard: no reteach needed, a few students, a small group, or the whole class."
+        ]
+      },
+      {
+        "heading": "Reteach and re-check",
+        "points": [
+          "On a standard with students not yet meeting it, open the reteach menu: Plan reteach lesson, Assign practice or Schedule re-check.",
+          "The lesson or assignment page opens prefilled with the standard and the not-yet students. Save there to attach it to the cycle.",
+          "If the policy requires it, a re-check is refused until a reteach or practice is recorded. Reassessments per standard are capped."
+        ]
+      },
+      {
+        "heading": "Override a reported level",
+        "points": [
+          "Use it when the evidence misses the story, such as a long absence or a support-plan adjustment.",
+          "In Reported level, press the cell, choose the level and give a reason of at least three characters. Clear override returns the computed level."
+        ]
+      },
+      {
+        "heading": "Change the school policy",
+        "points": [
+          "An admin sets it in Academic Excellence, Settings, Assessment & mastery policy.",
+          "It controls the level scale, Meets and Developing cut-offs, evidence sufficiency, aggregation and reassessment rules for the whole school.",
+          "Recent changes lists the last five changes with the old value, the new value and the date."
+        ]
+      },
+      {
+        "heading": "If something looks wrong",
+        "points": [
+          "No units: publish a current-year map for this class and subject.",
+          "No evidence yet: link a standards test or tag a quiz for the unit's standards.",
+          "Import refused: save the map first, use a supported header set, or split a file over 1 MB or 1,000 rows.",
+          "The map changed since you opened it: reload, then import again."
+        ]
+      }
+    ]
   }
 }

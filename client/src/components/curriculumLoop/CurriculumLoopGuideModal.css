@@ -1,0 +1,121 @@
+.loop-guide-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: var(--spacing-lg);
+    overflow-y: auto;
+}
+
+.loop-guide-modal {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-lg);
+    padding: var(--spacing-xl);
+    width: 100%;
+    max-width: 780px;
+    max-height: 90vh;
+    overflow-y: auto;
+    display: grid;
+    gap: var(--spacing-md, 1rem);
+}
+
+.loop-guide-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+}
+
+.loop-guide-header h2 {
+    margin: 0;
+    font-size: 1.2rem;
+    color: var(--text-primary);
+}
+
+.loop-guide-header p {
+    margin: 0.25rem 0 0;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+.loop-guide-toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding-block: 0.25rem;
+    border-block: 1px solid var(--border-color);
+}
+
+.loop-guide-toc-chip {
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    border-radius: 999px;
+    padding: 0.25rem 0.65rem;
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.loop-guide-toc-chip:hover,
+.loop-guide-toc-chip:focus-visible {
+    border-color: var(--color-primary, #2563eb);
+    color: var(--color-primary, #2563eb);
+}
+
+.loop-guide-body {
+    display: grid;
+    gap: 1rem;
+}
+
+.loop-guide-body section {
+    display: grid;
+    gap: 0.4rem;
+    scroll-margin-top: 0.5rem;
+}
+
+.loop-guide-body h3 {
+    margin: 0;
+    font-size: 0.98rem;
+    color: var(--text-primary);
+}
+
+.loop-guide-body p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.loop-guide-body ul,
+.loop-guide-body ol {
+    margin: 0;
+    padding-inline-start: 1.2rem;
+    display: grid;
+    gap: 0.3rem;
+}
+
+.loop-guide-body li {
+    color: var(--text-primary);
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+@media (max-width: 520px) {
+    .loop-guide-overlay {
+        padding: var(--spacing-sm, 0.5rem);
+    }
+
+    .loop-guide-modal {
+        padding: var(--spacing-lg, 1rem);
+        max-height: 94vh;
+    }
+
+    .loop-guide-header {
+        flex-direction: column;
+    }
+}
