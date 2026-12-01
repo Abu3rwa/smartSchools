@@ -450,24 +450,64 @@ const InAppQuizQuestionEditor = ({ questions = [], onChange, disabled = false })
                                     {question.questionType === 'short_answer' && (
                                         <div className="quiz-short-answer">
                                             <label className="quiz-field">
-                                                <span>{t('assignments:inAppQuiz.acceptedAnswers')}</span>
-                                                <textarea
-                                                    rows={3}
-                                                    maxLength={2000}
-                                                    value={(question.acceptableAnswers || []).join('\n')}
-                                                    placeholder={t('assignments:inAppQuiz.acceptedAnswersPlaceholder')}
-                                                    onChange={(event) => {
-                                                        const acceptableAnswers = splitAcceptedAnswers(event.target.value);
-                                                        patchAt(index, {
-                                                            acceptableAnswers,
-                                                            correctAnswer: acceptableAnswers[0] || ''
-                                                        });
-                                                    }}
-                                                />
+                                                <span>{t('assignments:inAppQuiz.gradingMode')}</span>
+                                                <select
+                                                    value={question.gradingMode}
+                                                    onChange={(event) => patchAt(index, { gradingMode: event.target.value })}
+                                                >
+                                                    <option value="normalized_match">{t('assignments:inAppQuiz.gradingModes.normalized_match')}</option>
+                                                    <option value="rubric">{t('assignments:inAppQuiz.gradingModes.rubric')}</option>
+                                                </select>
                                             </label>
+                                            {question.gradingMode === 'rubric' ? (
+                                                <>
+                                                    <label className="quiz-field">
+                                                        <span>{t('assignments:inAppQuiz.modelAnswer')}</span>
+                                                        <textarea
+                                                            rows={2}
+                                                            maxLength={2000}
+                                                            value={question.modelAnswer}
+                                                            placeholder={t('assignments:inAppQuiz.modelAnswerPlaceholder')}
+                                                            onChange={(event) => patchAt(index, {
+                                                                modelAnswer: event.target.value,
+                                                                correctAnswer: event.target.value
+                                                            })}
+                                                        />
+                                                    </label>
+                                                    <label className="quiz-field">
+                                                        <span>{t('assignments:inAppQuiz.rubric')}</span>
+                                                        <textarea
+                                                            rows={3}
+                                                            maxLength={8000}
+                                                            value={question.rubric}
+                                                            placeholder={t('assignments:inAppQuiz.rubricPlaceholder')}
+                                                            onChange={(event) => patchAt(index, { rubric: event.target.value })}
+                                                        />
+                                                    </label>
+                                                </>
+                                            ) : (
+                                                <label className="quiz-field">
+                                                    <span>{t('assignments:inAppQuiz.acceptedAnswers')}</span>
+                                                    <textarea
+                                                        rows={3}
+                                                        maxLength={2000}
+                                                        value={(question.acceptableAnswers || []).join('\n')}
+                                                        placeholder={t('assignments:inAppQuiz.acceptedAnswersPlaceholder')}
+                                                        onChange={(event) => {
+                                                            const acceptableAnswers = splitAcceptedAnswers(event.target.value);
+                                                            patchAt(index, {
+                                                                acceptableAnswers,
+                                                                correctAnswer: acceptableAnswers[0] || ''
+                                                            });
+                                                        }}
+                                                    />
+                                                </label>
+                                            )}
                                             <div className="quiz-callout">
                                                 <HiOutlineInformationCircle aria-hidden="true" />
-                                                <p>{t('assignments:inAppQuiz.shortAnswerHelp')}</p>
+                                                <p>{t(question.gradingMode === 'rubric'
+                                                    ? 'assignments:inAppQuiz.rubricHelp'
+                                                    : 'assignments:inAppQuiz.shortAnswerHelp')}</p>
                                             </div>
                                         </div>
                                     )}

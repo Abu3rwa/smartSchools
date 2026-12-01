@@ -48,6 +48,20 @@ test('a stored short answer loads its accepted answers', () => {
     assert.equal(loaded.correctAnswer, 'Paris');
 });
 
+test('rubric short answers require a model answer and rubric', () => {
+    const question = {
+        questionType: 'short_answer',
+        questionText: 'Why do gases spread?',
+        gradingMode: 'rubric',
+        modelAnswer: 'Particles move quickly.',
+        rubric: 'One mark for explaining movement.',
+    };
+    assert.equal(getInAppQuizError([question]), null);
+    assert.equal(normalizeInAppQuestion(question).gradingMode, 'rubric');
+    assert.equal(getInAppQuizError([{ ...question, modelAnswer: '' }]).key, 'needModelAnswer');
+    assert.equal(getInAppQuizError([{ ...question, rubric: '' }]).key, 'needRubric');
+});
+
 test('a complete six-type set validates', () => {
     const questions = [
         {

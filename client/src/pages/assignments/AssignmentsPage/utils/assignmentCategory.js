@@ -11,7 +11,10 @@ export const normalizeCategoryKey = (value) =>
  */
 export const resolveInAppCategory = ({ typeCategory = '', storedCategory = '', categories = [] } = {}) => {
     const key = normalizeCategoryKey(storedCategory || typeCategory);
-    if (!key) return { key: '', label: '', labelAr: '', isActive: false };
+    // An un-mapped type keeps the legacy behavior: the server records the quiz
+    // under the school default. Only a declared key that no longer exists is
+    // a real configuration error.
+    if (!key) return { key: '', label: '', labelAr: '', isActive: false, declared: false };
 
     const match = (categories || []).find(
         (category) => normalizeCategoryKey(category?.key) === key
@@ -20,6 +23,7 @@ export const resolveInAppCategory = ({ typeCategory = '', storedCategory = '', c
         key,
         label: match?.label || '',
         labelAr: match?.labelAr || match?.label || '',
-        isActive: Boolean(match)
+        isActive: Boolean(match),
+        declared: true
     };
 };

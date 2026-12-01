@@ -143,7 +143,7 @@ const CreateAssignmentForm = ({
     : inAppCategory.label;
   const categoriesKnown = gradebookCategories.length > 0;
   const inAppCategoryWarning =
-    isInAppQuiz && categoriesKnown && !inAppCategory.isActive;
+    isInAppQuiz && categoriesKnown && inAppCategory.declared && !inAppCategory.isActive;
   const classes = uniqueById(availableClasses);
   const subjects = uniqueById(availableSubjects);
   const sourceOptions = buildSourceOptions({

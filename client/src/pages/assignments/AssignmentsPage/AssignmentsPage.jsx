@@ -26,6 +26,7 @@ import AssignmentGradePanel from "./components/AssignmentGradePanel";
 import ClassroomPanel from "./components/ClassroomPanel";
 import GoogleFormsPanel from "./components/GoogleFormsPanel";
 import GoogleFormResultsPanel from "./components/GoogleFormResultsPanel";
+import InAppQuizReviewPanel from "./components/InAppQuizReviewPanel";
 import ClassworkBehaviorModal from "../../../components/grades/ClassworkBehaviorModal";
 import useAssignmentsPageState from "./hooks/useAssignmentsPageState";
 import useGoogleClassroom from "./hooks/useGoogleClassroom";
@@ -58,6 +59,9 @@ const AssignmentsPage = () => {
   const user = useSelector(selectUser);
   const [behaviorStudent, setBehaviorStudent] = useState(null);
   const [googleFormResults, setGoogleFormResults] = useState(null);
+  const [quizReviewAssignment, setQuizReviewAssignment] = useState(null);
+  const [quizReviewItems, setQuizReviewItems] = useState([]);
+  const [quizReviewLoading, setQuizReviewLoading] = useState(false);
   const [loadingGoogleFormResults, setLoadingGoogleFormResults] =
     useState(false);
   const [createFormOpen, setCreateFormOpen] = useState(false);
@@ -488,7 +492,11 @@ const AssignmentsPage = () => {
           storedCategory: form.inAppQuizCategory,
           categories: gradebookCategories,
         });
-        if (gradebookCategories.length > 0 && !category.isActive) {
+        if (
+          gradebookCategories.length > 0 &&
+          category.declared &&
+          !category.isActive
+        ) {
           toast.error(t("assignments:form.noCategoryToast"));
           return;
         }
@@ -877,6 +885,27 @@ const AssignmentsPage = () => {
     } finally {
       setReleasingInAppQuiz(null);
     }
+  };
+
+  const loadQuizReviews = async (assignment) => {
+    setQuizReviewAssignment(assignment);
+    setQuizReviewItems([]);
+    setQuizReviewLoading(true);
+    try {
+      const res = await practiceService.getInAppQuizReviews(assignment.inAppQuiz.standardAssignmentId);
+      setQuizReviewItems(res?.data?.items || []);
+    } catch (error) {
+      toast.error(error.response?.data?.message || t("assignments:inAppQuiz.reviewFailed"));
+      setQuizReviewAssignment(null);
+    } finally {
+      setQuizReviewLoading(false);
+    }
+  };
+
+  const onQuizReviewAction = async (action, payload) => {
+    const result = await action(payload);
+    if (quizReviewAssignment) await loadQuizReviews(quizReviewAssignment);
+    return result;
   };
 
   const onBulkPublish = async (selectedAssignments) => {
@@ -1279,6 +1308,7 @@ const AssignmentsPage = () => {
     onSendReminder,
     onOpenGoogleFormResults: loadGoogleFormResults,
     onReleaseInAppQuiz,
+    onOpenInAppQuizReviews: loadQuizReviews,
     releasingInAppQuiz,
     sendingReminder,
     publishingAssignment,
@@ -1393,6 +1423,23 @@ const AssignmentsPage = () => {
           onGradeAll={gradeAllGoogleFormResponses}
           onApprove={approveGoogleFormResponse}
         />
+
+        {quizReviewAssignment && (
+          <InAppQuizReviewPanel
+            assignment={quizReviewAssignment}
+            items={quizReviewItems}
+            loading={quizReviewLoading}
+            onClose={() => setQuizReviewAssignment(null)}
+            onGrade={(quizId, studentId) => onQuizReviewAction(
+              (payload) => practiceService.gradeInAppQuizReview(quizId, payload),
+              studentId,
+            )}
+            onApprove={(quizId, payload) => onQuizReviewAction(
+              (body) => practiceService.approveInAppQuizReview(quizId, body),
+              payload,
+            )}
+          />
+        )}
 
         <AssignmentGradePanel
           gradingAssignment={gradingAssignment}

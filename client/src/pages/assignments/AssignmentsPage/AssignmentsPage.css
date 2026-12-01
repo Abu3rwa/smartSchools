@@ -4276,3 +4276,68 @@
     grid-template-columns: 1fr;
   }
 }
+
+.quiz-review-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.quiz-review {
+  width: min(920px, 100%);
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--surface, #fff);
+  color: var(--text-primary, #172033);
+  box-shadow: 0 24px 80px rgba(15, 23, 42, 0.3);
+}
+
+.quiz-review__head,
+.quiz-review__student-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.quiz-review__head h2 { margin: 0; font-size: 1.25rem; }
+.quiz-review__head p,
+.quiz-review__help { margin: 6px 0 16px; color: var(--text-muted); }
+.quiz-review__list { display: grid; gap: 14px; }
+.quiz-review__student { border: 1px solid var(--border-color); border-radius: 12px; padding: 14px; }
+.quiz-review__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.quiz-review__toggle strong { overflow-wrap: anywhere; }
+.quiz-review__toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.quiz-review__toggle .is-pending { color: var(--status-warning); }
+.quiz-review__toggle .is-approved { color: var(--status-success); }
+.quiz-review__answer { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-color); }
+.quiz-review__student-answer { padding: 10px 12px; border-radius: 8px; background: var(--surface-hover, #f4f6f8); white-space: pre-wrap; }
+.quiz-review__answer details { margin: 8px 0 12px; font-size: 0.85rem; color: var(--text-muted); }
+.quiz-review__answer details p { white-space: pre-wrap; }
+.quiz-review__fields { display: grid; grid-template-columns: 140px 1fr; gap: 12px; align-items: start; }
+.quiz-review__approve { margin-top: 12px; }
+.quiz-review__error { color: var(--status-error); }
+
+@media (max-width: 600px) {
+  .quiz-review-backdrop { padding: 0; align-items: stretch; }
+  .quiz-review { max-height: 100dvh; border-radius: 0; padding: 16px; }
+  .quiz-review__student-head { align-items: flex-start; flex-direction: column; }
+  .quiz-review__fields { grid-template-columns: 1fr; }
+}

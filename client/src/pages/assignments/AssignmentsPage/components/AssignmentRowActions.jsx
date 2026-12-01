@@ -22,6 +22,7 @@ const AssignmentRowActions = ({
     onSendReminder,
     onOpenGoogleFormResults,
     onReleaseInAppQuiz,
+    onOpenInAppQuizReviews,
     releasingInAppQuiz,
     sendingReminder,
     publishingAssignment,
@@ -109,6 +110,9 @@ const AssignmentRowActions = ({
         && assignment.inAppQuiz?.resultsVisibility === 'manual_release'
         && onReleaseInAppQuiz
     );
+    const hasRubricReview = Boolean(
+        assignment.inAppQuiz?.questions?.some((question) => question.gradingMode === 'rubric')
+    );
     const isReleasingQuiz = releasingInAppQuiz === assignment.id;
     const isPublishing = publishingAssignment === assignment.id;
     const isReminding = sendingReminder === assignment.id;
@@ -177,6 +181,14 @@ const AssignmentRowActions = ({
                 <button type="button" role="menuitem" onClick={() => run(() => onOpenGoogleFormResults(assignment))}>
                     <HiOutlineClipboardCheck aria-hidden="true" />
                     {t('assignments:googleForms.responses')}
+                </button>
+            )}
+
+            {canManageAssignment && hasRubricReview && inAppQuizId
+                && assignment.status !== 'draft' && onOpenInAppQuizReviews && (
+                <button type="button" role="menuitem" onClick={() => run(() => onOpenInAppQuizReviews(assignment))}>
+                    <HiOutlineClipboardCheck aria-hidden="true" />
+                    {t('assignments:inAppQuiz.reviewAction')}
                 </button>
             )}
 

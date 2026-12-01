@@ -118,7 +118,7 @@ const findLanguageMismatches = (parsed, items) => {
   });
 };
 
-const requestGrades = async ({ prompt, usage, items = [] }) => {
+export const requestGrades = async ({ prompt, usage, items = [] }) => {
   let currentPrompt = prompt;
   let lastValidReply = null;
   for (let attempt = 0; attempt <= 1; attempt += 1) {

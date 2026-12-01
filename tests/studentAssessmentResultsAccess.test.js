@@ -51,7 +51,9 @@ const answeredAttempts = [
     isCorrect: false,
     score: 0,
     feedback: "Mention cooling.",
-    status: "pending_review",
+    status: "answered",
+    gradingMode: "rubric",
+    rubricReview: { approvedScore: 0 },
     answeredAt: "2026-11-07T09:05:00.000Z",
   },
 ];
@@ -125,7 +127,7 @@ test("a submitted assessment with unreleased results returns 403 and no question
   assert.equal(response.body.data, undefined);
 });
 
-test("a released assessment returns the per-question result with no rubric leakage", async (t) => {
+test("a released entry still withholds results while rubric review is pending", async (t) => {
   const response = await invoke(
     {
       entry: {
@@ -138,6 +140,29 @@ test("a released assessment returns the per-question result with no rubric leaka
         totalAnswered: 2,
         correctCount: 1,
         metadata: { pendingReviewCount: 1 },
+      },
+    },
+    t,
+  );
+
+  assert.equal(response.statusCode, 403);
+  assert.equal(response.body.code, "RESULTS_NOT_RELEASED");
+  assert.equal(response.body.data, undefined);
+});
+
+test("a released assessment returns the per-question result with no rubric leakage", async (t) => {
+  const response = await invoke(
+    {
+      entry: {
+        status: "released",
+        score: 8,
+        maxScore: 10,
+        percentage: 80,
+        submittedAt: "2026-11-07T10:00:00.000Z",
+        releasedAt: "2026-11-08T08:00:00.000Z",
+        totalAnswered: 2,
+        correctCount: 1,
+        metadata: { pendingReviewCount: 0 },
       },
     },
     t,
@@ -171,7 +196,7 @@ test("a released assessment returns the per-question result with no rubric leaka
     requiresTeacherReview: false,
     answeredAt: "2026-11-07T09:00:00.000Z",
   });
-  assert.equal(data.questions[1].requiresTeacherReview, true);
+  assert.equal(data.questions[1].requiresTeacherReview, false);
 
   const serialized = JSON.stringify(data);
   assert.equal(serialized.includes("rubric"), false);

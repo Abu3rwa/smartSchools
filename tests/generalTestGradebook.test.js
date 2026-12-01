@@ -57,6 +57,15 @@ test("a withheld or in-progress score never creates a grade", async () => {
     null,
   );
 
+  assert.equal(
+    await syncGeneralTestGrade({
+      schoolId: "school-1",
+      assignment,
+      entry: { ...releasedEntry, metadata: { pendingReviewCount: 1 } },
+    }),
+    null,
+  );
+
   const manualRelease = { ...assignment, assessmentConfig: { maxMarks: 10, resultsVisibility: "manual_release" } };
   assert.equal(
     await syncGeneralTestGrade({ schoolId: "school-1", assignment: manualRelease, entry: { ...releasedEntry, status: "submitted" } }),

@@ -49,13 +49,15 @@ const questionSchema = new mongoose.Schema(
     subskill: { type: String, trim: true, default: '' },
     gradingMode: {
       type: String,
-      enum: ['exact_match', 'normalized_match', 'conceptual'],
+      enum: ['exact_match', 'normalized_match', 'conceptual', 'rubric'],
       default: 'conceptual',
     },
     acceptableAnswers: {
       type: [String],
       default: [],
     },
+    modelAnswer: { type: String, trim: true, default: '' },
+    rubric: { type: String, trim: true, default: '' },
     evaluationCriteria: { type: String, trim: true, default: '' },
   },
   { _id: true }

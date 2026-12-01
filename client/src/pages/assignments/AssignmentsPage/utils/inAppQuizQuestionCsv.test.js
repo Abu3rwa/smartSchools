@@ -41,10 +41,50 @@ test('a Google Forms question CSV imports its choice rows', () => {
     assert.equal(questions[1].correctAnswer, 'true');
 });
 
-test('Google Forms short-answer rows need an accepted answer for in-app grading', () => {
+test('Google Forms short-answer rows import as teacher-approved rubric questions', () => {
     const csv = [
         'question_type,question_text,points,model_answer,rubric',
         'short_answer,Why do gases spread?,1,Particles move quickly.,1 point for mentioning movement'
+    ].join('\r\n');
+
+    const [question] = parseInAppQuizQuestionCsv(csv);
+    assert.equal(question.gradingMode, 'rubric');
+    assert.equal(question.modelAnswer, 'Particles move quickly.');
+    assert.equal(question.rubric, '1 point for mentioning movement');
+    assert.deepEqual(question.acceptableAnswers, []);
+});
+
+test('rubric rows require both reference fields', () => {
+    expectCode(
+        () => parseInAppQuizQuestionCsv('question_type,question_text,model_answer,rubric\nshort_answer,Why?,Particles move.'),
+        'missingRubric'
+    );
+    expectCode(
+        () => parseInAppQuizQuestionCsv('question_type,question_text,model_answer,rubric\nshort_answer,Why?,,'),
+        'missingAnswer'
+    );
+    expectCode(
+        () => parseInAppQuizQuestionCsv('question_type,question_text,model_answer,rubric,grading_mode\nshort_answer,Why?,,Movement,rubric'),
+        'missingModelAnswer'
+    );
+});
+
+test('short-answer rows accept common accepted-answer header aliases', () => {
+    for (const header of ['accepted_answer', 'acceptable_answers', 'acceptable_answer', 'answers', 'answer']) {
+        const csv = [
+            `question_type,question_text,${header}`,
+            'short_answer,Name the capital of France.,Paris~the capital of France'
+        ].join('\r\n');
+
+        const [question] = parseInAppQuizQuestionCsv(csv);
+        assert.deepEqual(question.acceptableAnswers, ['Paris', 'the capital of France'], header);
+    }
+});
+
+test('short-answer rows still reject a genuinely missing accepted answer', () => {
+    const csv = [
+        'question_type,question_text,points',
+        'short_answer,Why do gases spread?,1'
     ].join('\r\n');
 
     expectCode(() => parseInAppQuizQuestionCsv(csv), 'missingAnswer');

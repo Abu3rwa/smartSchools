@@ -145,8 +145,26 @@ export const sanitizeImportedQuestions = (input) => {
                 ...passageFields,
             });
         } else if (questionType === 'short_answer') {
-            // The model answer and any accepted alternatives both grade the attempt, so a
-            // short answer imported from CSV is marked automatically instead of waiting for review.
+            const modelAnswer = str(item.modelAnswer ?? item.model_answer, 2000);
+            const rubric = str(item.rubric, 8000);
+            if (item.gradingMode === 'rubric' || (!item.gradingMode && modelAnswer && rubric)) {
+                if (!modelAnswer) return { questions: [], error: `${label}: model answer is required for rubric grading` };
+                if (!rubric) return { questions: [], error: `${label}: rubric is required for rubric grading` };
+                questions.push({
+                    questionText,
+                    questionType,
+                    options: [],
+                    correctAnswer: modelAnswer,
+                    explanation,
+                    difficulty,
+                    gradingMode: 'rubric',
+                    acceptableAnswers: [],
+                    modelAnswer,
+                    rubric,
+                    ...passageFields,
+                });
+                continue;
+            }
             const acceptableAnswers = [
                 ...String(item.correctAnswer ?? '').split(PRACTICE_VARIANT_SEPARATOR),
                 ...(Array.isArray(item.acceptableAnswers) ? item.acceptableAnswers : []),

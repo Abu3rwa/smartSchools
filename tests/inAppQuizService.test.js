@@ -132,6 +132,36 @@ test("true/false and short-answer questions normalise to gradeable answers", () 
   assert.deepEqual(result.questions[1].acceptableAnswers, ["Paris"]);
 });
 
+test("rubric short answers preserve the model answer and rubric", () => {
+  const result = sanitizeInAppQuizQuestions([{
+    questionType: "short_answer",
+    questionText: "Why do gases spread?",
+    gradingMode: "rubric",
+    modelAnswer: "Particles move quickly.",
+    rubric: "One point for explaining movement.",
+  }]);
+  assert.equal(result.error, null);
+  assert.equal(result.questions[0].gradingMode, "rubric");
+  assert.equal(result.questions[0].modelAnswer, "Particles move quickly.");
+  assert.equal(result.questions[0].rubric, "One point for explaining movement.");
+  assert.deepEqual(result.questions[0].acceptableAnswers, []);
+});
+
+test("rubric short answers reject missing reference fields", () => {
+  assert.match(sanitizeInAppQuizQuestions([{
+    questionType: "short_answer",
+    questionText: "Why?",
+    gradingMode: "rubric",
+    rubric: "One point.",
+  }]).error, /model answer is required/);
+  assert.match(sanitizeInAppQuizQuestions([{
+    questionType: "short_answer",
+    questionText: "Why?",
+    gradingMode: "rubric",
+    modelAnswer: "They move.",
+  }]).error, /rubric is required/);
+});
+
 test("an already-linked quiz is returned without creating a second one", async (t) => {
   t.mock.method(Class, "findOne", () => {
     throw new Error("materialize must not touch the database for a linked quiz");

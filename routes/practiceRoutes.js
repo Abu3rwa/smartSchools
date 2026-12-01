@@ -18,6 +18,9 @@ import {
     updateManualScore,
     updateBulkManualScores,
     releaseAssessmentResults,
+    getInAppQuizReviews,
+    gradeInAppQuizReview,
+    approveInAppQuizReview,
     logIntegrityEvent,
     getIntegrityByAssignment,
     getIntegrityByStudent,
@@ -72,6 +75,9 @@ router.get('/attempts/student/:studentId/assignment/:assignmentId', authorize('a
 router.get('/assessment/:assignmentId/student/:studentId/result-report', authorize('admin', 'teacher', 'department_principal'), getStudentResultReport);
 router.get('/assignment/:assignmentId/student/:studentId/result-report', authorize('admin', 'teacher', 'department_principal'), getStudentResultReport);
 router.post('/assessment/:assignmentId/release', authorize('admin', 'teacher'), releaseAssessmentResults);
+router.get('/assessment/:assignmentId/rubric-reviews', authorize('admin', 'teacher'), getInAppQuizReviews);
+router.post('/assessment/:assignmentId/rubric-grade', authorize('admin', 'teacher'), gradeInAppQuizReview);
+router.post('/assessment/:assignmentId/rubric-approve', authorize('admin', 'teacher'), approveInAppQuizReview);
 router.get('/integrity/assignment/:assignmentId', authorize('admin', 'teacher'), getIntegrityByAssignment);
 router.get('/integrity/student/:studentId', authorize('admin', 'teacher'), getIntegrityByStudent);
 

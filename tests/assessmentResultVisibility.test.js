@@ -11,6 +11,25 @@ test("immediate visibility always releases", () => {
   );
 });
 
+test("pending rubric review withholds even immediate results", () => {
+  assert.equal(
+    isAssessmentResultVisible(
+      { resultsVisibility: "immediate" },
+      { status: "released", metadata: { pendingReviewCount: 1 } },
+      NOW,
+    ),
+    false,
+  );
+  assert.equal(
+    isAssessmentResultVisible(
+      { resultsVisibility: "immediate" },
+      { status: "submitted", metadata: { pendingReviewCount: 0 } },
+      NOW,
+    ),
+    true,
+  );
+});
+
 test("manual release stays hidden until the teacher releases", () => {
   assert.equal(
     isAssessmentResultVisible({ resultsVisibility: "manual_release" }, null, NOW),

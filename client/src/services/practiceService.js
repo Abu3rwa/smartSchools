@@ -32,6 +32,21 @@ const practiceService = {
         return response.data;
     },
 
+    getInAppQuizReviews: async (assignmentId) => {
+        const response = await api.get(`/practice/assessment/${assignmentId}/rubric-reviews`);
+        return response.data;
+    },
+
+    gradeInAppQuizReview: async (assignmentId, studentId) => {
+        const response = await api.post(`/practice/assessment/${assignmentId}/rubric-grade`, { studentId });
+        return response.data;
+    },
+
+    approveInAppQuizReview: async (assignmentId, payload) => {
+        const response = await api.post(`/practice/assessment/${assignmentId}/rubric-approve`, payload);
+        return response.data;
+    },
+
     // Student: Get practice history for a standard
     getPracticeHistory: async (standardId, params = {}) => {
         const response = await api.get(`/practice/history/${standardId}`, { params });

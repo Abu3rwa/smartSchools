@@ -70,7 +70,15 @@ export const createInAppQuestion = (questionType) => {
         case 'true_false':
             return { questionType, questionText: '', correctAnswer: 'true' };
         case 'short_answer':
-            return { questionType, questionText: '', correctAnswer: '', acceptableAnswers: [] };
+            return {
+                questionType,
+                questionText: '',
+                correctAnswer: '',
+                acceptableAnswers: [],
+                gradingMode: 'normalized_match',
+                modelAnswer: '',
+                rubric: ''
+            };
         case 'multiple_select':
             return {
                 questionType,
@@ -128,11 +136,16 @@ export const normalizeInAppQuestion = (question = {}) => {
         )
             .map(text)
             .filter(Boolean);
+        const rubricMode = question.gradingMode === 'rubric'
+            || (!question.gradingMode && Boolean(text(question.modelAnswer) && text(question.rubric)));
         return {
             questionType,
             questionText: text(question.questionText),
-            correctAnswer: answers[0] || '',
-            acceptableAnswers: answers,
+            correctAnswer: rubricMode ? text(question.modelAnswer) : answers[0] || '',
+            acceptableAnswers: rubricMode ? [] : answers,
+            gradingMode: rubricMode ? 'rubric' : 'normalized_match',
+            modelAnswer: text(question.modelAnswer),
+            rubric: text(question.rubric),
         };
     }
 
@@ -226,8 +239,13 @@ export const getInAppQuizError = (questions = []) => {
                 return { key: 'needCorrectOption', number };
             }
         } else if (type === 'short_answer') {
-            const answers = (question.acceptableAnswers || []).map(text).filter(Boolean);
-            if (answers.length === 0) return { key: 'needShortAnswer', number };
+            if (question.gradingMode === 'rubric') {
+                if (!text(question.modelAnswer)) return { key: 'needModelAnswer', number };
+                if (!text(question.rubric)) return { key: 'needRubric', number };
+            } else {
+                const answers = (question.acceptableAnswers || []).map(text).filter(Boolean);
+                if (answers.length === 0) return { key: 'needShortAnswer', number };
+            }
         } else if (type === 'fill_in_blank') {
             const tokens = getBlankTokenIds(question.questionText);
             if (tokens.length === 0) return { key: 'needBlankToken', number };

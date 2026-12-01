@@ -132,12 +132,23 @@ const practiceAttemptSchema = new mongoose.Schema(
     },
     gradingMode: {
       type: String,
-      enum: ["exact_match", "normalized_match", "conceptual"],
+      enum: ["exact_match", "normalized_match", "conceptual", "rubric"],
       default: "conceptual",
     },
     acceptableAnswers: {
       type: [String],
       default: [],
+    },
+    modelAnswer: { type: String, default: "" },
+    rubric: { type: String, default: "" },
+    rubricReview: {
+      suggestedScore: { type: Number, default: null, min: 0, max: 1 },
+      suggestedFeedback: { type: String, default: "" },
+      approvedScore: { type: Number, default: null, min: 0, max: 1 },
+      approvedFeedback: { type: String, default: "" },
+      reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+      reviewedAt: { type: Date, default: null },
+      error: { type: String, default: "" },
     },
     evaluationCriteria: {
       type: String,

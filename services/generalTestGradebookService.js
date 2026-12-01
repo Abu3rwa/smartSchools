@@ -50,6 +50,7 @@ export const syncGeneralTestGrade = async ({ schoolId, assignment, entry }) => {
     if (!category) return null;
     // A partial in-progress score (or a withheld one) must not reach the gradebook.
     if (entry.status !== 'released' && entry.status !== 'submitted') return null;
+    if (Number(entry.metadata?.pendingReviewCount || 0) > 0) return null;
     if (!isAssessmentResultVisible(assignment.assessmentConfig || {}, entry)) return null;
     if (!assignment.academicYear) {
         logger.warn('general_test_grade_skipped_missing_year', {

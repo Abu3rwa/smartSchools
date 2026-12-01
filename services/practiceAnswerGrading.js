@@ -122,6 +122,7 @@ export const gradePracticeAnswer = ({
   }
 
   if (questionType === 'short_answer') {
+    if (gradingMode === 'rubric') return REVIEW_RESULT;
     const accepted = acceptableAnswers
       .map(normalizeForComparison)
       .filter(Boolean);

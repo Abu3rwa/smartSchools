@@ -7,6 +7,7 @@ export const isAssessmentResultVisible = (
   entry = null,
   now = new Date(),
 ) => {
+  if (Number(entry?.metadata?.pendingReviewCount || 0) > 0) return false;
   if (assessmentConfig?.resultsVisibility === "immediate") return true;
   if (entry?.status === "released") return true;
   const releaseAt = assessmentConfig?.resultsReleaseAt;

@@ -14,6 +14,14 @@ const MIN_PAIRS = 2;
 const PAIR_SEPARATOR = '|';
 const MATCH_SEPARATOR = '::';
 const ANSWER_VARIANT_SEPARATOR = '~';
+const ACCEPTED_ANSWER_HEADERS = [
+    'accepted_answers',
+    'accepted_answer',
+    'acceptable_answers',
+    'acceptable_answer',
+    'answers',
+    'answer'
+];
 const MAX_OPTION_LENGTH = 500;
 const MAX_QUESTION_LENGTH = 2000;
 
@@ -94,13 +102,13 @@ const splitOptions = (value) => splitList(value, PAIR_SEPARATOR);
 
 /** A sample file the AI can be pointed at: one row per question type. */
 export const buildInAppQuizQuestionCsvTemplate = () => toCsv([
-    ['question_type', 'question_text', 'options', 'correct_answer', 'accepted_answers', 'blank_answers', 'matching_pairs'],
-    ['multiple_choice', 'Which word is a noun?', 'run|table|happy', 'B', '', '', ''],
-    ['true_false', 'The sky is blue.', '', 'True', '', '', ''],
-    ['short_answer', 'Name the capital of France.', '', '', 'Paris~the capital of France', '', ''],
-    ['multiple_select', 'Tick the even numbers.', '2|3|4|5', 'A|C', '', '', ''],
-    ['fill_in_blank', 'The capital of France is {{b1}}.', '', '', '', 'b1::Paris~the capital of France', ''],
-    ['matching', 'Match each country to its capital.', '', '', '', '', 'France::Paris|Japan::Tokyo']
+    ['question_type', 'question_text', 'options', 'correct_answer', 'accepted_answers', 'blank_answers', 'matching_pairs', 'model_answer', 'rubric', 'grading_mode'],
+    ['multiple_choice', 'Which word is a noun?', 'run|table|happy', 'B', '', '', '', '', '', ''],
+    ['true_false', 'The sky is blue.', '', 'True', '', '', '', '', '', ''],
+    ['short_answer', 'Name the capital of France.', '', '', 'Paris~the capital of France', '', '', '', '', 'normalized_match'],
+    ['multiple_select', 'Tick the even numbers.', '2|3|4|5', 'A|C', '', '', '', '', '', ''],
+    ['fill_in_blank', 'The capital of France is {{b1}}.', '', '', '', 'b1::Paris~the capital of France', '', '', '', ''],
+    ['matching', 'Match each country to its capital.', '', '', '', '', 'France::Paris|Japan::Tokyo', '', '', '']
 ]);
 
 const readOptions = (get, rowNumber, min, max) => {
@@ -271,14 +279,29 @@ export const parseInAppQuizQuestionCsv = (csvText) => {
         }
 
         if (questionType === 'short_answer') {
-            const raw = cell('accepted_answers') || cell('correct_answer');
+            const raw = ACCEPTED_ANSWER_HEADERS.map((name) => cell(name)).find(Boolean)
+                || cell('correct_answer');
             const answers = splitList(raw, ANSWER_VARIANT_SEPARATOR);
-            if (answers.length === 0) {
-                throw new InAppQuizCsvError('missingAnswer', { row: rowNumber });
+            const modelAnswer = cell('model_answer');
+            const rubric = cell('rubric');
+            const rubricMode = normalizeKey(cell('grading_mode')) === 'rubric'
+                || (answers.length === 0 && Boolean(modelAnswer || rubric));
+            if (rubricMode) {
+                if (!modelAnswer) throw new InAppQuizCsvError('missingModelAnswer', { row: rowNumber });
+                if (!rubric) throw new InAppQuizCsvError('missingRubric', { row: rowNumber });
+                return normalizeInAppQuestion({
+                    questionType,
+                    questionText,
+                    gradingMode: 'rubric',
+                    modelAnswer,
+                    rubric
+                });
             }
+            if (answers.length === 0) throw new InAppQuizCsvError('missingAnswer', { row: rowNumber });
             return normalizeInAppQuestion({
                 questionType,
                 questionText,
+                gradingMode: 'normalized_match',
                 acceptableAnswers: [...new Set(answers)],
                 correctAnswer: answers[0]
             });
