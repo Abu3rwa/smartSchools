@@ -1,7 +1,7 @@
 import path from 'path';
 import { AITokenUsage } from '../../models/AITokenUsage.js';
-import { downloadFile, uploadPrivateFile } from '../firebaseStorageService.js';
-import aiService from '../aiservice.js';
+import * as firebaseStorage from '../firebaseStorageService.js';
+import aiServiceClient from '../aiservice.js';
 import { CONTENT_RULES } from '../aiPromptSafety.js';
 import googleDriveOAuthService from '../googleDriveOAuthService.js';
 import logger from '../../utils/logger.js';
@@ -32,6 +32,13 @@ const EXTENSION_TO_MIME = {
 const toComparableTime = (value) => new Date(value).getTime();
 
 const safeTrim = (value = '') => String(value || '').trim();
+
+const trimExtractedText = (value = '') => {
+    const text = safeTrim(value);
+    return text.length > MAX_EXTRACTED_TEXT_LENGTH ? text.slice(0, MAX_EXTRACTED_TEXT_LENGTH) : text;
+};
+
+const isUploadsDisabledError = (error) => error?.code === 'FIREBASE_UPLOAD_DISABLED';
 
 const normalizeMimeType = (value = '') => safeTrim(value).toLowerCase();
 
@@ -337,7 +344,9 @@ Output schema:
 
 export const createCurriculumAiImportService = ({
     repository,
-    notificationService
+    notificationService,
+    aiClient = aiServiceClient,
+    storage = firebaseStorage
 }) => {
     void notificationService;
 
@@ -369,7 +378,22 @@ export const createCurriculumAiImportService = ({
                 userId: req.user._id,
                 originalName: file.originalname
             });
-            const uploadResult = await uploadPrivateFile(file.buffer, mimeType, storagePath);
+
+            // When object storage is switched off (FIREBASE_UPLOAD_ENABLED=false)
+            // the original file cannot be kept. Extract the text now and let the
+            // job run from the stored text, so PDF/DOCX import still works.
+            let uploadResult = null;
+            let inlineExtractedText = '';
+            try {
+                uploadResult = await storage.uploadPrivateFile(file.buffer, mimeType, storagePath);
+            } catch (error) {
+                if (!isUploadsDisabledError(error)) throw error;
+                inlineExtractedText = trimExtractedText(await parseSourceBufferToText({
+                    buffer: file.buffer,
+                    mimeType
+                }));
+                assertCondition(Boolean(inlineExtractedText), 422, 'No readable text found in source document');
+            }
 
             const sourceDocument = await repository.createCurriculumSourceDocument({
                 school: req.schoolId,
@@ -379,10 +403,11 @@ export const createCurriculumAiImportService = ({
                 originalName: file.originalname,
                 mimeType,
                 size: Number(file.size || 0),
-                fileRef: uploadResult.fileRef,
-                storagePath: uploadResult.storagePath,
-                parseStatus: 'pending',
-                metadata: {}
+                fileRef: uploadResult?.fileRef || '',
+                storagePath: uploadResult?.storagePath || '',
+                parseStatus: inlineExtractedText ? 'parsed' : 'pending',
+                extractedText: inlineExtractedText,
+                metadata: inlineExtractedText ? { storage: 'skipped', storageDisabled: true } : {}
             });
 
             const job = await repository.createCurriculumImportJob({
@@ -530,11 +555,15 @@ export const createCurriculumAiImportService = ({
                 let extractedText = '';
 
                 if (sourceDocument.sourceType === 'upload') {
-                    const filePayload = await downloadFile(sourceDocument.storagePath || sourceDocument.fileRef);
-                    extractedText = await parseSourceBufferToText({
-                        buffer: filePayload.buffer,
-                        mimeType: sourceDocument.mimeType || filePayload.contentType
-                    });
+                    if (safeTrim(sourceDocument.extractedText)) {
+                        extractedText = sourceDocument.extractedText;
+                    } else {
+                        const filePayload = await storage.downloadFile(sourceDocument.storagePath || sourceDocument.fileRef);
+                        extractedText = await parseSourceBufferToText({
+                            buffer: filePayload.buffer,
+                            mimeType: sourceDocument.mimeType || filePayload.contentType
+                        });
+                    }
                 } else if (sourceDocument.sourceType === 'google_doc') {
                     const exportResult = await googleDriveOAuthService.exportGoogleDocAsText({
                         userId: String(toEntityId(loadedJob.requestedBy)),
@@ -549,11 +578,20 @@ export const createCurriculumAiImportService = ({
                         userId: toEntityId(loadedJob.requestedBy),
                         docId: exportResult.docId
                     });
-                    const uploaded = await uploadPrivateFile(snapshotBuffer, 'text/plain', snapshotPath);
-                    sourceDocument.fileRef = uploaded.fileRef;
-                    sourceDocument.storagePath = uploaded.storagePath;
+                    try {
+                        const uploaded = await storage.uploadPrivateFile(snapshotBuffer, 'text/plain', snapshotPath);
+                        sourceDocument.fileRef = uploaded.fileRef;
+                        sourceDocument.storagePath = uploaded.storagePath;
+                        sourceDocument.size = snapshotBuffer.length;
+                    } catch (error) {
+                        if (!isUploadsDisabledError(error)) throw error;
+                        sourceDocument.metadata = {
+                            ...(sourceDocument.metadata || {}),
+                            storage: 'skipped',
+                            storageDisabled: true
+                        };
+                    }
                     sourceDocument.originalName = `${exportResult.title || 'Google Doc'}.txt`;
-                    sourceDocument.size = snapshotBuffer.length;
                     sourceDocument.mimeType = 'text/plain';
                     sourceDocument.metadata = {
                         ...(sourceDocument.metadata || {}),
@@ -565,9 +603,7 @@ export const createCurriculumAiImportService = ({
                 }
 
                 assertCondition(Boolean(extractedText), 422, 'No readable text found in source document');
-                const trimmedText = extractedText.length > MAX_EXTRACTED_TEXT_LENGTH
-                    ? extractedText.slice(0, MAX_EXTRACTED_TEXT_LENGTH)
-                    : extractedText;
+                const trimmedText = trimExtractedText(extractedText);
 
                 sourceDocument.extractedText = trimmedText;
                 sourceDocument.parseStatus = 'parsed';
@@ -593,7 +629,7 @@ export const createCurriculumAiImportService = ({
                     extractedText: trimmedText
                 });
 
-                const aiResult = await aiService.generateStructuredJson({
+                const aiResult = await aiClient.generateStructuredJson({
                     prompt,
                     maxRetries: 1
                 });
@@ -610,7 +646,7 @@ export const createCurriculumAiImportService = ({
 
                 let refineUsage = null;
                 try {
-                    const refineResult = await aiService.generateStructuredJson({
+                    const refineResult = await aiClient.generateStructuredJson({
                         prompt: buildRefinePrompt(suggestedSections),
                         maxRetries: 0
                     });
