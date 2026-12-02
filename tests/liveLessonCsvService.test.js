@@ -223,6 +223,17 @@ test("the AI prompt's reference lesson is designed HTML plus every question kind
   assert.deepEqual(result.lesson.slides.filter((slide) => slide.variants?.length), []);
 });
 
+// The prompt promises "the same format as its own lesson Export", and only the Export's v3 layout
+// carries question standards, which Academic Excellence needs to count live lesson answers.
+test("the AI prompt's reference lesson uses the Export's v3 columns and tags its questions", () => {
+  const exportHeaderRow = serializeLiveLessonCsv({ title: "Any", slides: [] }).split("\r\n")[0];
+  assert.equal(LIVE_LESSON_AI_REFERENCE_CSV.split("\r\n")[0], exportHeaderRow);
+  const result = parseLiveLessonCsv(LIVE_LESSON_AI_REFERENCE_CSV);
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  const questions = result.lesson.slides.filter((slide) => slide.question).map((slide) => slide.question);
+  assert.ok(questions.every((question) => question.standard), "every reference question carries a standard code");
+});
+
 // The browser bundle cannot import this service, so the sample the teacher downloads is a mirror
 // of the server's. Comparing the two files is what stops the sample and the importer drifting.
 test("the downloaded sample CSV is the server template, cell for cell", () => {
@@ -385,6 +396,35 @@ test("portable CSV rejects inconsistent metadata, slide ordering, and answer key
   const parsedWrongAnswer = parseLiveLessonCsv(wrongAnswer);
   assert.equal(parsedWrongAnswer.ok, false);
   assert.ok(parsedWrongAnswer.errors.some((error) => error.field === "correct_answer"));
+});
+
+// The sample ships the standard column empty, so importing the sample unchanged into any class keeps working.
+test("the sample CSV offers an empty standard column as its last column", () => {
+  const [headerRow, ...rows] = LIVE_LESSON_CSV_TEMPLATE.split("\r\n");
+  assert.match(headerRow, /,standard$/);
+  assert.ok(rows.every((row) => row.endsWith(",")), "every sample row leaves the standard cell empty");
+});
+
+test("a hand-written lesson CSV carries a standard code onto its question", () => {
+  const csv = [
+    "lesson_title,slide_order,slide_type,title,question_type,question_prompt,option_a,option_b,correct_answer,standard",
+    "Tenses,1,question,Check,mcq,Tomorrow I ___ to school.,went,will go,b,ELA.5.L.1.C",
+    "Tenses,2,question,Check two,tf,Went is the past of go.,,,true,",
+  ].join("\r\n");
+  const result = parseLiveLessonCsv(csv);
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.equal(result.lesson.slides[0].question.standard, "ELA.5.L.1.C");
+  assert.equal(result.lesson.slides[1].question.standard, undefined);
+});
+
+test("a hand-written lesson CSV rejects a standard on a teaching slide", () => {
+  const csv = [
+    "lesson_title,slide_order,slide_type,title,body,standard",
+    "Tenses,1,content,Past tense,Verbs that already happened.,ELA.5.L.1.C",
+  ].join("\r\n");
+  const result = parseLiveLessonCsv(csv);
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some((error) => error.field === "standard"), JSON.stringify(result.errors));
 });
 
 test("CSV parser accepts title aliases and quoted multiline content", () => {

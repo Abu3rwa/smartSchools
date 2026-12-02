@@ -68,6 +68,7 @@ const HEADER_ALIASES = {
   minWords: ["question min words", "min words", "minimum words"],
   maxWords: ["question max words", "max words", "maximum words"],
   levels: ["levels json", "levels", "levelled questions"],
+  standard: ["standard", "standard code", "question standard"],
 };
 
 const normalizeHeader = (value) =>
@@ -303,7 +304,7 @@ const buildQuestionFromCells = (cells, ctx, columns) => {
     minWords: Number(trimCell(cells.minWords)) || 0,
     maxWords: Number(trimCell(cells.maxWords)) || 0,
     explanation: trimCell(cells.explanation),
-    // Only the portable v3 layout carries a standard code; other layouts leave it blank.
+    // The portable v3 layout and the hand-written layout's optional standard column carry a code.
     standard: trimCell(cells.standard),
   };
   return Object.fromEntries(Object.entries(question).filter(([, value]) => isMeaningfulCell(value)));
@@ -784,6 +785,7 @@ const makeQuestion = (row, headers, rowNumber, errors) => {
     maxWords: valueAt(row, headers.result.maxWords),
     answer,
     explanation: valueAt(row, headers.result.explanation),
+    standard: valueAt(row, headers.result.standard),
   }, ctx, FLEXIBLE_QUESTION_COLUMNS);
   errors.push(...questionValidationErrors(question, ctx, FLEXIBLE_QUESTION_COLUMNS, "question"));
   return question;
@@ -905,6 +907,8 @@ export const parseLiveLessonCsv = (csv) => {
       errors.push({ row: rowNumber, field: "slide type", message: "A row with a question prompt must use the question slide type." });
     } else if (valueAt(row, headers.result.levels)) {
       errors.push({ row: rowNumber, field: "levels", message: "Only question slides can carry levelled questions." });
+    } else if (valueAt(row, headers.result.standard)) {
+      errors.push({ row: rowNumber, field: "standard", message: "Only question slides can carry a standard code." });
     }
     slides.push(slide);
   });
@@ -939,7 +943,7 @@ const LIVE_LESSON_TEMPLATE_HEADERS = [
   "lesson_title", "lesson_description", "slide_order", "slide_type", "title", "body", "examples",
   "image_url", "question_type", "question_prompt", "option_a", "option_b", "option_c", "option_d",
   "correct_answer", "explanation", "speaker_notes", "matching_pairs", "ordering_items",
-  "blank_answers", "numeric_rule", "guidance", "criteria", "min_words", "max_words",
+  "blank_answers", "numeric_rule", "guidance", "criteria", "min_words", "max_words", "standard",
 ];
 
 const templateRow = (cells) => csvRow(LIVE_LESSON_TEMPLATE_HEADERS.map((header) => cells[header] ?? ""));

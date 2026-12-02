@@ -3,21 +3,21 @@ const csvRow = (values) => values.map((value) => {
   return /[",\r\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
 }).join(",");
 
-// The format the app's own Export button writes (services/liveLessonCsvService.js, format_version 2).
+// The format the app's own Export button writes (services/liveLessonCsvService.js, format_version 3).
 // Every teaching slide is a designed HTML slide and every question kind appears once, so it is the
 // contract "Copy AI prompt" asks an external assistant to reproduce. Teachers who hand-author a lesson
 // in a spreadsheet use LIVE_LESSON_SAMPLE_CSV below instead, which has no HTML column.
-const AI_REFERENCE_HEADERS = [
+export const AI_REFERENCE_HEADERS = [
   "format_version", "lesson_id", "lesson_title", "lesson_description", "subject", "grade", "language",
   "assigned_class", "assigned_subject", "is_done", "slide_order", "slide_type", "title", "body", "html",
   "examples_json", "image_url", "question_kind", "question_prompt", "question_options_json",
   "question_pairs_json", "question_items_json", "question_blanks_json", "question_numeric_json",
   "question_guidance", "question_criteria", "question_min_words", "question_max_words",
-  "correct_answer", "explanation", "speaker_notes", "levels_json",
+  "correct_answer", "explanation", "speaker_notes", "levels_json", "question_standard",
 ];
 
 const AI_REFERENCE_METADATA = {
-  format_version: "2",
+  format_version: "3",
   lesson_id: "REF-FIGURATIVE-LANGUAGE",
   lesson_title: "Figurative Language",
   lesson_description: "Similes, metaphors and personification.",
@@ -66,6 +66,7 @@ export const LIVE_LESSON_AI_REFERENCE_CSV = [
     question_options_json: '[{"id":"a","text":"Simile"},{"id":"b","text":"Metaphor"},{"id":"c","text":"Personification"}]',
     correct_answer: "b",
     explanation: "It says the classroom is a beehive, without like or as.",
+    question_standard: "ELA.7.L.5.A",
   }),
   referenceSlide(7, {
     slide_type: "question",
@@ -75,6 +76,7 @@ export const LIVE_LESSON_AI_REFERENCE_CSV = [
     question_options_json: '[{"id":"a","text":"Her laugh was as bright as a bell."},{"id":"b","text":"The classroom was a beehive."},{"id":"c","text":"Ideas fell like rain."}]',
     correct_answer: "a|c",
     explanation: "Both compare two things using like.",
+    question_standard: "ELA.7.L.5.A",
   }),
   referenceSlide(8, {
     slide_type: "question",
@@ -84,6 +86,7 @@ export const LIVE_LESSON_AI_REFERENCE_CSV = [
     question_options_json: '[{"id":"true","text":"True"},{"id":"false","text":"False"}]',
     correct_answer: "false",
     explanation: "That is a simile. A metaphor says one thing is another.",
+    question_standard: "ELA.7.L.5.A",
   }),
   referenceSlide(9, {
     slide_type: "question",
@@ -91,6 +94,7 @@ export const LIVE_LESSON_AI_REFERENCE_CSV = [
     question_kind: "matching",
     question_prompt: "Match each technique to its definition.",
     question_pairs_json: '[{"left":"Simile","right":"a comparison using like or as"},{"left":"Personification","right":"human qualities given to a thing"}]',
+    question_standard: "ELA.7.L.5.A",
   }),
   referenceSlide(10, {
     slide_type: "question",
@@ -98,6 +102,7 @@ export const LIVE_LESSON_AI_REFERENCE_CSV = [
     question_kind: "ordering",
     question_prompt: "Put the steps for naming a tense in order.",
     question_items_json: '[{"id":"s1","text":"Read the sentence"},{"id":"s2","text":"Find the verb"},{"id":"s3","text":"Name the tense"}]',
+    question_standard: "ELA.7.L.1",
   }),
   referenceSlide(11, {
     slide_type: "question",
@@ -105,6 +110,7 @@ export const LIVE_LESSON_AI_REFERENCE_CSV = [
     question_kind: "fill_in_blank",
     question_prompt: "A {{b1}} compares two things using {{b2}}.",
     question_blanks_json: '[{"id":"b1","accepts":["simile"]},{"id":"b2","accepts":["like or as","like and as"]}]',
+    question_standard: "ELA.7.L.5.A",
   }),
   referenceSlide(12, {
     slide_type: "question",
@@ -112,6 +118,7 @@ export const LIVE_LESSON_AI_REFERENCE_CSV = [
     question_kind: "numeric",
     question_prompt: "How many techniques does this lesson define?",
     question_numeric_json: '{"mode":"exact","value":"3"}',
+    question_standard: "ELA.7.L.5",
   }),
   referenceSlide(13, { slide_type: "html", title: "Your turn", html: AI_REFERENCE_ACTIVITY_HTML }),
   referenceSlide(14, { slide_type: "html", title: "Before you go", html: AI_REFERENCE_CLOSING_HTML }),
@@ -123,6 +130,7 @@ export const LIVE_LESSON_AI_REFERENCE_CSV = [
     question_guidance: "Two sentences, one example of each.",
     question_criteria: "Names both techniques and the difference between them.",
     question_min_words: "20",
+    question_standard: "ELA.7.L.5.A",
   }),
 ].join("\r\n");
 
@@ -133,7 +141,7 @@ const sampleHeaders = [
   "lesson_title", "lesson_description", "slide_order", "slide_type", "title", "body", "examples",
   "image_url", "question_type", "question_prompt", "option_a", "option_b", "option_c", "option_d",
   "correct_answer", "explanation", "speaker_notes", "matching_pairs", "ordering_items",
-  "blank_answers", "numeric_rule", "guidance", "criteria", "min_words", "max_words",
+  "blank_answers", "numeric_rule", "guidance", "criteria", "min_words", "max_words", "standard",
 ];
 
 const sampleRow = (cells) => csvRow(sampleHeaders.map((header) => cells[header] ?? ""));

@@ -66,6 +66,7 @@
         "write": "Write the question and how students should answer it, and add the marking criteria or a word range if you want them shown. Leave the answer column empty."
       }
     },
+    "liveStandard": "Optional standard column: on a question row, type one standard code exactly as it appears in the app, for example ELA.5.L.1.C. Students' answers then count toward that standard in Academic Excellence. Leave it empty when the question checks no standard. A code the app does not know stops the import.",
     "visibility": "Students never receive the answer column, the explanation, the pair map, the accepted answers, the numeric rule or the authored order."
   }
 }

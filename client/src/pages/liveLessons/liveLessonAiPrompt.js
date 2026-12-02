@@ -1,15 +1,15 @@
-import { LIVE_LESSON_AI_REFERENCE_CSV } from "./liveLessonCsvTemplate";
+import { AI_REFERENCE_HEADERS, LIVE_LESSON_AI_REFERENCE_CSV } from "./liveLessonCsvTemplate";
 
 export const LIVE_LESSON_AI_PROMPT = `Create a polished, classroom-ready CSV for the app's Live Lessons importer from the lesson details I provide. The app imports this file as-is, in the same format as its own lesson Export, so the result must be exact.
 
 Return only valid UTF-8 CSV text. Do not add Markdown fences, explanations, or text outside the CSV.
 
-CSV columns (32, in this order, one field per column on every row):
-format_version,lesson_id,lesson_title,lesson_description,subject,grade,language,assigned_class,assigned_subject,is_done,slide_order,slide_type,title,body,html,examples_json,image_url,question_kind,question_prompt,question_options_json,question_pairs_json,question_items_json,question_blanks_json,question_numeric_json,question_guidance,question_criteria,question_min_words,question_max_words,correct_answer,explanation,speaker_notes,levels_json
+CSV columns (${AI_REFERENCE_HEADERS.length}, in this order, one field per column on every row):
+${AI_REFERENCE_HEADERS.join(",")}
 
 ROW RULES
 - One row per slide, plus the header row. There is no separate lesson row.
-- Repeat these ten lesson metadata cells identically on every single row: format_version (always 2), lesson_id (one short id you invent, such as L-SENTENCES), lesson_title, lesson_description, subject, grade, language, assigned_class and assigned_subject (leave both empty; the teacher picks the class in the app), is_done (false).
+- Repeat these ten lesson metadata cells identically on every single row: format_version (always 3), lesson_id (one short id you invent, such as L-SENTENCES), lesson_title, lesson_description, subject, grade, language, assigned_class and assigned_subject (leave both empty; the teacher picks the class in the app), is_done (false).
 - slide_order is 1, 2, 3 … up to the number of slides, with no gaps and no duplicates. A lesson has between 1 and 200 slides.
 - Quote every cell that contains a comma, a double quote, or a line break, and double the quotes inside it. The JSON cells always contain commas, so they are always quoted.
 - levels_json must be empty on every row.
@@ -50,6 +50,12 @@ QUESTION RULES
 - Option ids are 20 characters or fewer and option text 300 or fewer.
 - Put teacher-only guidance in speaker_notes. Never put an answer key there.
 
+STANDARDS
+- question_standard holds one standard code for that question, copied exactly from the standards list in LESSON DETAILS. The app matches it to the school's standard, and Academic Excellence counts the students' answers toward that standard.
+- Fill question_standard on every question slide that checks one of the listed standards, and pick the single code that question checks best. Leave it empty when no listed standard fits or the list is empty.
+- Never invent, shorten, or reformat a code. An unknown code stops the whole import.
+- Leave question_standard empty on every teaching slide.
+
 LESSON QUALITY
 - Make the teaching slides one coherent sequence for my subject and grade: an engaging opener, the goals, ideas explained step by step, worked examples, then the questions checking what the goals promised.
 - Write for the supplied grade and age: familiar vocabulary, short sentences, concrete examples, encouraging tone, no talking down. Explain new terms simply and avoid dense paragraphs.
@@ -59,7 +65,7 @@ LESSON QUALITY
 REFERENCE CSV (a reference, not a lesson plan: designed HTML slides for each teaching moment and every question kind once, so each column is shown filled. Copy the header row and the cell conventions exactly. Delete the rows you do not need, keep the rest, and add as many slides of each kind as I asked for):
 ${LIVE_LESSON_AI_REFERENCE_CSV}
 
-Before returning, verify: valid CSV quoting; 32 fields on every row; the ten metadata cells identical on every row with format_version 2 and is_done false; slide_order continuous from 1 to the number of slides with no gaps; every teaching slide slide_type html with non-empty html; every question slide slide_type question with empty html; no other slide_type used; question columns and explanation empty on every teaching slide; every question_kind valid with its own required columns filled; every correct answer matching an option that exists; levels_json empty everywhere; and the slide counts matching what I asked for.
+Before returning, verify: valid CSV quoting; ${AI_REFERENCE_HEADERS.length} fields on every row; the ten metadata cells identical on every row with format_version 3 and is_done false; slide_order continuous from 1 to the number of slides with no gaps; every teaching slide slide_type html with non-empty html; every question slide slide_type question with empty html; no other slide_type used; question columns and explanation empty on every teaching slide; every question_kind valid with its own required columns filled; every correct answer matching an option that exists; levels_json empty everywhere; every question_standard either empty or a code copied exactly from my standards list, and empty on teaching slides; and the slide counts matching what I asked for.
 
 LESSON DETAILS
 Lesson title: [LESSON TITLE]
@@ -70,5 +76,6 @@ Duration: [OPTIONAL DURATION]
 Teaching slides: [NUMBER, for example 8 — the opener, goals, and what you teach, all designed HTML]
 Question slides: [NUMBER, for example 4]
 Learning objectives: [PASTE OBJECTIVES]
+Standards (codes exactly as they appear in the app, for example ELA.5.L.1.C; leave empty for none): [PASTE STANDARD CODES]
 Lesson content, vocabulary, examples, and required questions: [PASTE YOUR CONTENT]
 `;
