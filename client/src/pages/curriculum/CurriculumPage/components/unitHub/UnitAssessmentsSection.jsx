@@ -1,20 +1,26 @@
 import { useTranslation } from 'react-i18next';
 
-const ASSESSMENT_ROLES = ['pre_check', 'quick_check', 'unit_test', 'performance_task'];
+import { ASSESSMENT_ROLES, groupAssessments } from './unitAssessmentsPresentation.js';
 
-const UnitAssessmentsSection = ({ assessments, busy, onOpenLink, onUnlink, onOpenStandards, onOpenFormTags }) => {
+const UnitAssessmentsSection = ({
+  assessments,
+  busy,
+  onRoleChange,
+  onResetRole,
+  onOpenStandards,
+  onOpenFormTags,
+  onOpenTags
+}) => {
   const { t } = useTranslation('curriculumLoop');
 
-  const grouped = ASSESSMENT_ROLES
-    .map((role) => ({ role, rows: assessments.filter((item) => item.role === role) }))
-    .filter((group) => group.rows.length > 0);
+  const grouped = groupAssessments(assessments);
 
   return (
     <section className="unit-hub-section">
       <div className="unit-hub-section-header">
         <h3>{t('hub.assessments.title')}</h3>
-        <button type="button" className="btn btn-sm" onClick={onOpenLink} disabled={busy}>
-          {t('hub.assessments.link')}
+        <button type="button" className="btn btn-sm" onClick={onOpenTags} disabled={busy}>
+          {t('hub.assessments.tagStandards')}
         </button>
       </div>
 
@@ -22,7 +28,7 @@ const UnitAssessmentsSection = ({ assessments, busy, onOpenLink, onUnlink, onOpe
 
       {grouped.map((group) => (
         <div key={group.role} className="unit-hub-role-group">
-          <h4>{t(`hub.roles.${group.role}`)}</h4>
+          <h4>{group.role === 'other' ? t('hub.assessments.groups.other') : t(`hub.roles.${group.role}`)}</h4>
           <ul>
             {group.rows.map((item) => (
               <li key={item.id} className="unit-hub-assessment-row">
@@ -30,13 +36,47 @@ const UnitAssessmentsSection = ({ assessments, busy, onOpenLink, onUnlink, onOpe
                   <span className="unit-hub-assessment-title">{item.title}</span>
                   <span className="unit-hub-assessment-meta">
                     {t(`hub.assessments.sourceTypes.${item.sourceType}`)}
+                    {item.purpose && (
+                      <span className={`unit-hub-chip unit-hub-chip-${item.purpose}`}>
+                        {t(`hub.assessments.purpose.${item.purpose}`)}
+                      </span>
+                    )}
+                    {item.derived && (
+                      <span className="unit-hub-chip unit-hub-chip-derived">
+                        {t('hub.assessments.roleFromType')}
+                      </span>
+                    )}
                     {item.sourceRemoved && (
                       <span className="unit-hub-badge">{t('hub.assessments.sourceRemoved')}</span>
                     )}
                   </span>
                 </div>
                 <div className="unit-hub-assessment-actions">
-                  {item.sourceType === 'gradebook_assessment' && item.assessmentGroupId && (
+                  {item.canTweakRole && onRoleChange && (
+                    <>
+                      <select
+                        aria-label={t('hub.linkAssessment.roleLabel')}
+                        value={item.role || ''}
+                        disabled={busy}
+                        onChange={(event) => onRoleChange(item, event.target.value)}
+                      >
+                        {ASSESSMENT_ROLES.map((role) => (
+                          <option key={role} value={role}>{t(`hub.roles.${role}`)}</option>
+                        ))}
+                      </select>
+                      {item.linked && onResetRole && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => onResetRole(item)}
+                          disabled={busy}
+                        >
+                          {t('hub.assessments.resetRole')}
+                        </button>
+                      )}
+                    </>
+                  )}
+                  {item.sourceType === 'gradebook_assessment' && (
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
@@ -46,7 +86,7 @@ const UnitAssessmentsSection = ({ assessments, busy, onOpenLink, onUnlink, onOpe
                       {t('hub.assessments.standards')}
                     </button>
                   )}
-                  {item.sourceType === 'google_form' && item.formAssignmentId && (
+                  {item.sourceType === 'google_form' && (
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
@@ -56,14 +96,6 @@ const UnitAssessmentsSection = ({ assessments, busy, onOpenLink, onUnlink, onOpe
                       {t('hub.assessments.questionTags')}
                     </button>
                   )}
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => onUnlink(item.id)}
-                    disabled={busy}
-                  >
-                    {t('hub.assessments.unlink')}
-                  </button>
                 </div>
               </li>
             ))}

@@ -17,6 +17,7 @@ import Teacher from "../models/Teacher.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
 import { parseLiveLessonCsv, serializeLiveLessonCsv } from "../services/liveLessonCsvService.js";
 import { resolveQuestionStandards } from "../services/questionStandardResolver.js";
+import { parseStandardCodesFromNotes } from "../utils/standardCodeNotes.js";
 import { isTeacherOnlySender } from "../services/senderPolicy.js";
 import { assertLiveLessonHtmlSafe } from "../services/liveLessonHtmlSafety.js";
 import { generateChargesForSession } from "../services/sessionBillingService.js";
@@ -179,9 +180,23 @@ export const validateSlideStandards = async ({ slides, schoolId, subjectId, grad
  */
 export const resolveImportedSlideStandards = async ({ slides, schoolId, subjectId, gradeLevel }) => {
   const entries = [];
-  slideQuestions(slides).forEach((question) => {
-    const code = String(question?.standard || "").trim();
-    if (code) entries.push({ question, code });
+  const addEntry = (question, speakerNotes) => {
+    if (!question) return;
+    const explicit = String(question?.standard || "").trim();
+    if (explicit) {
+      entries.push({ question, code: explicit, fromQuestion: true });
+      return;
+    }
+    // Fall back to a "Standard: <code>" line in the speaker notes, so a legacy
+    // file without a question_standard column still tags its questions.
+    const [noteCode] = parseStandardCodesFromNotes(speakerNotes);
+    if (noteCode) entries.push({ question, code: noteCode, fromQuestion: false });
+  };
+  (Array.isArray(slides) ? slides : []).forEach((slide) => {
+    addEntry(slide?.question, slide?.speakerNotes);
+    (Array.isArray(slide?.variants) ? slide.variants : []).forEach((variant) => {
+      addEntry(variant?.question, slide?.speakerNotes);
+    });
   });
   if (entries.length === 0) return [];
   const refs = entries.map((entry, index) => ({ index, value: entry.code }));
@@ -191,7 +206,11 @@ export const resolveImportedSlideStandards = async ({ slides, schoolId, subjectI
     question.standardId = standardId;
     delete question.standard;
   });
-  return [...new Set(unresolved.map((entry) => entry.value))].map((value) => ({
+  // A note-derived code is best effort: an unmatched one is simply dropped so it
+  // never blocks a valid import. Only an explicit CSV code that cannot be
+  // resolved rejects the import (and keeps its cell data for the error report).
+  const unresolvedExplicit = unresolved.filter((entry) => entries[entry.index]?.fromQuestion);
+  return [...new Set(unresolvedExplicit.map((entry) => entry.value))].map((value) => ({
     row: 2,
     field: "question_standard",
     message: `The standard code "${value}" is not in this school's subject and grade.`,

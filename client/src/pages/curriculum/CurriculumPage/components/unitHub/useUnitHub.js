@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import curriculumLoopService from '../../../../../services/curriculumLoopService';
+import { linkSourceFor } from './unitAssessmentsPresentation.js';
 
 const messageOf = (error, fallback) => error?.response?.data?.message || fallback;
 
@@ -75,6 +76,30 @@ const useUnitHub = ({
     () => curriculumLoopService.unlinkUnitAssessment({ unitKey, linkId })
   ), [runMutation, unitKey]);
 
+  // Relabeling a role is optional. When the assessment is already linked, the
+  // existing link is removed first so the new role does not collide with it.
+  const setAssessmentRole = useCallback((item, role) => {
+    const sourceType = linkSourceFor(item?.sourceType);
+    if (!sourceType) return Promise.resolve(false);
+    return runMutation(async () => {
+      if (item.linked && item.linkId) {
+        await curriculumLoopService.unlinkUnitAssessment({ unitKey, linkId: item.linkId });
+      }
+      const payload = sourceType === 'standard_assignment'
+        ? { role, sourceType, standardAssignmentId: item.sourceId }
+        : sourceType === 'gradebook_assessment'
+          ? { role, sourceType, assessmentGroupId: item.sourceId }
+          : { role, sourceType, formAssignmentId: item.sourceId };
+      await curriculumLoopService.linkUnitAssessment({ classId, subjectId, academicYear, unitKey, payload });
+    });
+  }, [runMutation, unitKey, classId, subjectId, academicYear]);
+
+  // Reset drops the stored role so the assessment falls back to its type-derived role.
+  const resetAssessmentRole = useCallback((item) => {
+    if (!item?.linked || !item.linkId) return Promise.resolve(false);
+    return runMutation(() => curriculumLoopService.unlinkUnitAssessment({ unitKey, linkId: item.linkId }));
+  }, [runMutation, unitKey]);
+
   const addResource = useCallback((payload) => runMutation(
     () => curriculumLoopService.addUnitResource({ classId, subjectId, academicYear, unitKey, payload })
   ), [runMutation, classId, subjectId, academicYear, unitKey]);
@@ -93,6 +118,8 @@ const useUnitHub = ({
     reload,
     linkAssessment,
     unlinkAssessment,
+    setAssessmentRole,
+    resetAssessmentRole,
     addResource,
     removeResource
   };

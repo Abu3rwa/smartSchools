@@ -12,12 +12,7 @@ import { liveLessonEvidenceSource } from './liveLessonEvidenceSource.js';
 
 const toId = (value) => (value ? String(value) : '');
 
-// In-app quizzes and live lessons compute their own purpose (from the gradebook
-// category, or the Q10 live weight), so an unlinked row keeps that purpose
-// instead of being flattened to 'unclassified' like an unlinked gradebook row.
-const ROW_OWN_PURPOSE = new Set(['in_app_quiz', 'live_lesson']);
-
-const linkKeyFor = (sourceType, sourceId) => {
+export const linkKeyFor = (sourceType, sourceId) => {
     // An in-app quiz is a StandardAssignment (a "General test"), so it links to a
     // unit through the same standard_assignment id as a Standards test.
     if (sourceType === 'standards_test') return `standard_assignment:${toId(sourceId)}`;
@@ -36,9 +31,12 @@ const toDate = (value) => {
     return date && !Number.isNaN(date.getTime()) ? date : null;
 };
 
+// Each source already stamps the correct purpose from the assessment's own type
+// or grade category (test vs quiz, live weight, form). An unlinked row keeps
+// that purpose; a stored unit role is the only thing that overrides it.
 const resolveRowPurpose = (row, role) => {
     if (role) return resolveEvidencePurpose({ role });
-    if (ROW_OWN_PURPOSE.has(row.sourceType)) return row.purpose;
+    if (row.purpose) return row.purpose;
     return resolveEvidencePurpose({ sourceType: row.sourceType });
 };
 
@@ -135,6 +133,14 @@ export const createCollectUnitEvidence = ({
             })
             .sort((a, b) => b.date - a.date);
 
+        // Carry the row's derived purpose onto its source so the hub can label an
+        // assessment's purpose without re-deriving it from a bare source type.
+        const purposeBySourceKey = new Map();
+        for (const row of rows) {
+            const key = rowLinkKey(row);
+            if (!purposeBySourceKey.has(key)) purposeBySourceKey.set(key, row.purpose);
+        }
+
         const sourceByKey = new Map();
         for (const source of [
             ...testResult.sources,
@@ -151,6 +157,7 @@ export const createCollectUnitEvidence = ({
                 title: String(source.title || ''),
                 date: toDate(source.date),
                 role: roleByLinkKey.get(key) || null,
+                purpose: purposeBySourceKey.get(key) || resolveEvidencePurpose({ sourceType: source.sourceType }),
                 linked: roleByLinkKey.has(key)
             });
         }

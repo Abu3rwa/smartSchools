@@ -13,6 +13,7 @@ const CellDrawer = ({
   levelCount,
   t,
   canDecide,
+  canOverride,
   busy,
   savedChoice,
   onRecord,
@@ -129,13 +130,16 @@ const CellDrawer = ({
           >
             {t('unitResults.drawer.supportStudent')}
           </button>
-          {mode === 'reported' && onOverride && (
-            <button type="button" className="teacher-ae-btn" onClick={onOverride} disabled={busy}>
-              {t('unitResults.drawer.override')}
-            </button>
-          )}
           {busy && <p className="ae-drawer-muted">{t('unitResults.drawer.saving')}</p>}
           {savedChoice && <p className="ae-drawer-saved">{t('unitResults.drawer.saved')}</p>}
+        </div>
+      )}
+
+      {mode === 'reported' && onOverride && canOverride && !busy && (
+        <div className="ae-drawer-actions">
+          <button type="button" className="teacher-ae-btn" onClick={onOverride}>
+            {t('unitResults.drawer.override')}
+          </button>
         </div>
       )}
     </SideDrawer>

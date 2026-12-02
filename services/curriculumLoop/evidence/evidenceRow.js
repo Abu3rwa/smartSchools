@@ -25,6 +25,10 @@ export const resolveEvidencePurpose = ({
 
     if (sourceType === 'standards_test') return 'summative';
 
+    // A Google Form carries no grade category of its own, so treat it as an
+    // in-class check rather than leaving it unclassified.
+    if (sourceType === 'google_form') return 'formative';
+
     // In-app quizzes follow their gradebook category like an ordinary mark.
     if (sourceType === 'gradebook_assessment' || sourceType === 'in_app_quiz') {
         const signals = [gradeType, category]

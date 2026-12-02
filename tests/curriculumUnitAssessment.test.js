@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createUnitAssessmentService } from '../services/curriculumLoop/unitAssessmentService.js';
+import {
+    createUnitAssessmentService,
+    deriveRoleFromType
+} from '../services/curriculumLoop/unitAssessmentService.js';
 
 const buildReq = (role = 'admin') => ({
     schoolId: 'school-1',
@@ -85,6 +88,7 @@ const buildService = (overrides = {}) => createUnitAssessmentService({
     resolveTeacher: async () => ({ _id: 'teacher-1' }),
     canTeach: async () => true,
     resourceLister: async () => [],
+    evidenceLoader: async () => ({ rows: [], sources: [] }),
     ...overrides
 });
 
@@ -350,10 +354,152 @@ test('the hub marks links whose source disappeared', async () => {
     assert.equal(hub.unit.startWeek, 2);
     assert.equal(hub.unit.endWeek, 3);
     assert.equal(hub.unit.standards[0].code, 'RL.5.1');
-    assert.equal(hub.assessments[0].sourceRemoved, true);
-    assert.equal(hub.assessments[1].sourceRemoved, false);
+    const removed = hub.assessments.find((item) => item.title === 'Removed test');
+    const live = hub.assessments.find((item) => item.title === 'Live quiz');
+    assert.equal(removed.sourceRemoved, true);
+    assert.equal(removed.linked, true);
+    assert.equal(removed.role, 'pre_check');
+    assert.equal(live.sourceRemoved, false);
+    assert.equal(live.role, 'unit_test');
     assert.equal(hub.resources.length, 1);
     assert.equal(hub.resources[0].url, 'unit-1');
+});
+
+test('an assessment tagged to the unit is listed with a role derived from its type', async () => {
+    const service = buildService({
+        evidenceLoader: async () => ({
+            rows: [],
+            sources: [{
+                sourceType: 'gradebook_assessment',
+                sourceId: 'grp-1',
+                title: 'Fractions quiz',
+                date: new Date('2026-11-10T09:00:00.000Z'),
+                purpose: 'formative'
+            }]
+        })
+    });
+
+    const hub = await service.getUnitHub({
+        req: buildReq(),
+        classId: 'class-1',
+        subjectId: 'subject-1',
+        academicYear: '2026-2027',
+        unitKey: 'unit-1'
+    });
+
+    assert.equal(hub.assessments.length, 1);
+    const [assessment] = hub.assessments;
+    assert.equal(assessment.sourceType, 'gradebook_assessment');
+    assert.equal(assessment.sourceId, 'grp-1');
+    assert.equal(assessment.role, 'quick_check');
+    assert.equal(assessment.roleSource, 'type');
+    assert.equal(assessment.derived, true);
+    assert.equal(assessment.linked, false);
+    assert.equal(assessment.linkId, null);
+    assert.equal(assessment.purpose, 'formative');
+    assert.equal(assessment.canTweakRole, true);
+    assert.equal(assessment.id, 'gradebook_assessment:grp-1');
+});
+
+test('a stored unit link overrides the type-derived role and purpose', async () => {
+    const service = buildService({
+        models: buildModels({
+            links: [{
+                _id: 'link-1',
+                role: 'unit_test',
+                sourceType: 'gradebook_assessment',
+                standardAssignment: null,
+                assessmentGroupId: 'grp-1',
+                googleFormAssignment: null,
+                titleSnapshot: 'Fractions quiz'
+            }]
+        }),
+        evidenceLoader: async () => ({
+            rows: [],
+            sources: [{
+                sourceType: 'gradebook_assessment',
+                sourceId: 'grp-1',
+                title: 'Fractions quiz',
+                date: new Date('2026-11-10T09:00:00.000Z'),
+                purpose: 'formative'
+            }]
+        })
+    });
+
+    const hub = await service.getUnitHub({
+        req: buildReq(),
+        classId: 'class-1',
+        subjectId: 'subject-1',
+        academicYear: '2026-2027',
+        unitKey: 'unit-1'
+    });
+
+    const [assessment] = hub.assessments;
+    assert.equal(assessment.role, 'unit_test');
+    assert.equal(assessment.roleSource, 'unit_link');
+    assert.equal(assessment.derived, false);
+    assert.equal(assessment.linked, true);
+    assert.equal(assessment.id, 'link-1');
+    assert.equal(assessment.linkId, 'link-1');
+    assert.equal(assessment.purpose, 'summative');
+});
+
+test('an in-app quiz and a live lesson are listed read-only with no role tweak', async () => {
+    const service = buildService({
+        evidenceLoader: async () => ({
+            rows: [],
+            sources: [
+                { sourceType: 'in_app_quiz', sourceId: 'quiz-1', title: 'Vocabulary quiz', date: new Date('2026-11-12T09:00:00.000Z'), purpose: 'summative' },
+                { sourceType: 'live_lesson', sourceId: 'sess-1', title: 'Fractions live', date: new Date('2026-11-11T09:00:00.000Z'), purpose: 'formative' }
+            ]
+        })
+    });
+
+    const hub = await service.getUnitHub({
+        req: buildReq(),
+        classId: 'class-1',
+        subjectId: 'subject-1',
+        academicYear: '2026-2027',
+        unitKey: 'unit-1'
+    });
+
+    const quiz = hub.assessments.find((item) => item.sourceType === 'in_app_quiz');
+    const live = hub.assessments.find((item) => item.sourceType === 'live_lesson');
+    assert.equal(quiz.canTweakRole, false);
+    assert.equal(quiz.role, 'unit_test');
+    assert.equal(live.canTweakRole, false);
+    assert.equal(live.role, null);
+    assert.equal(live.purpose, 'formative');
+});
+
+test('the hub passes the unit to the evidence loader', async () => {
+    let received = null;
+    const service = buildService({
+        evidenceLoader: async (scope) => {
+            received = scope;
+            return { rows: [], sources: [] };
+        }
+    });
+
+    await service.getUnitHub({
+        req: buildReq(),
+        classId: 'class-1',
+        subjectId: 'subject-1',
+        academicYear: '2026-2027',
+        unitKey: 'unit-1'
+    });
+
+    assert.equal(received.classId, 'class-1');
+    assert.equal(received.subjectId, 'subject-1');
+    assert.equal(received.schoolId, 'school-1');
+    assert.equal(received.unit.unitKey, 'unit-1');
+});
+
+test('deriveRoleFromType maps purpose to a display role by type', () => {
+    assert.equal(deriveRoleFromType({ sourceType: 'gradebook_assessment', purpose: 'summative' }), 'unit_test');
+    assert.equal(deriveRoleFromType({ sourceType: 'gradebook_assessment', purpose: 'formative' }), 'quick_check');
+    assert.equal(deriveRoleFromType({ sourceType: 'google_form', purpose: 'unclassified' }), null);
+    assert.equal(deriveRoleFromType({ sourceType: 'live_lesson', purpose: 'summative' }), null);
 });
 
 test('the hub reports a missing current map instead of an empty unit', async () => {

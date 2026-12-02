@@ -196,7 +196,8 @@ const MasteryGrid = ({
       ?.focus();
   };
 
-  const columnCount = visibleStandards.length + 2;
+  const reportedMode = mode === 'reported';
+  const columnCount = visibleStandards.length + (reportedMode ? 1 : 2);
 
   return (
     <div className="ae-grid-shell">
@@ -247,7 +248,7 @@ const MasteryGrid = ({
             {visibleStandards.map((standard) => (
               <col key={standard.id} className="ae-col-standard" />
             ))}
-            <col className="ae-col-met" />
+            {!reportedMode && <col className="ae-col-met" />}
           </colgroup>
           <thead>
             <tr role="row" aria-rowindex={1}>
@@ -278,9 +279,11 @@ const MasteryGrid = ({
                   </button>
                 </th>
               ))}
-              <th scope="col" rowSpan={2} className="ae-met-col" role="columnheader" aria-colindex={columnCount}>
-                {t('unitResults.grid.metCount')}
-              </th>
+              {!reportedMode && (
+                <th scope="col" rowSpan={2} className="ae-met-col" role="columnheader" aria-colindex={columnCount}>
+                  {t('unitResults.grid.metCount')}
+                </th>
+              )}
             </tr>
             <tr role="row" aria-rowindex={2}>
               {visibleStandards.map((standard, column) => (
@@ -352,42 +355,46 @@ const MasteryGrid = ({
                   );
                 })}
 
-                <td
-                  className="ae-met-col"
-                  role="gridcell"
-                  aria-colindex={columnCount}
-                  aria-label={`${row.student.name || row.student.id}: ${row.mastered}/${visibleStandards.length}`}
-                >
-                  <span className="ae-met-value">{row.mastered}</span>
-                  <span className="ae-met-total">/{visibleStandards.length}</span>
-                </td>
+                {!reportedMode && (
+                  <td
+                    className="ae-met-col"
+                    role="gridcell"
+                    aria-colindex={columnCount}
+                    aria-label={`${row.student.name || row.student.id}: ${row.mastered}/${visibleStandards.length}`}
+                  >
+                    <span className="ae-met-value">{row.mastered}</span>
+                    <span className="ae-met-total">/{visibleStandards.length}</span>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
 
-          <tfoot>
-            <tr role="row" aria-rowindex={rows.length + 3}>
-              <th scope="row" className="ae-student-col ae-foot-label">{t('unitResults.grid.metPercent')}</th>
-              {visibleStandards.map((standard, column) => {
-                const stat = statById.get(String(standard.id));
-                const percent = stat?.percent ?? 0;
-                return (
-                  <td
-                    key={standard.id}
-                    className="ae-foot-stat"
-                    role="gridcell"
-                    aria-colindex={column + 2}
-                    data-col={column}
-                    title={stat ? `${stat.met}/${stat.total}` : ''}
-                    aria-label={`${standard.code || standard.name}: ${percent}%`}
-                  >
-                    {percent}%
-                  </td>
-                );
-              })}
-              <td className="ae-met-col" role="gridcell" aria-colindex={columnCount} />
-            </tr>
-          </tfoot>
+          {!reportedMode && (
+            <tfoot>
+              <tr role="row" aria-rowindex={rows.length + 3}>
+                <th scope="row" className="ae-student-col ae-foot-label">{t('unitResults.grid.metPercent')}</th>
+                {visibleStandards.map((standard, column) => {
+                  const stat = statById.get(String(standard.id));
+                  const percent = stat?.percent ?? 0;
+                  return (
+                    <td
+                      key={standard.id}
+                      className="ae-foot-stat"
+                      role="gridcell"
+                      aria-colindex={column + 2}
+                      data-col={column}
+                      title={stat ? `${stat.met}/${stat.total}` : ''}
+                      aria-label={`${standard.code || standard.name}: ${percent}%`}
+                    >
+                      {percent}%
+                    </td>
+                  );
+                })}
+                <td className="ae-met-col" role="gridcell" aria-colindex={columnCount} />
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
     </div>

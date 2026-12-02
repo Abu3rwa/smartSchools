@@ -124,12 +124,25 @@
     "assessments": {
       "title": "التقييمات",
       "link": "ربط تقييم",
-      "empty": "لا توجد تقييمات مرتبطة بهذه الوحدة بعد.",
+      "empty": "لا توجد تقييمات موسومة بمعايير هذه الوحدة بعد.",
       "unlink": "إلغاء الربط",
       "standards": "المعايير",
       "sourceRemoved": "المصدر محذوف",
+      "tagStandards": "وسم المعايير",
+      "resetRole": "استخدام دور النوع",
+      "roleFromType": "الدور من النوع",
+      "noEvidenceYet": "موسوم، لا يوجد دليل بعد.",
+      "groups": {
+        "other": "تقييمات أخرى"
+      },
+      "purpose": {
+        "formative": "تكويني",
+        "summative": "ختامي",
+        "unclassified": "غير مصنّف"
+      },
       "sourceTypes": {
         "standard_assignment": "اختبار معايير",
+        "standards_test": "اختبار معايير",
         "gradebook_assessment": "اختبار من دفتر الدرجات",
         "google_form": "اختبار من نماذج Google",
         "in_app_quiz": "اختبار داخل التطبيق",
@@ -309,6 +322,7 @@
       "strands": "المحاور",
       "showAllStrands": "إظهار كل المحاور",
       "exportCsv": "تصدير CSV",
+      "exportCurrentOnly": "متاح في الحالة الحالية فقط",
       "print": "طباعة",
       "responses": "الاستجابات",
       "noMatches": "لا يوجد طلاب يطابقون هذه التصفية.",
@@ -318,7 +332,8 @@
     "mode": {
       "label": "طريقة عرض المستوى",
       "current": "الحالة الحالية (للتدريس)",
-      "reported": "المستوى المبلَّغ"
+      "reported": "المستوى المبلَّغ",
+      "reportedCaption": "المستوى المبلَّغ · للسنة الدراسية"
     },
     "levels": {
       "met": "متحقق",

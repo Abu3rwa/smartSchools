@@ -119,7 +119,7 @@ test('sums graded tagged questions per standard into one evidence row each', asy
     assert.equal(std1.percent, 75);
     assert.equal(std1.precision, 'question');
     assert.equal(std1.scoredPoints, 2);
-    assert.equal(std1.purpose, 'unclassified');
+    assert.equal(std1.purpose, 'formative');
     assert.equal(std1.occasionDate, '2026-11-10');
     assert.deepEqual(std1.questions.map((question) => question.questionKey), ['q1', 'q2']);
     assert.equal(std1.questions[0].isCorrect, true);

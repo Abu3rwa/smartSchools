@@ -98,3 +98,65 @@ test("an unknown standard code rejects the import and leaves the cell data intac
   assert.equal(question.standardId, undefined);
   assert.equal(question.standard, "ZZ.9.9");
 });
+
+test("a Standard: code in the speaker notes tags the question", async (t) => {
+  mockStandardFind(t, { codeDocs: [{ _id: localStandardId, code: "RL.5.2" }] });
+  const question = { kind: "mcq", prompt: "Pick one." };
+  const errors = await resolveImportedSlideStandards({
+    slides: [{ type: "question", speakerNotes: "Do this.\nStandard: RL.5.2", question }],
+    schoolId,
+    subjectId,
+    gradeLevel: 5,
+  });
+
+  assert.deepEqual(errors, []);
+  assert.equal(question.standardId, localStandardId);
+  assert.equal("standard" in question, false);
+});
+
+test("an explicit question code wins over a conflicting note code", async (t) => {
+  mockStandardFind(t, { codeDocs: [{ _id: localStandardId, code: "RL.5.2" }] });
+  const question = { kind: "mcq", prompt: "Pick one.", standard: "RL.5.2" };
+  const errors = await resolveImportedSlideStandards({
+    slides: [{ type: "question", speakerNotes: "Standard: ZZ.9.9", question }],
+    schoolId,
+    subjectId,
+    gradeLevel: 5,
+  });
+
+  assert.deepEqual(errors, []);
+  assert.equal(question.standardId, localStandardId);
+});
+
+test("a variant question inherits the slide note code", async (t) => {
+  mockStandardFind(t, { codeDocs: [{ _id: localStandardId, code: "RL.5.2" }] });
+  const variantQuestion = { kind: "mcq", prompt: "Easier." };
+  const errors = await resolveImportedSlideStandards({
+    slides: [{
+      type: "question",
+      speakerNotes: "Standard: RL.5.2",
+      variants: [{ group: "g", question: variantQuestion }],
+    }],
+    schoolId,
+    subjectId,
+    gradeLevel: 5,
+  });
+
+  assert.deepEqual(errors, []);
+  assert.equal(variantQuestion.standardId, localStandardId);
+});
+
+test("an unmatched note code is dropped without error or a tag", async (t) => {
+  mockStandardFind(t); // nothing matches the note code
+  const question = { kind: "mcq", prompt: "Pick one." };
+  const errors = await resolveImportedSlideStandards({
+    slides: [{ type: "question", speakerNotes: "Standard: ZZ.9.9", question }],
+    schoolId,
+    subjectId,
+    gradeLevel: 5,
+  });
+
+  assert.deepEqual(errors, []);
+  assert.equal(question.standardId, undefined);
+  assert.equal("standard" in question, false);
+});

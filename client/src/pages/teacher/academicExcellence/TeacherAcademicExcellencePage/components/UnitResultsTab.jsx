@@ -211,6 +211,15 @@ const UnitResultsTab = ({
     setDrawerSaved(false);
   }, [cellTarget]);
 
+  // Current-status filters and sorts have no meaning in reported mode, so they
+  // are reset rather than silently narrowing a grid whose controls are hidden.
+  useEffect(() => {
+    if (levelMode !== 'reported') return;
+    setNeedsSupportOnly(false);
+    setStatusFilter('all');
+    setSortKey((current) => (current === 'mastered' || current === 'support' ? 'name' : current));
+  }, [levelMode]);
+
   const cycleByStandard = useMemo(() => {
     const map = new Map();
     for (const cycle of Array.isArray(cycles) ? cycles : []) {
@@ -551,7 +560,7 @@ const UnitResultsTab = ({
         onMarkCurrent={allStandards ? undefined : markCurrentUnit}
         mode={levelMode}
         onModeChange={setLevelMode}
-        showMode={Boolean(results) && !allStandards}
+        showMode={Boolean(results)}
         onResponses={openResponses}
         responsesDisabled={!showGrid || gridModel.rows.length === 0}
         onRefresh={refresh}
@@ -562,6 +571,7 @@ const UnitResultsTab = ({
       <section className="ae-surface">
         <GridTools
           t={t}
+          mode={levelMode}
           query={query}
           onQueryChange={setQuery}
           needsSupportOnly={needsSupportOnly}
@@ -590,6 +600,7 @@ const UnitResultsTab = ({
         levelCount={levelCount}
         t={t}
         canDecide={!allStandards}
+        canOverride
         busy={drawerBusy}
         savedChoice={drawerSaved}
         onRecord={recordFromDrawer}

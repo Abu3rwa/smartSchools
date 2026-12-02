@@ -7,27 +7,23 @@ import curriculumLoopService from '../../../../../services/curriculumLoopService
 import AssessmentStandardsModal from '../../../../../components/assessmentStandards/AssessmentStandardsModal';
 import FormQuestionTagModal from './FormQuestionTagModal';
 
-const ASSESSMENT_ROLES = ['pre_check', 'quick_check', 'unit_test', 'performance_task'];
-
 const formatDate = (value) => {
   if (!value) return '';
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString();
 };
 
-const LinkAssessmentModal = ({
+// Tagging is the one manual step that decides which unit an assessment belongs
+// to. This picker only attaches standards; linking and roles are derived, so
+// there is no link action here.
+const TagStandardsModal = ({
   onClose,
   classId,
   subjectId,
-  academicYear,
-  busy,
-  error,
-  onLink
+  academicYear
 }) => {
   const { t } = useTranslation('curriculumLoop');
-  const [activeTab, setActiveTab] = useState('tests');
-  const [role, setRole] = useState('unit_test');
-  const [selectedId, setSelectedId] = useState('');
+  const [activeTab, setActiveTab] = useState('quizzes');
   const [catalog, setCatalog] = useState({ key: '', tests: [], quizzes: [], forms: [], error: '' });
   const [tagTarget, setTagTarget] = useState(null);
   const dialogRef = useRef(null);
@@ -35,7 +31,7 @@ const LinkAssessmentModal = ({
   useFocusTrap({
     active: !tagTarget,
     containerRef: dialogRef,
-    onEscape: busy ? undefined : onClose
+    onEscape: onClose
   });
 
   const scopeKey = [classId, subjectId, academicYear || ''].join(':');
@@ -81,50 +77,6 @@ const LinkAssessmentModal = ({
     ? (activeTab === 'tests' ? catalog.tests : activeTab === 'quizzes' ? catalog.quizzes : catalog.forms)
     : [];
 
-  const switchTab = (nextTab) => {
-    setActiveTab(nextTab);
-    setSelectedId('');
-  };
-
-  const selectedIdForTab = ready ? selectedId : '';
-
-  const selectedForm = activeTab === 'forms'
-    ? rows.find((form) => String(form.assignmentId) === selectedIdForTab) || null
-    : null;
-
-  const handleLink = async () => {
-    if (!selectedIdForTab || busy) return;
-    let payload;
-    if (activeTab === 'tests') {
-      payload = { role, sourceType: 'standard_assignment', standardAssignmentId: selectedIdForTab };
-    } else if (activeTab === 'quizzes') {
-      payload = { role, sourceType: 'gradebook_assessment', assessmentGroupId: selectedIdForTab };
-    } else {
-      payload = { role, sourceType: 'google_form', formAssignmentId: selectedIdForTab };
-    }
-    const linked = await onLink(payload);
-    // After linking a Google Form, prompt the teacher to tag its questions when
-    // some are still untagged. Forms tagged in the app's editor arrive complete.
-    if (
-      linked &&
-      activeTab === 'forms' &&
-      selectedForm &&
-      Number(selectedForm.taggedQuestionCount || 0) < Number(selectedForm.questionCount || 0)
-    ) {
-      setTagTarget({ kind: 'form', id: selectedIdForTab, title: selectedForm.title });
-    }
-  };
-
-  const handleFormTagsSaved = (formId, payload) => {
-    const taggedQuestionCount = (payload?.questions || []).filter((question) => question.standardId).length;
-    setCatalog((current) => ({
-      ...current,
-      forms: current.forms.map((form) => (
-        form.assignmentId === formId ? { ...form, taggedQuestionCount } : form
-      ))
-    }));
-  };
-
   return (
     <div className="unit-hub-modal-overlay" role="presentation">
       <div
@@ -132,11 +84,11 @@ const LinkAssessmentModal = ({
         className="unit-hub-modal"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="unit-hub-link-title"
+        aria-labelledby="unit-hub-tags-title"
         tabIndex={-1}
       >
         <div className="unit-hub-modal-header">
-          <h3 id="unit-hub-link-title">{t('hub.linkAssessment.title')}</h3>
+          <h3 id="unit-hub-tags-title">{t('hub.assessments.tagStandards')}</h3>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label={t('hub.close')}>
             <HiOutlineX size={18} />
           </button>
@@ -148,7 +100,7 @@ const LinkAssessmentModal = ({
             role="tab"
             aria-selected={activeTab === 'tests'}
             className={activeTab === 'tests' ? 'active' : ''}
-            onClick={() => switchTab('tests')}
+            onClick={() => setActiveTab('tests')}
           >
             {t('hub.linkAssessment.tabs.tests')}
           </button>
@@ -157,7 +109,7 @@ const LinkAssessmentModal = ({
             role="tab"
             aria-selected={activeTab === 'quizzes'}
             className={activeTab === 'quizzes' ? 'active' : ''}
-            onClick={() => switchTab('quizzes')}
+            onClick={() => setActiveTab('quizzes')}
           >
             {t('hub.linkAssessment.tabs.quizzes')}
           </button>
@@ -166,26 +118,17 @@ const LinkAssessmentModal = ({
             role="tab"
             aria-selected={activeTab === 'forms'}
             className={activeTab === 'forms' ? 'active' : ''}
-            onClick={() => switchTab('forms')}
+            onClick={() => setActiveTab('forms')}
           >
             {t('hub.linkAssessment.tabs.forms')}
           </button>
         </div>
 
-        <label className="unit-hub-field">
-          <span>{t('hub.linkAssessment.roleLabel')}</span>
-          <select value={role} onChange={(event) => setRole(event.target.value)}>
-            {ASSESSMENT_ROLES.map((option) => (
-              <option key={option} value={option}>{t(`hub.roles.${option}`)}</option>
-            ))}
-          </select>
-        </label>
-
         {loading && <p className="unit-hub-note">{t('hub.loading')}</p>}
         {ready && catalog.error && <p className="unit-hub-error">{catalog.error}</p>}
 
         {ready && !catalog.error && (
-          <div className="unit-hub-candidate-list" role="radiogroup" aria-label={t('hub.linkAssessment.title')}>
+          <div className="unit-hub-candidate-list">
             {rows.length === 0 && (
               <p className="unit-hub-note">
                 {activeTab === 'tests' && t('hub.linkAssessment.testsEmpty')}
@@ -197,31 +140,17 @@ const LinkAssessmentModal = ({
               const id = String(assignment._id || '');
               const standardLabel = assignment.standard?.code || assignment.standard?.name || '';
               return (
-                <label key={id} className="unit-hub-candidate">
-                  <input
-                    type="radio"
-                    name="unit-hub-candidate"
-                    value={id}
-                    checked={selectedIdForTab === id}
-                    onChange={() => setSelectedId(id)}
-                  />
+                <div key={id} className="unit-hub-candidate">
                   <span className="unit-hub-candidate-title">{assignment.title}</span>
                   {standardLabel && <span className="unit-hub-candidate-meta">{standardLabel}</span>}
-                </label>
+                </div>
               );
             })}
             {activeTab === 'quizzes' && rows.map((quiz) => {
               const id = String(quiz.assessmentGroupId || '');
               return (
                 <div key={id} className="unit-hub-quiz-row">
-                  <label className="unit-hub-candidate">
-                    <input
-                      type="radio"
-                      name="unit-hub-candidate"
-                      value={id}
-                      checked={selectedIdForTab === id}
-                      onChange={() => setSelectedId(id)}
-                    />
+                  <div className="unit-hub-candidate">
                     <span className="unit-hub-candidate-title">{quiz.title}</span>
                     <span className="unit-hub-candidate-meta">
                       {[formatDate(quiz.date), t('hub.linkAssessment.marks', { marks: quiz.maxMarks }), t('hub.linkAssessment.students', { countText: quiz.studentCount })]
@@ -231,16 +160,14 @@ const LinkAssessmentModal = ({
                     {!quiz.hasStandards && (
                       <span className="unit-hub-candidate-hint">{t('hub.linkAssessment.noStandardsTagged')}</span>
                     )}
-                  </label>
-                  {!quiz.hasStandards && (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => setTagTarget({ kind: 'quiz', id, title: quiz.title })}
-                    >
-                      {t('hub.linkAssessment.tagStandards')}
-                    </button>
-                  )}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setTagTarget({ kind: 'quiz', id, title: quiz.title })}
+                  >
+                    {t('hub.linkAssessment.tagStandards')}
+                  </button>
                 </div>
               );
             })}
@@ -248,14 +175,7 @@ const LinkAssessmentModal = ({
               const id = String(form.assignmentId || '');
               return (
                 <div key={id} className="unit-hub-quiz-row">
-                  <label className="unit-hub-candidate">
-                    <input
-                      type="radio"
-                      name="unit-hub-candidate"
-                      value={id}
-                      checked={selectedIdForTab === id}
-                      onChange={() => setSelectedId(id)}
-                    />
+                  <div className="unit-hub-candidate">
                     <span className="unit-hub-candidate-title">{form.title}</span>
                     <span className="unit-hub-candidate-meta">
                       {[
@@ -269,7 +189,7 @@ const LinkAssessmentModal = ({
                     {form.taggedQuestionCount === 0 && (
                       <span className="unit-hub-candidate-hint">{t('hub.linkAssessment.noQuestionsTagged')}</span>
                     )}
-                  </label>
+                  </div>
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
@@ -283,18 +203,8 @@ const LinkAssessmentModal = ({
           </div>
         )}
 
-        {error && <p className="unit-hub-error">{error}</p>}
-
         <div className="unit-hub-modal-footer">
-          <button type="button" className="btn btn-ghost" onClick={onClose}>{t('hub.linkAssessment.cancel')}</button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={handleLink}
-            disabled={!selectedIdForTab || busy || loading || Boolean(catalog.error)}
-          >
-            {busy ? t('hub.linkAssessment.linking') : t('hub.linkAssessment.link')}
-          </button>
+          <button type="button" className="btn btn-primary" onClick={onClose}>{t('hub.close')}</button>
         </div>
       </div>
 
@@ -317,11 +227,11 @@ const LinkAssessmentModal = ({
           assignmentId={tagTarget.id}
           title={tagTarget.title}
           onClose={() => setTagTarget(null)}
-          onSaved={(payload) => handleFormTagsSaved(tagTarget.id, payload)}
+          onSaved={() => setTagTarget(null)}
         />
       )}
     </div>
   );
 };
 
-export default LinkAssessmentModal;
+export default TagStandardsModal;

@@ -2,9 +2,12 @@ import { createEvidenceRow } from './evidenceRow.js';
 import { liveLessonEvidenceMode } from './evidenceSettings.js';
 import { liveAnswerCredit } from '../../liveSessionGradebookService.js';
 import { getAcademicYearDateRange } from '../../../utils/academicYear.js';
+import { parseStandardCodesFromNotes } from '../../../utils/standardCodeNotes.js';
+import { normalizeStandardCode } from '../csvImport/curriculumCsvStandardMatcher.js';
 import LiveSession from '../../../models/LiveSession.js';
 import LiveResponse from '../../../models/LiveResponse.js';
 import Student from '../../../models/Student.js';
+import Standard from '../../../models/Standard.js';
 
 const MODE_FULL = 'full';
 
@@ -32,7 +35,7 @@ const sessionDate = (session) => session?.endedAt || session?.startedAt || null;
  * as summative; `off` collects nothing.
  */
 export const createLiveLessonEvidenceSource = ({
-    models = { LiveSession, LiveResponse, Student },
+    models = { LiveSession, LiveResponse, Student, Standard },
     creditOf = liveAnswerCredit
 } = {}) => {
     const collect = async ({
@@ -78,16 +81,53 @@ export const createLiveLessonEvidenceSource = ({
         if (sessions.length === 0) return { rows: [], sources: [] };
 
         // Resolve each session's question slides to a unit standard by slide id.
+        // An explicit standardId wins; otherwise fall back to a "Standard: <code>"
+        // line in the speaker notes, matched only against this unit's standards.
         const standardBySlide = new Map();
         const sessionById = new Map();
+        const noteCandidates = [];
         for (const session of sessions) {
             const sessionId = toId(session._id);
             sessionById.set(sessionId, session);
             const slides = Array.isArray(session.lessonSnapshot?.slides) ? session.lessonSnapshot.slides : [];
             for (const slide of slides) {
-                const standardId = toId(slide?.question?.standardId);
-                if (!standardIdSet.has(standardId)) continue;
-                standardBySlide.set(`${sessionId}:${toId(slide._id)}`, standardId);
+                const key = `${sessionId}:${toId(slide._id)}`;
+                const explicit = toId(slide?.question?.standardId);
+                if (explicit && standardIdSet.has(explicit)) {
+                    standardBySlide.set(key, explicit);
+                    continue;
+                }
+                const [noteCode] = parseStandardCodesFromNotes(slide?.speakerNotes);
+                if (noteCode) noteCandidates.push({ key, code: noteCode });
+            }
+        }
+
+        if (noteCandidates.length > 0) {
+            // Only codes belonging to this unit can match, so resolve within the
+            // unit's own standards and skip any code that maps to more than one.
+            const unitStandards = await models.Standard.find({
+                _id: { $in: [...standardIdSet] },
+                school: schoolId
+            })
+                .select('_id code')
+                .lean();
+            const codeToId = new Map();
+            const ambiguousCodes = new Set();
+            for (const standard of unitStandards) {
+                const code = normalizeStandardCode(standard.code);
+                if (!code) continue;
+                if (codeToId.has(code)) {
+                    ambiguousCodes.add(code);
+                } else {
+                    codeToId.set(code, toId(standard._id));
+                }
+            }
+            for (const candidate of noteCandidates) {
+                if (ambiguousCodes.has(candidate.code)) continue;
+                const standardId = codeToId.get(candidate.code);
+                if (standardId && standardIdSet.has(standardId)) {
+                    standardBySlide.set(candidate.key, standardId);
+                }
             }
         }
         if (standardBySlide.size === 0) return { rows: [], sources: [] };

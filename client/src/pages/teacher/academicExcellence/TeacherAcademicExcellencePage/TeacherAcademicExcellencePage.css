@@ -1349,6 +1349,12 @@
   flex: 0 0 auto;
 }
 
+.ae-mode-caption {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
 .ae-tool-btn {
   height: 28px;
   padding: 0 0.55rem;
@@ -1627,6 +1633,12 @@
 .ae-legend-item.is-at_risk .ae-legend-dot { background: var(--mastery-at-risk-bg); color: var(--mastery-at-risk); }
 .ae-legend-item.is-insufficient .ae-legend-dot { background: color-mix(in srgb, var(--status-warning) 16%, transparent); color: var(--status-warning); }
 .ae-legend-item.is-not_started .ae-legend-dot { background: var(--mastery-not-started-bg); color: var(--mastery-not-started); }
+
+.ae-legend-item.tone-none .ae-legend-dot { background: var(--mastery-not-started-bg); color: var(--mastery-not-started); }
+.ae-legend-item.tone-beginning .ae-legend-dot { background: var(--mastery-at-risk-bg); color: var(--mastery-at-risk); }
+.ae-legend-item.tone-developing .ae-legend-dot { background: var(--mastery-developing-bg); color: var(--mastery-developing); }
+.ae-legend-item.tone-meets .ae-legend-dot { background: var(--mastery-mastered-bg); color: var(--mastery-mastered); }
+.ae-legend-item.tone-exceeds .ae-legend-dot { background: var(--mastery-mastered-bg); color: var(--mastery-mastered); box-shadow: inset 0 0 0 2px var(--mastery-mastered); }
 
 /* ── Grid shell: the only scroll container ────── */
 .ae-page {

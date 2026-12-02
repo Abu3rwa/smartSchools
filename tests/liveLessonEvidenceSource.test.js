@@ -12,7 +12,7 @@ const chain = (value) => {
     return wrapper;
 };
 
-const build = ({ students = [], sessions = [], responses = [] } = {}) => {
+const build = ({ students = [], sessions = [], responses = [], standards = [] } = {}) => {
     const calls = {};
     return {
         calls,
@@ -33,6 +33,12 @@ const build = ({ students = [], sessions = [], responses = [] } = {}) => {
                 find: (query) => {
                     calls.responseQuery = query;
                     return chain(responses);
+                }
+            },
+            Standard: {
+                find: (query) => {
+                    calls.standardQuery = query;
+                    return chain(standards);
                 }
             }
         }
@@ -244,4 +250,89 @@ test('an empty scope short-circuits without querying', async () => {
 
     assert.deepEqual(result.rows, []);
     assert.equal(calls.studentQuery, undefined);
+});
+
+test('a slide without a standardId is tagged from a Standard note', async () => {
+    const { calls, models } = build({
+        students: roster,
+        sessions: [session({
+            lessonSnapshot: {
+                title: 'Fractions live',
+                slides: [
+                    {
+                        _id: 'slide-1',
+                        type: 'question',
+                        question: { standardId: null },
+                        speakerNotes: 'Explain the model.\nStandard: RL.5.2'
+                    }
+                ]
+            }
+        })],
+        responses: [response({ slideId: 'slide-1', isCorrect: true, score: 1 })],
+        standards: [{ _id: 'std-1', code: 'RL.5.2' }]
+    });
+    const source = createLiveLessonEvidenceSource({ models });
+
+    const result = await source.collect(scope);
+
+    assert.deepEqual(calls.standardQuery._id.$in.sort(), ['std-1', 'std-2']);
+    assert.equal(calls.standardQuery.school, 'school-1');
+    assert.equal(result.rows.length, 1);
+    assert.equal(result.rows[0].standardId, 'std-1');
+    assert.equal(result.rows[0].percent, 100);
+});
+
+test('a note code outside the unit is ignored', async () => {
+    const { calls, models } = build({
+        students: roster,
+        sessions: [session({
+            lessonSnapshot: {
+                title: 'Fractions live',
+                slides: [
+                    {
+                        _id: 'slide-1',
+                        type: 'question',
+                        question: { standardId: null },
+                        speakerNotes: 'Standard: ZZ.9.9'
+                    }
+                ]
+            }
+        })],
+        responses: [response({ slideId: 'slide-1', isCorrect: true, score: 1 })],
+        standards: []
+    });
+    const source = createLiveLessonEvidenceSource({ models });
+
+    const result = await source.collect(scope);
+
+    assert.ok(calls.standardQuery, 'the unit standards are checked');
+    assert.deepEqual(result.rows, []);
+    assert.deepEqual(result.sources, []);
+});
+
+test('an explicit standardId wins and needs no code lookup', async () => {
+    const { calls, models } = build({
+        students: roster,
+        sessions: [session({
+            lessonSnapshot: {
+                title: 'Fractions live',
+                slides: [
+                    {
+                        _id: 'slide-1',
+                        type: 'question',
+                        question: { standardId: 'std-1' },
+                        speakerNotes: 'Standard: RL.5.9'
+                    }
+                ]
+            }
+        })],
+        responses: [response({ slideId: 'slide-1', isCorrect: true, score: 1 })]
+    });
+    const source = createLiveLessonEvidenceSource({ models });
+
+    const result = await source.collect(scope);
+
+    assert.equal(calls.standardQuery, undefined);
+    assert.equal(result.rows.length, 1);
+    assert.equal(result.rows[0].standardId, 'std-1');
 });

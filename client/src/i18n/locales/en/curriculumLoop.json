@@ -124,12 +124,25 @@
     "assessments": {
       "title": "Assessments",
       "link": "Link assessment",
-      "empty": "No assessments are linked to this unit yet.",
+      "empty": "No assessments are tagged to this unit's standards yet.",
       "unlink": "Unlink",
       "standards": "Standards",
       "sourceRemoved": "Source removed",
+      "tagStandards": "Tag standards",
+      "resetRole": "Use type role",
+      "roleFromType": "Role from type",
+      "noEvidenceYet": "Tagged, no evidence yet.",
+      "groups": {
+        "other": "Other assessments"
+      },
+      "purpose": {
+        "formative": "Formative",
+        "summative": "Summative",
+        "unclassified": "Unclassified"
+      },
       "sourceTypes": {
         "standard_assignment": "Standards test",
+        "standards_test": "Standards test",
         "gradebook_assessment": "Gradebook quiz",
         "google_form": "Google Form quiz",
         "in_app_quiz": "In-app quiz",
@@ -309,6 +322,7 @@
       "strands": "Strands",
       "showAllStrands": "Show all strands",
       "exportCsv": "Export CSV",
+      "exportCurrentOnly": "Available in Current status only",
       "print": "Print",
       "responses": "Responses",
       "noMatches": "No students match these filters.",
@@ -318,7 +332,8 @@
     "mode": {
       "label": "Level view",
       "current": "Current status (for teaching)",
-      "reported": "Reported level"
+      "reported": "Reported level",
+      "reportedCaption": "Reported level · for the academic year"
     },
     "levels": {
       "met": "Met",

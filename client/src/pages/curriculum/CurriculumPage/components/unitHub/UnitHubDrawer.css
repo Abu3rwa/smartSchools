@@ -149,6 +149,24 @@
   font-size: 0.7rem;
 }
 
+.unit-hub-chip {
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  padding: 0 0.4rem;
+  font-size: 0.7rem;
+  line-height: 1.5;
+}
+
+.unit-hub-chip-summative {
+  border-color: currentColor;
+  color: var(--accent-text, #b45309);
+  font-weight: 600;
+}
+
+.unit-hub-chip-derived {
+  font-style: italic;
+}
+
 .unit-hub-note {
   margin: 0;
   font-size: 0.82rem;

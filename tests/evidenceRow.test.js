@@ -82,6 +82,11 @@ test('purpose defaults by source: standards tests are summative', () => {
     assert.equal(row.purpose, 'summative');
 });
 
+test('purpose defaults by source: google forms are formative', () => {
+    const row = createEvidenceRow(base({ sourceType: 'google_form' }));
+    assert.equal(row.purpose, 'formative');
+});
+
 test('gradebook purpose follows the grade type/category', () => {
     const summative = createEvidenceRow(base({ sourceType: 'gradebook_assessment', gradeType: 'monthly_test' }));
     assert.equal(summative.purpose, 'summative');
@@ -105,6 +110,7 @@ test('resolveEvidencePurpose covers every rule', () => {
     assert.equal(resolveEvidencePurpose({ role: 'pre_check' }), 'formative');
     assert.equal(resolveEvidencePurpose({ role: 'performance_task', sourceType: 'gradebook_assessment', category: 'quiz' }), 'summative');
     assert.equal(resolveEvidencePurpose({ sourceType: 'standards_test' }), 'summative');
+    assert.equal(resolveEvidencePurpose({ sourceType: 'google_form' }), 'formative');
     assert.equal(resolveEvidencePurpose({ sourceType: 'gradebook_assessment', gradeType: 'final_exam' }), 'summative');
     assert.equal(resolveEvidencePurpose({ sourceType: 'gradebook_assessment', category: 'homework' }), 'formative');
     assert.equal(resolveEvidencePurpose({}), 'unclassified');

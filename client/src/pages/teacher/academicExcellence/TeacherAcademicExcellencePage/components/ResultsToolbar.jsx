@@ -126,6 +126,9 @@ const ResultsToolbar = ({
             </button>
           </div>
         )}
+        {showMode && mode === 'reported' && (
+          <span className="ae-mode-caption">{t('unitResults.mode.reportedCaption')}</span>
+        )}
         <button type="button" className="ae-tool-btn" onClick={onResponses} disabled={responsesDisabled}>
           {t('unitResults.tools.responses')}
         </button>

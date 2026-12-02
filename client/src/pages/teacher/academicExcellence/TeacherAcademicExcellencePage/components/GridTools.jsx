@@ -10,6 +10,7 @@ const STATUS_LEVELS = [
 
 const GridTools = ({
   t,
+  mode,
   query,
   onQueryChange,
   needsSupportOnly,
@@ -25,7 +26,9 @@ const GridTools = ({
   onExport,
   onPrint,
   actionsDisabled
-}) => (
+}) => {
+  const reportedMode = mode === 'reported';
+  return (
   <div className="ae-tools">
     <label className="ae-search">
       <HiSearch aria-hidden="true" />
@@ -38,26 +41,30 @@ const GridTools = ({
       />
     </label>
 
-    <button
-      type="button"
-      className={`ae-chip-btn${needsSupportOnly ? ' active' : ''}`}
-      aria-pressed={needsSupportOnly}
-      onClick={onToggleNeedsSupport}
-    >
-      {t('unitResults.tools.needsSupport')}
-    </button>
+    {!reportedMode && (
+      <button
+        type="button"
+        className={`ae-chip-btn${needsSupportOnly ? ' active' : ''}`}
+        aria-pressed={needsSupportOnly}
+        onClick={onToggleNeedsSupport}
+      >
+        {t('unitResults.tools.needsSupport')}
+      </button>
+    )}
 
-    <select
-      className="ae-compact-select"
-      value={statusFilter}
-      onChange={(event) => onStatusFilter(event.target.value)}
-      aria-label={t('unitResults.tools.statusLabel')}
-    >
-      <option value="all">{t('unitResults.tools.statusAll')}</option>
-      {STATUS_LEVELS.map(([value, key]) => (
-        <option key={value} value={value}>{t(`unitResults.levels.${key}`)}</option>
-      ))}
-    </select>
+    {!reportedMode && (
+      <select
+        className="ae-compact-select"
+        value={statusFilter}
+        onChange={(event) => onStatusFilter(event.target.value)}
+        aria-label={t('unitResults.tools.statusLabel')}
+      >
+        <option value="all">{t('unitResults.tools.statusAll')}</option>
+        {STATUS_LEVELS.map(([value, key]) => (
+          <option key={value} value={value}>{t(`unitResults.levels.${key}`)}</option>
+        ))}
+      </select>
+    )}
 
     <select
       className="ae-compact-select"
@@ -66,8 +73,8 @@ const GridTools = ({
       aria-label={t('unitResults.tools.sortLabel')}
     >
       <option value="name">{t('unitResults.tools.sortName')}</option>
-      <option value="mastered">{t('unitResults.tools.sortMastered')}</option>
-      <option value="support">{t('unitResults.tools.sortSupport')}</option>
+      {!reportedMode && <option value="mastered">{t('unitResults.tools.sortMastered')}</option>}
+      {!reportedMode && <option value="support">{t('unitResults.tools.sortSupport')}</option>}
       {allStrands.map((strand) => (
         <optgroup key={strand.key} label={strand.key}>
           {strand.standards.map((standard) => (
@@ -99,7 +106,13 @@ const GridTools = ({
       </div>
     </details>
 
-    <button type="button" className="ae-tool-btn" onClick={onExport} disabled={actionsDisabled}>
+    <button
+      type="button"
+      className="ae-tool-btn"
+      onClick={onExport}
+      disabled={actionsDisabled || reportedMode}
+      title={reportedMode ? t('unitResults.tools.exportCurrentOnly') : undefined}
+    >
       {t('unitResults.tools.exportCsv')}
     </button>
     <button type="button" className="ae-tool-btn" onClick={onPrint} disabled={actionsDisabled}>
@@ -107,9 +120,10 @@ const GridTools = ({
     </button>
 
     <div className="ae-tools-legend">
-      <Legend t={t} />
+      <Legend t={t} mode={mode} />
     </div>
   </div>
-);
+  );
+};
 
 export default GridTools;

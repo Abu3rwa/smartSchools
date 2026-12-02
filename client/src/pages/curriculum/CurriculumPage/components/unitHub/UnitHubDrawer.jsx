@@ -7,7 +7,7 @@ import useFocusTrap from '../../../../../hooks/useFocusTrap';
 import useUnitHub from './useUnitHub';
 import UnitAssessmentsSection from './UnitAssessmentsSection';
 import UnitResourcesSection from './UnitResourcesSection';
-import LinkAssessmentModal from './LinkAssessmentModal';
+import TagStandardsModal from './TagStandardsModal';
 import FormQuestionTagModal from './FormQuestionTagModal';
 import AssessmentStandardsModal from '../../../../../components/assessmentStandards/AssessmentStandardsModal';
 import './UnitHubDrawer.css';
@@ -21,7 +21,7 @@ const weekRangeText = (unit, t) => {
 const UnitHubDrawer = ({ open, onClose, classId, subjectId, academicYear, unit }) => {
   const { t } = useTranslation('curriculumLoop');
   const navigate = useNavigate();
-  const [linkOpen, setLinkOpen] = useState(false);
+  const [tagsOpen, setTagsOpen] = useState(false);
   const [standardsTarget, setStandardsTarget] = useState(null);
   const [formTagsTarget, setFormTagsTarget] = useState(null);
   const drawerRef = useRef(null);
@@ -30,7 +30,7 @@ const UnitHubDrawer = ({ open, onClose, classId, subjectId, academicYear, unit }
   useFocusTrap({
     active: Boolean(open),
     containerRef: drawerRef,
-    onEscape: linkOpen || standardsTarget || formTagsTarget ? undefined : () => onClose?.()
+    onEscape: tagsOpen || standardsTarget || formTagsTarget ? undefined : () => onClose?.()
   });
 
   const {
@@ -40,8 +40,8 @@ const UnitHubDrawer = ({ open, onClose, classId, subjectId, academicYear, unit }
     actionError,
     mutating,
     reload,
-    linkAssessment,
-    unlinkAssessment,
+    setAssessmentRole,
+    resetAssessmentRole,
     addResource,
     removeResource
   } = useUnitHub({
@@ -58,13 +58,6 @@ const UnitHubDrawer = ({ open, onClose, classId, subjectId, academicYear, unit }
 
   const unitStandards = hub?.unit?.standards || [];
   const weeks = weekRangeText(hub?.unit, t);
-
-  const handleLink = async (payload) => {
-    const linked = await linkAssessment(payload);
-    // Form links keep the picker open so it can prompt to tag questions.
-    if (linked && payload?.sourceType !== 'google_form') setLinkOpen(false);
-    return Boolean(linked);
-  };
 
   const handleViewResults = () => {
     const unitKey = unit?.unitKey || hub?.unit?.key;
@@ -147,14 +140,15 @@ const UnitHubDrawer = ({ open, onClose, classId, subjectId, academicYear, unit }
             <UnitAssessmentsSection
               assessments={hub.assessments || []}
               busy={mutating}
-              onOpenLink={() => setLinkOpen(true)}
-              onUnlink={unlinkAssessment}
+              onRoleChange={setAssessmentRole}
+              onResetRole={resetAssessmentRole}
+              onOpenTags={() => setTagsOpen(true)}
               onOpenStandards={(item) => setStandardsTarget({
-                assessmentGroupId: item.assessmentGroupId,
+                assessmentGroupId: item.sourceId,
                 title: item.title
               })}
               onOpenFormTags={(item) => setFormTagsTarget({
-                assignmentId: item.formAssignmentId,
+                assignmentId: item.sourceId,
                 title: item.title
               })}
             />
@@ -169,15 +163,15 @@ const UnitHubDrawer = ({ open, onClose, classId, subjectId, academicYear, unit }
           </>
         )}
 
-        {linkOpen && (
-          <LinkAssessmentModal
+        {tagsOpen && (
+          <TagStandardsModal
             classId={classId}
             subjectId={subjectId}
             academicYear={academicYear}
-            busy={mutating}
-            error={actionError}
-            onClose={() => setLinkOpen(false)}
-            onLink={handleLink}
+            onClose={() => {
+              setTagsOpen(false);
+              reload();
+            }}
           />
         )}
 

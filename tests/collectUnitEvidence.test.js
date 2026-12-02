@@ -232,6 +232,90 @@ test('a google form row picks up its link role and source state', async () => {
     assert.equal(result.sources[0].role, 'quick_check');
 });
 
+test('an unlinked gradebook row keeps the purpose its source derived', async () => {
+    const summativeRow = { ...quizRow, sourceId: 'g-test', purpose: 'summative' };
+    const formativeRow = { ...quizRow, sourceId: 'g-quiz', purpose: 'formative', date: new Date('2026-11-11T00:00:00.000Z') };
+    const {
+        testSource, quizSource, formSource, inAppQuizSource, liveLessonSource,
+        evidenceSettingsLoader, loadRoster, models
+    } = build({
+        quizResult: {
+            rows: [summativeRow, formativeRow],
+            sources: [
+                { sourceType: 'gradebook_assessment', sourceId: 'g-test', title: 'Unit test', date: '2026-11-10T00:00:00.000Z' },
+                { sourceType: 'gradebook_assessment', sourceId: 'g-quiz', title: 'Quiz', date: '2026-11-11T00:00:00.000Z' }
+            ]
+        }
+    });
+    const service = createCollectUnitEvidence({
+        testSource, quizSource, formSource, inAppQuizSource, liveLessonSource,
+        evidenceSettingsLoader, loadRoster, models
+    });
+
+    const result = await service.collectUnitEvidence(scope);
+    const bySource = (id) => result.rows.find((row) => row.sourceId === id);
+
+    assert.equal(bySource('g-test').purpose, 'summative');
+    assert.equal(bySource('g-quiz').purpose, 'formative');
+    assert.equal(result.sources.find((source) => source.sourceId === 'g-test').purpose, 'summative');
+    assert.equal(result.sources.find((source) => source.sourceId === 'g-quiz').purpose, 'formative');
+});
+
+test('a link role still overrides a type-derived purpose', async () => {
+    const row = { ...quizRow, sourceId: 'g-1', purpose: 'summative' };
+    const {
+        testSource, quizSource, formSource, inAppQuizSource, liveLessonSource,
+        evidenceSettingsLoader, loadRoster, models
+    } = build({
+        quizResult: {
+            rows: [row],
+            sources: [{ sourceType: 'gradebook_assessment', sourceId: 'g-1', title: 'Fractions quiz', date: '2026-11-10T00:00:00.000Z' }]
+        },
+        links: [{ role: 'quick_check', sourceType: 'gradebook_assessment', assessmentGroupId: 'g-1' }]
+    });
+    const service = createCollectUnitEvidence({
+        testSource, quizSource, formSource, inAppQuizSource, liveLessonSource,
+        evidenceSettingsLoader, loadRoster, models
+    });
+
+    const result = await service.collectUnitEvidence(scope);
+
+    assert.equal(result.rows[0].role, 'quick_check');
+    assert.equal(result.rows[0].purpose, 'formative');
+});
+
+test('an unlinked google form is formative and its source carries that purpose', async () => {
+    const formRow = {
+        studentId: 'stu-1',
+        standardId: 'std-1',
+        sourceType: 'google_form',
+        sourceId: 'form-1',
+        sourceTitle: 'Form',
+        date: new Date('2026-11-12T00:00:00.000Z'),
+        percent: 75,
+        role: null,
+        purpose: 'formative'
+    };
+    const {
+        testSource, quizSource, formSource, inAppQuizSource, liveLessonSource,
+        evidenceSettingsLoader, loadRoster, models
+    } = build({
+        formResult: {
+            rows: [formRow],
+            sources: [{ sourceType: 'google_form', sourceId: 'form-1', title: 'Form', date: '2026-11-12T00:00:00.000Z' }]
+        }
+    });
+    const service = createCollectUnitEvidence({
+        testSource, quizSource, formSource, inAppQuizSource, liveLessonSource,
+        evidenceSettingsLoader, loadRoster, models
+    });
+
+    const result = await service.collectUnitEvidence(scope);
+
+    assert.equal(result.rows[0].purpose, 'formative');
+    assert.equal(result.sources[0].purpose, 'formative');
+});
+
 test('a unit without standards returns the roster but collects nothing', async () => {
     const { calls, testSource, quizSource, formSource, inAppQuizSource, liveLessonSource, evidenceSettingsLoader, loadRoster, models } = build();
     const service = createCollectUnitEvidence({

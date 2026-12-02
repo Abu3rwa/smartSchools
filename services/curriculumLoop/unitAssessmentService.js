@@ -17,11 +17,44 @@ import Grade from '../../models/Grade.js';
 import Standard from '../../models/Standard.js';
 import CurriculumUnitAssessment from '../../models/CurriculumUnitAssessment.js';
 import { unitResourceService } from './unitResourceService.js';
+import { resolveEvidencePurpose } from './evidence/evidenceRow.js';
+import { collectUnitEvidence, linkKeyFor } from './evidence/collectUnitEvidence.js';
 
 const HIDDEN_ASSESSMENT_KINDS = new Set([
     ASSESSMENT_KIND.GENERAL_TEST,
     ASSESSMENT_KIND.GRAMMAR_TEST
 ]);
+
+// Only these evidence sources can be stored as a unit link, so only these offer
+// the optional teacher role tweak. In-app quizzes and live lessons are read-only.
+const TWEAKABLE_SOURCE_TYPES = new Set(['standards_test', 'gradebook_assessment', 'google_form']);
+
+// The evidence source-type vocabulary and the stored link source-type vocabulary
+// differ only for standards tests, which are stored as `standard_assignment`.
+const LINK_KEY_SOURCE_TYPE = {
+    standard_assignment: 'standards_test',
+    gradebook_assessment: 'gradebook_assessment',
+    google_form: 'google_form'
+};
+
+// Display-only role for an unlinked assessment, derived from its purpose. It is
+// never persisted and never feeds the evidence purpose; a stored link role is
+// the only thing that overrides it.
+export const deriveRoleFromType = ({ sourceType, purpose } = {}) => {
+    if (sourceType === 'live_lesson') return null;
+    if (purpose === 'summative') return 'unit_test';
+    if (purpose === 'formative') return 'quick_check';
+    return null;
+};
+
+const keyForLink = (link = {}) => {
+    const sourceId = link.sourceType === 'standard_assignment'
+        ? (link.standardAssignment ?? link.standardAssignmentId)
+        : link.sourceType === 'google_form'
+            ? (link.googleFormAssignment ?? link.formAssignmentId)
+            : link.assessmentGroupId;
+    return linkKeyFor(LINK_KEY_SOURCE_TYPE[link.sourceType] || link.sourceType, sourceId);
+};
 
 const toLinkPayload = (link = {}, sourceRemoved = false) => ({
     id: String(link._id || ''),
@@ -39,7 +72,8 @@ export const createUnitAssessmentService = ({
     models = { StandardAssignment, Assignment, Grade, Standard, CurriculumUnitAssessment },
     resolveTeacher = resolveTeacherProfile,
     canTeach = isTeacherAuthorizedForClassSubject,
-    resourceLister = (scope) => unitResourceService.listResourcesForUnit(scope)
+    resourceLister = (scope) => unitResourceService.listResourcesForUnit(scope),
+    evidenceLoader = collectUnitEvidence
 } = {}) => {
     const resolveSource = async ({
         sourceType,
@@ -281,20 +315,89 @@ export const createUnitAssessmentService = ({
         const summary = buildUnitSummaries(map).find((entry) => entry.key === String(unitKey))
             || { startWeek: null, endWeek: null, standards: [] };
 
-        const links = await models.CurriculumUnitAssessment.find({
-            school: req.schoolId,
-            class: classId,
-            subject: subjectId,
-            academicYear: year,
-            unitKey: String(unitKey)
-        }).sort({ createdAt: -1 }).lean();
+        const [links, evidence] = await Promise.all([
+            models.CurriculumUnitAssessment.find({
+                school: req.schoolId,
+                class: classId,
+                subject: subjectId,
+                academicYear: year,
+                unitKey: String(unitKey)
+            }).sort({ createdAt: -1 }).lean(),
+            evidenceLoader({
+                schoolId: req.schoolId,
+                classId,
+                subjectId,
+                academicYear: year,
+                unit,
+                school: req.school
+            })
+        ]);
 
-        const assessments = await attachSourceState({
-            links,
+        // Every assessment tagged to the unit's standards arrives here already;
+        // the stored links only override its role. Membership needs no manual step.
+        const linkByKey = new Map();
+        for (const link of links) linkByKey.set(keyForLink(link), link);
+
+        const assessments = [];
+        const seenKeys = new Set();
+
+        for (const source of (Array.isArray(evidence?.sources) ? evidence.sources : [])) {
+            const sourceId = String(source.sourceId || '');
+            const key = linkKeyFor(source.sourceType, sourceId);
+            const link = linkByKey.get(key) || null;
+            seenKeys.add(key);
+            assessments.push({
+                id: link ? String(link._id) : key,
+                key,
+                sourceType: source.sourceType,
+                sourceId,
+                title: String(source.title || ''),
+                date: source.date || null,
+                purpose: link ? resolveEvidencePurpose({ role: link.role }) : source.purpose,
+                role: link?.role || deriveRoleFromType({ sourceType: source.sourceType, purpose: source.purpose }),
+                roleSource: link ? 'unit_link' : 'type',
+                derived: !link,
+                linked: Boolean(link),
+                linkId: link ? String(link._id) : null,
+                canTweakRole: TWEAKABLE_SOURCE_TYPES.has(source.sourceType),
+                sourceRemoved: false
+            });
+        }
+
+        // A link whose source produced no evidence yet (deleted test, empty quiz,
+        // ungraded form) still lists so its presence and role are not lost.
+        const dangling = links.filter((link) => !seenKeys.has(keyForLink(link)));
+        const danglingPayloads = await attachSourceState({
+            links: dangling,
             schoolId: req.schoolId,
             classId,
             subjectId,
             academicYear: year
+        });
+        for (const payload of danglingPayloads) {
+            assessments.push({
+                id: payload.id,
+                key: keyForLink(payload),
+                sourceType: payload.sourceType,
+                sourceId: String(payload.standardAssignmentId || payload.assessmentGroupId || payload.formAssignmentId || ''),
+                title: String(payload.title || ''),
+                date: null,
+                purpose: resolveEvidencePurpose({ role: payload.role }),
+                role: payload.role,
+                roleSource: 'unit_link',
+                derived: false,
+                linked: true,
+                linkId: payload.id,
+                canTweakRole: false,
+                sourceRemoved: payload.sourceRemoved
+            });
+        }
+
+        assessments.sort((a, b) => {
+            const aTime = a.date ? new Date(a.date).getTime() : 0;
+            const bTime = b.date ? new Date(b.date).getTime() : 0;
+            if (aTime !== bTime) return bTime - aTime;
+            return String(a.title).localeCompare(String(b.title));
         });
 
         const resources = resourceLister
