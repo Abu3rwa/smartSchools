@@ -248,6 +248,23 @@ const curriculumMapSchema = new mongoose.Schema({
         type: [curriculumSectionSchema],
         default: []
     },
+    // The unit the teacher is teaching right now. Academic Excellence opens on
+    // it; it is metadata and never changes the map's version or content.
+    currentUnitKey: {
+        type: String,
+        trim: true,
+        default: '',
+        maxlength: 64
+    },
+    currentUnitSetAt: {
+        type: Date,
+        default: null
+    },
+    currentUnitSetBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null
+    },
     units: [mapUnitSchema],
     planningTemplate: {
         weekStartDay: {

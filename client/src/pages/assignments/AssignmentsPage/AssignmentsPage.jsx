@@ -27,6 +27,7 @@ import ClassroomPanel from "./components/ClassroomPanel";
 import GoogleFormsPanel from "./components/GoogleFormsPanel";
 import GoogleFormResultsPanel from "./components/GoogleFormResultsPanel";
 import InAppQuizReviewPanel from "./components/InAppQuizReviewPanel";
+import QuizResultsPanel from "./components/QuizResultsPanel";
 import ClassworkBehaviorModal from "../../../components/grades/ClassworkBehaviorModal";
 import useAssignmentsPageState from "./hooks/useAssignmentsPageState";
 import useGoogleClassroom from "./hooks/useGoogleClassroom";
@@ -43,6 +44,8 @@ import {
 import { driveUploadErrorMessage } from "./utils/driveAttachmentErrors";
 import { getInAppQuizError } from "./utils/inAppQuizQuestions";
 import { resolveInAppCategory } from "./utils/assignmentCategory";
+import { buildQuizResultCard } from "./utils/quizResultCard";
+import { saveQuizResultCard } from "./utils/quizResultCardImage";
 import "./AssignmentsPage.css";
 
 const PAGE_SIZE = 10;
@@ -58,10 +61,17 @@ const AssignmentsPage = () => {
   const academicYear = useSelector(selectCurrentAcademicYear);
   const user = useSelector(selectUser);
   const [behaviorStudent, setBehaviorStudent] = useState(null);
+  const [resultCardStudentId, setResultCardStudentId] = useState(null);
   const [googleFormResults, setGoogleFormResults] = useState(null);
   const [quizReviewAssignment, setQuizReviewAssignment] = useState(null);
   const [quizReviewItems, setQuizReviewItems] = useState([]);
   const [quizReviewLoading, setQuizReviewLoading] = useState(false);
+  const [quizResultsAssignment, setQuizResultsAssignment] = useState(null);
+  const [quizResultsState, setQuizResultsState] = useState({
+    data: null,
+    loading: false,
+    error: "",
+  });
   const [loadingGoogleFormResults, setLoadingGoogleFormResults] =
     useState(false);
   const [createFormOpen, setCreateFormOpen] = useState(false);
@@ -1144,6 +1154,21 @@ const AssignmentsPage = () => {
     }
   };
 
+  const loadQuizResults = async (assignment) => {
+    setQuizResultsAssignment(assignment);
+    setQuizResultsState({ data: null, loading: true, error: "" });
+    try {
+      const response = await assignmentService.getQuizResults(assignment.id);
+      setQuizResultsState({ data: response?.data || null, loading: false, error: "" });
+    } catch (error) {
+      setQuizResultsState({
+        data: null,
+        loading: false,
+        error: error.response?.data?.message || t("assignments:quizResults.loadFailed"),
+      });
+    }
+  };
+
   const openGradePanel = async (assignment) => {
     setGradingAssignment(assignment);
     setGradeRows({});
@@ -1166,6 +1191,10 @@ const AssignmentsPage = () => {
           remarks: row.grade?.remarks || "",
           maxMarks: row.grade?.maxMarks ?? assignment.maxMarks,
           excused: row.excused === true,
+          assessmentStatus: row.assessmentResult?.status || null,
+          pendingReviewCount: row.assessmentResult?.pendingReviewCount || 0,
+          canAddRemarks: row.assessmentResult?.canAddRemarks === true,
+          resultDate: row.grade?.updatedAt || null,
         };
       });
 
@@ -1274,6 +1303,55 @@ const AssignmentsPage = () => {
     }
   };
 
+  const onSubmitQuizRemarks = async () => {
+    if (!gradingAssignment || submittingGrades) return;
+
+    const rows = Object.entries(gradeRows)
+      .filter(([, row]) => row.canAddRemarks === true)
+      .map(([studentId, row]) => ({
+        studentId,
+        remarks: String(row.remarks || "").trim(),
+      }));
+    if (rows.length === 0) return;
+
+    setSubmittingGrades(true);
+    try {
+      await assignmentService.saveQuizRemarks(gradingAssignment.id, rows);
+      toast.success(t("assignments:toasts.remarksSaved"));
+      setGradingAssignment(null);
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message ||
+          t("assignments:toasts.saveRemarksFailed"),
+      );
+    } finally {
+      setSubmittingGrades(false);
+    }
+  };
+
+  const onDownloadResultCard = async (student) => {
+    if (!gradingAssignment || resultCardStudentId) return;
+    const row = gradeRows[student.id] || {};
+    setResultCardStudentId(student.id);
+    try {
+      const card = buildQuizResultCard({
+        student,
+        assignment: gradingAssignment,
+        marks: row.marks,
+        maxMarks: row.maxMarks,
+        date: row.resultDate,
+      });
+      const outcome = await saveQuizResultCard(card);
+      if (outcome === "downloaded") {
+        toast.success(t("assignments:resultCard.downloaded"));
+      }
+    } catch {
+      toast.error(t("assignments:resultCard.failed"));
+    } finally {
+      setResultCardStudentId(null);
+    }
+  };
+
   const applyBehaviorScore = (student, result) => {
     onGradeChange(student.id, "marks", result.marks);
     onGradeChange(student.id, "remarks", result.remarks);
@@ -1309,6 +1387,7 @@ const AssignmentsPage = () => {
     onOpenGoogleFormResults: loadGoogleFormResults,
     onReleaseInAppQuiz,
     onOpenInAppQuizReviews: loadQuizReviews,
+    onOpenQuizResults: loadQuizResults,
     releasingInAppQuiz,
     sendingReminder,
     publishingAssignment,
@@ -1413,6 +1492,16 @@ const AssignmentsPage = () => {
           gradebookCategories={gradebookCategories}
         />
 
+        <QuizResultsPanel
+          key={quizResultsAssignment?.id || "quiz-results"}
+          assignment={quizResultsAssignment}
+          results={quizResultsState.data}
+          loading={quizResultsState.loading}
+          error={quizResultsState.error}
+          onClose={() => setQuizResultsAssignment(null)}
+          onRetry={() => quizResultsAssignment && loadQuizResults(quizResultsAssignment)}
+        />
+
         <GoogleFormResultsPanel
           key={googleFormResults?.assignment?.id || "google-form-results"}
           results={googleFormResults}
@@ -1449,8 +1538,15 @@ const AssignmentsPage = () => {
           onToggleExcuse={onToggleExcuse}
           excuseBusyStudentId={excuseBusyStudentId}
           onClose={() => setGradingAssignment(null)}
-          onSubmitGrades={onSubmitGrades}
+          onSubmitGrades={
+            gradingAssignment?.inAppQuiz?.standardAssignmentId
+              ? onSubmitQuizRemarks
+              : onSubmitGrades
+          }
           submitting={submittingGrades}
+          readOnly={Boolean(gradingAssignment?.inAppQuiz?.standardAssignmentId)}
+          onDownloadResultCard={onDownloadResultCard}
+          resultCardStudentId={resultCardStudentId}
           showBehaviorAction={isClassworkAssignment(gradingAssignment)}
           onOpenBehavior={setBehaviorStudent}
         />

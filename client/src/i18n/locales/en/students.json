@@ -127,6 +127,8 @@
     "studentInformation": "Student Information",
     "firstName": "First Name *",
     "lastName": "Last Name *",
+    "arabicName": "Arabic Name",
+    "arabicNameHint": "Optional. The student's name in Arabic, shown on bilingual items such as quiz result cards.",
     "quickSchoolsName": "QuickSchools Full Name",
     "quickSchoolsNameHint": "Optional. Exact name used in QuickSchools gradebook imports. Leave empty to use the first and last name.",
     "studentId": "Student ID *",

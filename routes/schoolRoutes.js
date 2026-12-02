@@ -51,12 +51,10 @@ import { MARKS_MODES } from '../client/src/utils/writingRubric.js';
 import { uploadFile, deleteFile } from '../services/firebaseStorageService.js';
 import { listSchoolUsers, updateSchoolUser } from '../services/userManagementService.js';
 import {
-    getSchoolAcademicExcellenceAnalytics,
-    getSchoolAcademicExcellenceAtRisk,
     getAcademicExcellenceSettings,
-    updateAcademicExcellenceSettings,
-    exportAcademicExcellenceReport
+    updateAcademicExcellenceSettings
 } from '../controllers/academicExcellenceAnalyticsController.js';
+import { academicExcellenceRetired } from '../middleware/academicExcellenceRetired.js';
 
 const router = express.Router();
 const userManagementAccess = authorizeWithPermission(
@@ -1518,10 +1516,10 @@ router.delete('/:id', superAdminOnly, asyncHandler(async (req, res) => {
 }));
 
 // ─── Academic Excellence (school-level) ─────────────────────────────
-router.get('/:schoolId/academic-excellence/analytics', requireSchoolContext, authorize('admin', 'department_principal'), requireFeature('academicIntelligence'), getSchoolAcademicExcellenceAnalytics);
-router.get('/:schoolId/academic-excellence/at-risk', requireSchoolContext, authorize('admin', 'department_principal'), requireFeature('academicIntelligence'), getSchoolAcademicExcellenceAtRisk);
+router.get('/:schoolId/academic-excellence/analytics', requireSchoolContext, authorize('admin', 'department_principal'), academicExcellenceRetired);
+router.get('/:schoolId/academic-excellence/at-risk', requireSchoolContext, authorize('admin', 'department_principal'), academicExcellenceRetired);
 router.get('/:schoolId/academic-excellence/settings', requireSchoolContext, authorize('admin', 'department_principal'), requireFeature('academicIntelligence'), getAcademicExcellenceSettings);
 router.patch('/:schoolId/academic-excellence/settings', requireSchoolContext, authorize('admin'), requireFeature('academicIntelligence'), updateAcademicExcellenceSettings);
-router.get('/:schoolId/academic-excellence/export', requireSchoolContext, authorize('admin', 'department_principal'), requireFeature('academicIntelligence'), exportAcademicExcellenceReport);
+router.get('/:schoolId/academic-excellence/export', requireSchoolContext, authorize('admin', 'department_principal'), academicExcellenceRetired);
 
 export default router;

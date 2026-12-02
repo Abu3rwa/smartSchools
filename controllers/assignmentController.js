@@ -24,7 +24,6 @@ import {
 } from "../helpers/teacherScoping.js";
 import { ensureDefaultAssignmentTypes } from "./assignmentTypeController.js";
 import { validateGradeLessonPlanLinks } from "../helpers/gradeLessonPlanLinks.js";
-import { syncObjectivesForGrade } from "../jobs/academicExcellenceSyncJob.js";
 import { generateAssignmentReminder } from "../helpers/assignmentReminderAi.js";
 import logger from "../utils/logger.js";
 import AssignmentClassroomLink from "../models/AssignmentClassroomLink.js";
@@ -62,8 +61,10 @@ import {
 } from "../services/inAppQuizService.js";
 import {
   createGoogleQuiz,
+  listGoogleQuizSubmissions,
   validateGoogleFormQuestions,
 } from "../services/googleFormsAssignmentService.js";
+import { buildQuizResults } from "../services/quizResultsPresenter.js";
 import { isGoogleFormsEnabledForSchool } from "../config/googleFormsConfig.js";
 import {
   extractDocumentText,
@@ -313,6 +314,7 @@ const mapAssignmentSummary = (
     googleForm:
       hasGoogleForm(assignment) && assignment.metadata?.googleForm
         ? {
+            formId: assignment.metadata.googleForm.formId || "",
             responderUri: assignment.metadata.googleForm.responderUri || "",
             questions: (assignment.metadata.googleForm.questions || []).map(
               (question) => ({
@@ -448,7 +450,7 @@ const resolveTargetStudentsForAssignment = async (assignment) => {
     query._id = { $in: ids };
   }
   return Student.find(query)
-    .select("_id firstName lastName studentId parentInfo email")
+    .select("_id firstName lastName arabicName studentId parentInfo email")
     .lean({ virtuals: true });
 };
 
@@ -473,7 +475,17 @@ export const buildAssignmentProgressMap = async ({
   ];
   const assignmentIds = assignments.map((assignment) => assignment._id);
 
-  const [studentRows, gradeRows] = await Promise.all([
+  const inAppQuizByAssignment = new Map(
+    assignments
+      .map((assignment) => [
+        refId(assignment._id),
+        toId(assignment.metadata?.inAppQuiz?.standardAssignmentId),
+      ])
+      .filter(([, quizId]) => quizId),
+  );
+  const inAppQuizIds = [...new Set(inAppQuizByAssignment.values())];
+
+  const [studentRows, gradeRows, inAppQuizEntries] = await Promise.all([
     Student.find({
       school: schoolId,
       currentClass: { $in: classIds },
@@ -487,6 +499,15 @@ export const buildAssignmentProgressMap = async ({
     })
       .select("assignment student")
       .lean(),
+    inAppQuizIds.length > 0
+      ? StandardsGradebookEntry.find({
+          school: schoolId,
+          assignment: { $in: inAppQuizIds },
+          status: { $in: ["submitted", "released"] },
+        })
+          .select("assignment student status metadata.pendingReviewCount")
+          .lean()
+      : [],
   ]);
 
   const activeByClass = new Map();
@@ -502,6 +523,20 @@ export const buildAssignmentProgressMap = async ({
     if (!gradedByAssignment.has(assignmentId))
       gradedByAssignment.set(assignmentId, new Set());
     gradedByAssignment.get(assignmentId).add(refId(grade.student));
+  }
+  const assignmentByQuiz = new Map(
+    [...inAppQuizByAssignment].map(([assignmentId, quizId]) => [
+      quizId,
+      assignmentId,
+    ]),
+  );
+  for (const entry of inAppQuizEntries) {
+    if (Number(entry?.metadata?.pendingReviewCount || 0) > 0) continue;
+    const assignmentId = assignmentByQuiz.get(refId(entry.assignment));
+    if (!assignmentId) continue;
+    if (!gradedByAssignment.has(assignmentId))
+      gradedByAssignment.set(assignmentId, new Set());
+    gradedByAssignment.get(assignmentId).add(refId(entry.student));
   }
 
   for (const assignment of assignments) {
@@ -2960,15 +2995,44 @@ export const getAssignmentGradebook = asyncHandler(async (req, res) => {
     });
 
   const students = await resolveTargetStudentsForAssignment(assignment);
-  const grades = await Grade.find({
-    school: req.schoolId,
-    assignment: assignment._id,
-    student: { $in: students.map((student) => student._id) },
-  })
-    .select("_id student marks maxMarks remarks notes updatedAt")
-    .lean();
+  const inAppQuizId = toId(
+    assignment.metadata?.inAppQuiz?.standardAssignmentId,
+  );
+  const [grades, inAppQuizEntries, inAppQuizGrades] = await Promise.all([
+    Grade.find({
+      school: req.schoolId,
+      assignment: assignment._id,
+      student: { $in: students.map((student) => student._id) },
+    })
+      .select("_id student marks maxMarks remarks notes updatedAt")
+      .lean(),
+    inAppQuizId
+      ? StandardsGradebookEntry.find({
+          school: req.schoolId,
+          assignment: inAppQuizId,
+          student: { $in: students.map((student) => student._id) },
+        })
+          .select(
+            "student status score maxScore submittedAt releasedAt metadata.pendingReviewCount",
+          )
+          .lean()
+      : [],
+    inAppQuizId
+      ? findInAppQuizGradeRows({
+          schoolId: req.schoolId,
+          quizId: inAppQuizId,
+          studentIds: students.map((student) => student._id),
+        })
+      : [],
+  ]);
 
   const gradeMap = new Map(grades.map((grade) => [toId(grade.student), grade]));
+  const inAppQuizMap = new Map(
+    inAppQuizEntries.map((entry) => [toId(entry.student), entry]),
+  );
+  const inAppQuizGradeMap = new Map(
+    inAppQuizGrades.map((grade) => [toId(grade.student), grade]),
+  );
   const excusedStudentIds = new Set(
     (Array.isArray(assignment.excusedStudentIds)
       ? assignment.excusedStudentIds
@@ -2982,21 +3046,141 @@ export const getAssignmentGradebook = asyncHandler(async (req, res) => {
       isGraded: assignment.isGraded !== false,
       rows: students.map((student) => {
         const studentId = toId(student._id);
+        const inAppQuizResult = inAppQuizMap.get(studentId) || null;
+        const inAppQuizGrade = inAppQuizGradeMap.get(studentId) || null;
+        const pendingReviewCount = Number(
+          inAppQuizResult?.metadata?.pendingReviewCount || 0,
+        );
+        const hasSubmittedQuizResult = ["submitted", "released"].includes(
+          inAppQuizResult?.status,
+        );
+        const grade =
+          gradeMap.get(studentId) ||
+          (inAppQuizResult && hasSubmittedQuizResult
+            ? {
+                marks:
+                  pendingReviewCount > 0
+                    ? null
+                    : Number(inAppQuizResult.score ?? 0),
+                maxMarks: Number(inAppQuizResult.maxScore ?? assignment.maxMarks),
+                remarks: inAppQuizGrade?.remarks || "",
+                updatedAt:
+                  inAppQuizResult.releasedAt ||
+                  inAppQuizResult.submittedAt ||
+                  null,
+              }
+            : null);
         return {
           student: {
             id: studentId,
             studentId: student.studentId || "",
             firstName: student.firstName || "",
             lastName: student.lastName || "",
+            arabicName: student.arabicName || "",
             fullName:
               `${student.firstName || ""} ${student.lastName || ""}`.trim(),
           },
-          grade: gradeMap.get(studentId) || null,
-          excused: excusedStudentIds.has(studentId) && !gradeMap.has(studentId),
+          grade,
+          assessmentResult: inAppQuizResult
+            ? {
+                status: inAppQuizResult.status,
+                submittedAt: inAppQuizResult.submittedAt || null,
+                releasedAt: inAppQuizResult.releasedAt || null,
+                pendingReviewCount,
+                // Remarks live on the quiz's own gradebook row, which exists
+                // only once the score has reached the gradebook.
+                canAddRemarks: Boolean(inAppQuizGrade),
+              }
+            : null,
+          excused: excusedStudentIds.has(studentId) && !grade,
         };
       }),
     },
   });
+});
+
+export const getAssignmentQuizResults = asyncHandler(async (req, res) => {
+  const assignment = await Assignment.findOne({
+    _id: req.params.id,
+    school: req.schoolId,
+  }).lean();
+  if (!assignment) {
+    return res.status(404).json({ success: false, message: "Assignment not found" });
+  }
+  const canAccess = await verifyTeacherCanAccessAssignment(req, assignment);
+  if (!canAccess) {
+    return res.status(403).json({
+      success: false,
+      message: "Not authorized to view this assignment",
+    });
+  }
+
+  const quizId = toId(assignment.metadata?.inAppQuiz?.standardAssignmentId);
+  const formId = toId(assignment.metadata?.googleForm?.formId);
+  if (!quizId && !formId) {
+    return res.status(400).json({
+      success: false,
+      message: "This assignment has no quiz results.",
+    });
+  }
+  const kind = quizId ? "in_app_quiz" : "google_form";
+  const students = await resolveTargetStudentsForAssignment(assignment);
+  const studentIds = students.map((student) => student._id);
+  let questions;
+  let perStudentAnswers = new Map();
+  let perStudentResult = new Map();
+
+  if (kind === "in_app_quiz") {
+    questions = assignment.metadata?.inAppQuiz?.questions || [];
+    const [entries, attempts] = await Promise.all([
+      StandardsGradebookEntry.find({
+        school: req.schoolId,
+        assignment: quizId,
+        student: { $in: studentIds },
+      })
+        .select("student session status score maxScore metadata.pendingReviewCount")
+        .lean(),
+      PracticeAttempt.find({
+        school: req.schoolId,
+        assignment: quizId,
+        student: { $in: studentIds },
+        status: { $in: ["answered", "pending_review"] },
+      })
+        .select(
+          "student session questionId questionText questionType studentAnswer studentResponse status isCorrect teacherOverride.isCorrect",
+        )
+        .sort({ createdAt: 1 })
+        .lean(),
+    ]);
+    perStudentResult = new Map(entries.map((entry) => [toId(entry.student), entry]));
+    attempts.forEach((attempt) => {
+      const studentId = toId(attempt.student);
+      const entry = perStudentResult.get(studentId);
+      if (entry?.session && toId(entry.session) !== toId(attempt.session)) return;
+      const rows = perStudentAnswers.get(studentId) || [];
+      rows.push(attempt);
+      perStudentAnswers.set(studentId, rows);
+    });
+  } else {
+    questions = assignment.metadata?.googleForm?.questions || [];
+    const submissions = await listGoogleQuizSubmissions({
+      assignmentId: assignment._id,
+      schoolId: req.schoolId,
+      assignment,
+    });
+    submissions.forEach((submission) => {
+      perStudentResult.set(toId(submission.student?.id), submission);
+    });
+  }
+
+  const data = buildQuizResults({
+    kind,
+    students,
+    questions,
+    perStudentAnswers,
+    perStudentResult,
+  });
+  return res.json({ success: true, data });
 });
 
 /**
@@ -3073,6 +3257,105 @@ export const setAssignmentStudentExcuse = asyncHandler(async (req, res) => {
   }
 
   res.json({ success: true, data: { studentId, excused } });
+});
+
+const findInAppQuizGradeRows = ({ schoolId, quizId, studentIds }) =>
+  Grade.find({
+    school: schoolId,
+    standardAssignment: quizId,
+    gradingSource: "standard_test",
+    student: { $in: studentIds },
+  })
+    .select("_id student remarks")
+    .lean();
+
+/**
+ * Save teacher remarks on an in-app quiz. Marks come from the quiz itself, so
+ * only the remarks of the quiz's existing gradebook rows may change here;
+ * writing a manual grade row would count the quiz twice.
+ */
+export const saveInAppQuizRemarks = asyncHandler(async (req, res) => {
+  const assignment = await Assignment.findOne({
+    _id: req.params.id,
+    school: req.schoolId,
+  }).lean();
+  if (!assignment)
+    return res
+      .status(404)
+      .json({ success: false, message: "Assignment not found" });
+  const canAccess = await verifyTeacherCanAccessAssignment(req, assignment);
+  if (!canAccess)
+    return res.status(403).json({
+      success: false,
+      message: "Not authorized to grade this assignment",
+    });
+
+  const quizId = toId(assignment.metadata?.inAppQuiz?.standardAssignmentId);
+  if (!quizId)
+    return res.status(400).json({
+      success: false,
+      message: "This assignment is not an in-app quiz.",
+    });
+
+  const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
+  if (rows.length === 0)
+    return res
+      .status(400)
+      .json({ success: false, message: "rows must be a non-empty array" });
+
+  const students = await resolveTargetStudentsForAssignment(assignment);
+  const eligibleStudentIds = new Set(
+    students.map((student) => toId(student._id)),
+  );
+  const remarksByStudent = new Map();
+  for (const row of rows) {
+    const studentId = String(row?.studentId || "").trim();
+    if (!studentId || !eligibleStudentIds.has(studentId)) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid student in remarks rows: ${studentId}`,
+      });
+    }
+    if (row.remarks !== undefined && typeof row.remarks !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: `Remarks must be text for student ${studentId}`,
+      });
+    }
+    remarksByStudent.set(studentId, String(row.remarks || "").trim());
+  }
+
+  const quizGrades = await findInAppQuizGradeRows({
+    schoolId: req.schoolId,
+    quizId,
+    studentIds: [...remarksByStudent.keys()],
+  });
+  const gradeIdByStudent = new Map(
+    quizGrades.map((grade) => [toId(grade.student), grade._id]),
+  );
+  const withoutGrade = [...remarksByStudent.keys()].filter(
+    (studentId) => !gradeIdByStudent.has(studentId),
+  );
+  if (withoutGrade.length > 0) {
+    return res.status(409).json({
+      success: false,
+      message:
+        "Remarks can be added only after the student's quiz score is in the gradebook.",
+      studentIds: withoutGrade,
+    });
+  }
+
+  for (const [studentId, remarks] of remarksByStudent) {
+    await Grade.updateOne(
+      { _id: gradeIdByStudent.get(studentId), school: req.schoolId },
+      { $set: { remarks } },
+    );
+  }
+
+  res.json({
+    success: true,
+    data: { assignmentId: assignment._id, savedCount: remarksByStudent.size },
+  });
 });
 
 export const gradeAssignment = asyncHandler(async (req, res) => {
@@ -3232,21 +3515,6 @@ export const gradeAssignment = asyncHandler(async (req, res) => {
       gradedRows: gradedRows.filter((row) => row.gradeValueChanged),
       createdBy: req.user._id,
     });
-  }
-
-  const seenStudentIds = new Set();
-  for (const row of gradedRows) {
-    const studentId = toId(row.studentId);
-    if (!studentId || seenStudentIds.has(studentId)) continue;
-    seenStudentIds.add(studentId);
-
-    syncObjectivesForGrade({
-      schoolId: req.schoolId,
-      studentId: row.studentId,
-      subjectId: assignment.subject,
-      classId: assignment.class,
-      academicYear: assignment.academicYear,
-    }).catch(() => {});
   }
 
   res.json({
@@ -3603,14 +3871,18 @@ export const updateAssignment = asyncHandler(async (req, res) => {
       sanitizedInAppQuestions = questions;
       metadata = {
         ...(metadata || {}),
-        inAppQuiz: {
-          ...metadata.inAppQuiz,
-          questions,
-          questionCount: questions.length,
-          resultsVisibility: resolveInAppQuizResultsVisibility(
-            metadata.inAppQuiz.resultsVisibility,
-          ),
-        },
+        // A published quiz keeps its stored config: the form does not send the
+        // linked quiz id, and losing it would publish a second, empty quiz.
+        inAppQuiz: existingInAppQuiz?.standardAssignmentId
+          ? { ...existingInAppQuiz }
+          : {
+              ...metadata.inAppQuiz,
+              questions,
+              questionCount: questions.length,
+              resultsVisibility: resolveInAppQuizResultsVisibility(
+                metadata.inAppQuiz.resultsVisibility,
+              ),
+            },
       };
     } else if (existingInAppQuiz?.standardAssignmentId) {
       return res.status(400).json({

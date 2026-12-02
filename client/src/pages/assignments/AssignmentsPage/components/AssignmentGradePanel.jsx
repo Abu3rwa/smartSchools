@@ -1,5 +1,6 @@
-import { HiOutlineCheckCircle } from "react-icons/hi";
+import { HiOutlineCheckCircle, HiOutlineDownload } from "react-icons/hi";
 import { useTranslation } from "react-i18next";
+import { canBuildQuizResultCard } from "../utils/quizResultCard";
 
 const AssignmentGradePanel = ({
   gradingAssignment,
@@ -11,11 +12,28 @@ const AssignmentGradePanel = ({
   onClose,
   onSubmitGrades,
   submitting = false,
+  readOnly = false,
   showBehaviorAction = false,
   onOpenBehavior,
+  onDownloadResultCard,
+  resultCardStudentId = null,
 }) => {
   const { t } = useTranslation(["assignments"]);
   if (!gradingAssignment) return null;
+
+  // A quiz's marks come from the quiz; only its remarks can be written here.
+  const canEditRemarks = (row) =>
+    row.excused !== true && (!readOnly || row.canAddRemarks === true);
+  const hasEditableQuizRemarks =
+    readOnly &&
+    gradeStudents.some((student) =>
+      canEditRemarks(gradeRows[student.id] || {}),
+    );
+
+  // Quiz remarks send no notifications, so they get the plain saving label.
+  const savingLabel = readOnly
+    ? t("assignments:gradePanel.saving")
+    : t("assignments:gradePanel.savingProgress");
 
   const linkedLessons = Array.isArray(gradingAssignment.lessonPlans)
     ? gradingAssignment.lessonPlans
@@ -109,7 +127,7 @@ const AssignmentGradePanel = ({
                         onChange={(event) =>
                           onGradeChange(student.id, "marks", event.target.value)
                         }
-                        disabled={isExcused}
+                        disabled={readOnly || isExcused}
                         aria-label={`${t("assignments:gradePanel.columns.marks")}: ${studentName}`}
                       />
                     </td>
@@ -121,7 +139,7 @@ const AssignmentGradePanel = ({
                           onGradeChange(student.id, "remarks", event.target.value)
                         }
                         placeholder={t("assignments:gradePanel.optional")}
-                        disabled={isExcused}
+                        disabled={!canEditRemarks(row)}
                         aria-label={`${t("assignments:gradePanel.columns.remarks")}: ${studentName}`}
                       />
                     </td>
@@ -140,7 +158,34 @@ const AssignmentGradePanel = ({
                       </td>
                     )}
                     <td data-label={t("assignments:gradePanel.columns.status")}>
-                      {isExcused ? (
+                      {readOnly ? (
+                        <div className="grade-panel__quiz-status">
+                          <span className={`quiz-result-status quiz-result-status--${row.assessmentStatus || "not_started"}`}>
+                            {row.pendingReviewCount > 0
+                              ? t("assignments:gradePanel.needsReview")
+                              : t(`assignments:gradePanel.assessmentStatus.${row.assessmentStatus || "not_started"}`)}
+                          </span>
+                          {onDownloadResultCard &&
+                            !isExcused &&
+                            canBuildQuizResultCard(row) && (
+                              <button
+                                type="button"
+                                className="btn btn-outline btn-sm grade-panel__card-button"
+                                onClick={() => onDownloadResultCard(student)}
+                                disabled={resultCardStudentId !== null}
+                                aria-label={t("assignments:resultCard.downloadFor", { name: studentName })}
+                                title={t("assignments:resultCard.download")}
+                              >
+                                <HiOutlineDownload aria-hidden="true" />
+                                <span>
+                                  {resultCardStudentId === student.id
+                                    ? t("assignments:resultCard.preparing")
+                                    : t("assignments:resultCard.button")}
+                                </span>
+                              </button>
+                            )}
+                        </div>
+                      ) : isExcused ? (
                         <div className="grade-excused">
                           <span className="grade-excused__badge">
                             {t("assignments:gradePanel.excused")}
@@ -187,34 +232,46 @@ const AssignmentGradePanel = ({
             aria-live="polite"
           >
             <span className="assignment-grade-progress__label">
-              {t("assignments:gradePanel.savingProgress")}
+              {savingLabel}
             </span>
             <div
               className="assignment-grade-progress__track"
               role="progressbar"
-              aria-label={t("assignments:gradePanel.savingProgress")}
+              aria-label={savingLabel}
             >
               <div className="assignment-grade-progress__bar" />
             </div>
           </div>
         )}
 
-        <p className="assignment-grade-hint">
-          {t("assignments:gradePanel.excuseHint")}
-        </p>
+        {!readOnly && (
+          <p className="assignment-grade-hint">
+            {t("assignments:gradePanel.excuseHint")}
+          </p>
+        )}
 
-        <div className="card-footer">
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={onSubmitGrades}
-            disabled={submitting}
-          >
-            {submitting
-              ? t("assignments:gradePanel.saving", { defaultValue: "Saving…" })
-              : t("assignments:gradePanel.save")}
-          </button>
-        </div>
+        {readOnly && (
+          <p className="assignment-grade-hint">
+            {t("assignments:gradePanel.quizRemarksHint")}
+          </p>
+        )}
+
+        {(!readOnly || hasEditableQuizRemarks) && (
+          <div className="card-footer">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={onSubmitGrades}
+              disabled={submitting}
+            >
+              {submitting
+                ? t("assignments:gradePanel.saving", { defaultValue: "Saving…" })
+                : readOnly
+                  ? t("assignments:gradePanel.saveRemarks")
+                  : t("assignments:gradePanel.save")}
+            </button>
+          </div>
+        )}
       </div>
     </>
   );

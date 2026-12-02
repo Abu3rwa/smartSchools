@@ -113,8 +113,11 @@ test('a year clone keeps the same keys', () => {
     const payload = buildClonePayload({
         sourceMap,
         req: makeReq({ body: { targetAcademicYear: '2027-2028' } }),
-        settings: {}
+        settings: {},
+        targetClass: { _id: 'class-2', grade: 5, section: 'A', academicYear: '2027-2028' }
     });
+    assert.equal(String(payload.classId), 'class-2');
+    assert.equal(payload.academicYear, '2027-2028');
     assert.equal(payload.sections[0].unitKey, 'unit-1');
     assert.equal(payload.sections[0].items[0].itemKey, 'item-1');
 });

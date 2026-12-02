@@ -154,9 +154,39 @@ const uniqueCodes = (codes = []) => {
     return result;
 };
 
+const mergeStandardEntries = (entries = []) => {
+    const byCode = new Map();
+    for (const entry of entries) {
+        const existing = byCode.get(entry.code);
+        if (existing) {
+            if (!existing.description && entry.description) existing.description = entry.description;
+            continue;
+        }
+        byCode.set(entry.code, { ...entry });
+    }
+    return [...byCode.values()];
+};
+
+// Standards cells split on | ; or , and may pair a code with a description as
+// "RL.5.1 – Quote accurately from a text".
+export const parseStandardsCell = (value = '') => parseStandardParts(String(value || '').split(/[|;,]/));
+
+const parseStandardParts = (parts = []) => {
+    const entries = [];
+    for (const part of parts) {
+        const text = cleanText(part);
+        if (!text) continue;
+        const match = text.match(/^(.*?)\s+[–—-]\s+(.*)$/);
+        const code = cleanText(match ? match[1] : text).toUpperCase();
+        if (!code) continue;
+        entries.push({ code, description: match ? cleanText(match[2]) : '' });
+    }
+    return mergeStandardEntries(entries);
+};
+
 const collectItemCodes = (item) => uniqueCodes([
-    ...item.standardCodes,
-    ...item.lessons.flatMap((lesson) => lesson.standardCodes)
+    ...(item.standardCodes || []),
+    ...(item.lessons || []).flatMap((lesson) => (lesson.standards || []).map((entry) => entry.code))
 ]);
 
 const makeEmptyCounts = (rowCount) => ({
@@ -213,7 +243,7 @@ const buildPacingBuckets = ({ rows, weekStartDay, counts }) => {
         bucket.lessons.set(dedupeKey, {
             title: row.lesson,
             date: row.date || null,
-            standardCodes: splitList(row.standardsText).map((code) => code.toUpperCase())
+            standards: parseStandardsCell(row.standardsText)
         });
     }
 
@@ -233,13 +263,15 @@ const buildPacingUnit = ({ map, buckets, options, counts, warnings }) => {
         }
         const lessons = [...bucket.lessons.values()];
         counts.lessons += lessons.length;
+        const standards = mergeStandardEntries(lessons.flatMap((lesson) => lesson.standards));
         items.push({
             title: `${itemLabel} ${weekNumber}`,
             type: 'instructional_block',
             startWeek: weekNumber,
             endWeek: weekNumber,
             dateRange: { startDate: bucket.startDate, endDate: bucket.endDate },
-            standardCodes: uniqueCodes(lessons.flatMap((lesson) => lesson.standardCodes)),
+            standardCodes: standards.map((entry) => entry.code),
+            standards,
             lessons,
             skills: [],
             learningObjectives: [],
@@ -320,7 +352,7 @@ const buildTemplateUnits = ({ rows, counts, itemLabel }) => {
         item.lessons.set(dedupeKey, {
             title: row.lesson,
             date: row.date || null,
-            standardCodes: splitList(row.standardsText).map((code) => code.toUpperCase())
+            standards: parseStandardsCell(row.standardsText)
         });
         item.skills.push(...splitList(row.skills));
         item.learningObjectives.push(...splitList(row.objectives));
@@ -334,13 +366,15 @@ const buildTemplateUnits = ({ rows, counts, itemLabel }) => {
             .map((item) => {
                 const lessons = [...item.lessons.values()];
                 counts.lessons += lessons.length;
+                const standards = mergeStandardEntries(lessons.flatMap((lesson) => lesson.standards));
                 return {
                     title: `${itemLabel} ${item.week}`,
                     type: 'instructional_block',
                     startWeek: item.week,
                     endWeek: item.week,
                     dateRange: { startDate: item.startDate, endDate: item.endDate },
-                    standardCodes: uniqueCodes(lessons.flatMap((lesson) => lesson.standardCodes)),
+                    standardCodes: standards.map((entry) => entry.code),
+                    standards,
                     lessons,
                     skills: [...new Set(item.skills)],
                     learningObjectives: [...new Set(item.learningObjectives)],
@@ -374,15 +408,20 @@ export const buildCsvImportPlan = ({ format, rows = [], map, options }) => {
     });
 };
 
-export const collectPlanCodes = (plan) => {
-    const codes = [];
+export const collectPlanStandards = (plan) => {
+    const entries = [];
     for (const unit of plan.units || []) {
         for (const item of unit.items || []) {
-            codes.push(...collectItemCodes(item));
+            for (const lesson of item.lessons || []) {
+                entries.push(...(lesson.standards || []));
+            }
+            entries.push(...(item.standards || []));
         }
     }
-    return uniqueCodes(codes);
+    return mergeStandardEntries(entries);
 };
+
+export const collectPlanCodes = (plan) => collectPlanStandards(plan).map((entry) => entry.code);
 
 export const countCodeOccurrences = (plan) => {
     const counts = new Map();

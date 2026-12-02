@@ -10,11 +10,13 @@ import LiveResponse from "../models/LiveResponse.js";
 import LiveSession from "../models/LiveSession.js";
 import LiveSessionEvent from "../models/LiveSessionEvent.js";
 import School from "../models/School.js";
+import Standard from "../models/Standard.js";
 import Student from "../models/Student.js";
 import Subject from "../models/Subject.js";
 import Teacher from "../models/Teacher.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
 import { parseLiveLessonCsv, serializeLiveLessonCsv } from "../services/liveLessonCsvService.js";
+import { resolveQuestionStandards } from "../services/questionStandardResolver.js";
 import { isTeacherOnlySender } from "../services/senderPolicy.js";
 import { assertLiveLessonHtmlSafe } from "../services/liveLessonHtmlSafety.js";
 import { generateChargesForSession } from "../services/sessionBillingService.js";
@@ -144,6 +146,58 @@ export const normalizeSlides = (slides, saltBase = "lesson") =>
       : {}),
   }));
 
+/** Every question on a slide, including the levelled variants, is a standards candidate. */
+const slideQuestions = (slides = []) => {
+  const questions = [];
+  (Array.isArray(slides) ? slides : []).forEach((slide) => {
+    if (slide?.question) questions.push(slide.question);
+    (Array.isArray(slide?.variants) ? slide.variants : []).forEach((variant) => {
+      if (variant?.question) questions.push(variant.question);
+    });
+  });
+  return questions;
+};
+
+/** Reject a lesson whose question standards are unknown or belong to another school/subject/grade. */
+export const validateSlideStandards = async ({ slides, schoolId, subjectId, gradeLevel }) => {
+  const refs = [];
+  slideQuestions(slides).forEach((question) => {
+    const value = String(question?.standardId || "").trim();
+    if (value) refs.push({ index: refs.length, value });
+  });
+  if (refs.length === 0) return [];
+  const { unresolved } = await resolveQuestionStandards({ refs, schoolId, subjectId, gradeLevel });
+  return [...new Set(unresolved.map((entry) => entry.value))].map((value) => ({
+    field: "question standard",
+    message: `The standard "${value}" is not in this school's subject and grade.`,
+  }));
+};
+
+/**
+ * Portable CSV v3 carries a standard code per question. Turn each code into the school's Standard
+ * id before the slides are normalized and saved, so a bad code rejects the whole import.
+ */
+export const resolveImportedSlideStandards = async ({ slides, schoolId, subjectId, gradeLevel }) => {
+  const entries = [];
+  slideQuestions(slides).forEach((question) => {
+    const code = String(question?.standard || "").trim();
+    if (code) entries.push({ question, code });
+  });
+  if (entries.length === 0) return [];
+  const refs = entries.map((entry, index) => ({ index, value: entry.code }));
+  const { resolved, unresolved } = await resolveQuestionStandards({ refs, schoolId, subjectId, gradeLevel });
+  resolved.forEach((standardId, index) => {
+    const { question } = entries[index];
+    question.standardId = standardId;
+    delete question.standard;
+  });
+  return [...new Set(unresolved.map((entry) => entry.value))].map((value) => ({
+    row: 2,
+    field: "question_standard",
+    message: `The standard code "${value}" is not in this school's subject and grade.`,
+  }));
+};
+
 const createJoinCode = () =>
   Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[randomInt(32)]).join("");
 
@@ -217,7 +271,7 @@ const deleteOwnedLiveLessonAndHistory = async ({ schoolId, ownerId, lessonId }) 
 };
 
 export const resolveLessonAssignment = async (req, classId, subjectId) => {
-  if (!classId && !subjectId) return { classId: null, subjectId: null, subject: "", academicYear: null };
+  if (!classId && !subjectId) return { classId: null, subjectId: null, subject: "", academicYear: null, grade: null };
   if (!validId(classId) || !validId(subjectId)) {
     return { error: "Choose both an assigned class and one of that class’s subjects." };
   }
@@ -236,6 +290,7 @@ export const resolveLessonAssignment = async (req, classId, subjectId) => {
     subjectId: subject._id,
     subject: subject.name,
     academicYear: lessonAcademicYear(classDoc),
+    grade: classDoc.grade ?? null,
   };
 };
 
@@ -478,6 +533,19 @@ export const importLiveLessonCsv = asyncHandler(async (req, res) => {
       errors: levelErrors,
     });
   }
+  const standardErrors = await resolveImportedSlideStandards({
+    slides: result.lesson.slides,
+    schoolId: req.schoolId,
+    subjectId: assignment.subjectId,
+    gradeLevel: assignment.grade,
+  });
+  if (standardErrors.length) {
+    return res.status(400).json({
+      success: false,
+      message: "The CSV needs changes before it can be imported.",
+      errors: standardErrors,
+    });
+  }
   await assertLiveLessonHtmlSafe({
     slides: result.lesson.slides,
     aiReviewEnabled: await schoolHtmlReviewEnabled(req.schoolId),
@@ -532,6 +600,15 @@ export const createLiveLesson = asyncHandler(async (req, res) => {
   if (groupErrors.length) {
     return res.status(400).json({ success: false, message: "Lesson changes are invalid.", errors: groupErrors });
   }
+  const standardErrors = await validateSlideStandards({
+    slides,
+    schoolId: req.schoolId,
+    subjectId: assignment.subjectId,
+    gradeLevel: assignment.grade,
+  });
+  if (standardErrors.length) {
+    return res.status(400).json({ success: false, message: "Lesson changes are invalid.", errors: standardErrors });
+  }
   await assertLiveLessonHtmlSafe({
     slides,
     aiReviewEnabled: await schoolHtmlReviewEnabled(req.schoolId),
@@ -566,7 +643,25 @@ export const exportLiveLessonCsv = asyncHandler(async (req, res) => {
     .lean();
   if (!lesson) return res.status(404).json({ success: false, message: "Lesson not found." });
 
-  const csv = serializeLiveLessonCsv(lesson, { groupNames: await lessonVariantGroupNames(req, lesson.slides) });
+  const standardIds = [...new Set(
+    slideQuestions(lesson.slides)
+      .map((question) => String(question?.standardId || ""))
+      .filter(Boolean),
+  )];
+  const standardCodes = {};
+  if (standardIds.length) {
+    const standards = await Standard.find({ school: req.schoolId, _id: { $in: standardIds } })
+      .select("_id code")
+      .lean();
+    standards.forEach((standard) => {
+      standardCodes[String(standard._id)] = standard.code;
+    });
+  }
+
+  const csv = serializeLiveLessonCsv(lesson, {
+    groupNames: await lessonVariantGroupNames(req, lesson.slides),
+    standardCodes,
+  });
   const safeTitle = String(lesson.title || "lesson").normalize("NFKD").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "lesson";
   res.set({
     "Content-Type": "text/csv; charset=utf-8",
@@ -1040,6 +1135,15 @@ export const updateLiveLesson = asyncHandler(async (req, res) => {
   const groupErrors = await validateLessonGroupOwnership(req, { classId: assignment.classId, slides: next.slides });
   if (groupErrors.length) {
     return res.status(400).json({ success: false, message: "Lesson changes are invalid.", errors: groupErrors });
+  }
+  const standardErrors = await validateSlideStandards({
+    slides: next.slides,
+    schoolId: req.schoolId,
+    subjectId: assignment.subjectId,
+    gradeLevel: assignment.grade,
+  });
+  if (standardErrors.length) {
+    return res.status(400).json({ success: false, message: "Lesson changes are invalid.", errors: standardErrors });
   }
   await assertLiveLessonHtmlSafe({
     slides: next.slides,

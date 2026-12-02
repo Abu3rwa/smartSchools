@@ -1,16 +1,29 @@
 import { getUnitStandards } from '../unitLookup.js';
 import { listClassStudents } from '../../classworkSelfCheckService.js';
+import { getAcademicYearDateRange } from '../../../utils/academicYear.js';
+import { getEffectiveEvidenceSettings } from '../../academicExcellenceSettingsService.js';
 import CurriculumUnitAssessment from '../../../models/CurriculumUnitAssessment.js';
 import { resolveEvidencePurpose } from './evidenceRow.js';
 import { standardsTestEvidenceSource } from './standardsTestEvidenceSource.js';
 import { gradebookEvidenceSource } from './gradebookEvidenceSource.js';
 import { googleFormEvidenceSource } from './googleFormEvidenceSource.js';
+import { inAppQuizEvidenceSource } from './inAppQuizEvidenceSource.js';
+import { liveLessonEvidenceSource } from './liveLessonEvidenceSource.js';
 
 const toId = (value) => (value ? String(value) : '');
 
+// In-app quizzes and live lessons compute their own purpose (from the gradebook
+// category, or the Q10 live weight), so an unlinked row keeps that purpose
+// instead of being flattened to 'unclassified' like an unlinked gradebook row.
+const ROW_OWN_PURPOSE = new Set(['in_app_quiz', 'live_lesson']);
+
 const linkKeyFor = (sourceType, sourceId) => {
+    // An in-app quiz is a StandardAssignment (a "General test"), so it links to a
+    // unit through the same standard_assignment id as a Standards test.
     if (sourceType === 'standards_test') return `standard_assignment:${toId(sourceId)}`;
+    if (sourceType === 'in_app_quiz') return `standard_assignment:${toId(sourceId)}`;
     if (sourceType === 'google_form') return `google_form:${toId(sourceId)}`;
+    if (sourceType === 'live_lesson') return `live_lesson:${toId(sourceId)}`;
     return `gradebook_assessment:${toId(sourceId)}`;
 };
 
@@ -23,11 +36,20 @@ const toDate = (value) => {
     return date && !Number.isNaN(date.getTime()) ? date : null;
 };
 
+const resolveRowPurpose = (row, role) => {
+    if (role) return resolveEvidencePurpose({ role });
+    if (ROW_OWN_PURPOSE.has(row.sourceType)) return row.purpose;
+    return resolveEvidencePurpose({ sourceType: row.sourceType });
+};
+
 export const createCollectUnitEvidence = ({
     testSource = standardsTestEvidenceSource,
     quizSource = gradebookEvidenceSource,
     formSource = googleFormEvidenceSource,
+    inAppQuizSource = inAppQuizEvidenceSource,
+    liveLessonSource = liveLessonEvidenceSource,
     loadRoster = listClassStudents,
+    evidenceSettingsLoader = getEffectiveEvidenceSettings,
     models = { CurriculumUnitAssessment }
 } = {}) => {
     const collectUnitEvidence = async ({
@@ -35,7 +57,8 @@ export const createCollectUnitEvidence = ({
         classId,
         subjectId,
         academicYear,
-        unit
+        unit,
+        school = null
     }) => {
         const standards = getUnitStandards(unit);
         const standardIds = standards.map((standard) => toId(standard.id)).filter(Boolean);
@@ -52,12 +75,28 @@ export const createCollectUnitEvidence = ({
         }
 
         const unitKey = String(unit?.unitKey || unit?.key || '');
-        const scope = { schoolId, classId, subjectId, academicYear, standardIds, studentIds };
+        const evidence = await evidenceSettingsLoader(schoolId);
+        const academicYearDateRange = getAcademicYearDateRange(
+            academicYear,
+            school?.settings?.academicYearStartMonth
+        );
+        const scope = {
+            schoolId,
+            classId,
+            subjectId,
+            academicYear,
+            standardIds,
+            studentIds,
+            evidence,
+            academicYearDateRange
+        };
 
-        const [testResult, quizResult, formResult, links] = await Promise.all([
+        const [testResult, quizResult, formResult, inAppQuizResult, liveLessonResult, links] = await Promise.all([
             testSource.collect(scope),
             quizSource.collect(scope),
             formSource.collect(scope),
+            inAppQuizSource.collect(scope),
+            liveLessonSource.collect(scope),
             models.CurriculumUnitAssessment.find({
                 school: schoolId,
                 class: classId,
@@ -79,19 +118,31 @@ export const createCollectUnitEvidence = ({
             roleByLinkKey.set(`${toId(link.sourceType)}:${toId(sourceId)}`, link.role);
         }
 
-        const rows = [...testResult.rows, ...quizResult.rows, ...formResult.rows]
+        const rows = [
+            ...testResult.rows,
+            ...quizResult.rows,
+            ...formResult.rows,
+            ...inAppQuizResult.rows,
+            ...liveLessonResult.rows
+        ]
             .map((row) => {
                 const role = roleByLinkKey.get(rowLinkKey(row)) || null;
                 return {
                     ...row,
                     role,
-                    purpose: resolveEvidencePurpose({ role, sourceType: row.sourceType })
+                    purpose: resolveRowPurpose(row, role)
                 };
             })
             .sort((a, b) => b.date - a.date);
 
         const sourceByKey = new Map();
-        for (const source of [...testResult.sources, ...quizResult.sources, ...formResult.sources]) {
+        for (const source of [
+            ...testResult.sources,
+            ...quizResult.sources,
+            ...formResult.sources,
+            ...inAppQuizResult.sources,
+            ...liveLessonResult.sources
+        ]) {
             const key = sourceLinkKey(source);
             if (sourceByKey.has(key)) continue;
             sourceByKey.set(key, {

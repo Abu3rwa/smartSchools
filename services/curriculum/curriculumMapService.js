@@ -25,6 +25,7 @@ import {
     isDepartmentAllowed
 } from './curriculumUtils.js';
 import {
+    assertClassAcademicYearMatches,
     assertTeacherOwnership,
     buildClonePayload,
     buildMapCreatePayload,
@@ -158,7 +159,8 @@ const runPublishSideEffects = async ({ repository, req, map }) => {
         schoolId: req.schoolId,
         academicYear: map.academicYear,
         classId: map.classId?._id || map.classId,
-        subjectId: map.subject?._id || map.subject
+        subjectId: map.subject?._id || map.subject,
+        excludeMapId: map._id
     });
     map.isCurrent = true;
 };
@@ -393,6 +395,9 @@ export const createCurriculumMapService = ({
         assertCondition(EDITABLE_STATUSES.includes(map.status), 409, 'Only draft or revision-needed maps can be edited');
         assertMapVersion(req, map);
 
+        const classDoc = await repository.findClassById(map.classId?._id || map.classId);
+        assertClassAcademicYearMatches({ classDoc, academicYear: map.academicYear });
+
         const settings = await getCurriculumSettings(repository, req.schoolId);
         const normalized = buildNormalizedMapPayload({ body: req.body, settings });
         if (req.body.title !== undefined) map.title = req.body.title;
@@ -440,6 +445,7 @@ export const createCurriculumMapService = ({
             map,
             csvText: req.body.csvText,
             options: req.body.options,
+            standardDecisions: req.body.standardDecisions,
             unmatchedCodeDecisions: req.body.unmatchedCodeDecisions
         });
 
@@ -620,6 +626,21 @@ export const createCurriculumMapService = ({
         return { job };
     },
 
+    async previewCurriculumImportJobStandards({ req }) {
+        const map = await repository.findCurriculumMapById(req.params.mapId);
+        assertCondition(map, 404, 'Curriculum map not found');
+        assertCondition(canViewCurriculumMap(req.user), 403, 'Not authorized to view curriculum maps');
+        assertCondition(isDepartmentAllowed(req.departmentId, map.department), 403, 'Map outside your department scope');
+        await ensureTeacherMapScope({ repository, req, map });
+        const job = await resolvedAiImportService.getJobByScope({
+            schoolId: req.schoolId,
+            mapId: map._id,
+            jobId: req.params.jobId
+        });
+        const standards = await resolvedAiImportService.previewJobStandards({ map, job });
+        return { standards };
+    },
+
     async applyCurriculumImportJob({ req }) {
         const map = await repository.findCurriculumMapById(req.params.mapId);
         assertCondition(map, 404, 'Curriculum map not found');
@@ -679,15 +700,30 @@ export const createCurriculumMapService = ({
         assertCondition(sourceMap, 404, 'Curriculum map not found');
         assertCondition(isDepartmentAllowed(req.departmentId, sourceMap.department), 403, 'Map outside your department scope');
 
+        const sourceClass = await repository.findClassById(sourceMap.classId?._id || sourceMap.classId);
+        assertCondition(sourceClass, 404, 'Class not found');
+        const targetClass = await repository.findClassByYearGradeSection({
+            schoolId: req.schoolId,
+            academicYear: req.body.targetAcademicYear,
+            grade: sourceClass.grade,
+            section: sourceClass.section || null
+        });
+        assertCondition(
+            targetClass,
+            400,
+            `No matching class exists for ${req.body.targetAcademicYear}. Create the ${sourceClass.name || `grade ${sourceClass.grade}`} class for that year first, then clone the map.`
+        );
+
         const existing = await repository.findCurrentCurriculumMapByScope({
             schoolId: req.schoolId,
             academicYear: req.body.targetAcademicYear,
-            ...toMapScope(sourceMap)
+            classId: targetClass._id,
+            subjectId: sourceMap.subject?._id || sourceMap.subject
         });
         assertCondition(!existing, 409, 'Target year already has a current map for this class and subject');
 
         const settings = await getCurriculumSettings(repository, req.schoolId);
-        const clone = await repository.createCurriculumMap(buildClonePayload({ sourceMap, req, settings }));
+        const clone = await repository.createCurriculumMap(buildClonePayload({ sourceMap, req, settings, targetClass }));
         const map = await repository.findCurriculumMapById(clone._id);
         return hydrateMapForResponse({ map, settings });
     },

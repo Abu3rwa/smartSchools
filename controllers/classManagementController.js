@@ -17,7 +17,6 @@ import PracticeIntegrityEvent from '../models/PracticeIntegrityEvent.js';
 import StandardsGradebookEntry from '../models/StandardsGradebookEntry.js';
 import ReviewTask from '../models/ReviewTask.js';
 import InterventionCase from '../models/InterventionCase.js';
-import AcademicExcellenceTask from '../models/AcademicExcellenceTask.js';
 import Grade from '../models/Grade.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { resolveTeacherProfile, getTeacherAssignments, getTeacherClassIds, getTeacherProfile } from '../helpers/teacherScoping.js';
@@ -419,12 +418,11 @@ export const deleteClass = asyncHandler(async (req, res) => {
     const schoolId = req.schoolId;
     const now = new Date();
 
-    const [assignmentIds, homeworkAssignmentIds, readingAssignmentIds, standardAssignmentIds, aeTaskCount] = await Promise.all([
+    const [assignmentIds, homeworkAssignmentIds, readingAssignmentIds, standardAssignmentIds] = await Promise.all([
         Assignment.find({ school: schoolId, class: classId }).distinct('_id'),
         HomeworkAssignment.find({ school: schoolId, class: classId }).distinct('_id'),
         ReadingAssignment.find({ school: schoolId, class: classId }).distinct('_id'),
-        StandardAssignment.find({ school: schoolId, class: classId }).distinct('_id'),
-        AcademicExcellenceTask.countDocuments({ school: schoolId, class: classId })
+        StandardAssignment.find({ school: schoolId, class: classId }).distinct('_id')
     ]);
 
     const [studentsUpdatedResult] = await Promise.all([
@@ -486,8 +484,7 @@ export const deleteClass = asyncHandler(async (req, res) => {
 
         Assignment.deleteMany({ school: schoolId, class: classId }),
         HomeworkAssignment.deleteMany({ school: schoolId, class: classId }),
-        ReadingAssignment.deleteMany({ school: schoolId, class: classId }),
-        AcademicExcellenceTask.deleteMany({ school: schoolId, class: classId })
+        ReadingAssignment.deleteMany({ school: schoolId, class: classId })
     ]);
 
     classData.isActive = false;
@@ -504,8 +501,7 @@ export const deleteClass = asyncHandler(async (req, res) => {
                 standard: standardAssignmentIds.length,
                 generic: assignmentIds.length,
                 homework: homeworkAssignmentIds.length,
-                reading: readingAssignmentIds.length,
-                academicExcellenceTasks: aeTaskCount
+                reading: readingAssignmentIds.length
             }
         }
     });

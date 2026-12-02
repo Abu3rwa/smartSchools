@@ -4,7 +4,7 @@ export const UNIT_ASSESSMENT_SOURCE_TYPES = ['standard_assignment', 'gradebook_a
 
 export const UNIT_RESOURCE_KINDS = ['link', 'drive_file', 'live_lesson'];
 
-export const EVIDENCE_SOURCE_TYPES = ['standards_test', 'gradebook_assessment', 'google_form'];
+export const EVIDENCE_SOURCE_TYPES = ['standards_test', 'gradebook_assessment', 'google_form', 'in_app_quiz', 'live_lesson'];
 
 export const EVIDENCE_PRECISION = ['question', 'standard_section', 'whole_assessment'];
 
@@ -22,8 +22,12 @@ export const STANDARD_LEVEL_OVERRIDE_MAX_LEVEL = 5;
 
 export const RETEACH_DECISIONS = ['none', 'individual', 'small_group', 'whole_class'];
 
-export const RETEACH_CYCLE_DECISIONS = ['individual', 'small_group', 'whole_class'];
+export const RETEACH_CYCLE_DECISIONS = ['individual', 'small_group', 'whole_class', 'move_on'];
 
 export const RETEACH_ACTION_TYPES = ['reteach_lesson', 'practice', 'recheck'];
 
 export const RETEACH_CYCLE_STATUSES = ['open', 'closed'];
+
+// How an imported standard is handled: skip it, create it, link the existing
+// one, or keep both. `custom` is the legacy CSV value for "create".
+export const IMPORT_STANDARD_DECISION_ACTIONS = ['skip', 'create', 'custom', 'use_existing', 'keep_both'];

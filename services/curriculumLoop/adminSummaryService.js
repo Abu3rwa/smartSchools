@@ -1,0 +1,200 @@
+import Class from '../../models/Class.js';
+import CurriculumMap from '../../models/CurriculumMap.js';
+import ReteachCycle from '../../models/ReteachCycle.js';
+import { unitResultsService } from './unitResultsService.js';
+import { resolveRequestedAcademicYear } from '../../utils/academicYear.js';
+import { applyDepartmentScope } from '../../helpers/departmentScope.js';
+
+const toId = (value) => (value ? String(value._id || value) : '');
+
+const scopeKey = (classId, subjectId) => `${toId(classId)}:${toId(subjectId)}`;
+
+// The summary runs one evidence pass per class + subject; bounding the fan-out
+// keeps a large school from opening every source query at once.
+const forEachWithConcurrency = async (items, limit, worker) => {
+    const results = new Array(items.length);
+    let next = 0;
+    const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+        while (next < items.length) {
+            const index = next;
+            next += 1;
+            results[index] = await worker(items[index], index);
+        }
+    });
+    await Promise.all(runners);
+    return results;
+};
+
+// A standard counts as met when every assessed student is at met: at least one
+// met and nobody not-yet. Insufficient-evidence students do not contradict it.
+const metStandardCount = (summaries = []) => summaries.filter(
+    (summary) => (summary.notYet || 0) === 0 && (summary.met || 0) > 0
+).length;
+
+export const createAdminSummaryService = ({
+    classModel = Class,
+    mapModel = CurriculumMap,
+    cycleModel = ReteachCycle,
+    engine = unitResultsService,
+    resolveYear = resolveRequestedAcademicYear,
+    concurrency = 4
+} = {}) => {
+    const getSummary = async ({ req, academicYear }) => {
+        const year = resolveYear(academicYear, req.school);
+
+        const classQuery = { school: req.schoolId, academicYear: year, isActive: true };
+        applyDepartmentScope(classQuery, req.departmentId);
+        const classes = await classModel.find(classQuery)
+            .select('name grade section subjects.subject')
+            .populate('subjects.subject', 'name code')
+            .sort({ grade: 1, section: 1, name: 1 })
+            .lean();
+
+        const classIds = classes.map((cls) => cls._id);
+        const pairs = [];
+        for (const cls of classes) {
+            const seenSubjects = new Set();
+            for (const entry of Array.isArray(cls.subjects) ? cls.subjects : []) {
+                const subject = entry?.subject;
+                const subjectId = toId(subject?._id);
+                if (!subjectId || seenSubjects.has(subjectId)) continue;
+                seenSubjects.add(subjectId);
+                pairs.push({
+                    classId: toId(cls._id),
+                    subjectId,
+                    subjectName: String(subject.name || subject.code || '')
+                });
+            }
+        }
+
+        if (pairs.length === 0) {
+            return {
+                academicYear: year,
+                classes: classes.map((cls) => ({
+                    classId: toId(cls._id),
+                    className: String(cls.name || ''),
+                    grade: cls.grade,
+                    section: String(cls.section || ''),
+                    hasEvidence: false,
+                    subjects: []
+                })),
+                totals: { classes: classes.length, classSubjects: 0, withEvidence: 0, withoutEvidence: 0, classesWithoutEvidence: classes.length }
+            };
+        }
+
+        const subjectIds = [...new Set(pairs.map((pair) => pair.subjectId))];
+
+        const mapQuery = {
+            school: req.schoolId,
+            academicYear: year,
+            isCurrent: true,
+            classId: { $in: classIds },
+            subject: { $in: subjectIds }
+        };
+        applyDepartmentScope(mapQuery, req.departmentId);
+
+        const [pairResults, maps, openCycles] = await Promise.all([
+            forEachWithConcurrency(pairs, concurrency, (pair) => engine.getClassResults({
+                req,
+                classId: pair.classId,
+                subjectId: pair.subjectId,
+                academicYear: year
+            })),
+            mapModel.find(mapQuery)
+                .select('classId subject currentUnitKey sections.unitKey sections.title')
+                .lean(),
+            cycleModel.find({
+                school: req.schoolId,
+                academicYear: year,
+                status: 'open',
+                class: { $in: classIds },
+                subject: { $in: subjectIds }
+            })
+                .select('class subject decision')
+                .lean()
+        ]);
+
+        const currentUnitByScope = new Map();
+        for (const map of maps) {
+            const currentUnitKey = String(map.currentUnitKey || '');
+            const section = (Array.isArray(map.sections) ? map.sections : [])
+                .find((candidate) => String(candidate.unitKey || '') === currentUnitKey);
+            currentUnitByScope.set(scopeKey(map.classId, map.subject), {
+                currentUnitKey,
+                currentUnitTitle: String(section?.title || '')
+            });
+        }
+
+        const cycleCountsByScope = new Map();
+        for (const cycle of openCycles) {
+            const key = scopeKey(cycle.class, cycle.subject);
+            const counts = cycleCountsByScope.get(key) || { openReteach: 0, openSupport: 0 };
+            if (cycle.decision === 'whole_class') counts.openReteach += 1;
+            else if (cycle.decision === 'individual' || cycle.decision === 'small_group') counts.openSupport += 1;
+            cycleCountsByScope.set(key, counts);
+        }
+
+        const rowsByClass = new Map(classes.map((cls) => [toId(cls._id), {
+            classId: toId(cls._id),
+            className: String(cls.name || ''),
+            grade: cls.grade,
+            section: String(cls.section || ''),
+            hasEvidence: false,
+            subjects: []
+        }]));
+
+        pairs.forEach((pair, index) => {
+            const summaries = Array.isArray(pairResults[index]?.standardSummaries)
+                ? pairResults[index].standardSummaries
+                : [];
+            const evidencedStandards = summaries.length;
+            const metStandards = metStandardCount(summaries);
+            const hasEvidence = evidencedStandards > 0;
+            const unit = currentUnitByScope.get(scopeKey(pair.classId, pair.subjectId)) || {
+                currentUnitKey: '',
+                currentUnitTitle: ''
+            };
+            const cycleCounts = cycleCountsByScope.get(scopeKey(pair.classId, pair.subjectId)) || {
+                openReteach: 0,
+                openSupport: 0
+            };
+
+            const classRow = rowsByClass.get(pair.classId);
+            classRow.subjects.push({
+                subjectId: pair.subjectId,
+                subjectName: pair.subjectName,
+                hasEvidence,
+                evidencedStandards,
+                metStandards,
+                metPercent: hasEvidence ? Math.round((metStandards / evidencedStandards) * 100) : 0,
+                currentUnitKey: unit.currentUnitKey,
+                currentUnitTitle: unit.currentUnitTitle,
+                openReteach: cycleCounts.openReteach,
+                openSupport: cycleCounts.openSupport
+            });
+            if (hasEvidence) classRow.hasEvidence = true;
+        });
+
+        const classRows = classes.map((cls) => rowsByClass.get(toId(cls._id)));
+        const subjectRows = classRows.flatMap((classRow) => classRow.subjects);
+        const withEvidence = subjectRows.filter((row) => row.hasEvidence).length;
+
+        return {
+            academicYear: year,
+            classes: classRows,
+            totals: {
+                classes: classRows.length,
+                classSubjects: subjectRows.length,
+                withEvidence,
+                withoutEvidence: subjectRows.length - withEvidence,
+                classesWithoutEvidence: classRows.filter((classRow) => !classRow.hasEvidence).length
+            }
+        };
+    };
+
+    return { getSummary };
+};
+
+export const adminSummaryService = createAdminSummaryService();
+
+export default adminSummaryService;

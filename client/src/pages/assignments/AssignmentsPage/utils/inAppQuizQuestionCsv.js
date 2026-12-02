@@ -100,15 +100,19 @@ const splitList = (value, separator = PAIR_SEPARATOR) =>
 
 const splitOptions = (value) => splitList(value, PAIR_SEPARATOR);
 
-/** A sample file the AI can be pointed at: one row per question type. */
+/**
+ * A sample file the AI can be pointed at: one row per question type. The last
+ * column (`standard`) is optional and holds a standard code; the server matches
+ * it against the class's subject and grade so a typo is reported, never guessed.
+ */
 export const buildInAppQuizQuestionCsvTemplate = () => toCsv([
-    ['question_type', 'question_text', 'options', 'correct_answer', 'accepted_answers', 'blank_answers', 'matching_pairs', 'model_answer', 'rubric', 'grading_mode'],
-    ['multiple_choice', 'Which word is a noun?', 'run|table|happy', 'B', '', '', '', '', '', ''],
-    ['true_false', 'The sky is blue.', '', 'True', '', '', '', '', '', ''],
-    ['short_answer', 'Name the capital of France.', '', '', 'Paris~the capital of France', '', '', '', '', 'normalized_match'],
-    ['multiple_select', 'Tick the even numbers.', '2|3|4|5', 'A|C', '', '', '', '', '', ''],
-    ['fill_in_blank', 'The capital of France is {{b1}}.', '', '', '', 'b1::Paris~the capital of France', '', '', '', ''],
-    ['matching', 'Match each country to its capital.', '', '', '', '', 'France::Paris|Japan::Tokyo', '', '', '']
+    ['question_type', 'question_text', 'options', 'correct_answer', 'accepted_answers', 'blank_answers', 'matching_pairs', 'model_answer', 'rubric', 'grading_mode', 'standard'],
+    ['multiple_choice', 'Which word is a noun?', 'run|table|happy', 'B', '', '', '', '', '', '', ''],
+    ['true_false', 'The sky is blue.', '', 'True', '', '', '', '', '', '', ''],
+    ['short_answer', 'Name the capital of France.', '', '', 'Paris~the capital of France', '', '', '', '', 'normalized_match', ''],
+    ['multiple_select', 'Tick the even numbers.', '2|3|4|5', 'A|C', '', '', '', '', '', '', ''],
+    ['fill_in_blank', 'The capital of France is {{b1}}.', '', '', '', 'b1::Paris~the capital of France', '', '', '', '', ''],
+    ['matching', 'Match each country to its capital.', '', '', '', '', 'France::Paris|Japan::Tokyo', '', '', '', '']
 ]);
 
 const readOptions = (get, rowNumber, min, max) => {
@@ -221,6 +225,8 @@ export const parseInAppQuizQuestionCsv = (csvText) => {
         const rowNumber = index + 2;
         const cell = (name) => get(record, name);
         const questionText = cell(questionColumn);
+        // Optional: a standard code matched against the class's subject and grade.
+        const standardCode = cell('standard') || cell('standard_code') || cell('standard_id');
         const rawType = normalizeKey(cell(typeColumn));
 
         if (!rawType) {
@@ -244,7 +250,8 @@ export const parseInAppQuizQuestionCsv = (csvText) => {
                 questionType,
                 questionText,
                 options: options.map((text) => ({ text })),
-                correctAnswer
+                correctAnswer,
+                standard: standardCode
             });
         }
 
@@ -262,7 +269,8 @@ export const parseInAppQuizQuestionCsv = (csvText) => {
                 questionType,
                 questionText,
                 options: options.map((text) => ({ text })),
-                correctAnswer: [...new Set(labels)].join(PAIR_SEPARATOR)
+                correctAnswer: [...new Set(labels)].join(PAIR_SEPARATOR),
+                standard: standardCode
             });
         }
 
@@ -274,7 +282,8 @@ export const parseInAppQuizQuestionCsv = (csvText) => {
             return normalizeInAppQuestion({
                 questionType,
                 questionText,
-                correctAnswer: TRUE_VALUES.includes(answer) ? 'true' : 'false'
+                correctAnswer: TRUE_VALUES.includes(answer) ? 'true' : 'false',
+                standard: standardCode
             });
         }
 
@@ -294,7 +303,8 @@ export const parseInAppQuizQuestionCsv = (csvText) => {
                     questionText,
                     gradingMode: 'rubric',
                     modelAnswer,
-                    rubric
+                    rubric,
+                    standard: standardCode
                 });
             }
             if (answers.length === 0) throw new InAppQuizCsvError('missingAnswer', { row: rowNumber });
@@ -303,7 +313,8 @@ export const parseInAppQuizQuestionCsv = (csvText) => {
                 questionText,
                 gradingMode: 'normalized_match',
                 acceptableAnswers: [...new Set(answers)],
-                correctAnswer: answers[0]
+                correctAnswer: answers[0],
+                standard: standardCode
             });
         }
 
@@ -311,14 +322,16 @@ export const parseInAppQuizQuestionCsv = (csvText) => {
             return normalizeInAppQuestion({
                 questionType,
                 questionText,
-                blanks: readBlanks(cell('blank_answers'), questionText, rowNumber)
+                blanks: readBlanks(cell('blank_answers'), questionText, rowNumber),
+                standard: standardCode
             });
         }
 
         return normalizeInAppQuestion({
             questionType: 'matching',
             questionText,
-            matchingPairs: readMatchingPairs(cell('matching_pairs'), rowNumber)
+            matchingPairs: readMatchingPairs(cell('matching_pairs'), rowNumber),
+            standard: standardCode
         });
     });
 };

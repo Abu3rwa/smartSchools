@@ -224,7 +224,10 @@ const aggregatePercent = (occasions, resolved) => {
 export const reportedLevelFor = ({ evidenceRows = [], standard = {}, policy = {} } = {}) => {
     const resolved = policyValue(policy);
     const rows = rowsForStandard(evidenceRows, standard)
-        .filter((row) => row?.purpose === 'summative');
+        .filter((row) => row?.purpose === 'summative')
+        // Live answers marked "teaching status only" count toward the current
+        // status but must never feed the reported level (Q10).
+        .filter((row) => row?.teachingOnly !== true);
 
     if (rows.length === 0) {
         return {

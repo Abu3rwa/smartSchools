@@ -42,7 +42,7 @@ const FormQuestionTagModal = ({
         setLoaded({
           key: scopeKey,
           questions: Array.isArray(tagsData?.questions) ? tagsData.questions : [],
-          library: Array.isArray(libraryData?.standards) ? libraryData.standards : [],
+          library: Array.isArray(libraryData?.data?.standards) ? libraryData.data.standards : [],
           error: ''
         });
       })

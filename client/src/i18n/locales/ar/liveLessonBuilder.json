@@ -381,6 +381,7 @@
       "prompt": "السؤال",
       "explanation": "الشرح",
       "evidence": "دليل من المصدر",
+      "standard": "المعيار (اختياري)",
       "options": "الخيارات",
       "option": "الخيار {{letter}}",
       "correct": "الإجابة الصحيحة",

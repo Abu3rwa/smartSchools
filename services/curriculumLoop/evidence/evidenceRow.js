@@ -25,7 +25,8 @@ export const resolveEvidencePurpose = ({
 
     if (sourceType === 'standards_test') return 'summative';
 
-    if (sourceType === 'gradebook_assessment') {
+    // In-app quizzes follow their gradebook category like an ordinary mark.
+    if (sourceType === 'gradebook_assessment' || sourceType === 'in_app_quiz') {
         const signals = [gradeType, category]
             .map((value) => String(value || '').trim().toLowerCase())
             .filter(Boolean);
@@ -132,6 +133,9 @@ export const createEvidenceRow = (fields = {}) => {
         precision: fields.precision,
         role: fields.role || null,
         purpose,
+        // Live-lesson answers marked "teaching status only" count toward the
+        // current status but never the reported level.
+        teachingOnly: fields.teachingOnly === true,
         scoredPoints,
         questions: Array.isArray(fields.questions)
             ? fields.questions.map((question) => ({

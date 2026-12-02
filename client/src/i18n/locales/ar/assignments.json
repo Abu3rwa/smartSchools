@@ -1,4 +1,58 @@
 {
+  "quizResults": {
+    "action": "نتائج الاختبار",
+    "title": "نتائج الاختبار",
+    "kinds": {
+      "inAppQuiz": "اختبار داخل التطبيق",
+      "googleForm": "نموذج Google"
+    },
+    "stats": {
+      "submitted": "تم التسليم",
+      "notStarted": "لم يبدأ",
+      "needsReview": "بحاجة إلى مراجعة",
+      "average": "متوسط الصف"
+    },
+    "filters": {
+      "label": "تصفية الطلاب",
+      "all": "الكل",
+      "needs_review": "بحاجة إلى مراجعة",
+      "not_started": "لم يبدأ"
+    },
+    "sort": {
+      "label": "الترتيب",
+      "name": "الاسم",
+      "scoreLow": "أقل درجة",
+      "scoreHigh": "أعلى درجة"
+    },
+    "search": "البحث باسم الطالب",
+    "results": {
+      "correct": "صحيح",
+      "wrong": "خطأ",
+      "pending": "بحاجة إلى مراجعة",
+      "unanswered": "لم تتم الإجابة"
+    },
+    "statuses": {
+      "not_started": "لم يبدأ",
+      "in_progress": "قيد التقدم",
+      "submitted": "تم التسليم",
+      "released": "تم إعلان النتيجة",
+      "needs_review": "بحاجة إلى مراجعة"
+    },
+    "cellLabel": "السؤال {{n}}: {{result}}. الإجابة: {{answer}}",
+    "question": "السؤال {{n}}",
+    "shortQuestion": "س{{n}}",
+    "percentCorrect": "{{percent}}٪ إجابات صحيحة",
+    "notMarked": "لم يتم التصحيح بعد",
+    "student": "الطالب",
+    "gridLabel": "نتائج الاختبار حسب الطالب والسؤال",
+    "empty": "لا يوجد طلاب مكلفون بهذا الاختبار.",
+    "noMatches": "لا يوجد طلاب يطابقون البحث أو التصفية.",
+    "noneStarted": "لم يبدأ أي طالب هذا الاختبار بعد.",
+    "loading": "جارٍ تحميل نتائج الاختبار…",
+    "loadFailed": "تعذر تحميل نتائج الاختبار.",
+    "retry": "إعادة المحاولة",
+    "close": "إغلاق نتائج الاختبار"
+  },
   "header": {
     "title": "الواجبات",
     "integrations": "التكاملات",
@@ -248,6 +302,7 @@
     "questionNumber": "السؤال {{number}}",
     "prompt": "السؤال",
     "questionType": "نوع السؤال",
+    "standard": "المعيار (اختياري)",
     "types": {
       "multiple_choice": "اختيار من متعدد",
       "true_false": "صح / خطأ",
@@ -386,12 +441,21 @@
     "linkedLessons": "خطط الدروس المرتبطة:",
     "saving": "جارٍ الحفظ…",
     "savingProgress": "جارٍ حفظ الدرجات وإرسال الإشعارات…",
+    "needsReview": "تحتاج مراجعة",
+    "assessmentStatus": {
+      "not_started": "لم يبدأ",
+      "in_progress": "قيد الحل",
+      "submitted": "تم التسليم",
+      "released": "صدرت النتائج"
+    },
     "save": "حفظ درجات الواجب",
     "excuse": "إعفاء",
     "excused": "معفى",
     "undoExcuse": "تراجع",
     "excuseHint": "يُستثنى الطلاب المعفون من عدد غير المصححين والمتأخرين.",
-    "confirmExcuse": "هل تريد إعفاء هذا الطالب؟ ستُمسح أي درجات مكتوبة له."
+    "confirmExcuse": "هل تريد إعفاء هذا الطالب؟ ستُمسح أي درجات مكتوبة له.",
+    "quizRemarksHint": "درجات الاختبار تأتي من الاختبار نفسه. يمكنك إضافة ملاحظات بعد وصول درجة الطالب إلى سجل الدرجات.",
+    "saveRemarks": "حفظ الملاحظات"
   },
   "classroom": {
     "badge": "Google Classroom: {{state}}",
@@ -596,6 +660,7 @@
     "questionNumber": "السؤال {{number}}",
     "prompt": "السؤال",
     "questionType": "نوع السؤال",
+    "standard": "المعيار (اختياري)",
     "multipleChoice": "اختيار من متعدد",
     "trueFalse": "صح أو خطأ",
     "shortAnswer": "إجابة قصيرة",
@@ -787,7 +852,9 @@
     "saveGradesFailed": "فشل حفظ الدرجات",
     "studentExcused": "تم إعفاء الطالب",
     "excuseRemoved": "تم إلغاء الإعفاء",
-    "excuseFailed": "تعذر تحديث الإعفاء"
+    "excuseFailed": "تعذر تحديث الإعفاء",
+    "remarksSaved": "تم حفظ الملاحظات",
+    "saveRemarksFailed": "تعذّر حفظ الملاحظات"
   },
   "student": {
     "header": {
@@ -943,5 +1010,17 @@
       "gradebook": "سجل الدرجات",
       "recorded": "مُسجّلة"
     }
+  },
+  "resultCard": {
+    "heading": "نتيجة الاختبار",
+    "marksEarned": "الدرجة",
+    "totalMarks": "الدرجة الكاملة",
+    "score": "النسبة",
+    "button": "بطاقة النتيجة",
+    "download": "تنزيل بطاقة النتيجة",
+    "downloadFor": "تنزيل بطاقة نتيجة {{name}}",
+    "preparing": "جارٍ التجهيز…",
+    "downloaded": "تم تنزيل بطاقة النتيجة",
+    "failed": "تعذّر إنشاء بطاقة النتيجة"
   }
 }

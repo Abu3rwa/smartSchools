@@ -76,6 +76,14 @@ export const resolveSchoolFeatureContext = async (schoolId) => {
         ...subscriptionFeatureOverrides  // subscription-specific toggles
     };
 
+    // Q6: the standards-based Academic Excellence replaced the old module for
+    // every academicIntelligence school in the same release. The old module was
+    // gated by academicIntelligence, so the loop switch follows it exactly and
+    // the two can never drift apart.
+    if (features.academicIntelligence === true) {
+        features.curriculumLoop = true;
+    }
+
     const fallbackLimits = planConfig?.limits || starterPlanConfig?.limits || {};
     const limits = subscription ? toPlainObject(subscription.limits) : fallbackLimits;
 

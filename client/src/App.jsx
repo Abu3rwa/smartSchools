@@ -122,7 +122,6 @@ const SkillPathEditorPage = lazy(() => import("./pages/teacher/skillpath/SkillPa
 const StudentMyAssignmentsPage = lazy(() => import("./pages/student/assignments/StudentMyAssignmentsPage"));
 const StudentAssessmentResultsPage = lazy(() => import("./pages/student/assignments/StudentAssessmentResultsPage"));
 const AssignmentDetailPage = lazy(() => import("./pages/assignments/AssignmentDetailPage"));
-const StudentAcademicExcellencePage = lazy(() => import("./pages/student/academicExcellence/StudentAcademicExcellencePage"));
 const TeacherAcademicExcellencePage = lazy(() => import("./pages/teacher/academicExcellence/TeacherAcademicExcellencePage"));
 const TeacherStudentGroupingPage = lazy(() => import("./pages/teacher/studentGrouping/TeacherStudentGroupingPage"));
 const AdminAcademicExcellenceDashboard = lazy(() => import("./pages/admin/academicExcellence/AdminAcademicExcellenceDashboard"));
@@ -1431,16 +1430,6 @@ function App() {
               element={
                 <RoleRoute roles={["student"]}>
                   <StudentAttendancePage />
-                </RoleRoute>
-              }
-            />
-            <Route
-              path="academic-excellence"
-              element={
-                <RoleRoute roles={["student"]}>
-                  <FeatureGate feature="academicIntelligence" showUpgradePrompt>
-                    <StudentAcademicExcellencePage />
-                  </FeatureGate>
                 </RoleRoute>
               }
             />

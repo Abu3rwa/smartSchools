@@ -63,6 +63,13 @@ const buildUnitDateRange = ({ unit, academicYear, school }) => {
     return { startDate, endDate, startWeek, endWeek };
 };
 
+const buildYearDateRange = (academicYear, school) => {
+    const yearRange = getAcademicYearDateRange(academicYear, school?.settings?.academicYearStartMonth);
+    return yearRange
+        ? { startDate: yearRange.startDate, endDate: yearRange.endDate, startWeek: null, endWeek: null }
+        : { startDate: null, endDate: null, startWeek: null, endWeek: null };
+};
+
 export const createUnitResultsService = ({
     repository = curriculumRepository,
     evidenceLoader = collectUnitEvidence,
@@ -76,45 +83,25 @@ export const createUnitResultsService = ({
     loadUnit = loadUnitForRequest,
     assertAccess = assertClassSubjectStaffAccess
 } = {}) => {
-    const getUnitResults = async ({ req, classId, subjectId, academicYear, unitKey }) => {
-        await assertAccess({ req, classId, subjectId, resolveTeacher, canTeach });
-
-        const { map, unit } = await loadUnit({
-            req,
-            classId,
-            subjectId,
-            academicYear,
-            unitKey,
-            repository
-        });
-        const year = String(map.academicYear || academicYear || '');
-
-        // Standards linked only by code (no library id) cannot carry evidence;
-        // they are omitted from the results grid.
-        const unitStandards = getUnitStandards(unit).filter((standard) => standard.id);
-        const standardIds = unitStandards.map((standard) => toId(standard.id));
-
-        const standardDocs = standardIds.length
+    const loadMasteryThresholds = async ({ req, standardIds }) => {
+        const docs = standardIds.length
             ? await models.Standard.find({ _id: { $in: standardIds }, school: req.schoolId })
                 .select('_id masteryThreshold')
                 .lean()
             : [];
-        const thresholdById = new Map(standardDocs.map((doc) => [toId(doc._id), doc.masteryThreshold]));
+        return new Map(docs.map((doc) => [toId(doc._id), doc.masteryThreshold]));
+    };
 
-        const standards = unitStandards.map((standard) => ({
-            id: toId(standard.id),
-            code: standard.code,
-            name: standard.name,
-            isPriority: standard.isPriority === true,
-            masteryThreshold: thresholdValue(thresholdById.get(toId(standard.id)))
-        }));
-
+    // Shared engine for one standard set: unit results and the class-level
+    // "All standards" view differ only in where the standards come from.
+    const buildResults = async ({ req, classId, subjectId, year, standards, unit, allStandards = false }) => {
         const evidence = await evidenceLoader({
             schoolId: req.schoolId,
             classId,
             subjectId,
             academicYear: year,
-            unit
+            unit,
+            school: req.school
         });
         const [reteachThresholds, policy, overrides] = await Promise.all([
             settingsLoader(req.schoolId),
@@ -122,7 +109,9 @@ export const createUnitResultsService = ({
             overrideLoader({ schoolId: req.schoolId, classId, subjectId, academicYear: year })
         ]);
 
-        const dateRange = buildUnitDateRange({ unit, academicYear: year, school: req.school });
+        const dateRange = allStandards || !unit
+            ? buildYearDateRange(year, req.school)
+            : buildUnitDateRange({ unit, academicYear: year, school: req.school });
         const flags = await flagsLoader({
             schoolId: req.schoolId,
             classId,
@@ -242,11 +231,7 @@ export const createUnitResultsService = ({
         }
 
         return {
-            unit: {
-                key: toId(unit.unitKey || unitKey),
-                title: String(unit.title || ''),
-                dateRange
-            },
+            dateRange,
             standards: orderedStandards.map((standard) => ({
                 id: standard.id,
                 code: standard.code,
@@ -265,7 +250,101 @@ export const createUnitResultsService = ({
         };
     };
 
-    return { getUnitResults };
+    const getUnitResults = async ({ req, classId, subjectId, academicYear, unitKey }) => {
+        await assertAccess({ req, classId, subjectId, resolveTeacher, canTeach });
+
+        const { map, unit } = await loadUnit({
+            req,
+            classId,
+            subjectId,
+            academicYear,
+            unitKey,
+            repository
+        });
+        const year = String(map.academicYear || academicYear || '');
+
+        // Standards linked only by code (no library id) cannot carry evidence;
+        // they are omitted from the results grid.
+        const unitStandards = getUnitStandards(unit).filter((standard) => standard.id);
+        const thresholdById = await loadMasteryThresholds({
+            req,
+            standardIds: unitStandards.map((standard) => toId(standard.id))
+        });
+        const standards = unitStandards.map((standard) => ({
+            id: toId(standard.id),
+            code: standard.code,
+            name: standard.name,
+            isPriority: standard.isPriority === true,
+            masteryThreshold: thresholdValue(thresholdById.get(toId(standard.id)))
+        }));
+
+        const result = await buildResults({ req, classId, subjectId, year, standards, unit });
+
+        return {
+            unit: {
+                key: toId(unit.unitKey || unitKey),
+                title: String(unit.title || ''),
+                dateRange: result.dateRange
+            },
+            standards: result.standards,
+            students: result.students,
+            cells: result.cells,
+            standardSummaries: result.standardSummaries,
+            policy: result.policy,
+            sources: result.sources
+        };
+    };
+
+    /**
+     * The "All standards" view for a class with no unit filter (Q2). Candidate
+     * standards are the school library's standards for this subject; the
+     * evidence sources only return rows for this class, and only standards
+     * that actually carry evidence are kept.
+     */
+    const getClassResults = async ({ req, classId, subjectId, academicYear }) => {
+        await assertAccess({ req, classId, subjectId, resolveTeacher, canTeach });
+        const year = String(academicYear || '');
+
+        const standardDocs = await models.Standard.find({
+            school: req.schoolId,
+            subject: subjectId
+        })
+            .select('_id code name masteryThreshold')
+            .lean();
+        const standards = standardDocs.map((doc) => ({
+            id: toId(doc._id),
+            code: doc.code,
+            name: doc.name,
+            isPriority: false,
+            masteryThreshold: thresholdValue(doc.masteryThreshold)
+        }));
+
+        const unit = standards.length
+            ? {
+                unitKey: '',
+                title: '',
+                items: [{ standards: standards.map((standard) => ({ standardId: standard.id })) }]
+            }
+            : null;
+
+        const result = await buildResults({ req, classId, subjectId, year, standards, unit, allStandards: true });
+
+        const withEvidence = new Set(result.standardSummaries
+            .filter((summary) => summary.met + summary.notYet + summary.insufficient > 0)
+            .map((summary) => summary.standardId));
+
+        return {
+            unit: null,
+            standards: result.standards.filter((standard) => withEvidence.has(standard.id)),
+            students: result.students,
+            cells: result.cells.filter((cell) => withEvidence.has(cell.standardId)),
+            standardSummaries: result.standardSummaries.filter((summary) => withEvidence.has(summary.standardId)),
+            policy: result.policy,
+            sources: result.sources
+        };
+    };
+
+    return { getUnitResults, getClassResults };
 };
 
 export const unitResultsService = createUnitResultsService();

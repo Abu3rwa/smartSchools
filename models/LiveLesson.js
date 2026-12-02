@@ -73,6 +73,8 @@ const questionSchema = new Schema(
     minWords: { type: Number, min: 0, max: 2000, default: 0 },
     maxWords: { type: Number, min: 0, max: 2000, default: 0 },
     explanation: { type: String, maxlength: 2000, default: "" },
+    // Optional tag linking the question to a Standard. Teacher-only: students never receive it.
+    standardId: { type: Schema.Types.ObjectId, ref: "Standard", default: null },
   },
   { _id: false },
 );

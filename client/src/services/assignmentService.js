@@ -111,8 +111,18 @@ const assignmentService = {
     return response.data;
   },
 
+  getQuizResults: async (id) => {
+    const response = await api.get(`/assignments/${id}/quiz-results`);
+    return response.data;
+  },
+
   gradeAssignment: async (id, payload) => {
     const response = await api.post(`/assignments/${id}/grades`, payload);
+    return response.data;
+  },
+
+  saveQuizRemarks: async (id, rows) => {
+    const response = await api.put(`/assignments/${id}/quiz-remarks`, { rows });
     return response.data;
   },
 

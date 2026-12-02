@@ -25,6 +25,14 @@ const studentSchema = new mongoose.Schema({
         required: [true, 'Last name is required'], 
         trim: true
     },
+    // Optional name written in Arabic, shown alongside the English name on
+    // bilingual items such as downloadable quiz result cards.
+    arabicName: {
+        type: String,
+        trim: true,
+        maxlength: [120, 'Arabic name cannot exceed 120 characters'],
+        default: ''
+    },
     // Full name exactly as it is spelled in QuickSchools. Used only when exporting
     // the gradebook for import there, where names must match character for character.
     externalName: {

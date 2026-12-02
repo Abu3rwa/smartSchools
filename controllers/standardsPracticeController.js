@@ -1763,6 +1763,9 @@ export const generateQuestion = asyncHandler(async (req, res) => {
     : [];
   if (!attempt) {
     let question = null;
+    // The served pool question's id, saved on the attempt so evidence can map an
+    // answer back to its per-question standard without relying on question text.
+    let sourcePoolQuestionId = null;
 
     if (publishedQuestionPool?.questions?.length > 0) {
       const poolQuestion = selectPoolQuestion({
@@ -1776,6 +1779,7 @@ export const generateQuestion = asyncHandler(async (req, res) => {
             "Published question pool is empty. Please contact your teacher.",
         });
       }
+      sourcePoolQuestionId = poolQuestion._id || null;
       question = {
         instruction: poolQuestion.instruction || "",
         questionText: poolQuestion.questionText,
@@ -1865,6 +1869,7 @@ export const generateQuestion = asyncHandler(async (req, res) => {
       student: student._id,
       standard: assignment.standard._id,
       assignment: assignment._id,
+      questionId: sourcePoolQuestionId,
       instruction: question.instruction || null,
       questionText: question.questionText,
       questionType: question.questionType,

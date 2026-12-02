@@ -12,6 +12,7 @@ import {
 } from 'react-icons/hi';
 import { useTranslation } from 'react-i18next';
 import InfoTip from '../../../../components/common/InfoTip';
+import StandardPicker from '../../../../components/standards/StandardPicker';
 import {
     buildGoogleFormQuestionCsvTemplate,
     MAX_IMPORT_FILE_BYTES,
@@ -32,7 +33,8 @@ const createQuestion = () => ({
     title: '',
     options: ['', ''],
     correctAnswer: '',
-    points: 1
+    points: 1,
+    standard: ''
 });
 
 const getOptions = (question) => (Array.isArray(question.options) ? question.options : []);
@@ -42,7 +44,15 @@ const getValidPoints = (question) => {
     return Number.isFinite(points) && points >= 1 ? points : 1;
 };
 
-const GoogleFormQuestionEditor = ({ questions = [], onChange, disabled = false }) => {
+const GoogleFormQuestionEditor = ({
+    questions = [],
+    onChange,
+    disabled = false,
+    subjectId = '',
+    gradeLevel = '',
+    classId = '',
+    academicYear = ''
+}) => {
     const { t } = useTranslation(['assignments']);
     const fileInputRef = useRef(null);
     const [importingCsv, setImportingCsv] = useState(false);
@@ -349,6 +359,22 @@ const GoogleFormQuestionEditor = ({ questions = [], onChange, disabled = false }
                                                     })}
                                                 />
                                             </label>
+                                            <div className="quiz-field">
+                                                <span className="quiz-field__label">
+                                                    {t('assignments:googleForms.standard')}
+                                                </span>
+                                                <StandardPicker
+                                                    value={question.standard || ''}
+                                                    onChange={(standard) => updateQuestion(index, { standard })}
+                                                    subjectId={subjectId}
+                                                    gradeLevel={gradeLevel}
+                                                    classId={classId}
+                                                    academicYear={academicYear}
+                                                    disabled={disabled}
+                                                    allowNone
+                                                    ariaLabel={t('assignments:googleForms.standard')}
+                                                />
+                                            </div>
                                         </div>
 
                                         {type === 'multiple_choice' && (

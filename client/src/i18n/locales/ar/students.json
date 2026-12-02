@@ -127,6 +127,8 @@
     "studentInformation": "معلومات الطالب",
     "firstName": "الاسم الأول *",
     "lastName": "اسم العائلة *",
+    "arabicName": "الاسم بالعربية",
+    "arabicNameHint": "اختياري. اسم الطالب بالعربية، ويظهر في المواد ثنائية اللغة مثل بطاقات نتائج الاختبارات.",
     "quickSchoolsName": "الاسم الكامل في QuickSchools",
     "quickSchoolsNameHint": "اختياري. الاسم الدقيق المستخدم عند تصدير درجات QuickSchools. اتركه فارغًا لاستخدام الاسم الأول واسم العائلة.",
     "studentId": "رقم الطالب *",

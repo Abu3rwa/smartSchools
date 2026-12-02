@@ -1,56 +1,11 @@
 import School from '../models/School.js';
-import AcademicExcellenceExclusion from '../models/AcademicExcellenceExclusion.js';
 import {
     normalizeAcademicExcellenceSettings,
-    normalizeAssessmentPolicy
+    normalizeAssessmentPolicy,
+    validateEvidenceSettings
 } from '../utils/academicExcellenceSettings.js';
 
 const MAX_POLICY_HISTORY = 50;
-
-const toIdString = (value) => {
-    if (!value) return '';
-    if (typeof value === 'string') return value.trim();
-    if (value?._id) return String(value._id).trim();
-    return String(value).trim();
-};
-
-const matchesScope = (item = {}, classId = null, subjectId = null) => {
-    const overrideClass = toIdString(item.class);
-    const overrideSubject = toIdString(item.subject);
-    const classKey = toIdString(classId);
-    const subjectKey = toIdString(subjectId);
-
-    const classMatches = !overrideClass || overrideClass === classKey;
-    const subjectMatches = !overrideSubject || overrideSubject === subjectKey;
-    return classMatches && subjectMatches;
-};
-
-const validateExclusionPayload = ({ scopeType, targetType, lessonPlanId, objectiveKey, subjectId, classId, studentId }) => {
-    if (!['lesson', 'objective', 'subject'].includes(scopeType)) {
-        throw new Error('scopeType must be one of lesson, objective, subject');
-    }
-
-    if (!['all_students', 'class', 'student'].includes(targetType)) {
-        throw new Error('targetType must be one of all_students, class, student');
-    }
-
-    if (scopeType === 'lesson' && !lessonPlanId) {
-        throw new Error('lessonPlanId is required when scopeType is lesson');
-    }
-    if (scopeType === 'objective' && !String(objectiveKey || '').trim()) {
-        throw new Error('objectiveKey is required when scopeType is objective');
-    }
-    if (scopeType === 'subject' && !subjectId) {
-        throw new Error('subjectId is required when scopeType is subject');
-    }
-
-    if (targetType === 'class' && !classId) {
-        throw new Error('classId is required when targetType is class');
-    }
-    if (targetType === 'student' && !studentId) {
-        throw new Error('studentId is required when targetType is student');
-    }
-};
 
 export const getSchoolAcademicExcellenceSettings = async (schoolId) => {
     const school = await School.findById(schoolId).select('settings.academicExcellence').lean();
@@ -61,6 +16,10 @@ export const getSchoolAcademicExcellenceSettings = async (schoolId) => {
 export const updateSchoolAcademicExcellenceSettings = async (schoolId, updates = {}, options = {}) => {
     const school = await School.findById(schoolId);
     if (!school) return null;
+
+    if (updates.evidence !== undefined) {
+        validateEvidenceSettings(updates.evidence);
+    }
 
     const current = normalizeAcademicExcellenceSettings(school?.settings?.academicExcellence || {});
     const nextPolicy = normalizeAssessmentPolicy({
@@ -76,38 +35,27 @@ export const updateSchoolAcademicExcellenceSettings = async (schoolId, updates =
         }
     });
     const policyChanges = diffPolicy(current.assessmentPolicy, nextPolicy);
+    const nextEvidence = normalizeEvidenceMerge(current.evidence, updates.evidence);
+    const evidenceChanges = diffByPaths(current.evidence, nextEvidence, EVIDENCE_PATHS);
+    const changes = [...policyChanges, ...evidenceChanges];
     const history = current.assessmentPolicyHistory || [];
 
     const merged = {
         ...current,
         ...updates,
-        thresholds: {
-            ...current.thresholds,
-            ...(updates.thresholds || {})
-        },
         reteach: {
             ...current.reteach,
             ...(updates.reteach || {})
         },
+        evidence: nextEvidence,
         assessmentPolicy: nextPolicy,
-        assessmentPolicyHistory: policyChanges.length > 0
+        assessmentPolicyHistory: changes.length > 0
             ? [...history, {
                 at: new Date(),
                 by: options.updatedBy || null,
-                changes: policyChanges
+                changes
             }].slice(-MAX_POLICY_HISTORY)
-            : history,
-        notificationDefaults: {
-            ...current.notificationDefaults,
-            ...(updates.notificationDefaults || {}),
-            channels: {
-                ...current.notificationDefaults?.channels,
-                ...(updates.notificationDefaults?.channels || {})
-            }
-        },
-        overrides: Array.isArray(updates.overrides)
-            ? updates.overrides
-            : current.overrides
+            : history
     };
 
     school.settings = school.settings || {};
@@ -132,25 +80,39 @@ const POLICY_PATHS = [
     'reassessment.correctiveRequired'
 ];
 
+const EVIDENCE_PATHS = [
+    'assignmentTypes.quiz',
+    'assignmentTypes.test',
+    'assignmentTypes.homework',
+    'assignmentTypes.classwork',
+    'assignmentTypes.project',
+    'liveLessons',
+    'gradebookMarks'
+];
+
 const readPath = (source, path) => path.split('.').reduce(
     (value, key) => (value === null || value === undefined ? undefined : value[key]),
     source
 );
 
 // Records only real changes so a repeated save does not fill the history.
-const diffPolicy = (before = {}, after = {}) => POLICY_PATHS
+const diffByPaths = (before = {}, after = {}, paths = []) => paths
     .map((path) => ({ path, from: readPath(before, path), to: readPath(after, path) }))
     .filter((change) => change.from !== change.to);
 
-export const getEffectiveAcademicExcellenceThresholds = async (schoolId, classId = null, subjectId = null) => {
-    const settings = await getSchoolAcademicExcellenceSettings(schoolId);
-    if (!settings) return null;
+const diffPolicy = (before = {}, after = {}) => diffByPaths(before, after, POLICY_PATHS);
 
-    const override = (settings.overrides || []).find((item) => matchesScope(item, classId, subjectId));
-
+// An omitted evidence field keeps its current value; a supplied one replaces
+// it (the union validator has already rejected anything invalid).
+const normalizeEvidenceMerge = (current = {}, update) => {
+    if (!update) return current;
     return {
-        thresholds: override?.thresholds || settings.thresholds,
-        override: override || null
+        ...current,
+        ...update,
+        assignmentTypes: {
+            ...(current?.assignmentTypes || {}),
+            ...(update?.assignmentTypes || {})
+        }
     };
 };
 
@@ -164,90 +126,15 @@ export const getEffectiveAssessmentPolicy = async (schoolId) => {
     return settings?.assessmentPolicy || normalizeAssessmentPolicy({});
 };
 
-export const createExclusion = async (creatorId, exclusionData = {}) => {
-    validateExclusionPayload(exclusionData);
-
-    return AcademicExcellenceExclusion.create({
-        ...exclusionData,
-        createdBy: creatorId,
-        isActive: exclusionData.isActive !== false,
-        activatedAt: exclusionData.isActive === false ? null : new Date(),
-        deactivatedAt: exclusionData.isActive === false ? new Date() : null
-    });
-};
-
-export const toggleExclusion = async (exclusionId, isActive) => {
-    const exclusion = await AcademicExcellenceExclusion.findById(exclusionId);
-    if (!exclusion) return null;
-
-    exclusion.isActive = isActive === true;
-    if (exclusion.isActive) {
-        exclusion.activatedAt = new Date();
-        exclusion.deactivatedAt = null;
-    } else {
-        exclusion.deactivatedAt = new Date();
-    }
-
-    await exclusion.save();
-    return exclusion;
-};
-
-export const getActiveExclusions = async (schoolId, scope = {}) => {
-    const {
-        classId = null,
-        studentId = null,
-        scopeType = null,
-        targetType = null,
-        subjectId = null,
-        objectiveKey = null,
-        lessonPlanId = null,
-        page = 1,
-        limit = 100
-    } = scope;
-
-    const query = {
-        school: schoolId,
-        isActive: true
-    };
-
-    if (scopeType) query.scopeType = scopeType;
-    if (targetType) query.targetType = targetType;
-    if (classId) query.classId = classId;
-    if (studentId) query.studentId = studentId;
-    if (subjectId) query.subjectId = subjectId;
-    if (objectiveKey) query.objectiveKey = String(objectiveKey).trim();
-    if (lessonPlanId) query.lessonPlanId = lessonPlanId;
-
-    const parsedPage = Math.max(1, Number(page) || 1);
-    const parsedLimit = Math.max(1, Math.min(200, Number(limit) || 100));
-
-    const [items, total] = await Promise.all([
-        AcademicExcellenceExclusion.find(query)
-            .sort({ createdAt: -1 })
-            .skip((parsedPage - 1) * parsedLimit)
-            .limit(parsedLimit)
-            .lean(),
-        AcademicExcellenceExclusion.countDocuments(query)
-    ]);
-
-    return {
-        items,
-        pagination: {
-            page: parsedPage,
-            limit: parsedLimit,
-            total,
-            pages: Math.ceil(total / parsedLimit)
-        }
-    };
+export const getEffectiveEvidenceSettings = async (schoolId) => {
+    const settings = await getSchoolAcademicExcellenceSettings(schoolId);
+    return settings?.evidence || normalizeAcademicExcellenceSettings({}).evidence;
 };
 
 export default {
     getSchoolAcademicExcellenceSettings,
     updateSchoolAcademicExcellenceSettings,
-    getEffectiveAcademicExcellenceThresholds,
     getEffectiveReteachSettings,
-    getEffectiveAssessmentPolicy,
-    createExclusion,
-    toggleExclusion,
-    getActiveExclusions
+    getEffectiveEvidenceSettings,
+    getEffectiveAssessmentPolicy
 };

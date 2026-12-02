@@ -3,10 +3,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import {
     fetchMyAssignments,
     selectMyAssignments,
-    selectPracticeLoading,
-    selectPracticeStudentId
+    selectPracticeLoading
 } from '../../../../../store/slices/practiceSlice';
-import { selectCurrentAcademicYear } from '../../../../../store/slices/uiSlice';
 import { selectUser } from '../../../../../store/slices/authSlice';
 import api from '../../../../../config/api';
 import { MAX_RECENT_GRADES } from '../constants';
@@ -16,69 +14,15 @@ const useStudentDashboardData = () => {
     const dispatch = useDispatch();
     const assignments = useSelector(selectMyAssignments);
     const assignmentsLoading = useSelector(selectPracticeLoading);
-    const practiceStudentId = useSelector(selectPracticeStudentId);
-    const academicYear = useSelector(selectCurrentAcademicYear);
     const user = useSelector(selectUser);
 
     const [grades, setGrades] = useState([]);
     const [classAssignments, setClassAssignments] = useState([]);
-    const [academicTasks, setAcademicTasks] = useState([]);
-    const [tasksLoading, setTasksLoading] = useState(true);
     const [dataLoading, setDataLoading] = useState(true);
 
     useEffect(() => {
         dispatch(fetchMyAssignments());
     }, [dispatch]);
-
-    useEffect(() => {
-        let cancelled = false;
-
-        const loadTasks = async () => {
-            setTasksLoading(true);
-
-            try {
-                let resolvedStudentId = practiceStudentId;
-                if (!resolvedStudentId) {
-                    const resultAction = await dispatch(fetchMyAssignments({ academicYear }));
-                    if (fetchMyAssignments.fulfilled.match(resultAction)) {
-                        resolvedStudentId = resultAction.payload?.studentId || '';
-                    }
-                }
-
-                if (!resolvedStudentId) {
-                    if (!cancelled) {
-                        setAcademicTasks([]);
-                        setTasksLoading(false);
-                    }
-                    return;
-                }
-
-                const tasksResponse = await api.get(
-                    `/students/${resolvedStudentId}/academic-excellence/tasks`,
-                    { params: { limit: 5, academicYear } }
-                );
-
-                if (!cancelled) {
-                    const taskList = tasksResponse.data?.data?.tasks || [];
-                    setAcademicTasks(Array.isArray(taskList) ? taskList : []);
-                }
-            } catch {
-                if (!cancelled) {
-                    setAcademicTasks([]);
-                }
-            } finally {
-                if (!cancelled) {
-                    setTasksLoading(false);
-                }
-            }
-        };
-
-        loadTasks();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [academicYear, dispatch, practiceStudentId]);
 
     useEffect(() => {
         let cancelled = false;
@@ -120,8 +64,6 @@ const useStudentDashboardData = () => {
         user,
         grades,
         classAssignments,
-        academicTasks,
-        tasksLoading,
         dataLoading
     };
 };

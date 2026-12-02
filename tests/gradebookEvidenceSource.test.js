@@ -45,7 +45,8 @@ const scope = {
     subjectId: 'subject-1',
     academicYear: '2026-2027',
     standardIds: ['std-1', 'std-2'],
-    studentIds: ['stu-1', 'stu-2']
+    studentIds: ['stu-1', 'stu-2'],
+    evidence: { gradebookMarks: true }
 };
 
 const grade = (overrides = {}) => ({
@@ -196,4 +197,14 @@ test('no tagged quiz for the unit returns nothing', async () => {
     const source = createGradebookEvidenceSource({ models });
 
     assert.deepEqual(await source.collect(scope), { rows: [], sources: [] });
+});
+
+test('gradebook marks are off by default and read nothing', async () => {
+    const { queries, models } = buildModels();
+    const source = createGradebookEvidenceSource({ models });
+
+    const result = await source.collect({ ...scope, evidence: null });
+
+    assert.deepEqual(result, { rows: [], sources: [] });
+    assert.equal(queries.maps, undefined);
 });

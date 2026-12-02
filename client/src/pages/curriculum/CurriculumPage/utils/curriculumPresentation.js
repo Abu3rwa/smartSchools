@@ -179,6 +179,12 @@ export const filterMaps = (maps = [], filters = {}) => {
   });
 };
 
+export const filterClassesForAcademicYear = (classes = [], academicYear = '') => {
+  const year = String(academicYear || '').trim();
+  if (!year) return classes || [];
+  return (classes || []).filter((cls) => String(cls?.academicYear || '') === year);
+};
+
 export const buildWorkflowActions = ({ map, canReview, canPublish, canEdit }) => {
   const status = map?.status;
   const actions = [];
@@ -200,4 +206,93 @@ export const buildWorkflowActions = ({ map, canReview, canPublish, canEdit }) =>
     actions.push({ key: 'return_to_draft', labelKey: 'workflow.actions.returnToDraft' });
   }
   return actions;
+};
+
+const standardKeyOf = (standard) => standardPriorityKey(standard?.code || standard?.title);
+
+const toValidDate = (value) => {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const spanOfDates = (values = []) => {
+  const times = values.map(toValidDate).filter(Boolean).map((date) => date.getTime());
+  if (times.length === 0) return null;
+  return { start: new Date(Math.min(...times)), end: new Date(Math.max(...times)) };
+};
+
+const lessonsOf = (item = {}) => (Array.isArray(item.plannedLessons) ? item.plannedLessons : []);
+
+const distinctStandardCount = (items = []) => new Set(
+  items
+    .flatMap((item) => [
+      ...(Array.isArray(item.standards) ? item.standards : []),
+      ...lessonsOf(item).flatMap((lesson) => (Array.isArray(lesson?.standards) ? lesson.standards : [])),
+    ])
+    .map(standardKeyOf)
+    .filter(Boolean)
+).size;
+
+export const itemWeekSpan = (item = {}) => {
+  const start = Number(item.startWeek) || null;
+  if (!start) return null;
+  return { start, end: Math.max(Number(item.endWeek) || start, start) };
+};
+
+export const itemDateSpan = (item = {}) => spanOfDates([
+  item.dateRange?.startDate,
+  item.dateRange?.endDate,
+  ...lessonsOf(item).map((lesson) => lesson?.date),
+]);
+
+export const summarizeSection = (section = {}) => {
+  const items = Array.isArray(section.items) ? section.items : [];
+  const weekSpans = items.map(itemWeekSpan).filter(Boolean);
+  const itemDateSpans = items.map(itemDateSpan).filter(Boolean);
+  return {
+    weekSpan: weekSpans.length > 0
+      ? {
+        start: Math.min(...weekSpans.map((span) => span.start)),
+        end: Math.max(...weekSpans.map((span) => span.end)),
+      }
+      : null,
+    dateSpan: spanOfDates([
+      section.dateRange?.startDate,
+      section.dateRange?.endDate,
+      ...itemDateSpans.flatMap((span) => [span.start, span.end]),
+    ]),
+    itemCount: items.length,
+    lessonCount: items.reduce((total, item) => total + lessonsOf(item).length, 0),
+    standardCount: distinctStandardCount(items),
+  };
+};
+
+export const summarizeMap = (map = {}) => {
+  const sections = Array.isArray(map?.sections) ? map.sections : [];
+  const items = sections.flatMap((section) => (Array.isArray(section.items) ? section.items : []));
+  const weeks = new Set();
+  items.map(itemWeekSpan).filter(Boolean).forEach((span) => {
+    for (let week = span.start; week <= span.end; week += 1) weeks.add(week);
+  });
+  return {
+    unitCount: sections.length,
+    weekCount: weeks.size,
+    lessonCount: items.reduce((total, item) => total + lessonsOf(item).length, 0),
+    standardCount: distinctStandardCount(items),
+  };
+};
+
+// Curriculum dates are calendar days stored at UTC midnight, so they are formatted in UTC.
+export const formatCurriculumDate = (value, locale = 'en') => {
+  const date = toValidDate(value);
+  if (!date) return '';
+  return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(date);
+};
+
+export const formatCurriculumDateSpan = (span, locale = 'en') => {
+  if (!span?.start) return '';
+  const start = formatCurriculumDate(span.start, locale);
+  const end = formatCurriculumDate(span.end, locale);
+  return !end || end === start ? start : `${start} – ${end}`;
 };

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { IMPORT_STANDARD_DECISION_ACTIONS } from '../constants/curriculumLoop.js';
 import {
     CURRICULUM_FIELD_TYPES,
     CURRICULUM_ITEM_TYPES,
@@ -259,6 +260,11 @@ export const curriculumImportJobParamsSchema = z.object({
 export const curriculumImportApplyBodySchema = z.object({
     applyMode: z.enum(['all', 'selected']).default('all'),
     selectedSectionIds: z.array(z.string().trim().min(1).max(100)).max(300).optional(),
+    standardDecisions: z.record(z.string(), z.object({
+        action: z.enum(IMPORT_STANDARD_DECISION_ACTIONS),
+        code: z.string().trim().min(1).max(64).optional()
+    })).optional(),
+    unmatchedCodeDecisions: z.record(z.string(), z.enum(['skip', 'custom'])).optional(),
     expectedUpdatedAt: z.coerce.date().optional()
 }).passthrough();
 

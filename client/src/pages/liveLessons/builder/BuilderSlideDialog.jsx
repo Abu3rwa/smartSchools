@@ -19,6 +19,7 @@ import {
   moveLiveOrderingItem,
 } from "../../../utils/liveLessonQuestionDraft.js";
 import BuilderDialog from "./BuilderDialog.jsx";
+import StandardPicker from "../../../components/standards/StandardPicker.jsx";
 
 const linesOf = (text) =>
   String(text || "")
@@ -206,7 +207,7 @@ const AiSlideEditor = ({ item, onClose, onSaveTexts }) => {
   );
 };
 
-const BuilderSlideDialog = ({ item, previewQuestion = null, onClose, onSave, onSaveTexts }) => {
+const BuilderSlideDialog = ({ item, previewQuestion = null, gradeLevel = "", onClose, onSave, onSaveTexts }) => {
   const aiSlide = item.kind === "slide" && item.content?.aiHtml === true;
   if (aiSlide) {
     return (
@@ -217,13 +218,14 @@ const BuilderSlideDialog = ({ item, previewQuestion = null, onClose, onSave, onS
     <SlideFormDialog
       item={item}
       previewQuestion={previewQuestion}
+      gradeLevel={gradeLevel}
       onClose={onClose}
       onSave={onSave}
     />
   );
 };
 
-const SlideFormDialog = ({ item, previewQuestion, onClose, onSave }) => {
+const SlideFormDialog = ({ item, previewQuestion, gradeLevel = "", onClose, onSave }) => {
   const { t } = useFeatureNamespaces("liveLessonBuilder");
   const isQuestion = item.kind === "question";
   const stored = item.content?.question || {};
@@ -259,6 +261,7 @@ const SlideFormDialog = ({ item, previewQuestion, onClose, onSave }) => {
     stored.explanation || seeded.explanation || "",
   );
   const [evidence, setEvidence] = useState(item.content?.evidence || "");
+  const [standardId, setStandardId] = useState(stored.standardId || "");
   const [options, setOptions] = useState(initialOptions);
   const [correctOptionId, setCorrectOptionId] = useState(
     stored.correctOptionId || seeded.correctOptionId || "",
@@ -425,6 +428,7 @@ const SlideFormDialog = ({ item, previewQuestion, onClose, onSave }) => {
             criteria: questionKind === "text" ? criteria.trim() : "",
             minWords: questionKind === "text" ? Number(minWords) || 0 : 0,
             maxWords: questionKind === "text" ? Number(maxWords) || 0 : 0,
+            standardId,
           }),
         }
       : {
@@ -865,6 +869,15 @@ const SlideFormDialog = ({ item, previewQuestion, onClose, onSave }) => {
                 rows={2}
                 value={evidence}
                 onChange={(event) => setEvidence(event.target.value)}
+              />
+            </div>
+            <div className="llb-field-block">
+              <span className="llb-field-label">{t("dialogs.slide.standard")}</span>
+              <StandardPicker
+                value={standardId}
+                onChange={setStandardId}
+                gradeLevel={gradeLevel}
+                ariaLabel={t("dialogs.slide.standard")}
               />
             </div>
           </>

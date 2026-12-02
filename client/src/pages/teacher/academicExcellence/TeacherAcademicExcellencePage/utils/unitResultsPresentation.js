@@ -39,6 +39,7 @@ const FALLBACK_DECISION = { tone: 'none', labelKey: 'unitResults.decision.none' 
 
 export const DECISION_PRESENTATION = Object.freeze({
   none: FALLBACK_DECISION,
+  move_on: { tone: 'move_on', labelKey: 'unitResults.decision.moveOn' },
   individual: { tone: 'individual', labelKey: 'unitResults.decision.individual' },
   small_group: { tone: 'small_group', labelKey: 'unitResults.decision.smallGroup' },
   whole_class: { tone: 'whole_class', labelKey: 'unitResults.decision.wholeClass' }
@@ -78,3 +79,34 @@ export const unitOptionLabel = (unit = {}) => ({
   startWeek: unit.startWeek || null,
   endWeek: unit.endWeek || null
 });
+
+// The class-level view stands in for a unit in the same select.
+export const ALL_STANDARDS_KEY = '__all__';
+
+export const isAllStandards = (unitKey) => unitKey === ALL_STANDARDS_KEY;
+
+// The unit on screen: the teacher's choice when it still exists, then the
+// class's current unit, then the first unit.
+export const resolveUnitSelection = ({ requestedKey = '', currentUnitKey = '', units = [] } = {}) => {
+  const list = Array.isArray(units) ? units : [];
+  const requested = isAllStandards(requestedKey) ? '' : requestedKey;
+  if (requested && list.some((unit) => unit?.key === requested)) return requested;
+  if (currentUnitKey && list.some((unit) => unit?.key === currentUnitKey)) return currentUnitKey;
+  return list[0]?.key || '';
+};
+
+// "Support some students" is an individual cycle for one student and a small
+// group for more; with none selected there is nothing to record.
+export const supportDecisionFor = (studentCount) => {
+  const count = Number(studentCount) || 0;
+  if (count <= 0) return null;
+  return count === 1 ? 'individual' : 'small_group';
+};
+
+// The three plain choices on the card map to the stored decisions.
+export const choiceToDecision = (choice, studentCount) => {
+  if (choice === 'move_on') return 'move_on';
+  if (choice === 'reteach') return 'whole_class';
+  if (choice === 'support') return supportDecisionFor(studentCount);
+  return null;
+};

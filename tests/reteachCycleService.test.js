@@ -286,3 +286,34 @@ test('the reassessment cap blocks an extra re-check for the standard', async () 
         (error) => error.statusCode === 409 && error.code === 'REASSESSMENT_CAP_REACHED'
     );
 });
+
+test('move_on records a closed cycle with no students and no actions', async () => {
+    const { service } = makeService();
+
+    const cycle = await service.createCycle({ req, ...scope, decision: 'move_on' });
+
+    assert.equal(cycle.status, 'closed');
+    assert.equal(cycle.decision, 'move_on');
+    assert.deepEqual(cycle.studentIds, []);
+    assert.deepEqual(cycle.actions, []);
+    assert.equal(cycle.baseline.notYetCount, 2);
+    assert.equal(cycle.baseline.assessedCount, 3);
+
+    await assert.rejects(
+        () => service.attachAction({ req, id: cycle.id, action: { type: 'recheck', refId: ASSIGNMENT } }),
+        (error) => error.statusCode === 409 && error.code === 'RETEACH_CYCLE_CLOSED'
+    );
+});
+
+test('move_on is accepted even when every student has already met the standard', async () => {
+    const { service } = makeService({
+        resultsLoader: async () => makeResults({ notYetStudentIds: [], met: 4 })
+    });
+
+    const cycle = await service.createCycle({ req, ...scope, decision: 'move_on' });
+
+    assert.equal(cycle.status, 'closed');
+    assert.deepEqual(cycle.studentIds, []);
+    assert.equal(cycle.baseline.notYetCount, 0);
+    assert.equal(cycle.baseline.assessedCount, 4);
+});

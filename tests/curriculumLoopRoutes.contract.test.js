@@ -57,7 +57,7 @@ test('the curriculum-loop router is mounted behind the curriculumLoop feature ga
 });
 
 test('the mounted gate blocks requests while the feature is off', async () => {
-    stubFeatureSources({ plan: 'enterprise', overrides: {} });
+    stubFeatureSources({ plan: 'starter', overrides: {} });
     invalidateSchoolFeatureContext('school-loop-route-off');
 
     try {
@@ -99,7 +99,7 @@ for (const routePath of ['/:mapId/import/csv/preview', '/:mapId/import/csv/apply
 
         const gate = route.route.stack[1].handle;
 
-        stubFeatureSources({ plan: 'enterprise', overrides: {} });
+        stubFeatureSources({ plan: 'starter', overrides: {} });
         invalidateSchoolFeatureContext('school-csv-route-off');
         try {
             const blocked = await runGate(gate, { schoolId: 'school-csv-route-off', user: { role: 'teacher' } });
@@ -128,6 +128,26 @@ test('the units endpoint is mounted behind the feature gate with query validatio
     assert.ok(route.route.stack.length >= 2, 'validation and handler must be mounted');
 });
 
+test('the admin summary route is staff-only and validated', async () => {
+    const route = curriculumLoopRouter.stack.find(
+        (layer) => layer.route?.path === '/admin-summary' && layer.route.methods?.get
+    );
+    assert.ok(route, 'GET /admin-summary must be mounted on the loop router');
+    assert.ok(route.route.stack.length >= 3, 'authorize, validation and handler must be mounted');
+
+    const authorizeLayer = route.route.stack[0].handle;
+
+    const teacher = await runGate(authorizeLayer, { user: { role: 'teacher' } });
+    assert.equal(teacher.passed, false);
+    assert.equal(teacher.statusCode, 403);
+
+    const principal = await runGate(authorizeLayer, { user: { role: 'department_principal' } });
+    assert.equal(principal.passed, true);
+
+    const admin = await runGate(authorizeLayer, { user: { role: 'admin' } });
+    assert.equal(admin.passed, true);
+});
+
 const unitRoutes = [
     ['GET', '/units/:unitKey/hub'],
     ['GET', '/units/:unitKey/results'],
@@ -148,7 +168,8 @@ const unitRoutes = [
     ['GET', '/reteach-cycles/:id'],
     ['PATCH', '/reteach-cycles/:id'],
     ['PUT', '/standards/:standardId/students/:studentId/level-override'],
-    ['DELETE', '/standards/:standardId/students/:studentId/level-override']
+    ['DELETE', '/standards/:standardId/students/:studentId/level-override'],
+    ['PUT', '/maps/:mapId/current-unit']
 ];
 
 for (const [method, routePath] of unitRoutes) {

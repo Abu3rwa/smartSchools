@@ -11,6 +11,8 @@ import { unitResultsService } from '../services/curriculumLoop/unitResultsServic
 import { misconceptionSummaryService } from '../services/curriculumLoop/misconceptionSummaryService.js';
 import { reteachCycleService } from '../services/curriculumLoop/reteachCycleService.js';
 import { standardLevelOverrideService } from '../services/curriculumLoop/standardLevelOverrideService.js';
+import { currentUnitService } from '../services/curriculumLoop/currentUnitService.js';
+import { adminSummaryService } from '../services/curriculumLoop/adminSummaryService.js';
 
 const createJsonHandler = (statusCode, action) => asyncHandler(async (req, res) => (
     res.status(statusCode).json({ success: true, data: await action({ req }) })
@@ -51,7 +53,9 @@ export const createCurriculumLoopController = ({
     resultsService = unitResultsService,
     misconceptionService = misconceptionSummaryService,
     reteachService = reteachCycleService,
-    overrideService = standardLevelOverrideService
+    overrideService = standardLevelOverrideService,
+    currentUnit = currentUnitService,
+    summaryService = adminSummaryService
 } = {}) => ({
     previewCurriculumMapCsvImportController: createJsonHandler(
         200,
@@ -98,6 +102,14 @@ export const createCurriculumLoopController = ({
         req,
         ...unitScope(req),
         unitKey: req.params.unitKey
+    })),
+    getClassResultsController: createJsonHandler(200, ({ req }) => resultsService.getClassResults({
+        req,
+        ...unitScope(req)
+    })),
+    getAdminSummaryController: createJsonHandler(200, ({ req }) => summaryService.getSummary({
+        req,
+        academicYear: req.query.academicYear
     })),
     getMisconceptionSummaryController: createJsonHandler(200, ({ req }) => misconceptionService.getSummary({
         req,
@@ -183,6 +195,11 @@ export const createCurriculumLoopController = ({
         ...unitScope(req),
         assignmentId: req.params.assignmentId,
         tags: req.body.tags
+    })),
+    setCurrentUnitController: createJsonHandler(200, ({ req }) => currentUnit.setCurrentUnit({
+        req,
+        mapId: req.params.mapId,
+        unitKey: req.body.unitKey
     }))
 });
 
@@ -199,6 +216,8 @@ export const {
     removeUnitResourceController: removeUnitResource,
     listGradebookAssessmentsController: listGradebookAssessments,
     getUnitResultsController: getUnitResults,
+    getClassResultsController: getClassResults,
+    getAdminSummaryController: getAdminSummary,
     getMisconceptionSummaryController: getMisconceptionSummary,
     createReteachCycleController: createReteachCycle,
     listReteachCyclesController: listReteachCycles,
@@ -212,5 +231,6 @@ export const {
     setGradebookAssessmentScoresController: setGradebookAssessmentScores,
     listFormAssessmentsController: listFormAssessments,
     getFormQuestionTagsController: getFormQuestionTags,
-    setFormQuestionTagsController: setFormQuestionTags
+    setFormQuestionTagsController: setFormQuestionTags,
+    setCurrentUnitController: setCurrentUnit
 } = curriculumLoopController;

@@ -115,6 +115,27 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
+    async getClassResults({ classId, subjectId, academicYear }) {
+        const response = await api.get('/curriculum-loop/class-results', {
+            params: scopeParams({ classId, subjectId, academicYear })
+        });
+        return toData(response);
+    },
+
+    async getAdminSummary(academicYear) {
+        const params = academicYear ? { academicYear } : {};
+        const response = await api.get('/curriculum-loop/admin-summary', { params });
+        return toData(response);
+    },
+
+    async setCurrentUnit({ mapId, unitKey }) {
+        const response = await api.put(
+            `/curriculum-loop/maps/${encodeURIComponent(mapId)}/current-unit`,
+            { unitKey }
+        );
+        return toData(response);
+    },
+
     async createReteachCycle({ classId, subjectId, academicYear, payload }) {
         const response = await api.post('/curriculum-loop/reteach-cycles', payload, {
             params: scopeParams({ classId, subjectId, academicYear })

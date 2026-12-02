@@ -5,7 +5,8 @@
   },
   "tabs": {
     "maps": "الخرائط",
-    "settings": "إعدادات القالب"
+    "settings": "إعدادات القالب",
+    "label": "أقسام المنهج"
   },
   "shared": {
     "loading": "جارٍ التحميل...",
@@ -69,7 +70,8 @@
       "title": "خرائط المنهج",
       "newMap": "خريطة جديدة",
       "searchPlaceholder": "ابحث في الخرائط",
-      "empty": "لم يتم العثور على خرائط منهج للفلاتر المحددة."
+      "empty": "لم يتم العثور على خرائط منهج للفلاتر المحددة.",
+      "allYears": "كل السنوات"
     },
     "detail": {
       "empty": "اختر خريطة منهج لعرض التفاصيل وسير العمل والتعليقات.",
@@ -77,7 +79,42 @@
       "exportPdf": "تصدير PDF",
       "printableHtml": "HTML قابل للطباعة",
       "newVersion": "إصدار جديد",
-      "dateWeek": "التاريخ/الأسبوع"
+      "dateWeek": "التاريخ/الأسبوع",
+      "export": "تصدير",
+      "stats": {
+        "units": "الوحدات",
+        "weeks": "الأسابيع",
+        "lessons": "الدروس",
+        "standards": "المعايير"
+      },
+      "counts": {
+        "lessons": {
+          "zero": "لا توجد دروس",
+          "one": "درس واحد",
+          "two": "درسان",
+          "few": "{{n}} دروس",
+          "many": "{{n}} درسًا",
+          "other": "{{n}} درس"
+        },
+        "standards": {
+          "zero": "لا توجد معايير",
+          "one": "معيار واحد",
+          "two": "معياران",
+          "few": "{{n}} معايير",
+          "many": "{{n}} معيارًا",
+          "other": "{{n}} معيار"
+        }
+      },
+      "workflowTitle": "الخطوة التالية",
+      "unitsTitle": "الوحدات والأسابيع",
+      "expandAll": "توسيع الكل",
+      "collapseAll": "طي الكل",
+      "noUnits": "لا توجد وحدات في هذه الخريطة بعد. عدّل الخريطة لإضافة وحدات أو استورد الدروس من ملف CSV.",
+      "currentUnit": "الوحدة الحالية",
+      "plannedLessons": "الدروس المخطط لها",
+      "noStandards": "لم تُربط معايير بعد",
+      "commentTarget": "التعليق على",
+      "commentType": "نوع التعليق"
     }
   },
   "workflow": {
@@ -115,7 +152,8 @@
     }
   },
   "history": {
-    "title": "سجل سير العمل"
+    "title": "سجل سير العمل",
+    "empty": "لا يوجد سجل لسير العمل بعد."
   },
   "editor": {
     "createTitle": "إنشاء خريطة منهج",
@@ -125,6 +163,7 @@
     "startWeek": "أسبوع البداية",
     "endWeek": "أسبوع النهاية",
     "saveMap": "حفظ الخريطة",
+    "noClassesForYear": "لا توجد صفوف معرّفة للعام الدراسي {{year}}.",
     "refineObjectives": "تحسين بالذكاء الاصطناعي",
     "refiningObjectives": "جارٍ التحسين...",
     "addObjective": "إضافة هدف",
@@ -151,7 +190,9 @@
       "stageLine": "المرحلة: {{stage}}",
       "applyAllSections": "تطبيق كل الأقسام",
       "applySelected": "تطبيق المحدد ({{count}})",
-      "suggestionSection": "{{title}} ({{count}} عناصر)"
+      "suggestionSection": "{{title}} ({{count}} عناصر)",
+      "standardsLoading": "جارٍ فحص المعايير في هذه الخريطة…",
+      "standardsDecisionsRequired": "اختر طريقة التعامل مع كل معيار مميّز قبل التطبيق."
     }
   },
   "settings": {

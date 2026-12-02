@@ -4,13 +4,15 @@ import {
     MAX_CSV_FILE_BYTES,
     csvImportReducer,
     initialCsvImportState,
-    missingDecisionCodes,
-    toApiOptions
+    missingStandardDecisions,
+    toApiOptions,
+    toStandardDecisionsPayload
 } from './csvImportState';
 
 const toError = (error) => ({
     code: error?.response?.data?.code || '',
-    message: error?.response?.data?.message || ''
+    message: error?.response?.data?.message || '',
+    details: error?.response?.data?.details || null
 });
 
 export const useCurriculumCsvImport = ({ mapId, updatedAt, onApplied, initialOptions } = {}) => {
@@ -55,7 +57,7 @@ export const useCurriculumCsvImport = ({ mapId, updatedAt, onApplied, initialOpt
             dispatch({ type: 'FILE_REJECTED', code: 'fileRequired' });
             return null;
         }
-        if (missingDecisionCodes(state).length > 0) {
+        if (missingStandardDecisions(state).length > 0) {
             dispatch({ type: 'PREVIEW_FAILED', error: { code: 'decisionsRequired', message: '' } });
             return null;
         }
@@ -64,7 +66,7 @@ export const useCurriculumCsvImport = ({ mapId, updatedAt, onApplied, initialOpt
             const result = await curriculumLoopService.applyMapCsvImport(mapId, {
                 csvText: state.csvText,
                 options: toApiOptions(state.options),
-                unmatchedCodeDecisions: state.decisions,
+                standardDecisions: toStandardDecisionsPayload(state.decisions),
                 ...(updatedAt ? { expectedUpdatedAt: updatedAt } : {})
             });
             onApplied?.(result);
@@ -75,8 +77,12 @@ export const useCurriculumCsvImport = ({ mapId, updatedAt, onApplied, initialOpt
         }
     }, [mapId, state, updatedAt, onApplied]);
 
-    const setDecision = useCallback((code, decision) => {
-        dispatch({ type: 'DECISION_SET', code, decision });
+    const setStandardDecision = useCallback((key, action) => {
+        dispatch({ type: 'STANDARD_DECISION_SET', key, action });
+    }, []);
+
+    const setStandardCode = useCallback((key, code) => {
+        dispatch({ type: 'STANDARD_CODE_SET', key, code });
     }, []);
 
     const changeOptions = useCallback((patch) => {
@@ -88,7 +94,8 @@ export const useCurriculumCsvImport = ({ mapId, updatedAt, onApplied, initialOpt
         chooseFile,
         preview,
         apply,
-        setDecision,
+        setStandardDecision,
+        setStandardCode,
         changeOptions,
         backToUpload: () => dispatch({ type: 'BACK_TO_UPLOAD' }),
         reset: () => dispatch({ type: 'RESET' })

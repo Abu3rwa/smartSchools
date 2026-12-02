@@ -10,7 +10,8 @@ import {
     unitResourceBodySchema,
     assessmentGroupParamsSchema,
     assessmentTagsBodySchema,
-    assessmentScoresBodySchema
+    assessmentScoresBodySchema,
+    reteachCycleBodySchema
 } from '../validators/curriculumLoopValidators.js';
 import {
     curriculumImportApplyBodySchema,
@@ -123,6 +124,25 @@ test('curriculumCsvApplyBodySchema accepts decisions and keeps unknown top-level
     }), /Invalid option/i);
 });
 
+test('curriculumCsvApplyBodySchema accepts standard decisions with edited codes', () => {
+    const parsed = curriculumCsvApplyBodySchema.parse({
+        csvText: 'x',
+        standardDecisions: {
+            'RL.5.1': { action: 'use_existing' },
+            'RL.5.2': { action: 'create', code: 'ELA.5.RL.2' },
+            'W.5.1': { action: 'skip' },
+            'W.5.2': { action: 'keep_both' }
+        }
+    });
+    assert.equal(parsed.standardDecisions['RL.5.2'].code, 'ELA.5.RL.2');
+    assert.equal(parsed.standardDecisions['W.5.2'].action, 'keep_both');
+
+    assert.throws(() => curriculumCsvApplyBodySchema.parse({
+        csvText: 'x',
+        standardDecisions: { 'RL.5.1': { action: 'drop' } }
+    }));
+});
+
 test('item standard links keep the priority flag', () => {
     const parsed = curriculumMapCreateBodySchema.parse({
         academicYear: '2026-2027',
@@ -231,5 +251,21 @@ test('assessmentScoresBodySchema validates student entries and score points', ()
     assert.throws(() => assessmentScoresBodySchema.parse({ entries: [{ studentId: 'bad-id', scores: [] }] }));
     assert.throws(() => assessmentScoresBodySchema.parse({
         entries: [{ studentId: '507f1f77bcf86cd799439011', scores: [{ standardId: '507f1f77bcf86cd799439012', points: -2 }] }]
+    }));
+});
+
+test('reteachCycleBodySchema accepts move_on without any students', () => {
+    const parsed = reteachCycleBodySchema.parse({
+        unitKey: 'u1',
+        standardId: '507f1f77bcf86cd799439011',
+        decision: 'move_on'
+    });
+    assert.equal(parsed.decision, 'move_on');
+    assert.equal(parsed.studentIds, undefined);
+
+    assert.throws(() => reteachCycleBodySchema.parse({
+        unitKey: 'u1',
+        standardId: '507f1f77bcf86cd799439011',
+        decision: 'later'
     }));
 });

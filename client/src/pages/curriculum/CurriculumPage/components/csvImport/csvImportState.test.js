@@ -4,8 +4,9 @@ import test from 'node:test';
 import {
     csvImportReducer,
     initialCsvImportState,
-    missingDecisionCodes,
-    toApiOptions
+    missingStandardDecisions,
+    toApiOptions,
+    toStandardDecisionsPayload
 } from './csvImportState.js';
 
 test('a selected file returns the dialog to the upload step with the CSV text', () => {
@@ -13,7 +14,7 @@ test('a selected file returns the dialog to the upload step with the CSV text', 
         ...initialCsvImportState,
         step: 'preview',
         preview: { format: 'pacing' },
-        decisions: { 'RL.5.1': 'skip' }
+        decisions: { 'RL.5.1': { action: 'skip', code: '' } }
     };
     const next = csvImportReducer(previewed, {
         type: 'FILE_SELECTED',
@@ -28,19 +29,82 @@ test('a selected file returns the dialog to the upload step with the CSV text', 
     assert.deepEqual(next.decisions, {});
 });
 
-test('preview loads seed an undecided choice for every unmatched code', () => {
+test('preview loads default new standards to create and leave clashes undecided', () => {
     const next = csvImportReducer(initialCsvImportState, {
         type: 'PREVIEW_LOADED',
-        preview: { unmatchedCodes: [{ code: 'RL.5.1' }, { code: 'W.5.2' }] }
+        preview: {
+            standards: {
+                entries: [
+                    { key: 'RL.5.1', code: 'RL.5.1', status: 'new', suggestedCode: 'RL.5.1' },
+                    { key: 'W.5.2', code: 'W.5.2', status: 'matched' },
+                    { key: 'RI.5.3', code: 'RI.5.3', status: 'clash', reason: 'description_differs' }
+                ]
+            }
+        }
     });
 
     assert.equal(next.step, 'preview');
     assert.equal(next.busy, false);
-    assert.deepEqual(next.decisions, { 'RL.5.1': '', 'W.5.2': '' });
-    assert.deepEqual(missingDecisionCodes(next), ['RL.5.1', 'W.5.2']);
+    assert.deepEqual(next.decisions, {
+        'RL.5.1': { action: 'create', code: 'RL.5.1' },
+        'RI.5.3': { action: '', code: 'RI.5.3' }
+    });
+    assert.deepEqual(missingStandardDecisions(next), ['RI.5.3']);
 
-    const decided = csvImportReducer(next, { type: 'DECISION_SET', code: 'RL.5.1', decision: 'skip' });
-    assert.deepEqual(missingDecisionCodes(decided), ['W.5.2']);
+    const decided = csvImportReducer(next, { type: 'STANDARD_DECISION_SET', key: 'RI.5.3', action: 'use_existing' });
+    assert.deepEqual(missingStandardDecisions(decided), []);
+    assert.equal(decided.decisions['RI.5.3'].action, 'use_existing');
+    assert.equal(decided.decisions['RI.5.3'].code, 'RI.5.3');
+});
+
+test('a clash is resolved by skipping, keeping both, or picking an existing standard', () => {
+    const preview = {
+        ...initialCsvImportState,
+        step: 'preview',
+        preview: {
+            standards: {
+                entries: [{ key: 'RI.5.3', code: 'RI.5.3', status: 'clash', reason: 'different_scope' }]
+            }
+        },
+        decisions: { 'RI.5.3': { action: '', code: 'RI.5.3' } }
+    };
+
+    for (const action of ['skip', 'keep_both', 'use_existing']) {
+        const next = csvImportReducer(preview, { type: 'STANDARD_DECISION_SET', key: 'RI.5.3', action });
+        assert.equal(next.decisions['RI.5.3'].action, action);
+        assert.deepEqual(missingStandardDecisions(next), []);
+    }
+});
+
+test('a code can be edited inline on a new standard', () => {
+    const previewed = {
+        ...initialCsvImportState,
+        step: 'preview',
+        preview: {
+            standards: { entries: [{ key: 'ELA-G5-U1-1', code: 'ELA-G5-U1-1', status: 'new' }] }
+        },
+        decisions: { 'ELA-G5-U1-1': { action: 'create', code: 'ELA-G5-U1-1' } }
+    };
+    const next = csvImportReducer(previewed, { type: 'STANDARD_CODE_SET', key: 'ELA-G5-U1-1', code: 'ELA.5.RL.2' });
+
+    assert.deepEqual(next.decisions['ELA-G5-U1-1'], { action: 'create', code: 'ELA.5.RL.2' });
+    assert.deepEqual(toStandardDecisionsPayload(next.decisions), {
+        'ELA-G5-U1-1': { action: 'create', code: 'ELA.5.RL.2' }
+    });
+});
+
+test('the apply payload drops empty choices and never sends a code with skip', () => {
+    assert.deepEqual(
+        toStandardDecisionsPayload({
+            'RL.5.1': { action: 'create', code: 'RL.5.1' },
+            'W.5.2': { action: 'skip', code: 'W.5.2' },
+            'RI.5.3': { action: '', code: 'RI.5.3' }
+        }),
+        {
+            'RL.5.1': { action: 'create', code: 'RL.5.1' },
+            'W.5.2': { action: 'skip' }
+        }
+    );
 });
 
 test('changing options invalidates the preview and returns to upload', () => {
@@ -48,7 +112,7 @@ test('changing options invalidates the preview and returns to upload', () => {
         ...initialCsvImportState,
         step: 'preview',
         preview: { format: 'pacing' },
-        decisions: { 'RL.5.1': 'custom' }
+        decisions: { 'RL.5.1': { action: 'create', code: 'RL.5.1' } }
     };
     const next = csvImportReducer(previewed, { type: 'OPTION_CHANGED', patch: { startWeek: 7 } });
 

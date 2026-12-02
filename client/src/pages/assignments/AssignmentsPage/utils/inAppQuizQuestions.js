@@ -68,7 +68,7 @@ const toBlanksFromQuestion = (question) => {
 export const createInAppQuestion = (questionType) => {
     switch (questionType) {
         case 'true_false':
-            return { questionType, questionText: '', correctAnswer: 'true' };
+            return { questionType, questionText: '', correctAnswer: 'true', standard: '' };
         case 'short_answer':
             return {
                 questionType,
@@ -77,7 +77,8 @@ export const createInAppQuestion = (questionType) => {
                 acceptableAnswers: [],
                 gradingMode: 'normalized_match',
                 modelAnswer: '',
-                rubric: ''
+                rubric: '',
+                standard: ''
             };
         case 'multiple_select':
             return {
@@ -85,14 +86,16 @@ export const createInAppQuestion = (questionType) => {
                 questionText: '',
                 options: normalizeInAppOptions([], { max: PRACTICE_MAX_OPTIONS }),
                 correctAnswer: '',
+                standard: ''
             };
         case 'fill_in_blank':
-            return { questionType, questionText: '', blanks: [] };
+            return { questionType, questionText: '', blanks: [], standard: '' };
         case 'matching':
             return {
                 questionType,
                 questionText: '',
                 matchingPairs: Array.from({ length: MIN_PAIRS }, () => ({ left: '', right: '' })),
+                standard: ''
             };
         case 'multiple_choice':
         default:
@@ -101,6 +104,7 @@ export const createInAppQuestion = (questionType) => {
                 questionText: '',
                 options: normalizeInAppOptions([], { max: MULTIPLE_CHOICE_MAX_OPTIONS }),
                 correctAnswer: '',
+                standard: ''
             };
     }
 };
@@ -117,6 +121,7 @@ export const normalizeInAppQuestion = (question = {}) => {
             questionText: text(question.questionText),
             options: normalizeInAppOptions(question.options, { max: MULTIPLE_CHOICE_MAX_OPTIONS }),
             correctAnswer: text(question.correctAnswer).toUpperCase(),
+            standard: text(question.standard),
         };
     }
 
@@ -126,6 +131,7 @@ export const normalizeInAppQuestion = (question = {}) => {
             questionType,
             questionText: text(question.questionText),
             correctAnswer: value === 'false' ? 'false' : 'true',
+            standard: text(question.standard),
         };
     }
 
@@ -146,6 +152,7 @@ export const normalizeInAppQuestion = (question = {}) => {
             gradingMode: rubricMode ? 'rubric' : 'normalized_match',
             modelAnswer: text(question.modelAnswer),
             rubric: text(question.rubric),
+            standard: text(question.standard),
         };
     }
 
@@ -155,6 +162,7 @@ export const normalizeInAppQuestion = (question = {}) => {
             questionText: text(question.questionText),
             options: normalizeInAppOptions(question.options, { max: PRACTICE_MAX_OPTIONS }),
             correctAnswer: parseChoiceKeySet(question.correctAnswer).join(PRACTICE_PAIR_SEPARATOR),
+            standard: text(question.standard),
         };
     }
 
@@ -163,6 +171,7 @@ export const normalizeInAppQuestion = (question = {}) => {
             questionType,
             questionText: text(question.questionText),
             blanks: toBlanksFromQuestion(question),
+            standard: text(question.standard),
         };
     }
 
@@ -173,6 +182,7 @@ export const normalizeInAppQuestion = (question = {}) => {
         questionType: 'matching',
         questionText: text(question.questionText),
         matchingPairs,
+        standard: text(question.standard),
     };
 };
 

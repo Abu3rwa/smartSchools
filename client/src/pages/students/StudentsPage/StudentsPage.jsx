@@ -100,6 +100,7 @@ const StudentsPage = () => {
     const [formData, setFormData] = useState({
         firstName: '',
         lastName: '',
+        arabicName: '',
         externalName: '',
         studentId: '',
         email: '',
@@ -291,6 +292,7 @@ const StudentsPage = () => {
         setFormData({
             firstName: student.firstName || '',
             lastName: student.lastName || '',
+            arabicName: student.arabicName || '',
             externalName: student.externalName || '',
             studentId: student.studentId || '',
             email: student.email || '',
@@ -325,6 +327,7 @@ const StudentsPage = () => {
         setFormData({
             firstName: '',
             lastName: '',
+            arabicName: '',
             externalName: '',
             studentId: '',
             email: '',

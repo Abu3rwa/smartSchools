@@ -1,4 +1,58 @@
 {
+  "quizResults": {
+    "action": "Quiz results",
+    "title": "Quiz results",
+    "kinds": {
+      "inAppQuiz": "In-app quiz",
+      "googleForm": "Google Form"
+    },
+    "stats": {
+      "submitted": "Submitted",
+      "notStarted": "Not started",
+      "needsReview": "Needs review",
+      "average": "Class average"
+    },
+    "filters": {
+      "label": "Filter students",
+      "all": "All",
+      "needs_review": "Needs review",
+      "not_started": "Not started"
+    },
+    "sort": {
+      "label": "Sort",
+      "name": "Name",
+      "scoreLow": "Lowest score",
+      "scoreHigh": "Highest score"
+    },
+    "search": "Search by student name",
+    "results": {
+      "correct": "Correct",
+      "wrong": "Wrong",
+      "pending": "Needs review",
+      "unanswered": "Unanswered"
+    },
+    "statuses": {
+      "not_started": "Not started",
+      "in_progress": "In progress",
+      "submitted": "Submitted",
+      "released": "Released",
+      "needs_review": "Needs review"
+    },
+    "cellLabel": "Question {{n}}: {{result}}. Answer: {{answer}}",
+    "question": "Question {{n}}",
+    "shortQuestion": "Q{{n}}",
+    "percentCorrect": "{{percent}}% correct",
+    "notMarked": "Not marked yet",
+    "student": "Student",
+    "gridLabel": "Quiz results by student and question",
+    "empty": "No students are assigned to this quiz.",
+    "noMatches": "No students match this search or filter.",
+    "noneStarted": "No student has started this quiz yet.",
+    "loading": "Loading quiz results…",
+    "loadFailed": "Quiz results could not be loaded.",
+    "retry": "Retry",
+    "close": "Close quiz results"
+  },
   "header": {
     "title": "Assignments",
     "integrations": "Integrations",
@@ -248,6 +302,7 @@
     "questionNumber": "Question {{number}}",
     "prompt": "Question",
     "questionType": "Question type",
+    "standard": "Standard (optional)",
     "types": {
       "multiple_choice": "Multiple choice",
       "true_false": "True / false",
@@ -386,12 +441,21 @@
     "linkedLessons": "Linked lesson plans:",
     "saving": "Saving…",
     "savingProgress": "Saving grades and sending notifications…",
+    "needsReview": "Needs review",
+    "assessmentStatus": {
+      "not_started": "Not started",
+      "in_progress": "In progress",
+      "submitted": "Submitted",
+      "released": "Released"
+    },
     "save": "Save Assignment Grades",
     "excuse": "Excuse",
     "excused": "Excused",
     "undoExcuse": "Undo",
     "excuseHint": "Excused students are excluded from ungraded and overdue counts.",
-    "confirmExcuse": "Excuse this student? Any marks typed for them will be cleared."
+    "confirmExcuse": "Excuse this student? Any marks typed for them will be cleared.",
+    "quizRemarksHint": "Quiz marks come from the quiz. You can add remarks once a student's score is in the gradebook.",
+    "saveRemarks": "Save remarks"
   },
   "classroom": {
     "badge": "Google Classroom: {{state}}",
@@ -596,6 +660,7 @@
     "questionNumber": "Question {{number}}",
     "prompt": "Question",
     "questionType": "Question type",
+    "standard": "Standard (optional)",
     "multipleChoice": "Multiple choice",
     "trueFalse": "True / false",
     "shortAnswer": "Short answer",
@@ -787,7 +852,9 @@
     "saveGradesFailed": "Failed to save grades",
     "studentExcused": "Student marked as excused",
     "excuseRemoved": "Excuse removed",
-    "excuseFailed": "Could not update the excuse"
+    "excuseFailed": "Could not update the excuse",
+    "remarksSaved": "Remarks saved",
+    "saveRemarksFailed": "Could not save remarks"
   },
   "student": {
     "header": {
@@ -943,5 +1010,17 @@
       "gradebook": "Gradebook",
       "recorded": "Recorded"
     }
+  },
+  "resultCard": {
+    "heading": "Quiz Result",
+    "marksEarned": "Marks earned",
+    "totalMarks": "Total marks",
+    "score": "Score",
+    "button": "Result card",
+    "download": "Download result card",
+    "downloadFor": "Download result card for {{name}}",
+    "preparing": "Preparing…",
+    "downloaded": "Result card downloaded",
+    "failed": "Could not create the result card"
   }
 }

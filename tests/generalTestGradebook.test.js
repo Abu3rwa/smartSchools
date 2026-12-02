@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import Grade from "../models/Grade.js";
+import GradebookConfig from "../models/GradebookConfig.js";
 import logger from "../utils/logger.js";
 import {
   gradeTypeFromGradebookCategory,
@@ -73,7 +74,13 @@ test("a withheld or in-progress score never creates a grade", async () => {
   );
 });
 
+const noGradebookConfig = (t) =>
+  t.mock.method(GradebookConfig, "findOne", () => ({
+    sort: () => ({ lean: async () => null }),
+  }));
+
 test("a released score writes one grade under the chosen category", async (t) => {
+  noGradebookConfig(t);
   t.mock.method(Grade, "findOne", () => ({ select: () => ({ lean: async () => null }) }));
   let saved = null;
   t.mock.method(Grade.prototype, "save", async function save() {
@@ -97,7 +104,26 @@ test("a released score writes one grade under the chosen category", async (t) =>
   assert.equal(String(saved.teacher), assignment.teacher);
 });
 
+test("a new grade carries month and semester because validation runs before the pre-save hook", async (t) => {
+  noGradebookConfig(t);
+  t.mock.method(Grade, "findOne", () => ({ select: () => ({ lean: async () => null }) }));
+  let saved = null;
+  t.mock.method(Grade.prototype, "save", async function save() {
+    saved = this;
+    return this;
+  });
+
+  await syncGeneralTestGrade({ schoolId: "school-1", assignment, entry: releasedEntry });
+
+  const errors = saved.validateSync()?.errors || {};
+  assert.equal(errors.month, undefined);
+  assert.equal(errors.semester, undefined);
+  assert.equal(saved.month, 11);
+  assert.equal(saved.semester, 1);
+});
+
 test("an existing grade row is updated, not duplicated", async (t) => {
+  noGradebookConfig(t);
   t.mock.method(Grade, "findOne", () => ({ select: () => ({ lean: async () => ({ _id: "grade-1" }) }) }));
   let updated = null;
   t.mock.method(Grade, "findByIdAndUpdate", async (id, update) => {
@@ -120,6 +146,7 @@ test("an existing grade row is updated, not duplicated", async (t) => {
 
 test("a sync failure is logged and never throws into the assessment flow", async (t) => {
   const errors = [];
+  noGradebookConfig(t);
   t.mock.method(logger, "error", (message, meta) => errors.push({ message, meta }));
   t.mock.method(Grade, "findOne", () => ({ select: () => ({ lean: async () => null }) }));
   t.mock.method(Grade.prototype, "save", async () => {

@@ -14,7 +14,8 @@ test('Google Forms question CSV template imports multiple-choice, true/false, an
         title: 'Which number is even?',
         options: ['3', '4', '5', '7'],
         correctAnswer: '4',
-        points: 1
+        points: 1,
+        standard: ''
     });
     assert.equal(questions[1].correctAnswer, 'True');
     assert.equal(questions[2].type, 'short_answer');
@@ -57,6 +58,23 @@ test('imports the existing option_a through option_d question CSV layout and ans
     const [question] = parseGoogleFormQuestionCsv(csv);
     assert.equal(question.correctAnswer, 'green');
     assert.deepEqual(question.options, ['red', 'blue', 'green', 'yellow']);
+});
+
+test('an optional standard column carries its code onto each question', () => {
+    const csv = [
+        'question_type,question_text,options,correct_answer,standard',
+        'multiple_choice,Which number is even?,3|4|5|7,4,5.NBT.1',
+        'true_false,A triangle has three sides.,,True,'
+    ].join('\r\n');
+
+    const questions = parseGoogleFormQuestionCsv(csv);
+    assert.equal(questions[0].standard, '5.NBT.1');
+    assert.equal(questions[1].standard, '');
+});
+
+test('the sample template advertises the optional standard column', () => {
+    const [header] = buildGoogleFormQuestionCsvTemplate().replace(/^\uFEFF/, '').split('\r\n');
+    assert.equal(header.split(',')[header.split(',').length - 1], 'standard');
 });
 
 test('rejects invalid choice answer, duplicate choices, and excessive question counts', () => {

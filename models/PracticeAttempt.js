@@ -30,6 +30,12 @@ const practiceAttemptSchema = new mongoose.Schema(
       ref: "PracticeSession",
       default: null,
     },
+    // The pool question a served attempt came from. Optional so attempts written
+    // before this field existed still fall back to matching by question text.
+    questionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
     // Question details
     instruction: {
       type: String,

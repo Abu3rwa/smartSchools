@@ -1,16 +1,17 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
-import { HiOutlineArrowLeft, HiOutlineDownload, HiOutlineUpload, HiOutlineX } from 'react-icons/hi';
+import { HiOutlineArrowLeft, HiOutlineDocumentText, HiOutlineDownload, HiOutlineUpload, HiOutlineX } from 'react-icons/hi';
 import useFocusTrap from '../../../../../hooks/useFocusTrap';
 import { downloadBlob } from '../../../../../utils/downloadBlob';
 import { useCurriculumCsvImport } from './useCurriculumCsvImport';
-import { missingDecisionCodes } from './csvImportState';
+import { missingStandardDecisions } from './csvImportState';
+import StandardsReviewList from './StandardsReviewList';
 import './CurriculumCsvImportModal.css';
 
 const TEMPLATE_CSV = [
     'Unit,Week,Lesson,Date,Standards,Skills,Objectives,Essential Questions,Resources',
-    'Unit 1,1,Sample lesson,2026-01-21,RL.5.1;RL.5.2,Summarize,Identify theme,Why do we read?,Anchor text'
+    'Unit 1,1,Sample lesson,2026-01-21,RL.5.1 – Quote accurately from a text;RL.5.2,Summarize,Identify theme,Why do we read?,Anchor text'
 ].join('\n');
 
 const ERROR_MESSAGE_KEYS = {
@@ -23,10 +24,15 @@ const ERROR_MESSAGE_KEYS = {
     CSV_INVALID: 'invalidFormat',
     TARGET_UNIT_REQUIRED: 'unitRequired',
     TARGET_UNIT_MISSING: 'targetUnitMissing',
-    UNMATCHED_DECISIONS_REQUIRED: 'decisionsRequired',
+    STANDARDS_DECISIONS_REQUIRED: 'decisionsRequired',
+    STANDARDS_INVALID: 'invalidStandard',
     VERSION_CONFLICT: 'versionConflict',
     FEATURE_LOCKED: 'featureLocked'
 };
+
+const STEP_KEYS = ['upload', 'preview', 'apply'];
+
+const PRIMARY_COUNT_KEYS = new Set(['rows', 'lessons']);
 
 const COUNT_KEYS = [
     'rows',
@@ -61,13 +67,14 @@ const CurriculumCsvImportModal = ({ map, onClose, onApplied }) => {
         startWeek: firstSection ? nextWeekForSection(firstSection) : 1
     }));
 
-    const { state, chooseFile, preview, apply, setDecision, changeOptions, backToUpload } = useCurriculumCsvImport({
+    const { state, chooseFile, preview, apply, setStandardDecision, setStandardCode, changeOptions, backToUpload } = useCurriculumCsvImport({
         mapId: map?._id,
         updatedAt: map?.updatedAt,
         onApplied,
         initialOptions
     });
 
+    const [dragActive, setDragActive] = useState(false);
     const dialogRef = useRef(null);
     const chooseFileButtonRef = useRef(null);
     useFocusTrap({
@@ -81,7 +88,7 @@ const CurriculumCsvImportModal = ({ map, onClose, onApplied }) => {
     const errorMessage = errorKey
         ? t(`curriculumLoop:csvImport.errors.${errorKey}`)
         : (state.error?.message || t('curriculumLoop:csvImport.errors.previewFailed'));
-    const missingDecisions = missingDecisionCodes(state);
+    const missingDecisions = missingStandardDecisions(state);
     const canApply = state.preview && missingDecisions.length === 0 && !state.busy;
 
     const handleTargetModeChange = (targetMode) => {
@@ -105,27 +112,68 @@ const CurriculumCsvImportModal = ({ map, onClose, onApplied }) => {
         onClose();
     };
 
+    const handleDrop = (event) => {
+        event.preventDefault();
+        setDragActive(false);
+        if (state.busy) return;
+        const file = event.dataTransfer?.files?.[0];
+        if (file) chooseFile(file);
+    };
+
+    const activeStepIndex = state.step === 'upload' ? 0 : 1;
+
+    const renderSteps = () => (
+        <ol className="csv-import-steps">
+            {STEP_KEYS.map((key, index) => (
+                <li
+                    key={key}
+                    className={index === activeStepIndex ? 'is-active' : index < activeStepIndex ? 'is-done' : ''}
+                    aria-current={index === activeStepIndex ? 'step' : undefined}
+                >
+                    {t(`curriculumLoop:csvImport.steps.${key}`)}
+                </li>
+            ))}
+        </ol>
+    );
+
     const renderCounts = () => (
         <div className="csv-import-summary">
             {COUNT_KEYS
                 .filter((key) => state.preview?.counts?.[key] !== undefined)
-                .map((key) => (
-                    <div key={key}>
-                        <strong>{state.preview.counts[key]}</strong>
-                        <span>{t(`curriculumLoop:csvImport.counts.${key}`)}</span>
-                    </div>
-                ))}
+                .filter((key) => PRIMARY_COUNT_KEYS.has(key) || Number(state.preview.counts[key]) > 0)
+                .map((key) => {
+                    const tone = key === 'lessons' ? 'is-primary' : PRIMARY_COUNT_KEYS.has(key) ? '' : 'is-issue';
+                    return (
+                        <div key={key} className={tone}>
+                            <strong>{state.preview.counts[key]}</strong>
+                            <span>{t(`curriculumLoop:csvImport.counts.${key}`)}</span>
+                        </div>
+                    );
+                })}
         </div>
     );
 
     const renderUploadStep = () => (
         <>
-            <div className="csv-import-actions">
-                <button type="button" className="btn btn-secondary btn-sm" onClick={handleDownloadTemplate}>
-                    <HiOutlineDownload size={16} /> {t('curriculumLoop:csvImport.actions.downloadTemplate')}
-                </button>
+            <div
+                className={`csv-import-dropzone${dragActive ? ' is-dragging' : ''}${state.fileName ? ' has-file' : ''}`}
+                onDragOver={(event) => {
+                    event.preventDefault();
+                    if (!dragActive) setDragActive(true);
+                }}
+                onDragLeave={() => setDragActive(false)}
+                onDrop={handleDrop}
+            >
+                {state.fileName
+                    ? <HiOutlineDocumentText size={28} aria-hidden="true" />
+                    : <HiOutlineUpload size={28} aria-hidden="true" />}
+                <p className="csv-import-dropzone-text">
+                    {state.fileName
+                        ? <strong><bdi>{state.fileName}</bdi></strong>
+                        : t('curriculumLoop:csvImport.dropHint')}
+                </p>
                 <button ref={chooseFileButtonRef} type="button" className="btn btn-secondary btn-sm" onClick={() => fileInputRef.current?.click()}>
-                    <HiOutlineUpload size={16} /> {state.fileName || t('curriculumLoop:csvImport.actions.chooseFile')}
+                    {state.fileName ? t('curriculumLoop:csvImport.actions.changeFile') : t('curriculumLoop:csvImport.actions.chooseFile')}
                 </button>
                 <input
                     ref={fileInputRef}
@@ -139,6 +187,13 @@ const CurriculumCsvImportModal = ({ map, onClose, onApplied }) => {
                     }}
                 />
             </div>
+            <p className="csv-import-template-hint">
+                {t('curriculumLoop:csvImport.templateHint')}
+                {' '}
+                <button type="button" className="btn btn-ghost btn-sm" onClick={handleDownloadTemplate}>
+                    <HiOutlineDownload size={16} aria-hidden="true" /> {t('curriculumLoop:csvImport.actions.downloadTemplate')}
+                </button>
+            </p>
 
             <fieldset className="csv-import-target">
                 <legend>{t('curriculumLoop:csvImport.fields.targetUnit')}</legend>
@@ -207,9 +262,17 @@ const CurriculumCsvImportModal = ({ map, onClose, onApplied }) => {
             )}
 
             <div className="csv-import-units">
-                {(state.preview?.unitsPreview || []).map((unit) => (
-                    <div key={`${unit.mode}-${unit.unitKey || unit.title}`} className="csv-import-unit">
-                        <h4>{unit.title}</h4>
+                {(state.preview?.unitsPreview || []).map((unit, unitIndex) => (
+                    <details key={`${unit.mode}-${unit.unitKey || unit.title}`} className="csv-import-unit" open={unitIndex === 0}>
+                        <summary>
+                            <span className="csv-import-unit-title">{unit.title}</span>
+                            <span className="csv-import-unit-meta">
+                                {t('curriculumLoop:csvImport.unitSummary', {
+                                    items: unit.items.length,
+                                    lessons: unit.items.reduce((total, item) => total + (Number(item.lessonCount) || 0), 0)
+                                })}
+                            </span>
+                        </summary>
                         <div className="csv-import-table-scroll">
                             <table className="data-table">
                                 <thead>
@@ -230,41 +293,18 @@ const CurriculumCsvImportModal = ({ map, onClose, onApplied }) => {
                                 </tbody>
                             </table>
                         </div>
-                    </div>
+                    </details>
                 ))}
             </div>
 
-            {(state.preview?.unmatchedCodes || []).length > 0 && (
-                <fieldset className="csv-import-unmatched">
-                    <legend>{t('curriculumLoop:csvImport.unmatched.title')}</legend>
-                    <p className="empty-hint">{t('curriculumLoop:csvImport.unmatched.hint')}</p>
-                    <ul>
-                        {state.preview.unmatchedCodes.map((entry) => (
-                            <li key={entry.code}>
-                                <code>{entry.code}</code>
-                                <span>{entry.occurrences}</span>
-                                <label>
-                                    <input
-                                        type="radio"
-                                        name={`csv-decision-${entry.code}`}
-                                        checked={state.decisions[entry.code] === 'skip'}
-                                        onChange={() => setDecision(entry.code, 'skip')}
-                                    />
-                                    {t('curriculumLoop:csvImport.unmatched.skip')}
-                                </label>
-                                <label>
-                                    <input
-                                        type="radio"
-                                        name={`csv-decision-${entry.code}`}
-                                        checked={state.decisions[entry.code] === 'custom'}
-                                        onChange={() => setDecision(entry.code, 'custom')}
-                                    />
-                                    {t('curriculumLoop:csvImport.unmatched.keep')}
-                                </label>
-                            </li>
-                        ))}
-                    </ul>
-                </fieldset>
+            <StandardsReviewList
+                entries={state.preview?.standards?.entries || []}
+                decisions={state.decisions}
+                onDecision={setStandardDecision}
+                onCodeChange={setStandardCode}
+            />
+            {missingDecisions.length > 0 && (
+                <p className="error-text">{t('curriculumLoop:csvImport.errors.decisionsRequired')}</p>
             )}
         </>
     );
@@ -279,10 +319,11 @@ const CurriculumCsvImportModal = ({ map, onClose, onApplied }) => {
                     </button>
                 </div>
                 <p className="text-muted">{t('curriculumLoop:csvImport.intro')}</p>
+                {renderSteps()}
 
                 {state.step === 'upload' ? renderUploadStep() : renderPreviewStep()}
 
-                {state.error && <p className="error-text">{errorMessage}</p>}
+                {state.error && <p className="error-text" role="alert">{errorMessage}</p>}
 
                 <div className="csv-import-footer">
                     {state.step === 'preview' && (
@@ -290,7 +331,7 @@ const CurriculumCsvImportModal = ({ map, onClose, onApplied }) => {
                             <HiOutlineArrowLeft size={16} /> {t('curriculumLoop:csvImport.actions.back')}
                         </button>
                     )}
-                    <button type="button" className="btn btn-ghost" onClick={onClose}>{t('curriculumLoop:csvImport.actions.close')}</button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>{t('curriculumLoop:csvImport.actions.close')}</button>
                     {state.step === 'upload' ? (
                         <button type="button" className="btn btn-primary" onClick={preview} disabled={!state.csvText || state.busy}>
                             {state.busy ? t('curriculumLoop:csvImport.actions.previewing') : t('curriculumLoop:csvImport.actions.preview')}

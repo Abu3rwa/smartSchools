@@ -1,0 +1,124 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  OTHER_STRAND,
+  buildCsv,
+  buildGridRows,
+  buildStrands,
+  levelOrder,
+  strandOf
+} from './gridView.js';
+
+const standards = [
+  { id: 's1', code: 'RL.5.1', name: 'Read closely' },
+  { id: 's2', code: 'RL.5.2', name: 'Theme' },
+  { id: 's3', code: 'RI.5.1', name: 'Quote accurately' },
+  { id: 's4', code: 'L.5.1', name: 'Grammar' }
+];
+const students = [
+  { id: 'st1', name: 'Bilal' },
+  { id: 'st2', name: 'Aya' },
+  { id: 'st3', name: 'Huda' }
+];
+const cells = [
+  { studentId: 'st1', standardId: 's1', level: 'met' },
+  { studentId: 'st1', standardId: 's2', level: 'not_yet' },
+  { studentId: 'st2', standardId: 's1', level: 'met' },
+  { studentId: 'st2', standardId: 's2', level: 'met' },
+  { studentId: 'st3', standardId: 's1', level: 'insufficient' }
+];
+const summaries = new Map([
+  ['s1', { standardId: 's1', met: 2, notYet: 0, insufficient: 1, noEvidence: 0 }],
+  ['s2', { standardId: 's2', met: 1, notYet: 1, insufficient: 0, noEvidence: 1 }]
+]);
+
+test('strandOf reads the letter strand from common code shapes', () => {
+  assert.equal(strandOf({ code: 'RL.5.1' }), 'RL');
+  assert.equal(strandOf({ code: 'ELA.5.L.1.A' }), 'L');
+  assert.equal(strandOf({ code: '5.RI.2' }), 'RI');
+  assert.equal(strandOf({ code: 'W.5.3' }), 'W');
+  assert.equal(strandOf({ code: '5.3' }), OTHER_STRAND);
+  assert.equal(strandOf({}), OTHER_STRAND);
+});
+
+test('buildStrands groups standards in first-seen order', () => {
+  const strands = buildStrands(standards);
+  assert.deepEqual(strands.map((strand) => strand.key), ['RL', 'RI', 'L']);
+  assert.equal(strands[0].standards.length, 2);
+});
+
+test('levelOrder puts not-yet first and met last', () => {
+  assert.ok(levelOrder('not_yet') < levelOrder('insufficient'));
+  assert.ok(levelOrder('insufficient') < levelOrder('no_evidence'));
+  assert.ok(levelOrder('no_evidence') < levelOrder('met'));
+  assert.equal(levelOrder(undefined), levelOrder('no_evidence'));
+});
+
+test('rows carry per-student mastered and not-yet counts', () => {
+  const view = buildGridRows({ students, standards, cells, summaryMap: summaries });
+  const bilal = view.rows.find((row) => row.student.id === 'st1');
+  assert.equal(bilal.mastered, 1);
+  assert.equal(bilal.notYet, 1);
+  assert.equal(view.rows[0].student.name, 'Aya');
+});
+
+test('footer stats use the server summaries, not the filtered rows', () => {
+  const view = buildGridRows({
+    students,
+    standards,
+    cells,
+    summaryMap: summaries,
+    query: 'Bilal'
+  });
+  const first = view.standardsWithStats.find((stat) => stat.standard.id === 's1');
+  assert.equal(first.met, 2);
+  assert.equal(first.total, 3);
+  assert.equal(first.percent, 67);
+});
+
+test('filters: hidden strand, strand filter, support only, status', () => {
+  const noL = buildGridRows({
+    students, standards, cells, summaryMap: summaries,
+    hiddenStrands: new Set(['L'])
+  });
+  assert.deepEqual(noL.visibleStrands.map((strand) => strand.key), ['RL', 'RI']);
+
+  const onlyRI = buildGridRows({
+    students, standards, cells, summaryMap: summaries, strandFilter: 'RI'
+  });
+  assert.deepEqual(onlyRI.visibleStandards.map((standard) => standard.id), ['s3']);
+
+  const support = buildGridRows({
+    students, standards, cells, summaryMap: summaries, needsSupportOnly: true
+  });
+  assert.deepEqual(support.rows.map((row) => row.student.id), ['st1']);
+
+  const notYet = buildGridRows({
+    students, standards, cells, summaryMap: summaries, statusFilter: 'not_yet'
+  });
+  assert.deepEqual(notYet.rows.map((row) => row.student.id), ['st1']);
+});
+
+test('sorting by name, mastered count and a single standard', () => {
+  const byMastered = buildGridRows({
+    students, standards, cells, summaryMap: summaries, sortKey: 'mastered'
+  });
+  assert.equal(byMastered.rows[0].student.id, 'st2');
+
+  const byStandard = buildGridRows({
+    students, standards, cells, summaryMap: summaries, sortKey: 'standard:s2'
+  });
+  assert.deepEqual(byStandard.rows.map((row) => row.student.id), ['st1', 'st3', 'st2']);
+});
+
+test('buildCsv quotes names and adds a BOM', () => {
+  const csv = buildCsv({
+    standards,
+    rows: [{ student: { name: 'Ali, Jr.' }, cells: [{ level: 'met' }], mastered: 1 }],
+    levelLabels: { met: 'Met', not_yet: 'Not yet', insufficient: 'Not enough', no_evidence: 'No evidence' }
+  });
+  assert.ok(csv.startsWith('\uFEFF'));
+  assert.ok(csv.includes('"Ali, Jr."'));
+  assert.ok(csv.includes('RL.5.1'));
+  assert.ok(csv.includes('Met'));
+});

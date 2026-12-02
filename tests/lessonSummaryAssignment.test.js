@@ -6,6 +6,7 @@ import AssignmentType from '../models/AssignmentType.js';
 import Class from '../models/Class.js';
 import Grade from '../models/Grade.js';
 import Student from '../models/Student.js';
+import StandardsGradebookEntry from '../models/StandardsGradebookEntry.js';
 import Teacher from '../models/Teacher.js';
 import {
     createAssignment,
@@ -289,6 +290,58 @@ test('the gradebook endpoint stays readable and flags the assignment ungraded', 
     assert.equal(response.body.data.isGraded, false);
     assert.equal(response.body.data.assignment.isGraded, false);
     assert.deepEqual(response.body.data.rows, []);
+});
+
+test('the gradebook endpoint exposes submitted in-app quiz results', async (t) => {
+    const assignment = {
+        _id: 'assignment-1',
+        school: 'school-1',
+        class: 'class-1',
+        subject: 'subject-1',
+        status: 'published',
+        isGraded: true,
+        maxMarks: 10,
+        assignmentTypeKey: 'quiz',
+        title: 'Matter quiz',
+        scope: 'class',
+        excusedStudentIds: [],
+        metadata: { inAppQuiz: { standardAssignmentId: 'quiz-1' } },
+    };
+    t.mock.method(Assignment, 'findOne', () => ({
+        populate() { return this; },
+        lean: async () => assignment
+    }));
+    t.mock.method(Student, 'find', () => ({
+        select: () => ({ lean: async () => [{
+            _id: 'student-1',
+            firstName: 'Areen',
+            lastName: 'Hassan',
+            studentId: 'S-1',
+        }] })
+    }));
+    t.mock.method(Grade, 'find', () => ({
+        select: () => ({ lean: async () => [] })
+    }));
+    t.mock.method(StandardsGradebookEntry, 'find', () => ({
+        select: () => ({ lean: async () => [{
+            student: 'student-1',
+            status: 'submitted',
+            score: 7.5,
+            maxScore: 10,
+            submittedAt: '2026-12-01T10:00:00.000Z',
+            metadata: { pendingReviewCount: 0 },
+        }] })
+    }));
+
+    const response = await invoke(getAssignmentGradebook, adminReq({
+        params: { id: 'assignment-1' }
+    }));
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.data.rows[0].grade.marks, 7.5);
+    assert.equal(response.body.data.rows[0].grade.maxMarks, 10);
+    assert.equal(response.body.data.rows[0].assessmentResult.status, 'submitted');
+    assert.equal(response.body.data.rows[0].assessmentResult.pendingReviewCount, 0);
 });
 
 const mockUpdateDeps = (t, { assignment, nextType, hasGrades }) => {

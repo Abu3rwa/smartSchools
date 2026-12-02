@@ -32,7 +32,8 @@
       "applying": "Applying…",
       "back": "Back",
       "close": "Close",
-      "downloadTemplate": "Download template"
+      "downloadTemplate": "Download template",
+      "changeFile": "Choose another file"
     },
     "labels": {
       "item": "Item",
@@ -52,11 +53,31 @@
     "warnings": {
       "week_out_of_range": "{{countText}} lessons fall beyond week 53 and will be skipped."
     },
-    "unmatched": {
-      "title": "Standards not found in your library",
-      "hint": "Choose what to do with each code. Nothing is dropped without your choice.",
+    "standards": {
+      "title": "Standards in this map",
+      "intro": "Each standard is matched to your library. You can edit a code, reuse an existing standard, or skip it.",
+      "codeLabel": "Standard code",
+      "occurrences": "used {{countText}}×",
+      "usesExisting": "Uses the existing standard: {{name}}",
+      "invalid": "This standard needs a code or a description before it can be imported.",
+      "useExisting": "Use existing",
+      "keepBoth": "Keep both",
       "skip": "Skip",
-      "keep": "Keep as custom entry"
+      "status": {
+        "new": "New",
+        "matched": "Matched",
+        "clash": "Needs a choice",
+        "invalid": "Invalid"
+      },
+      "reasons": {
+        "descriptionDiffers": "{{code}} already exists with a different description.",
+        "differentScope": "{{code}} already exists for another subject or grade."
+      },
+      "groups": {
+        "attention": "Needs your choice",
+        "new": "Will be added to your library",
+        "matched": "Already in your library"
+      }
     },
     "success": "Lessons imported",
     "successWithCounts": "Lessons imported: {{countText}}",
@@ -68,12 +89,16 @@
       "invalidFormat": "The CSV headers do not match a supported format.",
       "unitRequired": "Choose a target unit or enter a title for a new unit.",
       "targetUnitMissing": "The selected unit is no longer in this map. Reload and choose again.",
-      "decisionsRequired": "Choose skip or keep for every unmatched standard code.",
+      "decisionsRequired": "Choose how to handle each highlighted standard before importing.",
+      "invalidStandard": "A standard needs a code or a description before it can be imported.",
       "versionConflict": "The map changed since you opened it. Reload before importing.",
       "featureLocked": "Curriculum import is not enabled for this school.",
       "previewFailed": "The preview could not be built. Check the file and try again.",
       "applyFailed": "The import was not applied. Nothing was changed."
-    }
+    },
+    "dropHint": "Drag a CSV file here, or choose one from your computer.",
+    "templateHint": "Not sure about the columns?",
+    "unitSummary": "Weeks: {{items}} · Lessons: {{lessons}}"
   },
   "hub": {
     "open": "Unit hub",
@@ -106,7 +131,9 @@
       "sourceTypes": {
         "standard_assignment": "Standards test",
         "gradebook_assessment": "Gradebook quiz",
-        "google_form": "Google Form quiz"
+        "google_form": "Google Form quiz",
+        "in_app_quiz": "In-app quiz",
+        "live_lesson": "Live lesson"
       },
       "questionTags": "Question tags"
     },
@@ -207,6 +234,15 @@
     "saveScoresFailed": "The scores were not saved.",
     "outOf": "out of {{max}}"
   },
+  "screen": {
+    "title": "Academic Excellence",
+    "subtitle": "See where each standard stands and record what happens next.",
+    "loadingClasses": "Loading your classes…",
+    "classesFailed": "Your classes could not be loaded. Refresh the page and try again.",
+    "scopeEmpty": "You do not have a class and subject to show yet. Ask an administrator to add you to a class.",
+    "classLabel": "Class",
+    "subjectLabel": "Subject"
+  },
   "unitResults": {
     "tab": "Unit results",
     "title": "Unit results",
@@ -234,13 +270,50 @@
     },
     "filters": {
       "unitLabel": "Unit",
-      "unitPlaceholder": "Choose a unit"
+      "unitPlaceholder": "Choose a unit",
+      "allStandards": "All standards",
+      "currentTag": "Current unit",
+      "markCurrent": "Mark as current unit",
+      "markingCurrent": "Marking…",
+      "markedCurrent": "Current unit updated.",
+      "markCurrentFailed": "The current unit could not be updated. Try again."
+    },
+    "all": {
+      "title": "All standards",
+      "subtitle": "Every standard with evidence for this class, across units.",
+      "noMapHint": "No map yet — import your curriculum map. Standards with evidence are shown below.",
+      "empty": "No standards have evidence for this class yet.",
+      "emptyHint": "Link a standards test or tag quiz questions with standards, then check back.",
+      "recordHint": "Choose a unit above to record a decision."
     },
     "grid": {
       "title": "Current status by student",
       "reportedTitle": "Reported levels by student",
       "student": "Student",
-      "lowerPrecision": "Score covers the whole assessment, not one question."
+      "lowerPrecision": "Score covers the whole assessment, not one question.",
+      "metCount": "Mastered",
+      "metPercent": "% met",
+      "hideStrand": "Hide {{strand}}",
+      "scrollPrev": "Scroll to the previous strand",
+      "scrollNext": "Scroll to the next strand"
+    },
+    "tools": {
+      "searchPlaceholder": "Search students",
+      "needsSupport": "Needs support",
+      "statusLabel": "Filter by status",
+      "statusAll": "All statuses",
+      "sortLabel": "Sort students",
+      "sortName": "Name (A–Z)",
+      "sortMastered": "Most mastered",
+      "sortSupport": "Most not yet",
+      "strands": "Strands",
+      "showAllStrands": "Show all strands",
+      "exportCsv": "Export CSV",
+      "print": "Print",
+      "responses": "Responses",
+      "noMatches": "No students match these filters.",
+      "noColumns": "No standards are shown.",
+      "noColumnsHint": "Every strand is hidden. Show all strands to bring the standards back."
     },
     "mode": {
       "label": "Level view",
@@ -282,6 +355,7 @@
     "counts": {
       "met": "Met",
       "notYet": "Not yet",
+      "insufficient": "Not enough",
       "noEvidence": "No evidence"
     },
     "flags": {
@@ -293,10 +367,26 @@
     "decision": {
       "title": "Suggested response",
       "none": "No reteach needed. Keep collecting evidence.",
+      "moveOn": "Moved on. No reteach needed.",
       "individual": "A few students need targeted support and a re-check; the class moves on.",
       "smallGroup": "A small group needs support. Pull them together; the rest of the class moves on.",
       "wholeClass": "Most assessed students are not yet secure. Reteach with the whole class before moving on.",
       "noEvidenceYet": "No evidence yet for this standard."
+    },
+    "cycle": {
+      "label": "Recorded response",
+      "beforeAfter": "Before: {{before}} not yet · Now: {{now}} not yet"
+    },
+    "decisions": {
+      "groupLabel": "Response for {{code}}",
+      "moveOn": "Move on",
+      "support": "Move on + support some students",
+      "reteach": "Reteach the class",
+      "supportHint": "Choose the students who need support.",
+      "recordSupport": "Record support",
+      "cancel": "Cancel",
+      "recorded": "Response recorded.",
+      "recordFailed": "The response was not recorded. Try again."
     },
     "itemAnalysis": {
       "title": "Item analysis",
@@ -309,6 +399,29 @@
     "sources": {
       "title": "Evidence sources",
       "unlinked": "Not linked to this unit"
+    },
+    "drawer": {
+      "title": "Student evidence",
+      "close": "Close",
+      "evidencePoints": "Evidence points",
+      "occasions": "Assessments",
+      "scoredPoints": "Points scored",
+      "latest": "Latest evidence",
+      "source": "Source",
+      "noSource": "Untitled source",
+      "percent": "Score",
+      "date": "Date",
+      "reported": "Reported level",
+      "suggested": "Suggested next step",
+      "override": "Change reported level",
+      "saving": "Saving…",
+      "saved": "Recorded.",
+      "supportStudent": "Support this student",
+      "supportOnlyNotYet": "Support is available only for students marked not yet."
+    },
+    "responses": {
+      "title": "Responses per standard",
+      "close": "Close"
     }
   },
   "reteach": {
@@ -321,6 +434,29 @@
     "historyUnavailable": "Earlier reteach cycles could not be loaded. Starting an action will open a new cycle."
   },
   "settings": {
+    "evidence": {
+      "heading": "What counts as evidence",
+      "intro": "Choose which assessed work can show whether a student has met a standard. This never changes gradebook marks or report cards.",
+      "typesHeading": "Assessment types that count",
+      "types": {
+        "quiz": "Quiz",
+        "test": "Test",
+        "homework": "Homework",
+        "classwork": "Classwork",
+        "project": "Project"
+      },
+      "liveLessons": "Live lesson answers",
+      "liveModes": {
+        "off": "Not counted",
+        "teaching_only": "Teaching status only",
+        "full": "Counts fully"
+      },
+      "gradebookMarks": "Marks entered without a standard",
+      "hints": {
+        "liveLessons": "Teaching status shows in the current picture but never sets the reported level.",
+        "gradebookMarks": "Only works for quizzes whose questions are tagged with standards."
+      }
+    },
     "policy": {
       "heading": "Assessment & mastery policy",
       "intro": "These defaults decide when a standard counts as mastered and which reported level a student receives. Changes are recorded in the history below.",
@@ -455,5 +591,47 @@
         ]
       }
     ]
+  },
+  "adminSummary": {
+    "title": "Standards mastery by class",
+    "pageSubtitle": "Current unit, standards met, and open support per class and subject.",
+    "loading": "Loading the standards summary…",
+    "loadFailed": "The standards summary could not be loaded.",
+    "retry": "Try again",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing…",
+    "empty": "No classes were found for this academic year.",
+    "noCurrentUnit": "No current unit",
+    "loopOff": "The standards summary appears here once the curriculum loop is enabled for your school.",
+    "tabs": {
+      "analytics": "Analytics",
+      "settings": "Settings"
+    },
+    "settingsHeading": "Academic Excellence settings",
+    "settingsLoading": "Loading settings…",
+    "save": "Save settings",
+    "saving": "Saving…",
+    "totals": {
+      "classes": "Classes: {{value}}",
+      "classSubjects": "Class and subject pairs: {{value}}",
+      "withEvidence": "With evidence: {{value}}",
+      "withoutEvidence": "Without evidence: {{value}}",
+      "classesWithoutEvidence": "Classes without evidence: {{value}}"
+    },
+    "columns": {
+      "class": "Class",
+      "subject": "Subject",
+      "currentUnit": "Current unit",
+      "standards": "Standards with evidence",
+      "metPercent": "Standards met",
+      "openReteach": "Open reteach",
+      "openSupport": "Open support",
+      "status": "Status"
+    },
+    "status": {
+      "noEvidence": "No evidence yet",
+      "onTrack": "On track",
+      "supportOpen": "Support open"
+    }
   }
 }

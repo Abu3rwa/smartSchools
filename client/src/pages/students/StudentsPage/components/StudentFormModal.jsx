@@ -46,6 +46,19 @@ const StudentFormModal = ({
                             </div>
                         </div>
                         <div className="form-group">
+                            <label htmlFor="student-arabic-name">{t('students:form.arabicName')}</label>
+                            <input
+                                id="student-arabic-name"
+                                type="text"
+                                dir="rtl"
+                                lang="ar"
+                                maxLength={120}
+                                value={formData.arabicName || ''}
+                                onChange={(e) => setFormData({ ...formData, arabicName: e.target.value })}
+                            />
+                            <small className="form-hint">{t('students:form.arabicNameHint')}</small>
+                        </div>
+                        <div className="form-group">
                             <label>{t('students:form.quickSchoolsName')}</label>
                             <input
                                 type="text"

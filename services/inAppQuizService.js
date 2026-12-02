@@ -5,6 +5,10 @@ import {
   createStandardAssignmentWithPool,
   sanitizeImportedQuestions,
 } from "./standardAssignmentService.js";
+import {
+  questionStandardRefs,
+  resolveQuestionStandards,
+} from "./questionStandardResolver.js";
 import { resolveOrCreateGeneralStandard } from "./hiddenStandardService.js";
 import {
   DEFAULT_GENERAL_TEST_CATEGORY,
@@ -39,6 +43,35 @@ export const resolveInAppQuizResultsVisibility = (value) => {
 };
 
 const toId = (value) => (value == null ? "" : String(value));
+
+/**
+ * Resolve the optional standard chosen per question to a real Standard in this
+ * class's subject and grade. A manual picker sends an ObjectId; a CSV column
+ * sends a standard code. Anything that does not resolve rejects the whole quiz
+ * before a pool or assignment is written, so a bad tag can never be stored.
+ */
+const attachQuestionStandards = async ({ questions, rawQuestions, schoolId, subjectId, gradeLevel }) => {
+  const refs = questionStandardRefs(rawQuestions);
+  if (refs.length === 0) return questions;
+
+  const { resolved, unresolved } = await resolveQuestionStandards({
+    refs,
+    schoolId,
+    subjectId,
+    gradeLevel,
+  });
+  if (unresolved.length > 0) {
+    const { index, value } = unresolved[0];
+    throw new InAppQuizError(
+      `Question ${index + 1}: the standard "${value}" is not in this class's subject and grade.`,
+      { status: 400, code: "INVALID_QUESTION_STANDARD" }
+    );
+  }
+
+  return questions.map((question, index) => (
+    resolved.has(index) ? { ...question, standard: resolved.get(index) } : question
+  ));
+};
 
 /**
  * Drafts saved before the type carried a category have no stored category.
@@ -88,6 +121,14 @@ export const materializeInAppQuiz = async ({ assignment, schoolId, actorUserId }
     throw new InAppQuizError("The assignment's class could not be found.", { status: 400 });
   }
   const subjectDoc = await Subject.findById(assignment.subject).select("name code").lean();
+
+  const taggedQuestions = await attachQuestionStandards({
+    questions,
+    rawQuestions: Array.isArray(existing.questions) ? existing.questions : [],
+    schoolId,
+    subjectId: assignment.subject,
+    gradeLevel: classDoc.grade,
+  });
 
   const requestedCategory = existing.gradebookCategory
     ? existing.gradebookCategory
@@ -143,7 +184,7 @@ export const materializeInAppQuiz = async ({ assignment, schoolId, actorUserId }
     },
     preGeneratedQuestionCount: totalMarks,
     aiLanguages: ["en"],
-    importedQuestions: questions,
+    importedQuestions: taggedQuestions,
     // The teacher authored every question, so the pool goes live immediately.
     questionWorkflow: {
       requireApprovalBeforeStudentAccess: false,

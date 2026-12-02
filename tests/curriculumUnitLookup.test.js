@@ -128,6 +128,14 @@ test('listing units returns the current map summaries for viewers', async () => 
     assert.equal(result.units[0].key, 'unit-1');
 });
 
+test('listing units includes the unit the teacher marked as current', async () => {
+    const result = await listCurrentUnits({
+        req: buildLookupRequest(),
+        repository: buildLookupRepository(buildLookupMap({ currentUnitKey: 'unit-1' }))
+    });
+    assert.equal(result.currentUnitKey, 'unit-1');
+});
+
 test('teachers only see published maps or their own drafts', async () => {
     const teacherReq = buildLookupRequest({ user: { _id: 'teacher-1', role: 'teacher' }, departmentId: null });
 

@@ -381,6 +381,7 @@
       "prompt": "Question",
       "explanation": "Explanation",
       "evidence": "Source evidence",
+      "standard": "Standard (optional)",
       "options": "Options",
       "option": "Option {{letter}}",
       "correct": "Correct answer",

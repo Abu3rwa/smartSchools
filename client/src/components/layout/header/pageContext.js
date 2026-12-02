@@ -4,7 +4,6 @@ import { SHORTCUT_CANDIDATES } from './shortcutCandidates.js';
 // pinned as shortcuts. Mirrors the sidebar catalogue; shortcut candidates
 // win ties because they carry the role-specific student/teacher variants.
 const PAGE_CATALOG = [
-    { path: "/portal/academic-excellence", labelKey: "academicExcellence", section: "insights" },
     { path: "/portal/admin-academic-excellence", labelKey: "academicExcellenceAnalytics", section: "insights" },
     { path: "/portal/ai-credit", labelKey: "aiCreditDashboard", section: "admin" },
     { path: "/portal/ai-credit/me", labelKey: "aiCreditDashboard", section: "account" },

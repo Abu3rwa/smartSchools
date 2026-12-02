@@ -16,7 +16,7 @@ const makeReq = (overrides = {}) => ({
 test('createCurriculumMap rejects when current map already exists', async () => {
     const service = createCurriculumMapService({
         repository: {
-            findClassById: async () => ({ _id: 'class-1', grade: 6, department: null }),
+            findClassById: async () => ({ _id: 'class-1', grade: 6, department: null, academicYear: '2026-2027' }),
             findCurrentCurriculumMapByScope: async () => ({ _id: 'map-existing' })
         },
         notificationService: { notifyUsers: async () => ({ sent: 0 }) }
@@ -43,7 +43,7 @@ test('createCurriculumMap rejects when current map already exists', async () => 
 test('createCurriculumMap rejects teacher outside assigned class-subject scope', async () => {
     const service = createCurriculumMapService({
         repository: {
-            findClassById: async () => ({ _id: 'class-1', grade: 6, department: null }),
+            findClassById: async () => ({ _id: 'class-1', grade: 6, department: null, academicYear: '2026-2027' }),
             getTeacherScope: async () => ({ classSubjectKeys: ['class-2:sub-1'] })
         },
         notificationService: { notifyUsers: async () => ({ sent: 0 }) }
@@ -343,6 +343,7 @@ test('updateCurriculumMap keeps stable unit and item keys', async () => {
     const service = createCurriculumMapService({
         repository: {
             findCurriculumMapById: async () => map,
+            findClassById: async () => ({ _id: 'class-1', grade: 5, section: 'A', academicYear: '2026-2027' }),
             saveCurriculumMap: async () => map,
             findSchoolById: async () => ({ settings: { curriculum: {} } })
         },
@@ -365,4 +366,209 @@ test('updateCurriculumMap keeps stable unit and item keys', async () => {
 
     assert.equal(result.sections[0].unitKey, 'unit-1');
     assert.equal(result.sections[0].items[0].itemKey, 'item-1');
+});
+
+test('createCurriculumMap rejects a class from a different academic year', async () => {
+    const service = createCurriculumMapService({
+        repository: {
+            findClassById: async () => ({
+                _id: 'class-old',
+                name: 'Grade 5-R',
+                grade: 5,
+                section: 'R',
+                department: null,
+                academicYear: '2025-2026'
+            })
+        },
+        notificationService: { notifyUsers: async () => ({ sent: 0 }) }
+    });
+
+    await assert.rejects(
+        () => service.createCurriculumMap({
+            req: makeReq({
+                body: {
+                    academicYear: '2026-2027',
+                    classId: 'class-old',
+                    subjectId: 'sub-1',
+                    title: 'Map'
+                }
+            })
+        }),
+        (error) => {
+            assert.equal(error.statusCode, 400);
+            assert.match(error.message, /2025-2026/);
+            assert.match(error.message, /2026-2027/);
+            return true;
+        }
+    );
+});
+
+test('updateCurriculumMap rejects a map whose class belongs to another academic year', async () => {
+    const map = {
+        _id: 'map-1',
+        title: 'Map',
+        academicYear: '2026-2027',
+        classId: 'class-old',
+        subject: 'sub-1',
+        grade: 5,
+        department: null,
+        status: 'draft',
+        version: 1,
+        sections: [],
+        workflow: {},
+        auditTrail: []
+    };
+    let saved = false;
+
+    const service = createCurriculumMapService({
+        repository: {
+            findCurriculumMapById: async () => map,
+            findClassById: async () => ({
+                _id: 'class-old',
+                name: 'Grade 5-R',
+                grade: 5,
+                section: 'R',
+                department: null,
+                academicYear: '2025-2026'
+            }),
+            saveCurriculumMap: async () => {
+                saved = true;
+                return map;
+            },
+            findSchoolById: async () => ({ settings: { curriculum: {} } })
+        },
+        notificationService: { notifyUsers: async () => ({ sent: 0 }) }
+    });
+
+    await assert.rejects(
+        () => service.updateCurriculumMap({
+            req: makeReq({
+                params: { mapId: 'map-1' },
+                body: { title: 'Renamed' }
+            })
+        }),
+        (error) => {
+            assert.equal(error.statusCode, 400);
+            assert.match(error.message, /2025-2026/);
+            return true;
+        }
+    );
+    assert.equal(saved, false);
+});
+
+test('cloneCurriculumMapToYear points the clone at the target year class', async () => {
+    const sourceMap = {
+        _id: 'map-source',
+        title: 'ELA',
+        academicYear: '2026-2027',
+        classId: 'class-source',
+        subject: 'sub-1',
+        grade: 5,
+        department: null,
+        status: 'published',
+        version: 1,
+        sections: [],
+        units: [],
+        workflow: {},
+        auditTrail: []
+    };
+    const created = { ...sourceMap, _id: 'map-clone', status: 'draft' };
+    const scopeChecks = [];
+    let createdPayload = null;
+
+    const service = createCurriculumMapService({
+        repository: {
+            findCurriculumMapById: async (mapId) => (mapId === 'map-clone' ? created : sourceMap),
+            findClassById: async () => ({
+                _id: 'class-source',
+                name: 'Grade 5-R',
+                grade: 5,
+                section: 'R',
+                department: null,
+                academicYear: '2026-2027'
+            }),
+            findClassByYearGradeSection: async (args) => {
+                scopeChecks.push(args);
+                return {
+                    _id: 'class-target',
+                    name: 'Grade 5-R',
+                    grade: 5,
+                    section: 'R',
+                    department: null,
+                    academicYear: '2027-2028'
+                };
+            },
+            findCurrentCurriculumMapByScope: async (args) => {
+                scopeChecks.push(args);
+                return null;
+            },
+            createCurriculumMap: async (payload) => {
+                createdPayload = payload;
+                return created;
+            },
+            findSchoolById: async () => ({ settings: { curriculum: {} } })
+        },
+        notificationService: { notifyUsers: async () => ({ sent: 0 }) }
+    });
+
+    await service.cloneCurriculumMapToYear({
+        req: makeReq({
+            params: { mapId: 'map-source' },
+            body: { targetAcademicYear: '2027-2028' }
+        })
+    });
+
+    assert.equal(scopeChecks[0].academicYear, '2027-2028');
+    assert.equal(scopeChecks[0].grade, 5);
+    assert.equal(scopeChecks[0].section, 'R');
+    assert.equal(String(scopeChecks[1].classId), 'class-target');
+    assert.equal(createdPayload.classId, 'class-target');
+    assert.equal(createdPayload.academicYear, '2027-2028');
+    assert.equal(createdPayload.grade, 5);
+});
+
+test('cloneCurriculumMapToYear fails clearly when the target year has no matching class', async () => {
+    const sourceMap = {
+        _id: 'map-source',
+        academicYear: '2026-2027',
+        classId: 'class-source',
+        subject: 'sub-1',
+        grade: 5,
+        department: null,
+        status: 'published',
+        sections: [],
+        workflow: {},
+        auditTrail: []
+    };
+
+    const service = createCurriculumMapService({
+        repository: {
+            findCurriculumMapById: async () => sourceMap,
+            findClassById: async () => ({
+                _id: 'class-source',
+                name: 'Grade 5-R',
+                grade: 5,
+                section: 'R',
+                department: null,
+                academicYear: '2026-2027'
+            }),
+            findClassByYearGradeSection: async () => null,
+            findSchoolById: async () => ({ settings: { curriculum: {} } })
+        },
+        notificationService: { notifyUsers: async () => ({ sent: 0 }) }
+    });
+
+    await assert.rejects(
+        () => service.cloneCurriculumMapToYear({
+            req: makeReq({
+                params: { mapId: 'map-source' },
+                body: { targetAcademicYear: '2027-2028' }
+            })
+        }),
+        (error) => {
+            assert.equal(error.statusCode, 400);
+            assert.match(error.message, /2027-2028/);
+            return true;
+        }
+    );
 });

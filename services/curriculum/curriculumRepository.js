@@ -87,12 +87,25 @@ const createCurriculumMap = async (payload) => CurriculumMap.create(payload);
 const saveCurriculumMap = async (map) => map.save();
 const deleteCurriculumMapById = async (mapId) => CurriculumMap.findByIdAndDelete(mapId);
 
-const clearCurrentMap = async ({ schoolId, academicYear, classId, subjectId }) => CurriculumMap.updateMany(
-    { school: schoolId, academicYear, classId, subject: subjectId, isCurrent: true },
-    { $set: { isCurrent: false } }
-);
+const clearCurrentMap = async ({ schoolId, academicYear, classId, subjectId, excludeMapId = null }) => {
+    const filter = { school: schoolId, academicYear, classId, subject: subjectId, isCurrent: true };
+    if (excludeMapId) {
+        // Publishing clears the scope before saving the map itself; without the
+        // exclusion the update matches the map being published and the document
+        // is saved as unchanged, leaving isCurrent false in the database.
+        filter._id = { $ne: excludeMapId };
+    }
+    return CurriculumMap.updateMany(filter, { $set: { isCurrent: false } });
+};
 
-const findClassById = async (classId) => Class.findById(classId).select('grade department name section').lean();
+const findClassById = async (classId) => Class.findById(classId).select('grade department name section academicYear').lean();
+const findClassByYearGradeSection = async ({ schoolId, academicYear, grade, section = null }) => Class.findOne({
+    school: schoolId,
+    academicYear,
+    grade,
+    section: section || null,
+    isActive: true
+}).select('grade department name section academicYear').lean();
 const listCurriculumOptionClasses = async ({ schoolId, departmentId = null, classIds = null }) => {
     const query = {
         school: schoolId,
@@ -105,7 +118,7 @@ const listCurriculumOptionClasses = async ({ schoolId, departmentId = null, clas
     }
 
     return Class.find(query)
-        .select('_id name grade section department')
+        .select('_id name grade section department academicYear')
         .sort({ grade: 1, section: 1, name: 1 })
         .lean();
 };
@@ -227,6 +240,7 @@ export const createCurriculumRepository = () => ({
     deleteCurriculumMapById,
     clearCurrentMap,
     findClassById,
+    findClassByYearGradeSection,
     listCurriculumOptionClasses,
     listCurriculumOptionSubjects,
     findSchoolById,

@@ -5,7 +5,8 @@
   },
   "tabs": {
     "maps": "Maps",
-    "settings": "Template Settings"
+    "settings": "Template Settings",
+    "label": "Curriculum sections"
   },
   "shared": {
     "loading": "Loading...",
@@ -69,7 +70,8 @@
       "title": "Curriculum Maps",
       "newMap": "New Map",
       "searchPlaceholder": "Search maps",
-      "empty": "No curriculum maps found for the selected filters."
+      "empty": "No curriculum maps found for the selected filters.",
+      "allYears": "All years"
     },
     "detail": {
       "empty": "Select a curriculum map to view details, workflow, and comments.",
@@ -77,7 +79,42 @@
       "exportPdf": "Export PDF",
       "printableHtml": "Printable HTML",
       "newVersion": "New Version",
-      "dateWeek": "Date/Week"
+      "dateWeek": "Date/Week",
+      "export": "Export",
+      "stats": {
+        "units": "Units",
+        "weeks": "Weeks",
+        "lessons": "Lessons",
+        "standards": "Standards"
+      },
+      "counts": {
+        "lessons": {
+          "zero": "No lessons",
+          "one": "1 lesson",
+          "other": "{{n}} lessons",
+          "two": "{{n}} lessons",
+          "few": "{{n}} lessons",
+          "many": "{{n}} lessons"
+        },
+        "standards": {
+          "zero": "No standards",
+          "one": "1 standard",
+          "other": "{{n}} standards",
+          "two": "{{n}} standards",
+          "few": "{{n}} standards",
+          "many": "{{n}} standards"
+        }
+      },
+      "workflowTitle": "Next step",
+      "unitsTitle": "Units and weeks",
+      "expandAll": "Expand all",
+      "collapseAll": "Collapse all",
+      "noUnits": "This map has no units yet. Edit the map to add units or import lessons from a CSV file.",
+      "currentUnit": "Current unit",
+      "plannedLessons": "Planned lessons",
+      "noStandards": "No standards linked yet",
+      "commentTarget": "Comment on",
+      "commentType": "Comment type"
     }
   },
   "workflow": {
@@ -115,7 +152,8 @@
     }
   },
   "history": {
-    "title": "Workflow History"
+    "title": "Workflow History",
+    "empty": "No workflow history yet."
   },
   "editor": {
     "createTitle": "Create Curriculum Map",
@@ -125,6 +163,7 @@
     "startWeek": "Start Week",
     "endWeek": "End Week",
     "saveMap": "Save Map",
+    "noClassesForYear": "No classes are set up for {{year}}.",
     "refineObjectives": "Refine with AI",
     "refiningObjectives": "Refining...",
     "addObjective": "Add Objective",
@@ -151,7 +190,9 @@
       "stageLine": "Stage: {{stage}}",
       "applyAllSections": "Apply All Sections",
       "applySelected": "Apply Selected ({{count}})",
-      "suggestionSection": "{{title}} ({{count}} items)"
+      "suggestionSection": "{{title}} ({{count}} items)",
+      "standardsLoading": "Checking standards in this map…",
+      "standardsDecisionsRequired": "Choose how to handle each highlighted standard before applying."
     }
   },
   "settings": {

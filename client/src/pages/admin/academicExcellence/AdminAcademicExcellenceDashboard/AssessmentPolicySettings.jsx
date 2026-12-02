@@ -1,4 +1,5 @@
 import { useFeatureNamespaces } from "../../../../i18n/useFeatureNamespaces";
+import EvidenceSettings from "./EvidenceSettings";
 
 const AGGREGATIONS = ["latest", "decaying_average", "median_last_3"];
 const REASSESSMENT_SCORINGS = ["latest", "highest_of_last_two"];
@@ -16,6 +17,13 @@ const FIELD_LABEL_KEYS = {
   "reassessment.maxPerStandard": "settings.policy.fields.reassessmentMax",
   "reassessment.scoring": "settings.policy.fields.reassessmentScoring",
   "reassessment.correctiveRequired": "settings.policy.fields.correctiveRequired",
+  "assignmentTypes.quiz": "settings.evidence.types.quiz",
+  "assignmentTypes.test": "settings.evidence.types.test",
+  "assignmentTypes.homework": "settings.evidence.types.homework",
+  "assignmentTypes.classwork": "settings.evidence.types.classwork",
+  "assignmentTypes.project": "settings.evidence.types.project",
+  liveLessons: "settings.evidence.liveLessons",
+  gradebookMarks: "settings.evidence.gradebookMarks",
 };
 
 const SettingsRow = ({ label, hint, children }) => (
@@ -56,6 +64,8 @@ const AssessmentPolicySettings = ({ settings, updateSettingField }) => {
 
   return (
     <div className="admin-ae-policy">
+      <EvidenceSettings settings={settings} updateSettingField={updateSettingField} />
+
       <strong style={{ fontSize: "0.95rem", marginTop: "0.75rem" }}>{t("settings.policy.heading")}</strong>
       <p className="admin-ae-setting-note">{t("settings.policy.intro")}</p>
 

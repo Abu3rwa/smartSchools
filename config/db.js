@@ -418,6 +418,51 @@ export const migrateCurriculumUnitAssessmentIndexes = async (db = mongoose.conne
   }
 };
 
+// One current map per class (CurriculumMap model). An older index made it one
+// per grade, so a second section of the same grade could not save its map.
+const CURRICULUM_MAP_CURRENT_KEY = { school: 1, academicYear: 1, classId: 1, subject: 1, isCurrent: 1 };
+const CURRICULUM_MAP_CURRENT_INDEX_NAME = 'school_1_academicYear_1_classId_1_subject_1_isCurrent_1';
+
+const isUniqueCurrentMapIndex = (index) => index.unique === true && index.key?.isCurrent === 1;
+
+const isPerClassCurrentMapIndex = (index) => (
+  isUniqueCurrentMapIndex(index)
+  && index.key?.classId === 1
+  && Object.keys(index.key).length === Object.keys(CURRICULUM_MAP_CURRENT_KEY).length
+);
+
+export const migrateCurriculumMapCurrentIndex = async (db = mongoose.connection.db, report = logger) => {
+  if (!db) {
+    throw new Error('MongoDB is not connected; cannot verify the curriculum map index.');
+  }
+
+  const collectionExists = await db.listCollections({ name: 'curriculummaps' }).hasNext();
+  if (!collectionExists) return;
+
+  const collection = db.collection('curriculummaps');
+  const indexes = await collection.indexes();
+  const legacyIndexes = indexes.filter((index) => isUniqueCurrentMapIndex(index) && index.key?.grade === 1);
+  for (const legacyIndex of legacyIndexes) {
+    await collection.dropIndex(legacyIndex.name);
+    report.success?.(`Dropped per-grade curriculum map index ${legacyIndex.name}`);
+  }
+
+  const currentIndexes = await collection.indexes();
+  if (currentIndexes.some(isPerClassCurrentMapIndex)) return;
+  try {
+    await collection.createIndex(CURRICULUM_MAP_CURRENT_KEY, {
+      unique: true,
+      partialFilterExpression: { isCurrent: true },
+      name: CURRICULUM_MAP_CURRENT_INDEX_NAME
+    });
+    report.success?.('Created per-class curriculum map index');
+  } catch (error) {
+    // Existing duplicate current maps must not stop the whole server from
+    // starting; the service still refuses a second current map per class.
+    report.warn(`Per-class curriculum map index not created: ${error.message}`);
+  }
+};
+
 const migrateClassUniqueIndex = async () => {  const db = mongoose.connection.db;
   if (!db) {
     throw new Error('MongoDB is not connected; cannot verify the class unique index.');
@@ -481,6 +526,7 @@ const connectDB = async () => {
     await migrateSubjectCodeIndex();
     await migrateWritingDraftNumberIndex();
     await migrateCurriculumUnitAssessmentIndexes();
+    await migrateCurriculumMapCurrentIndex();
     await migrateClassUniqueIndex();
     await migrateSupportRespondentIndexes();
     await migrateSupportPlanIndexes();

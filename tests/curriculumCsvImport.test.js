@@ -15,6 +15,7 @@ import {
 } from '../services/curriculumLoop/csvImport/curriculumCsvRows.js';
 import { resolveStandardMatches } from '../services/curriculumLoop/csvImport/curriculumCsvStandardMatcher.js';
 import { createCurriculumCsvImportService } from '../services/curriculumLoop/csvImport/curriculumCsvImportService.js';
+import { createStandardCreationService } from '../services/curriculumLoop/standardCreationService.js';
 import { createCurriculumMapService } from '../services/curriculum/curriculumMapService.js';
 
 const fixturesDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'curriculumCsv');
@@ -51,16 +52,43 @@ const makeReq = (overrides = {}) => ({
     ...overrides
 });
 
-const standardFinder = async ({ codes = [] } = {}) => codes.map((code) => ({
-    _id: `std-${code}`,
-    code,
-    name: `Standard ${code}`,
-    description: '',
-    subject: 'sub-1',
-    gradeLevel: 5
-}));
-
-const emptyStandardFinder = async () => [];
+const makeStandardCreation = (standards = []) => {
+    const store = standards.map((standard) => ({ isActive: true, ...standard }));
+    let nextId = 1;
+    const model = {
+        find(query) {
+            const matches = store.filter((standard) => String(standard.school) === String(query.school)
+                && standard.isActive !== false);
+            return {
+                select() {
+                    return this;
+                },
+                async lean() {
+                    return matches.map((standard) => ({ ...standard }));
+                }
+            };
+        },
+        async create(payload) {
+            const duplicate = store.find((standard) => String(standard.school) === String(payload.school)
+                && standard.code === payload.code);
+            if (duplicate) {
+                const error = new Error('E11000 duplicate key error');
+                error.code = 11000;
+                throw error;
+            }
+            const created = { _id: `std-${nextId}`, isActive: true, ...payload };
+            nextId += 1;
+            store.push(created);
+            return created;
+        },
+        findOne(query) {
+            const found = store.find((standard) => String(standard.school) === String(query.school)
+                && standard.code === query.code);
+            return { async lean() { return found ? { ...found } : null; } };
+        }
+    };
+    return { service: createStandardCreationService({ models: { Standard: model } }), store };
+};
 
 const PACING_CSV = [
     'Date,Instructional Group,Teaching Level,Lesson,Standards',
@@ -209,11 +237,12 @@ test('standard matcher prefers subject+grade matches and falls back school-wide'
     assert.deepEqual(result.unmatchedCodes, ['MISSING.1']);
 });
 
-test('preview reports counts and unmatched codes without saving', async () => {
+test('preview reports the standards that will be created without saving', async () => {
     let saveCount = 0;
+    const { service: standardCreation } = makeStandardCreation();
     const service = createCurriculumCsvImportService({
         repository: { saveCurriculumMap: async () => { saveCount += 1; } },
-        findStandards: emptyStandardFinder
+        standardCreation
     });
 
     const preview = await service.previewCsvImport({
@@ -224,23 +253,51 @@ test('preview reports counts and unmatched codes without saving', async () => {
 
     assert.equal(preview.format, 'pacing');
     assert.equal(preview.counts.lessons, 2);
+    const entries = preview.standards.entries;
+    assert.deepEqual(entries.map((entry) => entry.code).sort(), ['RL.5.1', 'RL.5.2']);
+    assert.ok(entries.every((entry) => entry.status === 'new'));
+    assert.equal(preview.standards.counts.willCreate, 2);
     assert.deepEqual(preview.unmatchedCodes.map((entry) => entry.code).sort(), ['RL.5.1', 'RL.5.2']);
     assert.equal(saveCount, 0);
 });
 
-test('apply appends items to the chosen unit and keeps existing content', async () => {
+test('pacing standards cells split on | ; and , and carry "code – description"', () => {
+    const csv = [
+        'Date,Instructional Group,Teaching Level,Lesson,Standards',
+        '2026-01-21,Reading,,"Read Aloud","RL.5.1 – Quote accurately|RL.5.2,W.5.3;SL.5.1"',
+        ''
+    ].join('\n');
+    const { format, rows } = parseCsvText({ csvText: csv });
+    const plan = buildCsvImportPlan({
+        format,
+        rows,
+        map: makeMap(),
+        options: { targetUnit: { mode: 'new', title: 'Unit 5' }, startWeek: 1 }
+    });
+
+    const item = plan.units[0].items[0];
+    assert.deepEqual(item.standards, [
+        { code: 'RL.5.1', description: 'Quote accurately' },
+        { code: 'RL.5.2', description: '' },
+        { code: 'W.5.3', description: '' },
+        { code: 'SL.5.1', description: '' }
+    ]);
+    assert.deepEqual(item.lessons[0].standards, item.standards);
+});
+
+test('apply appends items to the chosen unit, creates the standards and keeps existing content', async () => {
     const map = makeMap();
+    const { service: standardCreation, store } = makeStandardCreation();
     const service = createCurriculumCsvImportService({
         repository: { saveCurriculumMap: async () => map },
-        findStandards: standardFinder
+        standardCreation
     });
 
     const result = await service.applyCsvImport({
         req: makeReq(),
         map,
         csvText: PACING_CSV,
-        options: { targetUnit: { mode: 'existing', unitKey: 'unit-4' }, startWeek: 5 },
-        unmatchedCodeDecisions: {}
+        options: { targetUnit: { mode: 'existing', unitKey: 'unit-4' }, startWeek: 5 }
     });
 
     assert.equal(map.sections.length, 1);
@@ -251,39 +308,129 @@ test('apply appends items to the chosen unit and keeps existing content', async 
     assert.equal(imported.title, 'Week 5');
     assert.ok(imported.itemKey);
     assert.equal(imported.standards[0].sourceType, 'school_defined');
+    assert.ok(imported.standards.every((link) => link.standardId));
     assert.ok(imported.plannedLessons.length >= 1);
+    assert.equal(store.length, 2);
+    assert.equal(result.standards.created, 2);
     assert.equal(map.status, 'draft');
     assert.equal(map.auditTrail.at(-1).action, 'csv_imported');
+    assert.equal(map.auditTrail.at(-1).meta.standards.created, 2);
     assert.equal(result.addedLessons, 2);
     assert.equal(result.addedUnits, 0);
 });
 
-test('apply requires a decision for every unmatched standard code', async () => {
+test('apply reuses an existing standard when the code already matches', async () => {
     const map = makeMap();
+    const { service: standardCreation, store } = makeStandardCreation([
+        { _id: 'std-existing', school: 'school-1', code: 'RL.5.1', name: 'Quote accurately', description: 'Quote accurately', subject: 'sub-1', gradeLevel: 5 },
+        { _id: 'std-existing-2', school: 'school-1', code: 'RL.5.2', name: 'Theme', description: 'Determine theme', subject: 'sub-1', gradeLevel: 5 }
+    ]);
     const service = createCurriculumCsvImportService({
         repository: { saveCurriculumMap: async () => map },
-        findStandards: emptyStandardFinder
+        standardCreation
     });
+
+    const result = await service.applyCsvImport({
+        req: makeReq(),
+        map,
+        csvText: PACING_CSV,
+        options: { targetUnit: { mode: 'existing', unitKey: 'unit-4' }, startWeek: 5 }
+    });
+
+    const imported = map.sections[0].items[1];
+    assert.deepEqual(imported.standards.map((link) => link.standardId).sort(), ['std-existing', 'std-existing-2']);
+    assert.equal(result.standards.matched, 2);
+    assert.equal(store.length, 2);
+});
+
+test('apply refuses undecided clashes before saving or creating anything', async () => {
+    const map = makeMap();
+    const { service: standardCreation, store } = makeStandardCreation([
+        { _id: 'std-other-scope', school: 'school-1', code: 'RL.5.1', name: 'Other scope', description: 'Other', subject: 'sub-2', gradeLevel: 5 }
+    ]);
+    const service = createCurriculumCsvImportService({
+        repository: { saveCurriculumMap: async () => map },
+        standardCreation
+    });
+    const before = JSON.stringify(map.sections);
 
     await assert.rejects(() => service.applyCsvImport({
         req: makeReq(),
         map,
         csvText: PACING_CSV,
-        options: { targetUnit: { mode: 'existing', unitKey: 'unit-4' }, startWeek: 5 },
-        unmatchedCodeDecisions: { 'RL.5.1': 'skip' }
+        options: { targetUnit: { mode: 'existing', unitKey: 'unit-4' }, startWeek: 5 }
     }), (error) => {
         assert.equal(error.statusCode, 400);
-        assert.equal(error.code, 'UNMATCHED_DECISIONS_REQUIRED');
-        assert.deepEqual(error.details.codes, ['RL.5.2']);
+        assert.equal(error.code, 'STANDARDS_DECISIONS_REQUIRED');
+        assert.deepEqual(error.details.codes, ['RL.5.1']);
         return true;
     });
+
+    assert.equal(store.length, 1, 'no placeholder standard should be created');
+    assert.equal(JSON.stringify(map.sections), before);
+    assert.equal(map.auditTrail.length, 0);
 });
 
-test('apply honours skip and custom decisions', async () => {
+test('apply honours skip, the legacy custom value and use_existing', async () => {
     const map = makeMap();
+    const { service: standardCreation, store } = makeStandardCreation([
+        { _id: 'std-other-scope', school: 'school-1', code: 'RL.5.1', name: 'Other scope', description: 'Other', subject: 'sub-2', gradeLevel: 5 }
+    ]);
     const service = createCurriculumCsvImportService({
         repository: { saveCurriculumMap: async () => map },
-        findStandards: emptyStandardFinder
+        standardCreation
+    });
+
+    const result = await service.applyCsvImport({
+        req: makeReq(),
+        map,
+        csvText: PACING_CSV,
+        options: { targetUnit: { mode: 'new', title: 'Unit 5' }, startWeek: 1 },
+        standardDecisions: {
+            'RL.5.1': { action: 'use_existing' },
+            'RL.5.2': { action: 'skip' }
+        }
+    });
+
+    const imported = map.sections.at(-1).items[0];
+    assert.deepEqual(imported.standards, [{
+        standardId: 'std-other-scope',
+        sourceType: 'school_defined',
+        code: 'RL.5.1',
+        title: 'Other scope',
+        description: 'Other',
+        framework: ''
+    }]);
+    assert.equal(result.standards.matched, 1);
+    assert.equal(result.standards.skipped, 1);
+    assert.equal(store.length, 1);
+
+    const customMap = makeMap();
+    const custom = createCurriculumCsvImportService({
+        repository: { saveCurriculumMap: async () => customMap },
+        standardCreation
+    });
+    await custom.applyCsvImport({
+        req: makeReq(),
+        map: customMap,
+        csvText: PACING_CSV,
+        options: { targetUnit: { mode: 'new', title: 'Unit 5' }, startWeek: 1 },
+        unmatchedCodeDecisions: { 'RL.5.1': 'custom', 'RL.5.2': 'custom' }
+    });
+
+    const customItems = customMap.sections.at(-1).items;
+    const createdLinks = customItems.flatMap((item) => item.standards);
+    assert.ok(createdLinks.length >= 1);
+    assert.ok(createdLinks.every((link) => link.sourceType === 'school_defined' && link.standardId));
+    assert.ok(store.length >= 3, 'custom creates real standards');
+});
+
+test('an edited code is used for the new standard and its link', async () => {
+    const map = makeMap();
+    const { service: standardCreation, store } = makeStandardCreation();
+    const service = createCurriculumCsvImportService({
+        repository: { saveCurriculumMap: async () => map },
+        standardCreation
     });
 
     await service.applyCsvImport({
@@ -291,19 +438,47 @@ test('apply honours skip and custom decisions', async () => {
         map,
         csvText: PACING_CSV,
         options: { targetUnit: { mode: 'new', title: 'Unit 5' }, startWeek: 1 },
-        unmatchedCodeDecisions: { 'RL.5.1': 'skip', 'RL.5.2': 'custom' }
+        standardDecisions: {
+            'RL.5.1': { action: 'create', code: 'ELA.5.RL.1' }
+        }
     });
 
-    const imported = map.sections.at(-1).items[0];
-    assert.deepEqual(imported.standards.map((link) => link.code), ['RL.5.2']);
-    assert.equal(imported.standards[0].sourceType, 'custom_entry');
-    assert.equal(imported.standards[0].standardId, null);
+    assert.ok(store.some((standard) => standard.code === 'ELA.5.RL.1'));
+    const links = map.sections.at(-1).items.flatMap((item) => item.standards);
+    assert.ok(links.some((link) => link.code === 'ELA.5.RL.1'));
+});
+
+test('a CSV with no standards still imports', async () => {
+    const map = makeMap();
+    const { service: standardCreation } = makeStandardCreation();
+    const service = createCurriculumCsvImportService({
+        repository: { saveCurriculumMap: async () => map },
+        standardCreation
+    });
+    const csv = [
+        'Unit,Week,Lesson,Date',
+        'Unit C,3,Independent reading,2026-02-02',
+        ''
+    ].join('\n');
+
+    const result = await service.applyCsvImport({
+        req: makeReq(),
+        map,
+        csvText: csv,
+        options: {}
+    });
+
+    const imported = map.sections.find((section) => section.title === 'Unit C').items[0];
+    assert.deepEqual(imported.standards, []);
+    assert.equal(result.standards.total, 0);
+    assert.equal(result.addedLessons, 1);
 });
 
 test('apply rejects oversized and over-row CSV payloads', async () => {
+    const { service: standardCreation } = makeStandardCreation();
     const service = createCurriculumCsvImportService({
         repository: { saveCurriculumMap: async () => ({}) },
-        findStandards: standardFinder
+        standardCreation
     });
     const options = { targetUnit: { mode: 'existing', unitKey: 'unit-4' }, startWeek: 1 };
 

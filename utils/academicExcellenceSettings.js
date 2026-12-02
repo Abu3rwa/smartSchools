@@ -1,38 +1,91 @@
-const DEFAULT_ACADEMIC_EXCELLENCE_THRESHOLDS = Object.freeze({
-    objectiveWeakThreshold: 70,
-    masteryThreshold: 85,
-    repeatedWeakCount: 2,
-    repeatedWeakWindowDays: 30,
-    classWideWeakThreshold: 40
-});
-
-const DEFAULT_ACADEMIC_EXCELLENCE_NOTIFICATION_DEFAULTS = Object.freeze({
-    onTaskCompleted: true,
-    onObjectiveMastered: true,
-    onStudentStruggling: true,
-    onWeeklyDigest: true,
-    channels: {
-        inApp: true,
-        email: false,
-        push: false
-    }
-});
-
-const DEFAULT_ACADEMIC_EXCELLENCE_BEHAVIOR = Object.freeze({
-    autoSyncOnGradeSave: true,
-    taskDueDateDefault: 7,
-    maxTasksPerObjective: 5
-});
-
-const DEFAULT_ACADEMIC_EXCELLENCE_TRACKING_MODE = 'objectives';
-
-// Proposed reteach response thresholds (design §6): at or above this share of
-// assessed students not yet → whole class; up to this many → individual;
-// between → small group.
 const DEFAULT_ACADEMIC_EXCELLENCE_RETEACH = Object.freeze({
+
     wholeClassPercent: 50,
     individualMaxStudents: 3
 });
+
+export const EVIDENCE_LIVE_LESSON_MODES = ['off', 'teaching_only', 'full'];
+
+// Which assessments count as evidence (plan §5.2 / Q4, Q10, Q11). Quiz and
+// Test are on; homework, classwork and projects are opt-in per school. Live
+// lesson answers count for teaching status only unless the school says
+// otherwise, and plain gradebook marks never count unless switched on.
+const DEFAULT_ACADEMIC_EXCELLENCE_EVIDENCE = Object.freeze({
+    assignmentTypes: Object.freeze({
+        quiz: true,
+        test: true,
+        homework: false,
+        classwork: false,
+        project: false
+    }),
+    liveLessons: 'teaching_only',
+    gradebookMarks: false
+});
+
+export const EVIDENCE_SETTINGS_ERROR = 'EVIDENCE_SETTINGS_INVALID';
+
+const isPlainObject = (value) => (
+    value !== null && typeof value === 'object' && !Array.isArray(value)
+);
+
+// Lenient on read: unknown keys are dropped and unknown values fall back to
+// the defaults, so a stored settings document with old or malformed values
+// can never break the settings page.
+const normalizeEvidence = (input = {}) => {
+    const source = isPlainObject(input) ? input : {};
+    const types = isPlainObject(source.assignmentTypes) ? source.assignmentTypes : {};
+    const assignmentTypes = {};
+    for (const key of Object.keys(DEFAULT_ACADEMIC_EXCELLENCE_EVIDENCE.assignmentTypes)) {
+        assignmentTypes[key] = typeof types[key] === 'boolean'
+            ? types[key]
+            : DEFAULT_ACADEMIC_EXCELLENCE_EVIDENCE.assignmentTypes[key];
+    }
+
+    return {
+        assignmentTypes,
+        liveLessons: EVIDENCE_LIVE_LESSON_MODES.includes(source.liveLessons)
+            ? source.liveLessons
+            : DEFAULT_ACADEMIC_EXCELLENCE_EVIDENCE.liveLessons,
+        gradebookMarks: source.gradebookMarks === true
+    };
+};
+
+// Strict on update: a supplied value that is not valid is rejected with a
+// clear, action-able error instead of being silently replaced.
+export const validateEvidenceSettings = (input) => {
+    const fail = (path, message) => {
+        const error = new Error(message);
+        error.code = EVIDENCE_SETTINGS_ERROR;
+        error.details = { path };
+        throw error;
+    };
+
+    if (!isPlainObject(input)) {
+        fail('evidence', 'Evidence settings must be an object');
+    }
+
+    if (input.assignmentTypes !== undefined) {
+        if (!isPlainObject(input.assignmentTypes)) {
+            fail('evidence.assignmentTypes', 'Assignment types must be an object');
+        }
+        for (const [key, value] of Object.entries(input.assignmentTypes)) {
+            if (!(key in DEFAULT_ACADEMIC_EXCELLENCE_EVIDENCE.assignmentTypes)) continue;
+            if (typeof value !== 'boolean') {
+                fail(`evidence.assignmentTypes.${key}`, `The ${key} switch must be true or false`);
+            }
+        }
+    }
+
+    if (input.liveLessons !== undefined && !EVIDENCE_LIVE_LESSON_MODES.includes(input.liveLessons)) {
+        fail('evidence.liveLessons', 'Live lesson evidence must be off, teaching_only or full');
+    }
+
+    if (input.gradebookMarks !== undefined && typeof input.gradebookMarks !== 'boolean') {
+        fail('evidence.gradebookMarks', 'The gradebook marks switch must be true or false');
+    }
+
+    return true;
+};
 
 // Mastery and reporting policy defaults from the research report §C
 // (docs/research/continuous-assessment-mastery-policy.md). Schools may adjust
@@ -75,82 +128,6 @@ const toNumberInRange = ({ value, fallback, min, max }) => {
     if (parsed < min) return min;
     if (parsed > max) return max;
     return parsed;
-};
-
-const normalizeThresholds = (input = {}) => ({
-    objectiveWeakThreshold: toNumberInRange({
-        value: input.objectiveWeakThreshold,
-        fallback: DEFAULT_ACADEMIC_EXCELLENCE_THRESHOLDS.objectiveWeakThreshold,
-        min: 1,
-        max: 100
-    }),
-    masteryThreshold: toNumberInRange({
-        value: input.masteryThreshold,
-        fallback: DEFAULT_ACADEMIC_EXCELLENCE_THRESHOLDS.masteryThreshold,
-        min: 1,
-        max: 100
-    }),
-    repeatedWeakCount: toNumberInRange({
-        value: input.repeatedWeakCount,
-        fallback: DEFAULT_ACADEMIC_EXCELLENCE_THRESHOLDS.repeatedWeakCount,
-        min: 1,
-        max: 20
-    }),
-    repeatedWeakWindowDays: toNumberInRange({
-        value: input.repeatedWeakWindowDays,
-        fallback: DEFAULT_ACADEMIC_EXCELLENCE_THRESHOLDS.repeatedWeakWindowDays,
-        min: 1,
-        max: 365
-    }),
-    classWideWeakThreshold: toNumberInRange({
-        value: input.classWideWeakThreshold,
-        fallback: DEFAULT_ACADEMIC_EXCELLENCE_THRESHOLDS.classWideWeakThreshold,
-        min: 1,
-        max: 100
-    })
-});
-
-const normalizeOverride = (override = {}) => ({
-    class: toIdString(override.class),
-    subject: toIdString(override.subject),
-    thresholds: normalizeThresholds(override.thresholds || {})
-});
-
-const normalizeChannels = (channels = {}) => ({
-    inApp: channels.inApp !== false,
-    email: channels.email === true,
-    push: channels.push === true
-});
-
-const normalizeNotificationDefaults = (input = {}) => ({
-    onTaskCompleted: input.onTaskCompleted !== false,
-    onObjectiveMastered: input.onObjectiveMastered !== false,
-    onStudentStruggling: input.onStudentStruggling !== false,
-    onWeeklyDigest: input.onWeeklyDigest !== false,
-    channels: normalizeChannels(input.channels || {})
-});
-
-const normalizeBehavior = (input = {}) => ({
-    autoSyncOnGradeSave: input.autoSyncOnGradeSave !== false,
-    taskDueDateDefault: toNumberInRange({
-        value: input.taskDueDateDefault,
-        fallback: DEFAULT_ACADEMIC_EXCELLENCE_BEHAVIOR.taskDueDateDefault,
-        min: 1,
-        max: 60
-    }),
-    maxTasksPerObjective: toNumberInRange({
-        value: input.maxTasksPerObjective,
-        fallback: DEFAULT_ACADEMIC_EXCELLENCE_BEHAVIOR.maxTasksPerObjective,
-        min: 1,
-        max: 50
-    })
-});
-
-const normalizeTrackingMode = (value) => {
-    const mode = String(value || '').trim().toLowerCase();
-    if (mode === 'standards') return 'standards';
-    if (mode === 'objectives') return 'objectives';
-    return DEFAULT_ACADEMIC_EXCELLENCE_TRACKING_MODE;
 };
 
 const normalizeReteach = (input = {}) => ({
@@ -274,31 +251,17 @@ const normalizePolicyHistory = (history) => (Array.isArray(history)
     : []);
 
 export const normalizeAcademicExcellenceSettings = (input = {}) => ({
-    enabled: input.enabled !== false,
-    studentDashboardEnabled: input.studentDashboardEnabled !== false,
-    practiceTasksEnabled: input.practiceTasksEnabled !== false,
-    selfInitiatedPracticeEnabled: input.selfInitiatedPracticeEnabled !== false,
-    trackingMode: normalizeTrackingMode(input.trackingMode),
-    thresholds: normalizeThresholds(input.thresholds || {}),
     reteach: normalizeReteach(input.reteach || {}),
+    evidence: normalizeEvidence(input.evidence || {}),
     assessmentPolicy: normalizeAssessmentPolicy(input.assessmentPolicy || {}),
-    assessmentPolicyHistory: normalizePolicyHistory(input.assessmentPolicyHistory),
-    overrides: Array.isArray(input.overrides)
-        ? input.overrides
-            .map(normalizeOverride)
-            .filter((item) => item.class || item.subject)
-        : [],
-    notificationDefaults: normalizeNotificationDefaults(input.notificationDefaults || DEFAULT_ACADEMIC_EXCELLENCE_NOTIFICATION_DEFAULTS),
-    ...normalizeBehavior(input)
+    assessmentPolicyHistory: normalizePolicyHistory(input.assessmentPolicyHistory)
 });
 
 export {
-    DEFAULT_ACADEMIC_EXCELLENCE_THRESHOLDS,
-    DEFAULT_ACADEMIC_EXCELLENCE_NOTIFICATION_DEFAULTS,
-    DEFAULT_ACADEMIC_EXCELLENCE_BEHAVIOR,
-    DEFAULT_ACADEMIC_EXCELLENCE_TRACKING_MODE,
     DEFAULT_ACADEMIC_EXCELLENCE_RETEACH,
+    DEFAULT_ACADEMIC_EXCELLENCE_EVIDENCE,
     DEFAULT_ACADEMIC_EXCELLENCE_ASSESSMENT_POLICY,
+    normalizeEvidence,
     normalizeAssessmentPolicy,
     normalizePolicyHistory
 };

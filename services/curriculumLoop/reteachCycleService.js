@@ -118,31 +118,38 @@ export const createReteachCycleService = ({
         assertCondition(summary, 404, 'The standard is not part of this unit', { code: 'UNIT_STANDARD_NOT_FOUND' });
 
         const notYetCount = Number(summary.notYet || 0);
-        assertCondition(notYetCount > 0, 400, 'No students are not yet at mastery for this standard', {
-            code: 'RETEACH_CYCLE_NOT_NEEDED'
-        });
-
-        const rosterIds = new Set((Array.isArray(results.students) ? results.students : []).map((student) => toId(student.id)));
-        const requestedIds = Array.isArray(studentIds)
-            ? Array.from(new Set(studentIds.map(toId).filter(Boolean)))
-            : [];
-        const targetIds = requestedIds.length
-            ? requestedIds
-            : (Array.isArray(summary.notYetStudentIds) ? summary.notYetStudentIds : []).map(toId);
-
-        const unknownIds = targetIds.filter((id) => !rosterIds.has(id));
-        assertCondition(unknownIds.length === 0, 400, 'Some students are not in this class', {
-            code: 'RETEACH_CYCLE_UNKNOWN_STUDENT',
-            details: { studentIds: unknownIds }
-        });
-        assertCondition(targetIds.length > 0, 400, 'Choose at least one student', {
-            code: 'RETEACH_CYCLE_NO_STUDENTS'
-        });
-
         const resolvedDecision = decision || summary.decision;
         assertCondition(RETEACH_CYCLE_DECISIONS.includes(resolvedDecision), 400, 'Invalid reteach decision', {
             code: 'RETEACH_CYCLE_INVALID_DECISION'
         });
+
+        // "Move on" records the decision without an intervention: it needs no
+        // students and no actions, and it is closed the moment it is made.
+        const moveOn = resolvedDecision === 'move_on';
+        let targetIds = [];
+
+        if (!moveOn) {
+            assertCondition(notYetCount > 0, 400, 'No students are not yet at mastery for this standard', {
+                code: 'RETEACH_CYCLE_NOT_NEEDED'
+            });
+
+            const rosterIds = new Set((Array.isArray(results.students) ? results.students : []).map((student) => toId(student.id)));
+            const requestedIds = Array.isArray(studentIds)
+                ? Array.from(new Set(studentIds.map(toId).filter(Boolean)))
+                : [];
+            targetIds = requestedIds.length
+                ? requestedIds
+                : (Array.isArray(summary.notYetStudentIds) ? summary.notYetStudentIds : []).map(toId);
+
+            const unknownIds = targetIds.filter((id) => !rosterIds.has(id));
+            assertCondition(unknownIds.length === 0, 400, 'Some students are not in this class', {
+                code: 'RETEACH_CYCLE_UNKNOWN_STUDENT',
+                details: { studentIds: unknownIds }
+            });
+            assertCondition(targetIds.length > 0, 400, 'Choose at least one student', {
+                code: 'RETEACH_CYCLE_NO_STUDENTS'
+            });
+        }
 
         const cycle = await models.ReteachCycle.create({
             school: req.schoolId,
@@ -159,7 +166,7 @@ export const createReteachCycleService = ({
                 assessedCount: Number(summary.met || 0) + notYetCount,
                 at: now()
             },
-            status: 'open',
+            status: moveOn ? 'closed' : 'open',
             createdBy: req.user?._id || null
         });
 

@@ -76,8 +76,8 @@ test('coerceFeatureFlags keeps an explicit curriculumLoop override', () => {
     assert.deepEqual(coerceFeatureFlags({ curriculumLoop: 'yes' }), {});
 });
 
-test('requireFeature denies curriculumLoop by default with FEATURE_LOCKED', async () => {
-    stubFeatureSources({ plan: 'enterprise', overrides: {} });
+test('requireFeature denies curriculumLoop on a plan without Academic Intelligence', async () => {
+    stubFeatureSources({ plan: 'starter', overrides: {} });
     invalidateSchoolFeatureContext('school-loop-default');
 
     try {
@@ -91,6 +91,26 @@ test('requireFeature denies curriculumLoop by default with FEATURE_LOCKED', asyn
         assert.equal(result.payload.code, 'FEATURE_LOCKED');
     } finally {
         restoreFeatureSources();
+    }
+});
+
+test('curriculumLoop follows academicIntelligence so all old AE schools switch together (Q6)', async () => {
+    for (const plan of ['professional', 'enterprise']) {
+        const schoolId = `school-loop-ai-${plan}`;
+        stubFeatureSources({ plan, overrides: {} });
+        invalidateSchoolFeatureContext(schoolId);
+
+        try {
+            const result = await runGate(requireFeature('curriculumLoop'), {
+                schoolId,
+                user: { role: 'teacher' }
+            });
+
+            assert.equal(result.passed, true, `${plan} schools with Academic Intelligence must get the loop`);
+            assert.equal(result.error, null);
+        } finally {
+            restoreFeatureSources();
+        }
     }
 });
 

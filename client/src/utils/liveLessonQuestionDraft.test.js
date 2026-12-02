@@ -213,3 +213,19 @@ test('a stored question that omits its answer rows still opens in the editor', (
   assert.equal(legacy.kind, 'mcq');
   assert.ok(legacy.options.length > 0);
 });
+
+test('the editor payload keeps a standards tag and clears it to "no standard"', () => {
+  const tagged = buildLiveQuestionPayload({
+    kind: 'mcq',
+    prompt: 'Which one?',
+    options: [{ id: 'a', text: 'First' }, { id: 'b', text: 'Second' }],
+    correctOptionId: 'b',
+    standardId: '507f1f77bcf86cd799439011'
+  });
+  assert.equal(tagged.standardId, '507f1f77bcf86cd799439011');
+
+  // Choosing "No standard" clears the tag; a question with none never invents one.
+  const cleared = buildLiveQuestionPayload({ ...tagged, standardId: '' });
+  assert.equal(cleared.standardId, '');
+  assert.equal(buildLiveQuestionPayload({ kind: 'tf', prompt: 'True?', options: [{ id: 'true', text: 'True' }, { id: 'false', text: 'False' }], correctOptionId: 'true' }).standardId, '');
+});

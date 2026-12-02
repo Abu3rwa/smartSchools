@@ -4,6 +4,7 @@ import PracticeAttempt from "../models/PracticeAttempt.js";
 import StandardAssignment from "../models/StandardAssignment.js";
 import StandardsGradebookEntry from "../models/StandardsGradebookEntry.js";
 import Grade from "../models/Grade.js";
+import GradebookConfig from "../models/GradebookConfig.js";
 import {
   approveInAppQuizReview,
   overrideAttemptGrading,
@@ -211,6 +212,7 @@ test("approving the last rubric answer releases and syncs an immediate general t
     return updateCount === 1 ? entry : { ...entry, status: "released", releasedAt: entry.submittedAt };
   });
   t.mock.method(Grade, "findOne", () => leanChain(null));
+  t.mock.method(GradebookConfig, "findOne", () => leanChain(null));
   let savedGrade = null;
   t.mock.method(Grade.prototype, "save", async function save() {
     savedGrade = this;

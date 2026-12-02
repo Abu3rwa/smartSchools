@@ -2,6 +2,12 @@ import { createHash } from "node:crypto";
 import { getGoogle } from "./googleApiClient.js";
 import GoogleFormSubmission from "../models/GoogleFormSubmission.js";
 import GoogleFormGrading from "../models/GoogleFormGrading.js";
+import GoogleFormQuestionStandard from "../models/GoogleFormQuestionStandard.js";
+import Class from "../models/Class.js";
+import {
+  questionStandardRefs,
+  resolveQuestionStandards,
+} from "./questionStandardResolver.js";
 import { gradeTypeCategoryFromAssignmentKey } from "../utils/assignmentGradeCategory.js";
 import Grade from "../models/Grade.js";
 import Student from "../models/Student.js";
@@ -47,6 +53,9 @@ export const validateGoogleFormQuestions = (
         `Question ${index + 1} must have a supported type and a prompt of at most 1000 characters.`,
       );
     }
+    // Optional per-question standard (id or code). It is never sent to Google;
+    // createGoogleQuiz resolves it to a GoogleFormQuestionStandard row.
+    const standard = String(question?.standard || "").trim();
     if (type === "short_answer") {
       const rawPoints = question?.points;
       const points =
@@ -75,7 +84,7 @@ export const validateGoogleFormQuestions = (
           `Question ${index + 1} needs a model answer or grading rubric before the quiz can be published.`,
         );
       }
-      return { type, title, points, modelAnswer, rubric };
+      return { type, title, points, modelAnswer, rubric, standard };
     }
     const points = Number(question?.points);
     if (!Number.isFinite(points) || points < 0 || points > 1000) {
@@ -109,7 +118,7 @@ export const validateGoogleFormQuestions = (
         `Question ${index + 1} must identify one of its answer options as correct.`,
       );
     }
-    return { type, title, points, options, correctAnswer };
+    return { type, title, points, options, correctAnswer, standard };
   });
 };
 
@@ -140,6 +149,59 @@ const formQuestions = (form) =>
       title: item.title || "",
     }));
 
+const formAnswerGrading = (form) => new Map(
+  (form.items || [])
+    .filter((item) => item.questionItem?.question?.questionId)
+    .map((item) => {
+      const grading = item.questionItem.question.grading || {};
+      return [
+        item.questionItem.question.questionId,
+        {
+          correctAnswers: (grading.correctAnswers?.answers || [])
+            .map((answer) => String(answer.value || "").trim().toLowerCase())
+            .filter(Boolean),
+        },
+      ];
+    }),
+);
+
+/**
+ * Resolve the optional standard on each question to a Standard id in this
+ * class's subject and grade. Returns a Map keyed by question index. A tag that
+ * does not resolve throws INVALID_QUIZ, so a bad tag can never be stored.
+ */
+const resolveQuizQuestionStandards = async ({ questions, assignment, schoolId }) => {
+  const resolved = new Map();
+  const refs = questionStandardRefs(questions);
+  if (refs.length === 0) return resolved;
+
+  const classDoc = assignment.class
+    ? await Class.findOne({ _id: assignment.class, school: schoolId }).select("grade").lean()
+    : null;
+  if (!classDoc) {
+    const error = new Error("The assignment's class could not be found.");
+    error.code = "INVALID_QUIZ";
+    throw error;
+  }
+
+  const result = await resolveQuestionStandards({
+    refs,
+    schoolId,
+    subjectId: assignment.subject,
+    gradeLevel: classDoc.grade,
+  });
+  if (result.unresolved.length > 0) {
+    const { index, value } = result.unresolved[0];
+    const error = new Error(
+      `Question ${index + 1}: the standard "${value}" is not in this class's subject and grade.`,
+    );
+    error.code = "INVALID_QUIZ";
+    throw error;
+  }
+  result.resolved.forEach((standardId, index) => resolved.set(index, standardId));
+  return resolved;
+};
+
 export const createGoogleQuiz = async ({
   assignment,
   actorId,
@@ -158,6 +220,14 @@ export const createGoogleQuiz = async ({
     error.code = "INVALID_QUIZ";
     throw error;
   }
+  // Resolve any per-question standards before the form exists, so a tag that is
+  // not in this class's subject and grade rejects the whole publish instead of
+  // leaving a half-built form behind.
+  const resolvedStandards = await resolveQuizQuestionStandards({
+    questions: normalizedQuestions,
+    assignment,
+    schoolId,
+  });
   const objectivePoints = normalizedQuestions
     .filter((question) => question.type !== "short_answer")
     .reduce((sum, question) => sum + question.points, 0);
@@ -236,6 +306,30 @@ export const createGoogleQuiz = async ({
       requestBody: { requests: correctAnswerRequests },
     });
   }
+  // Write the same GoogleFormQuestionStandard rows the tag screen writes, now
+  // that Google has assigned the real question ids.
+  if (resolvedStandards.size > 0) {
+    const taggedBy = actorId || null;
+    const writes = [];
+    questionIds.forEach((item, index) => {
+      const standardId = resolvedStandards.get(index);
+      if (!standardId) return;
+      writes.push({
+        updateOne: {
+          filter: {
+            school: schoolId,
+            assignment: assignment._id,
+            questionId: item.questionId,
+          },
+          update: { $set: { standard: standardId, taggedBy } },
+          upsert: true,
+        },
+      });
+    });
+    if (writes.length) {
+      await GoogleFormQuestionStandard.bulkWrite(writes);
+    }
+  }
   const responderUri =
     created.responderUri ||
     `https://docs.google.com/forms/d/${created.formId}/viewform`;
@@ -273,26 +367,46 @@ export const createGoogleQuiz = async ({
   };
 };
 
-const responseAnswers = (response, questions) =>
+const responseAnswers = (response, questions, gradingByQuestion) =>
   Object.entries(response.answers || {}).map(([questionId, answer]) => {
     const grade = answer.grade || {};
+    const question = questions.find((item) => item.questionId === questionId);
+    const values = (answer.textAnswers?.answers || []).map((item) =>
+      String(item.value || "").slice(0, 5000),
+    );
     const rawScore = grade.score;
-    const score =
+    let score =
       rawScore === null ||
       rawScore === undefined ||
       rawScore === "" ||
       !Number.isFinite(Number(rawScore))
         ? null
         : Number(rawScore);
+    const correctAnswers = gradingByQuestion.get(questionId)?.correctAnswers || [];
+    const correct = typeof grade.correct === "boolean"
+      ? grade.correct
+      : question?.type !== "short_answer" && correctAnswers.length > 0
+        ? values.some((value) => correctAnswers.includes(String(value).trim().toLowerCase()))
+        : null;
+    // Google omits grade.score for a wrong answer, so a known-wrong objective
+    // answer scores 0 and a known-correct one scores the question's points.
+    // Short answers stay ungraded until the teacher approves them.
+    const points = Number(question?.points);
+    if (
+      question?.type !== "short_answer" &&
+      Number.isFinite(points) &&
+      points > 0 &&
+      score === null
+    ) {
+      if (correct === false) score = 0;
+      else if (correct === true) score = points;
+    }
     return {
       questionId,
-      question:
-        questions.find((item) => item.questionId === questionId)?.title || "",
-      values: (answer.textAnswers?.answers || []).map((item) =>
-        String(item.value || "").slice(0, 5000),
-      ),
+      question: question?.title || "",
+      values,
       score,
-      correct: typeof grade.correct === "boolean" ? grade.correct : null,
+      correct,
     };
   });
 
@@ -337,6 +451,7 @@ export const syncGoogleQuizResponses = async ({
     throw error;
   }
   const questions = assignment.metadata.googleForm.questions || [];
+  const gradingByQuestion = formAnswerGrading(form);
   const students = await Student.find({
     school: schoolId,
     academicYear: assignment.academicYear,
@@ -412,7 +527,7 @@ export const syncGoogleQuizResponses = async ({
         !Number.isFinite(Number(rawTotalScore))
           ? null
           : Number(rawTotalScore);
-      const answers = responseAnswers(response, questions);
+      const answers = responseAnswers(response, questions, gradingByQuestion);
       const responseVersion = googleFormResponseVersion(answers);
       await GoogleFormSubmission.findOneAndUpdate(
         { school: schoolId, assignment: assignment._id, student: student._id },

@@ -130,6 +130,8 @@ const TEACHER_ONLY_SLIDE_FIELDS = [
   "orderingKey",
   "criteria",
   "explanation",
+  // A standards tag is teacher-only metadata; it must never reach a student payload.
+  "standardId",
 ];
 
 export const safeSlide = (slide) => {

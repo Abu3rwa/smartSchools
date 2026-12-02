@@ -30,10 +30,10 @@ const escapeCell = (value) => {
 
 export const buildGoogleFormQuestionCsvTemplate = () => {
     const rows = [
-        ['question_type', 'question_text', 'options', 'correct_answer', 'points', 'model_answer', 'rubric'],
-        ['multiple_choice', 'Which number is even?', '3|4|5|7', '4', '1', '', ''],
-        ['true_false', 'A triangle has three sides.', '', 'True', '1', '', ''],
-        ['short_answer', 'Explain one way to help your community.', '', '', '1', 'Pick up litter with a group of neighbors.', '1 point for a concrete action; accept equivalent wording.']
+        ['question_type', 'question_text', 'options', 'correct_answer', 'points', 'model_answer', 'rubric', 'standard'],
+        ['multiple_choice', 'Which number is even?', '3|4|5|7', '4', '1', '', '', ''],
+        ['true_false', 'A triangle has three sides.', '', 'True', '1', '', '', ''],
+        ['short_answer', 'Explain one way to help your community.', '', '', '1', 'Pick up litter with a group of neighbors.', '1 point for a concrete action; accept equivalent wording.', '']
     ];
     return `\uFEFF${rows.map((row) => row.map(escapeCell).join(',')).join('\r\n')}\r\n`;
 };
@@ -74,6 +74,7 @@ export const parseGoogleFormQuestionCsv = (csvText) => {
 
         const title = get(record, headers.includes('question_text') ? 'question_text' : 'question');
         const rawType = get(record, 'question_type') || get(record, 'type');
+        const standardCode = get(record, 'standard') || get(record, 'standard_code') || get(record, 'standard_id');
         const optionColumnNames = OPTION_COLUMNS.filter((name) => headers.includes(name));
         const optionValues = optionColumnNames.map((name) => get(record, name));
         const labeledOptions = optionValues.filter(Boolean);
@@ -112,7 +113,7 @@ export const parseGoogleFormQuestionCsv = (csvText) => {
             if (rubric.length > 2000) {
                 throw new Error(`Row ${rowNumber} rubric must be at most 2000 characters.`);
             }
-            return { type, title, options: [], correctAnswer: '', points, modelAnswer, rubric };
+            return { type, title, options: [], correctAnswer: '', points, modelAnswer, rubric, standard: standardCode };
         }
 
         const pointsValue = get(record, 'points') || '1';
@@ -126,7 +127,7 @@ export const parseGoogleFormQuestionCsv = (csvText) => {
             if (!['true', 'false'].includes(correctAnswer)) {
                 throw new Error(`Row ${rowNumber} must have True or False as the correct_answer.`);
             }
-            return { type, title, options: ['True', 'False'], correctAnswer: correctAnswer === 'true' ? 'True' : 'False', points };
+            return { type, title, options: ['True', 'False'], correctAnswer: correctAnswer === 'true' ? 'True' : 'False', points, standard: standardCode };
         }
 
         if (options.length < 2 || options.length > 20 || options.some((option) => option.length > 500)) {
@@ -143,7 +144,7 @@ export const parseGoogleFormQuestionCsv = (csvText) => {
         if (!options.includes(correctAnswer)) {
             throw new Error(`Row ${rowNumber} correct_answer must match an option or its option letter.`);
         }
-        return { type, title, options, correctAnswer, points };
+        return { type, title, options, correctAnswer, points, standard: standardCode };
     });
 };
 

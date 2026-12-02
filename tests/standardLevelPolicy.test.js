@@ -160,6 +160,21 @@ test('formative evidence never feeds the reported level', () => {
     assert.equal(result.level, null);
 });
 
+test('a teaching-only row counts in the current status but not the reported level', () => {
+    const teachingOnly = row({ purpose: 'formative', teachingOnly: true, percent: 90, scoredPoints: 4 });
+    assert.equal(currentStatusFor({ evidenceRows: [teachingOnly], standard: standard() }).status, 'met');
+    assert.equal(reportedLevelFor({ evidenceRows: [teachingOnly], standard: standard() }).level, null);
+});
+
+test('the teaching-only flag alone bars a summative-looking row from the reported level', () => {
+    const result = reportedLevelFor({
+        evidenceRows: [row({ purpose: 'summative', teachingOnly: true, percent: 90, scoredPoints: 4 })],
+        standard: standard()
+    });
+    assert.equal(result.level, null);
+    assert.equal(result.scoredPoints, 0);
+});
+
 test('a single summative occasion is provisional and never reported as final', () => {
     const result = reportedLevelFor({ evidenceRows: [row({ percent: 85, scoredPoints: 4 })], standard: standard() });
     assert.equal(result.level, 3);

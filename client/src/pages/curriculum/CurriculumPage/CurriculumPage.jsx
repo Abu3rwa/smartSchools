@@ -95,6 +95,10 @@ const CurriculumPage = () => {
   }, [settings]);
 
   const filteredMaps = useMemo(() => filterMaps(maps, mapFilters), [maps, mapFilters]);
+  const mapAcademicYears = useMemo(
+    () => [...new Set(maps.map((map) => map.academicYear).filter(Boolean))].sort().reverse(),
+    [maps]
+  );
 
   const refreshMaps = useCallback(async () => {
     const mapsData = await curriculumService.listMaps({ limit: 100 });
@@ -278,6 +282,13 @@ const CurriculumPage = () => {
     );
   };
 
+  const handleLoadImportJobStandards = async (jobId) => {
+    const mapId = editorState?.draft?._id;
+    if (!mapId || !jobId) return null;
+    const result = await curriculumService.previewMapImportJobStandards(mapId, jobId);
+    return result?.standards || { entries: [], counts: null };
+  };
+
   const handleApplyImportJob = async (jobId, payload) => {
     const mapId = editorState?.draft?._id;
     if (!mapId || !jobId) return;
@@ -418,18 +429,19 @@ const CurriculumPage = () => {
         )}
       </div>
 
-      <div className="curriculum-tabs">
-        <button type="button" className={activeTab === 'maps' ? 'active' : ''} onClick={() => setActiveTab('maps')}>{t('tabs.maps')}</button>
-        <button type="button" className={activeTab === 'settings' ? 'active' : ''} onClick={() => setActiveTab('settings')}>{t('tabs.settings')}</button>
+      <div className="curriculum-tabs" role="tablist" aria-label={t('tabs.label')}>
+        <button type="button" role="tab" aria-selected={activeTab === 'maps'} className={activeTab === 'maps' ? 'active' : ''} onClick={() => setActiveTab('maps')}>{t('tabs.maps')}</button>
+        <button type="button" role="tab" aria-selected={activeTab === 'settings'} className={activeTab === 'settings' ? 'active' : ''} onClick={() => setActiveTab('settings')}>{t('tabs.settings')}</button>
       </div>
 
-      {statusText && <div className="curriculum-status">{statusText}</div>}
-      {loading && <div className="curriculum-status">{t('shared.loading')}</div>}
+      {statusText && <div className="curriculum-status" role="status">{statusText}</div>}
+      {loading && <div className="curriculum-status" role="status">{t('shared.loading')}</div>}
 
       {activeTab === 'maps' && (
         <div className="curriculum-maps-layout">
           <CurriculumMapListPanel
             maps={filteredMaps}
+            academicYears={mapAcademicYears}
             filters={mapFilters}
             onFilterChange={(key, value) => setMapFilters((prev) => ({ ...prev, [key]: value }))}
             selectedMapId={selectedMapId}
@@ -462,6 +474,7 @@ const CurriculumPage = () => {
               onRefreshImportState={() => refreshImportState(editorState?.draft?._id)}
               onUploadImportFile={handleUploadImportFile}
               onImportGoogleDoc={handleImportGoogleDoc}
+              onLoadImportJobStandards={handleLoadImportJobStandards}
               onApplyImportJob={handleApplyImportJob}
               onConnectGoogleDrive={handleConnectGoogleDrive}
               onRefineObjectives={handleRefineObjectives}

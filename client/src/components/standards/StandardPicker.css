@@ -1,0 +1,27 @@
+.standard-picker {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.standard-picker__search,
+.standard-picker__select {
+  width: 100%;
+  max-width: 420px;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-input, var(--bg-card));
+  color: inherit;
+  font-size: 0.9rem;
+}
+
+.standard-picker__hint,
+.standard-picker__selected {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.standard-picker__hint--error {
+  color: var(--danger, #b42318);
+}

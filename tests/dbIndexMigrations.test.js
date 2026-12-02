@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+    migrateCurriculumMapCurrentIndex,
     migrateCurriculumUnitAssessmentIndexes,
     migrateSubjectCodeIndex,
     migrateSupportPlanIndexes,
@@ -317,4 +318,73 @@ test('curriculum unit assessment migration builds the unique index on a fresh da
     assert.equal(state.created.length, 1);
     assert.equal(state.created[0].options.name,
         'school_1_class_1_subject_1_academicYear_1_unitKey_1_sourceType_1_standardAssignment_1_assessmentGroupId_1_googleFormAssignment_1');
+});
+
+const LEGACY_MAP_INDEX = {
+    name: 'school_1_academicYear_1_grade_1_subject_1_isCurrent_1',
+    key: { school: 1, academicYear: 1, grade: 1, subject: 1, isCurrent: 1 },
+    unique: true,
+    partialFilterExpression: { isCurrent: true }
+};
+const CLASS_MAP_INDEX = {
+    name: 'school_1_academicYear_1_classId_1_subject_1_isCurrent_1',
+    key: { school: 1, academicYear: 1, classId: 1, subject: 1, isCurrent: 1 },
+    unique: true,
+    partialFilterExpression: { isCurrent: true }
+};
+
+test('curriculum map migration drops the per-grade current-map index so two sections of one grade can each have a map', async () => {
+    const state = createDatabase([{ name: '_id_', key: { _id: 1 } }, LEGACY_MAP_INDEX, CLASS_MAP_INDEX]);
+
+    await migrateCurriculumMapCurrentIndex(state.db);
+
+    assert.deepEqual(state.dropped, [LEGACY_MAP_INDEX.name]);
+    assert.deepEqual(state.created, []);
+});
+
+test('curriculum map migration creates the per-class current-map index when it is missing', async () => {
+    const state = createDatabase([{ name: '_id_', key: { _id: 1 } }, LEGACY_MAP_INDEX]);
+
+    await migrateCurriculumMapCurrentIndex(state.db);
+
+    assert.deepEqual(state.dropped, [LEGACY_MAP_INDEX.name]);
+    assert.equal(state.created.length, 1);
+    assert.deepEqual(state.created[0].key, CLASS_MAP_INDEX.key);
+    assert.equal(state.created[0].options.name, CLASS_MAP_INDEX.name);
+    assert.equal(state.created[0].options.unique, true);
+    assert.deepEqual(state.created[0].options.partialFilterExpression, { isCurrent: true });
+});
+
+test('curriculum map migration leaves a database that already has only the per-class index alone', async () => {
+    const state = createDatabase([{ name: '_id_', key: { _id: 1 } }, CLASS_MAP_INDEX]);
+
+    await migrateCurriculumMapCurrentIndex(state.db);
+
+    assert.deepEqual(state.dropped, []);
+    assert.deepEqual(state.created, []);
+});
+
+test('curriculum map migration does nothing before the collection exists', async () => {
+    const state = createDatabase([]);
+    state.db.listCollections = () => ({ hasNext: async () => false });
+
+    await migrateCurriculumMapCurrentIndex(state.db);
+
+    assert.deepEqual(state.dropped, []);
+    assert.deepEqual(state.created, []);
+});
+
+test('curriculum map migration reports, but does not stop start-up, when the per-class index cannot be built', async () => {
+    const state = createDatabase([{ name: '_id_', key: { _id: 1 } }, LEGACY_MAP_INDEX]);
+    const collection = state.db.collection();
+    collection.createIndex = async () => {
+        throw new Error('E11000 duplicate key');
+    };
+    const warnings = [];
+
+    await migrateCurriculumMapCurrentIndex(state.db, { warn: (message) => warnings.push(message) });
+
+    assert.deepEqual(state.dropped, [LEGACY_MAP_INDEX.name]);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /E11000/);
 });

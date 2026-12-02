@@ -89,12 +89,5 @@ export const SHORTCUT_CANDIDATES = [
         section: 'admin'
     },
     { path: '/portal/practice', labelKey: 'practice', roles: ['student'], section: 'learning' },
-    {
-        path: '/portal/academic-excellence',
-        labelKey: 'academicExcellence',
-        roles: ['student'],
-        feature: 'academicIntelligence',
-        section: 'learning'
-    },
     { path: '/portal/settings', labelKey: 'settings', roles: ['admin', 'teacher', 'department_principal'], section: 'account' }
 ];

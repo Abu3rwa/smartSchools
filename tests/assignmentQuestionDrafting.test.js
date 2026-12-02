@@ -121,7 +121,8 @@ test('a valid model reply becomes questions the Google Form builder accepts', as
         title: 'Which gas do plants take in?',
         options: ['Oxygen', 'Carbon dioxide', 'Helium'],
         correctAnswer: 'Carbon dioxide',
-        points: 2
+        points: 2,
+        standard: ''
     });
     assert.equal(result.questions[1].correctAnswer, 'True');
     assert.equal(result.questions[2].points, 4);
@@ -143,7 +144,8 @@ test('short-answer drafts default to 1 point and keep the rubric as an editable 
         title: 'Why do gases spread?',
         points: 1,
         modelAnswer: 'Particles move quickly.',
-        rubric: '1 point for mentioning particle movement.'
+        rubric: '1 point for mentioning particle movement.',
+        standard: ''
     });
     assert.equal(questions[1].points, 1);
     assert.equal(questions[1].modelAnswer, '');

@@ -308,12 +308,22 @@ export const toMapScope = (map) => ({
     subjectId: map.subject?._id || map.subject
 });
 
+export const assertClassAcademicYearMatches = ({ classDoc, academicYear, message }) => {
+    assertCondition(classDoc, 404, 'Class not found');
+    assertCondition(
+        String(classDoc.academicYear || '') === String(academicYear || ''),
+        400,
+        message || `The selected class belongs to ${classDoc.academicYear}, not ${academicYear}. Choose a class for the map's academic year.`
+    );
+};
+
 export const validateClassForMapCreation = ({ req, classDoc }) => {
     assertCondition(classDoc, 404, 'Class not found');
     assertCondition(isDepartmentAllowed(req.departmentId, classDoc.department), 403, 'Class outside your department scope');
     if (req.body.departmentId) {
         assertCondition(isDepartmentAllowed(req.body.departmentId, classDoc.department), 400, 'Department must match class department');
     }
+    assertClassAcademicYearMatches({ classDoc, academicYear: req.body.academicYear });
 };
 
 export const buildMapCreatePayload = ({ req, classDoc, settings }) => {
@@ -374,13 +384,13 @@ export const buildVersionPayload = ({ sourceMap, req, settings }) => {
     };
 };
 
-export const buildClonePayload = ({ sourceMap, req, settings }) => {
+export const buildClonePayload = ({ sourceMap, req, settings, targetClass }) => {
     const source = hydrateMapForResponse({ map: sourceMap, settings });
     return {
         school: req.schoolId,
         academicYear: req.body.targetAcademicYear,
-        classId: source.classId?._id || source.classId,
-        grade: source.grade,
+        classId: targetClass._id,
+        grade: Number(targetClass.grade),
         subject: source.subject?._id || source.subject,
         department: source.department || null,
         templateKey: source.templateKey,

@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HiOutlineStar, HiStar } from 'react-icons/hi';
 import CurriculumCsvImportModal from './csvImport/CurriculumCsvImportModal';
-import { splitStandardLines, standardPriorityKey } from '../utils/curriculumPresentation';
+import StandardsReviewList from './csvImport/StandardsReviewList';
+import {
+  defaultStandardDecisions,
+  toStandardDecisionsPayload,
+} from './csvImport/csvImportState';
+import { splitStandardLines, standardPriorityKey, filterClassesForAcademicYear } from '../utils/curriculumPresentation';
 
 const moveInArray = (items = [], fromIndex, toIndex) => {
   if (toIndex < 0 || toIndex >= items.length) return items;
@@ -24,6 +29,7 @@ const CurriculumMapEditorPanel = ({
   onRefreshImportState,
   onUploadImportFile,
   onImportGoogleDoc,
+  onLoadImportJobStandards,
   classSubjectPairs = [],
   isTeacherLimited = false,
   onApplyImportJob,
@@ -40,6 +46,9 @@ const CurriculumMapEditorPanel = ({
   const [googleDocInput, setGoogleDocInput] = useState('');
   const [selectedJobId, setSelectedJobId] = useState('');
   const [selectedSectionIds, setSelectedSectionIds] = useState([]);
+  const [jobStandards, setJobStandards] = useState([]);
+  const [jobStandardDecisions, setJobStandardDecisions] = useState({});
+  const [jobStandardsLoading, setJobStandardsLoading] = useState(false);
   const [refiningObjectiveKeys, setRefiningObjectiveKeys] = useState({});
   const [csvImportOpen, setCsvImportOpen] = useState(false);
 
@@ -63,6 +72,7 @@ const CurriculumMapEditorPanel = ({
     : subjects.filter((subject) => classSubjectPairs.some(
       (pair) => pair.classId === draft.classId && pair.subjectId === String(subject._id)
     ));
+  const filteredClasses = filterClassesForAcademicYear(classes, draft?.academicYear);
 
   useEffect(() => {
     if (!draft?.subjectId) return;
@@ -76,7 +86,45 @@ const CurriculumMapEditorPanel = ({
     setSelectedSectionIds([]);
   }, [selectedJobId]);
 
+  useEffect(() => {
+    if (!selectedJob?._id || selectedJob.status !== 'completed' || !onLoadImportJobStandards) {
+      setJobStandards([]);
+      setJobStandardDecisions({});
+      return undefined;
+    }
+    let cancelled = false;
+    setJobStandardsLoading(true);
+    onLoadImportJobStandards(selectedJob._id)
+      .then((standards) => {
+        if (cancelled) return;
+        const entries = Array.isArray(standards?.entries) ? standards.entries : [];
+        setJobStandards(entries);
+        setJobStandardDecisions(defaultStandardDecisions(entries));
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setJobStandards([]);
+          setJobStandardDecisions({});
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setJobStandardsLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [selectedJob?._id, selectedJob?.status, onLoadImportJobStandards]);
+
+  const missingStandardDecisions = jobStandards
+    .filter((entry) => entry.status === 'clash' && !jobStandardDecisions[entry.key]?.action)
+    .map((entry) => entry.key);
+
+  const buildStandardDecisions = () => toStandardDecisionsPayload(jobStandardDecisions);
+
   const updateDraft = (key, value) => setDraft((prev) => ({ ...prev, [key]: value }));
+  const updateAcademicYear = (value) => setDraft((prev) => ({
+    ...prev,
+    academicYear: value,
+    classId: String(value || '').trim() === String(prev.academicYear || '').trim() ? prev.classId : '',
+  }));
   const updateStructure = (key, value) => setDraft((prev) => ({
     ...prev,
     structure: { ...(prev.structure || {}), [key]: value },
@@ -310,14 +358,17 @@ const CurriculumMapEditorPanel = ({
       <div className="form-grid">
         <label>
           {t('shared.academicYear')}
-          <input value={draft.academicYear || ''} onChange={(event) => updateDraft('academicYear', event.target.value)} />
+          <input value={draft.academicYear || ''} onChange={(event) => updateAcademicYear(event.target.value)} />
         </label>
         <label>
           {t('shared.class')}
           <select value={draft.classId || ''} onChange={(event) => updateDraft('classId', event.target.value)}>
             <option value="">{t('shared.selectClass')}</option>
-            {classes.map((cls) => <option key={cls._id} value={cls._id}>{cls.name}</option>)}
+            {filteredClasses.map((cls) => <option key={cls._id} value={cls._id}>{cls.name}</option>)}
           </select>
+          {draft.academicYear && filteredClasses.length === 0 && (
+            <span className="empty-hint">{t('editor.noClassesForYear', { year: draft.academicYear })}</span>
+          )}
         </label>
         <label>
           {t('shared.subject')}
@@ -442,19 +493,43 @@ const CurriculumMapEditorPanel = ({
                       {selectedJob.error ? <p className="error-text">{selectedJob.error}</p> : null}
                       {selectedJob.status === 'completed' && (
                         <>
+                          {jobStandardsLoading ? (
+                            <p className="empty-hint">{t('editor.import.standardsLoading')}</p>
+                          ) : (
+                            <StandardsReviewList
+                              entries={jobStandards}
+                              decisions={jobStandardDecisions}
+                              onDecision={(key, action) => setJobStandardDecisions((prev) => ({
+                                ...prev,
+                                [key]: { ...(prev[key] || { code: '' }), action },
+                              }))}
+                              onCodeChange={(key, code) => setJobStandardDecisions((prev) => ({
+                                ...prev,
+                                [key]: { action: 'create', ...(prev[key] || {}), code },
+                              }))}
+                            />
+                          )}
+                          {missingStandardDecisions.length > 0 && (
+                            <p className="error-text">{t('editor.import.standardsDecisionsRequired')}</p>
+                          )}
                           <div className="inline-actions">
                             <button
                               type="button"
-                              onClick={() => onApplyImportJob(selectedJob._id, { applyMode: 'all' })}
+                              disabled={missingStandardDecisions.length > 0 || jobStandardsLoading}
+                              onClick={() => onApplyImportJob(selectedJob._id, {
+                                applyMode: 'all',
+                                standardDecisions: buildStandardDecisions(),
+                              })}
                             >
                               {t('editor.import.applyAllSections')}
                             </button>
                             <button
                               type="button"
-                              disabled={selectedSectionIds.length === 0}
+                              disabled={selectedSectionIds.length === 0 || missingStandardDecisions.length > 0 || jobStandardsLoading}
                               onClick={() => onApplyImportJob(selectedJob._id, {
                                 applyMode: 'selected',
                                 selectedSectionIds,
+                                standardDecisions: buildStandardDecisions(),
                               })}
                             >
                               {t('editor.import.applySelected', { count: selectedSectionIds.length })}

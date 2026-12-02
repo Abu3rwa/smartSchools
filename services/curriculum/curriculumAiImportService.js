@@ -14,9 +14,16 @@ import { assertCondition, createHttpError } from './curriculumErrors.js';
 import { normalizeCurriculumSettings } from './curriculumTemplateDefaults.js';
 import { buildAuditEntry } from './curriculumUtils.js';
 import { ensureSectionKeys } from '../curriculumLoop/unitKeys.js';
+import {
+    normalizeDescription,
+    normalizeStandardDecisions,
+    standardCreationService,
+    standardImportContext
+} from '../curriculumLoop/standardCreationService.js';
+import { normalizeStandardCode } from '../curriculumLoop/csvImport/curriculumCsvStandardMatcher.js';
 
 const EDITABLE_STATUSES = new Set(['draft', 'revision_requested', 'rejected']);
-const PROMPT_VERSION = 'curriculum_map_import_v1';
+const PROMPT_VERSION = 'curriculum_map_import_v2';
 const MAX_EXTRACTED_TEXT_LENGTH = 300000;
 const DEFAULT_ALLOWED_MIME_TYPES = [
     'application/pdf',
@@ -180,7 +187,7 @@ const normalizeSuggestedSections = (parsed = {}) => {
     return normalized.filter((section) => section.items.length > 0 || safeTrim(section.title));
 };
 
-const toMapSectionPayload = (suggestedSection = {}, orderIndex = 0) => ({
+const toMapSectionPayload = (suggestedSection = {}, orderIndex = 0, linkStandard = (standard) => standard) => ({
     title: safeTrim(suggestedSection.title) || `Section ${orderIndex + 1}`,
     orderIndex,
     sectionType: safeTrim(suggestedSection.sectionType) || 'period',
@@ -198,7 +205,13 @@ const toMapSectionPayload = (suggestedSection = {}, orderIndex = 0) => ({
         },
         startWeek: Number.isFinite(Number(item?.startWeek)) ? Number(item.startWeek) : null,
         endWeek: Number.isFinite(Number(item?.endWeek)) ? Number(item.endWeek) : null,
-        standards: Array.isArray(item?.standards) ? item.standards : [],
+        standards: (Array.isArray(item?.standards) ? item.standards : [])
+            .map((standard) => {
+                const link = linkStandard(standard);
+                if (!link) return null;
+                return { ...link, isPriority: standard?.isPriority === true };
+            })
+            .filter(Boolean),
         skills: toStringList(item?.skills),
         learningObjectives: toStringList(item?.learningObjectives),
         essentialQuestions: toStringList(item?.essentialQuestions),
@@ -209,6 +222,51 @@ const toMapSectionPayload = (suggestedSection = {}, orderIndex = 0) => ({
         customFieldValues: []
     }))
 });
+
+const EMPTY_STANDARD_COUNTS = { total: 0, matched: 0, willCreate: 0, clashes: 0, invalid: 0 };
+
+const standardKeyFor = (standard = {}) => {
+    const code = normalizeStandardCode(standard.code);
+    if (code) return code;
+    // Uppercase so the key survives normalizeStandardDecisions unchanged.
+    return `DESC:${normalizeDescription(standard.description || standard.title).toUpperCase()}`;
+};
+
+const collectJobStandards = (job = {}) => {
+    const entries = [];
+    const seen = new Map();
+
+    for (const section of job.suggestedSections || []) {
+        for (const item of section.items || []) {
+            for (const standard of item.standards || []) {
+                const key = standardKeyFor(standard);
+                const existing = seen.get(key);
+                if (existing) {
+                    if (!existing.description && safeTrim(standard?.description)) {
+                        existing.description = safeTrim(standard.description);
+                    }
+                    if (!existing.title && safeTrim(standard?.title)) {
+                        existing.title = safeTrim(standard.title);
+                    }
+                    continue;
+                }
+                const entry = {
+                    key,
+                    code: normalizeStandardCode(standard?.code),
+                    title: safeTrim(standard?.title),
+                    description: safeTrim(standard?.description),
+                    framework: safeTrim(standard?.framework)
+                };
+                seen.set(key, entry);
+                entries.push(entry);
+            }
+        }
+    }
+
+    return entries;
+};
+
+const jobUnitLabel = (job = {}) => job?.suggestedSections?.[0]?.title || '';
 
 const buildPrompt = ({ map, template, settings, extractedText }) => {
     const templateFields = (template?.fields || [])
@@ -270,6 +328,7 @@ Required JSON output schema:
 Rules:
 - Build practical sections/items from the source text.
 - Keep field values concise and school-ready.
+- When the source text prints a standard code, copy it exactly into standards[].code. Use an empty code when none is printed.
 - If week numbers are unknown, set startWeek/endWeek to null.
 - Do not include keys outside schema.`;
 };
@@ -346,9 +405,65 @@ export const createCurriculumAiImportService = ({
     repository,
     notificationService,
     aiClient = aiServiceClient,
-    storage = firebaseStorage
+    storage = firebaseStorage,
+    standardCreation = standardCreationService
 }) => {
     void notificationService;
+
+    const previewStandardsForJob = async ({ map, job }) => {
+        const entries = collectJobStandards(job);
+        if (entries.length === 0) return { entries: [], counts: EMPTY_STANDARD_COUNTS };
+        return standardCreation.prepare({
+            ...standardImportContext({ map, unitLabel: jobUnitLabel(job) }),
+            entries
+        });
+    };
+
+    const linkJobStandards = async ({ req, map, job, body }) => {
+        const entries = collectJobStandards(job);
+        if (entries.length === 0) return { links: new Map(), counts: { total: 0, matched: 0, created: 0, skipped: 0 } };
+
+        const decisions = normalizeStandardDecisions({
+            standardDecisions: body?.standardDecisions,
+            unmatchedCodeDecisions: body?.unmatchedCodeDecisions
+        });
+        const actionByKey = {};
+        const entriesForRun = entries.map((entry) => {
+            const decision = decisions.get(entry.key);
+            if (decision) actionByKey[entry.key] = decision.action;
+            return { ...entry, code: decision?.code || entry.code };
+        });
+
+        const ensured = await standardCreation.ensureMany({
+            ...standardImportContext({ map, unitLabel: jobUnitLabel(job) }),
+            createdBy: req.user._id,
+            entries: entriesForRun,
+            decisions: actionByKey
+        });
+
+        assertCondition(ensured.undecided.length === 0, 400, 'Choose how to handle these standards before importing', {
+            code: 'STANDARDS_DECISIONS_REQUIRED',
+            details: { codes: ensured.undecided }
+        });
+        assertCondition(ensured.invalid.length === 0, 400, 'A standard needs a code or a description before importing', {
+            code: 'STANDARDS_INVALID',
+            details: { keys: ensured.invalid }
+        });
+
+        const links = new Map();
+        for (const result of ensured.entries) {
+            if (result.status !== 'matched' && result.status !== 'created') continue;
+            links.set(result.key, {
+                standardId: result.standardId,
+                sourceType: 'school_defined',
+                code: result.code,
+                title: result.name || '',
+                description: result.description || '',
+                framework: result.framework || ''
+            });
+        }
+        return { links, counts: ensured.counts };
+    };
 
     return {
         async createUploadSourceAndJob({ req, map, settings, file }) {
@@ -480,6 +595,11 @@ export const createCurriculumAiImportService = ({
             return job;
         },
 
+        /** Preview only: what the job's standards would match, create or clash. */
+        async previewJobStandards({ map, job }) {
+            return previewStandardsForJob({ map, job });
+        },
+
         async applyJobSuggestions({ req, map, job, body }) {
             assertMapIsEditable(map);
             assertCondition(Boolean(job), 404, 'Curriculum import job not found');
@@ -495,9 +615,15 @@ export const createCurriculumAiImportService = ({
 
             assertCondition(sectionsToApply.length > 0, 400, 'No suggested sections selected for apply');
 
+            const jobStandards = await linkJobStandards({ req, map, job, body });
+
             const existingSections = normalizeSections(map.sections || []);
             const startOrder = existingSections.length;
-            const appendSections = sectionsToApply.map((section, index) => toMapSectionPayload(section, startOrder + index));
+            const appendSections = sectionsToApply.map((section, index) => toMapSectionPayload(
+                section,
+                startOrder + index,
+                (standard) => jobStandards.links.get(standardKeyFor(standard)) || null
+            ));
             const mergedSections = ensureSectionKeys(normalizeSections([...existingSections, ...appendSections]));
 
             map.sections = mergedSections;
@@ -515,7 +641,8 @@ export const createCurriculumAiImportService = ({
                     jobId: String(job._id),
                     sourceDocumentId: String(job.sourceDocumentId?._id || job.sourceDocumentId),
                     applyMode,
-                    appliedSectionCount: appendSections.length
+                    appliedSectionCount: appendSections.length,
+                    standards: jobStandards.counts
                 }
             }));
 

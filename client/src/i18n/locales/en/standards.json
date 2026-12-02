@@ -96,6 +96,15 @@
     "importing": "Importing...",
     "importButton": "Import Standards"
   },
+  "picker": {
+    "searchPlaceholder": "Search standards...",
+    "selectLabel": "Standard",
+    "noStandard": "No standard",
+    "currentUnit": "Current unit",
+    "allStandards": "All standards",
+    "loading": "Loading standards...",
+    "loadFailed": "Couldn't load standards. Try again."
+  },
   "actions": {
     "edit": "Edit",
     "delete": "Delete",

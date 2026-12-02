@@ -74,9 +74,12 @@ const standardDocs = [
 
 const buildService = (options = {}) => {
     const serviceOptions = {
-        models: { Standard: { find: () => chain(standardDocs) } },
+        models: { Standard: { find: () => chain(options.standardDocs || standardDocs) } },
         loadUnit: options.loadUnit || (async () => ({ map, unit })),
-        evidenceLoader: async () => options.evidencePayload || evidence,
+        evidenceLoader: async (payload) => {
+            if (options.onEvidence) options.onEvidence(payload);
+            return options.evidencePayload || evidence;
+        },
         settingsLoader: async () => ({ wholeClassPercent: 50, individualMaxStudents: 3 }),
         policyLoader: async () => options.policy || {
             levelCount: 4,
@@ -89,7 +92,10 @@ const buildService = (options = {}) => {
             reassessment: { maxPerStandard: 2, scoring: 'latest', correctiveRequired: true }
         },
         overrideLoader: async () => options.overrides || new Map(),
-        flagsLoader: async () => flags
+        flagsLoader: async (payload) => {
+            if (options.onFlags) options.onFlags(payload);
+            return flags;
+        }
     };
     if (options.assertAccess !== undefined) serviceOptions.assertAccess = options.assertAccess;
     if (options.resolveTeacher !== undefined) serviceOptions.resolveTeacher = options.resolveTeacher;
@@ -271,4 +277,93 @@ test('an administrator passes the staff check', async () => {
 
     await service.getUnitResults(scope);
     assert.equal(loaded, true);
+});
+
+// ── All standards (class-level, no unit) ────────────────────────────────
+
+const classStandardDocs = [
+    { _id: 'std-1', code: '5.NF.1', name: 'Fractions', masteryThreshold: 80 },
+    { _id: 'std-2', code: '5.NF.2', name: 'Compare', masteryThreshold: null },
+    { _id: 'std-3', code: '5.NF.3', name: 'No evidence yet', masteryThreshold: 80 }
+];
+
+const classScope = {
+    req: { schoolId: 'school-1', user: { _id: 'admin-1', role: 'admin' } },
+    classId: 'class-1',
+    subjectId: 'subject-1',
+    academicYear: '2026-2027'
+};
+
+test('the All standards view keeps only standards that carry evidence and needs no map', async () => {
+    const service = buildService({
+        standardDocs: classStandardDocs,
+        loadUnit: async () => {
+            throw new Error('the All standards view must not load a unit');
+        }
+    });
+
+    const result = await service.getClassResults(classScope);
+
+    assert.equal(result.unit, null);
+    assert.deepEqual(result.standards.map((standard) => standard.id), ['std-1', 'std-2']);
+    assert.deepEqual(result.standardSummaries.map((summary) => summary.standardId), ['std-1', 'std-2']);
+    assert.equal(result.standards.find((standard) => standard.id === 'std-2').code, '5.NF.2');
+    const cellStandards = new Set(result.cells.map((cell) => cell.standardId));
+    assert.deepEqual([...cellStandards].sort(), ['std-1', 'std-2']);
+    assert.equal(result.cells.length, 6);
+    assert.deepEqual(result.sources, evidence.sources);
+});
+
+test('the All standards view hands every subject standard to the evidence engine', async () => {
+    let enginePayload = null;
+    const service = buildService({
+        standardDocs: classStandardDocs,
+        onEvidence: (payload) => { enginePayload = payload; }
+    });
+
+    await service.getClassResults(classScope);
+
+    const handed = enginePayload.unit.items[0].standards.map((standard) => standard.standardId);
+    assert.deepEqual(handed, ['std-1', 'std-2', 'std-3']);
+    assert.equal(enginePayload.academicYear, '2026-2027');
+    assert.equal(enginePayload.classId, 'class-1');
+});
+
+test('the All standards view refuses a teacher who does not teach the class and subject', async () => {
+    let engineRan = false;
+    const service = buildService({
+        assertAccess: undefined,
+        resolveTeacher: async () => ({ _id: 'teacher-1' }),
+        canTeach: async () => false,
+        onEvidence: () => { engineRan = true; },
+        loadUnit: async () => {
+            throw new Error('loadUnit must not run when access is refused');
+        }
+    });
+
+    await assert.rejects(
+        service.getClassResults({
+            ...classScope,
+            req: { schoolId: 'school-1', user: { _id: 'user-1', role: 'teacher' } }
+        }),
+        (error) => {
+            assert.equal(error.statusCode, 403);
+            return true;
+        }
+    );
+    assert.equal(engineRan, false);
+});
+
+test('the All standards view uses the academic-year range, not a unit range, for student flags', async () => {
+    let flagsPayload = null;
+    const service = buildService({
+        standardDocs: classStandardDocs,
+        onFlags: (payload) => { flagsPayload = payload; }
+    });
+
+    await service.getClassResults(classScope);
+
+    assert.equal(flagsPayload.dateRange.startWeek, null);
+    assert.ok(flagsPayload.dateRange.startDate instanceof Date);
+    assert.ok(flagsPayload.dateRange.endDate instanceof Date);
 });

@@ -1,0 +1,34 @@
+export const sortStudents = (students, mode) => {
+  const rows = [...students];
+  const byName = (left, right) => String(left.fullName || "").localeCompare(
+    String(right.fullName || ""),
+    undefined,
+    { sensitivity: "base" },
+  );
+  const byScore = (left, right) => {
+    const leftScore = left.score;
+    const rightScore = right.score;
+    if (leftScore == null && rightScore == null) return byName(left, right);
+    if (leftScore == null) return 1;
+    if (rightScore == null) return -1;
+    if (leftScore === rightScore) return byName(left, right);
+    return mode === "score_high" ? rightScore - leftScore : leftScore - rightScore;
+  };
+  return rows.sort(mode === "name" ? byName : byScore);
+};
+
+export const filterStudents = (students, filter) => {
+  if (filter === "needs_review") {
+    return students.filter((student) => student.status === "needs_review");
+  }
+  if (filter === "not_started") {
+    return students.filter((student) => student.status === "not_started");
+  }
+  return [...students];
+};
+
+export const resultTone = (result) => (
+  ["correct", "wrong", "pending", "unanswered"].includes(result)
+    ? result
+    : "unanswered"
+);

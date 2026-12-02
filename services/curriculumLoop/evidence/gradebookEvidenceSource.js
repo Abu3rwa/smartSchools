@@ -1,4 +1,5 @@
 import { createEvidenceRow, computePercent } from './evidenceRow.js';
+import { gradebookMarksEnabled } from './evidenceSettings.js';
 import AssessmentStandardMap from '../../../models/AssessmentStandardMap.js';
 import AssessmentStandardScore from '../../../models/AssessmentStandardScore.js';
 import Grade from '../../../models/Grade.js';
@@ -29,8 +30,13 @@ export const createGradebookEvidenceSource = ({
         subjectId,
         academicYear,
         standardIds = [],
-        studentIds = []
+        studentIds = [],
+        evidence = null
     }) => {
+        // Q4: raw gradebook marks are off unless the school turns them on; the
+        // quiz/test evidence pipeline already covers tagged assessments.
+        if (!gradebookMarksEnabled(evidence)) return { rows: [], sources: [] };
+
         const standardIdSet = new Set(standardIds.map(toId).filter(Boolean));
         const studentIdSet = new Set(studentIds.map(toId).filter(Boolean));
         if (standardIdSet.size === 0 || studentIdSet.size === 0) {

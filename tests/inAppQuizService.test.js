@@ -8,6 +8,7 @@ import AssignmentType from "../models/AssignmentType.js";
 import GradebookConfig from "../models/GradebookConfig.js";
 import StandardAssignment from "../models/StandardAssignment.js";
 import StandardQuestionPool from "../models/StandardQuestionPool.js";
+import { generateQuestionResponseSchema } from "../schemas/practiceSchemas.js";
 import {
   InAppQuizError,
   materializeInAppQuiz,
@@ -66,6 +67,19 @@ const mockGradebookCategories = (t, categories = null) =>
   t.mock.method(GradebookConfig, "findOne", () => ({
     lean: async () => (categories ? { categories } : null),
   }));
+
+const mockFindStandards = (t, { ids = [], byCode = {} } = {}) =>
+  t.mock.method(Standard, "find", (filter = {}) => {
+    let docs = [];
+    if (filter?._id?.$in) {
+      docs = filter._id.$in.filter((id) => ids.includes(id)).map((id) => ({ _id: id }));
+    } else if (filter?.code?.$in) {
+      docs = filter.code.$in
+        .filter((code) => byCode[code])
+        .map((code) => ({ _id: byCode[code], code }));
+    }
+    return { select: () => ({ lean: async () => docs }) };
+  });
 
 test("results visibility defaults to manual release and keeps known values", () => {
   assert.equal(resolveInAppQuizResultsVisibility(undefined), "manual_release");
@@ -273,6 +287,109 @@ test("a draft without a stored category falls back to the assignment type's cate
   const result = await materializeInAppQuiz({ assignment: typeOnly, schoolId: "school-1", actorUserId: "teacher-1" });
 
   assert.equal(result.gradebookCategory, "quiz");
+});
+
+test("per-question standards resolve by id and code and are stored on the pool", async (t) => {
+  mockClass(t);
+  mockSubject(t);
+  mockStandard(t);
+  mockGradebookCategories(t);
+  const idA = "507f1f77bcf86cd799439061";
+  const idB = "507f1f77bcf86cd799439062";
+  mockFindStandards(t, { ids: [idA], byCode: { "RL.5.1": idB } });
+
+  const created = {
+    _id: "quiz-tagged",
+    standard: "std-general",
+    class: assignment.class,
+    subject: assignment.subject,
+    questionWorkflow: { status: "published" },
+    save: async () => created,
+  };
+  t.mock.method(StandardAssignment, "create", async () => created);
+  let storedQuestions = null;
+  t.mock.method(StandardQuestionPool, "findOneAndUpdate", async (_filter, update) => {
+    storedQuestions = update.$set.questions;
+    return { _id: "pool-tagged" };
+  });
+
+  const tagged = {
+    ...assignment,
+    metadata: {
+      inAppQuiz: {
+        questions: [
+          {
+            questionText: "Which word is a noun?",
+            questionType: "multiple_choice",
+            options: [{ text: "run" }, { text: "table" }],
+            correctAnswer: "B",
+            standard: idA,
+          },
+          {
+            questionText: "The sky is blue.",
+            questionType: "true_false",
+            correctAnswer: "true",
+            standard: "rl.5.1",
+          },
+        ],
+        gradebookCategory: "quiz",
+        resultsVisibility: "manual_release",
+      },
+    },
+  };
+
+  await materializeInAppQuiz({ assignment: tagged, schoolId: "school-1", actorUserId: "teacher-1" });
+
+  assert.equal(storedQuestions[0].standard, idA);
+  assert.equal(storedQuestions[1].standard, idB);
+});
+
+test("the served student question never carries a standard", () => {
+  const parsed = generateQuestionResponseSchema.parse({
+    status: "question",
+    question: {
+      attemptId: "attempt-1",
+      questionText: "Which word is a noun?",
+      questionType: "multiple_choice",
+      options: [{ label: "A", text: "run" }],
+      difficulty: "easy",
+      attemptNumber: 1,
+      standard: "507f1f77bcf86cd799439061",
+    },
+  });
+  assert.equal("standard" in parsed.question, false);
+});
+
+test("an unknown per-question standard rejects before anything is written", async (t) => {
+  mockClass(t);
+  mockSubject(t);
+  mockStandard(t);
+  mockGradebookCategories(t);
+  mockFindStandards(t, { ids: [], byCode: {} });
+  t.mock.method(StandardAssignment, "create", async () => {
+    throw new Error("an unresolved standard must not create an assignment");
+  });
+
+  const bad = {
+    ...assignment,
+    metadata: {
+      inAppQuiz: {
+        questions: [{
+          questionText: "The sky is blue.",
+          questionType: "true_false",
+          correctAnswer: "true",
+          standard: "507f1f77bcf86cd7994390ff",
+        }],
+        gradebookCategory: "quiz",
+        resultsVisibility: "manual_release",
+      },
+    },
+  };
+
+  await assert.rejects(
+    () => materializeInAppQuiz({ assignment: bad, schoolId: "school-1", actorUserId: "teacher-1" }),
+    (error) => error instanceof InAppQuizError && error.code === "INVALID_QUESTION_STANDARD",
+  );
 });
 
 test("an inactive mapped category is rejected instead of silently replaced", async (t) => {

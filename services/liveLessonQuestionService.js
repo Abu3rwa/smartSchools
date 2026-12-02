@@ -81,6 +81,8 @@ export const normalizeLiveQuestion = (question, { salt = "" } = {}) => {
     minWords: shape.minWords,
     maxWords: shape.maxWords,
     explanation: shape.explanation,
+    // Optional standards tag; teacher-only and never graded against.
+    standardId: text(question?.standardId) || null,
   };
 
   if (shape.kind === "ordering") {

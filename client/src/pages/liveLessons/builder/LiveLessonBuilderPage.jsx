@@ -57,6 +57,12 @@ import "./LiveLessonBuilderPage.css";
 
 const STEP_KEYS = ["source", "plan", "slides", "approve"];
 
+// The builder setup stores a grade label ("Grade 5"); the standards picker wants the number.
+const gradeLevelFromSetup = (grade) => {
+  const match = String(grade || "").match(/(\d{1,2})\s*$/);
+  return match ? Number(match[1]) : "";
+};
+
 const BLOCKED_REASONS = {
   platform_disabled: "entry.disabledPlatform",
   role_not_allowed: "entry.disabledRole",
@@ -1704,6 +1710,7 @@ const LiveLessonBuilderPage = () => {
               )
             ]?.question || null
           }
+          gradeLevel={gradeLevelFromSetup(setup.grade)}
           onClose={() => setDialog(null)}
           onSave={saveSlideContent}
           onSaveTexts={saveSlideTexts}

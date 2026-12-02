@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+    IMPORT_STANDARD_DECISION_ACTIONS,
     RETEACH_ACTION_TYPES,
     RETEACH_CYCLE_DECISIONS,
     UNIT_ASSESSMENT_ROLES,
@@ -30,7 +31,13 @@ export const curriculumCsvPreviewBodySchema = z.object({
     options: csvOptionsSchema.optional()
 }).passthrough();
 
+const standardDecisionSchema = z.object({
+    action: z.enum(IMPORT_STANDARD_DECISION_ACTIONS),
+    code: z.string().trim().min(1).max(64).optional()
+});
+
 export const curriculumCsvApplyBodySchema = curriculumCsvPreviewBodySchema.extend({
+    standardDecisions: z.record(z.string(), standardDecisionSchema).optional(),
     unmatchedCodeDecisions: z.record(z.string(), z.enum(['skip', 'custom'])).optional(),
     expectedUpdatedAt: z.coerce.date().optional()
 }).passthrough();
@@ -39,6 +46,18 @@ export const curriculumUnitsQuerySchema = z.object({
     classId: objectIdString,
     subjectId: objectIdString,
     academicYear: z.string().trim().min(4).max(20).optional()
+}).passthrough();
+
+export const adminSummaryQuerySchema = z.object({
+    academicYear: z.string().trim().min(4).max(20).optional()
+}).passthrough();
+
+export const curriculumMapIdParamSchema = z.object({
+    mapId: objectIdString
+}).passthrough();
+
+export const currentUnitBodySchema = z.object({
+    unitKey: z.string().trim().min(1, 'Unit key is required').max(64)
 }).passthrough();
 
 export const unitKeyParamSchema = z.object({

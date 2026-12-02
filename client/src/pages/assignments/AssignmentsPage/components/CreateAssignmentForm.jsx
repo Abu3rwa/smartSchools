@@ -146,6 +146,9 @@ const CreateAssignmentForm = ({
     isInAppQuiz && categoriesKnown && inAppCategory.declared && !inAppCategory.isActive;
   const classes = uniqueById(availableClasses);
   const subjects = uniqueById(availableSubjects);
+  const selectedClassDoc = classes.find(
+    (item) => String(item._id) === String(selectedClass),
+  ) || null;
   const sourceOptions = buildSourceOptions({
     pendingFiles: form.pendingDriveFiles || [],
     driveAttachments: form.existingDriveAttachments || [],
@@ -611,6 +614,10 @@ const CreateAssignmentForm = ({
                       googleFormQuestions,
                     }))
                   }
+                  subjectId={selectedSubject}
+                  gradeLevel={selectedClassDoc?.grade || ''}
+                  classId={selectedClass}
+                  academicYear={selectedClassDoc?.academicYear || ''}
                   disabled={submitting || googleFormPublished}
                 />
               </>
@@ -658,6 +665,10 @@ const CreateAssignmentForm = ({
                   onChange={(inAppQuizQuestions) =>
                     setForm((prev) => ({ ...prev, inAppQuizQuestions }))
                   }
+                  subjectId={selectedSubject}
+                  gradeLevel={selectedClassDoc?.grade || ''}
+                  classId={selectedClass}
+                  academicYear={selectedClassDoc?.academicYear || ''}
                   disabled={submitting || inAppQuizLocked}
                 />
               </>

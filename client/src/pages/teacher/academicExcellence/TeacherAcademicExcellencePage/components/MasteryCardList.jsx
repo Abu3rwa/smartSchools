@@ -1,0 +1,63 @@
+import { levelPresentation, reportedLevelPresentation } from '../utils/unitResultsPresentation';
+
+/**
+ * Phone layout: one card per student with a chip per visible standard. The
+ * chips open the same drawer as grid cells, so a narrow screen loses no tool.
+ */
+const MasteryCardList = ({ rows, standards, mode, levelCount, t, onOpenCell }) => (
+  <div className="ae-cards">
+    {rows.map((row) => (
+      <article key={row.student.id} className="ae-student-card">
+        <header className="ae-student-card-head">
+          <strong className="ae-student-card-name" title={row.student.name || row.student.id}>
+            {row.student.name || row.student.id}
+          </strong>
+          <span className="ae-student-card-met">
+            {t('unitResults.grid.metCount')} {row.mastered}/{standards.length}
+          </span>
+        </header>
+
+        {(row.student.flags?.absences > 0 || row.student.flags?.hasSupportCase) && (
+          <div className="ae-flags">
+            {row.student.flags?.absences > 0 && (
+              <span className="ae-flag">{t('unitResults.flags.absencesShort')} {row.student.flags.absences}</span>
+            )}
+            {row.student.flags?.hasSupportCase && (
+              <span className="ae-flag support">{t('unitResults.flags.supportShort')}</span>
+            )}
+          </div>
+        )}
+
+        <div className="ae-card-chips">
+          {standards.map((standard, index) => {
+            const cell = row.cells[index] || null;
+            const reportedMode = mode === 'reported';
+            const presentation = reportedMode
+              ? reportedLevelPresentation(cell?.reported?.level, levelCount)
+              : levelPresentation(cell?.level || 'no_evidence');
+            const label = t(presentation.labelKey);
+            const symbol = reportedMode && !Number.isFinite(Number(cell?.reported?.level))
+              ? '–'
+              : (reportedMode ? String(cell.reported.level) : presentation.symbol);
+            const className = reportedMode ? `tone-${presentation.tone}` : `is-${presentation.className}`;
+            return (
+              <button
+                key={standard.id}
+                type="button"
+                className={`ae-chip ${className}`}
+                title={`${standard.code || standard.name} — ${label}`}
+                aria-label={`${row.student.name || row.student.id}, ${standard.code || standard.name}, ${label}`}
+                onClick={() => onOpenCell(row.student.id, standard.id)}
+              >
+                <span className="ae-chip-code">{standard.code || standard.name}</span>
+                <span className="ae-chip-symbol" aria-hidden="true">{symbol}</span>
+              </button>
+            );
+          })}
+        </div>
+      </article>
+    ))}
+  </div>
+);
+
+export default MasteryCardList;

@@ -382,3 +382,58 @@
 .admin-ae-policy-history-change {
   color: var(--text-secondary, #6b7280);
 }
+
+/* ── Standards summary (curriculum loop) ─────── */
+.admin-ae-summary-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.admin-ae-summary-head h2 {
+  margin: 0;
+}
+
+.admin-ae-summary-year {
+  margin: 0.25rem 0 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.admin-ae-summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0.75rem 0;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.admin-ae-summary-table td:first-child {
+  font-weight: 600;
+}
+
+.admin-ae-summary-badge {
+  border-radius: 999px;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: inline-block;
+}
+
+.admin-ae-summary-badge.on_track {
+  background: var(--mastery-mastered-bg);
+  color: var(--mastery-mastered);
+}
+
+.admin-ae-summary-badge.attention {
+  background: var(--mastery-at-risk-bg);
+  color: var(--mastery-at-risk);
+}
+
+.admin-ae-summary-badge.no_evidence {
+  background: var(--mastery-not-started-bg);
+  color: var(--mastery-not-started);
+}

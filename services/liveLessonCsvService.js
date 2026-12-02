@@ -13,7 +13,8 @@ const MAX_SLIDES = 200;
 const MAX_CELL_LENGTH = 5000;
 const MAX_HTML_LENGTH = 100000;
 // Version 1 carries multiple-choice and true/false only. Version 2 adds the remaining live
-// question kinds and the levelled variants, so an older exported lesson still imports.
+// question kinds and the levelled variants, so an older exported lesson still imports. Version 3
+// adds the optional `question_standard` column (a standard code) so tagged questions round-trip.
 const PORTABLE_LIVE_LESSON_CSV_V1_HEADERS = [
   "format_version", "lesson_id", "lesson_title", "lesson_description", "subject", "grade", "language",
   "assigned_class", "assigned_subject", "is_done", "slide_order", "slide_type", "title", "body", "html",
@@ -28,9 +29,14 @@ const PORTABLE_LIVE_LESSON_CSV_HEADERS = [
   "question_guidance", "question_criteria", "question_min_words", "question_max_words",
   "correct_answer", "explanation", "speaker_notes", "levels_json",
 ];
+const PORTABLE_LIVE_LESSON_CSV_V3_HEADERS = [
+  ...PORTABLE_LIVE_LESSON_CSV_HEADERS,
+  "question_standard",
+];
 const PORTABLE_LIVE_LESSON_CSV_LAYOUTS = [
   { version: "1", headers: PORTABLE_LIVE_LESSON_CSV_V1_HEADERS },
   { version: "2", headers: PORTABLE_LIVE_LESSON_CSV_HEADERS },
+  { version: "3", headers: PORTABLE_LIVE_LESSON_CSV_V3_HEADERS },
 ];
 const HTML_CSV_HEADERS = [
   "lesson_id", "slide_order", "slide_type", "title", "subject", "grade", "language", "html",
@@ -297,6 +303,8 @@ const buildQuestionFromCells = (cells, ctx, columns) => {
     minWords: Number(trimCell(cells.minWords)) || 0,
     maxWords: Number(trimCell(cells.maxWords)) || 0,
     explanation: trimCell(cells.explanation),
+    // Only the portable v3 layout carries a standard code; other layouts leave it blank.
+    standard: trimCell(cells.standard),
   };
   return Object.fromEntries(Object.entries(question).filter(([, value]) => isMeaningfulCell(value)));
 };
@@ -408,7 +416,7 @@ const parsePortableLiveLessonCsv = (rawHeaders, dataRows) => {
   if (!layout) {
     return {
       ok: false,
-      errors: [{ row: 1, field: "headers", message: `Portable lesson CSV must use these columns in order: ${PORTABLE_LIVE_LESSON_CSV_HEADERS.join(", ")}.` }],
+      errors: [{ row: 1, field: "headers", message: `Portable lesson CSV must use these columns in order: ${PORTABLE_LIVE_LESSON_CSV_LAYOUTS.at(-1).headers.join(", ")}.` }],
     };
   }
   if (dataRows.length < 1 || dataRows.length > MAX_SLIDES) {
@@ -507,6 +515,7 @@ const parsePortableLiveLessonCsv = (rawHeaders, dataRows) => {
       maxWords: valueAt(row, "question_max_words"),
       answer: valueAt(row, "correct_answer"),
       explanation: valueAt(row, "explanation"),
+      standard: valueAt(row, "question_standard"),
     };
     const prompt = questionCells.prompt;
     const levelsCell = valueAt(row, "levels_json");
@@ -990,7 +999,7 @@ const levelEntry = (variant, groupNames) => {
   };
 };
 
-export const serializeLiveLessonCsv = (lesson, { groupNames = {} } = {}) => {
+export const serializeLiveLessonCsv = (lesson, { groupNames = {}, standardCodes = {} } = {}) => {
   const metadata = [
     PORTABLE_LIVE_LESSON_CSV_LAYOUTS.at(-1).version,
     lesson._id || "",
@@ -1003,7 +1012,7 @@ export const serializeLiveLessonCsv = (lesson, { groupNames = {} } = {}) => {
     lesson.subjectId?.name || "",
     lesson.isDone === true ? "true" : "false",
   ];
-  const rows = [PORTABLE_LIVE_LESSON_CSV_HEADERS];
+  const rows = [PORTABLE_LIVE_LESSON_CSV_V3_HEADERS];
   (lesson.slides || []).forEach((slide, index) => {
     const question = slide.question || {};
     const variants = Array.isArray(slide.variants) ? slide.variants : [];
@@ -1031,6 +1040,7 @@ export const serializeLiveLessonCsv = (lesson, { groupNames = {} } = {}) => {
       question.explanation || "",
       slide.speakerNotes || "",
       jsonCell(variants.map((variant) => levelEntry(variant, groupNames))),
+      standardCodes[String(question.standardId || "")] || "",
     ]);
   });
   return rows.map((row) => row.map(csvCell).join(",")).join("\r\n");

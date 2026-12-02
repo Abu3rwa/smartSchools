@@ -1,7 +1,10 @@
 import { computePercent, createEvidenceRow } from './evidenceRow.js';
+import { isEvidenceTypeEnabled } from './evidenceSettings.js';
+import { gradeTypeCategoryFromAssignmentKey } from '../../../utils/assignmentGradeCategory.js';
 import Assignment from '../../../models/Assignment.js';
 import GoogleFormSubmission from '../../../models/GoogleFormSubmission.js';
 import GoogleFormQuestionStandard from '../../../models/GoogleFormQuestionStandard.js';
+import GoogleFormGrading from '../../../models/GoogleFormGrading.js';
 
 const toId = (value) => (value ? String(value) : '');
 const toNumber = (value) => {
@@ -19,13 +22,13 @@ const answerText = (answer) => {
 };
 
 /**
- * Google Forms evidence: a quiz form's per-answer grades (Google's
- * `answers[].grade`) are summed per tagged standard. Only graded, tagged
- * questions with real points count; an ungraded question never becomes a
- * zero, and an untagged question is ignored.
+ * Google Forms evidence: a quiz form's per-answer grades are summed per tagged
+ * standard. A wrong objective answer counts as zero and an approved short
+ * answer counts its approved score; an ungraded answer never becomes a zero,
+ * and an untagged question is ignored.
  */
 export const createGoogleFormEvidenceSource = ({
-    models = { Assignment, GoogleFormSubmission, GoogleFormQuestionStandard }
+    models = { Assignment, GoogleFormSubmission, GoogleFormQuestionStandard, GoogleFormGrading }
 } = {}) => {
     const collect = async ({
         schoolId,
@@ -33,7 +36,8 @@ export const createGoogleFormEvidenceSource = ({
         subjectId,
         academicYear,
         standardIds = [],
-        studentIds = []
+        studentIds = [],
+        evidence = null
     }) => {
         const standardIdSet = new Set(standardIds.map(toId).filter(Boolean));
         const studentIdSet = new Set(studentIds.map(toId).filter(Boolean));
@@ -41,16 +45,28 @@ export const createGoogleFormEvidenceSource = ({
             return { rows: [], sources: [] };
         }
 
-        const assignments = await models.Assignment.find({
+        // A form can be its own `google_form` assignment or attached to another
+        // type; each follows the switch of the gradebook category it belongs to,
+        // so a form on a homework assignment obeys the homework switch (A1/Q11).
+        const assignmentMatches = await models.Assignment.find({
             school: schoolId,
             class: classId,
             subject: subjectId,
             academicYear,
-            assignmentTypeKey: 'google_form',
-            status: { $ne: 'draft' }
+            status: { $ne: 'draft' },
+            $or: [
+                { assignmentTypeKey: 'google_form' },
+                { 'metadata.googleForm.formId': { $exists: true, $ne: '' } }
+            ]
         })
-            .select('_id title assignedDate dueDate metadata.googleForm.questions')
+            .select('_id title assignedDate dueDate assignmentTypeKey metadata.googleForm.questions')
             .lean();
+        const assignments = assignmentMatches.filter((assignment) =>
+            isEvidenceTypeEnabled(
+                evidence,
+                gradeTypeCategoryFromAssignmentKey(assignment.assignmentTypeKey).category
+            )
+        );
         if (assignments.length === 0) return { rows: [], sources: [] };
 
         const assignmentIds = assignments.map((assignment) => assignment._id);
@@ -81,6 +97,31 @@ export const createGoogleFormEvidenceSource = ({
             .select('assignment student submittedAt answers')
             .lean();
         if (submissions.length === 0) return { rows: [], sources: [] };
+
+        // Only teacher-approved short answers count; a suggestion or a stale
+        // grading is not a mark yet.
+        const gradings = await models.GoogleFormGrading.find({
+            school: schoolId,
+            assignment: { $in: assignmentIds },
+            student: { $in: [...studentIdSet] },
+            status: 'approved'
+        })
+            .select('assignment student questions.questionId questions.approvedScore questions.maxPoints')
+            .lean();
+
+        const approvedScores = new Map();
+        for (const grading of gradings) {
+            const gradingKey = `${toId(grading.assignment)}:${toId(grading.student)}`;
+            const gradingQuestions = Array.isArray(grading.questions) ? grading.questions : [];
+            for (const gradingQuestion of gradingQuestions) {
+                const approvedScore = toNumber(gradingQuestion?.approvedScore);
+                if (approvedScore === null) continue;
+                approvedScores.set(
+                    `${gradingKey}:${String(gradingQuestion?.questionId || '')}`,
+                    approvedScore
+                );
+            }
+        }
 
         const assignmentById = new Map(assignments.map((assignment) => [toId(assignment._id), assignment]));
         const questionById = new Map();
@@ -117,22 +158,37 @@ export const createGoogleFormEvidenceSource = ({
 
                 const question = questionById.get(questionKey(assignmentId, questionId));
                 const points = toNumber(question?.points);
-                const score = toNumber(answer?.score);
-                // Ungraded submissions and questions without points are not
-                // evidence: neither may silently read as a zero.
-                if (score === null || points === null || points <= 0) continue;
+                if (points === null || points <= 0) continue;
+
+                let earned;
+                let isCorrect;
+                if (question?.type === 'short_answer') {
+                    const approvedScore = approvedScores.get(
+                        `${assignmentId}:${toId(submission.student)}:${questionId}`
+                    );
+                    if (approvedScore === undefined) continue;
+                    earned = Math.min(approvedScore, points);
+                    isCorrect = approvedScore >= points;
+                } else {
+                    const storedScore = toNumber(answer?.score);
+                    if (storedScore !== null) earned = storedScore;
+                    else if (answer?.correct === true) earned = points;
+                    else if (answer?.correct === false) earned = 0;
+                    else continue;
+                    isCorrect = answer?.correct === true || answer?.correct === false
+                        ? answer.correct
+                        : earned >= points;
+                }
 
                 if (!byStandard.has(standardId)) {
                     byStandard.set(standardId, { earned: 0, possible: 0, questions: [] });
                 }
                 const bucket = byStandard.get(standardId);
-                bucket.earned += score;
+                bucket.earned += earned;
                 bucket.possible += points;
                 bucket.questions.push({
                     questionKey: questionId,
-                    isCorrect: answer?.correct === true || answer?.correct === false
-                        ? answer.correct
-                        : score >= points,
+                    isCorrect,
                     chosenOption: answerText(answer)
                 });
             }

@@ -1,16 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ALL_STANDARDS_KEY,
   cellKey,
+  choiceToDecision,
   decisionPresentation,
   hasAnyEvidence,
   indexCells,
   indexSummaries,
+  isAllStandards,
   isLowerPrecision,
   levelPresentation,
   meetsAnchor,
   reportedBadges,
   reportedLevelPresentation,
+  resolveUnitSelection,
+  supportDecisionFor,
   unitOptionLabel
 } from './unitResultsPresentation.js';
 
@@ -123,4 +128,45 @@ test('the unit option label exposes title and weeks without throwing', () => {
     endWeek: 5
   });
   assert.deepEqual(unitOptionLabel({}), { title: '', startWeek: null, endWeek: null });
+});
+
+test('the unit on screen is the pick, then the current unit, then the first unit', () => {
+  const units = [{ key: 'u1' }, { key: 'u2' }, { key: 'u3' }];
+  assert.equal(resolveUnitSelection({ requestedKey: 'u2', currentUnitKey: 'u3', units }), 'u2');
+  assert.equal(resolveUnitSelection({ requestedKey: 'gone', currentUnitKey: 'u3', units }), 'u3');
+  assert.equal(resolveUnitSelection({ requestedKey: '', currentUnitKey: 'gone', units }), 'u1');
+  assert.equal(resolveUnitSelection({ units: [] }), '');
+  assert.equal(resolveUnitSelection({}), '');
+});
+
+test('the All standards choice is never read as a unit key', () => {
+  assert.equal(isAllStandards(ALL_STANDARDS_KEY), true);
+  assert.equal(isAllStandards('u1'), false);
+  assert.equal(isAllStandards(''), false);
+  assert.equal(
+    resolveUnitSelection({ requestedKey: ALL_STANDARDS_KEY, currentUnitKey: 'u2', units: [{ key: 'u1' }, { key: 'u2' }] }),
+    'u2'
+  );
+});
+
+test('supporting one student is individual and more is a small group', () => {
+  assert.equal(supportDecisionFor(0), null);
+  assert.equal(supportDecisionFor(1), 'individual');
+  assert.equal(supportDecisionFor(2), 'small_group');
+  assert.equal(supportDecisionFor(9), 'small_group');
+  assert.equal(supportDecisionFor('3'), 'small_group');
+});
+
+test('the three cards choices map to the stored decisions', () => {
+  assert.equal(choiceToDecision('move_on', 0), 'move_on');
+  assert.equal(choiceToDecision('reteach', 5), 'whole_class');
+  assert.equal(choiceToDecision('support', 1), 'individual');
+  assert.equal(choiceToDecision('support', 4), 'small_group');
+  assert.equal(choiceToDecision('support', 0), null);
+  assert.equal(choiceToDecision('unknown', 3), null);
+});
+
+test('move_on has its own recorded sentence', () => {
+  assert.equal(decisionPresentation('move_on').labelKey, 'unitResults.decision.moveOn');
+  assert.equal(decisionPresentation('move_on').tone, 'move_on');
 });

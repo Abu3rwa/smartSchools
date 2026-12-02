@@ -45,15 +45,18 @@ const useReteachCycles = ({ classId, subjectId, academicYear, unitKey }) => {
 
   const refresh = useCallback(() => setRefreshToken((token) => token + 1), []);
 
-  const ensureCycle = useCallback(async ({ standard, summary, studentIds }) => {
-    const targetIds = Array.isArray(studentIds) && studentIds.length > 0
+  const ensureCycle = useCallback(async ({ standard, summary, decision, studentIds }) => {
+    const targetIds = Array.isArray(studentIds)
       ? studentIds
       : (summary?.notYetStudentIds || []);
     const targetKey = sortIdsKey(targetIds);
+    const targetDecision = decision
+      || (summary?.decision && summary.decision !== 'none' ? summary.decision : null);
 
     const existing = (Array.isArray(cycles) ? cycles : []).find((cycle) => (
       String(cycle.standardId) === String(standard.id)
       && cycle.status === 'open'
+      && String(cycle.decision) === String(targetDecision)
       && sortIdsKey(cycle.studentIds) === targetKey
     ));
     if (existing) return existing;
@@ -67,7 +70,7 @@ const useReteachCycles = ({ classId, subjectId, academicYear, unitKey }) => {
         payload: {
           unitKey,
           standardId: standard.id,
-          decision: summary?.decision && summary.decision !== 'none' ? summary.decision : undefined,
+          decision: targetDecision || undefined,
           studentIds: targetIds
         }
       });

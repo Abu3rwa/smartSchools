@@ -1,0 +1,229 @@
+import { createEvidenceRow } from './evidenceRow.js';
+import { deriveAssessmentKind, ASSESSMENT_KIND } from '../../../utils/assessmentKind.js';
+import { isEvidenceTypeEnabled } from './evidenceSettings.js';
+import StandardAssignment from '../../../models/StandardAssignment.js';
+import StandardQuestionPool from '../../../models/StandardQuestionPool.js';
+import PracticeAttempt from '../../../models/PracticeAttempt.js';
+import Standard from '../../../models/Standard.js';
+
+const EVIDENCE_STATUSES = ['answered', 'pending_review'];
+
+const toId = (value) => (value ? String(value) : '');
+
+const text = (value) => String(value || '').trim();
+
+const attemptDate = (attempt) =>
+    new Date(attempt?.answeredAt || attempt?.createdAt || 0).getTime();
+
+const attemptVerdict = (attempt) => {
+    const override = attempt?.teacherOverride?.isCorrect;
+    if (override !== null && override !== undefined) return Boolean(override);
+    if (attempt?.isCorrect === null || attempt?.isCorrect === undefined) return null;
+    return Boolean(attempt.isCorrect);
+};
+
+const chosenOption = (attempt) => {
+    const answer = attempt?.studentAnswer;
+    if (answer === null || answer === undefined) return null;
+    const value = text(answer);
+    return value ? value.slice(0, 200) : null;
+};
+
+/**
+ * In-app quiz evidence (D1). A General test is a `StandardAssignment` whose
+ * questions live in one pool and each carry an optional standard (C2). Answers
+ * are matched to the question they were served from by the saved `questionId`,
+ * falling back to the question text for attempts written before that id existed.
+ * Only questions tagged with a standard in this unit produce evidence, and the
+ * test counts only while its gradebook category is switched on (Q11).
+ */
+export const createInAppQuizEvidenceSource = ({
+    models = { StandardAssignment, StandardQuestionPool, PracticeAttempt, Standard },
+    deriveKind = deriveAssessmentKind
+} = {}) => {
+    const collect = async ({
+        schoolId,
+        classId,
+        subjectId,
+        academicYear,
+        standardIds = [],
+        studentIds = [],
+        evidence = null
+    }) => {
+        const standardIdSet = new Set(standardIds.map(toId).filter(Boolean));
+        const studentIdSet = new Set(studentIds.map(toId).filter(Boolean));
+        if (standardIdSet.size === 0 || studentIdSet.size === 0) {
+            return { rows: [], sources: [] };
+        }
+
+        const assignments = await models.StandardAssignment.find({
+            school: schoolId,
+            class: classId,
+            subject: subjectId,
+            academicYear
+        })
+            .select('_id standard title assignedDate createdAt gradebookCategory generalTest practiceConfig')
+            .lean();
+        if (assignments.length === 0) return { rows: [], sources: [] };
+
+        const standardRefs = [...new Set(assignments.map((assignment) => toId(assignment.standard)).filter(Boolean))];
+        const standardDocs = standardRefs.length
+            ? await models.Standard.find({ _id: { $in: standardRefs }, school: schoolId })
+                .select('_id category')
+                .lean()
+            : [];
+        const standardById = new Map(standardDocs.map((doc) => [toId(doc._id), doc]));
+
+        const tests = assignments.filter((assignment) =>
+            deriveKind(assignment, standardById.get(toId(assignment.standard))) === ASSESSMENT_KIND.GENERAL_TEST
+        );
+        if (tests.length === 0) return { rows: [], sources: [] };
+
+        // A test only counts while its gradebook category is switched on.
+        const enabledTests = tests.filter((assignment) =>
+            isEvidenceTypeEnabled(evidence, assignment.gradebookCategory)
+        );
+        if (enabledTests.length === 0) return { rows: [], sources: [] };
+
+        const assignmentById = new Map(enabledTests.map((assignment) => [toId(assignment._id), assignment]));
+        const assignmentIds = [...assignmentById.keys()];
+
+        const pools = await models.StandardQuestionPool.find({
+            school: schoolId,
+            assignment: { $in: assignmentIds }
+        })
+            .select('_id assignment questions._id questions.standard questions.questionText')
+            .lean();
+
+        // Resolve each pool question to a unit standard, by id (preferred) and by
+        // its text for attempts that predate the saved question id.
+        const standardByQuestionId = new Map();
+        const standardByQuestionText = new Map();
+        for (const pool of pools) {
+            const assignmentId = toId(pool.assignment);
+            if (!assignmentById.has(assignmentId)) continue;
+            for (const question of Array.isArray(pool.questions) ? pool.questions : []) {
+                const standardId = toId(question?.standard);
+                if (!standardIdSet.has(standardId)) continue;
+                const questionId = toId(question?._id);
+                if (questionId) standardByQuestionId.set(`${assignmentId}:${questionId}`, standardId);
+                const questionText = text(question?.questionText);
+                if (questionText) standardByQuestionText.set(`${assignmentId}:${questionText}`, standardId);
+            }
+        }
+        if (standardByQuestionId.size === 0 && standardByQuestionText.size === 0) {
+            return { rows: [], sources: [] };
+        }
+
+        const attempts = await models.PracticeAttempt.find({
+            school: schoolId,
+            assignment: { $in: assignmentIds },
+            student: { $in: [...studentIdSet] },
+            status: { $in: EVIDENCE_STATUSES }
+        })
+            .select('assignment student questionId questionText studentAnswer isCorrect teacherOverride answeredAt createdAt')
+            .lean();
+
+        // Latest answered attempt per pool question wins. Buckets are kept per
+        // quiz so two different quizzes stay two occasions, each with its own
+        // source row, instead of merging into one and misattributing a source.
+        const latestByQuestion = new Map();
+        for (const attempt of attempts) {
+            const assignmentId = toId(attempt.assignment);
+            if (!assignmentById.has(assignmentId)) continue;
+            const studentId = toId(attempt.student);
+            if (!studentIdSet.has(studentId)) continue;
+
+            const questionId = toId(attempt.questionId);
+            const key = questionId
+                ? `${assignmentId}:${questionId}`
+                : `${assignmentId}:${text(attempt.questionText)}`;
+            const standardId = questionId && standardByQuestionId.has(key)
+                ? standardByQuestionId.get(key)
+                : standardByQuestionText.get(`${assignmentId}:${text(attempt.questionText)}`);
+            if (!standardId) continue;
+
+            const isCorrect = attemptVerdict(attempt);
+            if (isCorrect === null) continue;
+
+            const when = attemptDate(attempt);
+            const questionKey = `${studentId}:${standardId}:${key}`;
+            const existing = latestByQuestion.get(questionKey);
+            if (!existing || when >= existing.when) {
+                latestByQuestion.set(questionKey, {
+                    studentId,
+                    standardId,
+                    assignmentId,
+                    questionKey: questionId || `text:${text(attempt.questionText)}`,
+                    isCorrect,
+                    chosenOption: chosenOption(attempt),
+                    when
+                });
+            }
+        }
+
+        const buckets = new Map();
+        for (const entry of latestByQuestion.values()) {
+            const bucketKey = `${entry.studentId}:${entry.standardId}:${entry.assignmentId}`;
+            if (!buckets.has(bucketKey)) {
+                buckets.set(bucketKey, {
+                    studentId: entry.studentId,
+                    standardId: entry.standardId,
+                    assignmentId: entry.assignmentId,
+                    questions: [],
+                    when: 0
+                });
+            }
+            const bucket = buckets.get(bucketKey);
+            bucket.questions.push({
+                questionKey: entry.questionKey,
+                isCorrect: entry.isCorrect,
+                chosenOption: entry.chosenOption
+            });
+            if (entry.when > bucket.when) bucket.when = entry.when;
+        }
+
+        const rows = [];
+        const usedAssignments = new Map();
+
+        for (const bucket of buckets.values()) {
+            const assignment = assignmentById.get(bucket.assignmentId);
+            if (!assignment) continue;
+
+            const date = bucket.when ? new Date(bucket.when) : new Date();
+            const correct = bucket.questions.filter((question) => question.isCorrect).length;
+
+            rows.push(createEvidenceRow({
+                studentId: bucket.studentId,
+                standardId: bucket.standardId,
+                sourceType: 'in_app_quiz',
+                sourceId: bucket.assignmentId,
+                sourceTitle: String(assignment.title || ''),
+                date,
+                earned: correct,
+                possible: bucket.questions.length,
+                precision: 'question',
+                category: assignment.gradebookCategory,
+                scoredPoints: bucket.questions.length,
+                questions: bucket.questions
+            }));
+
+            usedAssignments.set(bucket.assignmentId, assignment);
+        }
+
+        const sources = [...usedAssignments.values()].map((assignment) => ({
+            sourceType: 'in_app_quiz',
+            sourceId: toId(assignment._id),
+            title: String(assignment.title || ''),
+            date: assignment.assignedDate || assignment.createdAt || null
+        }));
+
+        return { rows, sources };
+    };
+
+    return { collect };
+};
+
+export const inAppQuizEvidenceSource = createInAppQuizEvidenceSource();
+
+export default inAppQuizEvidenceSource;

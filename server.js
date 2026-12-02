@@ -147,7 +147,6 @@ import { scheduleDueSpellingRetestQuizzes } from "./services/spellingRetestQuizS
 import { activateDueScheduledSpellingSessions } from "./services/spellingSessionService.js";
 import { processAttendanceRemindersForEnabledSchools } from "./controllers/attendanceReminderController.js";
 import { runCurriculumImportJobCycle } from "./jobs/curriculumAiImportJobRunner.js";
-import { runAcademicExcellenceNightlyJob } from "./jobs/academicExcellenceSyncJob.js";
 import { initRealtimeGateway } from "./realtime/realtimeGateway.js";
 import { initLiveLessonsGateway } from "./realtime/liveLessonsGateway.js";
 import { validateTenantIsolation } from "./utils/validateTenantIsolation.js";
@@ -477,7 +476,6 @@ const COMMUNICATION_EMAIL_SCHEDULER_INTERVAL_MS = 60 * 1000; // 1 minute
 const SPELLING_EMAIL_SCHEDULER_INTERVAL_MS = 60 * 1000; // 1 minute
 const ATTENDANCE_REMINDER_SCHEDULER_INTERVAL_MS = 15 * 60 * 1000; // 15 minutes
 const CURRICULUM_AI_IMPORT_SCHEDULER_INTERVAL_MS = 15 * 1000; // 15 seconds
-const ACADEMIC_EXCELLENCE_NIGHTLY_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const READING_TRANSCRIPT_PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const HOMEWORK_TRANSCRIPT_PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const INBOX_ASSISTANT_JOB_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
@@ -747,19 +745,6 @@ const server = httpServer.listen(PORT, () => {
     };
     setTimeout(runCurriculumImportScheduler, 15 * 1000);
     activeIntervals.push(setInterval(runCurriculumImportScheduler, CURRICULUM_AI_IMPORT_SCHEDULER_INTERVAL_MS));
-  }
-
-  if (process.env.RUN_ACADEMIC_EXCELLENCE_NIGHTLY_JOB !== "false") {
-    const runAcademicExcellenceScheduler = async () => {
-      try {
-        await runAcademicExcellenceNightlyJob();
-      } catch (err) {
-        reportJobError("Academic Excellence nightly job", err);
-      }
-    };
-    // First run 2 minutes after startup, then every 24 hours
-    setTimeout(runAcademicExcellenceScheduler, 2 * 60 * 1000);
-    activeIntervals.push(setInterval(runAcademicExcellenceScheduler, ACADEMIC_EXCELLENCE_NIGHTLY_INTERVAL_MS));
   }
 
   if (process.env.RUN_READING_TRANSCRIPT_PURGE_JOB !== "false") {

@@ -9,10 +9,12 @@ import {
   getAssignmentAttachmentUrl,
   getAssignmentDetail,
   getAssignmentGradebook,
+  getAssignmentQuizResults,
   getAssignments,
   getMyAssignmentsForStudent,
   getMyAssignmentsPaginated,
   gradeAssignment,
+  saveInAppQuizRemarks,
   publishAssignment,
   sendAssignmentReminder,
   setAssignmentStudentExcuse,
@@ -147,6 +149,14 @@ router.get(
   getAssignmentGradebook,
 );
 
+router.get(
+  "/:id/quiz-results",
+  authorize("teacher", "admin", "department_principal"),
+  validationRules.mongoId,
+  validate,
+  getAssignmentQuizResults,
+);
+
 router.post(
   "/:id/grades",
   authorize("teacher", "admin"),
@@ -154,6 +164,15 @@ router.post(
   validationRules.mongoId,
   validate,
   gradeAssignment,
+);
+
+router.put(
+  "/:id/quiz-remarks",
+  authorize("teacher", "admin"),
+  requirePermission(PERMISSIONS.GRADE_ASSIGNMENTS),
+  validationRules.mongoId,
+  validate,
+  saveInAppQuizRemarks,
 );
 
 router.get(

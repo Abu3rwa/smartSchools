@@ -511,14 +511,14 @@ const Sidebar = () => {
     //   feature: "interventionTracking",
     //   section: "support",
     // },
-    // {
-    //   path: "/portal/teacher-academic-excellence",
-    //   icon: NavSparkles,
-    //   labelKey: "academicExcellenceTeacher",
-    //   roles: ["admin", "teacher", "department_principal"],
-    //   feature: "academicIntelligence",
-    //   section: "insights",
-    // },
+    {
+      path: "/portal/teacher-academic-excellence",
+      icon: NavSparkles,
+      labelKey: "academicExcellenceTeacher",
+      roles: ["admin", "teacher", "department_principal"],
+      feature: "curriculumLoop",
+      section: "insights",
+    },
     {
       path: "/portal/student-grouping",
       icon: NavLayers,
@@ -848,14 +848,6 @@ const Sidebar = () => {
       labelKey: "sbResults",
       roles: ["student"],
       section: "assessment",
-    },
-    {
-      path: "/portal/academic-excellence",
-      icon: NavStar,
-      labelKey: "academicExcellence",
-      roles: ["student"],
-      feature: "academicIntelligence",
-      section: "insights",
     },
     {
       path: "/portal/reading",

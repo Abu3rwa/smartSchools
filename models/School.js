@@ -461,107 +461,64 @@ const schoolSchema = new mongoose.Schema({
             }]
         },
         academicExcellence: {
-            enabled: {
-                type: Boolean,
-                default: true
+            reteach: {
+                wholeClassPercent: { type: Number, default: 50, min: 1, max: 100 },
+                individualMaxStudents: { type: Number, default: 3, min: 1, max: 50 }
             },
-            studentDashboardEnabled: {
-                type: Boolean,
-                default: true
+            evidence: {
+                assignmentTypes: {
+                    quiz: { type: Boolean, default: true },
+                    test: { type: Boolean, default: true },
+                    homework: { type: Boolean, default: false },
+                    classwork: { type: Boolean, default: false },
+                    project: { type: Boolean, default: false }
+                },
+                liveLessons: {
+                    type: String,
+                    enum: ['off', 'teaching_only', 'full'],
+                    default: 'teaching_only'
+                },
+                gradebookMarks: { type: Boolean, default: false }
             },
-            practiceTasksEnabled: {
-                type: Boolean,
-                default: true
-            },
-            selfInitiatedPracticeEnabled: {
-                type: Boolean,
-                default: true
-            },
-            thresholds: {
-                objectiveWeakThreshold: {
-                    type: Number,
-                    default: 70
+            assessmentPolicy: {
+                levelCount: { type: Number, default: 4, min: 3, max: 5 },
+                meetsPercent: { type: Number, default: 80, min: 70, max: 90 },
+                developingPercent: { type: Number, default: 50, min: 40, max: 60 },
+                sufficiency: {
+                    instructionalMinPoints: { type: Number, default: 3, min: 1, max: 6 },
+                    reportedMinPoints: { type: Number, default: 6, min: 4, max: 20 },
+                    reportedMinOccasions: { type: Number, default: 2, min: 1, max: 4 }
                 },
-                masteryThreshold: {
-                    type: Number,
-                    default: 85
+                aggregation: {
+                    type: String,
+                    enum: ['latest', 'decaying_average', 'median_last_3'],
+                    default: 'latest'
                 },
-                repeatedWeakCount: {
-                    type: Number,
-                    default: 2
-                },
-                repeatedWeakWindowDays: {
-                    type: Number,
-                    default: 30
-                },
-                classWideWeakThreshold: {
-                    type: Number,
-                    default: 40
+                latestWeight: { type: Number, default: 0.65, min: 0.5, max: 0.8 },
+                consistencyLevelJump: { type: Number, default: 2, min: 1, max: 4 },
+                reassessment: {
+                    maxPerStandard: { type: Number, default: 2, min: 0, max: 10 },
+                    scoring: {
+                        type: String,
+                        enum: ['latest', 'highest_of_last_two'],
+                        default: 'latest'
+                    },
+                    correctiveRequired: { type: Boolean, default: true }
                 }
             },
-            overrides: [{
-                class: {
+            assessmentPolicyHistory: [{
+                at: { type: Date, default: null },
+                by: {
                     type: mongoose.Schema.Types.ObjectId,
-                    ref: 'Class',
+                    ref: 'User',
                     default: null
                 },
-                subject: {
-                    type: mongoose.Schema.Types.ObjectId,
-                    ref: 'Subject',
-                    default: null
-                },
-                thresholds: {
-                    objectiveWeakThreshold: { type: Number, default: 70 },
-                    masteryThreshold: { type: Number, default: 85 },
-                    repeatedWeakCount: { type: Number, default: 2 },
-                    repeatedWeakWindowDays: { type: Number, default: 30 },
-                    classWideWeakThreshold: { type: Number, default: 40 }
-                }
-            }],
-            notificationDefaults: {
-                onTaskCompleted: {
-                    type: Boolean,
-                    default: true
-                },
-                onObjectiveMastered: {
-                    type: Boolean,
-                    default: true
-                },
-                onStudentStruggling: {
-                    type: Boolean,
-                    default: true
-                },
-                onWeeklyDigest: {
-                    type: Boolean,
-                    default: true
-                },
-                channels: {
-                    inApp: {
-                        type: Boolean,
-                        default: true
-                    },
-                    email: {
-                        type: Boolean,
-                        default: false
-                    },
-                    push: {
-                        type: Boolean,
-                        default: false
-                    }
-                }
-            },
-            autoSyncOnGradeSave: {
-                type: Boolean,
-                default: true
-            },
-            taskDueDateDefault: {
-                type: Number,
-                default: 7
-            },
-            maxTasksPerObjective: {
-                type: Number,
-                default: 5
-            }
+                changes: [{
+                    path: { type: String, trim: true },
+                    from: { type: mongoose.Schema.Types.Mixed },
+                    to: { type: mongoose.Schema.Types.Mixed }
+                }]
+            }]
         },
         admissionsPromotion: {
             type: mongoose.Schema.Types.Mixed,

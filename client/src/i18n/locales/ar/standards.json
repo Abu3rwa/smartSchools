@@ -96,6 +96,15 @@
     "importing": "جارٍ الاستيراد...",
     "importButton": "استيراد المعايير"
   },
+  "picker": {
+    "searchPlaceholder": "ابحث في المعايير...",
+    "selectLabel": "المعيار",
+    "noStandard": "بدون معيار",
+    "currentUnit": "الوحدة الحالية",
+    "allStandards": "كل المعايير",
+    "loading": "جارٍ تحميل المعايير...",
+    "loadFailed": "تعذر تحميل المعايير. حاول مرة أخرى."
+  },
   "actions": {
     "edit": "تعديل",
     "delete": "حذف",

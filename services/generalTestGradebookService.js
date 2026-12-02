@@ -1,6 +1,7 @@
 import Grade from '../models/Grade.js';
 import logger from '../utils/logger.js';
 import { isAssessmentResultVisible } from './assessment/resultVisibility.js';
+import { resolveSemesterForDate } from './gradebookConfigService.js';
 import {
     gradeTypeFromGradebookCategory,
     normalizeGradebookCategoryKey
@@ -82,11 +83,16 @@ export const syncGeneralTestGrade = async ({ schoolId, assignment, entry }) => {
     };
 
     try {
+        // Grade requires month and semester, and schema validation runs before the
+        // model's pre-save hook can fill them, so a new row must carry them already.
+        fields.month = new Date(fields.date).getMonth() + 1;
+        fields.semester = await resolveSemesterForDate(schoolId, fields.date);
+
         const existing = await Grade.findOne(filter).select('_id').lean();
         if (existing) {
             return await Grade.findByIdAndUpdate(existing._id, { $set: fields }, { new: true, runValidators: true });
         }
-        // A new row must pass the month/semester hook, so it is saved as a document.
+        // A new row is saved as a document so the model's pre-save hook still runs.
         return await new Grade(fields).save();
     } catch (error) {
         if (isDuplicateKeyError(error)) {

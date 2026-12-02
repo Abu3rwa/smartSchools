@@ -296,6 +296,7 @@ export const buildLiveQuestionPayload = (question) => {
     kind,
     prompt: prepared.prompt,
     explanation: prepared.explanation,
+    standardId: text(question?.standardId) || '',
     options,
     correctOptionId: isLiveChoiceKind(kind) && kept.has(prepared.correctOptionId)
       ? prepared.correctOptionId

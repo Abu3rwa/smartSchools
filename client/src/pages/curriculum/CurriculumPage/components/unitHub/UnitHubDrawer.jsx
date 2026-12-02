@@ -61,7 +61,9 @@ const UnitHubDrawer = ({ open, onClose, classId, subjectId, academicYear, unit }
 
   const handleLink = async (payload) => {
     const linked = await linkAssessment(payload);
-    if (linked) setLinkOpen(false);
+    // Form links keep the picker open so it can prompt to tag questions.
+    if (linked && payload?.sourceType !== 'google_form') setLinkOpen(false);
+    return Boolean(linked);
   };
 
   const handleViewResults = () => {

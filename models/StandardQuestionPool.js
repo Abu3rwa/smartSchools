@@ -28,6 +28,9 @@ const questionSchema = new mongoose.Schema(
     passageText: { type: String, trim: true, default: '' },
     correctAnswer: { type: String, required: true, trim: true },
     explanation: { type: String, trim: true, default: '' },
+    // Optional per-question standard. Never sent to a student; kept so a quiz can
+    // feed standard evidence per question (D-phase) instead of one pooled standard.
+    standard: { type: mongoose.Schema.Types.ObjectId, ref: 'Standard', default: null },
     difficulty: {
       type: String,
       enum: ['easy', 'medium', 'hard'],

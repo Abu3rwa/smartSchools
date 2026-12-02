@@ -1,19 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import curriculumLoopService from '../../../../../services/curriculumLoopService';
+import { resolveUnitSelection } from '../utils/unitResultsPresentation';
 
 const messageOf = (error, fallback) => error?.response?.data?.message || fallback;
 
 /**
  * Loads the unit list for (class, subject, year) and the results for the
  * chosen unit. Unit and results requests keep their own loading/error state so
- * a failed results load never renders as "no evidence". When the chosen unit
- * is not in the list (or nothing is chosen yet) the first unit is used.
+ * a failed results load never renders as "no evidence". When the teacher has
+ * not chosen a unit the class's current unit is used, then the first unit.
+ * With `allStandards` the results come from the class-level view instead.
  */
 const useUnitResults = ({
   classId,
   subjectId,
   academicYear,
   unitKey,
+  allStandards = false,
   unitsFailedText,
   loadFailedText
 }) => {
@@ -21,7 +24,7 @@ const useUnitResults = ({
   const unitsKey = scopeReady ? [classId, subjectId, academicYear || ''].join(':') : '';
 
   const [refreshToken, setRefreshToken] = useState(0);
-  const [unitsResult, setUnitsResult] = useState({ key: '', units: null, error: '' });
+  const [unitsResult, setUnitsResult] = useState({ key: '', units: null, currentUnitKey: '', mapId: null, error: '' });
   const [resultsResult, setResultsResult] = useState({ key: '', data: null, error: '' });
 
   useEffect(() => {
@@ -35,12 +38,20 @@ const useUnitResults = ({
         setUnitsResult({
           key: unitsKey,
           units: Array.isArray(data?.units) ? data.units : [],
+          currentUnitKey: String(data?.currentUnitKey || ''),
+          mapId: data?.mapId || null,
           error: ''
         });
       })
       .catch((error) => {
         if (cancelled) return;
-        setUnitsResult({ key: unitsKey, units: null, error: messageOf(error, unitsFailedText) });
+        setUnitsResult({
+          key: unitsKey,
+          units: null,
+          currentUnitKey: '',
+          mapId: null,
+          error: messageOf(error, unitsFailedText)
+        });
       });
 
     return () => {
@@ -52,20 +63,29 @@ const useUnitResults = ({
   const units = unitsFresh ? unitsResult.units : null;
   const unitsLoading = Boolean(unitsKey) && !unitsFresh;
   const unitsError = unitsFresh ? unitsResult.error : '';
+  const currentUnitKey = unitsFresh ? unitsResult.currentUnitKey : '';
+  const mapId = unitsFresh ? unitsResult.mapId : null;
+
+  // A class with no unit map has no per-unit view; fall back to the
+  // class-level standard results instead of showing nothing.
+  const showAllStandards = allStandards || (Array.isArray(units) && units.length === 0);
 
   const resolvedUnitKey = units
-    ? (unitKey && units.some((unit) => unit.key === unitKey) ? unitKey : (units[0]?.key || ''))
+    ? resolveUnitSelection({ requestedKey: unitKey, currentUnitKey, units })
     : (unitKey || '');
-  const resultsKey = scopeReady && resolvedUnitKey
-    ? [classId, subjectId, academicYear || '', resolvedUnitKey].join(':')
+  const resultsKey = scopeReady && (showAllStandards || resolvedUnitKey)
+    ? [classId, subjectId, academicYear || '', showAllStandards ? '__all__' : resolvedUnitKey].join(':')
     : '';
 
   useEffect(() => {
     if (!resultsKey) return undefined;
     let cancelled = false;
 
-    curriculumLoopService
-      .getUnitResults({ classId, subjectId, academicYear, unitKey: resolvedUnitKey })
+    const request = showAllStandards
+      ? curriculumLoopService.getClassResults({ classId, subjectId, academicYear })
+      : curriculumLoopService.getUnitResults({ classId, subjectId, academicYear, unitKey: resolvedUnitKey });
+
+    request
       .then((data) => {
         if (cancelled) return;
         setResultsResult({ key: resultsKey, data, error: '' });
@@ -78,7 +98,7 @@ const useUnitResults = ({
     return () => {
       cancelled = true;
     };
-  }, [resultsKey, refreshToken, classId, subjectId, academicYear, resolvedUnitKey, loadFailedText]);
+  }, [resultsKey, refreshToken, classId, subjectId, academicYear, resolvedUnitKey, showAllStandards, loadFailedText]);
 
   const resultsFresh = Boolean(resultsKey) && resultsResult.key === resultsKey;
 
@@ -89,7 +109,10 @@ const useUnitResults = ({
     units,
     unitsLoading,
     unitsError,
+    currentUnitKey,
+    mapId,
     resolvedUnitKey,
+    allStandards: showAllStandards,
     results: resultsFresh ? resultsResult.data : null,
     resultsLoading: Boolean(resultsKey) && !resultsFresh,
     resultsError: resultsFresh ? resultsResult.error : '',

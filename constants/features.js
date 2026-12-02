@@ -209,7 +209,7 @@ export const FEATURES = {
     curriculumLoop: {
         key: 'curriculumLoop',
         label: 'Curriculum Assessment Loop',
-        description: 'Turn curriculum map units into an assessment plan, collect evidence per standard and see reteach decisions. Enabled per school by the platform team.',
+        description: 'Turn curriculum map units into an assessment plan, collect evidence per standard and see reteach decisions. Switches on for every school with Academic Intelligence.',
         plans: []
     }
 };

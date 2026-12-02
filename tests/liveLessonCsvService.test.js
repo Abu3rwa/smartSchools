@@ -116,6 +116,52 @@ test("portable CSV round-trips every question kind and its levels", () => {
   assert.deepEqual(result.lesson.slides[4].variants[1].question, source.slides[4].variants[1].question);
 });
 
+test("portable CSV version 3 carries a question standard code and stamps it on import", () => {
+  const standardId = "507f1f77bcf86cd799439011";
+  const source = {
+    _id: "lesson-standard",
+    title: "Tagged lesson",
+    slides: [
+      {
+        type: "question",
+        title: "Check",
+        question: {
+          kind: "mcq",
+          prompt: "Pick one.",
+          options: [{ id: "a", text: "First" }, { id: "b", text: "Second" }],
+          correctOptionId: "a",
+          standardId,
+        },
+      },
+    ],
+  };
+  const csv = serializeLiveLessonCsv(source, { standardCodes: { [standardId]: "RL.5.2" } });
+  assert.match(csv.split("\r\n")[0], /question_standard$/);
+  const result = parseLiveLessonCsv(csv);
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.equal(result.lesson.slides[0].question.standard, "RL.5.2");
+});
+
+test("a portable export with no standard still imports the new column empty", () => {
+  const source = {
+    _id: "lesson-untagged",
+    title: "Untagged lesson",
+    slides: [{
+      type: "question",
+      title: "Check",
+      question: {
+        kind: "tf",
+        prompt: "Is it true?",
+        options: [{ id: "true", text: "True" }, { id: "false", text: "False" }],
+        correctOptionId: "true",
+      },
+    }],
+  };
+  const result = parseLiveLessonCsv(serializeLiveLessonCsv(source));
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.equal(result.lesson.slides[0].question.standard, undefined);
+});
+
 test("a format version 1 export still imports", () => {
   const csv = [
     csvRow(["format_version", "lesson_id", "lesson_title", "lesson_description", "subject", "grade", "language", "assigned_class", "assigned_subject", "is_done", "slide_order", "slide_type", "title", "body", "html", "examples_json", "image_url", "question_kind", "question_prompt", "question_options_json", "correct_answer", "explanation", "speaker_notes"]),
@@ -423,6 +469,19 @@ test("answer key is kept separate from the student-safe slide", () => {
   };
   assert.equal(safe.question.correctOptionId, undefined);
   assert.equal(teacherAnswer.correctOptionId, "b");
+});
+
+test("a student-safe slide never carries the standards tag", () => {
+  const safe = safeSlide({
+    type: "question",
+    question: {
+      prompt: "Pick one.",
+      options: [{ id: "a", text: "First" }, { id: "b", text: "Second" }],
+      correctOptionId: "a",
+      standardId: "507f1f77bcf86cd799439011",
+    },
+  });
+  assert.equal("standardId" in safe.question, false);
 });
 
 test("session roster uses the captured class list, including an empty roster", async () => {

@@ -14,6 +14,7 @@ import {
     listCurriculumImportSources,
     listCurriculumOptions,
     listCurriculumMaps,
+    previewCurriculumImportJobStandards,
     publishCurriculumMap,
     refineObjectives,
     reviewCurriculumMap,
@@ -402,6 +403,21 @@ router.get(
     ),
     validateRequestSchema({ paramsSchema: curriculumImportJobParamsSchema }),
     getCurriculumImportJob
+);
+
+router.get(
+    '/:mapId/ai/jobs/:jobId/standards',
+    authorizeWithPermission(
+        ['admin', 'department_principal', 'teacher'],
+        [
+            PERMISSIONS.VIEW_CURRICULUM_MAPS,
+            PERMISSIONS.EDIT_CURRICULUM_MAPS,
+            PERMISSIONS.REVIEW_CURRICULUM_MAPS,
+            PERMISSIONS.EXPORT_CURRICULUM_MAP
+        ]
+    ),
+    validateRequestSchema({ paramsSchema: curriculumImportJobParamsSchema }),
+    previewCurriculumImportJobStandards
 );
 
 router.post(

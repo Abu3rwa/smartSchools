@@ -61,6 +61,7 @@ const HOMEROOM_SUBJECT_MATCHERS = ['homeroom', 'home room', 'advisory', 'advisor
 const emptyStudentForm = (academicYear) => ({
     firstName: '',
     lastName: '',
+    arabicName: '',
     externalName: '',
     studentId: '',
     email: '',
@@ -458,6 +459,7 @@ const ClassDetailPage = () => {
         setStudentFormData({
             firstName: student.firstName || '',
             lastName: student.lastName || '',
+            arabicName: student.arabicName || '',
             externalName: student.externalName || '',
             studentId: student.studentId || '',
             email: student.email || '',

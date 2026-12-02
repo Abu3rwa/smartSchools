@@ -21,7 +21,6 @@ import { generateAssessmentGroupId } from '../helpers/assessmentGrouping.js';
 import { resolveRequestedAcademicYear, resolveAcademicYearDateRange } from '../utils/academicYear.js';
 import { resolveAcademicYearForRequest } from '../helpers/academicYearScope.js';
 import { decorateGradesWithScale, getActiveGradingScale } from '../services/gradingScaleEngine.js';
-import { syncObjectivesForGrade } from '../jobs/academicExcellenceSyncJob.js';
 import { resolveSemesterForDate, getCategoryMaxMarks } from '../services/gradebookConfigService.js';
 import logger from '../utils/logger.js';
 import { logGradeAudit, logGradeAuditBulk } from '../services/gradeAuditService.js';
@@ -304,15 +303,6 @@ export const addDailyGrade = asyncHandler(async (req, res) => {
         );
     }
 
-    // Fire-and-forget AE sync
-    syncObjectivesForGrade({
-        schoolId: req.schoolId,
-        studentId: student,
-        subjectId: subject,
-        classId: resolvedClassId,
-        academicYear
-    }).catch(err => logger.error('AE sync failed for grade', { studentId: student, error: err.message }));
-
     res.status(201).json({
         success: true,
         message: 'Grade added successfully',
@@ -436,22 +426,6 @@ export const bulkAddGrades = asyncHandler(async (req, res) => {
                 emailFailures += 1;
                 logger.error('Grade notification error', { error: err.message });
             });
-        }
-    }
-
-    // Fire-and-forget AE sync for each student in bulk
-    const seenStudents = new Set();
-    for (const grade of savedGrades) {
-        const sid = grade.student?.toString();
-        if (sid && !seenStudents.has(sid)) {
-            seenStudents.add(sid);
-            syncObjectivesForGrade({
-                schoolId: req.schoolId,
-                studentId: grade.student,
-                subjectId: subject,
-                classId,
-                academicYear
-            }).catch(err => logger.error('AE sync failed for bulk grade', { studentId: sid, error: err.message }));
         }
     }
 
@@ -980,13 +954,6 @@ export const bulkGradeHomework = asyncHandler(async (req, res) => {
             maxMarks: grade.maxMarks
         });
 
-        syncObjectivesForGrade({
-            schoolId: req.schoolId,
-            studentId: row.studentId,
-            subjectId: assignment.subject,
-            classId: assignment.class,
-            academicYear: assignment.academicYear
-        }).catch(err => logger.error('AE sync failed for homework grade', { studentId: row.studentId, error: err.message }));
     }
 
     res.status(200).json({

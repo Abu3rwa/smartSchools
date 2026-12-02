@@ -1,5 +1,5 @@
 import express from 'express';
-import { protect, resolveDepartmentScope } from '../middleware/auth.js';
+import { protect, authorize, resolveDepartmentScope } from '../middleware/auth.js';
 import { requireSchoolContext } from '../middleware/tenantIsolation.js';
 import { requireFeature } from '../middleware/featureGate.js';
 import { validateRequestSchema } from '../middleware/schemaValidator.js';
@@ -12,6 +12,8 @@ import {
     removeUnitResource,
     listGradebookAssessments,
     getUnitResults,
+    getClassResults,
+    getAdminSummary,
     getMisconceptionSummary,
     createReteachCycle,
     listReteachCycles,
@@ -25,10 +27,12 @@ import {
     setGradebookAssessmentScores,
     listFormAssessments,
     getFormQuestionTags,
-    setFormQuestionTags
+    setFormQuestionTags,
+    setCurrentUnit
 } from '../controllers/curriculumLoopController.js';
 import {
     curriculumUnitsQuerySchema,
+    adminSummaryQuerySchema,
     unitKeyParamSchema,
     unitStandardParamSchema,
     unitAssessmentLinkBodySchema,
@@ -40,6 +44,8 @@ import {
     assessmentScoresBodySchema,
     formAssessmentParamsSchema,
     formQuestionTagsBodySchema,
+    curriculumMapIdParamSchema,
+    currentUnitBodySchema,
     reteachCyclesQuerySchema,
     reteachCycleBodySchema,
     reteachCycleIdParamSchema,
@@ -73,6 +79,21 @@ router.get(
     '/units/:unitKey/results',
     validateRequestSchema({ paramsSchema: unitKeyParamSchema, querySchema: curriculumUnitsQuerySchema }),
     getUnitResults
+);
+
+// "All standards" view (Q2): the same evidence engine without a unit filter.
+router.get(
+    '/class-results',
+    validateRequestSchema({ querySchema: curriculumUnitsQuerySchema }),
+    getClassResults
+);
+
+// School-wide standards summary for admins and department principals.
+router.get(
+    '/admin-summary',
+    authorize('admin', 'department_principal'),
+    validateRequestSchema({ querySchema: adminSummaryQuerySchema }),
+    getAdminSummary
 );
 
 router.post(
@@ -223,6 +244,15 @@ router.put(
         bodySchema: formQuestionTagsBodySchema
     }),
     setFormQuestionTags
+);
+
+router.put(
+    '/maps/:mapId/current-unit',
+    validateRequestSchema({
+        paramsSchema: curriculumMapIdParamSchema,
+        bodySchema: currentUnitBodySchema
+    }),
+    setCurrentUnit
 );
 
 export default router;

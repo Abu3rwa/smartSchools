@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Grade from '../models/Grade.js';
 import Student from '../models/Student.js';
+import StandardsGradebookEntry from '../models/StandardsGradebookEntry.js';
 import { buildAssignmentProgressMap } from '../controllers/assignmentController.js';
 
 const assignments = [
@@ -100,4 +101,51 @@ test('assignment list progress handles empty lists without querying', async () =
     });
 
     assert.equal(progress.size, 0);
+});
+
+test('in-app quiz submissions count as graded without an Assignment Grade row', async (t) => {
+    t.mock.method(Student, 'find', () => ({
+        select: () => ({ lean: async () => [
+            { _id: 'student-1', currentClass: 'class-1' },
+            { _id: 'student-2', currentClass: 'class-1' },
+        ] }),
+    }));
+    t.mock.method(Grade, 'find', () => ({
+        select: () => ({ lean: async () => [] }),
+    }));
+    t.mock.method(StandardsGradebookEntry, 'find', (filter) => ({
+        select: () => ({ lean: async () => {
+            assert.deepEqual(filter.assignment.$in, ['quiz-1']);
+            return [
+                {
+                    assignment: 'quiz-1',
+                    student: 'student-1',
+                    status: 'submitted',
+                    metadata: { pendingReviewCount: 0 },
+                },
+                {
+                    assignment: 'quiz-1',
+                    student: 'student-2',
+                    status: 'submitted',
+                    metadata: { pendingReviewCount: 1 },
+                },
+            ];
+        } }),
+    }));
+
+    const progress = await buildAssignmentProgressMap({
+        schoolId: 'school-1',
+        assignments: [{
+            _id: 'assignment-6',
+            class: 'class-1',
+            scope: 'class',
+            metadata: { inAppQuiz: { standardAssignmentId: 'quiz-1' } },
+        }],
+    });
+
+    assert.deepEqual(progress.get('assignment-6'), {
+        studentCount: 2,
+        gradedCount: 1,
+        percent: 50,
+    });
 });

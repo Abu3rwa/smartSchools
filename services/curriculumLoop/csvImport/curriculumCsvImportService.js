@@ -7,48 +7,33 @@ import {
 import { buildAuditEntry } from '../../curriculum/curriculumUtils.js';
 import { ensureSectionKeys } from '../unitKeys.js';
 import {
+    standardCreationService,
+    normalizeStandardDecisions,
+    standardImportContext
+} from '../standardCreationService.js';
+import {
     MAX_CSV_BYTES,
     MAX_CSV_ROWS,
     buildCsvImportPlan,
-    collectPlanCodes,
+    collectPlanStandards,
     countCodeOccurrences,
     parseCsvText
 } from './curriculumCsvRows.js';
-import {
-    findSchoolStandards,
-    normalizeStandardCode,
-    resolveStandardMatches
-} from './curriculumCsvStandardMatcher.js';
 
-const normalizeDecisions = (decisions = {}) => Object.entries(decisions || {}).reduce((result, [code, decision]) => {
-    const normalized = normalizeStandardCode(code);
-    if (normalized && (decision === 'skip' || decision === 'custom')) result[normalized] = decision;
-    return result;
-}, {});
+const standardContext = ({ map, plan }) => standardImportContext({
+    map,
+    unitLabel: (plan.units || [])[0]?.title || ''
+});
 
-const buildCodeLinker = ({ matches, decisions }) => (code) => {
-    const normalized = normalizeStandardCode(code);
-    if (matches[normalized]) return { ...matches[normalized] };
-    if (decisions[normalized] === 'custom') {
-        return {
-            standardId: null,
-            sourceType: 'custom_entry',
-            code: normalized,
-            title: '',
-            description: '',
-            framework: ''
-        };
-    }
-    return null;
-};
-
-const linkCodes = (codes = [], linker) => {
+const linkStandards = (entries = [], linker) => {
     const seen = new Set();
     const links = [];
-    for (const code of codes) {
-        const link = linker(code);
-        if (!link || seen.has(link.code)) continue;
-        seen.add(link.code);
+    for (const entry of entries) {
+        const link = linker(entry);
+        if (!link) continue;
+        const key = link.standardId || link.code;
+        if (seen.has(key)) continue;
+        seen.add(key);
         links.push(link);
     }
     return links;
@@ -60,7 +45,7 @@ const toItemPayload = (item, linker) => ({
     startWeek: item.startWeek,
     endWeek: item.endWeek,
     dateRange: item.dateRange,
-    standards: linkCodes(item.standardCodes, linker),
+    standards: linkStandards(item.standards || [], linker),
     skills: item.skills,
     learningObjectives: item.learningObjectives,
     essentialQuestions: item.essentialQuestions,
@@ -68,7 +53,7 @@ const toItemPayload = (item, linker) => ({
     plannedLessons: item.lessons.map((lesson) => ({
         title: lesson.title,
         date: lesson.date,
-        standards: linkCodes(lesson.standardCodes, linker)
+        standards: linkStandards(lesson.standards || [], linker)
     }))
 });
 
@@ -120,7 +105,7 @@ const mergeUnitsIntoSections = ({ map, units, format }) => {
 
 export const createCurriculumCsvImportService = ({
     repository = curriculumRepository,
-    findStandards = findSchoolStandards
+    standardCreation = standardCreationService
 } = {}) => {
     const prepareImport = async ({ map, csvText, options }) => {
         assertCondition(typeof csvText === 'string' && csvText.trim().length > 0, 400, 'CSV content is required', {
@@ -136,21 +121,31 @@ export const createCurriculumCsvImportService = ({
         });
 
         const plan = buildCsvImportPlan({ format, rows, map, options });
-        const matchResult = await resolveStandardMatches({
-            schoolId: map.school?._id || map.school,
-            subjectId: map.subject?._id || map.subject,
-            gradeLevel: map.grade,
-            codes: collectPlanCodes(plan),
-            findStandards
-        });
+        const context = standardContext({ map, plan });
+        const entries = collectPlanStandards(plan);
+        const standards = entries.length > 0
+            ? await standardCreation.prepare({ ...context, entries })
+            : { entries: [], counts: { total: 0, matched: 0, willCreate: 0, clashes: 0, invalid: 0 } };
 
-        return { format, plan, ...matchResult };
+        return { format, plan, context, standards };
     };
 
     return {
         async previewCsvImport({ map, csvText, options }) {
             const prepared = await prepareImport({ map, csvText, options });
             const occurrences = countCodeOccurrences(prepared.plan);
+
+            const standardEntries = prepared.standards.entries.map((entry) => ({
+                key: entry.key,
+                code: entry.code || entry.suggestedCode,
+                title: entry.title,
+                description: entry.description,
+                status: entry.status,
+                reason: entry.reason || '',
+                suggestedCode: entry.suggestedCode || '',
+                existing: entry.existing || null,
+                occurrences: occurrences.get(entry.code) || 0
+            }));
 
             return {
                 format: prepared.format,
@@ -169,23 +164,66 @@ export const createCurriculumCsvImportService = ({
                 })),
                 counts: prepared.plan.counts,
                 warnings: prepared.plan.warnings,
-                unmatchedCodes: prepared.unmatchedCodes.map((code) => ({
-                    code,
-                    occurrences: occurrences.get(code) || 0
-                }))
+                standards: {
+                    entries: standardEntries,
+                    counts: prepared.standards.counts
+                },
+                // Kept for the previous client: the codes that are not simply
+                // matched, with how often each appears in the map.
+                unmatchedCodes: standardEntries
+                    .filter((entry) => entry.status !== 'matched' && entry.status !== 'invalid')
+                    .map((entry) => ({ code: entry.code, occurrences: entry.occurrences }))
             };
         },
 
-        async applyCsvImport({ req, map, csvText, options, unmatchedCodeDecisions }) {
+        async applyCsvImport({ req, map, csvText, options, standardDecisions, unmatchedCodeDecisions }) {
             const prepared = await prepareImport({ map, csvText, options });
-            const decisions = normalizeDecisions(unmatchedCodeDecisions);
-            const undecided = prepared.unmatchedCodes.filter((code) => !decisions[code]);
-            assertCondition(undecided.length === 0, 400, 'Choose skip or keep for every unmatched standard code', {
-                code: 'UNMATCHED_DECISIONS_REQUIRED',
-                details: { codes: undecided }
+            const decisions = normalizeStandardDecisions({ standardDecisions, unmatchedCodeDecisions });
+
+            const entries = prepared.standards.entries.map((entry) => {
+                const decision = decisions.get(entry.key);
+                return {
+                    key: entry.key,
+                    code: decision?.code || entry.suggestedCode || entry.code,
+                    title: entry.title,
+                    description: entry.description,
+                    framework: entry.framework
+                };
+            });
+            const actionByKey = {};
+            for (const entry of prepared.standards.entries) {
+                const decision = decisions.get(entry.key);
+                if (decision) actionByKey[entry.key] = decision.action;
+            }
+
+            const ensured = entries.length > 0
+                ? await standardCreation.ensureMany({
+                    ...prepared.context,
+                    createdBy: req.user._id,
+                    entries,
+                    decisions: actionByKey
+                })
+                : { entries: [], counts: { total: 0, matched: 0, created: 0, skipped: 0 }, undecided: [] };
+
+            assertCondition(ensured.undecided.length === 0, 400, 'Choose how to handle these standards before importing', {
+                code: 'STANDARDS_DECISIONS_REQUIRED',
+                details: { codes: ensured.undecided }
             });
 
-            const linker = buildCodeLinker({ matches: prepared.matches, decisions });
+            const linkByCode = new Map();
+            for (const result of ensured.entries) {
+                if (result.status !== 'matched' && result.status !== 'created') continue;
+                linkByCode.set(result.key, {
+                    standardId: result.standardId,
+                    sourceType: 'school_defined',
+                    code: result.code,
+                    title: result.name || '',
+                    description: result.description || '',
+                    framework: result.framework || ''
+                });
+            }
+            const linker = (entry) => linkByCode.get(entry.code) || null;
+
             const units = prepared.plan.units.map((unit) => ({
                 ...unit,
                 items: unit.items.map((item) => toItemPayload(item, linker))
@@ -211,7 +249,7 @@ export const createCurriculumCsvImportService = ({
                     addedUnits: stats.addedUnits,
                     addedItems: stats.addedItems,
                     addedLessons: stats.addedLessons,
-                    unmatchedCodes: prepared.unmatchedCodes
+                    standards: ensured.counts
                 }
             }));
 
@@ -222,7 +260,7 @@ export const createCurriculumCsvImportService = ({
                 counts: prepared.plan.counts,
                 warnings: prepared.plan.warnings,
                 ...stats,
-                unmatchedCodes: prepared.unmatchedCodes
+                standards: ensured.counts
             };
         }
     };

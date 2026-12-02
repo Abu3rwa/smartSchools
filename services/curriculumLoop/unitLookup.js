@@ -121,10 +121,10 @@ export const listCurrentUnits = async ({ req, repository = curriculumRepository 
     const map = await loadCurrentMapForRequest({ req, classId, subjectId, academicYear, repository });
     if (!map) return { mapId: null, academicYear, units: [] };
 
-    return { mapId: map._id, academicYear: map.academicYear, units: buildUnitSummaries(map) };
+    return { mapId: map._id, academicYear: map.academicYear, units: buildUnitSummaries(map), currentUnitKey: String(map.currentUnitKey || '') };
 };
 
-const findUnit = (map, unitKey) => (Array.isArray(map?.sections) ? map.sections : [])
+export const findUnit = (map, unitKey) => (Array.isArray(map?.sections) ? map.sections : [])
     .find((section) => String(section?.unitKey || '') === String(unitKey || '')) || null;
 
 /**

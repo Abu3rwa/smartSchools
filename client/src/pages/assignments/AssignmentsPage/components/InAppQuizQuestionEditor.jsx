@@ -12,6 +12,7 @@ import {
 } from 'react-icons/hi';
 import { useTranslation } from 'react-i18next';
 import InfoTip from '../../../../components/common/InfoTip';
+import StandardPicker from '../../../../components/standards/StandardPicker';
 import {
     MAX_IN_APP_QUESTIONS,
     createInAppQuestion,
@@ -36,7 +37,15 @@ const createEmpty = (questionType) => createInAppQuestion(questionType);
 
 const createOptionRow = () => ({ label: '', text: '' });
 
-const InAppQuizQuestionEditor = ({ questions = [], onChange, disabled = false }) => {
+const InAppQuizQuestionEditor = ({
+    questions = [],
+    onChange,
+    disabled = false,
+    subjectId = '',
+    gradeLevel = '',
+    classId = '',
+    academicYear = ''
+}) => {
     const { t } = useTranslation(['assignments']);
     const fileInputRef = useRef(null);
     const [importingCsv, setImportingCsv] = useState(false);
@@ -118,7 +127,11 @@ const InAppQuizQuestionEditor = ({ questions = [], onChange, disabled = false })
 
     const changeType = (index, questionType) => {
         const current = normalizeInAppQuestion(questions[index]);
-        updateAt(index, { ...createEmpty(questionType), questionText: current.questionText });
+        updateAt(index, {
+            ...createEmpty(questionType),
+            questionText: current.questionText,
+            standard: current.standard || ''
+        });
     };
 
     const changeOptionText = (index, optionIndex, value) => {
@@ -411,6 +424,20 @@ const InAppQuizQuestionEditor = ({ questions = [], onChange, disabled = false })
                                                 ))}
                                             </select>
                                         </label>
+                                        <div className="quiz-field">
+                                            <span className="quiz-field__label">{t('assignments:inAppQuiz.standard')}</span>
+                                            <StandardPicker
+                                                value={question.standard}
+                                                onChange={(standard) => patchAt(index, { standard })}
+                                                subjectId={subjectId}
+                                                gradeLevel={gradeLevel}
+                                                classId={classId}
+                                                academicYear={academicYear}
+                                                disabled={disabled}
+                                                allowNone
+                                                ariaLabel={t('assignments:inAppQuiz.standard')}
+                                            />
+                                        </div>
                                     </div>
 
                                     {question.questionType === 'multiple_choice' && renderChoices(index, question, {

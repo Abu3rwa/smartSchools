@@ -1,9 +1,11 @@
 import { useTranslation } from 'react-i18next';
+import { HiOutlinePlus } from 'react-icons/hi';
 
 import { getStatusClassName } from '../utils/curriculumPresentation';
 
 const CurriculumMapListPanel = ({
   maps = [],
+  academicYears = [],
   filters,
   onFilterChange,
   selectedMapId,
@@ -22,24 +24,31 @@ const CurriculumMapListPanel = ({
       <div className="panel-header">
         <h2>{t('maps.list.title')}</h2>
         {canEditMap && (
-          <button type="button" onClick={onCreateMap}>{t('maps.list.newMap')}</button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={onCreateMap}>
+            <HiOutlinePlus aria-hidden="true" /> {t('maps.list.newMap')}
+          </button>
         )}
       </div>
 
       <div className="panel-filters">
         <input
-          type="text"
+          type="search"
+          className="panel-filters-search"
+          aria-label={t('maps.list.searchPlaceholder')}
           placeholder={t('maps.list.searchPlaceholder')}
           value={filters.search}
           onChange={(event) => onFilterChange('search', event.target.value)}
         />
-        <input
-          type="text"
-          placeholder={t('shared.academicYear')}
+        <select
+          aria-label={t('shared.academicYear')}
           value={filters.academicYear}
           onChange={(event) => onFilterChange('academicYear', event.target.value)}
-        />
+        >
+          <option value="">{t('maps.list.allYears')}</option>
+          {academicYears.map((year) => <option key={year} value={year}>{year}</option>)}
+        </select>
         <select
+          aria-label={t('shared.allStatuses')}
           value={filters.status}
           onChange={(event) => onFilterChange('status', event.target.value)}
         >
@@ -60,7 +69,12 @@ const CurriculumMapListPanel = ({
             key={map._id}
             className={`curriculum-map-list-item ${selectedMapId === map._id ? 'selected' : ''}`}
           >
-            <button type="button" className="map-select-button" onClick={() => onSelectMap(map)}>
+            <button
+              type="button"
+              className="map-select-button"
+              aria-current={selectedMapId === map._id ? 'true' : undefined}
+              onClick={() => onSelectMap(map)}
+            >
               <div className="map-list-title-row">
                 <h3>{map.title}</h3>
                 <span className={getStatusClassName(map.status)}>
@@ -77,17 +91,33 @@ const CurriculumMapListPanel = ({
             </button>
             <div className="map-list-actions">
               {canEditMap && (
-                <button type="button" onClick={() => onEditMap(map)}>{t('shared.edit')}</button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => onEditMap(map)}>{t('shared.edit')}</button>
               )}
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                aria-label={t('maps.detail.exportCsv')}
+                onClick={() => onDownloadMap(map._id, 'csv')}
+              >
+                CSV
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                aria-label={t('maps.detail.exportPdf')}
+                onClick={() => onDownloadMap(map._id, 'pdf')}
+              >
+                PDF
+              </button>
               {canDeleteMap && (
-                <button type="button" className="danger-button" onClick={() => onDeleteMap(map)}>{t('shared.delete')}</button>
+                <button type="button" className="btn btn-ghost btn-sm danger-button map-list-delete" onClick={() => onDeleteMap(map)}>
+                  {t('shared.delete')}
+                </button>
               )}
-              <button type="button" onClick={() => onDownloadMap(map._id, 'csv')}>CSV</button>
-              <button type="button" onClick={() => onDownloadMap(map._id, 'pdf')}>PDF</button>
             </div>
           </article>
         ))}
-        {maps.length === 0 && <p className="empty-hint">{t('maps.list.empty')}</p>}
+        {maps.length === 0 && <p className="empty-hint map-list-empty">{t('maps.list.empty')}</p>}
       </div>
     </div>
   );

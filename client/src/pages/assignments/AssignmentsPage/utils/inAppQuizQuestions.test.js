@@ -137,3 +137,17 @@ test('validation points at the first problem with its question number', () => {
     ]);
     assert.equal(incompletePair.key, 'incompletePair');
 });
+
+test('a stored standard survives loading a question into the editor', () => {
+    const loaded = normalizeInAppQuestion({
+        questionType: 'multiple_choice',
+        questionText: 'Which word is a noun?',
+        options: [{ text: 'run' }, { text: 'table' }],
+        correctAnswer: 'B',
+        standard: '507f1f77bcf86cd799439061',
+    });
+    assert.equal(loaded.standard, '507f1f77bcf86cd799439061');
+
+    const fresh = createInAppQuestion('true_false');
+    assert.equal(fresh.standard, '');
+});

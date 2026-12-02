@@ -88,6 +88,10 @@ const LinkAssessmentModal = ({
 
   const selectedIdForTab = ready ? selectedId : '';
 
+  const selectedForm = activeTab === 'forms'
+    ? rows.find((form) => String(form.assignmentId) === selectedIdForTab) || null
+    : null;
+
   const handleLink = async () => {
     if (!selectedIdForTab || busy) return;
     let payload;
@@ -98,7 +102,17 @@ const LinkAssessmentModal = ({
     } else {
       payload = { role, sourceType: 'google_form', formAssignmentId: selectedIdForTab };
     }
-    await onLink(payload);
+    const linked = await onLink(payload);
+    // After linking a Google Form, prompt the teacher to tag its questions when
+    // some are still untagged. Forms tagged in the app's editor arrive complete.
+    if (
+      linked &&
+      activeTab === 'forms' &&
+      selectedForm &&
+      Number(selectedForm.taggedQuestionCount || 0) < Number(selectedForm.questionCount || 0)
+    ) {
+      setTagTarget({ kind: 'form', id: selectedIdForTab, title: selectedForm.title });
+    }
   };
 
   const handleFormTagsSaved = (formId, payload) => {

@@ -48,6 +48,11 @@ export const curriculumService = {
         return toData(response);
     },
 
+    async previewMapImportJobStandards(mapId, jobId) {
+        const response = await api.get(`/curriculum-maps/${mapId}/ai/jobs/${jobId}/standards`);
+        return toData(response);
+    },
+
     async applyMapImportJob(mapId, jobId, payload) {
         const response = await api.post(`/curriculum-maps/${mapId}/ai/jobs/${jobId}/apply`, payload);
         return toData(response);

@@ -153,6 +153,23 @@ test('blanks and matching rows enforce the documented syntax', () => {
     );
 });
 
+test('an optional standard column carries its code onto each question', () => {
+    const csv = [
+        'question_type,question_text,options,correct_answer,standard',
+        'multiple_choice,Which word is a noun?,run|table,B,RL.5.1',
+        'true_false,The sky is blue.,,True,'
+    ].join('\r\n');
+
+    const [tagged, untagged] = parseInAppQuizQuestionCsv(csv);
+    assert.equal(tagged.standard, 'RL.5.1');
+    assert.equal(untagged.standard, '');
+});
+
+test('the sample template advertises the optional standard column', () => {
+    const header = buildInAppQuizQuestionCsvTemplate().split('\r\n')[0];
+    assert.match(header, /standard/);
+});
+
 test('caps the import at the editor question limit', () => {
     const header = 'question_type,question_text,options,correct_answer';
     const rows = Array.from({ length: 101 }, (_, index) => `multiple_choice,Q${index},a|b,A`).join('\n');
