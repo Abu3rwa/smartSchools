@@ -1,0 +1,305 @@
+.live-voice-chip {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 34px;
+  max-width: 340px;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid #dce6e5;
+  border-radius: 999px;
+  color: #4b6573;
+  background: #f3f8f6;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.live-voice-chip.ok {
+  border-color: #b9e2cd;
+  color: #17654b;
+  background: #e8f8ef;
+}
+.live-voice-chip.pending {
+  border-color: #f0dca5;
+  color: #805b13;
+  background: #fff8e2;
+}
+.live-voice-chip.error {
+  border-color: #f2c0b8;
+  color: #9b2c1c;
+  background: #fff0ed;
+}
+.live-voice-chip-icon {
+  flex: 0 0 auto;
+  font-size: 1rem;
+}
+.live-voice-chip-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-voice-chip-action {
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 0.15rem 0.6rem;
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  background: #17654b;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.live-voice-chip.error .live-voice-chip-action {
+  background: #9b2c1c;
+}
+.live-voice-chip-action:focus-visible {
+  outline: 2px solid #203b4b;
+  outline-offset: 2px;
+}
+.live-voice-speaking-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: #42a979;
+  animation: live-voice-pulse 1s ease-in-out infinite;
+}
+@keyframes live-voice-pulse {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+
+.live-voice-tools {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.45rem;
+}
+.live-voice-mic,
+.live-voice-hand {
+  position: relative;
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border: 1px solid #dce6e5;
+  border-radius: 10px;
+  color: #405969;
+  background: #f8fbfa;
+  font-size: 1.15rem;
+  cursor: pointer;
+}
+.live-voice-mic:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.live-voice-mic.muted {
+  border-color: #f2c0b8;
+  color: #9b2c1c;
+  background: #fff0ed;
+}
+.live-voice-mic.speaking {
+  border-color: #42a979;
+  box-shadow: 0 0 0 3px rgba(66, 169, 121, 0.18);
+}
+.live-voice-hand.raised {
+  border-color: #e4c46b;
+  color: #805b13;
+  background: #fff8e2;
+}
+.live-voice-mic:focus-visible,
+.live-voice-hand:focus-visible {
+  outline: 2px solid #203b4b;
+  outline-offset: 2px;
+}
+.live-voice-mic-glyph {
+  position: relative;
+  display: grid;
+  place-items: center;
+  font-size: 1.15rem;
+}
+.live-voice-mic-slash {
+  display: none;
+  position: absolute;
+  width: 1.45rem;
+  height: 2px;
+  border-radius: 2px;
+  background: #9b2c1c;
+  transform: rotate(-45deg);
+}
+.live-voice-mic.muted .live-voice-mic-slash {
+  display: block;
+}
+
+.live-roster-voice {
+  flex: 0 0 auto;
+  padding: 0.12rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.live-roster-voice.speaking {
+  color: #17654b;
+  background: #dcf3e6;
+}
+.live-roster-voice.mic_on {
+  color: #17654b;
+  background: #e8f8ef;
+}
+.live-roster-voice.muted,
+.live-roster-voice.not_joined {
+  color: #68767d;
+  background: #eef1f2;
+}
+.live-roster-voice.connecting,
+.live-roster-voice.reconnecting {
+  color: #805b13;
+  background: #fff8e2;
+}
+.live-roster-voice.disconnected {
+  color: #9b2c1c;
+  background: #fff0ed;
+}
+
+.live-roster-hand {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  color: #805b13;
+  font-size: 0.95rem;
+}
+.live-roster-mic {
+  flex: 0 0 auto;
+  min-height: 26px;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid #cfe0da;
+  border-radius: 999px;
+  color: #17654b;
+  background: #f1faf5;
+  font: inherit;
+  font-size: 0.66rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.live-roster-mic.stop {
+  border-color: #f2c0b8;
+  color: #9b2c1c;
+  background: #fff0ed;
+}
+.live-roster-mic:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+.live-roster-mic:focus-visible {
+  outline: 2px solid #203b4b;
+  outline-offset: 2px;
+}
+
+.live-voice-switch {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.25rem 0;
+  border: 0;
+  color: #405969;
+  background: none;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+}
+.live-voice-switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.live-voice-switch:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid #203b4b;
+  outline-offset: 3px;
+}
+.live-voice-switch-track {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  flex: 0 0 42px;
+  border-radius: 999px;
+  background: #cdd6da;
+  transition: background 0.15s;
+}
+.live-voice-switch-thumb {
+  position: absolute;
+  top: 3px;
+  inset-inline-start: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: inset-inline-start 0.15s;
+}
+.live-voice-switch.on .live-voice-switch-track {
+  background: #2f9d72;
+}
+.live-voice-switch.on .live-voice-switch-thumb {
+  inset-inline-start: 21px;
+}
+.live-voice-card-error {
+  margin: 0.4rem 0 0;
+  color: #9b2c1c;
+  font-size: 0.78rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-voice-speaking-dot {
+    animation: none;
+  }
+  .live-voice-switch-track,
+  .live-voice-switch-thumb {
+    transition: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .live-voice-tools {
+    order: 9;
+    flex: 1 0 100%;
+  }
+  .live-voice-tools .live-voice-chip {
+    max-width: 100%;
+    min-height: 30px;
+    font-size: 0.68rem;
+  }
+  .live-voice-mic,
+  .live-voice-hand {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+  }
+  /* Fullscreen toolbars have a fixed height on phones, so the voice controls stay inline and
+     the chip keeps only its icon; its full text is still read out through the accessible label. */
+  .live-presentation:fullscreen .live-voice-tools,
+  .student-presentation-fullscreen .live-voice-tools {
+    order: 0;
+    flex: 0 0 auto;
+  }
+  .live-presentation:fullscreen .live-voice-chip,
+  .student-presentation-fullscreen .live-voice-chip {
+    max-width: none;
+    flex: 0 0 auto;
+  }
+  .live-presentation:fullscreen .live-voice-chip-label,
+  .student-presentation-fullscreen .live-voice-chip-label {
+    display: none;
+  }
+}

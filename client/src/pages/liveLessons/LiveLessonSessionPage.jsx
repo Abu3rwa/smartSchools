@@ -7,6 +7,7 @@ import {
   HiOutlineArrowsPointingOut,
   HiOutlineEye,
   HiOutlineEyeSlash,
+  HiOutlineHandRaised,
   HiOutlinePause,
   HiOutlinePlay,
   HiOutlineStop,
@@ -17,6 +18,13 @@ import { useSelector } from "react-redux";
 import LiveLessonSlide from "../../components/liveLessons/LiveLessonSlide";
 import LiveStudentAnswer from "../../components/liveLessons/LiveStudentAnswer";
 import useLiveLessonSocket from "../../hooks/useLiveLessonSocket";
+import useLiveLessonVoice from "./voice/useLiveLessonVoice";
+import LiveVoiceChip from "./voice/LiveVoiceChip";
+import LiveVoiceHandButton from "./voice/LiveVoiceHandButton";
+import LiveVoiceMicButton from "./voice/LiveVoiceMicButton";
+import LiveVoiceSwitch from "./voice/LiveVoiceSwitch";
+import LiveVoiceRosterStatus from "./voice/LiveVoiceRosterStatus";
+import { studentVoiceStatus } from "./voice/liveLessonVoiceChip.js";
 import { useFeatureNamespaces } from "../../i18n/useFeatureNamespaces";
 import { sourceChips } from "./liveLessonSourceChip.js";
 import "./LiveLessonSessionPage.css";
@@ -35,6 +43,7 @@ const LivePresentationToolbar = ({
   sessionJoined,
   sourceLabel,
   cursorSpotlightEnabled,
+  voice,
   onBack,
   onToggleFullscreen,
   onToggleCursorSpotlight,
@@ -96,6 +105,7 @@ const LivePresentationToolbar = ({
         {cursorSpotlightEnabled ? "Spotlight on" : "Spotlight off"}
       </button>
     )}
+    {voice}
     <button
       className="live-fullscreen-toggle"
       type="button"
@@ -124,6 +134,7 @@ const LiveLessonSessionPage = () => {
         ? "teacher"
         : "observer";
   const { t: tBuilder, i18n } = useFeatureNamespaces("liveLessonBuilder");
+  const { t: tVoice } = useFeatureNamespaces("liveLessonVoice");
   const locale = i18n.language || "en";
   const [session, setSession] = useState(null);
   const socketRole = session?.isOwner ? "teacher" : role;
@@ -134,6 +145,9 @@ const LiveLessonSessionPage = () => {
     error: socketError,
     sendAction,
     sendCursor,
+    sendVoice,
+    sendRtc,
+    subscribeVoice,
     cursorSpotlight,
     sessionJoined,
   } = useLiveLessonSocket(sessionId, socketRole);
@@ -148,6 +162,10 @@ const LiveLessonSessionPage = () => {
   const [observerEndConfirm, setObserverEndConfirm] = useState(false);
   const [observerEnding, setObserverEnding] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [voiceSwitchBusy, setVoiceSwitchBusy] = useState(false);
+  const [voiceSwitchError, setVoiceSwitchError] = useState("");
+  const [voiceRosterBusyId, setVoiceRosterBusyId] = useState(null);
+  const [voiceRosterError, setVoiceRosterError] = useState("");
   const [timerNow, setTimerNow] = useState(Date.now());
   const presentationRef = useRef(null);
   const slideStageRef = useRef(null);
@@ -179,6 +197,74 @@ const LiveLessonSessionPage = () => {
   const sessionStatus = state?.status || session?.status;
   const isTeacher = Boolean(session?.isOwner);
   const isObserver = role === "observer" && !isTeacher;
+  const voiceRole = isTeacher ? "teacher" : role === "student" ? "student" : "observer";
+  const lessonVoice = useLiveLessonVoice({
+    role: voiceRole,
+    sessionId,
+    sessionStatus,
+    sessionJoined,
+    sendVoice,
+    sendRtc,
+    subscribeVoice,
+  });
+  const voiceChip = (
+    <LiveVoiceChip
+      role={voiceRole}
+      chip={lessonVoice.chip}
+      onTapToHear={lessonVoice.unlockPlayback}
+      onRetryMic={voiceRole === "student" ? lessonVoice.toggleStudentMic : lessonVoice.retryMic}
+      onToggleMic={voiceRole === "student" ? lessonVoice.toggleStudentMic : undefined}
+    />
+  );
+  const { setVoiceEnabled: setLessonVoiceEnabled } = lessonVoice;
+  const changeLessonVoice = useCallback(
+    async (enabled) => {
+      setVoiceSwitchError("");
+      setVoiceSwitchBusy(true);
+      try {
+        await setLessonVoiceEnabled(enabled);
+      } catch {
+        setVoiceSwitchError(tVoice("voiceCard.error"));
+      } finally {
+        setVoiceSwitchBusy(false);
+      }
+    },
+    [setLessonVoiceEnabled, tVoice],
+  );
+  const setStudentAllowed = lessonVoice.setStudentAllowed;
+  const changeStudentMic = useCallback(
+    async (studentId, allowed) => {
+      setVoiceRosterError("");
+      setVoiceRosterBusyId(studentId);
+      try {
+        await setStudentAllowed(studentId, allowed);
+      } catch {
+        setVoiceRosterError(tVoice("roster.micError"));
+      } finally {
+        setVoiceRosterBusyId(null);
+      }
+    },
+    [setStudentAllowed, tVoice],
+  );
+  const voiceTools = lessonVoice.chip ? (
+    <div className="live-voice-tools">
+      {voiceChip}
+      {voiceRole === "student" && lessonVoice.available && lessonVoice.voiceEnabled && (
+        <LiveVoiceHandButton raised={lessonVoice.handRaised} onToggle={lessonVoice.toggleHand} />
+      )}
+      {isTeacher && (
+        <LiveVoiceMicButton
+          available={lessonVoice.available}
+          ready={lessonVoice.voiceEnabled}
+          micStatus={lessonVoice.micStatus}
+          micMuted={lessonVoice.micMuted}
+          speaking={lessonVoice.micSpeaking}
+          busy={lessonVoice.micBusy}
+          onToggle={lessonVoice.toggleMic}
+        />
+      )}
+    </div>
+  ) : null;
   const canEndObservedSession = ["admin", "department_principal"].includes(
     user?.role,
   );
@@ -190,6 +276,10 @@ const LiveLessonSessionPage = () => {
   const currentRoster = roster.length
     ? roster
     : state?.roster || session?.roster || [];
+  const voiceStudents = new Map(
+    (lessonVoice.voiceState?.students || []).map((entry) => [entry.studentId, entry]),
+  );
+  const showVoiceStatus = lessonVoice.available && lessonVoice.voiceEnabled;
   const revealed = Boolean(state?.revealed);
   const timerDurationMinutes = Number(
     state?.timerDurationMinutes ?? session?.timerDurationMinutes ?? 0,
@@ -682,6 +772,7 @@ const LiveLessonSessionPage = () => {
                   sessionJoined={sessionJoined}
                   sourceLabel={sourceLabel}
                   cursorSpotlightEnabled={cursorSpotlight.enabled}
+                  voice={voiceTools}
                   isFullscreen={isFullscreen}
                   timerText={sessionStatus === "live" ? timerText : ""}
                   timerExpired={timerExpired && isTeacher}
@@ -724,6 +815,7 @@ const LiveLessonSessionPage = () => {
                 sessionJoined={sessionJoined}
                 sourceLabel={sourceLabel}
                 cursorSpotlightEnabled={cursorSpotlight.enabled}
+                voice={voiceTools}
                 isFullscreen={isFullscreen}
                 timerText={sessionStatus === "live" ? timerText : ""}
                 timerExpired={timerExpired && isTeacher}
@@ -1038,6 +1130,14 @@ const LiveLessonSessionPage = () => {
                 </button>
               </div>
             )}
+            {isTeacher && sessionStatus !== "ended" && lessonVoice.available && (
+              <LiveVoiceSwitch
+                enabled={lessonVoice.voiceEnabled}
+                busy={voiceSwitchBusy}
+                error={voiceSwitchError}
+                onChange={changeLessonVoice}
+              />
+            )}
             <div className="live-control-card">
               <div className="live-roster-heading">
                 <div>
@@ -1054,17 +1154,53 @@ const LiveLessonSessionPage = () => {
                 </span>
               </div>
               <div className="live-roster-list">
-                {currentRoster.map((student) => (
-                  <div className="live-roster-student" key={student.studentId}>
-                    <span className={`live-presence-dot ${student.presence}`} />
-                    <span>{student.name}</span>
-                    <small>{student.presence.replace("_", " ")}</small>
-                  </div>
-                ))}
+                {currentRoster.map((student) => {
+                  const voiceStudent = voiceStudents.get(student.studentId);
+                  return (
+                    <div className="live-roster-student" key={student.studentId}>
+                      <span className={`live-presence-dot ${student.presence}`} />
+                      <span>{student.name}</span>
+                      {showVoiceStatus && voiceStudent?.hand && (
+                        <span
+                          className="live-roster-hand"
+                          aria-label={tVoice("roster.handRaised")}
+                          title={tVoice("roster.handRaised")}
+                        >
+                          <HiOutlineHandRaised aria-hidden="true" />
+                        </span>
+                      )}
+                      {showVoiceStatus && (
+                        <LiveVoiceRosterStatus
+                          status={studentVoiceStatus({
+                            voiceStudent,
+                            link: voiceStudent ? lessonVoice.links[voiceStudent.peerId] : undefined,
+                            speaking: voiceStudent ? Boolean(lessonVoice.speaking[voiceStudent.peerId]) : false,
+                          })}
+                        />
+                      )}
+                      {showVoiceStatus && voiceStudent && (
+                        <button
+                          type="button"
+                          className={`live-roster-mic${voiceStudent.allowed ? " stop" : ""}`}
+                          disabled={voiceRosterBusyId === student.studentId}
+                          onClick={() => changeStudentMic(student.studentId, !voiceStudent.allowed)}
+                        >
+                          {tVoice(voiceStudent.allowed ? "roster.stopMic" : "roster.allowMic")}
+                        </button>
+                      )}
+                      <small>{student.presence.replace("_", " ")}</small>
+                    </div>
+                  );
+                })}
                 {currentRoster.length === 0 && (
                   <p className="live-sidebar-empty">No class roster found.</p>
                 )}
               </div>
+              {voiceRosterError && (
+                <p className="live-voice-card-error" role="alert">
+                  {voiceRosterError}
+                </p>
+              )}
             </div>
             {isTeacher && slide?.question && state?.teacherAnswer && (
               <div className="live-control-card">

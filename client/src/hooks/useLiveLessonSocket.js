@@ -18,6 +18,10 @@ const MAX_RECONNECT_ATTEMPTS = 12;
 export default function useLiveLessonSocket(sessionId, role) {
   const socketRef = useRef(null);
   const pendingRef = useRef(new Map());
+  // Voice has its own acknowledgements and listeners so a voice problem never shows up as a
+  // lesson error, and lesson code never has to know about voice messages.
+  const voicePendingRef = useRef(new Map());
+  const voiceListenersRef = useRef(new Set());
   const lastCursorMoveAtRef = useRef(0);
   const [connection, setConnection] = useState("connecting");
   const [state, setState] = useState(null);
@@ -39,6 +43,14 @@ export default function useLiveLessonSocket(sessionId, role) {
     let socket;
     let reconnectAttempt = 0;
     const pendingRequests = pendingRef.current;
+    const voicePendingRequests = voicePendingRef.current;
+    const rejectVoicePending = () => {
+      for (const pending of voicePendingRequests.values()) {
+        window.clearTimeout(pending.timeout);
+        pending.reject(new Error("Lesson connection closed."));
+      }
+      voicePendingRequests.clear();
+    };
 
     const scheduleReconnect = (fixedDelayMs) => {
       if (disposed) return;
@@ -106,6 +118,20 @@ export default function useLiveLessonSocket(sessionId, role) {
           setSessionJoined(true);
         } else if (message.type === "cursor:spotlight") {
           setCursorSpotlight(message.data);
+        } else if (message.type === "voice:ack") {
+          const pending = voicePendingRequests.get(message.requestId);
+          if (pending) {
+            voicePendingRequests.delete(message.requestId);
+            window.clearTimeout(pending.timeout);
+            if (message.ok) pending.resolve(message.data || {});
+            else {
+              const failure = new Error(message.error?.message || "Lesson voice request failed.");
+              failure.code = message.error?.code || "VOICE_FAILED";
+              pending.reject(failure);
+            }
+          }
+        } else if (message.type === "rtc" || String(message.type).startsWith("voice:")) {
+          for (const listener of voiceListenersRef.current) listener(message);
         } else if (message.type === "ack") {
           const pending = pendingRef.current.get(message.requestId);
           if (pending) {
@@ -144,6 +170,7 @@ export default function useLiveLessonSocket(sessionId, role) {
         window.clearInterval(heartbeatTimer);
         currentSocket.__joinedSession = false;
         setSessionJoined(false);
+        rejectVoicePending();
         setCursorSpotlight({
           enabled: false,
           visible: false,
@@ -235,8 +262,37 @@ export default function useLiveLessonSocket(sessionId, role) {
         pending.reject(new Error("Lesson connection closed."));
       }
       pendingRequests.clear();
+      rejectVoicePending();
     };
   }, [sessionId, role]);
+
+  const sendVoice = useCallback((action, data = {}) => {
+    const socket = socketRef.current;
+    if (!socket?.__joinedSession || socket.readyState !== WebSocket.OPEN) {
+      return Promise.reject(Object.assign(new Error("Waiting for the lesson connection."), { code: "NOT_CONNECTED" }));
+    }
+    const requestId = `voice-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    return new Promise((resolve, reject) => {
+      const timeout = window.setTimeout(() => {
+        voicePendingRef.current.delete(requestId);
+        reject(Object.assign(new Error("The voice request timed out."), { code: "TIMEOUT" }));
+      }, 8000);
+      voicePendingRef.current.set(requestId, { resolve, reject, timeout });
+      socket.send(JSON.stringify({ type: "voice", action, data, requestId }));
+    });
+  }, []);
+
+  const sendRtc = useCallback((to, signal) => {
+    const socket = socketRef.current;
+    if (!socket?.__joinedSession || socket.readyState !== WebSocket.OPEN) return false;
+    socket.send(JSON.stringify({ type: "rtc", to, signal }));
+    return true;
+  }, []);
+
+  const subscribeVoice = useCallback((listener) => {
+    voiceListenersRef.current.add(listener);
+    return () => voiceListenersRef.current.delete(listener);
+  }, []);
 
   const sendAction = useCallback((action, data = {}) => {
     const socket = socketRef.current;
@@ -299,6 +355,9 @@ export default function useLiveLessonSocket(sessionId, role) {
     error,
     sendAction,
     sendCursor,
+    sendVoice,
+    sendRtc,
+    subscribeVoice,
     cursorSpotlight,
     sessionJoined,
   };

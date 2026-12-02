@@ -1,0 +1,72 @@
+{
+  "label": {
+    "teacher": "Lesson voice, your microphone",
+    "student": "Lesson voice, your teacher's audio"
+  },
+  "chip": {
+    "connecting": "Connecting audio…",
+    "reconnecting": "Audio reconnecting…",
+    "disconnected": "Audio disconnected",
+    "teacherMicOn": "Teacher's mic is on",
+    "teacherMicOff": "Teacher's mic is off",
+    "teacherAway": "Teacher's audio is not connected",
+    "voiceOff": "Voice is off",
+    "full": "Voice is full for this lesson",
+    "otherTab": "Voice is playing in another tab",
+    "unsupported": "This browser can't play lesson voice",
+    "error": "Voice could not connect",
+    "soundBlocked": "Sound is paused by the browser",
+    "micStarting": "Starting your mic…",
+    "micOn": "Mic on · {{connected}}/{{total}} students connected",
+    "micOff": "Mic off · {{connected}}/{{total}} students connected",
+    "micMuted": "Mic muted · {{connected}}/{{total}} students connected",
+    "teacherSpeaking": "Teacher is speaking",
+    "studentAllowed": "You may speak — tap to unmute",
+    "studentOn": "Your mic is on",
+    "studentMuted": "Your mic is muted",
+    "mic": {
+      "blocked": "Mic blocked. Allow it next to the address bar",
+      "not_found": "No microphone found",
+      "in_use": "Another app is using the mic",
+      "insecure": "The mic needs a secure (https) page",
+      "unsupported": "This browser can't use the mic",
+      "failed": "The mic could not start",
+      "ended": "The mic stopped"
+    }
+  },
+  "actions": {
+    "tapToHear": "Tap to hear",
+    "retryMic": "Try again",
+    "unmuteMic": "Unmute",
+    "muteMic": "Mute"
+  },
+  "hand": {
+    "raise": "Raise hand",
+    "lower": "Lower hand"
+  },
+  "micButton": {
+    "mute": "Mute your mic",
+    "unmute": "Unmute your mic",
+    "voiceOff": "Lesson voice is off"
+  },
+  "roster": {
+    "speaking": "Speaking",
+    "mic_on": "Mic on",
+    "muted": "Muted",
+    "connecting": "Connecting",
+    "reconnecting": "Reconnecting",
+    "disconnected": "Audio lost",
+    "not_joined": "No voice",
+    "allowMic": "Allow mic",
+    "stopMic": "Stop mic",
+    "handRaised": "Hand raised",
+    "micError": "Could not change that student's microphone."
+  },
+  "voiceCard": {
+    "title": "Lesson voice",
+    "description": "You and up to 6 students can talk. Students do not hear each other.",
+    "switchOn": "Voice is on",
+    "switchOff": "Voice is off",
+    "error": "Could not change lesson voice."
+  }
+}

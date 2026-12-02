@@ -1,5 +1,9 @@
 # Live Lesson Audio Feature Plan
 
+> **Update 2026-12-02 — direction changed.** The product owner approved a free **peer-to-peer WebRTC** design instead of a managed or self-hosted SFU. Superseded here: the provider choice (sections 4, 7 Phase 0–1, 12 provider adapter and credential endpoint), audio-off-by-default (voice is now on by default, except sessions with a meeting link start with voice off), and student block/unblock (out of scope). Still in force: no recording or audio storage, teacher-only control, students start muted and unmute only after the teacher allows it and the student taps, observers do not join voice, and lesson slides/questions keep working without audio.
+>
+> Approved shape: the teacher's browser connects directly to each student (up to 6); only the teacher sends offers; signaling uses new `voice` and `rtc` WebSocket message types handled by `server/realtime/liveLessonVoice.js`, separate from slide `action` messages, with state held in memory only; Google STUN, with an optional free TURN service added later; platform switch `LIVE_LESSON_VOICE_ENABLED` (off by default).
+
 **Status:** Detailed implementation plan; no feature code has been implemented. Audio-off-by-default, no recording/storage, and session-scoped blocking are confirmed. Provider selection and privacy/device details remain open.
 
 **Product goal:** Let the teacher control a live voice channel during a Live Lesson, including whether audio is available, whether the teacher is transmitting, which student is invited to speak, and which students may remain in or rejoin the session.

@@ -10,6 +10,8 @@ import LiveSession from "../models/LiveSession.js";
 import LiveSessionEvent from "../models/LiveSessionEvent.js";
 import logger from "../utils/logger.js";
 import { isAllowedRequestOrigin } from "../utils/requestOrigins.js";
+import { getLiveLessonIceServers, isLiveLessonVoiceEnabled } from "../config/liveLessonVoiceConfig.js";
+import { createLiveLessonVoice } from "./liveLessonVoice.js";
 import { staffClassQuery } from "../helpers/liveLessonAccess.js";
 import { resumeLiveSessionPause } from "../services/liveSessionTime.js";
 import { generateChargesForSession } from "../services/sessionBillingService.js";
@@ -44,6 +46,8 @@ const RATE_LIMITS = {
   action: 120,
   join: 20,
   cursor: 1000,
+  voice: 120,
+  rtc: 600,
 };
 const OPEN = 1;
 const connections = new Set();
@@ -70,6 +74,32 @@ const takeRateToken = (socket, bucket) => {
   }
   window.count += 1;
   return window.count <= limit;
+};
+
+const voice = createLiveLessonVoice({
+  send,
+  isEnabled: () => isLiveLessonVoiceEnabled(),
+  getIceServers: getLiveLessonIceServers,
+});
+
+// Voice has its own message types so it never touches slide state or the database.
+const handleVoiceMessage = async (socket, message) => {
+  if (!socket.__liveSessionId || socket.__liveSessionEnded) {
+    return voice.reject(socket, message, "BAD_STATE", "Join a live lesson first.");
+  }
+  if (!takeRateToken(socket, message.type)) {
+    return voice.reject(socket, message, "RATE_LIMITED", "Too many voice messages. Wait a moment.");
+  }
+  if (message.type === "rtc") return voice.relay(socket, message);
+  if (message.action !== "hello") return voice.handleControl(socket, message);
+  const session = await LiveSession.findOne({
+    _id: socket.__liveSessionId,
+    school: socket.__liveSchoolId,
+  }).select("_id status meetingUrl");
+  if (!session || session.status === "ended") {
+    return voice.reject(socket, message, "SESSION_ENDED", "This lesson has ended.");
+  }
+  return voice.hello(socket, message, session);
 };
 
 const broadcast = (sessionId, payload, teacherOnly = false) => {
@@ -598,6 +628,7 @@ const handleAction = async (socket, message) => {
       client.__liveSessionEnded = true;
     }
     resetCursorSpotlight(session._id);
+    voice.closeSession(session._id);
     await appendLiveEvent(session, "session:ended", { role: "teacher", userId: socket.__liveUserId });
     void generateChargesForSession(session._id, session.school).catch((error) => {
       logger.error("live_session_billing_failed", {
@@ -733,6 +764,7 @@ export const initLiveLessonsGateway = (httpServer) => {
             return fail(socket, message.requestId, "FORBIDDEN", "You are not authorized to view this class session.");
           }
           if (socket.__liveSessionId && socket.__liveSessionId !== String(session._id)) {
+            voice.leave(socket, { immediate: true });
             removeFromSession(socket, { markLeft: true });
           }
           socket.__liveSessionId = String(session._id);
@@ -775,6 +807,10 @@ export const initLiveLessonsGateway = (httpServer) => {
           handleCursorMessage(socket, message);
           return;
         }
+        if (message.type === "voice" || message.type === "rtc") {
+          await handleVoiceMessage(socket, message);
+          return;
+        }
         if (message.type === "action") {
           if (!socket.__liveSessionId) return fail(socket, message.requestId, "BAD_STATE", "Join a lesson first.");
           if (!takeRateToken(socket, "action")) {
@@ -799,6 +835,7 @@ export const initLiveLessonsGateway = (httpServer) => {
       const sessionId = socket.__liveSessionId;
       const userId = socket.__liveUserId;
       const wasStudent = socket.__liveRole === "student";
+      voice.leave(socket);
       detachSocket(socket);
       if (socket.__liveIsOwner && sessionId) {
         const remainingOwner = [...(sessionSockets.get(sessionKey(sessionId)) || [])]
@@ -893,6 +930,7 @@ export const initLiveLessonsGateway = (httpServer) => {
 export const closeLiveSessionConnections = (sessionId) => {
   const key = sessionKey(sessionId);
   resetCursorSpotlight(sessionId);
+  voice.closeSession(sessionId);
   const sockets = sessionSockets.get(key);
   if (sockets) {
     for (const socket of [...sockets]) {
@@ -910,6 +948,7 @@ export const broadcastLiveSessionState = async (session) => {
       socket.__liveSessionEnded = true;
     }
     resetCursorSpotlight(session._id);
+    voice.closeSession(session._id);
   }
   broadcast(session._id, { type: "session:ended" });
   await broadcastState(session);
