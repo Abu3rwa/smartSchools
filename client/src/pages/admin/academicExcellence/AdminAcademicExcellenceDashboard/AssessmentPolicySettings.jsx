@@ -26,6 +26,14 @@ const FIELD_LABEL_KEYS = {
   gradebookMarks: "settings.evidence.gradebookMarks",
 };
 
+// History stores raw modes, so label them for the reader instead of showing
+// year_level / teaching_only / off.
+const EVIDENCE_MODE_LABEL_KEYS = {
+  year_level: "settings.evidence.modes.yearLevel",
+  teaching_only: "settings.evidence.modes.teachingOnly",
+  off: "settings.evidence.modes.off",
+};
+
 const SettingsRow = ({ label, hint, children }) => (
   <div className="admin-ae-setting-row">
     <label>
@@ -61,6 +69,15 @@ const AssessmentPolicySettings = ({ settings, updateSettingField }) => {
 
   const field = (path, value) => updateSettingField(`assessmentPolicy.${path}`, value);
   const fieldLabel = (path) => (FIELD_LABEL_KEYS[path] ? t(FIELD_LABEL_KEYS[path]) : path);
+  const formatChangeValue = (path, value) => {
+    if (value === null || value === undefined) return "—";
+    if (path.startsWith("assignmentTypes.")) {
+      const labelKey = EVIDENCE_MODE_LABEL_KEYS[value];
+      return labelKey ? t(labelKey) : String(value);
+    }
+    if (path === "liveLessons") return t(`settings.evidence.liveModes.${value}`);
+    return String(value);
+  };
 
   return (
     <div className="admin-ae-policy">
@@ -201,7 +218,7 @@ const AssessmentPolicySettings = ({ settings, updateSettingField }) => {
               <span className="admin-ae-policy-history-changes">
                 {entry.changes.map((change) => (
                   <span key={change.path} className="admin-ae-policy-history-change">
-                    {fieldLabel(change.path)}: {String(change.from ?? "—")} → {String(change.to ?? "—")}
+                    {fieldLabel(change.path)}: {formatChangeValue(change.path, change.from)} → {formatChangeValue(change.path, change.to)}
                   </span>
                 ))}
               </span>

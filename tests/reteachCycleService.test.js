@@ -317,3 +317,222 @@ test('move_on is accepted even when every student has already met the standard',
     assert.equal(cycle.baseline.notYetCount, 0);
     assert.equal(cycle.baseline.assessedCount, 4);
 });
+
+const evidenceRow = (studentId, date) => ({
+    studentId,
+    standardId: STANDARD,
+    date,
+    percent: 90
+});
+
+const withEvidence = (rows, base = makeResults()) => ({ ...base, evidence: { rows } });
+
+test('createCycle stores the per-student baseline', async () => {
+    const { service, cycleStore } = makeService();
+
+    const cycle = await service.createCycle({ req, ...scope });
+
+    assert.deepEqual(cycle.baseline.students, [
+        { studentId: 's2', level: 'met', latestDate: null },
+        { studentId: 's3', level: 'not_yet', latestDate: null }
+    ]);
+    const stored = cycleStore.docs[0].baseline.students;
+    assert.deepEqual(stored.map((entry) => ({ student: String(entry.student), level: entry.level })), [
+        { student: 's2', level: 'met' },
+        { student: 's3', level: 'not_yet' }
+    ]);
+});
+
+test('listCycles reports honest outcomes for open cycles', async () => {
+    let results = makeResults();
+    const { service } = makeService({ resultsLoader: async () => results });
+
+    await service.createCycle({ req, ...scope });
+
+    results = withEvidence([evidenceRow('s2', '2026-12-01T10:00:00.000Z')]);
+    const { cycles } = await service.listCycles({
+        req,
+        classId: CLASS,
+        subjectId: SUBJECT,
+        academicYear: '2026-2027',
+        unitKey: 'u1'
+    });
+
+    const cycle = cycles[0];
+    assert.deepEqual(cycle.outcomes.counts, {
+        supported: 2,
+        metAfterSupport: 1,
+        stillNotYet: 0,
+        practiceNotDone: 0,
+        noNewEvidence: 1
+    });
+    assert.equal(cycle.outcomes.readyToClose, false);
+    assert.equal(cycle.outcomes.students.find((student) => student.studentId === 's2').outcome, 'met_after_support');
+});
+
+test('evidence dated before the cycle start never counts as after', async () => {
+    let results = makeResults();
+    const { service } = makeService({ resultsLoader: async () => results });
+    await service.createCycle({ req, ...scope });
+
+    results = withEvidence([evidenceRow('s2', '2026-11-30T09:00:00.000Z')]);
+    const { cycles } = await service.listCycles({
+        req,
+        classId: CLASS,
+        subjectId: SUBJECT,
+        academicYear: '2026-2027',
+        unitKey: 'u1'
+    });
+
+    assert.equal(cycles[0].outcomes.counts.metAfterSupport, 0);
+    assert.equal(cycles[0].outcomes.counts.noNewEvidence, 2);
+});
+
+test('an unfinished practice is reported before waiting for evidence', async () => {
+    let results = makeResults();
+    let completedSessions = new Map();
+    const { service } = makeService({
+        resultsLoader: async () => results,
+        progressLoader: async () => ({ completedSessions, submittedEntries: new Map() })
+    });
+
+    const cycle = await service.createCycle({ req, ...scope });
+    await service.attachAction({ req, id: cycle.id, action: { type: 'practice', refId: ASSIGNMENT } });
+
+    const first = await service.listCycles({
+        req,
+        classId: CLASS,
+        subjectId: SUBJECT,
+        academicYear: '2026-2027',
+        unitKey: 'u1'
+    });
+    assert.equal(first.cycles[0].outcomes.counts.practiceNotDone, 2);
+    assert.equal(first.cycles[0].outcomes.counts.noNewEvidence, 0);
+
+    completedSessions = new Map([[`${ASSIGNMENT}:s2`, true]]);
+    const second = await service.listCycles({
+        req,
+        classId: CLASS,
+        subjectId: SUBJECT,
+        academicYear: '2026-2027',
+        unitKey: 'u1'
+    });
+    assert.equal(second.cycles[0].outcomes.counts.practiceNotDone, 1);
+    assert.equal(second.cycles[0].outcomes.counts.noNewEvidence, 1);
+
+    results = withEvidence([evidenceRow('s2', '2026-12-01T10:00:00.000Z')]);
+    const third = await service.listCycles({
+        req,
+        classId: CLASS,
+        subjectId: SUBJECT,
+        academicYear: '2026-2027',
+        unitKey: 'u1'
+    });
+    assert.equal(third.cycles[0].outcomes.counts.metAfterSupport, 1);
+    assert.equal(third.cycles[0].outcomes.counts.practiceNotDone, 1);
+});
+
+test('readyToClose appears only when every student met after support or sent a re-check', async () => {
+    const metCells = makeResults();
+    metCells.cells = metCells.cells.map((cell) => (
+        cell.studentId === 's3' ? { ...cell, level: 'met' } : cell
+    ));
+    const results = withEvidence([
+        evidenceRow('s2', '2026-12-01T10:00:00.000Z'),
+        evidenceRow('s3', '2026-12-01T10:00:00.000Z')
+    ], metCells);
+    const { service } = makeService({ resultsLoader: async () => results });
+
+    await service.createCycle({ req, ...scope });
+    const { cycles } = await service.listCycles({
+        req,
+        classId: CLASS,
+        subjectId: SUBJECT,
+        academicYear: '2026-2027',
+        unitKey: 'u1'
+    });
+
+    assert.equal(cycles[0].outcomes.counts.metAfterSupport, 2);
+    assert.equal(cycles[0].outcomes.readyToClose, true);
+});
+
+test('a submitted re-check also satisfies ready to close', async () => {
+    const results = withEvidence([evidenceRow('s2', '2026-12-01T10:00:00.000Z')]);
+    const { service } = makeService({
+        resultsLoader: async () => results,
+        progressLoader: async () => ({
+            completedSessions: new Map(),
+            submittedEntries: new Map([[`${ASSIGNMENT}:s3`, true]])
+        })
+    });
+
+    const cycle = await service.createCycle({ req, ...scope });
+    await service.attachAction({ req, id: cycle.id, action: { type: 'recheck', refId: ASSIGNMENT } });
+
+    const { cycles } = await service.listCycles({
+        req,
+        classId: CLASS,
+        subjectId: SUBJECT,
+        academicYear: '2026-2027',
+        unitKey: 'u1'
+    });
+    const outcomes = cycles[0].outcomes;
+    assert.equal(outcomes.students.find((student) => student.studentId === 's3').recheckSubmitted, true);
+    assert.equal(outcomes.readyToClose, true);
+});
+
+test('old cycles without a per-student baseline still compute outcomes', async () => {
+    let results = makeResults();
+    const { service, cycleStore } = makeService({ resultsLoader: async () => results });
+    await service.createCycle({ req, ...scope });
+
+    cycleStore.docs[0].baseline = { notYetCount: 2, assessedCount: 3 };
+    cycleStore.docs[0].createdAt = new Date('2026-11-30T10:00:00.000Z');
+
+    results = withEvidence([evidenceRow('s2', '2026-12-01T10:00:00.000Z')]);
+    const { cycles } = await service.listCycles({
+        req,
+        classId: CLASS,
+        subjectId: SUBJECT,
+        academicYear: '2026-2027',
+        unitKey: 'u1'
+    });
+
+    assert.deepEqual(cycles[0].baseline.students, []);
+    assert.equal(cycles[0].outcomes.counts.metAfterSupport, 1);
+});
+
+test('a closed cycle lists without outcomes and close stays unchanged', async () => {
+    const { service } = makeService();
+    await service.createCycle({ req, ...scope, decision: 'move_on' });
+
+    const { cycles } = await service.listCycles({
+        req,
+        classId: CLASS,
+        subjectId: SUBJECT,
+        academicYear: '2026-2027',
+        unitKey: 'u1'
+    });
+
+    assert.equal(cycles[0].status, 'closed');
+    assert.equal(cycles[0].outcomes, null);
+});
+
+test('getCycle returns outcomes, readyToClose and per-student rows', async () => {
+    const base = makeResults();
+    base.cells = base.cells.map((cell) => (
+        cell.studentId === 's3' ? { ...cell, level: 'met' } : cell
+    ));
+    const results = withEvidence([evidenceRow('s3', '2026-12-01T10:00:00.000Z')], base);
+    const { service } = makeService({ resultsLoader: async () => results });
+
+    const cycle = await service.createCycle({ req, ...scope, studentIds: ['s3'] });
+    const detail = await service.getCycle({ req, id: cycle.id });
+
+    assert.equal(detail.cycle.outcomes.counts.metAfterSupport, 1);
+    assert.equal(detail.cycle.outcomes.readyToClose, true);
+    assert.equal(detail.students.length, 1);
+    assert.equal(detail.students[0].outcome, 'met_after_support');
+    assert.equal(detail.students[0].recheckSubmitted, false);
+    assert.equal(detail.latest.metCount, 1);
+});

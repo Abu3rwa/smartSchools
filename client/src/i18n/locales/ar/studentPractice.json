@@ -55,8 +55,10 @@
       "reviewNow": "راجع الآن",
       "viewResult": "عرض النتيجة",
       "continue": "متابعة",
-      "start": "ابدأ"
+      "start": "ابدأ",
+      "supportLocked": "مغلق"
     },
+    "supportLockHint": "يُفتح بعد إكمال التدريب",
     "review": {
       "title": "قائمة المراجعة",
       "dueAndUpcoming": "المستحق الآن: {{due}} · القادم: {{upcoming}}",

@@ -54,6 +54,8 @@ export const buildGridRows = ({
   strandFilter = 'all',
   statusFilter = 'all',
   needsSupportOnly = false,
+  inSupportOnly = false,
+  supportByCell = new Map(),
   query = '',
   sortKey = 'name'
 }) => {
@@ -69,9 +71,13 @@ export const buildGridRows = ({
     const rowCells = visibleStandards.map((standard) => (
       cellMap.get(cellKey(student.id, standard.id)) || null
     ));
+    const rowSupport = visibleStandards.map((standard) => (
+      supportByCell.get(cellKey(student.id, standard.id)) || null
+    ));
     return {
       student,
       cells: rowCells,
+      support: rowSupport,
       mastered: rowCells.filter((cell) => levelOf(cell) === 'met').length,
       notYet: rowCells.filter((cell) => levelOf(cell) === 'not_yet').length
     };
@@ -82,6 +88,9 @@ export const buildGridRows = ({
   }
   if (needsSupportOnly) {
     rows = rows.filter((row) => row.notYet > 0);
+  }
+  if (inSupportOnly) {
+    rows = rows.filter((row) => row.support.some(Boolean));
   }
   if (statusFilter !== 'all') {
     rows = rows.filter((row) => row.cells.some((cell) => levelOf(cell) === statusFilter));

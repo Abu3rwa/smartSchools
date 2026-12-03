@@ -10,6 +10,10 @@ import { assessmentStandardsService } from '../services/curriculumLoop/assessmen
 import { unitResultsService } from '../services/curriculumLoop/unitResultsService.js';
 import { misconceptionSummaryService } from '../services/curriculumLoop/misconceptionSummaryService.js';
 import { reteachCycleService } from '../services/curriculumLoop/reteachCycleService.js';
+import { supportPackService } from '../services/curriculumLoop/supportPackService.js';
+import { supportPromptService } from '../services/curriculumLoop/supportPromptService.js';
+import { standardHistoryService } from '../services/curriculumLoop/standardHistoryService.js';
+import { standardLiveGroupService } from '../services/curriculumLoop/standardLiveGroupService.js';
 import { standardLevelOverrideService } from '../services/curriculumLoop/standardLevelOverrideService.js';
 import { currentUnitService } from '../services/curriculumLoop/currentUnitService.js';
 import { adminSummaryService } from '../services/curriculumLoop/adminSummaryService.js';
@@ -53,6 +57,10 @@ export const createCurriculumLoopController = ({
     resultsService = unitResultsService,
     misconceptionService = misconceptionSummaryService,
     reteachService = reteachCycleService,
+    packService = supportPackService,
+    promptService = supportPromptService,
+    historyService = standardHistoryService,
+    liveGroupService = standardLiveGroupService,
     overrideService = standardLevelOverrideService,
     currentUnit = currentUnitService,
     summaryService = adminSummaryService
@@ -141,6 +149,36 @@ export const createCurriculumLoopController = ({
         action: req.body.action,
         status: req.body.status
     })),
+    getSupportPackController: createJsonHandler(200, ({ req }) => packService.getPreview({
+        req,
+        id: req.params.id
+    })),
+    createSupportPackController: createJsonHandler(200, ({ req }) => packService.createPack({
+        req,
+        id: req.params.id,
+        body: req.body
+    })),
+    getSupportPromptController: createJsonHandler(200, ({ req }) => promptService.getPrompt({
+        req,
+        id: req.params.id,
+        kind: req.query.kind,
+        lang: req.query.lang,
+        count: req.query.count
+    })),
+    getStandardHistoryController: createJsonHandler(200, ({ req }) => historyService.getHistory({
+        req,
+        ...unitScope(req),
+        unitKey: req.query.unitKey,
+        standardId: req.params.standardId,
+        studentId: req.params.studentId
+    })),
+    getStandardLiveGroupMembersController: createJsonHandler(200, ({ req }) => liveGroupService.getMembers({
+        req,
+        ...unitScope(req),
+        unitKey: req.params.unitKey,
+        standardId: req.params.standardId,
+        studentIds: req.body.studentIds
+    })),
     setStandardLevelOverrideController: createJsonHandler(200, ({ req }) => overrideService.setOverride({
         req,
         ...unitScope(req),
@@ -223,6 +261,11 @@ export const {
     listReteachCyclesController: listReteachCycles,
     getReteachCycleController: getReteachCycle,
     updateReteachCycleController: updateReteachCycle,
+    getSupportPackController: getSupportPack,
+    createSupportPackController: createSupportPack,
+    getSupportPromptController: getSupportPrompt,
+    getStandardHistoryController: getStandardHistory,
+    getStandardLiveGroupMembersController: getStandardLiveGroupMembers,
     setStandardLevelOverrideController: setStandardLevelOverride,
     clearStandardLevelOverrideController: clearStandardLevelOverride,
     getGradebookAssessmentTagsController: getGradebookAssessmentTags,

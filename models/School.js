@@ -466,12 +466,15 @@ const schoolSchema = new mongoose.Schema({
                 individualMaxStudents: { type: Number, default: 3, min: 1, max: 50 }
             },
             evidence: {
+                // D1: each type stores how it counts — year_level,
+                // teaching_only or off. Legacy booleans are mapped on read by
+                // normalizeEvidenceTypeMode, so old documents keep working.
                 assignmentTypes: {
-                    quiz: { type: Boolean, default: true },
-                    test: { type: Boolean, default: true },
-                    homework: { type: Boolean, default: false },
-                    classwork: { type: Boolean, default: false },
-                    project: { type: Boolean, default: false }
+                    quiz: { type: String, default: 'year_level' },
+                    test: { type: String, default: 'year_level' },
+                    homework: { type: String, default: 'teaching_only' },
+                    classwork: { type: String, default: 'teaching_only' },
+                    project: { type: String, default: 'teaching_only' }
                 },
                 liveLessons: {
                     type: String,

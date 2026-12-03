@@ -4,12 +4,19 @@ import assert from 'node:assert/strict';
 import School from '../models/School.js';
 import {
     normalizeAcademicExcellenceSettings,
+    normalizeEvidence,
     validateEvidenceSettings,
     DEFAULT_ACADEMIC_EXCELLENCE_ASSESSMENT_POLICY,
     DEFAULT_ACADEMIC_EXCELLENCE_RETEACH,
     DEFAULT_ACADEMIC_EXCELLENCE_EVIDENCE,
+    EVIDENCE_TYPE_MODES,
     EVIDENCE_SETTINGS_ERROR
 } from '../utils/academicExcellenceSettings.js';
+import {
+    evidenceModeForType,
+    rowFlagsForMode,
+    isEvidenceTypeEnabled
+} from '../services/curriculumLoop/evidence/evidenceSettings.js';
 import {
     updateSchoolAcademicExcellenceSettings,
     getEffectiveEvidenceSettings
@@ -33,39 +40,49 @@ const stubSchool = (storedSettings = {}) => {
     return school;
 };
 
-test('evidence defaults follow the plan: quiz and test on, the rest off', () => {
+test('evidence defaults follow the plan: quiz and test are year level, the rest teaching status only', () => {
     const { evidence } = normalizeAcademicExcellenceSettings({});
 
     assert.deepEqual(evidence, DEFAULT_ACADEMIC_EXCELLENCE_EVIDENCE);
-    assert.equal(evidence.assignmentTypes.quiz, true);
-    assert.equal(evidence.assignmentTypes.test, true);
-    assert.equal(evidence.assignmentTypes.homework, false);
-    assert.equal(evidence.assignmentTypes.classwork, false);
-    assert.equal(evidence.assignmentTypes.project, false);
+    assert.equal(evidence.assignmentTypes.quiz, 'year_level');
+    assert.equal(evidence.assignmentTypes.test, 'year_level');
+    assert.equal(evidence.assignmentTypes.homework, 'teaching_only');
+    assert.equal(evidence.assignmentTypes.classwork, 'teaching_only');
+    assert.equal(evidence.assignmentTypes.project, 'teaching_only');
     assert.equal(evidence.liveLessons, 'teaching_only');
     assert.equal(evidence.gradebookMarks, false);
 });
 
-test('unknown evidence keys are dropped and known switches keep their value', () => {
+test('legacy booleans map to modes, modes pass through and unknown keys are dropped', () => {
     const { evidence } = normalizeAcademicExcellenceSettings({
         evidence: {
-            assignmentTypes: { quiz: false, essays: true },
+            assignmentTypes: { quiz: false, homework: true, classwork: 'off', essays: true },
             liveLessons: 'off',
             extra: 1
         }
     });
 
-    assert.equal(evidence.assignmentTypes.quiz, false);
-    assert.equal(evidence.assignmentTypes.test, true);
+    assert.equal(evidence.assignmentTypes.quiz, 'teaching_only');
+    assert.equal(evidence.assignmentTypes.homework, 'year_level');
+    assert.equal(evidence.assignmentTypes.classwork, 'off');
+    assert.equal(evidence.assignmentTypes.test, 'year_level');
     assert.equal('essays' in evidence.assignmentTypes, false);
     assert.equal('extra' in evidence, false);
     assert.equal(evidence.liveLessons, 'off');
+});
+
+test('the three evidence modes are the only stored values', () => {
+    assert.deepEqual(EVIDENCE_TYPE_MODES, ['year_level', 'teaching_only', 'off']);
+    const stored = normalizeEvidence({ assignmentTypes: { quiz: 'teaching_only', test: 'off' } });
+    assert.equal(stored.assignmentTypes.quiz, 'teaching_only');
+    assert.equal(stored.assignmentTypes.test, 'off');
 });
 
 test('invalid evidence values are rejected with a clear path', () => {
     const cases = [
         { input: { liveLessons: 'weekly' }, path: 'evidence.liveLessons' },
         { input: { assignmentTypes: { quiz: 'yes' } }, path: 'evidence.assignmentTypes.quiz' },
+        { input: { assignmentTypes: { test: 'always' } }, path: 'evidence.assignmentTypes.test' },
         { input: { gradebookMarks: 'on' }, path: 'evidence.gradebookMarks' },
         { input: { assignmentTypes: 'quiz' }, path: 'evidence.assignmentTypes' }
     ];
@@ -78,6 +95,25 @@ test('invalid evidence values are rejected with a clear path', () => {
     }
 
     assert.throws(() => validateEvidenceSettings(null), (error) => error.code === EVIDENCE_SETTINGS_ERROR);
+});
+
+test('legacy booleans are still accepted on update', () => {
+    assert.equal(validateEvidenceSettings({ assignmentTypes: { quiz: false, homework: true } }), true);
+});
+
+test('a mode decides the purpose and the teaching-only flag', () => {
+    const evidence = normalizeAcademicExcellenceSettings({}).evidence;
+
+    assert.equal(evidenceModeForType(evidence, 'quiz'), 'year_level');
+    assert.equal(evidenceModeForType(evidence, 'Classwork'), 'teaching_only');
+    assert.equal(evidenceModeForType(evidence, 'not_a_type'), null);
+
+    assert.deepEqual(rowFlagsForMode('year_level'), { include: true, purpose: 'summative', teachingOnly: false });
+    assert.deepEqual(rowFlagsForMode('teaching_only'), { include: true, purpose: 'formative', teachingOnly: true });
+    assert.deepEqual(rowFlagsForMode('off'), { include: false, purpose: null, teachingOnly: false });
+
+    assert.equal(isEvidenceTypeEnabled(evidence, 'classwork'), true);
+    assert.equal(isEvidenceTypeEnabled({ assignmentTypes: { classwork: 'off' } }, 'classwork'), false);
 });
 
 test('adding evidence settings leaves the policy and reteach settings unchanged', () => {
@@ -97,8 +133,8 @@ test('a valid evidence update is saved and recorded in the audit history', async
     );
 
     assert.equal(school.saved, 1);
-    assert.equal(updated.evidence.assignmentTypes.homework, true);
-    assert.equal(updated.evidence.assignmentTypes.quiz, true);
+    assert.equal(updated.evidence.assignmentTypes.homework, 'year_level');
+    assert.equal(updated.evidence.assignmentTypes.quiz, 'year_level');
     assert.equal(updated.evidence.liveLessons, 'full');
     assert.equal(updated.assessmentPolicyHistory.length, 1);
     assert.equal(updated.assessmentPolicyHistory[0].by, 'admin-1');
@@ -106,6 +142,10 @@ test('a valid evidence update is saved and recorded in the audit history', async
         .map((change) => change.path)
         .sort();
     assert.deepEqual(changed, ['assignmentTypes.homework', 'liveLessons']);
+    const homeworkChange = updated.assessmentPolicyHistory[0].changes
+        .find((change) => change.path === 'assignmentTypes.homework');
+    assert.equal(homeworkChange.from, 'teaching_only');
+    assert.equal(homeworkChange.to, 'year_level');
 });
 
 test('an unchanged evidence save adds no audit entry', async () => {

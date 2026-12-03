@@ -15,6 +15,8 @@ import {
   reportedBadges,
   reportedLevelPresentation,
   resolveUnitSelection,
+  selectStartHere,
+  sourceTypeLabelKey,
   supportDecisionFor,
   unitOptionLabel
 } from './unitResultsPresentation.js';
@@ -169,4 +171,48 @@ test('the three cards choices map to the stored decisions', () => {
 test('move_on has its own recorded sentence', () => {
   assert.equal(decisionPresentation('move_on').labelKey, 'unitResults.decision.moveOn');
   assert.equal(decisionPresentation('move_on').tone, 'move_on');
+});
+
+test('Start here keeps actionable summaries in order, up to three', () => {
+  const standards = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+  const summaries = [
+    { standardId: 'a', decision: 'small_group', met: 1, notYet: 3 },   // assessed 4 → keep
+    { standardId: 'b', decision: 'none', met: 5, notYet: 0 },          // none → skip
+    { standardId: 'c', decision: 'individual', met: 0, notYet: 2 },    // assessed 2 < 3 → skip
+    { standardId: 'd', decision: 'whole_class', met: 2, notYet: 3 }    // assessed 5 → keep
+  ];
+  const items = selectStartHere(standards, summaries);
+  assert.deepEqual(items.map((item) => item.standard.id), ['a', 'd']);
+  assert.equal(items[0].assessed, 4);
+});
+
+test('Start here respects a custom minimum and cap', () => {
+  const standards = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const summaries = standards.map((standard) => ({
+    standardId: standard.id,
+    decision: 'individual',
+    met: 0,
+    notYet: 2
+  }));
+  assert.deepEqual(
+    selectStartHere(standards, summaries, { minPoints: 2, max: 2 }).map((item) => item.standard.id),
+    ['a', 'b']
+  );
+  assert.deepEqual(selectStartHere(standards, summaries, { minPoints: 5 }), []);
+});
+
+test('Start here tolerates missing summaries and missing arrays', () => {
+  assert.deepEqual(selectStartHere(), []);
+  assert.deepEqual(selectStartHere([{ id: 'a' }], []), []);
+  assert.deepEqual(selectStartHere([{ id: 'a' }], [{ standardId: 'x', decision: 'individual', notYet: 5 }]), []);
+});
+
+test('each evidence source maps to its own label, defaulting to gradebook', () => {
+  assert.equal(sourceTypeLabelKey('standards_test'), 'hub.assessments.sourceTypes.standard_assignment');
+  assert.equal(sourceTypeLabelKey('standards_practice'), 'hub.assessments.sourceTypes.standards_practice');
+  assert.equal(sourceTypeLabelKey('google_form'), 'hub.assessments.sourceTypes.google_form');
+  assert.equal(sourceTypeLabelKey('in_app_quiz'), 'hub.assessments.sourceTypes.in_app_quiz');
+  assert.equal(sourceTypeLabelKey('live_lesson'), 'hub.assessments.sourceTypes.live_lesson');
+  assert.equal(sourceTypeLabelKey('gradebook_assessment'), 'hub.assessments.sourceTypes.gradebook_assessment');
+  assert.equal(sourceTypeLabelKey('unknown'), 'hub.assessments.sourceTypes.gradebook_assessment');
 });

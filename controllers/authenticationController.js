@@ -288,7 +288,8 @@ export const login = asyncHandler(async (req, res) => {
                 mustChangePassword: user.mustChangePassword,
                 permissionScopes: user.permissionScopes || {},
                 uiPreferences: {
-                    headerShortcuts: normalizeHeaderShortcuts(user.uiPreferences?.headerShortcuts)
+                    headerShortcuts: normalizeHeaderShortcuts(user.uiPreferences?.headerShortcuts),
+                    academicExcellenceAiExplain: Boolean(user.uiPreferences?.academicExcellenceAiExplain)
                 }
             },
             teacherProfile,
@@ -343,6 +344,7 @@ export const getMe = asyncHandler(async (req, res) => {
                 permissionScopes: user.permissionScopes || {},
                 uiPreferences: {
                     headerShortcuts: normalizeHeaderShortcuts(user.uiPreferences?.headerShortcuts),
+                    academicExcellenceAiExplain: Boolean(user.uiPreferences?.academicExcellenceAiExplain),
                     classworkBehaviorRules: user.uiPreferences?.classworkBehaviorRules?.length
                         ? user.uiPreferences.classworkBehaviorRules.map((rule) => ({
                             id: rule.id, label: rule.label, value: rule.value, direction: rule.direction
@@ -376,6 +378,11 @@ export const updateProfile = asyncHandler(async (req, res) => {
     const submittedClassworkRules = normalizeClassworkBehaviorRules(req.body?.uiPreferences?.classworkBehaviorRules);
     if (submittedClassworkRules !== undefined) {
         updates['uiPreferences.classworkBehaviorRules'] = submittedClassworkRules;
+    }
+
+    const submittedAiExplain = req.body?.uiPreferences?.academicExcellenceAiExplain;
+    if (submittedAiExplain !== undefined) {
+        updates['uiPreferences.academicExcellenceAiExplain'] = submittedAiExplain === true;
     }
 
     const userToUpdate = await User.findById(req.user._id);
@@ -732,7 +739,8 @@ export const switchRole = asyncHandler(async (req, res) => {
                 permissions: user.permissions || [],
                 permissionScopes: user.permissionScopes || {},
                 uiPreferences: {
-                    headerShortcuts: normalizeHeaderShortcuts(user.uiPreferences?.headerShortcuts)
+                    headerShortcuts: normalizeHeaderShortcuts(user.uiPreferences?.headerShortcuts),
+                    academicExcellenceAiExplain: Boolean(user.uiPreferences?.academicExcellenceAiExplain)
                 }
             },
             profile,

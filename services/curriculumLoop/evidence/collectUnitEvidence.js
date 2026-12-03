@@ -5,6 +5,7 @@ import { getEffectiveEvidenceSettings } from '../../academicExcellenceSettingsSe
 import CurriculumUnitAssessment from '../../../models/CurriculumUnitAssessment.js';
 import { resolveEvidencePurpose } from './evidenceRow.js';
 import { standardsTestEvidenceSource } from './standardsTestEvidenceSource.js';
+import { standardsPracticeEvidenceSource } from './standardsPracticeEvidenceSource.js';
 import { gradebookEvidenceSource } from './gradebookEvidenceSource.js';
 import { googleFormEvidenceSource } from './googleFormEvidenceSource.js';
 import { inAppQuizEvidenceSource } from './inAppQuizEvidenceSource.js';
@@ -16,6 +17,7 @@ export const linkKeyFor = (sourceType, sourceId) => {
     // An in-app quiz is a StandardAssignment (a "General test"), so it links to a
     // unit through the same standard_assignment id as a Standards test.
     if (sourceType === 'standards_test') return `standard_assignment:${toId(sourceId)}`;
+    if (sourceType === 'standards_practice') return `standard_assignment:${toId(sourceId)}`;
     if (sourceType === 'in_app_quiz') return `standard_assignment:${toId(sourceId)}`;
     if (sourceType === 'google_form') return `google_form:${toId(sourceId)}`;
     if (sourceType === 'live_lesson') return `live_lesson:${toId(sourceId)}`;
@@ -42,6 +44,7 @@ const resolveRowPurpose = (row, role) => {
 
 export const createCollectUnitEvidence = ({
     testSource = standardsTestEvidenceSource,
+    practiceSource = standardsPracticeEvidenceSource,
     quizSource = gradebookEvidenceSource,
     formSource = googleFormEvidenceSource,
     inAppQuizSource = inAppQuizEvidenceSource,
@@ -56,16 +59,23 @@ export const createCollectUnitEvidence = ({
         subjectId,
         academicYear,
         unit,
-        school = null
+        school = null,
+        studentIds: onlyStudentIds = null
     }) => {
         const standards = getUnitStandards(unit);
         const standardIds = standards.map((standard) => toId(standard.id)).filter(Boolean);
 
+        const requestedIds = Array.isArray(onlyStudentIds) && onlyStudentIds.length > 0
+            ? new Set(onlyStudentIds.map(toId).filter(Boolean))
+            : null;
+
         const roster = await loadRoster({ schoolId, classId });
-        const students = roster.map((student) => ({
-            id: toId(student._id),
-            name: [student.firstName, student.lastName].filter(Boolean).join(' ').trim()
-        }));
+        const students = roster
+            .filter((student) => !requestedIds || requestedIds.has(toId(student._id)))
+            .map((student) => ({
+                id: toId(student._id),
+                name: [student.firstName, student.lastName].filter(Boolean).join(' ').trim()
+            }));
         const studentIds = students.map((student) => student.id).filter(Boolean);
 
         if (standardIds.length === 0 || studentIds.length === 0) {
@@ -89,8 +99,9 @@ export const createCollectUnitEvidence = ({
             academicYearDateRange
         };
 
-        const [testResult, quizResult, formResult, inAppQuizResult, liveLessonResult, links] = await Promise.all([
+        const [testResult, practiceResult, quizResult, formResult, inAppQuizResult, liveLessonResult, links] = await Promise.all([
             testSource.collect(scope),
+            practiceSource.collect(scope),
             quizSource.collect(scope),
             formSource.collect(scope),
             inAppQuizSource.collect(scope),
@@ -118,6 +129,7 @@ export const createCollectUnitEvidence = ({
 
         const rows = [
             ...testResult.rows,
+            ...practiceResult.rows,
             ...quizResult.rows,
             ...formResult.rows,
             ...inAppQuizResult.rows,
@@ -144,6 +156,7 @@ export const createCollectUnitEvidence = ({
         const sourceByKey = new Map();
         for (const source of [
             ...testResult.sources,
+            ...practiceResult.sources,
             ...quizResult.sources,
             ...formResult.sources,
             ...inAppQuizResult.sources,

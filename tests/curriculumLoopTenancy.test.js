@@ -130,14 +130,18 @@ const buildMisconceptionService = () => {
     return { service, aiCallCount: () => aiCalls };
 };
 
-const summaryScope = (schoolId) => ({
-    req: request(schoolId),
-    classId: 'class-1',
-    subjectId: 'subject-1',
-    academicYear: '2026-2027',
-    unitKey: 'unit-1',
-    standardId: 'std1'
-});
+const summaryScope = (schoolId) => {
+    const base = request(schoolId);
+    const user = { ...base.user, uiPreferences: { academicExcellenceAiExplain: true } };
+    return {
+        req: { ...base, user },
+        classId: 'class-1',
+        subjectId: 'subject-1',
+        academicYear: '2026-2027',
+        unitKey: 'unit-1',
+        standardId: 'std1'
+    };
+};
 
 test('identical evidence in two schools never shares one AI summary', async () => {
     const { service, aiCallCount } = buildMisconceptionService();

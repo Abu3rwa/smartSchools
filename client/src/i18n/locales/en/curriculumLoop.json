@@ -143,6 +143,7 @@
       "sourceTypes": {
         "standard_assignment": "Standards test",
         "standards_test": "Standards test",
+        "standards_practice": "Standards practice",
         "gradebook_assessment": "Gradebook quiz",
         "google_form": "Google Form quiz",
         "in_app_quiz": "In-app quiz",
@@ -277,6 +278,16 @@
     "noEvidenceHint": "Link a standards test or tag a gradebook quiz for this unit, then check back.",
     "decisionPanel": "Suggested response per standard",
     "priority": "Priority standard",
+    "startHere": {
+      "title": "Start here",
+      "line": "{{notYet}} of {{assessed}} not yet",
+      "action": {
+        "individual": "Suggested: targeted support",
+        "small_group": "Suggested: small group",
+        "whole_class": "Suggested: reteach the class"
+      },
+      "empty": "Nothing needs action right now."
+    },
     "scope": {
       "class": "Class",
       "subject": "Subject"
@@ -306,6 +317,7 @@
       "lowerPrecision": "Score covers the whole assessment, not one question.",
       "metCount": "Mastered",
       "metPercent": "% met",
+      "inSupport": "In support",
       "hideStrand": "Hide {{strand}}",
       "scrollPrev": "Scroll to the previous strand",
       "scrollNext": "Scroll to the next strand"
@@ -313,6 +325,7 @@
     "tools": {
       "searchPlaceholder": "Search students",
       "needsSupport": "Needs support",
+      "inSupport": "In support only",
       "statusLabel": "Filter by status",
       "statusAll": "All statuses",
       "sortLabel": "Sort students",
@@ -390,7 +403,18 @@
     },
     "cycle": {
       "label": "Recorded response",
-      "beforeAfter": "Before: {{before}} not yet · Now: {{now}} not yet"
+      "beforeAfter": "Before: {{before}} not yet · Now: {{now}} not yet",
+      "supported": "Supported",
+      "readyToClose": "Ready to close",
+      "close": "Close",
+      "closed": "Support round closed.",
+      "closeFailed": "The support round was not closed. Try again.",
+      "outcome": {
+        "met": "Met after support",
+        "stillNotYet": "Still not yet",
+        "noNewEvidence": "No new answers yet",
+        "practiceNotDone": "Practice not finished"
+      }
     },
     "decisions": {
       "groupLabel": "Response for {{code}}",
@@ -432,7 +456,16 @@
       "saving": "Saving…",
       "saved": "Recorded.",
       "supportStudent": "Support this student",
-      "supportOnlyNotYet": "Support is available only for students marked not yet."
+      "supportOnlyNotYet": "Support is available only for students marked not yet.",
+      "history": "Answer history",
+      "historyLoading": "Loading answers…",
+      "historyFailed": "Couldn't load the answer history.",
+      "historyEmpty": "No answers recorded yet.",
+      "missed": "Missed",
+      "chose": "chose",
+      "fromSupport": "From support",
+      "countsYear": "Counts toward the year level",
+      "countsTeaching": "Teaching status only"
     },
     "responses": {
       "title": "Responses per standard",
@@ -448,6 +481,105 @@
     "createFailed": "The reteach cycle could not be started. Try again.",
     "historyUnavailable": "Earlier reteach cycles could not be loaded. Starting an action will open a new cycle."
   },
+  "aiExplain": {
+    "toggle": "Explain mistakes with AI",
+    "hint": "Uses AI credits. Never sees student names.",
+    "button": "Why did they get it wrong?",
+    "close": "Close",
+    "loading": "Reading the answers…",
+    "notEnough": "Not enough answers to find a pattern.",
+    "failed": "The explanation could not be made. Try again.",
+    "turnedOff": "Turn on AI mistake explanations before using this.",
+    "saveFailed": "The setting could not be saved. Try again.",
+    "misconception": "Likely mistake",
+    "teachingMove": "Teaching move"
+  },
+  "liveGroup": {
+    "button": "Make a live-lesson group",
+    "title": "Make a live-lesson group",
+    "close": "Close",
+    "loading": "Finding these students' app accounts…",
+    "loadFailed": "Couldn't find these students' accounts. Try again.",
+    "members": "{{n}} students will join the group.",
+    "skippedHint": "{{n}} students have no app account and will be left out:",
+    "skippedToast": "{{n}} students have no app account and were left out.",
+    "noneLeft": "None of these students have an app account yet, so a group would be empty.",
+    "nameLabel": "Group name",
+    "defaultName": "Support · {{code}} · {{date}}",
+    "make": "Make group",
+    "making": "Making…",
+    "made": "Group made. Choose it when you start a live lesson.",
+    "saveFailed": "The group could not be made. Try again.",
+    "cancel": "Cancel"
+  },
+  "supportPack": {
+    "build": "Build support pack",
+    "title": "Support pack",
+    "close": "Close",
+    "intro": "Book a short practice and a re-check that opens only after the practice is finished.",
+    "loading": "Loading ready questions…",
+    "loadFailed": "The support pack could not be prepared. Try again.",
+    "students": "Students",
+    "available": "{{total}} ready questions found",
+    "missedNote": "{{total}} questions these students missed will not be reused",
+    "practiceCount": "Practice questions",
+    "recheckCount": "Re-check questions",
+    "sessionType": "Practice is",
+    "sessionClasswork": "Classwork",
+    "sessionHomework": "Homework",
+    "questionSource": "Question source",
+    "reuseOnly": "Reuse ready questions",
+    "draftRest": "Reuse what exists, draft the rest",
+    "alreadySent": "This cycle already has a support pack.",
+    "capReached": "The reassessment limit for this standard is reached.",
+    "partial": "The practice was sent, but the re-check could not be booked. Try again to finish it.",
+    "noStudents": "Choose at least one student.",
+    "notEnough": "There are not enough ready questions for this pack. Draft the rest or lower the count.",
+    "draftFailed": "The AI could not draft the missing questions. Nothing was sent.",
+    "failed": "The support pack was not sent. Nothing was sent.",
+    "send": "Send support pack",
+    "sending": "Sending…",
+    "sent": "Support pack sent. The re-check opens after the practice.",
+    "sentPendingApproval": "Support pack sent. The re-check is waiting for review before students see it.",
+    "retry": "Finish the re-check",
+    "cancel": "Cancel"
+  },
+  "prompt": {
+    "menuButton": "Copy AI prompt",
+    "title": "Copy AI prompt",
+    "intro": "Copy this prompt into an AI tool you trust. Paste the questions it returns below to check them, then export a CSV to import on the assignment screen.",
+    "close": "Close",
+    "kind": "Ask for",
+    "kindQuestions": "Practice questions",
+    "kindLesson": "A short lesson",
+    "kindTask": "A written task",
+    "lang": "Language",
+    "langEn": "English",
+    "langAr": "Arabic",
+    "count": "Number of questions",
+    "promptLabel": "Prompt",
+    "getPrompt": "Rebuild prompt",
+    "loading": "Building the prompt…",
+    "loadFailed": "The prompt could not be built. Try again.",
+    "copy": "Copy prompt",
+    "copied": "Copied",
+    "refKeyTitle": "Who is who",
+    "refKeyHint": "This key stays on your screen and is never copied with the prompt.",
+    "refUnknown": "Student",
+    "noRefs": "This cycle has no students yet.",
+    "pasteTitle": "Paste questions from your AI tool",
+    "pasteHint": "Paste the CSV the AI returned, check it, then export it to import on the assignment screen.",
+    "pastePlaceholder": "question_type,question_text,option_a,…",
+    "check": "Check questions",
+    "downloadCsv": "Export CSV",
+    "validSummary": "{{valid}} ready · {{invalid}} to fix",
+    "invalidLines": "Lines to fix: {{lines}}",
+    "fatalEmpty": "There is nothing to check yet.",
+    "fatalMissingHeaders": "The CSV is missing a required column: {{columns}}.",
+    "fatalNoRows": "The CSV has a header but no questions.",
+    "fatalTooManyRows": "The CSV has more than {{max}} questions.",
+    "pasteError": "The pasted text could not be read as a question CSV."
+  },
   "settings": {
     "evidence": {
       "heading": "What counts as evidence",
@@ -460,6 +592,11 @@
         "classwork": "Classwork",
         "project": "Project"
       },
+      "modes": {
+        "yearLevel": "Year level",
+        "teachingOnly": "Teaching status only",
+        "off": "Not used"
+      },
       "liveLessons": "Live lesson answers",
       "liveModes": {
         "off": "Not counted",
@@ -468,6 +605,7 @@
       },
       "gradebookMarks": "Marks entered without a standard",
       "hints": {
+        "assignmentTypes": "Year level counts for the reported level. Teaching status only shows in the current picture.",
         "liveLessons": "Teaching status shows in the current picture but never sets the reported level.",
         "gradebookMarks": "Only works for quizzes whose questions are tagged with standards."
       }

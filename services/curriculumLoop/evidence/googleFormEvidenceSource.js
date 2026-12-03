@@ -1,5 +1,5 @@
 import { computePercent, createEvidenceRow } from './evidenceRow.js';
-import { isEvidenceTypeEnabled } from './evidenceSettings.js';
+import { evidenceModeForType, rowFlagsForMode } from './evidenceSettings.js';
 import { gradeTypeCategoryFromAssignmentKey } from '../../../utils/assignmentGradeCategory.js';
 import Assignment from '../../../models/Assignment.js';
 import GoogleFormSubmission from '../../../models/GoogleFormSubmission.js';
@@ -46,8 +46,8 @@ export const createGoogleFormEvidenceSource = ({
         }
 
         // A form can be its own `google_form` assignment or attached to another
-        // type; each follows the switch of the gradebook category it belongs to,
-        // so a form on a homework assignment obeys the homework switch (A1/Q11).
+        // type; each follows the mode of the gradebook category it belongs to
+        // (D1), so a form on a homework assignment obeys the homework mode.
         const assignmentMatches = await models.Assignment.find({
             school: schoolId,
             class: classId,
@@ -61,12 +61,18 @@ export const createGoogleFormEvidenceSource = ({
         })
             .select('_id title assignedDate dueDate assignmentTypeKey metadata.googleForm.questions')
             .lean();
-        const assignments = assignmentMatches.filter((assignment) =>
-            isEvidenceTypeEnabled(
-                evidence,
-                gradeTypeCategoryFromAssignmentKey(assignment.assignmentTypeKey).category
-            )
-        );
+        // Each form records a row flagged by its type's mode: year level makes
+        // a summative row, teaching only a formative row that never reaches the
+        // reported level, and an off type makes no row at all.
+        const assignments = [];
+        const flagsByAssignmentId = new Map();
+        for (const assignment of assignmentMatches) {
+            const category = gradeTypeCategoryFromAssignmentKey(assignment.assignmentTypeKey).category;
+            const flags = rowFlagsForMode(evidenceModeForType(evidence, category));
+            if (!flags.include) continue;
+            assignments.push(assignment);
+            flagsByAssignmentId.set(toId(assignment._id), flags);
+        }
         if (assignments.length === 0) return { rows: [], sources: [] };
 
         const assignmentIds = assignments.map((assignment) => assignment._id);
@@ -143,7 +149,8 @@ export const createGoogleFormEvidenceSource = ({
         for (const submission of submissions) {
             const assignmentId = toId(submission.assignment);
             const assignment = assignmentById.get(assignmentId);
-            if (!assignment) continue;
+            const flags = flagsByAssignmentId.get(assignmentId);
+            if (!assignment || !flags) continue;
 
             const date = submission.submittedAt ? new Date(submission.submittedAt) : null;
             if (!date || Number.isNaN(date.getTime())) continue;
@@ -209,6 +216,8 @@ export const createGoogleFormEvidenceSource = ({
                     percent,
                     scale4: null,
                     precision: 'question',
+                    purpose: flags.purpose,
+                    teachingOnly: flags.teachingOnly,
                     scoredPoints: Math.max(1, bucket.questions.length),
                     questions: bucket.questions
                 }));

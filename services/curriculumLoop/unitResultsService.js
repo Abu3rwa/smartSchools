@@ -94,7 +94,16 @@ export const createUnitResultsService = ({
 
     // Shared engine for one standard set: unit results and the class-level
     // "All standards" view differ only in where the standards come from.
-    const buildResults = async ({ req, classId, subjectId, year, standards, unit, allStandards = false }) => {
+    const buildResults = async ({
+        req,
+        classId,
+        subjectId,
+        year,
+        standards,
+        unit,
+        allStandards = false,
+        includeEvidenceRows = false
+    }) => {
         const evidence = await evidenceLoader({
             schoolId: req.schoolId,
             classId,
@@ -246,11 +255,14 @@ export const createUnitResultsService = ({
             cells,
             standardSummaries: orderedStandards.map((standard) => summariesById.get(standard.id)),
             policy,
-            sources: evidence.sources
+            sources: evidence.sources,
+            // Internal: the cycle outcomes need the raw rows to prove which
+            // evidence is new. Only exposed when the caller asks for it.
+            evidenceRows: includeEvidenceRows ? evidence.rows : null
         };
     };
 
-    const getUnitResults = async ({ req, classId, subjectId, academicYear, unitKey }) => {
+    const getUnitResults = async ({ req, classId, subjectId, academicYear, unitKey, includeEvidenceRows = false }) => {
         await assertAccess({ req, classId, subjectId, resolveTeacher, canTeach });
 
         const { map, unit } = await loadUnit({
@@ -278,9 +290,17 @@ export const createUnitResultsService = ({
             masteryThreshold: thresholdValue(thresholdById.get(toId(standard.id)))
         }));
 
-        const result = await buildResults({ req, classId, subjectId, year, standards, unit });
+        const result = await buildResults({
+            req,
+            classId,
+            subjectId,
+            year,
+            standards,
+            unit,
+            includeEvidenceRows
+        });
 
-        return {
+        const payload = {
             unit: {
                 key: toId(unit.unitKey || unitKey),
                 title: String(unit.title || ''),
@@ -293,6 +313,10 @@ export const createUnitResultsService = ({
             policy: result.policy,
             sources: result.sources
         };
+        if (includeEvidenceRows) {
+            payload.evidence = { rows: result.evidenceRows || [] };
+        }
+        return payload;
     };
 
     /**

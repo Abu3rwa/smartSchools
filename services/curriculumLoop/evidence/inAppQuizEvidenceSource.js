@@ -1,6 +1,6 @@
 import { createEvidenceRow } from './evidenceRow.js';
 import { deriveAssessmentKind, ASSESSMENT_KIND } from '../../../utils/assessmentKind.js';
-import { isEvidenceTypeEnabled } from './evidenceSettings.js';
+import { evidenceModeForType, rowFlagsForMode } from './evidenceSettings.js';
 import StandardAssignment from '../../../models/StandardAssignment.js';
 import StandardQuestionPool from '../../../models/StandardQuestionPool.js';
 import PracticeAttempt from '../../../models/PracticeAttempt.js';
@@ -34,8 +34,9 @@ const chosenOption = (attempt) => {
  * questions live in one pool and each carry an optional standard (C2). Answers
  * are matched to the question they were served from by the saved `questionId`,
  * falling back to the question text for attempts written before that id existed.
- * Only questions tagged with a standard in this unit produce evidence, and the
- * test counts only while its gradebook category is switched on (Q11).
+ * Only questions tagged with a standard in this unit produce evidence, and each
+ * test counts by its type's mode: year level, teaching status only, or not used
+ * (D1).
  */
 export const createInAppQuizEvidenceSource = ({
     models = { StandardAssignment, StandardQuestionPool, PracticeAttempt, Standard },
@@ -79,10 +80,17 @@ export const createInAppQuizEvidenceSource = ({
         );
         if (tests.length === 0) return { rows: [], sources: [] };
 
-        // A test only counts while its gradebook category is switched on.
-        const enabledTests = tests.filter((assignment) =>
-            isEvidenceTypeEnabled(evidence, assignment.gradebookCategory)
-        );
+        // A test counts by its gradebook category's mode. Year level makes a
+        // summative row, teaching only makes a formative row that never reaches
+        // the reported level, and an off type makes no row.
+        const enabledTests = [];
+        const flagsByAssignmentId = new Map();
+        for (const assignment of tests) {
+            const flags = rowFlagsForMode(evidenceModeForType(evidence, assignment.gradebookCategory));
+            if (!flags.include) continue;
+            enabledTests.push(assignment);
+            flagsByAssignmentId.set(toId(assignment._id), flags);
+        }
         if (enabledTests.length === 0) return { rows: [], sources: [] };
 
         const assignmentById = new Map(enabledTests.map((assignment) => [toId(assignment._id), assignment]));
@@ -188,7 +196,8 @@ export const createInAppQuizEvidenceSource = ({
 
         for (const bucket of buckets.values()) {
             const assignment = assignmentById.get(bucket.assignmentId);
-            if (!assignment) continue;
+            const flags = flagsByAssignmentId.get(bucket.assignmentId);
+            if (!assignment || !flags) continue;
 
             const date = bucket.when ? new Date(bucket.when) : new Date();
             const correct = bucket.questions.filter((question) => question.isCorrect).length;
@@ -204,6 +213,8 @@ export const createInAppQuizEvidenceSource = ({
                 possible: bucket.questions.length,
                 precision: 'question',
                 category: assignment.gradebookCategory,
+                purpose: flags.purpose,
+                teachingOnly: flags.teachingOnly,
                 scoredPoints: bucket.questions.length,
                 questions: bucket.questions
             }));

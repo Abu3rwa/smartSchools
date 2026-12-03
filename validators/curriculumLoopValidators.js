@@ -168,6 +168,14 @@ export const standardStudentParamSchema = z.object({
     studentId: objectIdString
 }).passthrough();
 
+export const standardHistoryQuerySchema = curriculumUnitsQuerySchema.extend({
+    unitKey: z.string().trim().min(1).max(64).optional()
+});
+
+export const standardLiveGroupBodySchema = z.object({
+    studentIds: z.array(objectIdString).min(1, 'Choose at least one student').max(200)
+}).passthrough();
+
 export const levelOverrideBodySchema = z.object({
     level: z.number().int('The level must be a whole number').min(1).max(5),
     reason: z.string().trim().min(3, 'A reason is required').max(500)
@@ -183,3 +191,17 @@ export const reteachCycleUpdateBodySchema = z.union([
     z.object({ status: z.literal('closed') }).passthrough(),
     z.object({ action: reteachActionSchema }).passthrough()
 ]);
+
+export const supportPackBodySchema = z.object({
+    studentIds: z.array(objectIdString).max(200).optional(),
+    practiceCount: z.coerce.number().int().min(1).max(20).optional(),
+    recheckCount: z.coerce.number().int().min(1).max(20).optional(),
+    sessionType: z.enum(['classwork', 'homework']).optional(),
+    questionSource: z.enum(['reuse', 'draft_rest']).optional()
+}).passthrough();
+
+export const supportPromptQuerySchema = z.object({
+    kind: z.enum(['questions', 'lesson', 'task']).optional(),
+    lang: z.enum(['en', 'ar']).optional(),
+    count: z.coerce.number().int().min(1).max(20).optional()
+}).passthrough();

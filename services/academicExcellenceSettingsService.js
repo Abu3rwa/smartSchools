@@ -2,6 +2,7 @@ import School from '../models/School.js';
 import {
     normalizeAcademicExcellenceSettings,
     normalizeAssessmentPolicy,
+    normalizeEvidence,
     validateEvidenceSettings
 } from '../utils/academicExcellenceSettings.js';
 
@@ -35,7 +36,9 @@ export const updateSchoolAcademicExcellenceSettings = async (schoolId, updates =
         }
     });
     const policyChanges = diffPolicy(current.assessmentPolicy, nextPolicy);
-    const nextEvidence = normalizeEvidenceMerge(current.evidence, updates.evidence);
+    // Normalise before diffing so a legacy boolean update is recorded as the
+    // mode it becomes, not as a raw true/false.
+    const nextEvidence = normalizeEvidence(normalizeEvidenceMerge(current.evidence, updates.evidence));
     const evidenceChanges = diffByPaths(current.evidence, nextEvidence, EVIDENCE_PATHS);
     const changes = [...policyChanges, ...evidenceChanges];
     const history = current.assessmentPolicyHistory || [];

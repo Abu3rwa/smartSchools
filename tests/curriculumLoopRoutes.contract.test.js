@@ -167,6 +167,9 @@ const unitRoutes = [
     ['GET', '/reteach-cycles'],
     ['GET', '/reteach-cycles/:id'],
     ['PATCH', '/reteach-cycles/:id'],
+    ['GET', '/reteach-cycles/:id/support-pack'],
+    ['POST', '/reteach-cycles/:id/support-pack'],
+    ['GET', '/reteach-cycles/:id/support-prompt'],
     ['PUT', '/standards/:standardId/students/:studentId/level-override'],
     ['DELETE', '/standards/:standardId/students/:studentId/level-override'],
     ['PUT', '/maps/:mapId/current-unit']

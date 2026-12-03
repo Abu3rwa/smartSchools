@@ -126,3 +126,29 @@ test('a test with no submitted entries yields no rows', async () => {
     assert.deepEqual(result.rows, []);
     assert.deepEqual(result.sources, []);
 });
+
+test('evidence type modes never change a standards test', async () => {
+    const { models } = buildModels({
+        standards: [{ _id: 'std-1', category: null }],
+        assignments: [{ _id: 'sa-1', standard: 'std-1', title: 'Fractions test', practiceConfig: { sessionType: 'assessment' } }],
+        entries: [{
+            assignment: 'sa-1',
+            student: 'stu-1',
+            standard: 'std-1',
+            status: 'submitted',
+            percentage: 80,
+            score: 8,
+            maxScore: 10,
+            submittedAt: '2026-11-06T00:00:00.000Z'
+        }]
+    });
+    const source = createStandardsTestEvidenceSource({ models });
+
+    const result = await source.collect({
+        ...scope,
+        evidence: { assignmentTypes: { quiz: 'off', test: 'off', homework: 'off', classwork: 'off', project: 'off' } }
+    });
+
+    assert.equal(result.rows.length, 1);
+    assert.equal(result.rows[0].purpose, 'summative');
+});

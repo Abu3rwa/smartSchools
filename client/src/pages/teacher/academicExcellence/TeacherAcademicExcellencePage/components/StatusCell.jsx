@@ -2,7 +2,8 @@ import { memo } from 'react';
 import {
   levelPresentation,
   reportedBadges,
-  reportedLevelPresentation
+  reportedLevelPresentation,
+  supportOutcomeLabelKey
 } from '../utils/unitResultsPresentation';
 
 /**
@@ -12,6 +13,7 @@ import {
 const StatusCell = ({
   level,
   reported,
+  support,
   mode,
   levelCount,
   studentId,
@@ -29,11 +31,12 @@ const StatusCell = ({
     ? reportedLevelPresentation(reported?.level, levelCount)
     : levelPresentation(level);
   const label = t(presentation.labelKey);
+  const supportLabel = support ? t(supportOutcomeLabelKey(support.outcome)) : '';
   const badges = reportedMode ? reportedBadges(reported || {}) : [];
-  const title = [label, ...badges.map((badge) => t(badge.labelKey)), reported?.overrideReason]
+  const title = [label, ...badges.map((badge) => t(badge.labelKey)), reported?.overrideReason, supportLabel]
     .filter(Boolean)
     .join(' · ');
-  const ariaLabel = [studentName, standardCode, label].filter(Boolean).join(', ');
+  const ariaLabel = [studentName, standardCode, label, supportLabel].filter(Boolean).join(', ');
   const className = reportedMode
     ? `is-reported tone-${presentation.tone}`
     : `is-${presentation.className}`;
@@ -51,7 +54,7 @@ const StatusCell = ({
       data-cell="true"
       data-row={rowIndex}
       data-col={colIndex}
-      className={`ae-cell ${className}`}
+      className={`ae-cell ${className}${support ? ' is-in-support' : ''}`}
       onClick={() => onOpen(studentId, standardId)}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -60,6 +63,7 @@ const StatusCell = ({
         }
       }}
     >
+      {support && <span className="ae-cell-support" aria-hidden="true" />}
       <span className="ae-cell-symbol" aria-hidden="true">{symbol}</span>
       {badges.length > 0 && (
         <span className="ae-cell-badges" aria-hidden="true">

@@ -15,6 +15,8 @@ const GridTools = ({
   onQueryChange,
   needsSupportOnly,
   onToggleNeedsSupport,
+  inSupportOnly,
+  onToggleInSupport,
   statusFilter,
   onStatusFilter,
   sortKey,
@@ -49,6 +51,17 @@ const GridTools = ({
         onClick={onToggleNeedsSupport}
       >
         {t('unitResults.tools.needsSupport')}
+      </button>
+    )}
+
+    {!reportedMode && (
+      <button
+        type="button"
+        className={`ae-chip-btn${inSupportOnly ? ' active' : ''}`}
+        aria-pressed={inSupportOnly}
+        onClick={onToggleInSupport}
+      >
+        {t('unitResults.tools.inSupport')}
       </button>
     )}
 

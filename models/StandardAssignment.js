@@ -218,6 +218,20 @@ const standardAssignmentSchema = new mongoose.Schema({
         trim: true,
         default: null,
     },
+    // A support-pack re-check: the cycle it belongs to and the practice whose
+    // completion opens it. Null for every other assignment.
+    supportLink: {
+        reteachCycle: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'ReteachCycle',
+            default: null,
+        },
+        unlockAfter: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'StandardAssignment',
+            default: null,
+        },
+    },
     // ── Live Edit Versioning (Feature 4) ──
     currentVersion: {
         type: Number,

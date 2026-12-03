@@ -404,6 +404,12 @@ const userSchema = new mongoose.Schema({
                 direction: String
             }],
             default: undefined
+        },
+        // Per-teacher switch for AI mistake explanations on the Academic
+        // Excellence screen. Off unless the teacher opts in.
+        academicExcellenceAiExplain: {
+            type: Boolean,
+            default: false
         }
     }
 }, {

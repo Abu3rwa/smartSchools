@@ -17,19 +17,15 @@ import {
     PRIVACY_RULES,
     sanitizeGeneratedFields
 } from '../aiPromptSafety.js';
-import {
-    deriveAssessmentKind,
-    ASSESSMENT_KIND
-} from '../../utils/assessmentKind.js';
 import StandardAssignment from '../../models/StandardAssignment.js';
 import PracticeAttempt from '../../models/PracticeAttempt.js';
-import Standard from '../../models/Standard.js';
 import { assertCondition } from '../curriculum/curriculumErrors.js';
 import {
     loadUnitForRequest,
     getUnitStandards,
     assertClassSubjectStaffAccess
 } from './unitLookup.js';
+import { authoredChoice, normalizeAuthoredOptions } from './authoredWording.js';
 
 // Matches itemAnalysis: a handful of answers is noise, not a misconception.
 export const MIN_ANSWERS = 3;
@@ -38,25 +34,6 @@ export const MAX_QUESTIONS = 8;
 const CACHE_LIMIT = 200;
 
 const toText = (value) => String(value ?? '').trim();
-
-const normalizeOptions = (options) => (Array.isArray(options) ? options : [])
-    .map((option) => ({ label: toText(option?.label), text: toText(option?.text) }))
-    .filter((option) => option.label || option.text);
-
-/**
- * A chosen answer is forwarded only when it matches an authored option (label
- * or text). Anything else is a student's own wording and is counted but never
- * forwarded to the model.
- */
-const authoredChoice = (options, answer) => {
-    const value = toText(answer);
-    if (!value) return null;
-    const byLabel = options.find((option) => option.label && option.label === value);
-    if (byLabel) return toText(byLabel.text) || byLabel.label;
-    const byText = options.find((option) => option.text && option.text === value);
-    if (byText) return byText.text;
-    return null;
-};
 
 /**
  * Groups raw attempts into per-question evidence. Output rows carry no student
@@ -74,7 +51,7 @@ export const aggregateQuestionStats = (attempts = []) => {
             byQuestion.set(questionText, {
                 questionText,
                 correctAnswer: toText(attempt?.correctAnswer),
-                options: normalizeOptions(attempt?.options),
+                options: normalizeAuthoredOptions(attempt?.options),
                 answers: 0,
                 incorrect: 0,
                 wrongByChoice: new Map(),
@@ -83,7 +60,7 @@ export const aggregateQuestionStats = (attempts = []) => {
         }
         const entry = byQuestion.get(questionText);
         if (!entry.correctAnswer) entry.correctAnswer = toText(attempt?.correctAnswer);
-        if (entry.options.length === 0) entry.options = normalizeOptions(attempt?.options);
+        if (entry.options.length === 0) entry.options = normalizeAuthoredOptions(attempt?.options);
 
         entry.answers += 1;
         if (attempt.isCorrect) continue;
@@ -166,20 +143,22 @@ export const questionFingerprint = (questions = []) => crypto
     .slice(0, 32);
 
 export const createMisconceptionSummaryService = ({
-    models = { StandardAssignment, PracticeAttempt, Standard },
+    models = { StandardAssignment, PracticeAttempt },
     ai = (prompt) => connectAi(prompt),
     parseJson = (text) => aiService.parseJsonObject(text),
     loadUnit = loadUnitForRequest,
     assertAccess = assertClassSubjectStaffAccess,
     cache = new Map(),
-    now = () => new Date(),
-    deriveKind = deriveAssessmentKind
+    now = () => new Date()
 } = {}) => {
     const remember = (key, value) => {
         if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value);
         cache.set(key, value);
     };
 
+    // Every PracticeAttempt-based item for this standard: standards tests,
+    // in-app quizzes and standards practice. Each attempt stores its standard,
+    // so one query covers all three and the class/year scope stays intact.
     const loadQuestionStats = async ({ req, classId, subjectId, academicYear, standardId }) => {
         const assignments = await models.StandardAssignment.find({
             school: req.schoolId,
@@ -187,21 +166,13 @@ export const createMisconceptionSummaryService = ({
             subject: subjectId,
             academicYear,
             standard: standardId
-        }).select('_id practiceConfig generalTest').lean();
+        }).select('_id').lean();
         if (!assignments.length) return [];
 
-        const standardDoc = await models.Standard.findOne({ _id: standardId, school: req.schoolId })
-            .select('_id category')
-            .lean();
-
-        const testIds = assignments
-            .filter((assignment) => deriveKind(assignment, standardDoc) === ASSESSMENT_KIND.STANDARDS_TEST)
-            .map((assignment) => String(assignment._id));
-        if (!testIds.length) return [];
-
+        const assignmentIds = assignments.map((assignment) => String(assignment._id));
         const attempts = await models.PracticeAttempt.find({
             school: req.schoolId,
-            assignment: { $in: testIds },
+            assignment: { $in: assignmentIds },
             standard: standardId
         }).select('questionText correctAnswer options studentAnswer isCorrect').lean();
 
@@ -210,6 +181,12 @@ export const createMisconceptionSummaryService = ({
 
     const getSummary = async ({ req, classId, subjectId, academicYear, unitKey, standardId }) => {
         await assertAccess({ req, classId, subjectId });
+        assertCondition(
+            req.user?.uiPreferences?.academicExcellenceAiExplain === true,
+            403,
+            'Turn on AI mistake explanations before using this.',
+            { code: 'AE_AI_EXPLAIN_OFF' }
+        );
 
         const { map, unit } = await loadUnit({ req, classId, subjectId, academicYear, unitKey });
         const year = String(map.academicYear || academicYear || '');

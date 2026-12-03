@@ -4,8 +4,59 @@ import {
   isLowerPrecision,
   levelPresentation,
   reportedBadges,
-  reportedLevelPresentation
+  reportedLevelPresentation,
+  sourceTypeLabelKey
 } from '../utils/unitResultsPresentation';
+
+const HistorySection = ({ history, loading, error, t }) => (
+  <section className="ae-drawer-section" data-testid="ae-history">
+    <h3>{t('unitResults.drawer.history')}</h3>
+    {loading && <p className="ae-drawer-muted">{t('unitResults.drawer.historyLoading')}</p>}
+    {!loading && error && <p className="ae-drawer-error" role="alert">{t('unitResults.drawer.historyFailed')}</p>}
+    {!loading && !error && history.length === 0 && (
+      <p className="ae-drawer-muted">{t('unitResults.drawer.historyEmpty')}</p>
+    )}
+    {!loading && !error && history.length > 0 && (
+      <ul className="ae-history-list">
+        {history.map((entry) => (
+          <li key={entry.id} className="ae-history-entry">
+            <div className="ae-history-head">
+              <span className="ae-history-date">{String(entry.date || '').slice(0, 10)}</span>
+              <span className="ae-history-kind">{t(sourceTypeLabelKey(entry.sourceType))}</span>
+              {entry.percent !== null && entry.percent !== undefined && Number.isFinite(Number(entry.percent)) && (
+                <span className="ae-history-percent">{Math.round(Number(entry.percent))}%</span>
+              )}
+            </div>
+            <div className="ae-history-source">{entry.sourceTitle || t('unitResults.drawer.noSource')}</div>
+            <div className="ae-history-flags">
+              <span className={`ae-history-flag ${entry.countsYear ? 'is-year' : 'is-teaching'}`}>
+                {entry.countsYear
+                  ? t('unitResults.drawer.countsYear')
+                  : t('unitResults.drawer.countsTeaching')}
+              </span>
+              {entry.fromSupport && (
+                <span className="ae-history-flag is-support">{t('unitResults.drawer.fromSupport')}</span>
+              )}
+            </div>
+            {Array.isArray(entry.missedQuestions) && entry.missedQuestions.length > 0 && (
+              <ul className="ae-history-missed">
+                {entry.missedQuestions.map((question, index) => (
+                  <li key={`${question.questionKey}-${index}`}>
+                    <span className="ae-history-missed-label">{t('unitResults.drawer.missed')}</span>
+                    {question.questionText || question.questionKey}
+                    {question.chosenOption
+                      ? ` · ${t('unitResults.drawer.chose')} ${question.chosenOption}`
+                      : ''}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    )}
+  </section>
+);
 
 const CellDrawer = ({
   target,
@@ -16,7 +67,12 @@ const CellDrawer = ({
   canOverride,
   busy,
   savedChoice,
+  history = [],
+  historyLoading = false,
+  historyError = '',
   onRecord,
+  onSupportPack,
+  onCopyPrompt,
   onOverride,
   onClose
 }) => {
@@ -95,6 +151,8 @@ const CellDrawer = ({
         )}
       </section>
 
+      <HistorySection history={history} loading={historyLoading} error={historyError} t={t} />
+
       <section className="ae-drawer-section">
         <h3>{t('unitResults.drawer.reported')}</h3>
         <p className="ae-drawer-reported">
@@ -130,6 +188,27 @@ const CellDrawer = ({
           >
             {t('unitResults.drawer.supportStudent')}
           </button>
+          {onSupportPack && (
+            <button
+              type="button"
+              className="teacher-ae-btn primary"
+              onClick={() => onSupportPack(student.id)}
+              disabled={!canAct || level !== 'not_yet'}
+              title={level === 'not_yet' ? undefined : t('unitResults.drawer.supportOnlyNotYet')}
+            >
+              {t('supportPack.build')}
+            </button>
+          )}
+          {onCopyPrompt && (
+            <button
+              type="button"
+              className="teacher-ae-btn"
+              onClick={() => onCopyPrompt(student.id)}
+              disabled={!canAct}
+            >
+              {t('prompt.menuButton')}
+            </button>
+          )}
           {busy && <p className="ae-drawer-muted">{t('unitResults.drawer.saving')}</p>}
           {savedChoice && <p className="ae-drawer-saved">{t('unitResults.drawer.saved')}</p>}
         </div>

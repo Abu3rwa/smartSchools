@@ -111,6 +111,29 @@ test('sorting by name, mastered count and a single standard', () => {
   assert.deepEqual(byStandard.rows.map((row) => row.student.id), ['st1', 'st3', 'st2']);
 });
 
+test('rows carry the open-cycle support marker per visible standard', () => {
+  const supportByCell = new Map([['st1:s2', { outcome: 'met_after_support' }]]);
+  const view = buildGridRows({ students, standards, cells, summaryMap: summaries, supportByCell });
+
+  const bilal = view.rows.find((row) => row.student.id === 'st1');
+  assert.deepEqual(bilal.support[1], { outcome: 'met_after_support' });
+  assert.equal(bilal.support[0], null);
+  assert.equal(view.rows.every((row) => row.support.length === standards.length), true);
+});
+
+test('in support only keeps students with a visible marked cell', () => {
+  const supportByCell = new Map([['st1:s2', { outcome: null }]]);
+  const support = buildGridRows({
+    students, standards, cells, summaryMap: summaries, supportByCell, inSupportOnly: true
+  });
+  assert.deepEqual(support.rows.map((row) => row.student.id), ['st1']);
+
+  const hiddenStrand = buildGridRows({
+    students, standards, cells, summaryMap: summaries, supportByCell, inSupportOnly: true, hiddenStrands: new Set(['RL'])
+  });
+  assert.deepEqual(hiddenStrand.rows, []);
+});
+
 test('buildCsv quotes names and adds a BOM', () => {
   const csv = buildCsv({
     standards,

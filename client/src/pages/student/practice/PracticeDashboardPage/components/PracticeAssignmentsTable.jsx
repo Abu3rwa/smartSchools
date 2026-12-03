@@ -43,14 +43,17 @@ const getAssignmentViewModel = (assignment, onOpenPractice, onOpenHistory, now, 
         : t("dashboard.progress.startWhenReady");
 
   const schedule = assessmentComplete ? null : getScheduleView(assignment, now, locale);
+  const supportLocked = Boolean(assignment.supportLock?.locked);
 
-  const actionLabel = isReview
-    ? t("dashboard.actions.reviewNow")
-    : assessmentComplete || (isMastered && !isReview)
-      ? t("dashboard.actions.viewResult")
-      : lifetimeTotal > 0
-        ? t("dashboard.actions.continue")
-        : t("dashboard.actions.start");
+  const actionLabel = supportLocked
+    ? t("dashboard.actions.supportLocked")
+    : isReview
+      ? t("dashboard.actions.reviewNow")
+      : assessmentComplete || (isMastered && !isReview)
+        ? t("dashboard.actions.viewResult")
+        : lifetimeTotal > 0
+          ? t("dashboard.actions.continue")
+          : t("dashboard.actions.start");
 
   const actionIcon = isReview
     ? HiOutlineRefresh
@@ -73,6 +76,7 @@ const getAssignmentViewModel = (assignment, onOpenPractice, onOpenHistory, now, 
     onPrimaryAction,
     isMastered,
     isReview,
+    supportLocked,
   };
 };
 
@@ -93,19 +97,31 @@ const PracticeAssignmentsTable = ({ assignments, onOpenPractice, onOpenHistory }
 
   const renderAction = (view, assignment) => {
     const ActionIcon = view.actionIcon;
-    const blocked = Boolean(view.schedule?.blocked);
+    const blocked = Boolean(view.schedule?.blocked) || view.supportLocked;
+    const blockedTitle = view.supportLocked
+      ? t("studentPractice:dashboard.supportLockHint")
+      : blocked && view.schedule
+        ? t(`studentPractice:${view.schedule.key}`, view.schedule.params)
+        : undefined;
     return (
       <button
         className={`btn btn-sm ${view.isReview ? "btn-warning" : "btn-primary"}`}
         onClick={() => view.onPrimaryAction(assignment._id)}
         disabled={blocked}
-        title={blocked && view.schedule
-            ? t(`studentPractice:${view.schedule.key}`, view.schedule.params)
-            : undefined}
+        title={blockedTitle}
       >
         <ActionIcon size={16} />
         <span>{view.actionLabel}</span>
       </button>
+    );
+  };
+
+  const renderSupportLock = (view) => {
+    if (!view.supportLocked) return null;
+    return (
+      <span className="practice-schedule practice-schedule--waiting">
+        {t("studentPractice:dashboard.supportLockHint")}
+      </span>
     );
   };
 
@@ -148,6 +164,7 @@ const PracticeAssignmentsTable = ({ assignments, onOpenPractice, onOpenHistory }
                     ) : null}
                     <AssessmentKindBadge kind={assignment.assessmentKind} />
                     {renderSchedule(view)}
+                    {renderSupportLock(view)}
                     {renderExpectation(assignment)}
                   </div>
                 </td>
@@ -207,6 +224,7 @@ const PracticeAssignmentsTable = ({ assignments, onOpenPractice, onOpenHistory }
             </div>
 
             {renderSchedule(view)}
+            {renderSupportLock(view)}
             {renderExpectation(assignment)}
 
             <div className="progress-cell student-first-progress">

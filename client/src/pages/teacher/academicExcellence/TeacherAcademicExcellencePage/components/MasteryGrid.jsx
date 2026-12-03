@@ -340,6 +340,7 @@ const MasteryGrid = ({
                       key={standard.id}
                       level={cell?.level || 'no_evidence'}
                       reported={cell?.reported || null}
+                      support={row.support?.[column] || null}
                       mode={mode}
                       levelCount={levelCount}
                       studentId={row.student.id}

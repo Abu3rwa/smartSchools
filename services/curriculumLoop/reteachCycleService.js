@@ -1,6 +1,7 @@
 import { assertCondition } from '../curriculum/curriculumErrors.js';
 import { loadUnitForRequest, getUnitStandards, assertClassSubjectStaffAccess } from './unitLookup.js';
 import { unitResultsService } from './unitResultsService.js';
+import { buildCycleOutcomes } from './decisions/supportOutcome.js';
 import { resolveTeacherProfile, isTeacherAuthorizedForClassSubject } from '../../helpers/teacherScoping.js';
 import {
     RETEACH_ACTION_TYPES,
@@ -10,6 +11,8 @@ import { getEffectiveAssessmentPolicy } from '../academicExcellenceSettingsServi
 import ReteachCycle from '../../models/ReteachCycle.js';
 import StandardAssignment from '../../models/StandardAssignment.js';
 import LessonPlan from '../../models/LessonPlan.js';
+import PracticeSession from '../../models/PracticeSession.js';
+import StandardsGradebookEntry from '../../models/StandardsGradebookEntry.js';
 
 const toId = (value) => (value ? String(value) : '');
 
@@ -20,6 +23,65 @@ const REF_MODEL_BY_ACTION = {
 };
 
 const CORRECTIVE_ACTION_TYPES = ['reteach_lesson', 'practice'];
+
+// Completion records for the practice and re-check items a cycle points at,
+// keyed "assignmentId:studentId" so a shared assignment cannot leak between
+// cycles.
+const loadSupportProgress = async ({ req, cycles, models }) => {
+    const practiceIds = new Set();
+    const recheckIds = new Set();
+    for (const cycle of Array.isArray(cycles) ? cycles : []) {
+        for (const action of Array.isArray(cycle.actions) ? cycle.actions : []) {
+            if (action.type === 'practice') practiceIds.add(toId(action.refId));
+            if (action.type === 'recheck') recheckIds.add(toId(action.refId));
+        }
+    }
+
+    const completedSessions = new Map();
+    const submittedEntries = new Map();
+
+    if (practiceIds.size > 0) {
+        const sessions = await models.PracticeSession.find({
+            school: req.schoolId,
+            assignment: { $in: [...practiceIds] },
+            status: 'completed'
+        }).select('assignment student').lean();
+        for (const session of sessions) {
+            completedSessions.set(`${toId(session.assignment)}:${toId(session.student)}`, true);
+        }
+    }
+
+    if (recheckIds.size > 0) {
+        const entries = await models.StandardsGradebookEntry.find({
+            school: req.schoolId,
+            assignment: { $in: [...recheckIds] },
+            status: { $in: ['submitted', 'released'] }
+        }).select('assignment student').lean();
+        for (const entry of entries) {
+            submittedEntries.set(`${toId(entry.assignment)}:${toId(entry.student)}`, true);
+        }
+    }
+
+    return { completedSessions, submittedEntries };
+};
+
+const progressForCycle = (cycle, completedSessions, submittedEntries) => {
+    const assignmentIds = (type) => (Array.isArray(cycle.actions) ? cycle.actions : [])
+        .filter((action) => action.type === type)
+        .map((action) => toId(action.refId));
+    const practiceIds = assignmentIds('practice');
+    const recheckIds = assignmentIds('recheck');
+    const studentIds = (Array.isArray(cycle.students) ? cycle.students : []).map(toId);
+    const studentsDone = (ids, map) => new Set(
+        studentIds.filter((studentId) => ids.some((assignmentId) => map.has(`${assignmentId}:${studentId}`)))
+    );
+
+    return {
+        practiceRequired: practiceIds.length > 0,
+        practiceDoneStudentIds: studentsDone(practiceIds, completedSessions),
+        recheckSubmittedStudentIds: studentsDone(recheckIds, submittedEntries)
+    };
+};
 
 const serializeCycle = (cycle = {}) => ({
     id: toId(cycle._id),
@@ -39,7 +101,12 @@ const serializeCycle = (cycle = {}) => ({
     baseline: {
         notYetCount: Number(cycle.baseline?.notYetCount || 0),
         assessedCount: Number(cycle.baseline?.assessedCount || 0),
-        at: cycle.baseline?.at || null
+        at: cycle.baseline?.at || null,
+        students: (Array.isArray(cycle.baseline?.students) ? cycle.baseline.students : []).map((entry) => ({
+            studentId: toId(entry.student),
+            level: entry.level || 'no_evidence',
+            latestDate: entry.latestDate || null
+        }))
     },
     status: cycle.status,
     createdAt: cycle.createdAt || null
@@ -55,9 +122,17 @@ const findSummary = (results = {}, standardId) => (Array.isArray(results.standar
  * practice, re-check), and the before/after counts for those students.
  */
 export const createReteachCycleService = ({
-    models = { ReteachCycle, StandardAssignment, LessonPlan },
+    models = {
+        ReteachCycle,
+        StandardAssignment,
+        LessonPlan,
+        PracticeSession,
+        StandardsGradebookEntry
+    },
     loadUnit = loadUnitForRequest,
     resultsLoader = (payload) => unitResultsService.getUnitResults(payload),
+    outcomeResultsLoader = (payload) => resultsLoader({ ...payload, includeEvidenceRows: true }),
+    progressLoader = null,
     policyLoader = getEffectiveAssessmentPolicy,
     countRechecks = async ({ req, classId, subjectId, academicYear, standardId }) => {
         const cycles = await models.ReteachCycle.find({
@@ -79,6 +154,64 @@ export const createReteachCycleService = ({
     now = () => new Date()
 } = {}) => {
     const authorize = (scope) => assertAccess({ ...scope, resolveTeacher, canTeach });
+
+    const loadProgress = (payload) => (progressLoader
+        ? progressLoader(payload)
+        : loadSupportProgress({ ...payload, models }));
+
+    const buildOutcomes = ({ cycle, results = {}, progress = {} }) => buildCycleOutcomes({
+        cycle,
+        cells: Array.isArray(results.cells) ? results.cells : [],
+        evidenceRows: Array.isArray(results.evidence?.rows) ? results.evidence.rows : [],
+        ...progress
+    });
+
+    // Outcome counts are enrichment for the card. One results read per unit
+    // covers every open cycle in it; if the extra reads fail, the cycles still
+    // list and the card falls back to its recorded counts.
+    const loadOutcomesForCycles = async ({ req, cycles }) => {
+        const outcomesById = new Map();
+        const open = (Array.isArray(cycles) ? cycles : []).filter((cycle) => cycle.status === 'open');
+        if (open.length === 0) return outcomesById;
+
+        const groupsByUnit = new Map();
+        for (const cycle of open) {
+            const key = [
+                toId(cycle.class),
+                toId(cycle.subject),
+                String(cycle.academicYear || ''),
+                String(cycle.unitKey || '')
+            ].join(':');
+            if (!groupsByUnit.has(key)) groupsByUnit.set(key, []);
+            groupsByUnit.get(key).push(cycle);
+        }
+
+        try {
+            const { completedSessions, submittedEntries } = await loadProgress({ req, cycles: open });
+
+            for (const group of groupsByUnit.values()) {
+                const sample = group[0];
+                const results = await outcomeResultsLoader({
+                    req,
+                    classId: toId(sample.class),
+                    subjectId: toId(sample.subject),
+                    academicYear: String(sample.academicYear || ''),
+                    unitKey: sample.unitKey
+                });
+                for (const cycle of group) {
+                    outcomesById.set(toId(cycle._id), buildOutcomes({
+                        cycle,
+                        results,
+                        progress: progressForCycle(cycle, completedSessions, submittedEntries)
+                    }));
+                }
+            }
+        } catch {
+            // No outcomes for these cycles; the card keeps its recorded counts.
+        }
+
+        return outcomesById;
+    };
 
     const loadCycle = async ({ req, id, lean = false }) => {
         const query = models.ReteachCycle.findOne({ _id: id, school: req.schoolId });
@@ -116,6 +249,13 @@ export const createReteachCycleService = ({
         });
         const summary = findSummary(results, standardId);
         assertCondition(summary, 404, 'The standard is not part of this unit', { code: 'UNIT_STANDARD_NOT_FOUND' });
+
+        const cellByStudent = new Map();
+        for (const cell of Array.isArray(results.cells) ? results.cells : []) {
+            if (toId(cell.standardId) === toId(standardId)) {
+                cellByStudent.set(toId(cell.studentId), cell);
+            }
+        }
 
         const notYetCount = Number(summary.notYet || 0);
         const resolvedDecision = decision || summary.decision;
@@ -164,7 +304,15 @@ export const createReteachCycleService = ({
             baseline: {
                 notYetCount,
                 assessedCount: Number(summary.met || 0) + notYetCount,
-                at: now()
+                at: now(),
+                students: targetIds.map((studentId) => {
+                    const cell = cellByStudent.get(toId(studentId));
+                    return {
+                        student: studentId,
+                        level: cell?.level || 'no_evidence',
+                        latestDate: cell?.latest?.date || null
+                    };
+                })
             },
             status: moveOn ? 'closed' : 'open',
             createdBy: req.user?._id || null
@@ -186,19 +334,34 @@ export const createReteachCycleService = ({
             .limit(50)
             .lean();
 
-        return { cycles: cycles.map(serializeCycle) };
+        const outcomesById = await loadOutcomesForCycles({ req, cycles });
+
+        return {
+            cycles: cycles.map((cycle) => ({
+                ...serializeCycle(cycle),
+                outcomes: outcomesById.get(toId(cycle._id)) || null
+            }))
+        };
     };
 
     const getCycle = async ({ req, id }) => {
         const cycle = await loadCycle({ req, id, lean: true });
 
-        const results = await resultsLoader({
+        const results = await outcomeResultsLoader({
             req,
             classId: toId(cycle.class),
             subjectId: toId(cycle.subject),
             academicYear: String(cycle.academicYear || ''),
             unitKey: cycle.unitKey
         });
+
+        const { completedSessions, submittedEntries } = await loadProgress({ req, cycles: [cycle] });
+        const outcomes = buildOutcomes({
+            cycle,
+            results,
+            progress: progressForCycle(cycle, completedSessions, submittedEntries)
+        });
+        const outcomeById = new Map(outcomes.students.map((student) => [student.studentId, student]));
 
         const targetIds = new Set((Array.isArray(cycle.students) ? cycle.students : []).map(toId));
         const cells = Array.isArray(results.cells) ? results.cells : [];
@@ -209,11 +372,14 @@ export const createReteachCycleService = ({
                     toId(entry.studentId) === toId(student.id)
                     && toId(entry.standardId) === toId(cycle.standard)
                 ));
+                const outcome = outcomeById.get(toId(student.id));
                 return {
                     id: toId(student.id),
                     name: student.name,
                     level: cell?.level || 'no_evidence',
-                    latest: cell?.latest || null
+                    latest: cell?.latest || null,
+                    outcome: outcome?.outcome || null,
+                    recheckSubmitted: Boolean(outcome?.recheckSubmitted)
                 };
             });
 
@@ -221,7 +387,10 @@ export const createReteachCycleService = ({
         const notYetCount = students.filter((student) => student.level === 'not_yet').length;
 
         return {
-            cycle: serializeCycle(cycle),
+            cycle: {
+                ...serializeCycle(cycle),
+                outcomes
+            },
             latest: {
                 metCount,
                 notYetCount,

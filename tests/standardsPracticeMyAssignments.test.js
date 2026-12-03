@@ -7,6 +7,7 @@ import {
 } from "../controllers/standardsPracticeController.js";
 import Class from "../models/Class.js";
 import PracticeAttempt from "../models/PracticeAttempt.js";
+import PracticeSession from "../models/PracticeSession.js";
 import StandardAssignment from "../models/StandardAssignment.js";
 import StandardsGradebookEntry from "../models/StandardsGradebookEntry.js";
 import Student from "../models/Student.js";
@@ -87,6 +88,28 @@ test("a live standard reference still reports mastery progress", async (t) => {
   assert.equal(payload.data.assignments[0].progressStatus, "in_progress");
   assert.deepEqual(masteryStandardIds, [standardId]);
   assert.deepEqual(warnings, []);
+});
+
+test("a support re-check is listed with a lock until its practice is finished", async (t) => {
+  const recheckRow = {
+    ...assignmentRow("507f1f77bcf86cd799439052", populatedStandard),
+    supportLink: {
+      reteachCycle: "507f1f77bcf86cd799439091",
+      unlockAfter: "507f1f77bcf86cd799439061",
+    },
+  };
+  stubSources(t, [recheckRow]);
+  t.mock.method(PracticeSession, "find", () => ({
+    select: () => ({ lean: async () => [] }),
+  }));
+
+  const payload = await requestMyAssignments();
+
+  assert.equal(payload.data.assignments.length, 1);
+  assert.deepEqual(payload.data.assignments[0].supportLock, {
+    locked: true,
+    practiceAssignmentId: "507f1f77bcf86cd799439061",
+  });
 });
 
 test("an assignment whose standard was deleted is skipped, not served broken", async (t) => {

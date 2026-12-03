@@ -122,6 +122,33 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
+    async getMisconceptionSummary({ classId, subjectId, academicYear, unitKey, standardId }) {
+        const response = await api.get(
+            `/curriculum-loop/units/${encodeURIComponent(unitKey)}/standards/${encodeURIComponent(standardId)}/misconceptions`,
+            { params: scopeParams({ classId, subjectId, academicYear }) }
+        );
+        return toData(response);
+    },
+
+    async getStandardHistory({ classId, subjectId, academicYear, studentId, standardId, unitKey }) {
+        const params = scopeParams({ classId, subjectId, academicYear });
+        if (unitKey) params.unitKey = unitKey;
+        const response = await api.get(
+            `/curriculum-loop/students/${encodeURIComponent(studentId)}/standards/${encodeURIComponent(standardId)}/history`,
+            { params }
+        );
+        return toData(response);
+    },
+
+    async getLiveGroupMembers({ classId, subjectId, academicYear, unitKey, standardId, studentIds }) {
+        const response = await api.post(
+            `/curriculum-loop/units/${encodeURIComponent(unitKey)}/standards/${encodeURIComponent(standardId)}/live-group-members`,
+            { studentIds },
+            { params: scopeParams({ classId, subjectId, academicYear }) }
+        );
+        return toData(response);
+    },
+
     async getAdminSummary(academicYear) {
         const params = academicYear ? { academicYear } : {};
         const response = await api.get('/curriculum-loop/admin-summary', { params });
@@ -170,6 +197,30 @@ export const curriculumLoopService = {
         const response = await api.patch(
             `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}`,
             { status: 'closed' }
+        );
+        return toData(response);
+    },
+
+    async getSupportPack({ cycleId }) {
+        const response = await api.get(
+            `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}/support-pack`
+        );
+        return toData(response);
+    },
+
+    async createSupportPack({ cycleId, payload }) {
+        const response = await api.post(
+            `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}/support-pack`,
+            payload
+        );
+        return toData(response);
+    },
+
+    async getSupportPrompt({ cycleId, kind = 'questions', lang = 'en', count = 6 }) {
+        const params = { kind, lang, count };
+        const response = await api.get(
+            `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}/support-prompt`,
+            { params }
         );
         return toData(response);
     },

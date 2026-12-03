@@ -1,4 +1,4 @@
-import { levelPresentation, reportedLevelPresentation } from '../utils/unitResultsPresentation';
+import { levelPresentation, reportedLevelPresentation, supportOutcomeLabelKey } from '../utils/unitResultsPresentation';
 
 /**
  * Phone layout: one card per student with a chip per visible standard. The
@@ -31,6 +31,8 @@ const MasteryCardList = ({ rows, standards, mode, levelCount, t, onOpenCell }) =
         <div className="ae-card-chips">
           {standards.map((standard, index) => {
             const cell = row.cells[index] || null;
+            const support = row.support?.[index] || null;
+            const supportLabel = support ? t(supportOutcomeLabelKey(support.outcome)) : '';
             const reportedMode = mode === 'reported';
             const presentation = reportedMode
               ? reportedLevelPresentation(cell?.reported?.level, levelCount)
@@ -44,11 +46,12 @@ const MasteryCardList = ({ rows, standards, mode, levelCount, t, onOpenCell }) =
               <button
                 key={standard.id}
                 type="button"
-                className={`ae-chip ${className}`}
-                title={`${standard.code || standard.name} — ${label}`}
-                aria-label={`${row.student.name || row.student.id}, ${standard.code || standard.name}, ${label}`}
+                className={`ae-chip ${className}${support ? ' is-in-support' : ''}`}
+                title={`${standard.code || standard.name} — ${label}${supportLabel ? ` · ${supportLabel}` : ''}`}
+                aria-label={`${row.student.name || row.student.id}, ${standard.code || standard.name}, ${label}${supportLabel ? `, ${supportLabel}` : ''}`}
                 onClick={() => onOpenCell(row.student.id, standard.id)}
               >
+                {support && <span className="ae-chip-support" aria-hidden="true" />}
                 <span className="ae-chip-code">{standard.code || standard.name}</span>
                 <span className="ae-chip-symbol" aria-hidden="true">{symbol}</span>
               </button>

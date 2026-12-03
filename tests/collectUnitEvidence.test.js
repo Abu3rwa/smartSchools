@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createCollectUnitEvidence } from '../services/curriculumLoop/evidence/collectUnitEvidence.js';
+import { reportedLevelFor } from '../services/curriculumLoop/decisions/standardLevelPolicy.js';
 
 const chain = (value) => {
     const wrapper = {
@@ -47,6 +48,7 @@ const quizRow = {
 
 const build = ({
     testResult = { rows: [], sources: [] },
+    practiceResult = { rows: [], sources: [] },
     quizResult = { rows: [], sources: [] },
     formResult = { rows: [], sources: [] },
     inAppQuizResult = { rows: [], sources: [] },
@@ -62,6 +64,12 @@ const build = ({
             collect: async (scope) => {
                 calls.testScope = scope;
                 return testResult;
+            }
+        },
+        practiceSource: {
+            collect: async (scope) => {
+                calls.practiceScope = scope;
+                return practiceResult;
             }
         },
         quizSource: {
@@ -117,6 +125,7 @@ const scope = {
 
 const depsOf = ({
     testSource,
+    practiceSource,
     quizSource,
     formSource,
     inAppQuizSource,
@@ -126,6 +135,7 @@ const depsOf = ({
     models
 }) => ({
     testSource,
+    practiceSource,
     quizSource,
     formSource,
     inAppQuizSource,
@@ -136,7 +146,7 @@ const depsOf = ({
 });
 
 test('merges both sources, attaches roles and link state, and sorts by date', async () => {
-    const { calls, testSource, quizSource, formSource, inAppQuizSource, liveLessonSource, evidenceSettingsLoader, loadRoster, models } = build({
+    const { calls, testSource, practiceSource, quizSource, formSource, inAppQuizSource, liveLessonSource, evidenceSettingsLoader, loadRoster, models } = build({
         testResult: {
             rows: [testRow],
             sources: [{ sourceType: 'standards_test', sourceId: 'sa-1', title: 'Fractions test', date: '2026-11-05T00:00:00.000Z' }]
@@ -149,6 +159,7 @@ test('merges both sources, attaches roles and link state, and sorts by date', as
     });
     const service = createCollectUnitEvidence({
         testSource,
+        practiceSource,
         quizSource,
         formSource,
         inAppQuizSource,
@@ -203,7 +214,7 @@ test('a google form row picks up its link role and source state', async () => {
         percent: 75,
         role: null
     };
-    const { formSource, loadRoster, models, inAppQuizSource, liveLessonSource, evidenceSettingsLoader } = build({
+    const { formSource, practiceSource, loadRoster, models, inAppQuizSource, liveLessonSource, evidenceSettingsLoader } = build({
         formResult: {
             rows: [formRow],
             sources: [{ sourceType: 'google_form', sourceId: 'form-1', title: 'Fractions form', date: '2026-11-12T00:00:00.000Z' }]
@@ -212,6 +223,7 @@ test('a google form row picks up its link role and source state', async () => {
     });
     const service = createCollectUnitEvidence({
         testSource: { collect: async () => ({ rows: [], sources: [] }) },
+        practiceSource: { collect: async () => ({ rows: [], sources: [] }) },
         quizSource: { collect: async () => ({ rows: [], sources: [] }) },
         formSource,
         inAppQuizSource,
@@ -236,7 +248,7 @@ test('an unlinked gradebook row keeps the purpose its source derived', async () 
     const summativeRow = { ...quizRow, sourceId: 'g-test', purpose: 'summative' };
     const formativeRow = { ...quizRow, sourceId: 'g-quiz', purpose: 'formative', date: new Date('2026-11-11T00:00:00.000Z') };
     const {
-        testSource, quizSource, formSource, inAppQuizSource, liveLessonSource,
+        testSource, practiceSource, quizSource, formSource, inAppQuizSource, liveLessonSource,
         evidenceSettingsLoader, loadRoster, models
     } = build({
         quizResult: {
@@ -248,7 +260,7 @@ test('an unlinked gradebook row keeps the purpose its source derived', async () 
         }
     });
     const service = createCollectUnitEvidence({
-        testSource, quizSource, formSource, inAppQuizSource, liveLessonSource,
+        testSource, practiceSource, quizSource, formSource, inAppQuizSource, liveLessonSource,
         evidenceSettingsLoader, loadRoster, models
     });
 
@@ -264,7 +276,7 @@ test('an unlinked gradebook row keeps the purpose its source derived', async () 
 test('a link role still overrides a type-derived purpose', async () => {
     const row = { ...quizRow, sourceId: 'g-1', purpose: 'summative' };
     const {
-        testSource, quizSource, formSource, inAppQuizSource, liveLessonSource,
+        testSource, practiceSource, quizSource, formSource, inAppQuizSource, liveLessonSource,
         evidenceSettingsLoader, loadRoster, models
     } = build({
         quizResult: {
@@ -274,7 +286,7 @@ test('a link role still overrides a type-derived purpose', async () => {
         links: [{ role: 'quick_check', sourceType: 'gradebook_assessment', assessmentGroupId: 'g-1' }]
     });
     const service = createCollectUnitEvidence({
-        testSource, quizSource, formSource, inAppQuizSource, liveLessonSource,
+        testSource, practiceSource, quizSource, formSource, inAppQuizSource, liveLessonSource,
         evidenceSettingsLoader, loadRoster, models
     });
 
@@ -297,7 +309,7 @@ test('an unlinked google form is formative and its source carries that purpose',
         purpose: 'formative'
     };
     const {
-        testSource, quizSource, formSource, inAppQuizSource, liveLessonSource,
+        testSource, practiceSource, quizSource, formSource, inAppQuizSource, liveLessonSource,
         evidenceSettingsLoader, loadRoster, models
     } = build({
         formResult: {
@@ -306,7 +318,7 @@ test('an unlinked google form is formative and its source carries that purpose',
         }
     });
     const service = createCollectUnitEvidence({
-        testSource, quizSource, formSource, inAppQuizSource, liveLessonSource,
+        testSource, practiceSource, quizSource, formSource, inAppQuizSource, liveLessonSource,
         evidenceSettingsLoader, loadRoster, models
     });
 
@@ -317,9 +329,10 @@ test('an unlinked google form is formative and its source carries that purpose',
 });
 
 test('a unit without standards returns the roster but collects nothing', async () => {
-    const { calls, testSource, quizSource, formSource, inAppQuizSource, liveLessonSource, evidenceSettingsLoader, loadRoster, models } = build();
+    const { calls, testSource, practiceSource, quizSource, formSource, inAppQuizSource, liveLessonSource, evidenceSettingsLoader, loadRoster, models } = build();
     const service = createCollectUnitEvidence({
         testSource,
+        practiceSource,
         quizSource,
         formSource,
         inAppQuizSource,
@@ -339,9 +352,10 @@ test('a unit without standards returns the roster but collects nothing', async (
 });
 
 test('an empty roster skips both sources', async () => {
-    const { calls, testSource, quizSource, formSource, inAppQuizSource, liveLessonSource, evidenceSettingsLoader, models } = build();
+    const { calls, testSource, practiceSource, quizSource, formSource, inAppQuizSource, liveLessonSource, evidenceSettingsLoader, models } = build();
     const service = createCollectUnitEvidence({
         testSource,
+        practiceSource,
         quizSource,
         formSource,
         inAppQuizSource,
@@ -367,6 +381,7 @@ test('evidence settings and the academic-year range reach every source', async (
 
     for (const sourceScope of [
         built.calls.testScope,
+        built.calls.practiceScope,
         built.calls.quizScope,
         built.calls.formScope,
         built.calls.inAppScope,
@@ -454,4 +469,76 @@ test('an in-app quiz linked as a standard_assignment picks up the unit role', as
     const source = result.sources.find((item) => item.sourceId === 'as-9');
     assert.equal(source.linked, true);
     assert.equal(source.role, 'unit_test');
+});
+
+test('a unit role still overrides the purpose but a teaching-only row never reaches the year level', async () => {
+    const teachingOnlyRow = {
+        studentId: 'stu-1',
+        standardId: 'std-1',
+        sourceType: 'in_app_quiz',
+        sourceId: 'as-9',
+        sourceTitle: 'Classwork quiz',
+        date: new Date('2026-11-08T00:00:00.000Z'),
+        percent: 90,
+        scoredPoints: 4,
+        purpose: 'formative',
+        teachingOnly: true
+    };
+    const built = build({
+        inAppQuizResult: {
+            rows: [teachingOnlyRow],
+            sources: [{ sourceType: 'in_app_quiz', sourceId: 'as-9', title: 'Classwork quiz', date: '2026-11-08T00:00:00.000Z' }]
+        },
+        links: [{ role: 'unit_test', sourceType: 'standard_assignment', standardAssignment: 'as-9', assessmentGroupId: null }]
+    });
+    const service = createCollectUnitEvidence(depsOf(built));
+
+    const result = await service.collectUnitEvidence(scope);
+
+    assert.equal(result.rows[0].role, 'unit_test');
+    assert.equal(result.rows[0].purpose, 'summative');
+    assert.equal(result.rows[0].teachingOnly, true);
+    assert.equal(
+        reportedLevelFor({ evidenceRows: result.rows, standard: { id: 'std-1' } }).level,
+        null
+    );
+});
+
+test('a standards practice row merges with its link role and keeps its teaching-only flag', async () => {
+    const practiceRow = {
+        studentId: 'stu-1',
+        standardId: 'std-1',
+        sourceType: 'standards_practice',
+        sourceId: 'pa-1',
+        sourceTitle: 'Fractions practice',
+        date: new Date('2026-11-07T00:00:00.000Z'),
+        percent: 90,
+        scoredPoints: 3,
+        purpose: 'formative',
+        teachingOnly: true
+    };
+    const built = build({
+        practiceResult: {
+            rows: [practiceRow],
+            sources: [{ sourceType: 'standards_practice', sourceId: 'pa-1', title: 'Fractions practice', date: '2026-11-05T00:00:00.000Z' }]
+        },
+        links: [{ role: 'unit_test', sourceType: 'standard_assignment', standardAssignment: 'pa-1', assessmentGroupId: null }]
+    });
+    const service = createCollectUnitEvidence(depsOf(built));
+
+    const result = await service.collectUnitEvidence(scope);
+
+    const row = result.rows.find((item) => item.sourceType === 'standards_practice');
+    assert.equal(row.role, 'unit_test');
+    assert.equal(row.purpose, 'summative');
+    assert.equal(row.teachingOnly, true);
+    assert.equal(
+        reportedLevelFor({ evidenceRows: result.rows, standard: { id: 'std-1' } }).level,
+        null
+    );
+
+    const source = result.sources.find((item) => item.sourceId === 'pa-1');
+    assert.equal(source.linked, true);
+    assert.equal(source.role, 'unit_test');
+    assert.equal(result.sources[0].purpose, 'summative');
 });

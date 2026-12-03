@@ -51,6 +51,26 @@ export const decisionPresentation = (decision) => DECISION_PRESENTATION[decision
 // question, so the grid flags it instead of implying question-level accuracy.
 export const isLowerPrecision = (precision) => Boolean(precision) && precision !== 'question';
 
+// The marker's accessible name repeats the honest outcome, so colour is never
+// the only signal. A cycle whose outcomes could not be computed still marks
+// the student with the neutral "In support" label.
+export const supportOutcomeLabelKey = (outcome) => {
+  if (outcome === 'met_after_support') return 'unitResults.cycle.outcome.met';
+  if (outcome === 'still_not_yet') return 'unitResults.cycle.outcome.stillNotYet';
+  if (outcome === 'practice_not_done') return 'unitResults.cycle.outcome.practiceNotDone';
+  if (outcome === 'no_new_evidence') return 'unitResults.cycle.outcome.noNewEvidence';
+  return 'unitResults.grid.inSupport';
+};
+
+export const sourceTypeLabelKey = (sourceType) => {
+  if (sourceType === 'standards_test') return 'hub.assessments.sourceTypes.standard_assignment';
+  if (sourceType === 'standards_practice') return 'hub.assessments.sourceTypes.standards_practice';
+  if (sourceType === 'google_form') return 'hub.assessments.sourceTypes.google_form';
+  if (sourceType === 'in_app_quiz') return 'hub.assessments.sourceTypes.in_app_quiz';
+  if (sourceType === 'live_lesson') return 'hub.assessments.sourceTypes.live_lesson';
+  return 'hub.assessments.sourceTypes.gradebook_assessment';
+};
+
 export const cellKey = (studentId, standardId) => `${studentId}:${standardId}`;
 
 export const indexCells = (cells = []) => {
@@ -69,6 +89,23 @@ export const indexSummaries = (summaries = []) => {
     map.set(summary.standardId, summary);
   }
   return map;
+};
+
+// "Start here" shows up to `max` standards whose suggested response is more
+// than "keep collecting evidence", in the order the summaries arrive (priority
+// first, then most not yet), and only when enough students were assessed.
+export const selectStartHere = (standards = [], summaries = [], { minPoints = 3, max = 3 } = {}) => {
+  const summaryMap = indexSummaries(summaries);
+  const items = [];
+  for (const standard of Array.isArray(standards) ? standards : []) {
+    const summary = summaryMap.get(standard.id);
+    if (!summary || !summary.decision || summary.decision === 'none') continue;
+    const assessed = (Number(summary.met) || 0) + (Number(summary.notYet) || 0);
+    if (assessed < minPoints) continue;
+    items.push({ standard, summary, assessed });
+    if (items.length >= max) break;
+  }
+  return items;
 };
 
 export const hasAnyEvidence = (cells = []) => (Array.isArray(cells) ? cells : [])

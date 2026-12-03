@@ -4,7 +4,7 @@ export const UNIT_ASSESSMENT_SOURCE_TYPES = ['standard_assignment', 'gradebook_a
 
 export const UNIT_RESOURCE_KINDS = ['link', 'drive_file', 'live_lesson'];
 
-export const EVIDENCE_SOURCE_TYPES = ['standards_test', 'gradebook_assessment', 'google_form', 'in_app_quiz', 'live_lesson'];
+export const EVIDENCE_SOURCE_TYPES = ['standards_test', 'standards_practice', 'gradebook_assessment', 'google_form', 'in_app_quiz', 'live_lesson'];
 
 export const EVIDENCE_PRECISION = ['question', 'standard_section', 'whole_assessment'];
 

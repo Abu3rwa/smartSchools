@@ -6,18 +6,34 @@ const DEFAULT_ACADEMIC_EXCELLENCE_RETEACH = Object.freeze({
 
 export const EVIDENCE_LIVE_LESSON_MODES = ['off', 'teaching_only', 'full'];
 
-// Which assessments count as evidence (plan §5.2 / Q4, Q10, Q11). Quiz and
-// Test are on; homework, classwork and projects are opt-in per school. Live
-// lesson answers count for teaching status only unless the school says
-// otherwise, and plain gradebook marks never count unless switched on.
+// D1: every assessment type is Year level / Teaching status only / Not used.
+export const EVIDENCE_TYPE_MODES = ['year_level', 'teaching_only', 'off'];
+
+// Quiz and Test reach the year level by default; homework, classwork and
+// projects feed the current teaching picture unless the school changes them.
+export const DEFAULT_EVIDENCE_TYPE_MODE = Object.freeze({
+    quiz: 'year_level',
+    test: 'year_level',
+    homework: 'teaching_only',
+    classwork: 'teaching_only',
+    project: 'teaching_only'
+});
+
+// Read a stored value leniently: the three modes pass through, and the legacy
+// booleans map true → year level and false → teaching status only (D1), so old
+// documents keep working without a migration. Anything else is null.
+export const normalizeEvidenceTypeMode = (value) => {
+    if (EVIDENCE_TYPE_MODES.includes(value)) return value;
+    if (value === true || value === 'true') return 'year_level';
+    if (value === false || value === 'false') return 'teaching_only';
+    return null;
+};
+
+// Which assessments count as evidence (plan §5.2 / Q4, Q10, Q11). Live lesson
+// answers count for teaching status only unless the school says otherwise, and
+// plain gradebook marks never count unless switched on.
 const DEFAULT_ACADEMIC_EXCELLENCE_EVIDENCE = Object.freeze({
-    assignmentTypes: Object.freeze({
-        quiz: true,
-        test: true,
-        homework: false,
-        classwork: false,
-        project: false
-    }),
+    assignmentTypes: DEFAULT_EVIDENCE_TYPE_MODE,
     liveLessons: 'teaching_only',
     gradebookMarks: false
 });
@@ -35,10 +51,9 @@ const normalizeEvidence = (input = {}) => {
     const source = isPlainObject(input) ? input : {};
     const types = isPlainObject(source.assignmentTypes) ? source.assignmentTypes : {};
     const assignmentTypes = {};
-    for (const key of Object.keys(DEFAULT_ACADEMIC_EXCELLENCE_EVIDENCE.assignmentTypes)) {
-        assignmentTypes[key] = typeof types[key] === 'boolean'
-            ? types[key]
-            : DEFAULT_ACADEMIC_EXCELLENCE_EVIDENCE.assignmentTypes[key];
+    for (const key of Object.keys(DEFAULT_EVIDENCE_TYPE_MODE)) {
+        assignmentTypes[key] = normalizeEvidenceTypeMode(types[key])
+            || DEFAULT_EVIDENCE_TYPE_MODE[key];
     }
 
     return {
@@ -69,9 +84,12 @@ export const validateEvidenceSettings = (input) => {
             fail('evidence.assignmentTypes', 'Assignment types must be an object');
         }
         for (const [key, value] of Object.entries(input.assignmentTypes)) {
-            if (!(key in DEFAULT_ACADEMIC_EXCELLENCE_EVIDENCE.assignmentTypes)) continue;
-            if (typeof value !== 'boolean') {
-                fail(`evidence.assignmentTypes.${key}`, `The ${key} switch must be true or false`);
+            if (!(key in DEFAULT_EVIDENCE_TYPE_MODE)) continue;
+            if (!normalizeEvidenceTypeMode(value)) {
+                fail(
+                    `evidence.assignmentTypes.${key}`,
+                    `The ${key} mode must be year_level, teaching_only or off`
+                );
             }
         }
     }

@@ -2,6 +2,14 @@ import { useFeatureNamespaces } from "../../../../i18n/useFeatureNamespaces";
 
 const ASSIGNMENT_TYPES = ["quiz", "test", "homework", "classwork", "project"];
 const LIVE_LESSON_MODES = ["off", "teaching_only", "full"];
+// D1: each assessment type counts at the year level, for teaching status only,
+// or not at all.
+const ASSIGNMENT_TYPE_MODES = ["year_level", "teaching_only", "off"];
+const ASSIGNMENT_TYPE_MODE_LABELS = {
+  year_level: "yearLevel",
+  teaching_only: "teachingOnly",
+  off: "off",
+};
 
 const SettingsRow = ({ label, hint, children }) => (
   <div className="admin-ae-setting-row">
@@ -27,16 +35,21 @@ const EvidenceSettings = ({ settings, updateSettingField }) => {
       <p className="admin-ae-setting-note">{t("settings.evidence.intro")}</p>
 
       <strong style={{ fontSize: "0.9rem", marginTop: "0.75rem" }}>{t("settings.evidence.typesHeading")}</strong>
+      <p className="admin-ae-setting-note">{t("settings.evidence.hints.assignmentTypes")}</p>
       {ASSIGNMENT_TYPES.map((key) => (
         <SettingsRow key={key} label={typeLabel(key)}>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={assignmentTypes[key] === true}
+          <select
+            className="admin-ae-select"
             aria-label={typeLabel(key)}
-            className={`admin-ae-toggle ${assignmentTypes[key] === true ? "on" : "off"}`}
-            onClick={() => updateSettingField(`evidence.assignmentTypes.${key}`, assignmentTypes[key] !== true)}
-          />
+            value={ASSIGNMENT_TYPE_MODES.includes(assignmentTypes[key]) ? assignmentTypes[key] : "year_level"}
+            onChange={(event) => updateSettingField(`evidence.assignmentTypes.${key}`, event.target.value)}
+          >
+            {ASSIGNMENT_TYPE_MODES.map((mode) => (
+              <option key={mode} value={mode}>
+                {t(`settings.evidence.modes.${ASSIGNMENT_TYPE_MODE_LABELS[mode]}`)}
+              </option>
+            ))}
+          </select>
         </SettingsRow>
       ))}
 

@@ -19,6 +19,11 @@ import {
     listReteachCycles,
     getReteachCycle,
     updateReteachCycle,
+    getSupportPack,
+    createSupportPack,
+    getSupportPrompt,
+    getStandardHistory,
+    getStandardLiveGroupMembers,
     setStandardLevelOverride,
     clearStandardLevelOverride,
     getGradebookAssessmentTags,
@@ -50,7 +55,11 @@ import {
     reteachCycleBodySchema,
     reteachCycleIdParamSchema,
     reteachCycleUpdateBodySchema,
+    supportPackBodySchema,
+    supportPromptQuerySchema,
     standardStudentParamSchema,
+    standardHistoryQuerySchema,
+    standardLiveGroupBodySchema,
     levelOverrideBodySchema
 } from '../validators/curriculumLoopValidators.js';
 
@@ -86,6 +95,29 @@ router.get(
     '/class-results',
     validateRequestSchema({ querySchema: curriculumUnitsQuerySchema }),
     getClassResults
+);
+
+// Full answer history for one student × standard, in a unit or across the year.
+router.get(
+    '/students/:studentId/standards/:standardId/history',
+    validateRequestSchema({
+        paramsSchema: standardStudentParamSchema,
+        querySchema: standardHistoryQuerySchema
+    }),
+    getStandardHistory
+);
+
+// Maps the picked students to their app accounts so a Live Lesson group can be
+// made through the existing /api/live/groups route. Students without accounts
+// are reported back, never dropped.
+router.post(
+    '/units/:unitKey/standards/:standardId/live-group-members',
+    validateRequestSchema({
+        paramsSchema: unitStandardParamSchema,
+        querySchema: curriculumUnitsQuerySchema,
+        bodySchema: standardLiveGroupBodySchema
+    }),
+    getStandardLiveGroupMembers
 );
 
 // School-wide standards summary for admins and department principals.
@@ -165,6 +197,30 @@ router.patch(
         bodySchema: reteachCycleUpdateBodySchema
     }),
     updateReteachCycle
+);
+
+router.get(
+    '/reteach-cycles/:id/support-pack',
+    validateRequestSchema({ paramsSchema: reteachCycleIdParamSchema }),
+    getSupportPack
+);
+
+router.post(
+    '/reteach-cycles/:id/support-pack',
+    validateRequestSchema({
+        paramsSchema: reteachCycleIdParamSchema,
+        bodySchema: supportPackBodySchema
+    }),
+    createSupportPack
+);
+
+router.get(
+    '/reteach-cycles/:id/support-prompt',
+    validateRequestSchema({
+        paramsSchema: reteachCycleIdParamSchema,
+        querySchema: supportPromptQuerySchema
+    }),
+    getSupportPrompt
 );
 
 router.put(

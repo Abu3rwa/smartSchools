@@ -34,6 +34,10 @@ import { describeObjectiveAnswer } from "../services/assessment/answerFormat.js"
 import { isAssessmentResultVisible } from "../services/assessment/resultVisibility.js";
 import { syncGeneralTestGrade } from "../services/generalTestGradebookService.js";
 import {
+  isSupportRecheckLocked,
+  loadSupportLocks,
+} from "../services/curriculumLoop/supportRecheckLock.js";
+import {
   approveInAppQuizStudent,
   gradeInAppQuizStudent,
   listInAppQuizReviews,
@@ -1406,6 +1410,14 @@ export const getMyAssignments = asyncHandler(async (req, res) => {
     );
   }
 
+  // A support-pack re-check is listed but not openable until the student
+  // finishes the practice it points at. One batched read for the whole page.
+  const supportLocks = await loadSupportLocks({
+    schoolId: req.schoolId,
+    studentId: student._id,
+    assignments: practiceableAssignments,
+  });
+
   // Calculate mastery for each assignment
   const assignmentsWithProgress = await Promise.all(
     practiceableAssignments.map(async (a) => {
@@ -1464,6 +1476,7 @@ export const getMyAssignments = asyncHandler(async (req, res) => {
               resultsVisible: assessmentResultsVisible,
             }
           : null,
+        supportLock: supportLocks.get(a._id.toString()) || null,
       };
     }),
   );
@@ -1541,6 +1554,21 @@ export const generateQuestion = asyncHandler(async (req, res) => {
     return res.status(403).json({
       success: false,
       message: "This practice window is currently closed",
+    });
+  }
+
+  // A support-pack re-check opens only after the practice is finished. This
+  // covers both starting the session and opening an item in it.
+  const recheckLocked = await isSupportRecheckLocked({
+    schoolId: req.schoolId,
+    assignment,
+    studentId: student._id,
+  });
+  if (recheckLocked) {
+    return res.status(403).json({
+      success: false,
+      code: "SUPPORT_RECHECK_LOCKED",
+      message: "Opens after your practice",
     });
   }
 

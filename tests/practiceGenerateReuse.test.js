@@ -70,6 +70,8 @@ const invoke = async (
     pendingAttempt = null,
     pool = null,
     consumedCount = 0,
+    supportLink = null,
+    sessionCompleted = false,
   } = {},
 ) => {
   const captures = { findOneFilter: null, countFilter: null, creates: [] };
@@ -93,7 +95,11 @@ const invoke = async (
       },
       practiceConfig: { sessionType },
       assessmentConfig: { resultsVisibility: "immediate" },
+      supportLink,
     }),
+  );
+  t.mock.method(PracticeSession, "exists", async () =>
+    sessionCompleted ? { _id: sessionId } : null,
   );
   t.mock.method(StandardQuestionPool, "findOne", () => leanChain(pool));
   t.mock.method(StandardsGradebookEntry, "findOne", () => leanChain(null));
@@ -208,4 +214,18 @@ test("only consumed answers advance the pool index; pending rows never do", asyn
   assert.equal(captures.creates[0].questionText, "Pool question two");
   assert.equal(captures.creates[0].attemptNumber, 4);
   assert.equal(response.body.data.question.attemptNumber, 4);
+});
+
+test("a support re-check refuses to open before its practice is finished", async (t) => {
+  const { response } = await invoke(t, {
+    sessionType: "assessment",
+    supportLink: {
+      reteachCycle: "507f1f77bcf86cd799439091",
+      unlockAfter: "507f1f77bcf86cd799439092",
+    },
+    sessionCompleted: false,
+  });
+
+  assert.equal(response.statusCode, 403);
+  assert.equal(response.body.code, "SUPPORT_RECHECK_LOCKED");
 });

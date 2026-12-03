@@ -127,7 +127,14 @@ const buildService = (overrides = {}) => {
     return { service, calls };
 };
 
-const scope = { req: { schoolId: 'school1' }, classId: 'class1', subjectId: 'subject1', academicYear: '2025-2026', unitKey: 'unit1', standardId: 'std1' };
+const scope = {
+    req: { schoolId: 'school1', user: { uiPreferences: { academicExcellenceAiExplain: true } } },
+    classId: 'class1',
+    subjectId: 'subject1',
+    academicYear: '2025-2026',
+    unitKey: 'unit1',
+    standardId: 'std1'
+};
 
 test('getSummary builds a summary, merges questions by number and caches the result', async () => {
     const { service, calls } = buildService();
@@ -180,5 +187,51 @@ test('getSummary rejects an unreadable AI reply instead of returning empty text'
     await assert.rejects(
         () => service.getSummary(scope),
         (error) => error.code === 'MISCONCEPTION_SUMMARY_INVALID'
+    );
+});
+
+test('the server refuses AI explanations while the teacher switch is off', async () => {
+    let called = false;
+    const { service } = buildService({
+        ai: async () => {
+            called = true;
+            return { text: '{}' };
+        }
+    });
+    const offScope = {
+        ...scope,
+        req: { schoolId: 'school1', user: { uiPreferences: { academicExcellenceAiExplain: false } } }
+    };
+
+    await assert.rejects(
+        () => service.getSummary(offScope),
+        (error) => error.code === 'AE_AI_EXPLAIN_OFF' && error.statusCode === 403
+    );
+    assert.equal(called, false, 'no AI call is made while the switch is off');
+});
+
+test('question stats cover every PracticeAttempt-based item, not only tests', async () => {
+    const queried = [];
+    const models = {
+        StandardAssignment: { find: () => chain([{ _id: 'test1' }, { _id: 'practice1' }, { _id: 'quiz1' }]) },
+        PracticeAttempt: {
+            find: (query) => {
+                queried.push(query);
+                return chain([
+                    attempt({ studentAnswer: 'B' }),
+                    attempt({ studentAnswer: 'C' }),
+                    attempt({ studentAnswer: 'B' })
+                ]);
+            }
+        }
+    };
+    const { service } = buildService({ models });
+
+    const result = await service.getSummary(scope);
+    assert.equal(result.questionsAnalysed, 1);
+    assert.deepEqual(
+        [...queried[0].assignment.$in].sort(),
+        ['practice1', 'quiz1', 'test1'],
+        'practice and quiz assignments are included alongside the test'
     );
 });

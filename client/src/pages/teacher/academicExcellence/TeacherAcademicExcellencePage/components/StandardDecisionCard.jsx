@@ -13,6 +13,9 @@ const StandardDecisionCard = ({
   readOnly = false,
   busy = false,
   onDecide,
+  onCloseCycle,
+  onExplain,
+  onMakeGroup,
   reteach
 }) => {
   const [supportOpen, setSupportOpen] = useState(false);
@@ -56,7 +59,7 @@ const StandardDecisionCard = ({
   const canChoose = !readOnly && assessed > 0 && !busy;
 
   return (
-    <article className="unit-results-decision-card">
+    <article className="unit-results-decision-card" id={`ae-decision-${standard.id}`}>
       <header className="unit-results-decision-header">
         <div className="unit-results-decision-title">
           {standard.isPriority && (
@@ -96,7 +99,37 @@ const StandardDecisionCard = ({
             <span className="unit-results-decision-label">{t('unitResults.cycle.label')}:</span>{' '}
             {t(decisionPresentation(cycle.decision).labelKey)}
           </p>
-          {cycle.status === 'open' && (
+          {cycle.status === 'open' && cycle.outcomes && (
+            <>
+              <p className="unit-results-cycle-counts">
+                {t('unitResults.cycle.supported')} {cycle.outcomes.counts.supported}
+                {' · '}
+                {t('unitResults.cycle.outcome.met')} {cycle.outcomes.counts.metAfterSupport}
+                {' · '}
+                {t('unitResults.cycle.outcome.stillNotYet')} {cycle.outcomes.counts.stillNotYet}
+                {cycle.outcomes.counts.practiceNotDone > 0 && (
+                  <> {' · '} {t('unitResults.cycle.outcome.practiceNotDone')} {cycle.outcomes.counts.practiceNotDone}</>
+                )}
+                {cycle.outcomes.counts.noNewEvidence > 0 && (
+                  <> {' · '} {t('unitResults.cycle.outcome.noNewEvidence')} {cycle.outcomes.counts.noNewEvidence}</>
+                )}
+              </p>
+              {cycle.outcomes.readyToClose && (
+                <div className="unit-results-cycle-actions">
+                  <span className="unit-results-cycle-ready">{t('unitResults.cycle.readyToClose')}</span>
+                  <button
+                    type="button"
+                    className="teacher-ae-btn"
+                    onClick={() => onCloseCycle?.(cycle)}
+                    disabled={busy}
+                  >
+                    {t('unitResults.cycle.close')}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+          {cycle.status === 'open' && !cycle.outcomes && (
             <p className="unit-results-cycle-counts">
               {t('unitResults.cycle.beforeAfter', {
                 before: cycle.baseline?.notYetCount ?? 0,
@@ -183,10 +216,27 @@ const StandardDecisionCard = ({
         </div>
       )}
 
+      {!readOnly && (onExplain || (onMakeGroup && notYetStudents.length > 0)) && (
+        <div className="unit-results-explain">
+          {onExplain && assessed > 0 && (
+            <button type="button" className="teacher-ae-btn" onClick={onExplain} disabled={busy}>
+              {t('aiExplain.button')}
+            </button>
+          )}
+          {onMakeGroup && notYetStudents.length > 0 && (
+            <button type="button" className="teacher-ae-btn" onClick={onMakeGroup} disabled={busy}>
+              {t('liveGroup.button')}
+            </button>
+          )}
+        </div>
+      )}
+
       {notYet > 0 && !readOnly && cycle?.status === 'open' && reteach && (
         <ReteachActionMenu
           t={t}
           busy={reteach.busy}
+          onBuildPack={reteach.onBuildPack}
+          onCopyPrompt={reteach.onCopyPrompt}
           onPlanLesson={reteach.onPlanLesson}
           onAssignPractice={reteach.onAssignPractice}
           onScheduleRecheck={reteach.onScheduleRecheck}

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createInAppQuizEvidenceSource } from '../services/curriculumLoop/evidence/inAppQuizEvidenceSource.js';
+import { currentStatusFor, reportedLevelFor } from '../services/curriculumLoop/decisions/standardLevelPolicy.js';
 
 const chain = (value) => {
     const wrapper = {
@@ -130,6 +131,8 @@ test('tagged questions become one question-precision row per standard and quiz',
     assert.equal(std1.possible, 2);
     assert.equal(std1.percent, 50);
     assert.equal(std1.precision, 'question');
+    assert.equal(std1.purpose, 'summative');
+    assert.equal(std1.teachingOnly, false);
     assert.equal(std1.scoredPoints, 2);
     assert.deepEqual(std1.questions.map((q) => q.questionKey), ['q1', 'q2']);
     assert.equal(std1.questions[1].isCorrect, false);
@@ -147,7 +150,7 @@ test('tagged questions become one question-precision row per standard and quiz',
     }]);
 });
 
-test('a quiz whose gradebook category is switched off contributes nothing', async () => {
+test('a quiz whose type is not used contributes nothing', async () => {
     const { calls, models } = build({
         assignments: [generalTest({ gradebookCategory: 'classwork' })],
         standards: [{ _id: 'std-main', category: 'other' }],
@@ -156,11 +159,94 @@ test('a quiz whose gradebook category is switched off contributes nothing', asyn
     });
     const source = createInAppQuizEvidenceSource({ models });
 
-    const result = await source.collect(scope);
+    const result = await source.collect({
+        ...scope,
+        evidence: { assignmentTypes: { classwork: 'off' } }
+    });
 
     assert.deepEqual(result.rows, []);
     assert.deepEqual(result.sources, []);
     assert.equal(calls.poolQuery, undefined);
+});
+
+test('a classwork quiz in teaching mode makes a formative teaching-only row', async () => {
+    const { models } = build({
+        assignments: [generalTest({ gradebookCategory: 'classwork' })],
+        standards: [{ _id: 'std-main', category: 'other' }],
+        pools: [pool([question('q1', 'std-1')])],
+        attempts: [attempt({ questionId: 'q1', isCorrect: true })]
+    });
+    const source = createInAppQuizEvidenceSource({ models });
+
+    const result = await source.collect({
+        ...scope,
+        evidence: { assignmentTypes: { classwork: 'teaching_only' } }
+    });
+
+    assert.equal(result.rows.length, 1);
+    assert.equal(result.rows[0].purpose, 'formative');
+    assert.equal(result.rows[0].teachingOnly, true);
+});
+
+test('a quiz in year-level mode makes a summative row that can reach the reported level', async () => {
+    const { models } = build({
+        assignments: [generalTest({ gradebookCategory: 'quiz' })],
+        standards: [{ _id: 'std-main', category: 'other' }],
+        pools: [pool([
+            question('q1', 'std-1'),
+            question('q2', 'std-1'),
+            question('q3', 'std-1')
+        ])],
+        attempts: [
+            attempt({ questionId: 'q1', isCorrect: true }),
+            attempt({ questionId: 'q2', isCorrect: true }),
+            attempt({ questionId: 'q3', isCorrect: true })
+        ]
+    });
+    const source = createInAppQuizEvidenceSource({ models });
+
+    const result = await source.collect({
+        ...scope,
+        evidence: { assignmentTypes: { quiz: 'year_level' } }
+    });
+
+    assert.equal(result.rows.length, 1);
+    const [row] = result.rows;
+    assert.equal(row.purpose, 'summative');
+    assert.equal(row.teachingOnly, false);
+    assert.equal(row.percent, 100);
+    assert.equal(row.scoredPoints, 3);
+
+    const level = reportedLevelFor({ evidenceRows: [row], standard: { id: 'std-1', masteryThreshold: 80 } });
+    assert.equal(level.level, 3);
+});
+
+test('a teaching-only row drives the current status but never the reported level', async () => {
+    const { models } = build({
+        assignments: [generalTest({ gradebookCategory: 'classwork' })],
+        standards: [{ _id: 'std-main', category: 'other' }],
+        pools: [pool([
+            question('q1', 'std-1'),
+            question('q2', 'std-1'),
+            question('q3', 'std-1')
+        ])],
+        attempts: [
+            attempt({ questionId: 'q1', isCorrect: true }),
+            attempt({ questionId: 'q2', isCorrect: true }),
+            attempt({ questionId: 'q3', isCorrect: true })
+        ]
+    });
+    const source = createInAppQuizEvidenceSource({ models });
+
+    const result = await source.collect({
+        ...scope,
+        evidence: { assignmentTypes: { classwork: 'teaching_only' } }
+    });
+
+    const [row] = result.rows;
+    assert.equal(row.percent, 100);
+    assert.equal(currentStatusFor({ evidenceRows: [row], standard: { id: 'std-1' } }).status, 'met');
+    assert.equal(reportedLevelFor({ evidenceRows: [row], standard: { id: 'std-1' } }).level, null);
 });
 
 test('untagged questions and standards outside the unit are ignored', async () => {

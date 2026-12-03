@@ -119,7 +119,8 @@ test('sums graded tagged questions per standard into one evidence row each', asy
     assert.equal(std1.percent, 75);
     assert.equal(std1.precision, 'question');
     assert.equal(std1.scoredPoints, 2);
-    assert.equal(std1.purpose, 'formative');
+    assert.equal(std1.purpose, 'summative');
+    assert.equal(std1.teachingOnly, false);
     assert.equal(std1.occasionDate, '2026-11-10');
     assert.deepEqual(std1.questions.map((question) => question.questionKey), ['q1', 'q2']);
     assert.equal(std1.questions[0].isCorrect, true);
@@ -201,25 +202,26 @@ test('an empty scope short-circuits without querying', async () => {
     assert.equal(calls.assignmentQuery, undefined);
 });
 
-test('a form on a homework assignment is off until the homework switch is on', async () => {
+test('a form on a homework assignment counts for teaching status only by default', async () => {
     const assignments = [formAssignment({ assignmentTypeKey: 'homework' })];
     const submissions = [submission([{ questionId: 'q1', score: 2, correct: true }])];
 
+    const byDefault = build({ assignments, submissions });
+    const defaultResult = await createGoogleFormEvidenceSource({ models: byDefault.models }).collect(scope);
+    assert.equal(defaultResult.rows.length, 1);
+    assert.equal(defaultResult.rows[0].purpose, 'formative');
+    assert.equal(defaultResult.rows[0].teachingOnly, true);
+
     const off = build({ assignments, submissions });
-    const offResult = await createGoogleFormEvidenceSource({ models: off.models }).collect(scope);
+    const offResult = await createGoogleFormEvidenceSource({ models: off.models }).collect({
+        ...scope,
+        evidence: { assignmentTypes: { homework: 'off' } }
+    });
     assert.deepEqual(offResult.rows, []);
     assert.equal(off.calls.tagQuery, undefined);
-
-    const on = build({ assignments, submissions });
-    const onResult = await createGoogleFormEvidenceSource({ models: on.models }).collect({
-        ...scope,
-        evidence: { assignmentTypes: { homework: true } }
-    });
-    assert.equal(onResult.rows.length, 1);
-    assert.equal(onResult.rows[0].percent, 100);
 });
 
-test('a form on a test-typed assignment counts by default', async () => {
+test('a form on a test-typed assignment counts at the year level by default', async () => {
     const { models } = build({
         assignments: [formAssignment({ assignmentTypeKey: 'test' })],
         submissions: [submission([{ questionId: 'q1', score: 2, correct: true }])]
@@ -230,6 +232,8 @@ test('a form on a test-typed assignment counts by default', async () => {
 
     assert.equal(result.rows.length, 1);
     assert.equal(result.rows[0].standardId, 'std-1');
+    assert.equal(result.rows[0].purpose, 'summative');
+    assert.equal(result.rows[0].teachingOnly, false);
 });
 
 const singleQuestionAssignment = (question) => formAssignment({

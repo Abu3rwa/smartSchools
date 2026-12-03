@@ -55,8 +55,10 @@
       "reviewNow": "Review Now",
       "viewResult": "View Result",
       "continue": "Continue",
-      "start": "Start"
+      "start": "Start",
+      "supportLocked": "Locked"
     },
+    "supportLockHint": "Opens after your practice",
     "review": {
       "title": "Review Queue",
       "dueAndUpcoming": "Due now: {{due}} · Upcoming: {{upcoming}}",

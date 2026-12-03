@@ -28,6 +28,22 @@ const reteachActionSchema = new mongoose.Schema({
     }
 }, { _id: false });
 
+const reteachBaselineStudentSchema = new mongoose.Schema({
+    student: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Student',
+        required: true
+    },
+    level: {
+        type: String,
+        default: 'no_evidence'
+    },
+    latestDate: {
+        type: Date,
+        default: null
+    }
+}, { _id: false });
+
 const reteachBaselineSchema = new mongoose.Schema({
     notYetCount: {
         type: Number,
@@ -42,6 +58,12 @@ const reteachBaselineSchema = new mongoose.Schema({
     at: {
         type: Date,
         default: Date.now
+    },
+    // Per-student status at creation. Optional: cycles created before this
+    // field existed still render, they just have no "before" value.
+    students: {
+        type: [reteachBaselineStudentSchema],
+        default: []
     }
 }, { _id: false });
 
