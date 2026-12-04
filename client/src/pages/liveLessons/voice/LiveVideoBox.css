@@ -1,0 +1,320 @@
+.live-video-box {
+  position: absolute;
+  z-index: 30;
+  width: 240px;
+  max-width: min(240px, calc(100% - 16px));
+  border: 1px solid #dce6e5;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 10px 26px rgba(15, 46, 63, 0.22);
+  color: #203b4b;
+  font-size: 0.72rem;
+  overflow: hidden;
+  touch-action: none;
+}
+.live-video-box.corner-be { inset-block-end: 12px; inset-inline-end: 12px; }
+.live-video-box.corner-bs { inset-block-end: 12px; inset-inline-start: 12px; }
+.live-video-box.corner-te { inset-block-start: 12px; inset-inline-end: 12px; }
+.live-video-box.corner-ts { inset-block-start: 12px; inset-inline-start: 12px; }
+.live-video-box.dragging { z-index: 40; cursor: grabbing; }
+
+.live-video-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  padding: 0.3rem 0.4rem;
+  background: #eef6f2;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.live-video-box.dragging .live-video-box-head { cursor: grabbing; }
+.live-video-box-title {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.3rem;
+  overflow: hidden;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.live-video-box-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.15rem;
+}
+.live-video-box-icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  color: #405969;
+  background: none;
+  cursor: pointer;
+}
+.live-video-box-icon:hover { background: #dfece7; }
+.live-video-box-icon:focus-visible {
+  outline: 2px solid #203b4b;
+  outline-offset: 1px;
+}
+
+.live-video-box-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+}
+.live-video-box-tiles.single { grid-template-columns: minmax(0, 1fr); }
+.live-video-box-cell { min-width: 0; }
+.live-video-box-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 10px 6px;
+  color: #68767d;
+  text-align: center;
+}
+.live-video-box-footer { padding: 0 4px 6px; }
+.live-video-box-footer > button {
+  width: 100%;
+  min-height: 30px;
+  border: 1px solid #f2c0b8;
+  border-radius: 8px;
+  color: #9b2c1c;
+  background: #fff0ed;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.live-video-box.hidden {
+  width: auto;
+  max-width: none;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+/* A student's collapsed box is one small tile, not an empty bar, so they still see the teacher. */
+.live-video-box.mini { width: 168px; }
+.live-video-box.mini .live-video-box-tiles { padding: 4px; }
+.live-video-box-show {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0 0.6rem;
+  border: 1px solid #dce6e5;
+  border-radius: 999px;
+  color: #203b4b;
+  background: #fff;
+  box-shadow: 0 6px 16px rgba(15, 46, 63, 0.18);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.live-video-box-show:focus-visible {
+  outline: 2px solid #203b4b;
+  outline-offset: 2px;
+}
+
+/* In fullscreen the box becomes a thin strip so it takes as little of the slide as possible. */
+.live-video-box.fullscreen {
+  width: min(520px, calc(100% - 16px));
+}
+.live-video-box.fullscreen .live-video-box-tiles {
+  display: flex;
+  overflow-x: auto;
+}
+.live-video-box.fullscreen .live-video-box-cell { flex: 0 0 104px; }
+
+.live-video-tile {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #101b22;
+}
+.live-video-tile-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.live-video-tile-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  color: #c8d6d2;
+  text-align: center;
+  font-size: 0.66rem;
+}
+.live-video-tile-name {
+  position: absolute;
+  inset-block-end: 4px;
+  inset-inline-start: 4px;
+  max-width: calc(100% - 8px);
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(9, 26, 36, 0.72);
+  font-size: 0.6rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live-video-tile-badge {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-start: 4px;
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  color: #805b13;
+  background: #fff8e2;
+  font-size: 0.6rem;
+  font-weight: 800;
+}
+.live-video-tile-action {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  min-height: 24px;
+  padding: 0 0.4rem;
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(9, 26, 36, 0.72);
+  font: inherit;
+  font-size: 0.6rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.live-video-tile-action.on { background: #17654b; }
+.live-video-tile-action:disabled { cursor: progress; opacity: 0.6; }
+.live-video-tile-action:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+.live-video-self-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0 2px 2px;
+  color: #17654b;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+.live-video-label-button {
+  min-height: 30px;
+  padding: 0 0.6rem;
+  border: 1px solid #f2c0b8;
+  border-radius: 8px;
+  color: #9b2c1c;
+  background: #fff0ed;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.live-video-label-button:focus-visible {
+  outline: 2px solid #203b4b;
+  outline-offset: 2px;
+}
+
+/* The student's one-time camera permission card. */
+.live-camera-card {
+  position: absolute;
+  z-index: 31;
+  inset-block-end: 12px;
+  inset-inline-start: 12px;
+  width: min(280px, calc(100% - 16px));
+  padding: 0.6rem 0.7rem;
+  border: 1px solid #dce6e5;
+  border-radius: 12px;
+  color: #203b4b;
+  background: #fff;
+  box-shadow: 0 10px 26px rgba(15, 46, 63, 0.22);
+  font-size: 0.74rem;
+}
+.live-camera-card p { margin: 0; }
+.live-camera-card-title { font-weight: 800; }
+.live-camera-card-text { margin-block-start: 0.2rem !important; color: #4b6573; }
+.live-camera-card-actions {
+  display: flex;
+  gap: 0.4rem;
+  margin-block-start: 0.5rem;
+}
+.live-camera-card-allow {
+  min-height: 32px;
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  background: #17654b;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.live-camera-card-allow:disabled { cursor: progress; opacity: 0.6; }
+.live-camera-card-dismiss {
+  min-height: 32px;
+  padding: 0 0.6rem;
+  border: 1px solid #dce6e5;
+  border-radius: 999px;
+  color: #405969;
+  background: #f8fbfa;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.live-camera-card-allow:focus-visible,
+.live-camera-card-dismiss:focus-visible {
+  outline: 2px solid #203b4b;
+  outline-offset: 2px;
+}
+
+[data-theme="dark"] .live-video-box {
+  border-color: #2b3d47;
+  color: #dfe9e6;
+  background: rgba(20, 35, 43, 0.97);
+}
+[data-theme="dark"] .live-video-box-head { background: #1b2f38; }
+[data-theme="dark"] .live-video-box-icon { color: #c3d3cf; }
+[data-theme="dark"] .live-video-box-icon:hover { background: #27414c; }
+[data-theme="dark"] .live-video-box-empty { color: #9fb2bb; }
+[data-theme="dark"] .live-video-box-show {
+  border-color: #2b3d47;
+  color: #dfe9e6;
+  background: #14232b;
+}
+[data-theme="dark"] .live-camera-card {
+  border-color: #2b3d47;
+  color: #dfe9e6;
+  background: #14232b;
+}
+[data-theme="dark"] .live-camera-card-text { color: #a8bac2 !important; }
+[data-theme="dark"] .live-camera-card-dismiss {
+  border-color: #2b3d47;
+  color: #c3d3cf;
+  background: #1b2f38;
+}
+
+@media (max-width: 620px) {
+  .live-video-box { width: 208px; }
+  .live-video-box.mini { width: 148px; }
+  .live-video-box.fullscreen .live-video-box-cell { flex-basis: 84px; }
+  .live-camera-card { width: min(240px, calc(100% - 16px)); }
+  .live-video-box-icon { width: 32px; height: 32px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-video-box { transition: none; }
+}

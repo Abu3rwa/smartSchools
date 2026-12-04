@@ -24,6 +24,10 @@ import LiveVoiceHandButton from "./voice/LiveVoiceHandButton";
 import LiveVoiceMicButton from "./voice/LiveVoiceMicButton";
 import LiveVoiceSwitch from "./voice/LiveVoiceSwitch";
 import LiveVoiceRosterStatus from "./voice/LiveVoiceRosterStatus";
+import LiveCameraButton from "./voice/LiveCameraButton";
+import LiveCameraPermissionCard from "./voice/LiveCameraPermissionCard";
+import LiveVideoBox from "./voice/LiveVideoBox";
+import LiveVideoTile from "./voice/LiveVideoTile";
 import { studentVoiceStatus } from "./voice/liveLessonVoiceChip.js";
 import { useFeatureNamespaces } from "../../i18n/useFeatureNamespaces";
 import { sourceChips } from "./liveLessonSourceChip.js";
@@ -166,6 +170,9 @@ const LiveLessonSessionPage = () => {
   const [voiceSwitchError, setVoiceSwitchError] = useState("");
   const [voiceRosterBusyId, setVoiceRosterBusyId] = useState(null);
   const [voiceRosterError, setVoiceRosterError] = useState("");
+  const [cameraPermissionBusy, setCameraPermissionBusy] = useState(false);
+  const [voiceCameraBusyId, setVoiceCameraBusyId] = useState(null);
+  const [voiceCameraError, setVoiceCameraError] = useState("");
   const [timerNow, setTimerNow] = useState(Date.now());
   const presentationRef = useRef(null);
   const slideStageRef = useRef(null);
@@ -246,6 +253,39 @@ const LiveLessonSessionPage = () => {
     },
     [setStudentAllowed, tVoice],
   );
+  const setStudentCamera = lessonVoice.setStudentCamera;
+  const changeStudentCamera = useCallback(
+    async (studentId, on) => {
+      setVoiceCameraError("");
+      setVoiceCameraBusyId(studentId);
+      try {
+        await setStudentCamera(studentId, on);
+      } catch {
+        setVoiceCameraError(tVoice("video.roster.error"));
+      } finally {
+        setVoiceCameraBusyId(null);
+      }
+    },
+    [setStudentCamera, tVoice],
+  );
+  const turnOffAllCameras = lessonVoice.turnOffAllCameras;
+  const turnOffEveryCamera = useCallback(async () => {
+    setVoiceCameraError("");
+    try {
+      await turnOffAllCameras();
+    } catch {
+      setVoiceCameraError(tVoice("video.roster.error"));
+    }
+  }, [turnOffAllCameras, tVoice]);
+  const requestCameraPermission = lessonVoice.requestCameraPermission;
+  const allowCamera = useCallback(async () => {
+    setCameraPermissionBusy(true);
+    try {
+      await requestCameraPermission();
+    } finally {
+      setCameraPermissionBusy(false);
+    }
+  }, [requestCameraPermission]);
   const voiceTools = lessonVoice.chip ? (
     <div className="live-voice-tools">
       {voiceChip}
@@ -253,15 +293,30 @@ const LiveLessonSessionPage = () => {
         <LiveVoiceHandButton raised={lessonVoice.handRaised} onToggle={lessonVoice.toggleHand} />
       )}
       {isTeacher && (
-        <LiveVoiceMicButton
-          available={lessonVoice.available}
-          ready={lessonVoice.voiceEnabled}
-          micStatus={lessonVoice.micStatus}
-          micMuted={lessonVoice.micMuted}
-          speaking={lessonVoice.micSpeaking}
-          busy={lessonVoice.micBusy}
-          onToggle={lessonVoice.toggleMic}
-        />
+        <>
+          <LiveVoiceMicButton
+            available={lessonVoice.available}
+            ready={lessonVoice.voiceEnabled}
+            micStatus={lessonVoice.micStatus}
+            micMuted={lessonVoice.micMuted}
+            speaking={lessonVoice.micSpeaking}
+            busy={lessonVoice.micBusy}
+            onToggle={lessonVoice.toggleMic}
+          />
+          <LiveCameraButton
+            available={
+              lessonVoice.available &&
+              lessonVoice.videoEnabled &&
+              lessonVoice.cameraAvailable
+            }
+            on={
+              lessonVoice.cameraStatus === "on" ||
+              lessonVoice.cameraStatus === "paused"
+            }
+            busy={lessonVoice.cameraBusy}
+            onToggle={lessonVoice.toggleTeacherCamera}
+          />
+        </>
       )}
     </div>
   ) : null;
@@ -280,6 +335,129 @@ const LiveLessonSessionPage = () => {
     (lessonVoice.voiceState?.students || []).map((entry) => [entry.studentId, entry]),
   );
   const showVoiceStatus = lessonVoice.available && lessonVoice.voiceEnabled;
+  const showVideoStatus = lessonVoice.available && lessonVoice.videoEnabled;
+
+  const videoRoom = lessonVoice.available && lessonVoice.videoEnabled;
+  const teacherPeerId = lessonVoice.voiceState?.teacher?.peerId;
+  const teacherCameraStatus = lessonVoice.voiceState?.teacher?.camera || "off";
+  const teacherVideoStream = teacherPeerId
+    ? lessonVoice.videos[teacherPeerId]
+    : null;
+  const teacherCameraLive =
+    teacherCameraStatus === "on" || teacherCameraStatus === "paused";
+  const ownCameraLive =
+    lessonVoice.cameraStatus === "on" || lessonVoice.cameraStatus === "paused";
+  const videoFullscreen =
+    isFullscreen || (!isTeacher && Boolean(state?.studentsFullscreen));
+
+  const teacherVideoTiles =
+    videoRoom && isTeacher
+      ? (lessonVoice.voiceState?.students || [])
+          .filter(
+            (entry) => entry.cameraWanted || (entry.camera && entry.camera !== "off"),
+          )
+          .map((entry) => {
+            const rosterEntry = currentRoster.find(
+              (student) => student.studentId === entry.studentId,
+            );
+            const name =
+              rosterEntry?.name || tVoice("video.tile.studentFallback");
+            const live = entry.camera === "on" || entry.camera === "paused";
+            return {
+              key: entry.studentId,
+              node: (
+                <LiveVideoTile
+                  stream={live ? lessonVoice.videos[entry.peerId] : null}
+                  label={name}
+                  status={
+                    entry.cameraWanted && entry.camera === "off"
+                      ? "connecting"
+                      : entry.camera || "off"
+                  }
+                  action={{
+                    pressed: Boolean(entry.cameraWanted),
+                    label: tVoice(
+                      entry.cameraWanted
+                        ? "video.roster.turnOff"
+                        : "video.roster.turnOn",
+                    ),
+                    text: tVoice(
+                      entry.cameraWanted
+                        ? "video.roster.stopShort"
+                        : "video.roster.startShort",
+                    ),
+                    busy: voiceCameraBusyId === entry.studentId,
+                    onClick: () =>
+                      changeStudentCamera(entry.studentId, !entry.cameraWanted),
+                  }}
+                />
+              ),
+            };
+          })
+      : [];
+
+  const studentVideoTiles =
+    videoRoom && voiceRole === "student"
+      ? [
+          teacherCameraLive
+            ? {
+                key: "teacher",
+                node: (
+                  <LiveVideoTile
+                    stream={teacherVideoStream}
+                    label={tVoice("video.tile.teacher")}
+                    status={teacherVideoStream ? teacherCameraStatus : "connecting"}
+                  />
+                ),
+              }
+            : null,
+          ownCameraLive
+            ? {
+                key: "self",
+                node: (
+                  <LiveVideoTile
+                    stream={lessonVoice.localVideo}
+                    label={tVoice("video.tile.you")}
+                    status={lessonVoice.cameraStatus}
+                  />
+                ),
+              }
+            : null,
+        ].filter(Boolean)
+      : [];
+
+  const studentVideoFooter = ownCameraLive ? (
+    <div className="live-video-self-note">
+      <span>{tVoice("video.self.on")}</span>
+      <LiveCameraButton
+        available
+        on
+        busy={lessonVoice.cameraBusy}
+        onToggle={lessonVoice.turnOffMyCamera}
+        labelled
+      />
+    </div>
+  ) : null;
+  const teacherVideoFooter = teacherVideoTiles.length ? (
+    <button type="button" onClick={turnOffEveryCamera}>
+      {tVoice("video.box.turnOffAll")}
+    </button>
+  ) : null;
+
+  // A camera the teacher wants but the browser refused: tell the student why and offer a retry.
+  const studentCameraProblem = Boolean(
+    voiceRole === "student" &&
+      videoRoom &&
+      lessonVoice.cameraWanted &&
+      !ownCameraLive &&
+      ["blocked", "not_found", "in_use", "unsupported", "failed", "insecure"].includes(
+        lessonVoice.cameraStatus,
+      ),
+  );
+  const studentCameraProblemText = tVoice(
+    `video.tile.${lessonVoice.cameraStatus === "insecure" ? "failed" : lessonVoice.cameraStatus}`,
+  );
+
   const revealed = Boolean(state?.revealed);
   const timerDurationMinutes = Number(
     state?.timerDurationMinutes ?? session?.timerDurationMinutes ?? 0,
@@ -922,6 +1100,38 @@ const LiveLessonSessionPage = () => {
                   <span>Your teacher will resume the lesson shortly.</span>
                 </div>
               )}
+              {((isTeacher && teacherVideoTiles.length > 0) ||
+                (voiceRole === "student" && studentVideoTiles.length > 0)) && (
+                <LiveVideoBox
+                  role={isTeacher ? "teacher" : "student"}
+                  tiles={isTeacher ? teacherVideoTiles : studentVideoTiles}
+                  footer={isTeacher ? teacherVideoFooter : studentVideoFooter}
+                  fullscreen={videoFullscreen}
+                />
+              )}
+              {lessonVoice.cameraCardVisible && (
+                <LiveCameraPermissionCard
+                  state={lessonVoice.cameraPermission}
+                  busy={cameraPermissionBusy}
+                  onAllow={allowCamera}
+                  onDismiss={lessonVoice.dismissCameraCard}
+                />
+              )}
+              {studentCameraProblem && !lessonVoice.cameraCardVisible && (
+                <div className="live-camera-card" role="alert">
+                  <p className="live-camera-card-title">{studentCameraProblemText}</p>
+                  <div className="live-camera-card-actions">
+                    <button
+                      className="live-camera-card-allow"
+                      type="button"
+                      disabled={lessonVoice.cameraBusy}
+                      onClick={lessonVoice.retryCamera}
+                    >
+                      {tVoice("video.permission.retry")}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
           {isTeacher && isPaused && (
@@ -1188,6 +1398,51 @@ const LiveLessonSessionPage = () => {
                           {tVoice(voiceStudent.allowed ? "roster.stopMic" : "roster.allowMic")}
                         </button>
                       )}
+                      {showVideoStatus && voiceStudent && (
+                        <>
+                          <span
+                            className={`live-roster-camera ${voiceStudent.camera || "off"}`}
+                            title={tVoice(
+                              voiceStudent.cameraOffByStudent && !voiceStudent.cameraWanted
+                                ? "video.roster.offByStudent"
+                                : `video.roster.${voiceStudent.camera || "off"}`,
+                            )}
+                          >
+                            {tVoice(
+                              voiceStudent.cameraOffByStudent && !voiceStudent.cameraWanted
+                                ? "video.roster.offByStudent"
+                                : `video.roster.${voiceStudent.camera || "off"}`,
+                            )}
+                          </span>
+                          <button
+                            type="button"
+                            className={`live-roster-mic live-roster-cam${voiceStudent.cameraWanted ? " stop" : ""}`}
+                            aria-label={tVoice(
+                              voiceStudent.cameraWanted
+                                ? "video.roster.turnOff"
+                                : "video.roster.turnOn",
+                            )}
+                            title={tVoice(
+                              voiceStudent.cameraWanted
+                                ? "video.roster.turnOff"
+                                : "video.roster.turnOn",
+                            )}
+                            disabled={voiceCameraBusyId === student.studentId}
+                            onClick={() =>
+                              changeStudentCamera(
+                                student.studentId,
+                                !voiceStudent.cameraWanted,
+                              )
+                            }
+                          >
+                            {tVoice(
+                              voiceStudent.cameraWanted
+                                ? "video.roster.stopShort"
+                                : "video.roster.startShort",
+                            )}
+                          </button>
+                        </>
+                      )}
                       <small>{student.presence.replace("_", " ")}</small>
                     </div>
                   );
@@ -1199,6 +1454,11 @@ const LiveLessonSessionPage = () => {
               {voiceRosterError && (
                 <p className="live-voice-card-error" role="alert">
                   {voiceRosterError}
+                </p>
+              )}
+              {voiceCameraError && (
+                <p className="live-voice-card-error" role="alert">
+                  {voiceCameraError}
                 </p>
               )}
             </div>

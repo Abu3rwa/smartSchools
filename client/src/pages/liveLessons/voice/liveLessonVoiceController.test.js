@@ -3,9 +3,13 @@ import test from "node:test";
 import { setImmediate } from "node:timers";
 
 import {
+  CAMERA_CONSTRAINTS,
+  VIDEO_MAX_BITRATE,
+  VIDEO_MAX_FRAMERATE,
   VOICE_DISCONNECT_GRACE_MS,
   VOICE_STUDENT_RESTART_GRACE_MS,
   VOICE_STUDENT_RESTART_RETRY_MS,
+  cameraProblem,
   createVoiceController,
   createVoicePeerId,
   micProblem,
@@ -14,7 +18,7 @@ import {
 let sdpCounter = 0;
 
 class FakePeerConnection {
-  constructor(config) {
+  constructor(config, { offerKinds = ["audio"], rejectVideoParameters = false } = {}) {
     this.config = config;
     this.transceivers = [];
     this.remoteDescription = null;
@@ -24,22 +28,34 @@ class FakePeerConnection {
     this.addedCandidates = [];
     this.offerOptions = [];
     this.closed = false;
+    this.offerKinds = offerKinds;
+    this.rejectVideoParameters = rejectVideoParameters;
   }
-  makeTransceiver(direction) {
-    const transceiver = {
-      direction,
-      sender: {
-        track: null,
-        replaceTrack: async (track) => {
-          transceiver.sender.track = track;
-        },
+  makeTransceiver(kind, direction) {
+    const sender = {
+      track: null,
+      parameters: null,
+      replaceTrack: async (track) => {
+        sender.track = track;
+      },
+      getParameters: () => sender.parameters || { encodings: [{}] },
+      setParameters: async (parameters) => {
+        // Mimic a browser that refuses video limits; audio priority is always accepted.
+        if (this.rejectVideoParameters && parameters.encodings?.[0]?.maxBitrate) {
+          throw Object.assign(new Error("no"), { name: "InvalidAccessError" });
+        }
+        sender.parameters = parameters;
       },
     };
+    const transceiver = { kind, direction, sender, receiver: { track: { kind } } };
     this.transceivers.push(transceiver);
     return transceiver;
   }
+  transceiverOf(kind) {
+    return this.transceivers.find((transceiver) => transceiver.kind === kind) || null;
+  }
   addTransceiver(kind, init) {
-    return this.makeTransceiver(init.direction);
+    return this.makeTransceiver(kind, init.direction);
   }
   getTransceivers() {
     return this.transceivers;
@@ -58,7 +74,14 @@ class FakePeerConnection {
   }
   async setRemoteDescription(description) {
     this.remoteDescription = description;
-    if (description.type === "offer" && !this.transceivers.length) this.makeTransceiver("recvonly");
+    // An answerer creates one transceiver per offered section, never more.
+    if (description.type === "offer") {
+      for (const kind of this.offerKinds) {
+        if (!this.transceivers.some((transceiver) => transceiver.kind === kind)) {
+          this.makeTransceiver(kind, "recvonly");
+        }
+      }
+    }
     this.signalingState = description.type === "offer" ? "have-remote-offer" : "stable";
   }
   async addIceCandidate(candidate) {
@@ -97,6 +120,19 @@ const makeTrack = () => {
   return track;
 };
 
+const makeVideoTrack = () => {
+  const track = { kind: "video", enabled: true, stopped: false, stop: () => { track.stopped = true; } };
+  return track;
+};
+
+// One fake getUserMedia for both devices: the requested constraints decide what comes back.
+const makeMedia = ({ audio = null, video = null } = {}) => async (constraints) => {
+  if (constraints.video) {
+    return { getAudioTracks: () => [], getVideoTracks: () => (video ? [video] : []) };
+  }
+  return { getAudioTracks: () => (audio ? [audio] : []), getVideoTracks: () => [] };
+};
+
 const makeAudioContext = () => {
   const context = {
     state: "running",
@@ -126,7 +162,17 @@ const makeAudioContext = () => {
   return context;
 };
 
-const setup = ({ role = "teacher", getUserMedia, blockPlay = false, delivered = () => true, isSecureContext, audioContext, relayOnly = false } = {}) => {
+const setup = ({
+  role = "teacher",
+  getUserMedia,
+  blockPlay = false,
+  delivered = () => true,
+  isSecureContext,
+  audioContext,
+  relayOnly = false,
+  offerKinds = ["audio"],
+  rejectVideoParameters = false,
+} = {}) => {
   const sent = [];
   const pcs = [];
   const audios = [];
@@ -141,7 +187,7 @@ const setup = ({ role = "teacher", getUserMedia, blockPlay = false, delivered = 
       return delivered(to, signal);
     },
     createPeerConnection: (config) => {
-      const pc = new FakePeerConnection(config);
+      const pc = new FakePeerConnection(config, { offerKinds, rejectVideoParameters });
       pcs.push(pc);
       return pc;
     },
@@ -174,9 +220,10 @@ const setup = ({ role = "teacher", getUserMedia, blockPlay = false, delivered = 
   return { controller, sent, pcs, audios, timers, intervals };
 };
 
-const teacherState = (students, enabled = true) => ({
+const teacherState = (students, enabled = true, videoEnabled = false) => ({
   enabled,
-  teacher: { peerId: "teacher-peer", muted: false, online: true },
+  videoEnabled,
+  teacher: { peerId: "teacher-peer", muted: false, online: true, camera: "off" },
   students,
 });
 const student = (overrides = {}) => ({
@@ -186,12 +233,15 @@ const student = (overrides = {}) => ({
   online: true,
   hand: false,
   allowed: false,
+  video: false,
+  camera: "off",
   ...overrides,
 });
 const studentState = (overrides = {}) => ({
   enabled: true,
-  teacher: { peerId: "teacher-peer", muted: false, online: true },
-  me: { peerId: "student-peer", muted: true, online: true, hand: false, allowed: false },
+  videoEnabled: false,
+  teacher: { peerId: "teacher-peer", muted: false, online: true, camera: "off" },
+  me: { peerId: "student-peer", muted: true, online: true, hand: false, allowed: false, camera: "off" },
   ...overrides,
 });
 
@@ -576,3 +626,270 @@ test("connection ids are random and accepted by the server's format", () => {
   const fallback = createVoicePeerId({ getRandomValues: (bytes) => bytes.fill(171) });
   assert.equal(fallback, "ab".repeat(16));
 });
+
+const cameraEnv = async ({ role = "teacher", rejectVideoParameters = false, offerKinds = ["audio", "video"] } = {}) => {
+  const camera = makeVideoTrack();
+  const mic = makeTrack();
+  const env = setup({
+    role,
+    getUserMedia: makeMedia({ audio: mic, video: camera }),
+    rejectVideoParameters,
+    offerKinds,
+  });
+  return { env, camera, mic };
+};
+const kindsOf = (pc) => pc.transceivers.map((transceiver) => transceiver.kind);
+
+test("the teacher's video channel is added only for students whose browser supports it", async () => {
+  const env = setup();
+  env.controller.handleState(teacherState([
+    student(),
+    student({ studentId: "s2", peerId: "capable-peer", video: true }),
+  ], true, true));
+  await env.controller.idle();
+  assert.deepEqual(kindsOf(env.pcs[0]), ["audio"], "a voice-only student gets no video channel");
+  assert.deepEqual(kindsOf(env.pcs[1]), ["audio", "video"]);
+  assert.equal(env.pcs[1].transceiverOf("video").direction, "sendrecv");
+});
+
+test("video is never added for a student whose browser did not announce support", async () => {
+  const env = setup();
+  const state = teacherState([student()], true, true);
+  env.controller.handleState(state);
+  await env.controller.idle();
+  env.controller.handleState(state);
+  await env.controller.idle();
+  assert.equal(env.pcs.length, 1, "the same voice-only connection is kept");
+  assert.deepEqual(kindsOf(env.pcs[0]), ["audio"]);
+});
+
+test("a video channel that becomes possible late is negotiated once", async () => {
+  const env = setup();
+  env.controller.handleState(teacherState([student({ peerId: "capable-peer", video: true })], true, false));
+  await env.controller.idle();
+  assert.deepEqual(kindsOf(env.pcs[0]), ["audio"], "video off keeps the connection voice-only");
+
+  env.controller.handleState(teacherState([student({ peerId: "capable-peer", video: true })], true, true));
+  await env.controller.idle();
+  assert.equal(env.pcs[0].closed, true);
+  assert.equal(env.pcs.length, 2);
+  assert.deepEqual(kindsOf(env.pcs[1]), ["audio", "video"]);
+});
+
+test("a student whose support appears after joining gets one fresh negotiation", async () => {
+  const env = setup();
+  env.controller.handleState(teacherState([student({ peerId: "capable-peer" })], true, true));
+  await env.controller.idle();
+  env.controller.handleState(teacherState([student({ peerId: "capable-peer", video: true })], true, true));
+  await env.controller.idle();
+  assert.equal(env.pcs[0].closed, true);
+  assert.deepEqual(kindsOf(env.pcs[1]), ["audio", "video"]);
+});
+
+test("the teacher's camera reaches capable students without renegotiating", async () => {
+  const { env, camera } = await cameraEnv();
+  env.controller.handleState(teacherState([
+    student(),
+    student({ studentId: "s2", peerId: "capable-peer", video: true }),
+  ], true, true));
+  await env.controller.idle();
+  assert.equal(await env.controller.startCamera(), true);
+
+  assert.equal(env.pcs[0].transceiverOf("video"), null, "a voice-only student is untouched");
+  assert.equal(env.pcs[1].transceiverOf("video").sender.track, camera);
+  assert.equal(env.pcs[1].transceiverOf("audio").sender.track, null, "the camera never lands on the voice sender");
+  const offers = env.sent.filter((message) => message.signal.kind === "offer").length;
+  assert.equal(offers, 2, "one offer per student, none for the camera");
+  assert.deepEqual(env.controller.snapshot().localVideo, { tracks: [camera] });
+  assert.equal(env.controller.snapshot().cameraStatus, "on");
+});
+
+test("the camera asks for the small lesson size", async () => {
+  let requested = null;
+  const camera = makeVideoTrack();
+  const env = setup({
+    getUserMedia: async (constraints) => {
+      requested = constraints;
+      return { getVideoTracks: () => [camera] };
+    },
+  });
+  await env.controller.startCamera();
+  assert.deepEqual(requested, CAMERA_CONSTRAINTS);
+});
+
+test("the mic and the camera never swap senders", async () => {
+  const { env, camera, mic } = await cameraEnv();
+  env.controller.handleState(teacherState([student({ peerId: "capable-peer", video: true })], true, true));
+  await env.controller.idle();
+  await env.controller.startMic();
+  await env.controller.startCamera();
+
+  const audio = env.pcs[0].transceiverOf("audio");
+  const video = env.pcs[0].transceiverOf("video");
+  assert.equal(audio.sender.track, mic);
+  assert.equal(video.sender.track, camera);
+
+  await env.controller.stopCamera();
+  assert.equal(env.pcs[0].transceiverOf("audio").sender.track, mic, "stopping the camera leaves the voice");
+  assert.equal(video.sender.track, null);
+
+  await env.controller.stopMic();
+  assert.equal(audio.sender.track, null);
+  assert.equal(env.controller.snapshot().cameraStatus, "off");
+});
+
+test("video is capped and voice is given the higher priority", async () => {
+  const { env } = await cameraEnv();
+  env.controller.handleState(teacherState([student({ peerId: "capable-peer", video: true })], true, true));
+  await env.controller.idle();
+  await env.controller.startMic();
+  await env.controller.startCamera();
+
+  const [videoEncoding] = env.pcs[0].transceiverOf("video").sender.parameters.encodings;
+  assert.equal(videoEncoding.maxBitrate, VIDEO_MAX_BITRATE);
+  assert.equal(videoEncoding.maxFramerate, VIDEO_MAX_FRAMERATE);
+  assert.equal(videoEncoding.priority, "low");
+  assert.equal(videoEncoding.networkPriority, "low");
+
+  const [audioEncoding] = env.pcs[0].transceiverOf("audio").sender.parameters.encodings;
+  assert.equal(audioEncoding.priority, "high");
+  assert.equal(audioEncoding.networkPriority, "high");
+});
+
+test("a browser that refuses video limits is reported, not hidden", async () => {
+  const { env } = await cameraEnv({ rejectVideoParameters: true });
+  env.controller.handleState(teacherState([student({ peerId: "capable-peer", video: true })], true, true));
+  await env.controller.idle();
+  assert.equal(await env.controller.startCamera(), true);
+  assert.equal(env.controller.snapshot().cameraStatus, "on");
+  assert.equal(env.controller.snapshot().videoEncodingError, "InvalidAccessError");
+});
+
+test("an incoming camera stream is kept apart from the audio element", async () => {
+  const env = setup();
+  env.controller.handleState(teacherState([student({ peerId: "capable-peer", video: true })], true, true));
+  await env.controller.idle();
+
+  const videoStream = { id: "student-camera" };
+  env.pcs[0].ontrack({ streams: [videoStream], track: { kind: "video" } });
+  assert.equal(env.audios.length, 0, "a camera never becomes an audio element");
+  assert.deepEqual(env.controller.snapshot().videos, { "capable-peer": videoStream });
+
+  const audioStream = { id: "student-voice" };
+  env.pcs[0].ontrack({ streams: [audioStream], track: { kind: "audio" } });
+  assert.equal(env.audios.length, 1);
+  assert.equal(env.audios[0].srcObject, audioStream);
+  assert.deepEqual(env.controller.snapshot().videos, { "capable-peer": videoStream }, "voice does not clear the camera");
+});
+
+test("a student answers a video offer and sends its own camera on the video channel", async () => {
+  const { env, camera } = await cameraEnv({ role: "student" });
+  env.controller.handleState(studentState({ videoEnabled: true }));
+  await env.controller.startCamera();
+  await env.controller.handleSignal("teacher-peer", { kind: "offer", sdp: "offer-sdp" });
+
+  const pc = env.pcs[0];
+  assert.deepEqual(kindsOf(pc), ["audio", "video"]);
+  assert.equal(pc.transceiverOf("video").sender.track, camera);
+  assert.equal(pc.transceiverOf("audio").sender.track, null);
+  assert.equal(pc.offerOptions.length, 0, "the student never creates an offer");
+});
+
+test("a student of an older teacher stays voice-only even with the camera on", async () => {
+  const { env, camera } = await cameraEnv({ role: "student", offerKinds: ["audio"] });
+  env.controller.handleState(studentState({ videoEnabled: true }));
+  await env.controller.startCamera();
+  await env.controller.handleSignal("teacher-peer", { kind: "offer", sdp: "offer-sdp" });
+
+  assert.deepEqual(kindsOf(env.pcs[0]), ["audio"]);
+  assert.equal(camera.stopped, false, "the local camera stays ready for the next negotiation");
+});
+
+test("a camera that stops by itself is reported as paused and released", async () => {
+  const { env, camera } = await cameraEnv();
+  env.controller.handleState(teacherState([student({ peerId: "capable-peer", video: true })], true, true));
+  await env.controller.idle();
+  await env.controller.startCamera();
+
+  camera.onended();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(env.controller.snapshot().cameraStatus, "paused");
+  assert.equal(env.pcs[0].transceiverOf("video").sender.track, null);
+  assert.equal(env.controller.hasCamera(), false);
+});
+
+test("a camera muted by the phone shows paused and returns when it resumes", async () => {
+  const { env, camera } = await cameraEnv();
+  env.controller.handleState(teacherState([student({ peerId: "capable-peer", video: true })], true, true));
+  await env.controller.idle();
+  await env.controller.startCamera();
+  const video = env.pcs[0].transceiverOf("video");
+
+  camera.onmute();
+  assert.equal(env.controller.snapshot().cameraStatus, "paused");
+  assert.equal(video.sender.track, camera, "a muted camera keeps its device");
+
+  camera.onunmute();
+  assert.equal(env.controller.snapshot().cameraStatus, "on");
+  assert.equal(video.sender.track, camera);
+});
+
+test("camera problems are reported by kind", async () => {
+  const blocked = setup({ getUserMedia: async () => { throw Object.assign(new Error("no"), { name: "NotAllowedError" }); } });
+  assert.equal(await blocked.controller.startCamera(), false);
+  assert.equal(blocked.controller.snapshot().cameraStatus, "blocked");
+
+  const missing = setup({ getUserMedia: null });
+  await missing.controller.startCamera();
+  assert.equal(missing.controller.snapshot().cameraStatus, "unsupported");
+
+  const insecure = setup({ isSecureContext: false });
+  await insecure.controller.startCamera();
+  assert.equal(insecure.controller.snapshot().cameraStatus, "insecure");
+
+  assert.equal(cameraProblem({ name: "NotFoundError" }), "not_found");
+  assert.equal(cameraProblem({ name: "NotReadableError" }), "in_use");
+  assert.equal(cameraProblem({ name: "Whatever" }), "failed");
+});
+
+test("closing voice stops the camera and clears its preview", async () => {
+  const { env, camera } = await cameraEnv();
+  env.controller.handleState(teacherState([student({ peerId: "capable-peer", video: true })], true, true));
+  await env.controller.idle();
+  await env.controller.startCamera();
+
+  env.controller.closeAll();
+  assert.equal(camera.stopped, true);
+  assert.equal(env.controller.snapshot().cameraStatus, "off");
+  assert.equal(env.controller.snapshot().localVideo, null);
+  assert.equal(env.controller.hasCamera(), false);
+});
+
+test("a capable student who joins while the camera is already on receives it at once", async () => {
+  const { env, camera } = await cameraEnv();
+  env.controller.handleState(teacherState([], true, true));
+  await env.controller.idle();
+  await env.controller.startCamera();
+
+  // A late joiner, or a student who refreshed mid-lesson, needs the running camera on its new channel.
+  env.controller.handleState(teacherState([student({ peerId: "capable-peer", video: true })], true, true));
+  await env.controller.idle();
+  assert.equal(env.pcs[0].transceiverOf("video").sender.track, camera);
+  assert.equal(env.pcs[0].transceiverOf("audio").sender.track, null, "the camera never lands on the voice sender");
+});
+
+test("an ICE restart keeps the camera on the same video channel", async () => {
+  const { env, camera } = await cameraEnv();
+  env.controller.handleState(teacherState([student({ peerId: "capable-peer", video: true })], true, true));
+  await env.controller.idle();
+  await env.controller.startCamera();
+  const video = env.pcs[0].transceiverOf("video");
+
+  env.pcs[0].changeConnection("failed");
+  await env.controller.idle();
+  assert.equal(env.pcs.length, 1, "a failed link is restarted, not rebuilt");
+  assert.equal(env.pcs[0].offerOptions.at(-1)?.iceRestart, true);
+  assert.equal(video.sender.track, camera, "the camera stays attached across the restart");
+  assert.equal(env.controller.snapshot().cameraStatus, "on");
+});
+

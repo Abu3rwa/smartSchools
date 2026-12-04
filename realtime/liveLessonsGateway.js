@@ -10,7 +10,11 @@ import LiveSession from "../models/LiveSession.js";
 import LiveSessionEvent from "../models/LiveSessionEvent.js";
 import logger from "../utils/logger.js";
 import { isAllowedRequestOrigin } from "../utils/requestOrigins.js";
-import { getLiveLessonIceServers, isLiveLessonVoiceEnabled } from "../config/liveLessonVoiceConfig.js";
+import {
+  getLiveLessonIceServers,
+  isLiveLessonVideoEnabled,
+  isLiveLessonVoiceEnabled,
+} from "../config/liveLessonVoiceConfig.js";
 import { createLiveLessonVoice } from "./liveLessonVoice.js";
 import { staffClassQuery } from "../helpers/liveLessonAccess.js";
 import { resumeLiveSessionPause } from "../services/liveSessionTime.js";
@@ -79,6 +83,7 @@ const takeRateToken = (socket, bucket) => {
 const voice = createLiveLessonVoice({
   send,
   isEnabled: () => isLiveLessonVoiceEnabled(),
+  isVideoEnabled: () => isLiveLessonVideoEnabled(),
   getIceServers: getLiveLessonIceServers,
 });
 

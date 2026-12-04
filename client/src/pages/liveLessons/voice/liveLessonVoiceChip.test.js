@@ -124,6 +124,12 @@ test("every chip text exists in English and Arabic", () => {
     ...["mute", "unmute", "voiceOff"].map((key) => `micButton.${key}`),
     ...["speaking", "mic_on", "muted", "connecting", "reconnecting", "disconnected", "not_joined", "allowMic", "stopMic", "handRaised", "micError"].map((status) => `roster.${status}`),
     ...["title", "description", "switchOn", "switchOff", "error"].map((key) => `voiceCard.${key}`),
+    ...["title", "body", "allow", "allowing", "retry", "notNow", "blocked"].map((key) => `video.permission.${key}`),
+    ...["off", "on", "paused", "connecting", "blocked", "not_found", "in_use", "unsupported", "failed", "teacher", "you", "studentFallback"].map((key) => `video.tile.${key}`),
+    ...["on", "turnOff"].map((key) => `video.self.${key}`),
+    ...["on", "off"].map((key) => `video.teacherButton.${key}`),
+    ...["on", "off", "paused", "blocked", "not_found", "in_use", "unsupported", "failed", "turnOn", "turnOff", "startShort", "stopShort", "offByStudent", "error"].map((key) => `video.roster.${key}`),
+    ...["title", "studentTitle", "turnOffAll", "collapse", "expand", "move", "hide", "show", "empty"].map((key) => `video.box.${key}`),
   ];
   for (const language of ["en", "ar"]) {
     const strings = read(language);

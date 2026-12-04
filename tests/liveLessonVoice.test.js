@@ -8,6 +8,7 @@ import {
   TURN_CREDENTIAL_RENEW_BEFORE_SECONDS,
   TURN_CREDENTIAL_TTL_SECONDS,
   getLiveLessonIceServers,
+  isLiveLessonVideoEnabled,
   isLiveLessonVoiceEnabled,
   resetLiveLessonTurnCache,
 } from "../config/liveLessonVoiceConfig.js";
@@ -29,22 +30,33 @@ const lastOf = (socket, type) => [...socket.outbox].reverse().find((message) => 
 const acks = (socket) => socket.outbox.filter((message) => message.type === "voice:ack");
 const lastAck = (socket) => lastOf(socket, "voice:ack");
 
-const setup = ({ enabled = true, maxStudents, graceMs = 0, meetingUrl = "" } = {}) => {
+const setup = ({ enabled = true, video = true, maxStudents, graceMs = 0, meetingUrl = "" } = {}) => {
   const voice = createLiveLessonVoice({
     send: (socket, payload) => socket.outbox.push(payload),
     isEnabled: () => enabled,
+    isVideoEnabled: () => video,
     getIceServers: async () => [{ urls: ["stun:example.test:3478"] }],
     ...(maxStudents ? { maxStudents } : {}),
     graceMs,
   });
   const session = { meetingUrl };
-  const hello = (socket, peerId) =>
-    voice.hello(socket, { action: "hello", data: { peerId }, requestId: `hello-${peerId}` }, session);
+  const hello = (socket, peerId, capabilities) =>
+    voice.hello(
+      socket,
+      { action: "hello", data: { peerId, ...(capabilities ? { capabilities } : {}) }, requestId: `hello-${peerId}` },
+      session,
+    );
   const control = (socket, action, data) =>
     voice.handleControl(socket, { type: "voice", action, data, requestId: `${action}-req` });
   const teacher = makeSocket({ userId: "teacher-1", role: "teacher", owner: true });
   const student = makeSocket({ userId: "student-1" });
   return { voice, hello, control, teacher, student };
+};
+
+const WITH_VIDEO = { video: true };
+const joinBothWithVideo = async (env) => {
+  await env.hello(env.teacher, TEACHER_PEER, WITH_VIDEO);
+  await env.hello(env.student, STUDENT_PEER, WITH_VIDEO);
 };
 
 const joinBoth = async (env) => {
@@ -78,14 +90,37 @@ test("teacher and student join and each gets only their own view", async () => {
 
   const teacherState = lastOf(env.teacher, "voice:state").data;
   assert.equal(teacherState.enabled, true);
+  assert.equal(teacherState.videoEnabled, true);
   assert.deepEqual(teacherState.students, [
-    { studentId: "student-1", peerId: STUDENT_PEER, muted: true, online: true, hand: false, allowed: false },
+    {
+      studentId: "student-1",
+      peerId: STUDENT_PEER,
+      muted: true,
+      online: true,
+      hand: false,
+      allowed: false,
+      video: false,
+      camera: "off",
+      cameraPermission: "unknown",
+      cameraWanted: false,
+      cameraOffByStudent: false,
+    },
   ]);
 
   const studentState = lastOf(env.student, "voice:state").data;
-  assert.deepEqual(studentState.teacher, { peerId: TEACHER_PEER, muted: true, online: true });
+  assert.equal(studentState.videoEnabled, true);
+  assert.deepEqual(studentState.teacher, { peerId: TEACHER_PEER, muted: true, online: true, camera: "off" });
   assert.equal(studentState.students, undefined);
-  assert.deepEqual(studentState.me, { peerId: STUDENT_PEER, muted: true, online: true, hand: false, allowed: false });
+  assert.deepEqual(studentState.me, {
+    peerId: STUDENT_PEER,
+    muted: true,
+    online: true,
+    hand: false,
+    allowed: false,
+    camera: "off",
+    cameraPermission: "unknown",
+    cameraWanted: false,
+  });
 });
 
 test("a session with a meeting link starts with voice off until the teacher turns it on", async () => {
@@ -332,9 +367,227 @@ test("ending the session closes voice for everyone", async () => {
   assert.equal(lastAck(env.teacher).error.code, "NOT_IN_VOICE");
 });
 
-test("voice config is off by default and lists Google STUN", async () => {
+test("the hello acknowledgement says whether video is available", async () => {
+  const on = setup({ video: true });
+  await on.hello(on.teacher, TEACHER_PEER, WITH_VIDEO);
+  assert.equal(acks(on.teacher)[0].data.video, true);
+
+  const off = setup({ video: false });
+  await off.hello(off.teacher, TEACHER_PEER, WITH_VIDEO);
+  assert.equal(acks(off.teacher)[0].data.video, false);
+
+  const meeting = setup({ video: true, meetingUrl: "https://meet.example.test/abc" });
+  await meeting.hello(meeting.teacher, TEACHER_PEER, WITH_VIDEO);
+  assert.equal(acks(meeting.teacher)[0].data.video, false, "voice starts off, so video does too");
+});
+
+test("a student's video capability is shown to the teacher and no one else", async () => {
+  const env = setup();
+  await joinBothWithVideo(env);
+  const state = lastOf(env.teacher, "voice:state").data;
+  assert.equal(state.students[0].video, true);
+  const studentState2 = lastOf(env.student, "voice:state").data;
+  assert.equal(studentState2.students, undefined, "a student still never sees other students");
+  assert.equal(studentState2.me.video, undefined, "the capability is not echoed back to the student");
+});
+
+test("the teacher turns a student's camera on and off, and the student reports the camera", async () => {
+  const env = setup();
+  await joinBothWithVideo(env);
+
+  // A student cannot claim a running camera the teacher never asked for.
+  env.control(env.student, "camera", { status: "on" });
+  assert.equal(lastAck(env.student).error.code, "FORBIDDEN");
+  assert.equal(lastOf(env.teacher, "voice:state").data.students[0].camera, "off");
+
+  env.control(env.teacher, "cameraWant", { studentId: "student-1", on: true });
+  assert.equal(lastAck(env.teacher).ok, true);
+  let studentViewNow = lastOf(env.student, "voice:state").data;
+  assert.equal(studentViewNow.me.cameraWanted, true);
+  assert.equal(lastOf(env.teacher, "voice:state").data.students[0].cameraWanted, true);
+
+  env.control(env.student, "camera", { status: "on" });
+  assert.equal(lastAck(env.student).ok, true);
+  assert.equal(lastOf(env.teacher, "voice:state").data.students[0].camera, "on");
+
+  // The teacher turns it off: the student stops and reports, not as the student's own choice.
+  env.control(env.teacher, "cameraWant", { studentId: "student-1", on: false });
+  env.control(env.student, "camera", { status: "off" });
+  let teacherStudent = lastOf(env.teacher, "voice:state").data.students[0];
+  assert.deepEqual(
+    { camera: teacherStudent.camera, wanted: teacherStudent.cameraWanted, offByStudent: teacherStudent.cameraOffByStudent },
+    { camera: "off", wanted: false, offByStudent: false },
+  );
+
+  // The student turns it off themselves: the teacher can see why and turn it back on.
+  env.control(env.teacher, "cameraWant", { studentId: "student-1", on: true });
+  env.control(env.student, "camera", { status: "off", byStudent: true });
+  teacherStudent = lastOf(env.teacher, "voice:state").data.students[0];
+  assert.deepEqual(
+    { camera: teacherStudent.camera, wanted: teacherStudent.cameraWanted, offByStudent: teacherStudent.cameraOffByStudent },
+    { camera: "off", wanted: false, offByStudent: true },
+  );
+  studentViewNow = lastOf(env.student, "voice:state").data;
+  assert.equal(studentViewNow.me.cameraWanted, false);
+
+  env.control(env.teacher, "cameraWant", { studentId: "student-1", on: true });
+  teacherStudent = lastOf(env.teacher, "voice:state").data.students[0];
+  assert.deepEqual({ wanted: teacherStudent.cameraWanted, offByStudent: teacherStudent.cameraOffByStudent }, { wanted: true, offByStudent: false });
+});
+
+test("cameraWant needs the teacher, video, a known student and a browser that supports video", async () => {
+  const env = setup();
+  await joinBothWithVideo(env);
+  env.control(env.student, "cameraWant", { studentId: "student-1", on: true });
+  assert.equal(lastAck(env.student).error.code, "FORBIDDEN");
+  env.control(env.teacher, "cameraWant", { studentId: "student-9", on: true });
+  assert.equal(lastAck(env.teacher).error.code, "NOT_FOUND");
+  env.control(env.teacher, "cameraWant", { studentId: "student-1", on: "yes" });
+  assert.equal(lastAck(env.teacher).error.code, "VALIDATION");
+
+  const audioOnly = setup();
+  await joinBoth(audioOnly);
+  audioOnly.control(audioOnly.teacher, "cameraWant", { studentId: "student-1", on: true });
+  assert.equal(lastAck(audioOnly.teacher).error.code, "VIDEO_UNSUPPORTED");
+
+  const noVideo = setup({ video: false });
+  await joinBothWithVideo(noVideo);
+  noVideo.control(noVideo.teacher, "cameraWant", { studentId: "student-1", on: true });
+  assert.equal(lastAck(noVideo.teacher).error.code, "VIDEO_OFF");
+  noVideo.control(noVideo.teacher, "cameraWant", { studentId: "student-1", on: false });
+  assert.equal(lastAck(noVideo.teacher).ok, true, "turning a camera off still works without video");
+});
+
+test("camera reports are validated and only students report permission", async () => {
+  const env = setup();
+  await joinBothWithVideo(env);
+  env.control(env.teacher, "camera", { status: "on" });
+  assert.equal(lastAck(env.teacher).ok, true);
+  assert.equal(lastOf(env.student, "voice:state").data.teacher.camera, "on");
+
+  env.control(env.teacher, "camera", { status: "recording" });
+  assert.equal(lastAck(env.teacher).error.code, "VALIDATION");
+  env.control(env.teacher, "cameraPermission", { state: "granted" });
+  assert.equal(lastAck(env.teacher).error.code, "FORBIDDEN");
+
+  env.control(env.student, "cameraPermission", { state: "maybe" });
+  assert.equal(lastAck(env.student).error.code, "VALIDATION");
+  env.control(env.student, "cameraPermission", { state: "granted" });
+  assert.equal(lastAck(env.student).ok, true);
+  assert.equal(lastOf(env.teacher, "voice:state").data.students[0].cameraPermission, "granted");
+  env.control(env.student, "cameraPermission", { state: "blocked" });
+  assert.equal(lastOf(env.teacher, "voice:state").data.students[0].cameraPermission, "blocked");
+
+  const noVideo = setup({ video: false });
+  await joinBothWithVideo(noVideo);
+  noVideo.control(noVideo.student, "camera", { status: "on" });
+  assert.equal(lastAck(noVideo.student).error.code, "VIDEO_OFF");
+  noVideo.control(noVideo.student, "camera", { status: "off" });
+  assert.equal(lastAck(noVideo.student).ok, true, "reporting a camera off is always accepted");
+});
+
+test("cameraWantAll turns every student camera off and stays teacher-only", async () => {
+  const env = setup();
+  await joinBothWithVideo(env);
+  const second = makeSocket({ userId: "student-2" });
+  await env.hello(second, "student-peer-2", WITH_VIDEO);
+  env.control(env.teacher, "cameraWant", { studentId: "student-1", on: true });
+  env.control(env.teacher, "cameraWant", { studentId: "student-2", on: true });
+  assert.deepEqual(
+    lastOf(env.teacher, "voice:state").data.students.map((student) => student.cameraWanted),
+    [true, true],
+  );
+
+  env.control(env.student, "cameraWantAll", { on: false });
+  assert.equal(lastAck(env.student).error.code, "FORBIDDEN");
+  env.control(env.teacher, "cameraWantAll", { on: true });
+  assert.equal(lastAck(env.teacher).error.code, "VALIDATION");
+  env.control(env.teacher, "cameraWantAll", { on: false });
+  assert.equal(lastAck(env.teacher).ok, true);
+  assert.deepEqual(
+    lastOf(env.teacher, "voice:state").data.students.map((student) => student.cameraWanted),
+    [false, false],
+  );
+});
+
+test("turning voice off turns every camera off and clears the teacher's ask", async () => {
+  const env = setup();
+  await joinBothWithVideo(env);
+  env.control(env.teacher, "camera", { status: "on" });
+  env.control(env.teacher, "cameraWant", { studentId: "student-1", on: true });
+  env.control(env.student, "camera", { status: "on" });
+
+  env.control(env.teacher, "enable", { enabled: false });
+  const teacherStateOff = lastOf(env.teacher, "voice:state").data;
+  assert.deepEqual(
+    { camera: teacherStateOff.teacher.camera, studentCamera: teacherStateOff.students[0].camera, wanted: teacherStateOff.students[0].cameraWanted },
+    { camera: "off", studentCamera: "off", wanted: false },
+  );
+  const studentStateOff = lastOf(env.student, "voice:state").data;
+  assert.deepEqual({ camera: studentStateOff.me.camera, wanted: studentStateOff.me.cameraWanted }, { camera: "off", wanted: false });
+  env.control(env.teacher, "cameraWant", { studentId: "student-1", on: true });
+  assert.equal(lastAck(env.teacher).error.code, "VIDEO_OFF");
+});
+
+test("with the video switch off the views hide every camera", async () => {
+  const env = setup({ video: false });
+  await joinBothWithVideo(env);
+  env.control(env.student, "cameraPermission", { state: "granted" });
+  const teacherViewNow = lastOf(env.teacher, "voice:state").data;
+  assert.equal(teacherViewNow.videoEnabled, false);
+  assert.equal(teacherViewNow.teacher.camera, "off");
+  assert.equal(teacherViewNow.students[0].camera, "off");
+  assert.equal(teacherViewNow.students[0].cameraWanted, false);
+  assert.equal(lastOf(env.student, "voice:state").data.videoEnabled, false);
+});
+
+test("a reconnecting page keeps its camera state but a refresh starts with the camera off", async () => {
+  const env = setup({ graceMs: 10000 });
+  await joinBothWithVideo(env);
+  env.control(env.student, "cameraPermission", { state: "granted" });
+  env.control(env.teacher, "cameraWant", { studentId: "student-1", on: true });
+  env.control(env.student, "camera", { status: "on" });
+
+  env.voice.leave(env.student);
+  const reconnected = makeSocket({ userId: "student-1" });
+  await env.hello(reconnected, STUDENT_PEER, WITH_VIDEO);
+  const kept = lastOf(reconnected, "voice:state").data.me;
+  assert.deepEqual(
+    { camera: kept.camera, wanted: kept.cameraWanted, permission: kept.cameraPermission },
+    { camera: "on", wanted: true, permission: "granted" },
+    "the same page keeps its camera while its socket reconnects",
+  );
+
+  const refreshed = makeSocket({ userId: "student-1" });
+  await env.hello(refreshed, "student-peer-after-refresh", WITH_VIDEO);
+  const fresh = lastOf(refreshed, "voice:state").data.me;
+  assert.deepEqual(
+    { camera: fresh.camera, wanted: fresh.cameraWanted, permission: fresh.cameraPermission },
+    { camera: "off", wanted: false, permission: "unknown" },
+  );
+});
+
+test("when the teacher's grace expires every camera turns off", async () => {
+  const env = setup({ graceMs: 25 });
+  await joinBothWithVideo(env);
+  env.control(env.teacher, "cameraWant", { studentId: "student-1", on: true });
+  env.control(env.student, "camera", { status: "on" });
+  env.voice.leave(env.teacher);
+  await delay(60);
+
+  const state = lastOf(env.student, "voice:state").data;
+  assert.deepEqual(
+    { camera: state.me.camera, wanted: state.me.cameraWanted, teacher: state.teacher },
+    { camera: "off", wanted: false, teacher: null },
+    "no camera is left running for a teacher who is no longer there",
+  );
+});
+
+test("voice and video config are off by default and list Google STUN", async () => {
   assert.equal(isLiveLessonVoiceEnabled({}), false);
   assert.equal(isLiveLessonVoiceEnabled({ LIVE_LESSON_VOICE_ENABLED: "true" }), true);
+  assert.equal(isLiveLessonVideoEnabled({}), false);
+  assert.equal(isLiveLessonVideoEnabled({ LIVE_LESSON_VIDEO_ENABLED: "true" }), true);
   assert.deepEqual(await getLiveLessonIceServers({ env: {} }), [{ urls: [...GOOGLE_STUN_URLS] }]);
   assert.ok(GOOGLE_STUN_URLS.every((url) => url.startsWith("stun:")));
 });

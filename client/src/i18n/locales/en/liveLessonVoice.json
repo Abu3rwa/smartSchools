@@ -68,5 +68,65 @@
     "switchOn": "Voice is on",
     "switchOff": "Voice is off",
     "error": "Could not change lesson voice."
+  },
+  "video": {
+    "permission": {
+      "title": "Your teacher may turn on your camera",
+      "body": "Allow the camera once now. It stays off until your teacher turns it on, and nothing is recorded.",
+      "allow": "Allow camera",
+      "allowing": "Asking…",
+      "retry": "Try again",
+      "notNow": "Not now",
+      "blocked": "The camera is blocked. Allow it in the browser's site settings, then try again."
+    },
+    "tile": {
+      "off": "Camera off",
+      "on": "Camera on",
+      "paused": "Camera paused",
+      "connecting": "Connecting camera…",
+      "blocked": "Camera blocked",
+      "not_found": "No camera found",
+      "in_use": "Camera is in use",
+      "unsupported": "No camera support",
+      "failed": "Camera could not start",
+      "teacher": "Teacher",
+      "you": "You",
+      "studentFallback": "Student"
+    },
+    "self": {
+      "on": "Your camera is on",
+      "turnOff": "Turn off my camera"
+    },
+    "teacherButton": {
+      "on": "Turn your camera on",
+      "off": "Turn your camera off"
+    },
+    "roster": {
+      "on": "Camera on",
+      "off": "Camera off",
+      "paused": "Camera paused",
+      "blocked": "Camera blocked",
+      "not_found": "No camera",
+      "in_use": "Camera busy",
+      "unsupported": "No camera",
+      "failed": "Camera failed",
+      "turnOn": "Turn camera on",
+      "turnOff": "Turn camera off",
+      "startShort": "Start",
+      "stopShort": "Stop",
+      "offByStudent": "Student turned the camera off",
+      "error": "Could not change that student's camera."
+    },
+    "box": {
+      "title": "Student cameras",
+      "studentTitle": "Lesson video",
+      "turnOffAll": "Turn off all cameras",
+      "collapse": "Collapse video",
+      "expand": "Expand video",
+      "move": "Move box",
+      "hide": "Hide video",
+      "show": "Show video",
+      "empty": "No student camera is on."
+    }
   }
 }

@@ -9,6 +9,9 @@ const EMPTY_SNAPSHOT = {
   speaking: {},
   playbackBlocked: false,
   signalFailed: false,
+  videos: {},
+  localVideo: null,
+  cameraStatus: "off",
 };
 // Once one of these is reached, this page stops taking part in voice until it reloads.
 // "full" is not final: a place frees up when another student leaves.
@@ -61,6 +64,10 @@ const createAudioElement = () => {
 const browserSupportsVoice = () =>
   typeof window !== "undefined" && typeof window.RTCPeerConnection === "function";
 
+// Lesson video needs the same peer connection plus a camera device.
+const browserSupportsCamera = () =>
+  browserSupportsVoice() && typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
+
 const availabilityForError = (code) => {
   if (code === "VOICE_UNAVAILABLE" || code === "FORBIDDEN") return "unavailable";
   if (code === "VOICE_FULL") return "full";
@@ -92,6 +99,16 @@ export default function useLiveLessonVoice({
   const [snapshot, setSnapshot] = useState(EMPTY_SNAPSHOT);
   const [helloCount, setHelloCount] = useState(0);
   const [micBusy, setMicBusy] = useState(false);
+  const [cameraBusy, setCameraBusy] = useState(false);
+  const [cameraPermission, setCameraPermission] = useState("unknown");
+  const [cameraCardDismissed, setCameraCardDismissed] = useState(false);
+  const cameraBusyRef = useRef(false);
+  // The teacher's "on" for a student camera starts it once; a failure waits for a tap.
+  const cameraAttemptRef = useRef(false);
+  // Set when the student switches their own camera off, so the report carries byStudent.
+  const cameraReportRef = useRef(null);
+  const wantedCameraRef = useRef(false);
+  const permissionSentRef = useRef({ state: null, hello: -1 });
 
   const setAvailability = useCallback((value) => {
     availabilityRef.current = value;
@@ -163,11 +180,22 @@ export default function useLiveLessonVoice({
   }, [takesPart, sessionId]);
 
   // iOS freezes the page on lock or app switch. On return, a voice connection that is still
-  // down asks the teacher's browser for a fresh negotiation right away.
+  // down asks the teacher's browser for a fresh negotiation right away, and a camera the
+  // teacher still wants restarts if the phone paused or ended it.
   useEffect(() => {
     if (!takesPart || !sessionId) return undefined;
     const onVisible = () => {
-      if (document.visibilityState === "visible") controllerRef.current?.requestRestartIfNeeded();
+      if (document.visibilityState !== "visible") return;
+      const controller = controllerRef.current;
+      controller?.requestRestartIfNeeded();
+      if (!controller || !wantedCameraRef.current) return;
+      if (!controller.hasCamera()) {
+        cameraAttemptRef.current = true;
+        void controller.startCamera();
+      } else if (controller.snapshot().cameraStatus === "paused") {
+        cameraAttemptRef.current = true;
+        void controller.stopCamera().then(() => controller.startCamera());
+      }
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
@@ -176,9 +204,13 @@ export default function useLiveLessonVoice({
   const joinVoice = useCallback(async () => {
     const controller = controllerRef.current;
     if (!controller) throw Object.assign(new Error("Voice is not ready yet."), { code: "NOT_CONNECTED" });
-    const result = await sendVoice("hello", { peerId: controller.peerId });
+    // The capability tells the teacher's browser to add a video channel; old tabs never send it.
+    const result = await sendVoice("hello", {
+      peerId: controller.peerId,
+      capabilities: { video: supported },
+    });
     return { controller, result };
-  }, [sendVoice]);
+  }, [sendVoice, supported]);
 
   const acceptVoice = useCallback(({ controller, result }) => {
     controller.setIceServers(result.iceServers);
@@ -281,6 +313,68 @@ export default function useLiveLessonVoice({
     [sendVoice],
   );
 
+  const setStudentCamera = useCallback(
+    (studentId, on) => sendVoice("cameraWant", { studentId, on }),
+    [sendVoice],
+  );
+
+  const turnOffAllCameras = useCallback(
+    () => sendVoice("cameraWantAll", { on: false }),
+    [sendVoice],
+  );
+
+  // Asking once is enough on most browsers; the track is released at once, and only the
+  // answer is remembered. Anything that is not a clear yes counts as blocked.
+  const requestCameraPermission = useCallback(async () => {
+    if (role !== "student") return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      stream.getVideoTracks().forEach((track) => track.stop());
+      setCameraPermission("granted");
+    } catch {
+      setCameraPermission("blocked");
+    }
+  }, [role]);
+
+  const dismissCameraCard = useCallback(() => setCameraCardDismissed(true), []);
+
+  const toggleTeacherCamera = useCallback(async () => {
+    const controller = controllerRef.current;
+    if (!controller || cameraBusyRef.current) return;
+    cameraBusyRef.current = true;
+    setCameraBusy(true);
+    try {
+      if (controller.hasCamera()) await controller.stopCamera();
+      else await controller.startCamera();
+    } finally {
+      cameraBusyRef.current = false;
+      setCameraBusy(false);
+    }
+  }, []);
+
+  // A student camera that failed waits for this tap rather than retrying in a loop.
+  const retryCamera = useCallback(async () => {
+    const controller = controllerRef.current;
+    if (!controller || cameraBusyRef.current) return;
+    cameraBusyRef.current = true;
+    setCameraBusy(true);
+    try {
+      cameraAttemptRef.current = true;
+      await controller.startCamera();
+    } finally {
+      cameraBusyRef.current = false;
+      setCameraBusy(false);
+    }
+  }, []);
+
+  // The student's own switch-off is reported with byStudent so the teacher sees why.
+  const turnOffMyCamera = useCallback(async () => {
+    const controller = controllerRef.current;
+    if (!controller) return;
+    cameraReportRef.current = "off";
+    await controller.stopCamera();
+  }, []);
+
   // The teacher's mic turns on by itself when the lesson goes live (and again after a refresh
   // during a live lesson). If the browser blocks it, the chip offers a retry button.
   useEffect(() => {
@@ -324,6 +418,73 @@ export default function useLiveLessonVoice({
     });
   }, [takesPart, availability, helloCount, snapshot.micStatus, snapshot.micMuted, sendVoice]);
 
+  const videoEnabled = Boolean(voiceState?.videoEnabled);
+  // A student's camera is on only while the teacher has asked for it.
+  const studentCameraWanted =
+    role === "student" &&
+    videoEnabled &&
+    Boolean(voiceState?.me?.cameraWanted) &&
+    sessionStatus !== "ended";
+
+  useEffect(() => {
+    wantedCameraRef.current = studentCameraWanted;
+  }, [studentCameraWanted]);
+
+  useEffect(() => {
+    if (!studentCameraWanted) cameraAttemptRef.current = false;
+  }, [studentCameraWanted]);
+
+  // The teacher's "camera on" makes the student browser start the camera once, with no tap.
+  useEffect(() => {
+    if (role !== "student" || !studentCameraWanted || cameraAttemptRef.current) return;
+    const controller = controllerRef.current;
+    if (!controller || controller.hasCamera()) return;
+    cameraAttemptRef.current = true;
+    void controller.startCamera();
+  }, [role, studentCameraWanted]);
+
+  // Losing the teacher's request (or video being switched off) releases the camera at once.
+  useEffect(() => {
+    if (role !== "student" || studentCameraWanted) return;
+    const controller = controllerRef.current;
+    if (!controller || (!controller.hasCamera() && controller.snapshot().cameraStatus === "off")) return;
+    void controller.stopCamera();
+  }, [role, studentCameraWanted, videoEnabled, sessionStatus]);
+
+  // Video off, voice off, or a finished lesson releases the camera on either side.
+  useEffect(() => {
+    if (!takesPart || (videoEnabled && sessionStatus !== "ended")) return;
+    const controller = controllerRef.current;
+    if (controller?.hasCamera()) void controller.stopCamera();
+  }, [takesPart, videoEnabled, sessionStatus]);
+
+  // The student tells the server the browser's answer once, and again after every reconnect.
+  useEffect(() => {
+    if (role !== "student" || availability !== "available" || helloCount === 0) return;
+    if (cameraPermission !== "granted" && cameraPermission !== "blocked") return;
+    const sent = permissionSentRef.current;
+    if (sent.state === cameraPermission && sent.hello === helloCount) return;
+    permissionSentRef.current = { state: cameraPermission, hello: helloCount };
+    sendVoice("cameraPermission", { state: cameraPermission }).catch(() => {
+      // Lost with the socket; the next successful hello sends it again.
+    });
+  }, [role, availability, helloCount, cameraPermission, sendVoice]);
+
+  // Report the camera after every change and every successful hello, like the mic. A status
+  // the server does not know ("insecure" for a non-https page) is reported as a plain failure.
+  useEffect(() => {
+    if (!takesPart || availability !== "available" || helloCount === 0) return;
+    const status = snapshot.cameraStatus;
+    if (status === "starting") return;
+    if (!videoEnabled && status !== "off") return;
+    const byStudent = status === "off" && cameraReportRef.current === "off";
+    if (byStudent) cameraReportRef.current = null;
+    const mapped = status === "insecure" ? "failed" : status;
+    sendVoice("camera", byStudent ? { status: mapped, byStudent: true } : { status: mapped }).catch(() => {
+      // Lost with the socket; the next successful hello sends it again.
+    });
+  }, [takesPart, availability, helloCount, snapshot.cameraStatus, videoEnabled, sendVoice]);
+
   // The server also closes voice when the lesson ends; this covers a missed message.
   useEffect(() => {
     if (sessionStatus === "ended") controllerRef.current?.closeAll();
@@ -332,6 +493,22 @@ export default function useLiveLessonVoice({
   const unlockPlayback = useCallback(() => controllerRef.current?.unlockPlayback(), []);
 
   const setVoiceEnabled = useCallback((enabled) => sendVoice("enable", { enabled }), [sendVoice]);
+
+  // The server's copy is authoritative after a reconnect; the local answer fills the gap.
+  const shownCameraPermission =
+    cameraPermission !== "unknown"
+      ? cameraPermission
+      : voiceState?.me?.cameraPermission || "unknown";
+  const cameraAvailable = browserSupportsCamera();
+  const cameraCardVisible =
+    role === "student" &&
+    takesPart &&
+    cameraAvailable &&
+    videoEnabled &&
+    sessionStatus !== "ended" &&
+    availability === "available" &&
+    (shownCameraPermission === "unknown" || shownCameraPermission === "blocked") &&
+    !cameraCardDismissed;
 
   const shownAvailability = !supported
     ? "unsupported"
@@ -364,10 +541,26 @@ export default function useLiveLessonVoice({
     toggleStudentMic,
     toggleHand,
     setStudentAllowed,
+    setStudentCamera,
+    turnOffAllCameras,
     handRaised: Boolean(voiceState?.me?.hand),
     studentAllowed,
     setVoiceEnabled,
     unlockPlayback,
     retryMic: startTeacherMic,
+    videoEnabled,
+    cameraAvailable,
+    videos: snapshot.videos,
+    localVideo: snapshot.localVideo,
+    cameraStatus: snapshot.cameraStatus,
+    cameraBusy,
+    cameraPermission: shownCameraPermission,
+    cameraWanted: studentCameraWanted,
+    cameraCardVisible,
+    requestCameraPermission,
+    dismissCameraCard,
+    retryCamera,
+    toggleTeacherCamera,
+    turnOffMyCamera,
   };
 }

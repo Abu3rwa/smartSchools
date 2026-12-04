@@ -12,6 +12,11 @@ export const GOOGLE_STUN_URLS = Object.freeze([
 export const isLiveLessonVoiceEnabled = (env = process.env) =>
   parseBooleanEnv(env.LIVE_LESSON_VOICE_ENABLED);
 
+// Cameras ride on the voice connections, so this switch only takes effect while lesson voice
+// is enabled. Off by default: video stays hidden until a school chooses to turn it on.
+export const isLiveLessonVideoEnabled = (env = process.env) =>
+  parseBooleanEnv(env.LIVE_LESSON_VIDEO_ENABLED);
+
 // Cloudflare Realtime TURN: free allowance shared with their SFU (1,000 GB/month at the time
 // of writing), and credentials expire after at most 48 hours. A 24-hour credential covers a
 // whole lesson day and is replaced an hour before it expires, so a lesson never starts on a

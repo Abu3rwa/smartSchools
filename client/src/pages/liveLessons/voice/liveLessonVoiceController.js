@@ -1,8 +1,9 @@
 /**
  * Browser side of lesson voice. The teacher's browser holds one peer connection per student;
  * a student's browser holds one connection to the teacher. Only the teacher creates offers. Each
- * connection carries a single two-way audio channel from the start, so turning a microphone on
- * later only swaps the track (replaceTrack) and never renegotiates.
+ * connection carries a two-way audio channel from the start, plus a video channel for students
+ * whose browser supports it, so turning a microphone or camera on later only swaps the track
+ * (replaceTrack) and never renegotiates.
  *
  * Browser APIs are passed in so this file has no React or DOM dependency and can be tested.
  */
@@ -10,6 +11,18 @@
 export const VOICE_MIC_CONSTRAINTS = Object.freeze({
   audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
 });
+
+// Small and light: a lesson camera must not compete with the voice on a weak connection.
+export const CAMERA_CONSTRAINTS = Object.freeze({
+  video: {
+    width: { ideal: 320 },
+    height: { ideal: 240 },
+    frameRate: { ideal: 15, max: 15 },
+    facingMode: "user",
+  },
+});
+export const VIDEO_MAX_BITRATE = 250000;
+export const VIDEO_MAX_FRAMERATE = 15;
 
 // A short network blip often recovers by itself; restart the connection only if it does not.
 export const VOICE_DISCONNECT_GRACE_MS = 5000;
@@ -50,6 +63,9 @@ export const micProblem = (error) => {
   }
 };
 
+// A camera fails for the same reasons a microphone does, so it shares the classification.
+export const cameraProblem = micProblem;
+
 const LINK_BY_CONNECTION_STATE = {
   new: "connecting",
   connecting: "connecting",
@@ -82,6 +98,11 @@ export const createVoiceController = ({
   let localTrack = null;
   let micStatus = "off";
   let micMuted = false;
+  let localCameraTrack = null;
+  let localCameraStream = null;
+  let cameraStatus = "off";
+  // A rejected setParameters is reported instead of hidden; browsers differ in what they allow.
+  let videoEncodingError = null;
   let playbackBlocked = false;
   let closed = false;
   let chain = Promise.resolve();
@@ -184,6 +205,12 @@ export const createVoiceController = ({
     speaking: meterSpeaking(),
     playbackBlocked,
     signalFailed,
+    videos: Object.fromEntries(
+      [...peers.values()].filter((entry) => entry.remoteVideo).map((entry) => [entry.peerId, entry.remoteVideo]),
+    ),
+    localVideo: localCameraStream,
+    cameraStatus,
+    videoEncodingError,
   });
   const update = () => {
     if (!closed) onUpdate(snapshot());
@@ -226,7 +253,39 @@ export const createVoiceController = ({
     update();
   };
 
-  const senderOf = (entry) => entry.pc.getTransceivers()[0]?.sender || null;
+  // Senders are always chosen by kind: the first transceiver is not guaranteed to be audio.
+  const findTransceiver = (entry, kind) =>
+    entry.pc.getTransceivers().find((transceiver) => transceiver.receiver?.track?.kind === kind) || null;
+
+  // Give the voice the higher priority so a weak connection drops video frames, not words.
+  // Video limits are reported when the browser refuses them; audio priority is best effort.
+  const tuneSender = async (sender, video) => {
+    if (typeof sender?.getParameters !== "function") return;
+    try {
+      const parameters = sender.getParameters();
+      if (!parameters) return;
+      if (!Array.isArray(parameters.encodings) || parameters.encodings.length === 0) {
+        parameters.encodings = [{}];
+      }
+      const encoding = parameters.encodings[0];
+      if (video) {
+        encoding.maxBitrate = VIDEO_MAX_BITRATE;
+        encoding.maxFramerate = VIDEO_MAX_FRAMERATE;
+        encoding.priority = "low";
+        encoding.networkPriority = "low";
+      } else {
+        encoding.priority = "high";
+        encoding.networkPriority = "high";
+      }
+      await sender.setParameters(parameters);
+      if (video) videoEncodingError = null;
+    } catch (error) {
+      if (video) {
+        videoEncodingError = error?.name || "failed";
+        update();
+      }
+    }
+  };
 
   const sendSignal = (entry, signal) => {
     const delivered = sendRtc(entry.peerId, signal);
@@ -289,6 +348,9 @@ export const createVoiceController = ({
       peerId: remotePeerId,
       pc,
       audio: null,
+      audioTx: null,
+      videoTx: null,
+      remoteVideo: null,
       queued: [],
       status: "connecting",
       restartTimer: null,
@@ -301,6 +363,12 @@ export const createVoiceController = ({
       sendSignal(entry, { kind: "ice", candidate });
     };
     pc.ontrack = (event) => {
+      // A camera track must never reach the audio element: that would cut the sound.
+      if (event.track?.kind === "video") {
+        entry.remoteVideo = event.streams?.[0] || createMediaStream([event.track]);
+        update();
+        return;
+      }
       if (!entry.audio) entry.audio = createAudioElement();
       entry.audio.srcObject = event.streams?.[0] || createMediaStream([event.track]);
       applyPlayback(entry);
@@ -322,16 +390,27 @@ export const createVoiceController = ({
     entry.pc.ontrack = null;
     entry.pc.onconnectionstatechange = null;
     entry.pc.close();
+    entry.remoteVideo = null;
     if (entry.audio) {
       entry.audio.srcObject = null;
       entry.audio.remove?.();
     }
   };
 
-  const createTeacherPeer = (remotePeerId) => {
+  const attachTrack = async (transceiver, track, video = false) => {
+    if (!transceiver?.sender) return;
+    await transceiver.sender.replaceTrack(track);
+    if (track) await tuneSender(transceiver.sender, video);
+  };
+
+  // The video channel is added up front only for a student that announced support, so a camera
+  // can later be swapped in without another negotiation. Students without it stay voice-only.
+  const createTeacherPeer = (remotePeerId, { video = false } = {}) => {
     const entry = createPeer(remotePeerId);
-    const transceiver = entry.pc.addTransceiver("audio", { direction: "sendrecv" });
-    if (localTrack) void transceiver.sender.replaceTrack(localTrack);
+    entry.audioTx = entry.pc.addTransceiver("audio", { direction: "sendrecv" });
+    if (video) entry.videoTx = entry.pc.addTransceiver("video", { direction: "sendrecv" });
+    if (localTrack) void attachTrack(entry.audioTx, localTrack).catch(() => {});
+    if (video && localCameraTrack) void attachTrack(entry.videoTx, localCameraTrack, true).catch(() => {});
     return entry;
   };
 
@@ -352,15 +431,23 @@ export const createVoiceController = ({
 
   const reconcileTeacher = () => {
     const students = voiceState.enabled ? voiceState.students || [] : [];
+    // The video channel exists only when the room has video and the student's browser says it
+    // supports video. A channel that becomes possible late (capability or switch) needs one
+    // fresh negotiation, since a transceiver cannot be added without one.
+    const wantsVideo = (student) => Boolean(voiceState.videoEnabled) && student.video === true;
     const wanted = new Map(students.map((student) => [student.peerId, student]));
     for (const remotePeerId of [...peers.keys()]) {
       if (!wanted.has(remotePeerId)) closePeer(remotePeerId);
     }
     for (const student of students) {
-      const entry = peers.get(student.peerId);
+      let entry = peers.get(student.peerId);
+      if (entry && wantsVideo(student) && !entry.videoTx) {
+        closePeer(student.peerId);
+        entry = null;
+      }
       if (!entry) {
         if (!student.online) continue;
-        const created = createTeacherPeer(student.peerId);
+        const created = createTeacherPeer(student.peerId, { video: wantsVideo(student) });
         enqueue(() => offer(created));
       } else {
         applyPlayback(entry);
@@ -394,7 +481,11 @@ export const createVoiceController = ({
     // Answer with a two-way channel even while muted, so an allowed student can later speak
     // by swapping in a microphone track without another negotiation.
     for (const transceiver of entry.pc.getTransceivers()) transceiver.direction = "sendrecv";
-    if (localTrack) await senderOf(entry)?.replaceTrack(localTrack);
+    // A mixed-version teacher sends an audio-only offer; the missing video channel stays absent.
+    entry.audioTx = findTransceiver(entry, "audio");
+    entry.videoTx = findTransceiver(entry, "video");
+    if (localTrack) await attachTrack(entry.audioTx, localTrack);
+    if (localCameraTrack) await attachTrack(entry.videoTx, localCameraTrack, true);
     await flushCandidates(entry);
     const answer = await entry.pc.createAnswer();
     await entry.pc.setLocalDescription(answer);
@@ -421,7 +512,7 @@ export const createVoiceController = ({
 
   const setMicTrack = async (track) => {
     localTrack = track;
-    for (const entry of peers.values()) await senderOf(entry)?.replaceTrack(track);
+    for (const entry of peers.values()) await attachTrack(entry.audioTx, track);
   };
 
   const startMic = async () => {
@@ -482,6 +573,74 @@ export const createVoiceController = ({
     return micMuted;
   };
 
+  // Like the mic, the camera is swapped into every connection's video channel. A connection
+  // without that channel (an old student tab) is left voice-only.
+  const setCameraTrack = async (track) => {
+    localCameraTrack = track;
+    localCameraStream = track ? createMediaStream([track]) : null;
+    for (const entry of peers.values()) {
+      if (!entry.videoTx) continue;
+      await attachTrack(entry.videoTx, track, true);
+    }
+    update();
+  };
+
+  const startCamera = async () => {
+    if (closed) return false;
+    if (localCameraTrack) return true;
+    if (!isSecureContext || !getUserMedia) {
+      cameraStatus = isSecureContext ? "unsupported" : "insecure";
+      update();
+      return false;
+    }
+    cameraStatus = "starting";
+    update();
+    try {
+      const stream = await getUserMedia(CAMERA_CONSTRAINTS);
+      const track = stream.getVideoTracks()[0];
+      if (!track) throw Object.assign(new Error("No video track."), { name: "NotFoundError" });
+      if (closed) {
+        track.stop();
+        return false;
+      }
+      // iPhone pauses or ends the camera on lock or an app switch; the page restarts it when
+      // it comes back if the teacher still wants it on.
+      track.onended = () => {
+        if (localCameraTrack !== track) return;
+        void setCameraTrack(null);
+        cameraStatus = "paused";
+        update();
+      };
+      track.onmute = () => {
+        if (localCameraTrack !== track) return;
+        cameraStatus = "paused";
+        update();
+      };
+      track.onunmute = () => {
+        if (localCameraTrack !== track) return;
+        cameraStatus = "on";
+        update();
+      };
+      await setCameraTrack(track);
+      cameraStatus = "on";
+      update();
+      return true;
+    } catch (error) {
+      cameraStatus = cameraProblem(error);
+      update();
+      return false;
+    }
+  };
+
+  const stopCamera = async () => {
+    const track = localCameraTrack;
+    await setCameraTrack(null);
+    track?.stop();
+    cameraStatus = "off";
+    videoEncodingError = null;
+    update();
+  };
+
   /** Must run inside a click: browsers only let a page start sound after the user interacts. */
   const unlockAudio = () => {
     ensureAudioContext();
@@ -520,6 +679,11 @@ export const createVoiceController = ({
     localTrack = null;
     micStatus = "off";
     micMuted = false;
+    localCameraTrack?.stop();
+    localCameraTrack = null;
+    localCameraStream = null;
+    cameraStatus = "off";
+    videoEncodingError = null;
     playbackBlocked = false;
     update();
     closed = true;
@@ -536,6 +700,9 @@ export const createVoiceController = ({
     stopMic,
     setMicMuted,
     hasMic: () => Boolean(localTrack),
+    startCamera,
+    stopCamera,
+    hasCamera: () => Boolean(localCameraTrack),
     unlockAudio,
     unlockPlayback,
     requestRestartIfNeeded,
