@@ -151,6 +151,7 @@ import { initRealtimeGateway } from "./realtime/realtimeGateway.js";
 import { initLiveLessonsGateway } from "./realtime/liveLessonsGateway.js";
 import { validateTenantIsolation } from "./utils/validateTenantIsolation.js";
 import { allowedOrigins, isAllowedRequestOrigin } from "./utils/requestOrigins.js";
+import { allowedRequestHeaders } from "./config/corsHeaders.js";
 // Validate environment variables
 validateEnvironment();
 // Connect to database
@@ -179,16 +180,7 @@ app.use(
     // when sending again becomes eligible. Cross-origin scripts only see
     // non-safelisted response headers when the server exposes them.
     exposedHeaders: ["Retry-After", "X-Support-Token"],
-    allowedHeaders: [
-      "Content-Type",
-      "Authorization",
-      "X-Session-Id",
-      "x-session-id",
-      "X-Academic-Year",
-      "x-academic-year",
-      "X-Academic-Semester",
-      "x-academic-semester",
-    ],
+    allowedHeaders: allowedRequestHeaders,
   }),
 );
 
