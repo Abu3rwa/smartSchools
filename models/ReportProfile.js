@@ -55,7 +55,7 @@ const reportProfileSchema = new mongoose.Schema({
     },
     sources: {
         type: [String],
-        enum: ['grades', 'spelling', 'liveLessons', 'standards', 'attendance', 'homework', 'behavior'],
+        enum: ['grades', 'spelling', 'liveLessons', 'classwork', 'standards', 'attendance', 'homework', 'behavior'],
         default: ['grades', 'spelling', 'attendance', 'homework']
     },
     sections: {

@@ -106,7 +106,7 @@ const KPI_DEFINITIONS = [
     { key: 'homework', metric: 'completionRate', en: 'Homework Completed', ar: 'إنجاز الواجبات' },
     { key: 'standards', metric: 'overallPct', en: 'Standards Mastery', ar: 'إتقان المعايير' },
     { key: 'spelling', metric: 'accuracy', en: 'Spelling Accuracy', ar: 'دقة الإملاء' },
-    { key: 'liveLessons', metric: 'participationRate', en: 'Live Lesson Participation', ar: 'مشاركة الدروس المباشرة' }
+    { key: 'liveLessons', metric: 'participationRate', en: 'Live Session Participation', ar: 'مشاركة الجلسات المباشرة' }
 ];
 
 const buildKpiHighlights = (evidenceSnapshot, isArabic) => {

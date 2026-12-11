@@ -5,6 +5,7 @@ import * as standardsCollector from './standards.js';
 import * as attendanceCollector from './attendance.js';
 import * as homeworkCollector from './homework.js';
 import * as behaviorCollector from './behavior.js';
+import * as classworkChecksCollector from './classworkChecks.js';
 
 const COLLECTORS = {
     grades: gradesCollector,
@@ -13,7 +14,8 @@ const COLLECTORS = {
     standards: standardsCollector,
     attendance: attendanceCollector,
     homework: homeworkCollector,
-    behavior: behaviorCollector
+    behavior: behaviorCollector,
+    classwork: classworkChecksCollector
 };
 
 const ALL_SOURCES = Object.keys(COLLECTORS);
@@ -174,7 +176,8 @@ function sourceLabel(source) {
     const labels = {
         grades: 'Academic Grades',
         spelling: 'Spelling Practice',
-        liveLessons: 'Live Lesson Participation',
+        liveLessons: 'Live Session Participation',
+        classwork: 'Lesson Checks',
         standards: 'Standards Mastery',
         attendance: 'Attendance',
         homework: 'Homework Completion',

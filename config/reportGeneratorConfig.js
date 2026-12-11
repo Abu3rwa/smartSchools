@@ -8,7 +8,8 @@
 export const REPORT_SOURCE_DEFINITIONS = [
     { key: 'grades', label: 'Academic Grades', defaultEnabled: true },
     { key: 'spelling', label: 'Spelling Practice', defaultEnabled: true },
-    { key: 'liveLessons', label: 'Live Lessons', defaultEnabled: false },
+    { key: 'liveLessons', label: 'Live Sessions', defaultEnabled: false },
+    { key: 'classwork', label: 'Lesson Checks', defaultEnabled: true },
     { key: 'standards', label: 'Standards Mastery', defaultEnabled: false },
     { key: 'attendance', label: 'Attendance', defaultEnabled: true },
     { key: 'homework', label: 'Homework', defaultEnabled: true },
@@ -40,7 +41,7 @@ export const REPORT_SECTION_DEFINITIONS = [
         key: 'participation',
         label: 'Participation',
         defaultMaxWords: 150,
-        sources: ['liveLessons', 'attendance']
+        sources: ['liveLessons', 'attendance', 'classwork']
     },
     {
         key: 'homework',

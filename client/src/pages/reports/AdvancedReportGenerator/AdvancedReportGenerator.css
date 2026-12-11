@@ -1400,6 +1400,12 @@
   .rg-steps-nav { flex-wrap: wrap; }
   .rg-steps-nav .rg-btn { flex: 1; }
 
+  /* Counted copy ("0 of 4 sessions answered") wraps under the name instead of
+     pushing the row past 320px. */
+  .rg-source-status { white-space: normal; text-align: end; }
+  .rg-data-row { flex-wrap: wrap; row-gap: 2px; }
+  .rg-data-row .rg-count { white-space: normal; text-align: end; }
+
   /* The action bar stays reachable while the list scrolls. */
   .rg-actions,
   .rg-steps-nav {

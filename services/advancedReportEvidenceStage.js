@@ -27,6 +27,7 @@ const SNAPSHOT_METRICS = {
   standards: ["overallPct", "masteredCount", "totalStandards"],
   behavior: ["totalIncidents"],
   liveLessons: ["participationRate", "sessionsAnswered", "sessionsAvailable"],
+  classwork: ["checksRun", "checksSubmitted", "participationRate", "averageScorePct"],
 };
 
 const compactMetrics = (source, metrics = {}) =>

@@ -71,12 +71,39 @@ export const summarizeEvidenceSources = (sources = {}) => {
 };
 
 // What one source card says under its name. The dot adds colour, never the meaning.
-export const sourceStatusCopy = (source) => {
+// Sessions and lesson checks are counted in sessions and checks, not rows: a
+// student with four sessions run and none answered must not read "0 records".
+export const sourceStatusCopy = (source, key) => {
   if (source?.status === 'failed') return { key: 'sourceUnreadable' };
   if (source?.status === 'no_data') return { key: 'sourceNoRecords' };
-  if (source?.status === 'ok') return { key: 'sourceRecords', records: source.recordCount || 0 };
-  return null;
+  if (source?.status !== 'ok') return null;
+
+  const metrics = source.metrics || {};
+  if (key === 'liveLessons' && Number.isFinite(metrics.sessionsAvailable)) {
+    return {
+      key: 'sourceLiveSessions',
+      params: {
+        answered: Number(metrics.sessionsAnswered) || 0,
+        sessions: metrics.sessionsAvailable
+      }
+    };
+  }
+  if (key === 'classwork' && Number.isFinite(metrics.checksRun)) {
+    return {
+      key: 'sourceLessonChecks',
+      params: {
+        completed: Number(metrics.checksSubmitted) || 0,
+        checks: metrics.checksRun
+      }
+    };
+  }
+  return { key: 'sourceRecords', records: source.recordCount || 0 };
 };
+
+// Interpolation parts for t(copy.key, ...): generic rows carry `records`,
+// counted sources carry named `params`.
+export const sourceStatusParams = (copy) =>
+  copy?.params || (copy?.records != null ? { records: copy.records } : {});
 
 export const sourceStatusTone = (source) => {
   if (source?.status === 'failed') return 'is-red';

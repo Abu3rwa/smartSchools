@@ -20,6 +20,8 @@ import StudentBehavior from '../models/StudentBehavior.js';
 import MasteryRecord from '../models/MasteryRecord.js';
 import StandardsGradebookEntry from '../models/StandardsGradebookEntry.js';
 import Standard from '../models/Standard.js';
+import ClassworkSelfCheck from '../models/ClassworkSelfCheck.js';
+import ClassworkSelfCheckResponse from '../models/ClassworkSelfCheckResponse.js';
 
 const SCHOOL = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const STUDENT = 'eeeeeeeeeeeeeeeeeeeeeeee';
@@ -52,6 +54,8 @@ const emptyAllCollectors = () => {
     MasteryRecord.find = () => chain([]);
     StandardsGradebookEntry.find = () => chain([]);
     Standard.find = () => chain([]);
+    ClassworkSelfCheck.find = () => chain([]);
+    ClassworkSelfCheckResponse.find = () => chain([]);
 };
 
 const baseParams = {
@@ -80,7 +84,7 @@ test('omitted sources still run every collector', async () => {
     emptyAllCollectors();
     gradeService.getStudentGradesByDateRange = async () => [];
     const pack = await buildEvidencePack({ ...baseParams });
-    assert.equal(Object.keys(pack.results).length, 7);
+    assert.equal(Object.keys(pack.results).length, 8);
 });
 
 /* ------------------------------------------------------------------ */

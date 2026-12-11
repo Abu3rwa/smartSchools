@@ -23,6 +23,7 @@ import {
   deliveryRowDot,
   deliveryRows,
   sourceStatusCopy,
+  sourceStatusParams,
   sourceStatusTone,
   statusChip,
   summarizeEvidenceSources
@@ -122,11 +123,11 @@ const AdvancedReportGenerator = () => {
 
   const renderSourceStatus = (source) => {
     const ev = previewSources?.[source.key];
-    const copy = sourceStatusCopy(ev);
+    const copy = sourceStatusCopy(ev, source.key);
     if (!copy) return null;
     return (
       <span className={`rg-source-status ${sourceStatusTone(ev)}`} dir="auto">
-        {t(copy.key, copy.records != null ? { records: copy.records } : {})}
+        {t(copy.key, sourceStatusParams(copy))}
       </span>
     );
   };
@@ -401,7 +402,7 @@ const AdvancedReportGenerator = () => {
                         <p className="rg-notice is-warn">{t('dataUsedPartial')}</p>
                       )}
                       {Object.entries(report.evidence.sources).map(([key, val]) => {
-                        const copy = sourceStatusCopy(val);
+                        const copy = sourceStatusCopy(val, key);
                         return (
                           <div
                             key={key}
@@ -415,7 +416,7 @@ const AdvancedReportGenerator = () => {
                             }`} />
                             <span>{t(`source.${key}`)}</span>
                             <span className="rg-count">
-                              {copy ? t(copy.key, copy.records != null ? { records: copy.records } : {}) : ''}
+                              {copy ? t(copy.key, sourceStatusParams(copy)) : ''}
                             </span>
                           </div>
                         );

@@ -9,6 +9,7 @@ import {
     deliveryRows,
     hasFamilyRecipient,
     sourceStatusCopy,
+    sourceStatusParams,
     sourceStatusTone,
     statusChip,
     summarizeEvidenceSources,
@@ -154,6 +155,45 @@ test('source summaries count data, empty and unreadable sources without hiding f
     assert.equal(sourceStatusTone({ status: 'failed' }), 'is-red');
     assert.equal(sourceStatusTone({ status: 'no_data' }), 'is-grey');
     assert.equal(sourceStatusTone({ status: 'ok' }), 'is-green');
+});
+
+test('sessions and lesson checks are counted in sessions and checks, never "0 records"', () => {
+    assert.deepEqual(
+        sourceStatusCopy(
+            { status: 'ok', recordCount: 0, metrics: { sessionsAnswered: 0, sessionsAvailable: 4 } },
+            'liveLessons'
+        ),
+        { key: 'sourceLiveSessions', params: { answered: 0, sessions: 4 } }
+    );
+    assert.deepEqual(
+        sourceStatusCopy(
+            { status: 'ok', recordCount: 3, metrics: { checksRun: 5, checksSubmitted: 3 } },
+            'classwork'
+        ),
+        { key: 'sourceLessonChecks', params: { completed: 3, checks: 5 } }
+    );
+
+    // A source without its counted metrics keeps the plain record copy.
+    assert.deepEqual(
+        sourceStatusCopy({ status: 'ok', recordCount: 2 }, 'liveLessons'),
+        { key: 'sourceRecords', records: 2 }
+    );
+    assert.deepEqual(
+        sourceStatusCopy({ status: 'ok', recordCount: 2 }, 'classwork'),
+        { key: 'sourceRecords', records: 2 }
+    );
+    // Zero sessions stay "no records in this period" — nothing ran at all.
+    assert.deepEqual(
+        sourceStatusCopy({ status: 'no_data', recordCount: 0 }, 'liveLessons'),
+        { key: 'sourceNoRecords' }
+    );
+
+    assert.deepEqual(
+        sourceStatusParams({ key: 'sourceLiveSessions', params: { answered: 0, sessions: 4 } }),
+        { answered: 0, sessions: 4 }
+    );
+    assert.deepEqual(sourceStatusParams({ key: 'sourceRecords', records: 12 }), { records: 12 });
+    assert.deepEqual(sourceStatusParams({ key: 'sourceUnreadable' }), {});
 });
 
 test('recipient roles match the server contact types, and a teacher-only send is refused', () => {
