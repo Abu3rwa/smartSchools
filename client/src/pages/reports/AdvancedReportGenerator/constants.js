@@ -1,33 +1,34 @@
-import { AI_LANGUAGE_OPTIONS } from '../../../constants/aiLanguages.js';
+import { REPORT_SOURCES, REPORT_SECTIONS } from './reportGeneratorConfig.js';
 
+// Labels live in the `reportGenerator` namespace: the same option list serves
+// EN and AR without either language being baked into this module.
 export const REPORT_TYPE_OPTIONS = [
-  { value: 'weekly', label: 'Weekly Report' },
-  { value: 'monthly', label: 'Monthly Report' },
-  { value: 'quarterly', label: 'Quarterly Report' },
-  { value: 'yearly', label: 'Yearly Report' },
-  { value: 'custom', label: 'Custom Date Range' }
+  { value: 'weekly', labelKey: 'reportType.weekly' },
+  { value: 'monthly', labelKey: 'reportType.monthly' },
+  { value: 'quarterly', labelKey: 'reportType.quarterly' },
+  { value: 'yearly', labelKey: 'reportType.yearly' },
+  { value: 'custom', labelKey: 'reportType.custom' }
 ];
 
-export const LANGUAGE_OPTIONS = AI_LANGUAGE_OPTIONS;
-
-export const SOURCES = [
-  { key: 'grades', label: 'Academic Grades', labelAr: 'الدرجات الأكاديمية', default: true },
-  { key: 'spelling', label: 'Spelling Practice', labelAr: 'تدريب الإملاء', default: true },
-  { key: 'liveLessons', label: 'Live Lessons', labelAr: 'الدروس المباشرة', default: false },
-  { key: 'standards', label: 'Standards Mastery', labelAr: 'إتقان المعايير', default: false },
-  { key: 'attendance', label: 'Attendance', labelAr: 'الحضور', default: true },
-  { key: 'homework', label: 'Homework', labelAr: 'الواجبات المنزلية', default: true },
-  { key: 'behavior', label: 'Behavior', labelAr: 'السلوك', default: false }
+export const LANGUAGE_OPTIONS = [
+  { value: 'en', labelKey: 'languageEnglish' },
+  { value: 'ar', labelKey: 'languageArabic' },
+  { value: 'fr', labelKey: 'languageFrench' },
+  { value: 'es', labelKey: 'languageSpanish' },
+  { value: 'pt', labelKey: 'languagePortuguese' },
+  { value: 'tr', labelKey: 'languageTurkish' },
+  { value: 'ur', labelKey: 'languageUrdu' }
 ];
 
-export const SECTIONS = [
-  { key: 'overview', label: 'Overview', labelAr: 'نظرة عامة', defaultMaxWords: 150 },
-  { key: 'academic', label: 'Academic Progress', labelAr: 'التقدم الأكاديمي', defaultMaxWords: 200 },
-  { key: 'spelling', label: 'Spelling', labelAr: 'الإملاء', defaultMaxWords: 150 },
-  { key: 'participation', label: 'Participation', labelAr: 'المشاركة', defaultMaxWords: 150 },
-  { key: 'behavior', label: 'Behavior', labelAr: 'السلوك', defaultMaxWords: 150 },
-  { key: 'nextSteps', label: 'Next Steps', labelAr: 'الخطوات التالية', defaultMaxWords: 200 }
-];
+export const SOURCES = REPORT_SOURCES.map(({ key, defaultEnabled }) => ({
+  key,
+  default: defaultEnabled
+}));
+
+export const SECTIONS = REPORT_SECTIONS.map(({ key, defaultMaxWords }) => ({
+  key,
+  defaultMaxWords
+}));
 
 export const DRAFT_STATUSES = {
   DRAFT: 'draft',

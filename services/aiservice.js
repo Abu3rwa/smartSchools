@@ -5,8 +5,10 @@ import {
     CONTENT_RULES,
     PRIVACY_RULES,
     STUDENT_TOKEN,
+    TEACHER_TOKEN,
     correctivePrompt as retryPromptFor,
     fillStudentTokens,
+    fillTeacherTokens,
     inspectGeneratedText,
     scrubForPrompt,
     stripFlaggedFormulas
@@ -196,6 +198,7 @@ IMPORTANT: Your previous response was invalid. Return ONLY one valid JSON object
             evidencePack,
             profile,
             sections,
+            sectionsPromptContext,
             userId = teacher?._id || teacher?.id,
             schoolId = teacher?.school || studentData?.school
         } = options;
@@ -208,6 +211,7 @@ IMPORTANT: Your previous response was invalid. Return ONLY one valid JSON object
         const primaryLanguage = normalizedRequestedLanguages[0] || 'en';
         const languageSuffix = this.buildCustomPromptLanguageSuffix(normalizedRequestedLanguages);
 
+        const hasSections = Array.isArray(sections) && sections.length > 0;
         const basePrompt = this.constructAdvancedPrompt({
             studentData,
             grades,
@@ -216,7 +220,8 @@ IMPORTANT: Your previous response was invalid. Return ONLY one valid JSON object
             language: normalizedLanguage,
             requestedLanguages: normalizedRequestedLanguages,
             reportType,
-            dateRange
+            dateRange,
+            hasSections
         });
 
         // Evidence pack context from multiple data sources (spelling, attendance, etc.)
@@ -229,10 +234,13 @@ IMPORTANT: Your previous response was invalid. Return ONLY one valid JSON object
             ? `\n\n---\n\nReport template guidance:\n${profile.templatePrompt}`
             : '';
 
-        // Sections configuration (which sections to include and word limits)
-        const sectionsContext = sections && sections.length > 0
-            ? `\n\n---\n\nRequired sections (in order):\n${sections.map(s => `- ${s.key}: max ${s.maxWords} words`).join('\n')}`
-            : '';
+        // When the controller supplies the section plan, it replaces the fixed
+        // six-part structure; the saved configuration decides the document.
+        const sectionsContext = sectionsPromptContext
+            ? `\n\n---\n\n${sectionsPromptContext}`
+            : sections && sections.length > 0
+                ? `\n\n---\n\nRequired sections (in order):\n${sections.map(s => `- ${s.key}: max ${s.maxWords} words`).join('\n')}`
+                : '';
 
         // Custom instructions are appended, never replacing the data-bearing prompt.
         const teacherInstructions = customPrompt
@@ -242,6 +250,7 @@ IMPORTANT: Your previous response was invalid. Return ONLY one valid JSON object
         const prompt = `${basePrompt}${evidenceContext}${profileContext}${sectionsContext}${teacherInstructions}${languageSuffix ? `\n\n${languageSuffix}` : ''}\n\n${PRIVACY_RULES}\n\n${CONTENT_RULES}`;
 
         try {
+            let aiCallCount = 1;
             let response = await connectAi(prompt);
             let inputTokens = response.inputtokenCount || 0;
             let outputTokens = response.outputtokenCount || 0;
@@ -255,6 +264,7 @@ IMPORTANT: Your previous response was invalid. Return ONLY one valid JSON object
 - ممنوع أي كلمات أو عناوين باللغة الإنجليزية.
 - حافظ على نفس المعلومات والهيكل، وبصيغة HTML فقط.`;
 
+                aiCallCount += 1;
                 response = await connectAi(correctivePrompt);
                 inputTokens += response.inputtokenCount || 0;
                 outputTokens += response.outputtokenCount || 0;
@@ -266,6 +276,7 @@ IMPORTANT: Your previous response was invalid. Return ONLY one valid JSON object
             let reportText = String(response.text || '');
             const inspection = inspectGeneratedText(reportText, { allowToken: true });
             if (!inspection.ok) {
+                aiCallCount += 1;
                 const retry = await connectAi(retryPromptFor(prompt, inspection.problems));
                 inputTokens += retry.inputtokenCount || 0;
                 outputTokens += retry.outputtokenCount || 0;
@@ -279,6 +290,10 @@ IMPORTANT: Your previous response was invalid. Return ONLY one valid JSON object
                 }
             }
             reportText = fillStudentTokens(reportText, studentData?.firstName);
+            reportText = fillTeacherTokens(
+                reportText,
+                [teacher?.firstName, teacher?.lastName].filter(Boolean).join(' ')
+            );
 
             // Track token usage
             const tokenUsage = await this.trackTokenUsage({
@@ -299,7 +314,8 @@ IMPORTANT: Your previous response was invalid. Return ONLY one valid JSON object
                 tokenUsage,
                 language: normalizedLanguage,
                 requestedLanguages: normalizedRequestedLanguages,
-                reportType
+                reportType,
+                aiCallCount
             };
         } catch (error) {
             console.error("AI Generation Error:", error);
@@ -325,11 +341,11 @@ IMPORTANT: Your previous response was invalid. Return ONLY one valid JSON object
             studentData,
             grades,
             period,
-            teacher,
             language,
             requestedLanguages = ['en'],
             reportType,
-            dateRange
+            dateRange,
+            hasSections = false
         } = options;
 
         // Sort grades by date (Oldest -> Newest)
@@ -338,10 +354,13 @@ IMPORTANT: Your previous response was invalid. Return ONLY one valid JSON object
         // Calculate basic stats
         const totalMarks = sortedGrades.reduce((sum, g) => sum + g.marks, 0);
         const totalMax = sortedGrades.reduce((sum, g) => sum + g.maxMarks, 0);
-        const average = totalMax > 0 ? Math.round((totalMarks / totalMax) * 100) : 0;
+        // No grades means no average. A 0% here would be read by the model as a
+        // real result and repeated to the family.
+        const hasGrades = sortedGrades.length > 0;
+        const hasAverage = hasGrades && totalMax > 0;
+        const average = hasAverage ? Math.round((totalMarks / totalMax) * 100) : null;
 
         const subjects = [...new Set(sortedGrades.map(g => g.subject?.name || 'Unknown'))].join(', ');
-        const teacherName = teacher ? `${teacher.firstName} ${teacher.lastName}` : 'The Teacher';
         const gradeLevel = studentData?.currentClass?.grade
             || studentData?.grade
             || 'Not specified';
@@ -386,15 +405,12 @@ IMPORTANT: Your previous response was invalid. Return ONLY one valid JSON object
             return ` [LINKED LESSONS: ${lessonParts.join(' || ')}]`;
         };
 
-        // Format grades with dates and linked lesson context
+        // Format grades with dates and linked lesson context. Free-text notes and
+        // remarks are deliberately left out: they routinely name other children.
         const gradeList = sortedGrades.map(g => {
             const dateStr = new Date(g.date).toLocaleDateString();
-            const notesAndRemarks = [g.notes, g.remarks]
-                .filter(n => n && n.trim().length > 0)
-                .join(' | ');
-            const noteContent = notesAndRemarks ? `[NOTES: ${notesAndRemarks}]` : '';
             const linkedLessonContent = buildLinkedLessonContext(g);
-            return `- ${dateStr} | ${g.subject?.name || 'Subject'}: ${g.marks}/${g.maxMarks} (${g.gradeType}) ${noteContent}${linkedLessonContent}`;
+            return `- ${dateStr} | ${g.subject?.name || 'Subject'}: ${g.marks}/${g.maxMarks} (${g.gradeType})${linkedLessonContent}`;
         }).join('\n');
 
         const normalizedRequestedLanguages = normalizeRequestedLanguages(
@@ -427,6 +443,21 @@ Wrap everything in a single outer <div dir="${primaryDirection}" data-language="
                 ? '\nADDITIONAL RULE: Use Arabic only. Do not include English words.'
                 : '';
 
+        // Every number the model may repeat comes from here; when a figure does
+        // not exist the model is told so instead of being handed a zero.
+        const averageLine = hasAverage
+            ? `- Overall average: ${average}%`
+            : '- No grade average exists for this period. Never state an average, a percentage or a score.';
+        const subjectsLine = hasGrades
+            ? `- Subjects: ${subjects}`
+            : '- No subject was graded in this period. Never name a subject or a mark.';
+        const gradesBlock = hasGrades
+            ? `Grades (chronological):\n${gradeList}`
+            : 'Grades: none recorded in this period. Never invent grades, marks, percentages or subject names.';
+        const gradesInstruction = hasGrades
+            ? '- Integrate grade information naturally in the narrative.'
+            : '- There are no grade records for this period. Write from the other evidence given and never mention marks, scores or percentages.';
+
         return `
 You are an experienced, thoughtful teacher writing a progress report email for the student's family and the student.
 
@@ -456,9 +487,9 @@ Student Information:
 - Grade level: ${gradeLevel}
 - Academic year: ${academicYear}
 - Period: ${period}
-- Overall average: ${average}%
-- Subjects: ${subjects}
-- Teacher: ${teacherName}
+${averageLine}
+${subjectsLine}
+- Teacher: you do not know their name. Write ${TEACHER_TOKEN} exactly wherever the teacher's name belongs (for example the signature), and never invent one.
 - Likely email audience (roles only, never addresses): ${audienceContext}
 - Family preferred report language in the student profile: ${preferredFamilyLanguage}
 
@@ -466,10 +497,16 @@ ${PRIVACY_RULES}
 
 ${CONTENT_RULES}
 
-Grades (chronological):
-${gradeList}
+${gradesBlock}
 
-Required structure for each language section:
+${hasSections
+    ? `IMPORTANT:
+- Write in an easy, professional, narrative style.
+${gradesInstruction}
+- Refer to the student in a way that matches the gender information above.
+- Write for a mixed audience of family members and the student, so the wording should be respectful and family-friendly.
+- Follow the section plan given below exactly; write only those sections.`
+    : `Required structure for each language section:
 1) Opening greeting (1 paragraph)
 2) Strengths and achievements (2-3 paragraphs)
 3) Areas for growth (2 paragraphs)
@@ -479,10 +516,10 @@ Required structure for each language section:
 
 IMPORTANT:
 - Write in an easy, professional, narrative style.
-- Integrate grade information naturally in the narrative.
+${gradesInstruction}
 - Refer to the student in a way that matches the gender information above.
 - Write for a mixed audience of family members and the student, so the wording should be respectful and family-friendly.
-- Aim for 300-450 words per section.
+- Aim for 300-450 words per section.`}
 
 Output the final result as one HTML block only.
         `.trim();

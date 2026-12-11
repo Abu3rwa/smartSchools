@@ -36,16 +36,20 @@ export async function collect({ schoolId, studentId, startDate, endDate, subject
     const rangeStart = startOfDay(startDate);
     const rangeEnd = endOfDay(endDate);
 
+    // An entry with no date cannot be assigned to the report period; it is
+    // counted and disclosed, never averaged into the period figure.
+    const entryDate = (e) => new Date(e.submittedAt || e.releasedAt || e.createdAt || 0).getTime();
+    const isUndated = (e) => !(e.submittedAt || e.releasedAt || e.createdAt);
     const dateFilteredEntries = entries.filter(e => {
-        const d = e.submittedAt || e.releasedAt || e.createdAt;
-        if (!d) return true;
-        const date = new Date(d);
+        if (isUndated(e)) return false;
+        const date = new Date(e.submittedAt || e.releasedAt || e.createdAt);
         if (rangeStart && date < rangeStart) return false;
         if (rangeEnd && date > rangeEnd) return false;
         return true;
     });
+    const undatedEntries = entries.filter(isUndated);
 
-    if (masteryRecords.length === 0 && dateFilteredEntries.length === 0) {
+    if (masteryRecords.length === 0 && dateFilteredEntries.length === 0 && undatedEntries.length === 0) {
         return {
             source: 'standards',
             available: false,
@@ -105,7 +109,6 @@ export async function collect({ schoolId, studentId, startDate, endDate, subject
         : null;
 
     // Entries come back in insertion order, which is not necessarily chronological.
-    const entryDate = (e) => new Date(e.submittedAt || e.releasedAt || e.createdAt || 0).getTime();
     const chronological = [...dateFilteredEntries].sort((a, b) => entryDate(a) - entryDate(b));
     const half = Math.floor(chronological.length / 2);
     const olderPct = chronological.slice(0, half).filter(e => e.percentage != null);
@@ -129,11 +132,14 @@ export async function collect({ schoolId, studentId, startDate, endDate, subject
     const facts = [];
     if (totalStandards > 0) {
         // Mastery records are cumulative current state, not period activity.
-        facts.push(`Current mastery (cumulative): ${totalStandards} standards tracked. Mastered: ${masteredCount}. Needs review: ${needsReviewCount}.`);
+        facts.push(`Current mastery (all-time): ${totalStandards} standards tracked. Mastered: ${masteredCount}. Needs review: ${needsReviewCount}.`);
     }
     if (dateFilteredEntries.length > 0) {
         const avgText = overallPct !== null ? ` Overall average: ${overallPct}%.` : '';
         facts.push(`Practice entries in period: ${dateFilteredEntries.length}.${avgText}`);
+    }
+    if (undatedEntries.length > 0) {
+        facts.push(`Undated entries excluded from period figures: ${undatedEntries.length}.`);
     }
     const subjectSet = new Set(
         Object.values(byStandard)
@@ -154,6 +160,7 @@ export async function collect({ schoolId, studentId, startDate, endDate, subject
             masteredCount,
             needsReviewCount,
             practiceEntries: dateFilteredEntries.length,
+            undatedEntries: undatedEntries.length,
             overallPct,
             byStandard
         },

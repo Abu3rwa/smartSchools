@@ -1,14 +1,11 @@
 import { useDispatch } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import api from '../../../../config/api';
 import { sendGradebookSummaryUpdate } from '../../../../store/slices/notificationSlice';
-import { MONTHS } from '../constants';
-import {
-    buildPeriodLabel,
-    getReportDateForAcademicMonth
-} from '../utils/gradebookPresentation';
-import { buildRequestedLanguages, toLegacyLanguageValue } from '../../../../constants/aiLanguages';
+import { getReportDateForAcademicMonth } from '../utils/gradebookPresentation';
+import { buildReportGeneratorUrl } from '../utils/reportGeneratorHandoff';
 
 const useGradebookActions = ({
     classId,
@@ -22,26 +19,11 @@ const useGradebookActions = ({
     setFormData,
     resetForm,
     setShowAddModal,
-    fetchGrades,
-    setSelectedStudentForAI,
-    setAiReportContent,
-    setEditedReportContent,
-    setIsEditingReport,
-    setShowAIModal,
-    setGeneratingAI,
-    aiPrimaryLanguage,
-    setAiPrimaryLanguage,
-    aiSecondaryLanguage,
-    aiSendEmail,
-    aiRecipients,
-    setAiRecipients,
-    aiReportContent,
-    editedReportContent,
-    isEditingReport,
-    selectedStudentForAI
+    fetchGrades
 }) => {
     const { t } = useTranslation(['gradebook']);
     const dispatch = useDispatch();
+    const navigate = useNavigate();
 
     const handleGradeChange = (studentId, field, value) => {
         setFormData((prev) => ({
@@ -156,113 +138,15 @@ const useGradebookActions = ({
         }
     };
 
+    // One generation path: the report is drafted, reviewed and approved in the
+    // Advanced Report Generator instead of being sent straight from here.
     const handleOpenAIModal = (student) => {
-        setSelectedStudentForAI(student);
-        setAiReportContent('');
-        setEditedReportContent('');
-        setIsEditingReport(false);
-        setAiPrimaryLanguage(summaryLanguage);
-        setShowAIModal(true);
-    };
-
-    const handleCloseAIModal = () => {
-        setShowAIModal(false);
-        setIsEditingReport(false);
-        setGeneratingAI(false);
-    };
-
-    const handleGenerateAIReport = async () => {
-        if (!selectedStudentForAI) {
-            return;
-        }
-
-        setGeneratingAI(true);
-        try {
-            const requestedLanguages = buildRequestedLanguages(
-                aiPrimaryLanguage,
-                aiSecondaryLanguage
-            );
-            const normalizedRequestedLanguages = requestedLanguages.length > 0 ? requestedLanguages : ['en'];
-            const response = await api.post('/reports/generate-advanced', {
-                studentId: selectedStudentForAI._id,
-                reportType: 'monthly',
-                language: toLegacyLanguageValue(normalizedRequestedLanguages),
-                requestedLanguages: normalizedRequestedLanguages,
-                primaryLanguage: aiPrimaryLanguage,
-                secondaryLanguage: aiSecondaryLanguage,
-                sendEmail: aiSendEmail,
-                recipients: aiRecipients
-            }, {
-                timeout: 120000
-            });
-
-            if (response.data?.success) {
-                const report = response.data?.data?.report || '';
-                setAiReportContent(report);
-                setEditedReportContent(report);
-            }
-        } catch (error) {
-            console.error(error);
-            toast.error(t('gradebook:toasts.generateFailed'));
-        } finally {
-            setGeneratingAI(false);
-        }
-    };
-
-    const handleAiRecipientChange = (recipient, checked) => {
-        setAiRecipients((prev) => ({
-            ...prev,
-            [recipient]: checked
+        if (!student?._id) return;
+        navigate(buildReportGeneratorUrl({
+            studentId: student._id,
+            selectedMonth,
+            academicYear
         }));
-    };
-
-    const handleToggleReportEdit = () => {
-        if (isEditingReport) {
-            setIsEditingReport(false);
-            return;
-        }
-
-        if (!editedReportContent) {
-            setEditedReportContent(aiReportContent);
-        }
-        setIsEditingReport(true);
-    };
-
-    const handleRegenerateReport = () => {
-        setAiReportContent('');
-        setEditedReportContent('');
-        setIsEditingReport(false);
-    };
-
-    const handleEditedContentBlur = (htmlContent) => {
-        if (isEditingReport) {
-            setEditedReportContent(htmlContent);
-        }
-    };
-
-    const handleSendAIReport = async () => {
-        if (!selectedStudentForAI) {
-            return;
-        }
-
-        try {
-            const period = buildPeriodLabel({ months: MONTHS, selectedMonth, academicYear });
-            const response = await api.post(`/notifications/send-ai-report/${selectedStudentForAI._id}`, {
-                reportContent: editedReportContent || aiReportContent,
-                period,
-                language: aiPrimaryLanguage
-            });
-
-            if (response.data?.success) {
-                toast.success(t('gradebook:toasts.aiSent'));
-                setShowAIModal(false);
-            } else {
-                toast.error(response.data?.message || t('gradebook:toasts.sendReportFailed'));
-            }
-        } catch (error) {
-            console.error('Error sending AI report:', error);
-            toast.error(error.response?.data?.message || t('gradebook:toasts.sendReportFailed'));
-        }
     };
 
     return {
@@ -271,14 +155,7 @@ const useGradebookActions = ({
         handleCloseAddModal,
         handleAddGrades,
         handleSendGradebookSummaryUpdate,
-        handleOpenAIModal,
-        handleCloseAIModal,
-        handleGenerateAIReport,
-        handleAiRecipientChange,
-        handleToggleReportEdit,
-        handleRegenerateReport,
-        handleEditedContentBlur,
-        handleSendAIReport
+        handleOpenAIModal
     };
 };
 

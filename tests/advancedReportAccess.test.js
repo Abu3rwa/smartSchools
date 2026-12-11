@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import mongoose from 'mongoose';
 
 import Student from '../models/Student.js';
+import School from '../models/School.js';
 import Teacher from '../models/Teacher.js';
 import Class from '../models/Class.js';
 import TeacherPeriodAssignment from '../models/TeacherPeriodAssignment.js';
 import { ReportProfile } from '../models/ReportProfile.js';
 import { ReportDraft } from '../models/ReportDraft.js';
+import { ReportTemplate } from '../models/ReportTemplate.js';
 import { AITokenUsage } from '../models/AITokenUsage.js';
 import gradeService from '../services/gradeService.js';
 import aiService from '../services/aiservice.js';
@@ -15,7 +18,10 @@ import {
     generateAdvancedReport,
     getDraftEmailPreview,
     getEmailStatus,
-    getReportHistory
+    getReportDrafts,
+    getReportHistory,
+    updateReportTemplate,
+    deleteReportTemplate
 } from '../controllers/advancedReportingController.js';
 
 const SCHOOL_A = 'aaaaaaaaaaaaaaaaaaaaaaaa';
@@ -245,4 +251,205 @@ test('generation rejects an empty source selection instead of running every coll
     await invoke(generateAdvancedReport, req, res);
     assert.equal(res.statusCode, 400);
     assert.equal(evidenceCalled, false, 'no collector may run for an empty source selection');
+});
+
+/* ------------------------------------------------------------------ */
+/* F13 — admin rights follow the acting role, never roles[]            */
+/* ------------------------------------------------------------------ */
+
+test('a teacher-mode account with admin in roles[] cannot read another teacher\'s draft preview', async () => {
+    ReportDraft.findById = () => chain(draftDoc());
+    const req = {
+        // Acting role is teacher; roles[] only says the account may switch modes.
+        user: { ...teacherUser(TEACHER_2), roles: ['teacher', 'admin'] },
+        params: { id: DRAFT_1 },
+        schoolId: SCHOOL_A
+    };
+    const res = makeRes();
+    await invoke(getDraftEmailPreview, req, res);
+    assert.equal(res.statusCode, 403);
+});
+
+test('an acting admin can read another teacher\'s draft preview', async () => {
+    ReportDraft.findById = () => chain(draftDoc());
+    const req = {
+        user: {
+            _id: TEACHER_2,
+            role: 'admin',
+            roles: ['admin'],
+            school: { _id: SCHOOL_A },
+            firstName: 'Test',
+            lastName: 'Admin'
+        },
+        params: { id: DRAFT_1 },
+        schoolId: SCHOOL_A
+    };
+    const res = makeRes();
+    await invoke(getDraftEmailPreview, req, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.success, true);
+});
+
+test('a teacher-mode account with admin in roles[] still lists only its own drafts', async () => {
+    let capturedQuery = null;
+    ReportDraft.find = (query) => { capturedQuery = query; return chain([]); };
+    ReportDraft.countDocuments = async () => 0;
+    // The list sweeps stale sends first; this test only checks the list scope.
+    ReportDraft.updateMany = async () => ({ modifiedCount: 0 });
+    const req = {
+        user: { ...teacherUser(TEACHER_1), roles: ['teacher', 'admin'] },
+        query: {},
+        schoolId: SCHOOL_A
+    };
+    const res = makeRes();
+    await invoke(getReportDrafts, req, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(String(capturedQuery.teacher), TEACHER_1, 'roles[] must not widen a teacher-mode list');
+});
+
+/* ------------------------------------------------------------------ */
+/* F18 — template CRUD compares school ids, not inspect strings       */
+/* ------------------------------------------------------------------ */
+
+const TEMPLATE_1 = '222222222222222222222222';
+
+// `protect` populates user.school, so the request carries a School document.
+const populatedSchool = (id) => new School({ _id: new mongoose.Types.ObjectId(id), name: 'School A' });
+
+const templateDoc = (schoolId = SCHOOL_A) => {
+    const doc = new ReportTemplate({
+        _id: new mongoose.Types.ObjectId(TEMPLATE_1),
+        schoolId: new mongoose.Types.ObjectId(schoolId),
+        name: 'Monthly progress',
+        type: 'monthly',
+        language: 'en',
+        customPrompt: 'Write a short report.',
+        variables: [],
+        createdBy: new mongoose.Types.ObjectId(TEACHER_1)
+    });
+    doc.save = async () => doc;
+    doc.deleteOne = async () => doc;
+    return doc;
+};
+
+test('template update succeeds for the owning school when user.school is populated', async () => {
+    ReportTemplate.findById = () => Promise.resolve(templateDoc());
+    const req = {
+        user: { ...teacherUser(TEACHER_1), school: populatedSchool(SCHOOL_A) },
+        params: { id: TEMPLATE_1 },
+        body: { name: 'Renamed' },
+        schoolId: SCHOOL_A
+    };
+    const res = makeRes();
+    await invoke(updateReportTemplate, req, res);
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+    assert.equal(res.body.data.name, 'Renamed');
+});
+
+test('template update stays denied for another school', async () => {
+    ReportTemplate.findById = () => Promise.resolve(templateDoc(SCHOOL_B));
+    const req = {
+        user: { ...teacherUser(TEACHER_1), school: populatedSchool(SCHOOL_A) },
+        params: { id: TEMPLATE_1 },
+        body: { name: 'Renamed' },
+        schoolId: SCHOOL_A
+    };
+    const res = makeRes();
+    await invoke(updateReportTemplate, req, res);
+    assert.equal(res.statusCode, 403);
+});
+
+test('template delete succeeds for the owning school when user.school is populated', async () => {
+    ReportTemplate.findById = () => Promise.resolve(templateDoc());
+    const req = {
+        user: { ...teacherUser(TEACHER_1), school: populatedSchool(SCHOOL_A) },
+        params: { id: TEMPLATE_1 },
+        schoolId: SCHOOL_A
+    };
+    const res = makeRes();
+    await invoke(deleteReportTemplate, req, res);
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+    assert.equal(res.body.success, true);
+});
+
+test('template delete stays denied for another school', async () => {
+    ReportTemplate.findById = () => Promise.resolve(templateDoc(SCHOOL_B));
+    const req = {
+        user: { ...teacherUser(TEACHER_1), school: populatedSchool(SCHOOL_A) },
+        params: { id: TEMPLATE_1 },
+        schoolId: SCHOOL_A
+    };
+    const res = makeRes();
+    await invoke(deleteReportTemplate, req, res);
+    assert.equal(res.statusCode, 403);
+});
+
+/* ------------------------------------------------------------------ */
+/* F24 (partial) — the draft list validates its query at the boundary  */
+/* ------------------------------------------------------------------ */
+
+const draftListRequest = (query) => ({
+    user: teacherUser(TEACHER_1),
+    query,
+    schoolId: SCHOOL_A
+});
+
+const withDraftListSpies = (run) => {
+    let queried = false;
+    ReportDraft.find = () => { queried = true; return chain([]); };
+    ReportDraft.countDocuments = async () => 0;
+    return run(() => queried);
+};
+
+test('draft list rejects a non-string status', async () => {
+    const res = makeRes();
+    await withDraftListSpies(async (wasQueried) => {
+        await invoke(getReportDrafts, draftListRequest({ status: ['sent'] }), res);
+        assert.equal(res.statusCode, 400, JSON.stringify(res.body));
+        assert.equal(wasQueried(), false, 'an invalid filter must not reach the database');
+    });
+});
+
+test('draft list rejects a status outside the enum', async () => {
+    const res = makeRes();
+    await invoke(getReportDrafts, draftListRequest({ status: 'archived' }), res);
+    assert.equal(res.statusCode, 400, JSON.stringify(res.body));
+    assert.match(res.body.message, /archived/);
+});
+
+test('draft list rejects a non-string studentId', async () => {
+    const res = makeRes();
+    await invoke(getReportDrafts, draftListRequest({ studentId: { $ne: null } }), res);
+    assert.equal(res.statusCode, 400, JSON.stringify(res.body));
+});
+
+test('draft list rejects a studentId that is not an object id', async () => {
+    const res = makeRes();
+    await invoke(getReportDrafts, draftListRequest({ studentId: 'not-an-id' }), res);
+    assert.equal(res.statusCode, 400, JSON.stringify(res.body));
+});
+
+test('draft list rejects a limit above 100', async () => {
+    const res = makeRes();
+    await invoke(getReportDrafts, draftListRequest({ limit: '500' }), res);
+    assert.equal(res.statusCode, 400, JSON.stringify(res.body));
+});
+
+test('draft list rejects a page that is not a positive number', async () => {
+    const res = makeRes();
+    await invoke(getReportDrafts, draftListRequest({ page: 'abc' }), res);
+    assert.equal(res.statusCode, 400, JSON.stringify(res.body));
+});
+
+test('draft list accepts valid filters and scopes them to the school', async () => {
+    let capturedQuery = null;
+    ReportDraft.find = (query) => { capturedQuery = query; return chain([]); };
+    ReportDraft.countDocuments = async () => 0;
+    ReportDraft.updateMany = async () => ({ modifiedCount: 0 });
+    const res = makeRes();
+    await invoke(getReportDrafts, draftListRequest({ status: 'sent', studentId: STUDENT_1, page: '2', limit: '25' }), res);
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+    assert.equal(capturedQuery.status, 'sent');
+    assert.equal(String(capturedQuery.student), STUDENT_1);
+    assert.deepEqual(res.body.data.pagination, { page: 2, limit: 25, total: 0, pages: 0 });
 });

@@ -1,13 +1,24 @@
 import gradeService from '../gradeService.js';
+import {
+    meanGradePercentage
+} from '../../client/src/pages/gradebook/GradebookPage/utils/gradeAverage.js';
+
+const roundToTenth = (value) => (value === null ? null : Math.round(value * 10) / 10);
 
 /**
  * Evidence collector for grades.
  * Wraps the existing gradeService.getStudentGradesByDateRange.
+ *
+ * Averages follow the gradebook screen's rule (mean of per-grade percentages),
+ * through the shared helper. A pooled marks/max total would let one large exam
+ * drag the figure far below what the teacher sees on the gradebook.
  */
-export async function collect({ studentId, startDate, endDate, subjectId }) {
+export async function collect({ schoolId, studentId, startDate, endDate, subjectId, academicYear }) {
     let grades = await gradeService.getStudentGradesByDateRange(studentId, {
         startDate,
-        endDate
+        endDate,
+        schoolId,
+        academicYear
     });
 
     if (subjectId) {
@@ -21,7 +32,8 @@ export async function collect({ studentId, startDate, endDate, subjectId }) {
             recordCount: 0,
             metrics: {},
             facts: [],
-            trend: 'insufficient_data'
+            trend: 'insufficient_data',
+            rows: []
         };
     }
 
@@ -29,42 +41,29 @@ export async function collect({ studentId, startDate, endDate, subjectId }) {
     const totalMax = grades.reduce((sum, g) => sum + (g.maxMarks || 0), 0);
     // No measurable maximum means no average — a fabricated 0% would read as
     // "the student scored nothing" instead of "nothing was graded".
-    const average = totalMax > 0 ? Math.round((totalMarks / totalMax) * 100) : null;
+    const average = roundToTenth(meanGradePercentage(grades));
 
-    const bySubject = {};
-    for (const g of grades) {
-        const name = g.subject?.name || 'Unknown';
-        if (!bySubject[name]) bySubject[name] = { marks: 0, max: 0, count: 0 };
-        bySubject[name].marks += g.marks || 0;
-        bySubject[name].max += g.maxMarks || 0;
-        bySubject[name].count += 1;
-    }
+    const meanByGroup = (rows, keyOf) => {
+        const groups = new Map();
+        for (const row of rows) {
+            const key = keyOf(row);
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(row);
+        }
+        return [...groups.entries()].map(([key, items]) => ({
+            key,
+            average: roundToTenth(meanGradePercentage(items)),
+            count: items.length
+        }));
+    };
 
-    const subjectSummaries = Object.entries(bySubject).map(([name, data]) => ({
-        subject: name,
-        average: data.max > 0 ? Math.round((data.marks / data.max) * 100) : null,
-        count: data.count
-    }));
-
-    const byType = {};
-    for (const g of grades) {
-        const type = g.gradeType || 'other';
-        if (!byType[type]) byType[type] = { marks: 0, max: 0, count: 0 };
-        byType[type].marks += g.marks || 0;
-        byType[type].max += g.maxMarks || 0;
-        byType[type].count += 1;
-    }
+    const bySubject = meanByGroup(grades, g => g.subject?.name || 'Unknown');
+    const byType = meanByGroup(grades, g => g.gradeType || 'other');
 
     // gradeService returns newest-first, so the second slice is the older half.
     const half = Math.floor(grades.length / 2);
-    const olderHalf = grades.slice(half).filter(g => g.maxMarks > 0);
-    const newerHalf = grades.slice(0, half).filter(g => g.maxMarks > 0);
-    const olderAvg = olderHalf.length > 0
-        ? olderHalf.reduce((s, g) => s + (g.marks / g.maxMarks) * 100, 0) / olderHalf.length
-        : null;
-    const newerAvg = newerHalf.length > 0
-        ? newerHalf.reduce((s, g) => s + (g.marks / g.maxMarks) * 100, 0) / newerHalf.length
-        : null;
+    const olderAvg = meanGradePercentage(grades.slice(half));
+    const newerAvg = meanGradePercentage(grades.slice(0, half));
 
     let trend = 'insufficient_data';
     if (grades.length >= 4 && olderAvg !== null && newerAvg !== null) {
@@ -78,15 +77,14 @@ export async function collect({ studentId, startDate, endDate, subjectId }) {
     if (average !== null) {
         facts.push(`Overall average: ${average}% across ${grades.length} grade entries.`);
     }
-    for (const s of subjectSummaries) {
+    for (const s of bySubject) {
         if (s.average !== null) {
-            facts.push(`${s.subject}: ${s.average}% average (${s.count} entries).`);
+            facts.push(`${s.key}: ${s.average}% average (${s.count} entries).`);
         }
     }
-    for (const [type, data] of Object.entries(byType)) {
-        if (data.max > 0) {
-            const typeAvg = Math.round((data.marks / data.max) * 100);
-            facts.push(`${type}: ${typeAvg}% average (${data.count} entries).`);
+    for (const t of byType) {
+        if (t.average !== null) {
+            facts.push(`${t.key}: ${t.average}% average (${t.count} entries).`);
         }
     }
 
@@ -98,10 +96,13 @@ export async function collect({ studentId, startDate, endDate, subjectId }) {
             average,
             totalMarks,
             totalMax,
-            bySubject: subjectSummaries,
+            bySubject,
             byType
         },
         facts,
-        trend
+        trend,
+        // The AI prompt reads these rows; returning them keeps the controller
+        // from running the same grade query a second time.
+        rows: grades
     };
 }

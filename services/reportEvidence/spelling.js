@@ -1,12 +1,30 @@
 import SpellingSession from '../../models/SpellingSession.js';
 import SpellingRetestItem from '../../models/SpellingRetestItem.js';
-import { endOfDay } from './dateRange.js';
+import { startOfDay, endOfDay, startOfDayInTimeZone, endOfDayInTimeZone } from './dateRange.js';
+
+const wordKey = (attempt) => String(attempt.wordId);
+
+const accuracyOf = (attempts) => {
+    const scored = attempts.filter(a => !a.skipped);
+    if (scored.length === 0) return null;
+    const correct = scored.filter(a => a.correct).length;
+    return Math.round((correct / scored.length) * 100);
+};
+
+const inRange = (value, rangeStart, rangeEnd) => {
+    if (!value) return false;
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return false;
+    if (rangeStart && date < rangeStart) return false;
+    if (rangeEnd && date > rangeEnd) return false;
+    return true;
+};
 
 /**
  * Evidence collector for spelling.
  * Queries SpellingSession and SpellingRetestItem directly.
  */
-export async function collect({ schoolId, studentId, startDate, endDate }) {
+export async function collect({ schoolId, studentId, startDate, endDate, timeZone }) {
     const sessionQuery = {
         school: schoolId,
         student: studentId,
@@ -15,8 +33,8 @@ export async function collect({ schoolId, studentId, startDate, endDate }) {
     };
 
     const dateFilter = {};
-    if (startDate) dateFilter.$gte = new Date(startDate);
-    if (endDate) dateFilter.$lte = endOfDay(endDate);
+    if (startDate) dateFilter.$gte = timeZone ? startOfDayInTimeZone(startDate, timeZone) : startOfDay(startDate);
+    if (endDate) dateFilter.$lte = timeZone ? endOfDayInTimeZone(endDate, timeZone) : endOfDay(endDate);
     if (Object.keys(dateFilter).length > 0) sessionQuery.startedAt = dateFilter;
 
     const [sessions, retestItems] = await Promise.all([
@@ -38,55 +56,55 @@ export async function collect({ schoolId, studentId, startDate, endDate }) {
         };
     }
 
+    // A retest belongs to the period when it was flagged or resolved in it; an
+    // old pending word is not evidence about this window.
+    const rangeStart = startOfDay(startDate);
+    const rangeEnd = endOfDay(endDate);
+    const scopedRetests = retestItems.filter(item =>
+        inRange(item.createdAt, rangeStart, rangeEnd) ||
+        inRange(item.resolvedAt, rangeStart, rangeEnd)
+    );
+
     const completedSessions = sessions.filter(s => s.status === 'completed');
     const allAttempts = sessions.flatMap(s => s.attempts || []);
-    const correctCount = allAttempts.filter(a => a.correct).length;
+    const correctCount = allAttempts.filter(a => a.correct && !a.skipped).length;
     const incorrectCount = allAttempts.filter(a => !a.correct && !a.skipped).length;
-    const accuracy = allAttempts.length > 0
-        ? Math.round((correctCount / allAttempts.length) * 100)
-        : 0;
+    const skippedCount = allAttempts.filter(a => a.skipped).length;
+    const accuracy = accuracyOf(allAttempts);
 
-    const pendingRetests = retestItems.filter(r => r.status === 'pending');
-    const resolvedRetests = retestItems.filter(r =>
+    const pendingRetests = scopedRetests.filter(r => r.status === 'pending');
+    const resolvedRetests = scopedRetests.filter(r =>
         r.status === 'resolved' || r.status === 'practice-mastered'
     );
 
-    const uniqueMissedWords = new Set(
-        allAttempts
-            .filter(a => !a.correct && !a.skipped)
-            .map(a => String(a.wordId || `${a.grade}:${a.week}:${a.wordSnapshot}`))
-    );
+    // Recovery uses the same word key on both sides: a word missed in a session
+    // and later answered correctly on a retest.
+    const missedAt = new Map();
+    for (const attempt of allAttempts) {
+        if (attempt.correct || attempt.skipped) continue;
+        const key = wordKey(attempt);
+        const at = new Date(attempt.answeredAt || 0).getTime();
+        if (!missedAt.has(key) || at < missedAt.get(key)) missedAt.set(key, at);
+    }
+    const recoveredWords = new Set();
+    for (const attempt of allAttempts) {
+        if (!attempt.correct || !attempt.isRetest) continue;
+        const key = wordKey(attempt);
+        if (!missedAt.has(key)) continue;
+        const at = new Date(attempt.answeredAt || 0).getTime();
+        if (at >= missedAt.get(key)) recoveredWords.add(key);
+    }
 
-    const recoveredWords = new Set(
-        allAttempts
-            .filter(a => a.correct && a.isRetest && a.retestItemId)
-            .map(a => String(a.retestItemId))
-    );
-
-    const recoveryRate = uniqueMissedWords.size > 0
-        ? Math.round((recoveredWords.size / uniqueMissedWords.size) * 100)
+    const recoveryRate = missedAt.size > 0
+        ? Math.round((recoveredWords.size / missedAt.size) * 100)
         : 0;
 
     const half = Math.floor(sessions.length / 2);
-    const firstSessions = sessions.slice(0, half || 1);
-    const secondSessions = sessions.slice(half || 1);
-
-    const firstAccuracy = firstSessions.length > 0
-        ? firstSessions.flatMap(s => s.attempts || [])
-        : [];
-    const secondAccuracy = secondSessions.length > 0
-        ? secondSessions.flatMap(s => s.attempts || [])
-        : [];
-
-    const firstPct = firstAccuracy.length > 0
-        ? Math.round((firstAccuracy.filter(a => a.correct).length / firstAccuracy.length) * 100)
-        : 0;
-    const secondPct = secondAccuracy.length > 0
-        ? Math.round((secondAccuracy.filter(a => a.correct).length / secondAccuracy.length) * 100)
-        : 0;
+    const firstPct = accuracyOf(sessions.slice(0, half).flatMap(s => s.attempts || []));
+    const secondPct = accuracyOf(sessions.slice(half).flatMap(s => s.attempts || []));
 
     let trend = 'insufficient_data';
-    if (sessions.length >= 4) {
+    if (sessions.length >= 4 && firstPct !== null && secondPct !== null) {
         const diff = secondPct - firstPct;
         if (diff > 5) trend = 'improving';
         else if (diff < -5) trend = 'declining';
@@ -95,8 +113,10 @@ export async function collect({ schoolId, studentId, startDate, endDate }) {
 
     const facts = [];
     facts.push(`Spelling sessions: ${sessions.length} total, ${completedSessions.length} completed.`);
-    facts.push(`Overall accuracy: ${accuracy}% (${correctCount} correct, ${incorrectCount} incorrect).`);
-    facts.push(`Unique words missed: ${uniqueMissedWords.size}. Recovery rate: ${recoveryRate}%.`);
+    if (accuracy !== null) {
+        facts.push(`Overall accuracy: ${accuracy}% (${correctCount} correct, ${incorrectCount} incorrect, ${skippedCount} skipped).`);
+    }
+    facts.push(`Unique words missed: ${missedAt.size}. Recovery rate: ${recoveryRate}%.`);
     facts.push(`Pending retests: ${pendingRetests.length}. Resolved: ${resolvedRetests.length}.`);
 
     return {
@@ -109,7 +129,8 @@ export async function collect({ schoolId, studentId, startDate, endDate }) {
             accuracy,
             correctCount,
             incorrectCount,
-            uniqueMissedWords: uniqueMissedWords.size,
+            skippedCount,
+            uniqueMissedWords: missedAt.size,
             pendingRetests: pendingRetests.length,
             resolvedRetests: resolvedRetests.length,
             recoveryRate

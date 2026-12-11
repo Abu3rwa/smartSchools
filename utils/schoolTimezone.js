@@ -22,7 +22,9 @@ export function resolveTimeZone(timeZone) {
   return isValidTimeZone(timeZone) ? timeZone : "UTC";
 }
 
-export const DEFAULT_SCHOOL_TIMEZONE = resolveTimeZone(process.env.DEFAULT_SCHOOL_TIMEZONE);
+export const DEFAULT_SCHOOL_TIMEZONE = resolveTimeZone(
+  process.env.SCHOOL_TZ || process.env.DEFAULT_SCHOOL_TIMEZONE
+);
 
 function twoDigit(value) {
   return String(value).padStart(2, "0");

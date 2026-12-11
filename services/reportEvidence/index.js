@@ -22,6 +22,20 @@ const ALL_SOURCES = Object.keys(COLLECTORS);
 // subject-filtered report still shows them unscoped and the prompt has to say so.
 const WHOLE_CHILD_SOURCES = ['attendance', 'behavior', 'spelling', 'liveLessons'];
 
+// One slow collection must not hold the whole report hostage. After this the
+// source is reported as failed, which the teacher can see and acknowledge.
+export const COLLECTOR_TIMEOUT_MS = 10000;
+
+export const withCollectorTimeout = (promise, source, timeoutMs = COLLECTOR_TIMEOUT_MS) => {
+    let timer;
+    const timeout = new Promise((resolve, reject) => {
+        timer = setTimeout(() => {
+            reject(new Error(`The ${source} source did not answer within ${Math.round(timeoutMs / 1000)} s.`));
+        }, timeoutMs);
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+};
+
 /**
  * Build the evidence pack for a student report.
  *
@@ -39,7 +53,8 @@ const WHOLE_CHILD_SOURCES = ['attendance', 'behavior', 'spelling', 'liveLessons'
  *   failedSources: string[],
  *   totalRecordCount: number,
  *   allFacts: string[],
- *   promptContext: string
+ *   promptContext: string,
+ *   durations: Record<string, number>
  * }>}
  */
 export async function buildEvidencePack({
@@ -49,7 +64,8 @@ export async function buildEvidencePack({
     endDate,
     classId,
     subjectId,
-    sources
+    sources,
+    timeZone
 }) {
     // Omitted sources mean "all"; an explicit empty selection means "none" and
     // must never silently re-enable data the teacher deliberately turned off.
@@ -58,18 +74,30 @@ export async function buildEvidencePack({
         .filter(s => COLLECTORS[s]);
 
     const results = {};
+    const durations = {};
     const settled = await Promise.allSettled(
         sourcesToRun.map(async (source) => {
             const collector = COLLECTORS[source];
-            const result = await collector.collect({
-                schoolId,
-                studentId,
-                startDate,
-                endDate,
-                classId,
-                subjectId
-            });
-            return { source, result };
+            const startedAt = Date.now();
+            try {
+                const result = await withCollectorTimeout(
+                    collector.collect({
+                        schoolId,
+                        studentId,
+                        startDate,
+                        endDate,
+                        classId,
+                        subjectId,
+                        timeZone
+                    }),
+                    source
+                );
+                durations[source] = Date.now() - startedAt;
+                return { source, result };
+            } catch (error) {
+                durations[source] = Date.now() - startedAt;
+                throw error;
+            }
         })
     );
 
@@ -135,7 +163,10 @@ export async function buildEvidencePack({
         failedSources,
         totalRecordCount,
         allFacts,
-        promptContext
+        promptContext,
+        // Server-side only: feeds the structured generation log, never the
+        // response or the draft snapshot.
+        durations
     };
 }
 

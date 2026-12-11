@@ -16,7 +16,6 @@ import GradebookHeader from './components/GradebookHeader';
 import GradebookTable from './components/GradebookTable';
 import GradebookSpreadsheet from './components/GradebookSpreadsheet';
 import AddGradesModal from './components/AddGradesModal';
-import AIReportModal from './components/AIReportModal';
 import ReteachTaskModal from './components/ReteachTaskModal';
 import DailyClassworkEmailModal from './components/DailyClassworkEmailModal';
 import QuickSchoolsExportModal from './components/QuickSchoolsExportModal';
@@ -85,10 +84,6 @@ const GradebookPage = ({
         setShowAddModal,
         selectedCategoryFilter,
         setSelectedCategoryFilter,
-        showAIModal,
-        setShowAIModal,
-        selectedStudentForAI,
-        setSelectedStudentForAI,
         showLearningTraceModal,
         setShowLearningTraceModal,
         selectedStudentForTrace,
@@ -97,22 +92,6 @@ const GradebookPage = ({
         setShowReteachTaskModal,
         selectedObjectiveForTask,
         setSelectedObjectiveForTask,
-        aiReportContent,
-        setAiReportContent,
-        generatingAI,
-        setGeneratingAI,
-        isEditingReport,
-        setIsEditingReport,
-        editedReportContent,
-        setEditedReportContent,
-        aiPrimaryLanguage,
-        setAiPrimaryLanguage,
-        aiSecondaryLanguage,
-        setAiSecondaryLanguage,
-        aiRecipients,
-        setAiRecipients,
-        aiSendEmail,
-        setAiSendEmail,
         formData,
         setFormData,
         resetForm
@@ -179,14 +158,7 @@ const GradebookPage = ({
         handleCloseAddModal,
         handleAddGrades,
         handleSendGradebookSummaryUpdate,
-        handleOpenAIModal,
-        handleCloseAIModal,
-        handleGenerateAIReport,
-        handleAiRecipientChange,
-        handleToggleReportEdit,
-        handleRegenerateReport,
-        handleEditedContentBlur,
-        handleSendAIReport
+        handleOpenAIModal
     } = useGradebookActions({
         classId,
         academicYear,
@@ -199,23 +171,7 @@ const GradebookPage = ({
         setFormData,
         resetForm,
         setShowAddModal,
-        fetchGrades,
-        setSelectedStudentForAI,
-        setAiReportContent,
-        setEditedReportContent,
-        setIsEditingReport,
-        setShowAIModal,
-        setGeneratingAI,
-        aiPrimaryLanguage,
-        setAiPrimaryLanguage,
-        aiSecondaryLanguage,
-        aiSendEmail,
-        aiRecipients,
-        setAiRecipients,
-        aiReportContent,
-        editedReportContent,
-        isEditingReport,
-        selectedStudentForAI
+        fetchGrades
     });
 
     const handleOpenLearningTrace = async (student) => {
@@ -358,29 +314,6 @@ const GradebookPage = ({
                 onGradeChange={handleGradeChange}
                 onClose={handleCloseAddModal}
                 onSubmit={handleAddGrades}
-            />
-
-            <AIReportModal
-                open={showAIModal}
-                student={selectedStudentForAI}
-                aiReportContent={aiReportContent}
-                editedReportContent={editedReportContent}
-                isEditingReport={isEditingReport}
-                generatingAI={generatingAI}
-                aiPrimaryLanguage={aiPrimaryLanguage}
-                aiSecondaryLanguage={aiSecondaryLanguage}
-                aiSendEmail={aiSendEmail}
-                aiRecipients={aiRecipients}
-                onClose={handleCloseAIModal}
-                onGenerate={handleGenerateAIReport}
-                onPrimaryLanguageChange={setAiPrimaryLanguage}
-                onSecondaryLanguageChange={setAiSecondaryLanguage}
-                onAiSendEmailChange={setAiSendEmail}
-                onAiRecipientChange={handleAiRecipientChange}
-                onEditToggle={handleToggleReportEdit}
-                onRegenerate={handleRegenerateReport}
-                onEditedContentBlur={handleEditedContentBlur}
-                onSendToParents={handleSendAIReport}
             />
 
             <StudentLearningTraceModal

@@ -6,8 +6,10 @@ import * as homeworkCollector from '../services/reportEvidence/homework.js';
 import * as gradesCollector from '../services/reportEvidence/grades.js';
 import * as standardsCollector from '../services/reportEvidence/standards.js';
 import gradeService from '../services/gradeService.js';
-import HomeworkAssignment from '../models/HomeworkAssignment.js';
-import HomeworkSubmission from '../models/HomeworkSubmission.js';
+import Assignment from '../models/Assignment.js';
+import Grade from '../models/Grade.js';
+import GoogleFormSubmission from '../models/GoogleFormSubmission.js';
+import WritingProject from '../models/WritingProject.js';
 import SpellingSession from '../models/SpellingSession.js';
 import SpellingRetestItem from '../models/SpellingRetestItem.js';
 import LiveSession from '../models/LiveSession.js';
@@ -41,8 +43,10 @@ const emptyAllCollectors = () => {
     LiveSession.find = () => chain([]);
     LiveResponse.find = () => chain([]);
     Attendance.find = () => chain([]);
-    HomeworkAssignment.find = () => chain([]);
-    HomeworkSubmission.find = () => chain([]);
+    Assignment.find = () => chain([]);
+    Grade.find = () => chain([]);
+    GoogleFormSubmission.find = () => chain([]);
+    WritingProject.find = () => chain([]);
     BehaviorIncident.find = () => chain([]);
     StudentBehavior.aggregate = async () => [];
     MasteryRecord.find = () => chain([]);
@@ -85,14 +89,16 @@ test('omitted sources still run every collector', async () => {
 
 test('homework due in the future is not overdue', async () => {
     const now = Date.now();
-    HomeworkAssignment.find = () => chain([{
+    Assignment.find = () => chain([{
         _id: '333333333333333333333333',
         title: 'Future work',
         dueDate: new Date(now + 24 * 3600 * 1000),
         maxMarks: 10,
         scope: 'class'
     }]);
-    HomeworkSubmission.find = () => chain([]);
+    Grade.find = () => chain([]);
+    GoogleFormSubmission.find = () => chain([]);
+    WritingProject.find = () => chain([]);
     const result = await homeworkCollector.collect({
         ...baseParams,
         startDate: new Date(now - 24 * 3600 * 1000),
@@ -104,7 +110,7 @@ test('homework due in the future is not overdue', async () => {
 });
 
 test('selected-student assignments that exclude this student are not counted', async () => {
-    HomeworkAssignment.find = () => {
+    Assignment.find = () => {
         // The collector must push the audience filter into the query or filter rows.
         const rows = [{
             _id: '333333333333333333333333',
@@ -116,7 +122,9 @@ test('selected-student assignments that exclude this student are not counted', a
         }];
         return chain(rows);
     };
-    HomeworkSubmission.find = () => chain([]);
+    Grade.find = () => chain([]);
+    GoogleFormSubmission.find = () => chain([]);
+    WritingProject.find = () => chain([]);
     const result = await homeworkCollector.collect(baseParams);
     assert.equal(result.available, false, 'assignment targeted at another student must be excluded');
 });
@@ -129,11 +137,13 @@ test('homework trend orders by due date even when the query returns unsorted row
         { _id: 'a4', title: 'A4', dueDate: d(4), maxMarks: 10, scope: 'class' },
         { _id: 'a2', title: 'A2', dueDate: d(2), maxMarks: 10, scope: 'class' }
     ];
-    HomeworkAssignment.find = () => chain(assignments);
-    HomeworkSubmission.find = () => chain([
-        { homeworkAssignment: 'a1', status: 'submitted' },
-        { homeworkAssignment: 'a2', status: 'submitted' }
+    Assignment.find = () => chain(assignments);
+    Grade.find = () => chain([
+        { assignment: 'a1', marks: 9, maxMarks: 10 },
+        { assignment: 'a2', marks: 9, maxMarks: 10 }
     ]);
+    GoogleFormSubmission.find = () => chain([]);
+    WritingProject.find = () => chain([]);
     const result = await homeworkCollector.collect(baseParams);
     assert.equal(result.trend, 'declining', 'older half done, newer half missing => declining');
 });

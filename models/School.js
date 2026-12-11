@@ -581,6 +581,13 @@ const schoolSchema = new mongoose.Schema({
         }
     },
     // AI Report settings
+    // One zone per school: report periods and attendance days are boundary
+    // questions, so they follow the school's clock, not the server's.
+    timezone: {
+        type: String,
+        trim: true,
+        default: null
+    },
     reportSettings: {
         defaultLanguage: {
             type: String,

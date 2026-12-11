@@ -1,16 +1,73 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
-import { fetchStudents, selectStudents } from '@/store/slices/studentSlice';
 import { fetchClasses, selectClasses } from '@/store/slices/classSlice';
 import { fetchSubjects, selectSubjects } from '@/store/slices/subjectSlice';
 import api from '../../../../config/api';
+import { printEndpoint, printableErrorText } from '../../../../utils/printDocument';
 import { createDefaultFormData, DRAFT_STATUSES } from '../constants';
 import { buildRequestedLanguages, toLegacyLanguageValue } from '../../../../constants/aiLanguages';
 
+// One generation can make up to three sequential AI calls (content, Arabic
+// correction, content retry); the shared 60 s client timeout cut it off while
+// the server was still working. The generic interceptor toast is suppressed so
+// this screen can say what a timeout actually means.
+const GENERATE_REQUEST_OPTIONS = { timeout: 180000, skipErrorToast: true };
+
+const CANCELLABLE_STATUSES = [
+  DRAFT_STATUSES.DRAFT,
+  DRAFT_STATUSES.APPROVED,
+  DRAFT_STATUSES.FAILED
+];
+
+// Everything that shapes a generated report. When any of it changes, the draft
+// on screen no longer describes the report the teacher is asking for.
+const buildGenerationKey = (formData) => JSON.stringify({
+  classId: formData.classId,
+  studentId: formData.studentId,
+  subjectId: formData.subjectId,
+  reportType: formData.reportType,
+  dateRange: formData.dateRange,
+  primaryLanguage: formData.primaryLanguage,
+  secondaryLanguage: formData.secondaryLanguage,
+  customPrompt: formData.customPrompt,
+  profileId: formData.profileId,
+  sources: [...formData.sources].sort(),
+  sections: formData.sections.map((s) => [s.key, s.enabled, s.maxWords])
+});
+
+// The Gradebook's AI action hands off this month and academic year.
+const monthRange = (month, academicYear) => {
+  if (!Number.isInteger(month) || month < 1 || month > 12) return null;
+  const now = new Date();
+  const [startYear, endYear] = String(academicYear || '').split('-').map(Number);
+  const year = Number.isFinite(startYear) && Number.isFinite(endYear)
+    ? (month >= 8 ? startYear : endYear)
+    : now.getFullYear();
+  const start = new Date(Date.UTC(year, month - 1, 1));
+  const end = new Date(Date.UTC(year, month, 0));
+  return {
+    startDate: start.toISOString().slice(0, 10),
+    endDate: end.toISOString().slice(0, 10)
+  };
+};
+
+const dateInputValue = (value) => {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
+};
+
+const newIdempotencyKey = () => (
+  globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`
+);
+
 const useAdvancedReportGenerator = () => {
+  const { t } = useTranslation(['reportGenerator']);
   const dispatch = useDispatch();
-  const students = useSelector(selectStudents);
+  const [searchParams, setSearchParams] = useSearchParams();
   const classes = useSelector(selectClasses);
   const subjects = useSelector(selectSubjects);
 
@@ -22,39 +79,176 @@ const useAdvancedReportGenerator = () => {
   const [draftStatus, setDraftStatus] = useState(null);
   const [dataExpanded, setDataExpanded] = useState(true);
   const [profiles, setProfiles] = useState([]);
+  const [profilesError, setProfilesError] = useState(null);
+  const [prefilledProfile, setPrefilledProfile] = useState(null);
   const [regenerateOpen, setRegenerateOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [emailPreview, setEmailPreview] = useState(null);
   const [sendError, setSendError] = useState(null);
   const [deliveryInfo, setDeliveryInfo] = useState(null);
+  const [draftSettings, setDraftSettings] = useState('recorded');
+  const [showDrafts, setShowDrafts] = useState(false);
+  const [draftsList, setDraftsList] = useState([]);
+  const [draftsLoading, setDraftsLoading] = useState(false);
+  const [draftsError, setDraftsError] = useState(null);
+  const [draftFilters, setDraftFilters] = useState({ status: '', studentId: '' });
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
+  // R18: what each source would contribute, checked without AI or a draft.
+  const [evidencePreview, setEvidencePreview] = useState(null);
+  const [previewing, setPreviewing] = useState(false);
+  const [previewError, setPreviewError] = useState(null);
+  // The roster is searched on the server; the browser keeps one page of
+  // matches plus the name of whichever student is selected.
+  const [studentOptions, setStudentOptions] = useState([]);
+  const [studentNames, setStudentNames] = useState({});
+  const [studentSearching, setStudentSearching] = useState(false);
+  const [studentSearchError, setStudentSearchError] = useState(null);
+  const studentRequestRef = useRef(0);
   // Tracks the server revision so a stale tab cannot overwrite newer edits.
   const revisionRef = useRef(0);
+  // The last complete request, so a timeout retry cannot create a second draft.
+  const idempotencyKeyRef = useRef(null);
+  // The form as it was when the on-screen draft was generated or opened.
+  const draftFormRef = useRef(null);
+  const suppressResetRef = useRef(false);
+  const bootstrappedRef = useRef(false);
+
+  const writeDraftParam = useCallback((draftId) => {
+    const next = new URLSearchParams(window.location.search);
+    if (draftId) next.set('draft', draftId);
+    else next.delete('draft');
+    setSearchParams(next, { replace: true });
+  }, [setSearchParams]);
 
   useEffect(() => {
-    dispatch(fetchStudents({ limit: 'all' }));
     dispatch(fetchClasses());
     dispatch(fetchSubjects({ limit: 'all' }));
   }, [dispatch]);
 
   useEffect(() => {
+    let active = true;
+    setProfilesError(null);
     api.get('/reports/profiles', {
       params: formData.classId ? { classId: formData.classId } : {}
     }).then((res) => {
-      if (res.data?.success) setProfiles(res.data.data || []);
-    }).catch(() => {});
+      if (!active) return;
+      if (res.data?.success) {
+        setProfiles(res.data.data || []);
+      } else {
+        // A refused request is not "no templates": say so and drop the stale list.
+        setProfiles([]);
+        setProfilesError(res.data?.message || t('requestFailed'));
+      }
+    }).catch((err) => {
+      if (!active) return;
+      setProfiles([]);
+      setProfilesError(err.response?.data?.message || err.message || t('requestFailed'));
+    });
+    return () => { active = false; };
+  }, [formData.classId, t]);
+
+  // The server resolves which template applies to this class (class > teacher >
+  // school). Its values pre-fill the form, but an explicit template choice
+  // always wins over the automatic one.
+  useEffect(() => {
+    let active = true;
+    if (!formData.classId) {
+      setPrefilledProfile(null);
+      return () => { active = false; };
+    }
+    api.get('/reports/profiles/effective', { params: { classId: formData.classId } })
+      .then((res) => {
+        if (!active || !res.data?.success || !res.data?.data) return;
+        const profile = res.data.data;
+        setPrefilledProfile({ id: profile._id, name: profile.name });
+        setFormData((prev) => {
+          if (prev.profileId) return prev;
+          return {
+            ...prev,
+            sources: profile.sources ?? prev.sources,
+            sections: Array.isArray(profile.sections) && profile.sections.length
+              ? profile.sections.map((section) => ({
+                key: section.key,
+                enabled: section.enabled !== false,
+                maxWords: section.maxWords
+              }))
+              : prev.sections,
+            primaryLanguage: profile.defaultLanguage || prev.primaryLanguage,
+            secondaryLanguage: profile.secondaryLanguage || ''
+          };
+        });
+      })
+      .catch(() => {
+        if (active) setPrefilledProfile(null);
+      });
+    return () => { active = false; };
   }, [formData.classId]);
 
-  const filteredStudents = useMemo(() => {
-    if (!formData.classId) return students;
-    return students.filter((s) => {
-      const classId = formData.classId;
-      if (s.currentClass === classId || s.currentClass?._id === classId) return true;
-      if (Array.isArray(s.enrolledClasses)) {
-        return s.enrolledClasses.some((c) => c === classId || c?._id === classId);
+  // A school can have thousands of students, so the picker asks the server for
+  // one page of matches instead of loading every student into the browser.
+  const searchStudents = useCallback(async (term = '') => {
+    const requestId = studentRequestRef.current + 1;
+    studentRequestRef.current = requestId;
+    setStudentSearching(true);
+    setStudentSearchError(null);
+    try {
+      const params = { limit: 20 };
+      const query = String(term || '').trim();
+      if (query) params.search = query;
+      if (formData.classId) params.classId = formData.classId;
+      const response = await api.get('/students', { params, skipErrorToast: true });
+      if (studentRequestRef.current !== requestId) return;
+      if (response.data?.success) {
+        setStudentOptions(response.data.data?.students || []);
+      } else {
+        setStudentOptions([]);
+        setStudentSearchError(response.data?.message || t('requestFailed'));
       }
-      return false;
-    });
-  }, [students, formData.classId]);
+    } catch (err) {
+      if (studentRequestRef.current !== requestId) return;
+      // A refused request is not "no students".
+      setStudentOptions([]);
+      setStudentSearchError(err.response?.data?.message || err.message || t('requestFailed'));
+    } finally {
+      if (studentRequestRef.current === requestId) setStudentSearching(false);
+    }
+  }, [formData.classId, t]);
+
+  const rememberStudent = useCallback((student) => {
+    if (!student?._id) return;
+    setStudentNames((prev) => ({
+      ...prev,
+      [String(student._id)]: { ...prev[String(student._id)], ...student }
+    }));
+  }, []);
+
+  const fetchStudentById = useCallback(async (studentId) => {
+    if (!studentId) return null;
+    try {
+      const response = await api.get(`/students/${studentId}`, { skipErrorToast: true });
+      const found = response.data?.success ? response.data.data?.student : null;
+      if (found) rememberStudent(found);
+      return found;
+    } catch {
+      return null;
+    }
+  }, [rememberStudent]);
+
+  const handlePickStudent = useCallback((student) => {
+    if (!student?._id) return;
+    rememberStudent(student);
+    setFormData((prev) => ({ ...prev, studentId: String(student._id) }));
+  }, [rememberStudent]);
+
+  const handleClearStudent = useCallback(() => {
+    setFormData((prev) => ({ ...prev, studentId: '' }));
+  }, []);
+
+  // The first page, and the class-scoped first page whenever the class changes.
+  useEffect(() => {
+    searchStudents('');
+  }, [searchStudents]);
 
   // Everything that shapes a generated report. When any of it changes, the
   // draft on screen no longer describes the report the teacher is asking for,
@@ -62,19 +256,7 @@ const useAdvancedReportGenerator = () => {
   // sent successfully" after the teacher switches to another student.
   // Recipients and the teacher remark are excluded: they are edited in place
   // on an existing draft instead of requiring a new generation.
-  const generationKey = useMemo(() => JSON.stringify({
-    classId: formData.classId,
-    studentId: formData.studentId,
-    subjectId: formData.subjectId,
-    reportType: formData.reportType,
-    dateRange: formData.dateRange,
-    primaryLanguage: formData.primaryLanguage,
-    secondaryLanguage: formData.secondaryLanguage,
-    customPrompt: formData.customPrompt,
-    profileId: formData.profileId,
-    sources: [...formData.sources].sort(),
-    sections: formData.sections.map((s) => [s.key, s.enabled, s.maxWords])
-  }), [formData]);
+  const generationKey = useMemo(() => buildGenerationKey(formData), [formData]);
 
   const lastGenerationKey = useRef(generationKey);
 
@@ -86,14 +268,36 @@ const useAdvancedReportGenerator = () => {
     setSendError(null);
     setDeliveryInfo(null);
     setError(null);
+    setDraftSettings('recorded');
+    setEvidencePreview(null);
+    setPreviewError(null);
     revisionRef.current = 0;
-  }, []);
+    idempotencyKeyRef.current = null;
+    draftFormRef.current = null;
+    writeDraftParam(null);
+  }, [writeDraftParam]);
 
   useEffect(() => {
     if (lastGenerationKey.current === generationKey) return;
+    if (suppressResetRef.current) {
+      suppressResetRef.current = false;
+      lastGenerationKey.current = generationKey;
+      return;
+    }
+    // Settings changed while a draft is on screen: the draft would be orphaned
+    // and its unsaved edits lost, so ask first and keep the old form if refused.
+    const snapshot = draftFormRef.current;
+    if (snapshot) {
+      if (!window.confirm(t('discardDraftConfirm'))) {
+        suppressResetRef.current = true;
+        setFormData(snapshot.formData);
+        lastGenerationKey.current = snapshot.key;
+        return;
+      }
+    }
     lastGenerationKey.current = generationKey;
     resetGeneratedReport();
-  }, [generationKey, resetGeneratedReport]);
+  }, [generationKey, resetGeneratedReport, t]);
 
   const handleInputChange = useCallback((event) => {
     const { name, value, type, checked } = event.target;
@@ -162,6 +366,7 @@ const useAdvancedReportGenerator = () => {
     }
     const profile = profiles.find((p) => p._id === profileId);
     if (!profile) return;
+    setPrefilledProfile(null);
     setFormData((prev) => ({
       ...prev,
       profileId,
@@ -188,10 +393,234 @@ const useAdvancedReportGenerator = () => {
     }
   }, []);
 
-  const handleGenerateDraft = useCallback(async () => {
+  // A saved draft becomes the workspace: its configuration fills the form when
+  // the R10 snapshot exists; older drafts keep the defaults and say so.
+  const applyDraftToWorkspace = useCallback((loaded) => {
+    const config = loaded?.config || null;
+    const loadedStudent = loaded?.student;
+    const studentId = loadedStudent?._id || loadedStudent || '';
+    const nextForm = {
+      ...createDefaultFormData(),
+      classId: config?.classId || loadedStudent?.currentClass?._id || '',
+      studentId: String(studentId),
+      subjectId: config?.subjectId || '',
+      reportType: config?.reportType || loaded.reportType || 'monthly',
+      dateRange: {
+        startDate: dateInputValue(loaded?.dateRange?.startDate),
+        endDate: dateInputValue(loaded?.dateRange?.endDate)
+      },
+      primaryLanguage: loaded?.requestedLanguages?.[0] || loaded?.language || 'en',
+      secondaryLanguage: loaded?.requestedLanguages?.[1] || '',
+      profileId: config?.profileId || loaded?.profileId || '',
+      sources: Array.isArray(config?.sources) ? config.sources : createDefaultFormData().sources,
+      sections: Array.isArray(config?.sections) && config.sections.length
+        ? config.sections.map((section) => ({
+          key: section.key,
+          enabled: section.enabled !== false,
+          maxWords: section.maxWords
+        }))
+        : createDefaultFormData().sections,
+      recipients: { ...createDefaultFormData().recipients, ...(loaded?.recipients || {}) },
+      teacherRemark: loaded?.teacherRemark || ''
+    };
+
+    suppressResetRef.current = true;
+    rememberStudent(loadedStudent);
+    draftFormRef.current = { formData: nextForm, key: buildGenerationKey(nextForm) };
+    setFormData(nextForm);
+    setPrefilledProfile(null);
+    setReport({ report: loaded?.content || '', evidence: loaded?.evidenceSnapshot || null });
+    setDraft(loaded);
+    setDraftStatus(loaded?.status || null);
+    setDraftSettings(config ? 'recorded' : 'missing');
+    setSendError(loaded?.sendError || null);
+    setDeliveryInfo(null);
+    setError(null);
+    revisionRef.current = loaded?.revision || 0;
+    loadEmailPreview(loaded?._id);
+  }, [loadEmailPreview, rememberStudent]);
+
+  const openDraft = useCallback(async (draftId) => {
+    setDraftsError(null);
+    try {
+      const response = await api.get(`/reports/drafts/${draftId}`);
+      if (!response.data?.success) {
+        throw new Error(response.data?.message || t('loadDraftFailed'));
+      }
+      let loaded = response.data.data;
+      // Drafts recorded before the profile snapshot carry only the student id;
+      // its current class is needed to pre-select the class picker.
+      if (!loaded?.config?.classId && loaded?.student) {
+        const resolved = await fetchStudentById(loaded.student._id || loaded.student);
+        if (resolved) {
+          loaded = {
+            ...loaded,
+            student: {
+              ...resolved,
+              ...(typeof loaded.student === 'object' ? loaded.student : {})
+            }
+          };
+        }
+      }
+      applyDraftToWorkspace(loaded);
+      setShowDrafts(false);
+      writeDraftParam(draftId);
+      toast.success(t('draftOpened'));
+      return true;
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || t('loadDraftFailed'));
+      return false;
+    }
+  }, [applyDraftToWorkspace, fetchStudentById, t, writeDraftParam]);
+
+  const loadDrafts = useCallback(async (filters = draftFilters) => {
+    setDraftsLoading(true);
+    setDraftsError(null);
+    try {
+      const params = {};
+      if (filters.status) params.status = filters.status;
+      if (filters.studentId) params.studentId = filters.studentId;
+      const response = await api.get('/reports/drafts', { params });
+      if (response.data?.success) {
+        setDraftsList(response.data.data?.drafts || []);
+      } else {
+        setDraftsList([]);
+        setDraftsError(response.data?.message || t('draftsLoadFailed'));
+      }
+    } catch (err) {
+      // A refused request is not an empty list.
+      setDraftsList([]);
+      setDraftsError(err.response?.data?.message || err.message || t('draftsLoadFailed'));
+    } finally {
+      setDraftsLoading(false);
+    }
+  }, [draftFilters, t]);
+
+  const handleToggleDrafts = useCallback(() => {
+    setShowDrafts((open) => {
+      if (!open) loadDrafts();
+      return !open;
+    });
+  }, [loadDrafts]);
+
+  const handleDraftFiltersChange = useCallback((nextFilters) => {
+    setDraftFilters(nextFilters);
+    loadDrafts(nextFilters);
+  }, [loadDrafts]);
+
+  const requestCancelDraft = useCallback((target) => setCancelTarget(target), []);
+  const dismissCancelDraft = useCallback(() => setCancelTarget(null), []);
+
+  const confirmCancelDraft = useCallback(async () => {
+    const target = cancelTarget;
+    if (!target) return;
+    setCancelling(true);
+    try {
+      const response = await api.delete(`/reports/drafts/${target.id}`);
+      if (response.data?.success) {
+        toast.success(t('draftCancelled'));
+        setCancelTarget(null);
+        setDraftsList((rows) => rows.filter((row) => String(row._id) !== String(target.id)));
+        if (String(draft?._id || '') === String(target.id)) {
+          resetGeneratedReport();
+        }
+        if (showDrafts) loadDrafts();
+      } else {
+        toast.error(response.data?.message || t('cancelFailed'));
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('cancelFailed'));
+    } finally {
+      setCancelling(false);
+    }
+  }, [cancelTarget, draft, loadDrafts, resetGeneratedReport, showDrafts, t]);
+
+  // Reload restores the draft in the URL; the Gradebook's handoff pre-fills the
+  // student and month it was looking at.
+  useEffect(() => {
+    if (bootstrappedRef.current) return;
+    bootstrappedRef.current = true;
+    const draftId = searchParams.get('draft');
+    if (draftId) {
+      openDraft(draftId);
+      return;
+    }
+    const studentId = searchParams.get('student');
+    if (!studentId) return;
+    const month = Number(searchParams.get('month'));
+    const range = monthRange(month, searchParams.get('academicYear'));
+    setFormData((prev) => ({
+      ...prev,
+      studentId,
+      reportType: 'monthly',
+      dateRange: range || prev.dateRange
+    }));
+    // The picker shows a name, not an id, when the gradebook hands off.
+    fetchStudentById(studentId);
+    // Run once on mount; the query string is the entry point.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Generate and the R18 pre-check must send the same configuration, so both
+  // read the payload from here.
+  const buildGenerationPayload = useCallback(() => {
+    const requestedLanguages = buildRequestedLanguages(
+      formData.primaryLanguage,
+      formData.secondaryLanguage
+    );
+    return {
+      ...formData,
+      language: toLegacyLanguageValue(requestedLanguages),
+      requestedLanguages
+    };
+  }, [formData]);
+
+  const runEvidencePreview = useCallback(async () => {
+    if (!formData.studentId) {
+      toast.error(t('checkRequiresStudent'));
+      return null;
+    }
+    if (!formData.sources.length) {
+      toast.error(t('checkRequiresSources'));
+      return null;
+    }
+    setPreviewing(true);
+    setPreviewError(null);
+    try {
+      const response = await api.post('/reports/evidence-preview', buildGenerationPayload(), {
+        timeout: 60000,
+        skipErrorToast: true
+      });
+      if (response.data?.success) {
+        setEvidencePreview(response.data.data);
+        return response.data.data;
+      }
+      const message = response.data?.message || t('requestFailed');
+      setPreviewError(message);
+      return null;
+    } catch (err) {
+      const message = err.response?.data?.message || t('serverUnreachable');
+      setPreviewError(message);
+      return null;
+    } finally {
+      setPreviewing(false);
+    }
+  }, [buildGenerationPayload, formData.sources.length, formData.studentId, t]);
+
+  const handlePrintDraft = useCallback(async () => {
+    if (!draft?._id) return;
+    try {
+      // R17: the server prints the frozen approved copy, not the current form.
+      await printEndpoint(`/reports/drafts/${draft._id}/print`);
+    } catch (err) {
+      toast.error(printableErrorText(err, t('printFailed')));
+    }
+  }, [draft, t]);
+
+  const handleGenerateDraft = useCallback(async ({ regenerateFrom } = {}) => {
     if (generating) return;
     if (!formData.sources.length) {
-      const message = 'Select at least one data source before generating.';
+      const message = t('sourcesRequired');
       setError(message);
       toast.error(message);
       return;
@@ -204,36 +633,42 @@ const useAdvancedReportGenerator = () => {
     setEmailPreview(null);
     setSendError(null);
     setDeliveryInfo(null);
+    setDraftSettings('recorded');
     revisionRef.current = 0;
 
-    const requestedLanguages = buildRequestedLanguages(
-      formData.primaryLanguage,
-      formData.secondaryLanguage
-    );
     const payload = {
-      ...formData,
-      language: toLegacyLanguageValue(requestedLanguages),
-      requestedLanguages
+      ...buildGenerationPayload(),
+      ...(regenerateFrom ? { regenerateFrom } : {})
+    };
+    // R14: the same key on a retry makes the server answer with the draft it
+    // already generated instead of charging for a second one.
+    if (!idempotencyKeyRef.current) idempotencyKeyRef.current = newIdempotencyKey();
+    const requestOptions = {
+      ...GENERATE_REQUEST_OPTIONS,
+      headers: { 'Idempotency-Key': idempotencyKeyRef.current }
     };
 
     const applyResult = (data) => {
       setReport(data);
       setDraft(data.draft);
-      setDraftStatus(DRAFT_STATUSES.DRAFT);
+      setDraftStatus(data.draft?.status || DRAFT_STATUSES.DRAFT);
       setDataExpanded(true);
-      toast.success('Draft generated. Review and approve to send.');
+      idempotencyKeyRef.current = null;
+      draftFormRef.current = { formData, key: generationKey };
+      toast.success(t('draftGenerated'));
+      writeDraftParam(data.draft?._id);
       loadEmailPreview(data.draft?._id);
     };
 
     try {
       let response;
       try {
-        response = await api.post('/reports/generate-advanced', payload);
+        response = await api.post('/reports/generate-advanced', payload, requestOptions);
       } catch (err) {
         // Missing evidence is a decision for the teacher, not a silent gap.
         if (err.response?.status === 409 && err.response?.data?.code === 'EVIDENCE_PARTIAL') {
           const proceed = window.confirm(
-            `${err.response.data.message}\n\nGenerate the report without the missing sources?`
+            `${err.response.data.message}\n\n${t('generateWithoutMissing')}`
           );
           if (!proceed) {
             setError(err.response.data.message);
@@ -242,7 +677,7 @@ const useAdvancedReportGenerator = () => {
           response = await api.post('/reports/generate-advanced', {
             ...payload,
             acknowledgeFailedSources: true
-          });
+          }, requestOptions);
         } else {
           throw err;
         }
@@ -251,17 +686,21 @@ const useAdvancedReportGenerator = () => {
       if (response.data.success) {
         applyResult(response.data.data);
       } else {
-        setError(response.data.message || 'Failed to generate report');
-        toast.error(response.data.message || 'Failed to generate report');
+        setError(response.data.message || t('generateFailed'));
+        toast.error(response.data.message || t('generateFailed'));
       }
     } catch (err) {
-      const message = err.response?.data?.message || 'Failed to connect to server';
+      // A timeout is not "could not connect": the server may still be writing
+      // the draft, so a retry could create a second one and spend credits twice.
+      const message = err.code === 'ECONNABORTED'
+        ? t('generateTimeout')
+        : err.response?.data?.message || t('serverUnreachable');
       setError(message);
       toast.error(message);
     } finally {
       setGenerating(false);
     }
-  }, [formData, generating, loadEmailPreview]);
+  }, [buildGenerationPayload, formData, generating, generationKey, loadEmailPreview, t, writeDraftParam]);
 
   const handleApproveDraft = useCallback(async () => {
     if (!draft?._id || generating) return;
@@ -278,17 +717,17 @@ const useAdvancedReportGenerator = () => {
         revisionRef.current = response.data.data?.revision || 0;
         setDraftStatus(DRAFT_STATUSES.APPROVED);
         setSendError(null);
-        toast.success('Draft approved. Ready to send.');
+        toast.success(t('approveSuccess'));
         loadEmailPreview(draft._id);
       } else {
-        toast.error(response.data.message || 'Failed to approve draft');
+        toast.error(response.data.message || t('approveFailed'));
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to connect to server');
+      toast.error(err.response?.data?.message || t('serverUnreachable'));
     } finally {
       setGenerating(false);
     }
-  }, [draft, generating, formData.recipients, loadEmailPreview]);
+  }, [draft, generating, formData.recipients, loadEmailPreview, t]);
 
   const handleSendDraft = useCallback(async () => {
     if (!draft?._id || generating) return;
@@ -304,15 +743,15 @@ const useAdvancedReportGenerator = () => {
       if (data?.emailResults) setDeliveryInfo(data.emailResults);
     };
 
-    const offline = 'Could not reach the server. The report was not sent.';
+    const offline = t('sendOffline');
 
     try {
       const response = await api.post(`/reports/drafts/${draft._id}/send`);
       if (response.data.success) {
         setDraftStatus(DRAFT_STATUSES.SENT);
-        toast.success('Report sent to recipients!');
+        toast.success(t('sendSuccess'));
       } else {
-        const message = response.data.message || 'Failed to send report';
+        const message = response.data.message || t('sendFailed');
         applySendResult(response.data.data);
         setSendError(message);
         toast.error(message);
@@ -334,7 +773,7 @@ const useAdvancedReportGenerator = () => {
     } finally {
       setGenerating(false);
     }
-  }, [draft, generating]);
+  }, [draft, generating, t]);
 
   // Reload the server's copy of the draft: used after a conflict, a retry, or
   // any action whose response we cannot trust to be the latest state.
@@ -369,25 +808,25 @@ const useAdvancedReportGenerator = () => {
       if (response.data.success) {
         revisionRef.current = response.data.data?.revision ?? revisionRef.current;
         setReport((prev) => ({ ...prev, report: content }));
-        toast.success('Draft updated.');
+        toast.success(t('updateSuccess'));
         loadEmailPreview(draft._id);
         return true;
       }
-      toast.error(response.data.message || 'Failed to update draft');
+      toast.error(response.data.message || t('updateFailed'));
       return false;
     } catch (err) {
       // Someone else changed this draft: our copy is stale, so pull theirs
       // rather than letting the teacher keep typing into the old version.
       if (err.response?.data?.code === 'REVISION_CONFLICT') {
-        toast.error(err.response.data.message || 'This draft changed elsewhere. Reloading it.');
+        toast.error(err.response.data.message || t('conflictReload'));
         await refreshDraft(draft._id);
         loadEmailPreview(draft._id);
         return false;
       }
-      toast.error(err.response?.data?.message || 'Failed to connect to server');
+      toast.error(err.response?.data?.message || t('serverUnreachable'));
       return false;
     }
-  }, [draft, loadEmailPreview, refreshDraft]);
+  }, [draft, loadEmailPreview, refreshDraft, t]);
 
   // The remark belongs to the draft once it exists: sync on blur rather than
   // requesting on every keystroke, and only while the draft is still editable.
@@ -405,12 +844,12 @@ const useAdvancedReportGenerator = () => {
     } catch (err) {
       if (err.response?.data?.code === 'REVISION_CONFLICT') {
         await refreshDraft(draft._id);
-        toast.error(err.response.data.message || 'This draft changed elsewhere. Reloading it.');
+        toast.error(err.response.data.message || t('conflictReload'));
         return;
       }
-      toast.error(err.response?.data?.message || 'Could not save the teacher note.');
+      toast.error(err.response?.data?.message || t('remarkSaveFailed'));
     }
-  }, [draft, draftStatus, formData.teacherRemark, loadEmailPreview, refreshDraft]);
+  }, [draft, draftStatus, formData.teacherRemark, loadEmailPreview, refreshDraft, t]);
 
   // Reopen puts the draft back into editing so a typo found after approval can
   // be fixed without regenerating (regenerating would spend AI credits again).
@@ -425,17 +864,17 @@ const useAdvancedReportGenerator = () => {
         revisionRef.current = response.data.data?.revision || 0;
         setSendError(null);
         setDeliveryInfo(null);
-        toast.success('Draft reopened. Edit, then approve again.');
+        toast.success(t('reopenSuccess'));
         loadEmailPreview(draft._id);
       } else {
-        toast.error(response.data.message || 'Could not reopen this draft');
+        toast.error(response.data.message || t('reopenFailed'));
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to connect to server');
+      toast.error(err.response?.data?.message || t('serverUnreachable'));
     } finally {
       setGenerating(false);
     }
-  }, [draft, generating, loadEmailPreview]);
+  }, [draft, generating, loadEmailPreview, t]);
 
   // 'unknown' means the provider may already have delivered: the teacher reads
   // the recorded status instead of us guessing (and possibly double-sending).
@@ -447,16 +886,19 @@ const useAdvancedReportGenerator = () => {
       const status = response.data?.data;
       if (response.data?.success) {
         setDeliveryInfo(status);
-        toast(`Delivery records: ${status.sent} delivered, ` +
-          `${status.unknown} unconfirmed, ${status.failed} failed, ` +
-          `${status.pending} pending.`);
+        toast(t('deliverySummary', {
+          delivered: status.sent,
+          unknown: status.unknown,
+          failed: status.failed,
+          pending: status.pending
+        }));
       } else {
-        toast.error(response.data.message || 'Could not load delivery status');
+        toast.error(response.data.message || t('deliveryLoadFailed'));
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to connect to server');
+      toast.error(err.response?.data?.message || t('deliveryLoadFailed'));
     }
-  }, [draft]);
+  }, [draft, t]);
 
   // Only definitely-failed addresses are resent; the server never re-sends an
   // address whose acceptance is unconfirmed.
@@ -468,36 +910,49 @@ const useAdvancedReportGenerator = () => {
       const r = response.data?.data || {};
       if (response.data?.success) {
         if (!r.retried) {
-          toast('No failed deliveries left to retry. Check the delivery status.');
+          toast(t('retryNone'));
         } else {
-          toast.success(
-            `Retried ${r.retried} recipient(s): ${r.successful} delivered` +
-            `${r.failed ? `, ${r.failed} failed` : ''}${r.unknown ? `, ${r.unknown} unconfirmed` : ''}.`
-          );
+          toast.success(t('retrySummary', {
+            retried: r.retried,
+            delivered: r.successful,
+            failed: r.failed || 0,
+            unknown: r.unknown || 0
+          }));
         }
         await refreshDraft(draft._id);
         handleCheckDelivery(draft._id);
       } else {
-        toast.error(response.data.message || 'Could not retry delivery');
+        toast.error(response.data.message || t('retryFailedToast'));
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to connect to server');
+      toast.error(err.response?.data?.message || t('retryFailedToast'));
     } finally {
       setGenerating(false);
     }
-  }, [draft, generating, refreshDraft, handleCheckDelivery]);
+  }, [draft, generating, refreshDraft, handleCheckDelivery, t]);
 
+  // R11: the previous draft stays in history as cancelled, pointing at this one.
   const handleRegenerate = useCallback(async () => {
     setRegenerateOpen(false);
-    await handleGenerateDraft();
-  }, [handleGenerateDraft]);
+    await handleGenerateDraft({ regenerateFrom: draft?._id });
+  }, [draft, handleGenerateDraft]);
 
   const retryEmailPreview = useCallback(() => {
     loadEmailPreview(draft?._id);
   }, [loadEmailPreview, draft]);
 
+  const selectedStudent = formData.studentId
+    ? (studentNames[String(formData.studentId)] || null)
+    : null;
+
   return {
-    students: filteredStudents,
+    students: studentOptions,
+    selectedStudent,
+    studentSearching,
+    studentSearchError,
+    searchStudents,
+    handlePickStudent,
+    handleClearStudent,
     classes,
     subjects,
     formData,
@@ -510,6 +965,8 @@ const useAdvancedReportGenerator = () => {
     dataExpanded,
     setDataExpanded,
     profiles,
+    profilesError,
+    prefilledProfile,
     setProfiles,
     regenerateOpen,
     setRegenerateOpen,
@@ -530,7 +987,27 @@ const useAdvancedReportGenerator = () => {
     emailPreview,
     retryEmailPreview,
     sendError,
-    deliveryInfo
+    deliveryInfo,
+    evidencePreview,
+    previewing,
+    previewError,
+    runEvidencePreview,
+    handlePrintDraft,
+    draftSettings,
+    showDrafts,
+    handleToggleDrafts,
+    draftsList,
+    draftsLoading,
+    draftsError,
+    draftFilters,
+    handleDraftFiltersChange,
+    loadDrafts,
+    openDraft,
+    cancelTarget,
+    cancelling,
+    requestCancelDraft,
+    dismissCancelDraft,
+    confirmCancelDraft
   };
 };
 

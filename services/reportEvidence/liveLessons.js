@@ -8,12 +8,17 @@ import { endOfDay } from './dateRange.js';
  * Queries LiveSession and LiveResponse for student participation and performance.
  */
 export async function collect({ schoolId, studentId, startDate, endDate, classId }) {
+    // Without a class the denominator would be every live session in the
+    // school; a participation figure must be scoped to the class being reported.
+    if (!classId) {
+        throw new Error("Live lesson participation needs a class. Choose the student's class and try again.");
+    }
+
     const sessionQuery = {
         school: schoolId,
+        classId,
         status: 'ended'
     };
-
-    if (classId) sessionQuery.classId = classId;
 
     const dateFilter = {};
     if (startDate) dateFilter.$gte = new Date(startDate);
@@ -41,12 +46,22 @@ export async function collect({ schoolId, studentId, startDate, endDate, classId
     }).lean();
 
     if (responses.length === 0) {
+        // Sessions ran and the student answered nothing: that is measured data,
+        // not a missing source, and it must read as "0 of N".
         return {
             source: 'liveLessons',
-            available: false,
+            available: true,
             recordCount: 0,
-            metrics: { sessionsAvailable: sessions.length },
-            facts: [`Student did not participate in ${sessions.length} live sessions during this period.`],
+            metrics: {
+                sessionsAnswered: 0,
+                sessionsAvailable: sessions.length,
+                participationRate: 0,
+                totalResponses: 0,
+                markedResponses: 0,
+                accuracy: null,
+                averageScore: null
+            },
+            facts: [`Answered questions in 0 of ${sessions.length} live sessions during this period.`],
             trend: 'insufficient_data'
         };
     }
@@ -110,7 +125,7 @@ export async function collect({ schoolId, studentId, startDate, endDate, classId
     }
 
     const facts = [];
-    facts.push(`Live sessions: ${uniqueSessions.size} of ${sessions.length} attended (${participationRate}%).`);
+    facts.push(`Answered questions in ${uniqueSessions.size} of ${sessions.length} live sessions (${participationRate}%).`);
     facts.push(`Responses: ${responses.length} total, ${markedCount} marked.`);
     if (markedCount > 0) {
         facts.push(`Accuracy: ${accuracy}%. Average score: ${averageScore}%.`);
@@ -121,7 +136,7 @@ export async function collect({ schoolId, studentId, startDate, endDate, classId
         available: true,
         recordCount: responses.length,
         metrics: {
-            sessionsAttended: uniqueSessions.size,
+            sessionsAnswered: uniqueSessions.size,
             sessionsAvailable: sessions.length,
             participationRate,
             totalResponses: responses.length,

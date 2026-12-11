@@ -118,10 +118,17 @@ class GradeService {
     /**
      * Get all grades for a student within a date range
      */
-    async getStudentGradesByDateRange(studentId, { startDate, endDate } = {}) {
+    async getStudentGradesByDateRange(studentId, { startDate, endDate, schoolId, academicYear } = {}) {
         const query = {
             student: new mongoose.Types.ObjectId(studentId)
         };
+
+        if (schoolId) {
+            query.school = new mongoose.Types.ObjectId(schoolId);
+        }
+        if (academicYear) {
+            query.academicYear = academicYear;
+        }
 
         if (startDate || endDate) {
             query.date = {};

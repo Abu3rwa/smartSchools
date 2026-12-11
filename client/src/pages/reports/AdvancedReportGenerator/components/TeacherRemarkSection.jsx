@@ -1,17 +1,20 @@
+import { useTranslation } from 'react-i18next';
+
 const MAX_LENGTH = 1200;
 
 const TeacherRemarkSection = ({ value, onChange, onBlur, locked }) => {
+  const { t } = useTranslation(['reportGenerator']);
   const length = (value || '').length;
 
   return (
     <div className="rg-panel">
       <div className="rg-panel-head">
-        <h3>Note from the Teacher</h3>
-        <span className="rg-hint">{locked ? 'Frozen with the approved email' : 'Optional'}</span>
+        <h3>{t('remarkTitle')}</h3>
+        <span className="rg-hint">{locked ? t('remarkLockedHint') : t('optional')}</span>
       </div>
       <div className="rg-field">
         <label className="rg-label" htmlFor="teacherRemark">
-          A personal message to the family
+          {t('remarkLabel')}
         </label>
         <textarea
           id="teacherRemark"
@@ -22,16 +25,15 @@ const TeacherRemarkSection = ({ value, onChange, onBlur, locked }) => {
           onBlur={onBlur}
           maxLength={MAX_LENGTH}
           disabled={locked}
-          placeholder="Write your own words here. They appear in the email exactly as written."
+          placeholder={t('remarkPlaceholder')}
+          dir="auto"
           rows={4}
         />
         <div className="rg-field-foot">
           <span>
-            {locked
-              ? 'Reopen the draft to change this note.'
-              : 'Sent word for word — the AI never edits this.'}
+            {locked ? t('remarkLockedFoot') : t('remarkFoot')}
           </span>
-          <span>{length}/{MAX_LENGTH}</span>
+          <span>{t('remarkCount', { length, max: MAX_LENGTH })}</span>
         </div>
       </div>
     </div>

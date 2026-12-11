@@ -3,27 +3,28 @@ import assert from 'node:assert/strict';
 import {
     RECIPIENT_ROLES,
     actionsFor,
+    canManageProfile,
     canUseSchoolScope,
     deliveryRowCopy,
     deliveryRows,
     hasFamilyRecipient,
-    statusChip
+    sourceStatusCopy,
+    sourceStatusTone,
+    statusChip,
+    summarizeEvidenceSources,
+    userIsAdmin
 } from './reportDeliveryUi.js';
 import { DRAFT_STATUSES } from './constants.js';
 
-test('every draft status has a chip, and unconfirmed delivery is not labelled sent or failed', () => {
+test('every draft status has a chip key, and unconfirmed delivery is not labelled sent or failed', () => {
     for (const status of Object.values(DRAFT_STATUSES)) {
         assert.ok(statusChip(status), `missing chip for ${status}`);
+        assert.match(statusChip(status).key, /^status[A-Z]/, `chip key for ${status} must be a translation key`);
     }
 
-    const unknown = statusChip(DRAFT_STATUSES.UNKNOWN).label.toLowerCase();
-    assert.match(unknown, /unconfirmed/);
-    assert.doesNotMatch(unknown, /\bsent\b(?!.*unconfirmed)/);
-    assert.doesNotMatch(unknown, /failed/);
-
-    const partial = statusChip(DRAFT_STATUSES.PARTIAL).label.toLowerCase();
-    assert.match(partial, /partial/);
-    assert.doesNotMatch(partial, /^sent$/);
+    assert.equal(statusChip(DRAFT_STATUSES.UNKNOWN).key, 'statusUnknown');
+    assert.equal(statusChip(DRAFT_STATUSES.PARTIAL).key, 'statusPartial');
+    assert.equal(statusChip(undefined), null);
 });
 
 test('an unknown delivery cannot be resent, so no family can get a duplicate by accident', () => {
@@ -32,6 +33,7 @@ test('an unknown delivery cannot be resent, so no family can get a duplicate by 
     assert.equal(actions.canReopen, false, 'content must not change while the outcome is unverified');
     assert.equal(actions.canRetryFailed, false, 'retrying unknowns would resend to inboxes that already have it');
     assert.equal(actions.canCheckDelivery, true);
+    assert.equal(actions.canPrint, false);
 });
 
 test('partial delivery offers a failed-only retry, not a full resend', () => {
@@ -49,6 +51,8 @@ test('approved and failed drafts resend the same frozen email; draft edits, sent
         canReopen: false,
         canRetryFailed: false,
         canCheckDelivery: false,
+        canCancel: true,
+        canPrint: false,
         isSent: false
     });
 
@@ -62,9 +66,27 @@ test('approved and failed drafts resend the same frozen email; draft edits, sent
     assert.equal(sent.isSent, true);
     assert.equal(sent.canSend, false);
     assert.equal(sent.canReopen, false);
+    assert.equal(sent.canPrint, true);
 
     const sending = actionsFor(DRAFT_STATUSES.SENDING);
     assert.equal(sending.canSend, false, 'an in-flight send must not be claimed twice');
+});
+
+test('print is offered only for the frozen copy the family received', () => {
+    assert.equal(actionsFor(DRAFT_STATUSES.APPROVED).canPrint, true);
+    assert.equal(actionsFor(DRAFT_STATUSES.SENT).canPrint, true);
+    for (const status of [DRAFT_STATUSES.DRAFT, DRAFT_STATUSES.SENDING, DRAFT_STATUSES.PARTIAL, DRAFT_STATUSES.UNKNOWN, DRAFT_STATUSES.FAILED, DRAFT_STATUSES.CANCELLED]) {
+        assert.equal(actionsFor(status).canPrint, false, `${status} has no frozen printable copy`);
+    }
+});
+
+test('cancel is offered only before anything can have reached the family', () => {
+    for (const status of [DRAFT_STATUSES.DRAFT, DRAFT_STATUSES.APPROVED, DRAFT_STATUSES.FAILED]) {
+        assert.equal(actionsFor(status).canCancel, true, `${status} is cancellable`);
+    }
+    for (const status of [DRAFT_STATUSES.SENDING, DRAFT_STATUSES.SENT, DRAFT_STATUSES.PARTIAL, DRAFT_STATUSES.UNKNOWN]) {
+        assert.equal(actionsFor(status).canCancel, false, `${status} must not be cancellable`);
+    }
 });
 
 test('delivery rows read from both the send payload and the status payload', () => {
@@ -85,12 +107,12 @@ test('delivery rows read from both the send payload and the status payload', () 
 });
 
 test('per-address copy distinguishes delivered, not delivered and unconfirmed', () => {
-    assert.equal(deliveryRowCopy({ status: 'sent' }), 'Delivered');
-    assert.match(deliveryRowCopy({ status: 'failed', error: 'Rejected' }), /Not delivered — Rejected/);
-    assert.match(deliveryRowCopy({ status: 'unknown' }), /Unconfirmed/);
-    assert.doesNotMatch(deliveryRowCopy({ status: 'unknown' }), /Not delivered/,
-        'an accepted-then-unrecorded send must not be reported as a failure');
-    assert.equal(deliveryRowCopy({ status: 'pending' }), 'Pending');
+    assert.deepEqual(deliveryRowCopy({ status: 'sent' }), { key: 'deliveryDelivered' });
+    assert.deepEqual(deliveryRowCopy({ status: 'failed', error: 'Rejected' }),
+        { key: 'deliveryFailed', error: 'Rejected', fallbackKey: 'deliveryFailedReason' });
+    assert.deepEqual(deliveryRowCopy({ status: 'unknown' }),
+        { key: 'deliveryUnconfirmed', error: null, fallbackKey: 'deliveryUnconfirmedReason' });
+    assert.deepEqual(deliveryRowCopy({ status: 'pending' }), { key: 'deliveryPending' });
 });
 
 test('only admins can build school-wide templates', () => {
@@ -99,10 +121,46 @@ test('only admins can build school-wide templates', () => {
     assert.equal(canUseSchoolScope({ role: 'super_admin' }), true);
     assert.equal(canUseSchoolScope({ role: 'teacher', roles: ['teacher', 'admin'] }), true);
     assert.equal(canUseSchoolScope(undefined), false);
+    assert.equal(userIsAdmin({ roles: ['super_admin'] }), true);
+});
+
+test('templates are editable by their creator or an admin, matching the server', () => {
+    const creator = { _id: 'user-1', role: 'teacher' };
+    const ownerProfile = { createdBy: 'user-1' };
+    const populatedOwner = { createdBy: { _id: 'user-1', firstName: 'Sara' } };
+
+    assert.equal(canManageProfile(creator, ownerProfile), true);
+    assert.equal(canManageProfile(creator, populatedOwner), true);
+    assert.equal(canManageProfile(creator, { createdBy: 'user-2' }), false);
+    assert.equal(canManageProfile({ _id: 'admin-9', role: 'admin' }, { createdBy: 'user-2' }), true);
+    assert.equal(canManageProfile({ _id: 'admin-9', roles: ['teacher', 'super_admin'] }, { createdBy: 'user-2' }), true);
+    assert.equal(canManageProfile(null, ownerProfile), false);
+    assert.equal(canManageProfile(creator, null), false);
+});
+
+test('source summaries count data, empty and unreadable sources without hiding failures', () => {
+    const summary = summarizeEvidenceSources({
+        grades: { status: 'ok', recordCount: 12 },
+        spelling: { status: 'ok', recordCount: 3 },
+        attendance: { status: 'no_data', recordCount: 0 },
+        behavior: { status: 'failed', recordCount: 0 }
+    });
+    assert.deepEqual(summary, { available: 2, empty: 1, failed: 1, records: 15 });
+
+    assert.deepEqual(sourceStatusCopy({ status: 'ok', recordCount: 12 }), { key: 'sourceRecords', records: 12 });
+    assert.deepEqual(sourceStatusCopy({ status: 'no_data' }), { key: 'sourceNoRecords' });
+    assert.deepEqual(sourceStatusCopy({ status: 'failed' }), { key: 'sourceUnreadable' });
+    assert.equal(sourceStatusCopy(undefined), null);
+    assert.equal(sourceStatusTone({ status: 'failed' }), 'is-red');
+    assert.equal(sourceStatusTone({ status: 'no_data' }), 'is-grey');
+    assert.equal(sourceStatusTone({ status: 'ok' }), 'is-green');
 });
 
 test('recipient roles match the server contact types, and a teacher-only send is refused', () => {
     assert.deepEqual(RECIPIENT_ROLES.map((r) => r.key), ['student', 'mother', 'father', 'guardian', 'teacher']);
+    assert.deepEqual(RECIPIENT_ROLES.map((r) => r.labelKey), [
+        'recipient.student', 'recipient.mother', 'recipient.father', 'recipient.guardian', 'recipient.teacher'
+    ]);
 
     assert.equal(hasFamilyRecipient({ student: false, mother: false, father: false, guardian: false, teacher: true }), false);
     assert.equal(hasFamilyRecipient({ student: false, mother: true, father: false, guardian: false, teacher: false }), true);

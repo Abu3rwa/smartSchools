@@ -16,6 +16,10 @@ import {
 
 export { STUDENT_TOKEN, STUDENT_PLACEHOLDER };
 
+// The reporting teacher is a person too: the model is told to write this token
+// where a signature belongs, and the server fills the real name afterwards.
+export const TEACHER_TOKEN = "{{teacher}}";
+
 export const CLASSMATE_PLACEHOLDER = "a classmate";
 
 export const PRIVACY_RULES = `PRIVACY (must always hold):
@@ -292,6 +296,12 @@ export function toPlain(value, { maxDepth = MAX_WALK_DEPTH } = {}) {
 export function fillStudentTokens(content, name) {
     const value = String(name || "").trim() || "your child";
     return String(content || "").replace(/\{\{\s*student\s*\}\}/gi, value);
+}
+
+/** Server-side teacher-name insertion, mirroring fillStudentTokens. */
+export function fillTeacherTokens(content, name) {
+    const value = String(name || "").trim() || "the teacher";
+    return String(content || "").replace(/\{\{\s*teacher\s*\}\}/gi, value);
 }
 
 /**

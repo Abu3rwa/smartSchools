@@ -1,6 +1,7 @@
 import express from 'express';
 import {
     generateAdvancedReport,
+    previewReportEvidence,
     getReportTemplates,
     createReportTemplate,
     updateReportTemplate,
@@ -18,6 +19,7 @@ import {
     deleteReportProfile,
     getReportDrafts,
     getReportDraft,
+    printReportDraft,
     updateReportDraft,
     approveReportDraft,
     reopenReportDraft,
@@ -26,6 +28,7 @@ import {
     cancelReportDraft
 } from '../controllers/advancedReportingController.js';
 import { protect, authorize, authorizeWithPermission } from '../middleware/auth.js';
+import { requireFeature } from '../middleware/featureGate.js';
 import { emailSendRateLimiter } from '../middleware/rateLimiters.js';
 import { PERMISSIONS } from '../config/permissions.js';
 
@@ -33,10 +36,17 @@ const router = express.Router();
 
 // All routes require authentication
 router.use(protect);
+// Advanced reporting is a paid-tier capability (G3/R15). Only this router is
+// gated; the legacy report endpoints stay reachable.
+router.use(requireFeature('customReports'));
 
 // Advanced report generation — generation spends AI credits and creates
 // sendable drafts, so read-only report viewers must not reach it.
 router.post('/generate-advanced', authorize('teacher', 'admin', 'super_admin'), generateAdvancedReport);
+
+// R18: checks the selected collectors without spending AI credits. Same
+// access and configuration rules as generate, so a teacher trusts the result.
+router.post('/evidence-preview', authorize('teacher', 'admin', 'super_admin'), previewReportEvidence);
 
 // Report templates
 router.get('/templates', authorizeWithPermission(
@@ -102,6 +112,9 @@ router.get('/drafts/:id/email-preview', authorizeWithPermission(
     ['teacher', 'admin', 'super_admin', 'report_viewer'],
     [PERMISSIONS.VIEW_ALL_REPORTS]
 ), getDraftEmailPreview);
+// R17: the A4 sheet is the frozen approved copy; only its owner or an admin
+// may print it.
+router.get('/drafts/:id/print', authorize('teacher', 'admin', 'super_admin'), printReportDraft);
 router.post('/drafts/:id/send', authorize('teacher', 'admin', 'super_admin'), emailSendRateLimiter, sendReportDraft);
 router.delete('/drafts/:id', authorize('teacher', 'admin', 'super_admin'), cancelReportDraft);
 

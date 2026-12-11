@@ -1,5 +1,8 @@
 import { useState, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { DRAFT_STATUSES } from '../constants';
+import { sanitizeDraftHtml } from '../utils/richText';
+import RichTextEditor from './RichTextEditor';
 
 const ReportPreview = ({
   generating,
@@ -9,33 +12,42 @@ const ReportPreview = ({
   onRetryPreview,
   rawHtml
 }) => {
+  const { t } = useTranslation(['reportGenerator']);
   const [editing, setEditing] = useState(false);
   const [editValue, setEditValue] = useState(rawHtml || '');
   const [saving, setSaving] = useState(false);
+  const [editorError, setEditorError] = useState(null);
 
   const handleStartEdit = useCallback(() => {
-    setEditValue(rawHtml || '');
+    setEditValue(sanitizeDraftHtml(rawHtml || ''));
+    setEditorError(null);
     setEditing(true);
   }, [rawHtml]);
 
   // Stay in edit mode unless the server actually stored the text — otherwise
   // the teacher thinks their correction is on the draft that gets sent.
   const handleSave = useCallback(async () => {
+    const clean = sanitizeDraftHtml(editValue);
+    if (!clean) {
+      setEditorError(t('editorEmpty'));
+      return;
+    }
     if (!onContentChange) {
       setEditing(false);
       return;
     }
     setSaving(true);
     try {
-      const saved = await onContentChange(editValue);
+      const saved = await onContentChange(clean);
       if (saved !== false) setEditing(false);
     } finally {
       setSaving(false);
     }
-  }, [editValue, onContentChange]);
+  }, [editValue, onContentChange, t]);
 
   const handleCancel = useCallback(() => {
     setEditing(false);
+    setEditorError(null);
     setEditValue(rawHtml || '');
   }, [rawHtml]);
 
@@ -45,37 +57,30 @@ const ReportPreview = ({
   return (
     <div className="rg-preview-panel">
       <div className="rg-preview-head">
-        <h3>Email Preview</h3>
-        <div style={{ display: 'flex', gap: '6px' }}>
+        <h3>{editing ? t('editorLabel') : t('previewTitle')}</h3>
+        <div className="rg-preview-actions">
           {isEditable && !editing && rawHtml && (
-            <button
-              type="button"
-              className="rg-btn rg-btn-secondary"
-              style={{ minHeight: '28px', padding: '0 10px', fontSize: '11px' }}
-              onClick={handleStartEdit}
-            >
-              Edit text
+            <button type="button" className="rg-btn rg-btn-secondary rg-btn-compact" onClick={handleStartEdit}>
+              {t('editText')}
             </button>
           )}
           {editing && (
             <>
               <button
                 type="button"
-                className="rg-btn rg-btn-ghost"
-                style={{ minHeight: '28px', padding: '0 10px', fontSize: '11px' }}
+                className="rg-btn rg-btn-ghost rg-btn-compact"
                 onClick={handleCancel}
                 disabled={saving}
               >
-                Cancel
+                {t('cancelAction')}
               </button>
               <button
                 type="button"
-                className="rg-btn rg-btn-primary"
-                style={{ minHeight: '28px', padding: '0 10px', fontSize: '11px' }}
+                className="rg-btn rg-btn-primary rg-btn-compact"
                 onClick={handleSave}
                 disabled={saving}
               >
-              {saving ? 'Saving…' : 'Save'}
+                {saving ? t('saving') : t('save')}
               </button>
             </>
           )}
@@ -85,20 +90,20 @@ const ReportPreview = ({
       {emailPreview && (
         <div className="rg-email-meta">
           <div className="rg-email-meta-row">
-            <span className="rg-email-meta-label">To</span>
-            <span className="rg-email-meta-value">
+            <span className="rg-email-meta-label">{t('toLabel')}</span>
+            <span className="rg-email-meta-value" dir="auto">
               {recipients.length > 0
                 ? recipients.map((r) => r.name || r.email).join(', ')
-                : 'No recipients selected'}
+                : t('noRecipientsSelected')}
             </span>
           </div>
           <div className="rg-email-meta-row">
-            <span className="rg-email-meta-label">Subject</span>
-            <span className="rg-email-meta-value">{emailPreview.subject}</span>
+            <span className="rg-email-meta-label">{t('emailSubjectLabel')}</span>
+            <span className="rg-email-meta-value" dir="auto">{emailPreview.subject}</span>
           </div>
           {recipients.length === 0 && (
             <p className="rg-email-meta-warning">
-              This report cannot be delivered — choose at least one recipient below.
+              {t('noRecipientsWarning')}
             </p>
           )}
         </div>
@@ -106,39 +111,36 @@ const ReportPreview = ({
 
       <div className="rg-preview-body">
         {editing ? (
-          <textarea
-            className="rg-preview-edit"
-            value={editValue}
-            onChange={(e) => setEditValue(e.target.value)}
-            spellCheck={false}
-          />
+          <div className="rg-preview-edit">
+            {editorError && <p className="rg-field-error" role="alert">{editorError}</p>}
+            <RichTextEditor
+              initialHtml={editValue}
+              onChange={setEditValue}
+              disabled={saving}
+            />
+          </div>
         ) : emailPreview ? (
           <iframe
             className="rg-email-frame"
-            title="Email preview"
+            title={t('previewTitle')}
             sandbox=""
             srcDoc={emailPreview.html}
           />
         ) : generating ? (
           <div className="rg-loading">
             <span className="rg-spinner" />
-            <span>Generating report...</span>
+            <span>{t('generatingReport')}</span>
           </div>
         ) : rawHtml ? (
           <div className="rg-preview-empty">
-            <p>The email preview could not be loaded, so the exact delivered copy is unverified.</p>
-            <button
-              type="button"
-              className="rg-btn rg-btn-secondary"
-              style={{ minHeight: '28px', padding: '0 10px', fontSize: '11px' }}
-              onClick={onRetryPreview}
-            >
-              Retry preview
+            <p>{t('previewUnavailable')}</p>
+            <button type="button" className="rg-btn rg-btn-secondary rg-btn-compact" onClick={onRetryPreview}>
+              {t('retryPreview')}
             </button>
           </div>
         ) : (
           <div className="rg-preview-placeholder">
-            <p>Generate a draft to see the exact email the family will receive.</p>
+            <p>{t('previewPlaceholder')}</p>
           </div>
         )}
       </div>

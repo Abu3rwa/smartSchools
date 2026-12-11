@@ -1,14 +1,12 @@
+import crypto from "node:crypto";
 import mongoose from "mongoose";
 import { asyncHandler } from "../middleware/errorHandler.js";
-import Student from "../models/Student.js";
-import gradeService from "../services/gradeService.js";
 import aiService from "../services/aiservice.js";
 import emailService from "../services/emailService.js";
 import { ReportTemplate } from "../models/ReportTemplate.js";
 import { ReportProfile } from "../models/ReportProfile.js";
 import { ReportDraft } from "../models/ReportDraft.js";
 import { AITokenUsage } from "../models/AITokenUsage.js";
-import { EmailReport } from "../models/EmailReport.js";
 import {
   startOfWeek,
   endOfWeek,
@@ -22,67 +20,52 @@ import {
   resolveRequestedLanguages,
   toLegacyLanguageValue,
 } from "../utils/aiLanguageUtils.js";
-import { buildEvidencePack } from "../services/reportEvidence/index.js";
-import { calculateReportDateRange } from "../utils/reportDateRange.js";
-import { ensureTeacherCanAccessStudent } from "../services/mapPracticeAccessService.js";
+import {
+  buildSectionsPromptContext,
+  planSections,
+  validateReportConfig,
+} from "../config/reportGeneratorConfig.js";
+import { ensureTeacherCanAccessClass } from "../services/mapPracticeAccessService.js";
+import {
+  SENDING_LEASE_ERROR,
+  expireStaleSending
+} from "../services/reportDraftLease.js";
 import gmailOAuthService from "../services/gmailOAuthService.js";
-
-// req.user.school is populated by auth middleware, so compare by _id.
-const userSchoolId = (user) => (user.school?._id || user.school)?.toString();
-// Refs may arrive as ObjectId or populated doc depending on the query path.
-const refId = (ref) => (ref?._id || ref)?.toString();
-
-const ADMIN_ROLES = ["admin", "super_admin"];
-const userIsAdmin = (user) =>
-  ADMIN_ROLES.includes(user.role) ||
-  (Array.isArray(user.roles) &&
-    user.roles.some((r) => ADMIN_ROLES.includes(r)));
+import {
+  prepareEvidenceStage,
+  summarizeEvidence,
+} from "../services/advancedReportEvidenceStage.js";
+import { sanitizeDraftContent } from "../services/reportDraftContent.js";
+import { renderDraftPrintHtml } from "../services/reportDraftPrintService.js";
+import { refId, userIsAdmin, userSchoolId } from "../services/reportAccessScope.js";
+import logger from "../utils/logger.js";
 
 const TEACHER_REMARK_MAX = 1200;
 const normalizeTeacherRemark = (value) =>
   String(value ?? "").replace(/\r\n/g, "\n").trim().slice(0, TEACHER_REMARK_MAX);
 
-// Only measured numbers survive into the snapshot — no free-form facts, no
-// per-subject arrays. The parent email renders exactly these and nothing else.
-const SNAPSHOT_METRICS = {
-  grades: ["average", "totalMarks", "totalMax"],
-  attendance: ["attendanceRate", "totalDays", "absent"],
-  spelling: ["accuracy", "totalSessions", "uniqueMissedWords"],
-  homework: ["completionRate", "totalAssignments", "overdue"],
-  standards: ["overallPct", "masteredCount", "totalStandards"],
-  behavior: ["totalIncidents"],
-  liveLessons: ["participationRate", "sessionsAttended", "sessionsAvailable"],
-};
 
-const compactMetrics = (source, metrics = {}) =>
-  Object.fromEntries(
-    (SNAPSHOT_METRICS[source] || [])
-      .filter((key) => typeof metrics[key] === "number")
-      .map((key) => [key, metrics[key]]),
-  );
-
-// "no records this period" and "could not read this source" are different
-// facts; a teacher must never mistake the second for the first.
-const summarizeEvidence = (evidencePack) => ({
-  availableSources: evidencePack.availableSources,
-  noDataSources: evidencePack.noDataSources,
-  failedSources: evidencePack.failedSources,
-  totalRecordCount: evidencePack.totalRecordCount,
-  sources: Object.fromEntries(
-    Object.entries(evidencePack.results).map(([key, val]) => [
-      key,
-      {
-        available: val.available,
-        status: val.status,
-        recordCount: val.recordCount,
-        trend: val.trend,
-        metrics: compactMetrics(key, val.metrics),
-        // Raw collector errors can carry connection strings and internal paths;
-        // the teacher gets an actionable label, the detail stays in server logs.
-        error: val.status === "failed" ? "This source could not be read. Try again, or contact your administrator if it persists." : null,
-      },
-    ]),
-  ),
+// R14: the same payload replayed with the same key answers with the draft that
+// was already paid for, instead of generating (and charging) a second one.
+const replayDraftResponse = (existing) => ({
+  success: true,
+  data: {
+    replay: true,
+    draft: {
+      _id: existing._id,
+      status: existing.status,
+      createdAt: existing.createdAt,
+    },
+    report: existing.content,
+    studentId: refId(existing.student),
+    reportType: existing.reportType,
+    language: existing.language,
+    requestedLanguages: existing.requestedLanguages || [],
+    period: existing.period,
+    dateRange: existing.dateRange,
+    tokenUsage: existing.tokenUsage,
+    evidence: existing.evidenceSnapshot || null,
+  },
 });
 
 /**
@@ -93,19 +76,15 @@ const summarizeEvidence = (evidencePack) => ({
 export const generateAdvancedReport = asyncHandler(async (req, res) => {
   const {
     studentId,
-    classId: submittedClassId,
     reportType = "monthly",
     language = "english",
     requestedLanguages,
     primaryLanguage,
     secondaryLanguage,
-    dateRange,
     customPrompt,
     teacherRemark,
-    sources,
-    sections: submittedSections,
-    profileId,
     subjectId,
+    regenerateFrom,
     recipients = {
       student: true,
       mother: true,
@@ -115,116 +94,92 @@ export const generateAdvancedReport = asyncHandler(async (req, res) => {
     },
   } = req.body;
 
-  // 1. Fetch Student
-  if (!studentId || !mongoose.isValidObjectId(studentId)) {
-    return res.status(400).json({ success: false, message: "A valid studentId is required." });
-  }
-  const student = await Student.findById(studentId)
-    .populate("school")
-    .populate("currentClass")
-    .populate("user", "email");
-  if (!student) {
-    return res
-      .status(404)
-      .json({ success: false, message: "Student not found" });
-  }
-
-  // 1a. Authorize: student must belong to the requesting user's school
-  const studentSchoolId = (student.school?._id || student.school)?.toString();
-  if (studentSchoolId !== userSchoolId(req.user)) {
-    return res.status(403).json({ success: false, message: "Not authorized to access this student." });
-  }
-
-  // 1b. Teachers may only report on students in their own assigned classes.
-  const canAccess = await ensureTeacherCanAccessStudent({ req, studentId });
-  if (!canAccess) {
-    return res.status(403).json({ success: false, message: "Not authorized to access this student." });
-  }
-
-  // 2. Calculate date range (validated; bad custom ranges are a 400, not a 500)
-  let range;
-  try {
-    range = calculateReportDateRange(reportType, dateRange);
-  } catch (rangeError) {
-    return res.status(400).json({ success: false, message: rangeError.message });
-  }
-  const { startDate, endDate, period } = range;
-
-  // 2a. A submitted class must be one the student is actually enrolled in.
-  const studentClassIds = [student.currentClass?._id, ...(student.enrolledClasses || [])]
-    .filter(Boolean)
-    .map(String);
-  if (submittedClassId && !studentClassIds.includes(String(submittedClassId))) {
-    return res.status(400).json({
-      success: false,
-      message: "The selected class is not one of this student's enrolled classes.",
-    });
-  }
-
-  // 3. Resolve effective profile — explicit selection beats auto-resolution
-  const effectiveClassId = submittedClassId || student.currentClass?._id;
-  let effectiveProfile;
-  if (profileId) {
-    effectiveProfile = await ReportProfile.findById(profileId);
-    if (!effectiveProfile || !effectiveProfile.isActive) {
-      return res.status(400).json({ success: false, message: "Selected profile not found or inactive." });
-    }
-    if (effectiveProfile.school.toString() !== userSchoolId(req.user)) {
-      return res.status(403).json({ success: false, message: "Not authorized to use this profile." });
-    }
+  // R14: a client retry (network drop, 180 s timeout) sends the same key and
+  // must get the draft the first attempt created, not a second one.
+  const idempotencyHeader = req.get?.("Idempotency-Key");
+  let idempotencyKey = null;
+  if (idempotencyHeader !== undefined) {
     if (
-      effectiveProfile.scope === "teacher" &&
-      effectiveProfile.teacher?.toString() !== req.user._id.toString() &&
-      !userIsAdmin(req.user)
-    ) {
-      return res.status(403).json({ success: false, message: "Not authorized to use this profile." });
-    }
-    if (
-      effectiveProfile.scope === "class" &&
-      effectiveClassId &&
-      effectiveProfile.classId?.toString() !== String(effectiveClassId)
+      typeof idempotencyHeader !== "string" ||
+      !idempotencyHeader.trim() ||
+      idempotencyHeader.length > 200
     ) {
       return res.status(400).json({
         success: false,
-        message: "This template belongs to a different class.",
+        code: "INVALID_IDEMPOTENCY_KEY",
+        message: "The Idempotency-Key header must be a single text value of 1-200 characters.",
       });
     }
-  } else {
-    effectiveProfile = await ReportProfile.resolveEffective({
-      schoolId: student.school._id,
-      teacherId: req.user._id,
-      classId: effectiveClassId,
-    });
+    idempotencyKey = idempotencyHeader.trim();
+  }
+  const idempotencyScope = () => ({
+    teacher: req.user._id,
+    school: req.user.school?._id || req.user.school,
+    idempotencyKey,
+  });
+  if (idempotencyKey) {
+    const replay = await ReportDraft.findOne(idempotencyScope());
+    if (replay) return res.json(replayDraftResponse(replay));
   }
 
-  // Sources: undefined means "use profile default", empty array means "intentionally no sources"
-  const resolvedSources =
-    sources !== undefined
-      ? sources
-      : effectiveProfile?.sources || undefined;
+  // R11: regenerating replaces the teacher's previous draft. It is refused
+  // before any AI work when that draft may already have reached the family.
+  let previousDraft = null;
+  if (regenerateFrom !== undefined && regenerateFrom !== null && regenerateFrom !== "") {
+    if (typeof regenerateFrom !== "string" || !mongoose.isValidObjectId(regenerateFrom)) {
+      return res.status(400).json({
+        success: false,
+        code: "INVALID_REGENERATE_FROM",
+        message: "regenerateFrom must be the id of the draft being replaced.",
+      });
+    }
+    previousDraft = await ReportDraft.findById(regenerateFrom);
+    if (!previousDraft) {
+      return res.status(404).json({ success: false, message: "The draft being replaced was not found." });
+    }
+    if (previousDraft.school.toString() !== userSchoolId(req.user)) {
+      return res.status(403).json({ success: false, message: "Not authorized to replace this draft." });
+    }
+    if (
+      refId(previousDraft.teacher) !== req.user._id.toString() &&
+      !userIsAdmin(req.user)
+    ) {
+      return res.status(403).json({ success: false, message: "Not authorized to replace this draft." });
+    }
+    if (!["draft", "approved", "failed"].includes(previousDraft.status)) {
+      return res.status(409).json({
+        success: false,
+        code: "DRAFT_NOT_SUPERSEDABLE",
+        message:
+          "This report was already sent, or its delivery is unconfirmed. Regenerating cannot replace it.",
+      });
+    }
+  }
 
-  if (Array.isArray(resolvedSources) && resolvedSources.length === 0) {
-    return res.status(400).json({
+  // Same validation, access, period, profile and evidence rules as generate.
+  const stage = await prepareEvidenceStage(req, req.body);
+  if (stage.error) {
+    return res.status(stage.error.status).json({
       success: false,
-      message: "Select at least one data source. An empty selection would produce a report with no evidence.",
+      ...(stage.error.code ? { code: stage.error.code } : {}),
+      message: stage.error.message,
     });
   }
-
-  // Sections: submitted overrides take precedence over profile sections
-  const resolvedSections = submittedSections
-    ? submittedSections.filter((s) => s.enabled)
-    : effectiveProfile?.sections?.filter((s) => s.enabled) || null;
-
-  // 4. Build evidence pack from all configured sources
-  const evidencePack = await buildEvidencePack({
-    schoolId: student.school._id,
-    studentId,
+  const {
+    student,
+    evidencePack,
+    resolvedSources,
+    requestedSections,
+    effectiveProfile,
+    effectiveClassId,
     startDate,
     endDate,
-    classId: effectiveClassId,
-    subjectId: subjectId || undefined,
-    sources: resolvedSources,
-  });
+    period,
+    effectiveReportType,
+    resolvedAcademicYear,
+    resolvedTerm,
+  } = stage;
+
 
   // A failed source is missing evidence, not "no data". The teacher must
   // explicitly acknowledge it before the AI writes around the gap.
@@ -248,6 +203,19 @@ export const generateAdvancedReport = asyncHandler(async (req, res) => {
     });
   }
 
+  // Only sections that still have evidence are requested; the prompt is told
+  // which sections and sources produced nothing, so it never fills the gap.
+  const sectionPlan = planSections({
+    requestedSections,
+    enabledSources: resolvedSources || Object.keys(evidencePack.results),
+    results: evidencePack.results,
+  });
+  const sectionsPromptContext = buildSectionsPromptContext({
+    sections: sectionPlan.sections,
+    dropped: sectionPlan.dropped,
+    results: evidencePack.results,
+  });
+
   // 5. Generate AI Report
   const normalizedRequestedLanguages = resolveRequestedLanguages({
     requestedLanguages,
@@ -262,20 +230,9 @@ export const generateAdvancedReport = asyncHandler(async (req, res) => {
 
   const reportResult = await aiService.generateAdvancedReport({
     studentData: student,
-    grades: evidencePack.results.grades?.available
-      ? await gradeService.getStudentGradesByDateRange(studentId, {
-          startDate,
-          endDate,
-        }).then((rows) =>
-          subjectId
-            ? rows.filter(
-                (g) =>
-                  String(g.subject?._id || g.subject || "") ===
-                  String(subjectId),
-              )
-            : rows,
-        )
-      : [],
+    // The collector already scoped and returned these rows; querying again
+    // could read a different snapshot from the one the evidence pack used.
+    grades: evidencePack.results.grades?.rows || [],
     period,
     teacher: req.user,
     language: normalizedLegacyLanguage,
@@ -285,34 +242,89 @@ export const generateAdvancedReport = asyncHandler(async (req, res) => {
     customPrompt,
     evidencePack,
     profile: effectiveProfile,
-    sections: resolvedSections,
+    sections: sectionPlan.sections,
+    sectionsPromptContext,
     userId: req.user._id,
     schoolId: student.school._id,
   });
 
   // 6. Save as draft (never send immediately — teacher reviews first)
-  const draft = await ReportDraft.create({
-    school: student.school._id,
-    student: studentId,
-    teacher: req.user._id,
-    status: "draft",
-    reportType,
-    period,
-    dateRange: { startDate, endDate },
-    language: reportResult.language || normalizedLegacyLanguage,
-    requestedLanguages:
-      reportResult.requestedLanguages || normalizedRequestedLanguages,
-    content: reportResult.text,
-    // Verbatim from the teacher: not part of the AI prompt, never rewritten.
-    teacherRemark: normalizeTeacherRemark(teacherRemark),
-    evidenceSnapshot: summarizeEvidence(evidencePack),
-    profileId: effectiveProfile?._id || null,
-    recipients,
-    tokenUsage: {
-      inputTokens: reportResult.tokenUsage?.inputTokens || 0,
-      outputTokens: reportResult.tokenUsage?.outputTokens || 0,
-      totalTokens: reportResult.tokenUsage?.totalTokens || 0,
-    },
+  let draft;
+  try {
+    draft = await ReportDraft.create({
+      school: student.school._id,
+      student: studentId,
+      teacher: req.user._id,
+      status: "draft",
+      reportType: effectiveReportType,
+      period,
+      dateRange: { startDate, endDate },
+      language: reportResult.language || normalizedLegacyLanguage,
+      requestedLanguages:
+        reportResult.requestedLanguages || normalizedRequestedLanguages,
+      content: reportResult.text,
+      // Verbatim from the teacher: not part of the AI prompt, never rewritten.
+      teacherRemark: normalizeTeacherRemark(teacherRemark),
+      evidenceSnapshot: summarizeEvidence(evidencePack),
+      profileId: effectiveProfile?._id || null,
+      config: {
+        sources: resolvedSources || Object.keys(evidencePack.results),
+        sections: requestedSections,
+        subjectId: subjectId || null,
+        classId: effectiveClassId || null,
+        reportType: effectiveReportType,
+        academicYear: resolvedAcademicYear,
+        term: resolvedTerm,
+        profileId: effectiveProfile?._id || null,
+        profileUpdatedAt: effectiveProfile?.updatedAt || null,
+        customPromptHash: customPrompt
+          ? crypto.createHash("sha256").update(String(customPrompt)).digest("hex")
+          : null,
+      },
+      recipients,
+      idempotencyKey,
+      tokenUsage: {
+        inputTokens: reportResult.tokenUsage?.inputTokens || 0,
+        outputTokens: reportResult.tokenUsage?.outputTokens || 0,
+        totalTokens: reportResult.tokenUsage?.totalTokens || 0,
+      },
+    });
+  } catch (createError) {
+    // Two retries raced: the unique (teacher, key) scope lets only one draft
+    // exist, and the loser answers with the winner.
+    if (idempotencyKey && createError?.code === 11000) {
+      const existing = await ReportDraft.findOne(idempotencyScope());
+      if (existing) return res.json(replayDraftResponse(existing));
+    }
+    throw createError;
+  }
+
+  // A draft that may have reached the family is never replaced silently; the
+  // conditional update keeps a race from cancelling a report sent meanwhile.
+  let superseded = false;
+  if (previousDraft) {
+    const result = await ReportDraft.updateOne(
+      { _id: previousDraft._id, status: { $in: ["draft", "approved", "failed"] } },
+      { $set: { status: "cancelled", supersededBy: draft._id } }
+    );
+    superseded = Boolean(result?.modifiedCount || result?.nModified);
+  }
+
+  // Per-generation observability: statuses and timings per source, how many AI
+  // calls were paid for, and token use. Deliberately no student id, name or
+  // email — the draft id is the only key needed to join this to a record.
+  logger.info("advanced_report_generated", {
+    draftId: String(draft._id),
+    reportType: effectiveReportType,
+    language: normalizedLegacyLanguage,
+    sourceStatuses: Object.fromEntries(
+      Object.entries(evidencePack.results).map(([key, value]) => [key, value.status])
+    ),
+    sourceDurationsMs: evidencePack.durations || {},
+    aiCallCount: reportResult.aiCallCount || 1,
+    inputTokens: reportResult.tokenUsage?.inputTokens || 0,
+    outputTokens: reportResult.tokenUsage?.outputTokens || 0,
+    totalTokens: reportResult.tokenUsage?.totalTokens || 0,
   });
 
   res.json({
@@ -333,6 +345,34 @@ export const generateAdvancedReport = asyncHandler(async (req, res) => {
       dateRange: { startDate, endDate },
       tokenUsage: reportResult.tokenUsage,
       evidence: summarizeEvidence(evidencePack),
+      supersededDraftId: superseded ? previousDraft._id : null,
+    },
+  });
+});
+
+/**
+ * @desc    Pre-check which sources have data before spending AI credits
+ * @route   POST /api/reports/evidence-preview
+ * @access  Private (Teacher/Admin)
+ */
+export const previewReportEvidence = asyncHandler(async (req, res) => {
+  // Same configuration, access and period rules as generate — no AI, no draft.
+  const stage = await prepareEvidenceStage(req, req.body);
+  if (stage.error) {
+    return res.status(stage.error.status).json({
+      success: false,
+      ...(stage.error.code ? { code: stage.error.code } : {}),
+      message: stage.error.message,
+    });
+  }
+
+  res.json({
+    success: true,
+    data: {
+      ...summarizeEvidence(stage.evidencePack),
+      period: stage.period,
+      reportType: stage.effectiveReportType,
+      dateRange: { startDate: stage.startDate, endDate: stage.endDate },
     },
   });
 });
@@ -730,7 +770,8 @@ export const retryFailedEmails = asyncHandler(async (req, res) => {
   const { reportId } = req.params;
 
   // Same ownership rules as email status; legacy AITokenUsage IDs still work.
-  const draft = await ReportDraft.findById(reportId).select("school teacher");
+  const draft = await ReportDraft.findById(reportId)
+    .select("school teacher status sendingStartedAt updatedAt");
   const record = draft || (await AITokenUsage.findById(reportId).select("school user"));
   if (!record) {
     return res.status(404).json({ success: false, message: "Report not found." });
@@ -743,6 +784,24 @@ export const retryFailedEmails = asyncHandler(async (req, res) => {
     !userIsAdmin(req.user)
   ) {
     return res.status(403).json({ success: false, message: "Not authorized." });
+  }
+
+  // Retrying is a send action: a live claim stays claimed, and a stale one is
+  // unconfirmed rather than a licence to resend.
+  if (draft?.status === "sending") {
+    const released = await expireStaleSending({ draft });
+    if (!released) {
+      return res.status(409).json({
+        success: false,
+        code: "SEND_IN_PROGRESS",
+        message: "This draft is being sent right now. Refresh and try again.",
+      });
+    }
+    return res.status(400).json({
+      success: false,
+      code: "CHECK_DELIVERY_STATUS",
+      message: SENDING_LEASE_ERROR,
+    });
   }
 
   const results = await emailService.retryFailedEmails(reportId);
@@ -786,7 +845,7 @@ export const updateReportTemplate = asyncHandler(async (req, res) => {
   }
 
   // Verify school ownership
-  if (template.schoolId.toString() !== req.user.school.toString()) {
+  if (template.schoolId.toString() !== userSchoolId(req.user)) {
     return res.status(403).json({
       success: false,
       message: "Not authorized to update this template",
@@ -832,7 +891,7 @@ export const deleteReportTemplate = asyncHandler(async (req, res) => {
   }
 
   // Verify school ownership
-  if (template.schoolId.toString() !== req.user.school.toString()) {
+  if (template.schoolId.toString() !== userSchoolId(req.user)) {
     return res.status(403).json({
       success: false,
       message: "Not authorized to delete this template",
@@ -949,6 +1008,30 @@ export const createReportProfile = asyncHandler(async (req, res) => {
     });
   }
 
+  const configCheck = validateReportConfig({ sources, sections });
+  if (!configCheck.ok) {
+    return res
+      .status(400)
+      .json({ success: false, code: configCheck.code, message: configCheck.message });
+  }
+  if (Array.isArray(sources) && sources.length === 0) {
+    return res.status(400).json({
+      success: false,
+      code: "EMPTY_SOURCES",
+      message: "Select at least one data source for this template.",
+    });
+  }
+
+  if (
+    scope === "class" &&
+    !(await ensureTeacherCanAccessClass({ req, classId }))
+  ) {
+    return res.status(403).json({
+      success: false,
+      message: "You can only create a class template for a class you teach.",
+    });
+  }
+
   const profile = new ReportProfile({
     school: req.user.school,
     scope,
@@ -994,6 +1077,43 @@ export const updateReportProfile = asyncHandler(async (req, res) => {
     !userIsAdmin(req.user)
   ) {
     return res.status(403).json({ success: false, message: "Not authorized." });
+  }
+
+  if (profile.scope === "class" && profile.classId) {
+    const canUseClass = await ensureTeacherCanAccessClass({
+      req,
+      classId: profile.classId,
+    });
+    if (!canUseClass) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only change a template for a class you teach.",
+      });
+    }
+  }
+
+  if (profile.scope === "school" && req.body.isDefault === true && !userIsAdmin(req.user)) {
+    return res.status(403).json({
+      success: false,
+      message: "Only admins can make a school-wide template the default.",
+    });
+  }
+
+  const configCheck = validateReportConfig({
+    sources: req.body.sources,
+    sections: req.body.sections,
+  });
+  if (!configCheck.ok) {
+    return res
+      .status(400)
+      .json({ success: false, code: configCheck.code, message: configCheck.message });
+  }
+  if (Array.isArray(req.body.sources) && req.body.sources.length === 0) {
+    return res.status(400).json({
+      success: false,
+      code: "EMPTY_SOURCES",
+      message: "Select at least one data source for this template.",
+    });
   }
 
   const allowed = [
@@ -1062,20 +1182,59 @@ export const getReportDrafts = asyncHandler(async (req, res) => {
   const schoolId = req.user.school;
   const teacherId = req.user._id;
 
+  // Filters come straight from the URL, so each one is checked before it can
+  // reach the database as a query operator or an invalid cast.
+  const badRequest = (code, message) =>
+    res.status(400).json({ success: false, code, message });
+
+  if (status !== undefined) {
+    if (typeof status !== "string") {
+      return badRequest("INVALID_STATUS", "status must be a single text value.");
+    }
+    const statuses = ReportDraft.schema.path("status").enumValues;
+    if (!statuses.includes(status.trim())) {
+      return badRequest(
+        "INVALID_STATUS",
+        `status "${status.trim()}" is not a report status. Use one of: ${statuses.join(", ")}.`,
+      );
+    }
+  }
+
+  if (studentId !== undefined) {
+    if (typeof studentId !== "string" || !mongoose.isValidObjectId(studentId)) {
+      return badRequest("INVALID_STUDENT_ID", "studentId must be a valid student id.");
+    }
+  }
+
+  const pageNumber = Number(page);
+  const limitNumber = Number(limit);
+  if (!Number.isInteger(pageNumber) || pageNumber < 1) {
+    return badRequest("INVALID_PAGE", "page must be a whole number of 1 or more.");
+  }
+  if (!Number.isInteger(limitNumber) || limitNumber < 1 || limitNumber > 100) {
+    return badRequest("INVALID_LIMIT", "limit must be a whole number between 1 and 100.");
+  }
+
   const query = { school: schoolId };
 
   if (!userIsAdmin(req.user)) {
     query.teacher = teacherId;
   }
-  if (status) query.status = status;
-  if (studentId) query.student = studentId;
+  if (status !== undefined) query.status = status.trim();
+  if (studentId !== undefined) query.student = studentId;
+
+  // A draft stuck in "sending" must not be listed as if a send were running.
+  await expireStaleSending({
+    schoolId,
+    teacherId: userIsAdmin(req.user) ? undefined : teacherId,
+  });
 
   const drafts = await ReportDraft.find(query)
     .populate("student", "firstName lastName studentId")
     .populate("teacher", "firstName lastName")
     .sort({ createdAt: -1 })
-    .limit(limit * 1)
-    .skip((page - 1) * limit);
+    .limit(limitNumber)
+    .skip((pageNumber - 1) * limitNumber);
 
   const total = await ReportDraft.countDocuments(query);
 
@@ -1084,10 +1243,10 @@ export const getReportDrafts = asyncHandler(async (req, res) => {
     data: {
       drafts,
       pagination: {
-        page: parseInt(page),
-        limit: parseInt(limit),
+        page: pageNumber,
+        limit: limitNumber,
         total,
-        pages: Math.ceil(total / limit),
+        pages: Math.ceil(total / limitNumber),
       },
     },
   });
@@ -1121,6 +1280,10 @@ export const getReportDraft = asyncHandler(async (req, res) => {
     return res.status(403).json({ success: false, message: "Not authorized." });
   }
 
+  // Seeing "sending" for longer than the lease means the send died; the reader
+  // must see "unknown" (check delivery), not a send that is still running.
+  await expireStaleSending({ draft });
+
   res.json({ success: true, data: draft });
 });
 
@@ -1132,6 +1295,27 @@ export const getReportDraft = asyncHandler(async (req, res) => {
 export const updateReportDraft = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const { content, recipients, teacherRemark, revision } = req.body;
+
+  // R19: edited report text is stored already sanitized — the same whitelist
+  // the AI-generated HTML passes through before it is emailed.
+  let sanitizedContent;
+  if (content !== undefined) {
+    if (typeof content !== "string") {
+      return res.status(400).json({
+        success: false,
+        code: "INVALID_CONTENT",
+        message: "The report text must be sent as text.",
+      });
+    }
+    sanitizedContent = sanitizeDraftContent(content);
+    if (!sanitizedContent) {
+      return res.status(400).json({
+        success: false,
+        code: "EMPTY_CONTENT",
+        message: "The report text cannot be empty.",
+      });
+    }
+  }
 
   const draft = await ReportDraft.findById(id);
   if (!draft) {
@@ -1168,7 +1352,7 @@ export const updateReportDraft = asyncHandler(async (req, res) => {
   }
 
   const changes = {};
-  if (content !== undefined) changes.content = content;
+  if (content !== undefined) changes.content = sanitizedContent;
   if (recipients !== undefined) changes.recipients = recipients;
   if (teacherRemark !== undefined) changes.teacherRemark = normalizeTeacherRemark(teacherRemark);
 
@@ -1426,6 +1610,60 @@ export const getDraftEmailPreview = asyncHandler(async (req, res) => {
 });
 
 /**
+ * @desc    Print the frozen approved report as an A4 sheet
+ * @route   GET /api/reports/drafts/:id/print
+ * @access  Private (Teacher/Admin)
+ */
+export const printReportDraft = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+
+  const draft = await ReportDraft.findById(id);
+  if (!draft) {
+    return res.status(404).json({ success: false, message: "Draft not found." });
+  }
+
+  if (draft.school.toString() !== userSchoolId(req.user)) {
+    return res.status(403).json({ success: false, message: "Not authorized." });
+  }
+
+  // The sheet carries the full report — owner or admin only.
+  if (
+    refId(draft.teacher) !== req.user._id.toString() &&
+    !userIsAdmin(req.user)
+  ) {
+    return res.status(403).json({ success: false, message: "Not authorized." });
+  }
+
+  if (!["approved", "sent"].includes(draft.status)) {
+    return res.status(409).json({
+      success: false,
+      code: "DRAFT_NOT_PRINTABLE",
+      message: "Only approved or sent reports can be printed.",
+    });
+  }
+
+  // Approved and sent drafts always carry the frozen copy; a missing snapshot
+  // means the record is incomplete and re-rendering would invent a copy.
+  if (!draft.approvedSnapshot?.html) {
+    return res.status(409).json({
+      success: false,
+      code: "SNAPSHOT_MISSING",
+      message: "This report has no approved copy to print.",
+    });
+  }
+
+  const html = renderDraftPrintHtml(draft.approvedSnapshot);
+  res.set("Content-Type", "text/html; charset=utf-8");
+  res.set("Cache-Control", "private, no-store");
+  res.set("X-Content-Type-Options", "nosniff");
+  res.set(
+    "Content-Security-Policy",
+    "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
+  );
+  res.status(200).send(html);
+});
+
+/**
  * @desc    Send an approved draft via email (does NOT regenerate)
  * @route   POST /api/reports/drafts/:id/send
  * @access  Private (Teacher/Admin)
@@ -1450,6 +1688,23 @@ export const sendReportDraft = asyncHandler(async (req, res) => {
     !userIsAdmin(req.user)
   ) {
     return res.status(403).json({ success: false, message: "Not authorized." });
+  }
+
+  // R12: a send left "sending" past its lease is unconfirmed, never re-sent.
+  if (draft.status === "sending") {
+    const released = await expireStaleSending({ draft });
+    if (!released) {
+      return res.status(409).json({
+        success: false,
+        code: "SEND_IN_PROGRESS",
+        message: "This draft is being sent right now. Refresh and try again.",
+      });
+    }
+    return res.status(400).json({
+      success: false,
+      code: "CHECK_DELIVERY_STATUS",
+      message: SENDING_LEASE_ERROR,
+    });
   }
 
   // "failed" is re-sendable: the content was already approved and the usual
@@ -1478,7 +1733,13 @@ export const sendReportDraft = asyncHandler(async (req, res) => {
   // deliver a second copy to the same family.
   const claimed = await ReportDraft.findOneAndUpdate(
     { _id: id, status: { $in: ["approved", "failed"] } },
-    { $set: { status: "sending", sendAttempts: (draft.sendAttempts || 0) + 1 } },
+    {
+      $set: {
+        status: "sending",
+        sendingStartedAt: new Date(),
+        sendAttempts: (draft.sendAttempts || 0) + 1
+      }
+    },
     { new: true }
   );
 
@@ -1583,17 +1844,31 @@ export const cancelReportDraft = asyncHandler(async (req, res) => {
     return res.status(403).json({ success: false, message: "Not authorized." });
   }
 
-  if (draft.status === "sent") {
-    return res.status(400).json({
-      success: false,
-      message: "Cannot cancel a sent draft.",
-    });
+  // R12/R13: an active send cannot be cancelled; a stale one is unconfirmed,
+  // and an unconfirmed delivery may already be in the family's inbox.
+  if (draft.status === "sending") {
+    const released = await expireStaleSending({ draft });
+    if (!released) {
+      return res.status(409).json({
+        success: false,
+        code: "SEND_IN_PROGRESS",
+        message: "This draft is being sent right now. Refresh and try again.",
+      });
+    }
   }
 
-  if (draft.status === "sending") {
-    return res.status(409).json({
+  if (!["draft", "approved", "failed"].includes(draft.status)) {
+    if (["partial", "unknown"].includes(draft.status)) {
+      return res.status(409).json({
+        success: false,
+        code: "CHECK_DELIVERY_STATUS",
+        message:
+          "This report may already have reached the family. Check the delivery status before cancelling it.",
+      });
+    }
+    return res.status(400).json({
       success: false,
-      message: "This draft is being sent right now. Refresh and try again.",
+      message: `Cannot cancel a ${draft.status} draft.`,
     });
   }
 

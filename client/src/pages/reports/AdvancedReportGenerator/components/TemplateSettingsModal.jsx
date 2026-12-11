@@ -1,6 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import api from '../../../../config/api';
 import { SOURCES, SECTIONS } from '../constants';
+import { canManageProfile } from '../reportDeliveryUi';
+import useModalFocus from '../utils/useModalFocus';
+
+const SCOPE_KEYS = { school: 'scopeSchool', teacher: 'scopeTeacher', class: 'scopeClass' };
 
 // Teacher is the default scope: a school-wide template silently changing what
 // another teacher's reports look like is exactly the surprise we want to avoid.
@@ -16,12 +21,15 @@ const emptyForm = () => ({
   secondaryLanguage: ''
 });
 
-const TemplateSettingsModal = ({ open, onClose, profiles, onProfilesChange, classes = [], canUseSchoolScope = false }) => {
+const TemplateSettingsModal = ({ open, onClose, profiles, onProfilesChange, classes = [], canUseSchoolScope = false, user = null }) => {
+  const { t } = useTranslation(['reportGenerator']);
   const [editing, setEditing] = useState(null);
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState(emptyForm());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const closeRef = useRef(null);
+  const containerRef = useModalFocus({ open, onClose, initialFocusRef: closeRef });
 
   useEffect(() => {
     if (!open) {
@@ -46,17 +54,19 @@ const TemplateSettingsModal = ({ open, onClose, profiles, onProfilesChange, clas
       defaultLanguage: profile.defaultLanguage || 'en',
       secondaryLanguage: profile.secondaryLanguage || ''
     });
+    setError(null);
   };
 
   const handleCreate = () => {
     setCreating(true);
     setEditing(null);
     setForm(emptyForm());
+    setError(null);
   };
 
   const handleSave = async () => {
     if (form.scope === 'class' && !form.classId) {
-      setError('Choose which class this template applies to.');
+      setError(t('templateClassRequired'));
       return;
     }
     setSaving(true);
@@ -68,7 +78,7 @@ const TemplateSettingsModal = ({ open, onClose, profiles, onProfilesChange, clas
           onProfilesChange(profiles.map(p => p._id === editing._id ? res.data.data : p));
           setEditing(null);
         } else {
-          setError(res.data?.message || 'Failed to update template');
+          setError(res.data?.message || t('templateUpdateFailed'));
         }
       } else {
         const res = await api.post('/reports/profiles', form);
@@ -76,26 +86,30 @@ const TemplateSettingsModal = ({ open, onClose, profiles, onProfilesChange, clas
           onProfilesChange([...profiles, res.data.data]);
           setCreating(false);
         } else {
-          setError(res.data?.message || 'Failed to create template');
+          setError(res.data?.message || t('templateCreateFailed'));
         }
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to save template');
+      setError(err.response?.data?.message || t('templateSaveFailed'));
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Delete this template? This cannot be undone.')) return;
+    if (!window.confirm(t('templateDeleteConfirm'))) return;
+    setError(null);
     try {
       const res = await api.delete(`/reports/profiles/${id}`);
       if (res.data?.success) {
         onProfilesChange(profiles.filter(p => p._id !== id));
         if (editing?._id === id) setEditing(null);
+      } else {
+        // A refused delete must not look like a button that does nothing.
+        setError(res.data?.message || t('templateDeleteFailed'));
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to delete template');
+      setError(err.response?.data?.message || t('templateDeleteFailed'));
     }
   };
 
@@ -132,36 +146,74 @@ const TemplateSettingsModal = ({ open, onClose, profiles, onProfilesChange, clas
 
   return (
     <div className="rg-modal-overlay" onClick={onClose}>
-      <div className="rg-modal" onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={containerRef}
+        tabIndex={-1}
+        className="rg-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="rg-modal-title"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="rg-modal-head">
-          <h2>{isFormOpen ? (editing ? 'Edit Template' : 'New Template') : 'Report Templates'}</h2>
-          <button type="button" className="rg-btn rg-btn-ghost" onClick={onClose} title="Close">✕</button>
+          <h2 id="rg-modal-title">
+            {isFormOpen ? (editing ? t('templateEdit') : t('templateNew')) : t('templatesTitle')}
+          </h2>
+          <button
+            type="button"
+            className="rg-btn rg-btn-ghost"
+            ref={closeRef}
+            onClick={onClose}
+            title={t('close')}
+            aria-label={t('close')}
+          >
+            ✕
+          </button>
         </div>
 
         {!isFormOpen ? (
           <>
             <div className="rg-modal-body">
+              {error && <div className="rg-notice is-error" role="alert">{error}</div>}
               {profiles.length === 0 ? (
-                <p className="rg-empty-text">No templates yet. Create one to set default sources, sections, and prompts.</p>
+                <p className="rg-empty-text">{t('templateEmpty')}</p>
               ) : (
                 <div className="rg-template-list">
-                  {profiles.map((p) => (
-                    <div key={p._id} className="rg-template-card">
-                      <div className="rg-template-info">
-                        <h4>{p.name}</h4>
-                        <p>{p.scope} · {p.sources?.length || 0} sources · {p.sections?.length || 0} sections</p>
+                  {profiles.map((p) => {
+                    const manageable = canManageProfile(user, p);
+                    return (
+                      <div key={p._id} className="rg-template-card">
+                        <div className="rg-template-info">
+                          <h4 dir="auto">{p.name}</h4>
+                          <p>
+                            {t('templateMeta', {
+                              scope: t(SCOPE_KEYS[p.scope] || p.scope),
+                              sources: p.sources?.length || 0,
+                              sections: p.sections?.length || 0
+                            })}
+                          </p>
+                          {!manageable && <p className="rg-hint">{t('templateManageRestricted')}</p>}
+                        </div>
+                        {manageable && (
+                          <div className="rg-template-actions">
+                            <button type="button" className="rg-btn rg-btn-secondary" onClick={() => handleEdit(p)}>
+                              {t('editAction')}
+                            </button>
+                            <button type="button" className="rg-btn rg-btn-ghost" onClick={() => handleDelete(p._id)}>
+                              {t('deleteAction')}
+                            </button>
+                          </div>
+                        )}
                       </div>
-                      <div className="rg-template-actions">
-                        <button type="button" className="rg-btn rg-btn-secondary" onClick={() => handleEdit(p)}>Edit</button>
-                        <button type="button" className="rg-btn rg-btn-ghost" onClick={() => handleDelete(p._id)}>Delete</button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
             <div className="rg-modal-foot">
-              <button type="button" className="rg-btn rg-btn-primary" onClick={handleCreate}>+ New Template</button>
+              <button type="button" className="rg-btn rg-btn-primary" onClick={handleCreate}>
+                + {t('templateNew')}
+              </button>
             </div>
           </>
         ) : (
@@ -170,48 +222,45 @@ const TemplateSettingsModal = ({ open, onClose, profiles, onProfilesChange, clas
               {error && <div className="rg-notice is-error">{error}</div>}
 
               <div className="rg-field">
-                <label className="rg-label" htmlFor="tpl-name">Template Name</label>
+                <label className="rg-label" htmlFor="tpl-name">{t('templateName')}</label>
                 <input
                   id="tpl-name"
                   className="rg-input"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="e.g., Monthly Progress Report"
+                  placeholder={t('templateNamePlaceholder')}
+                  dir="auto"
                 />
               </div>
 
               <div className="rg-field">
-                <label className="rg-label" htmlFor="tpl-scope">Scope</label>
+                <label className="rg-label" htmlFor="tpl-scope">{t('templateScope')}</label>
                 <select
                   id="tpl-scope"
                   className="rg-select"
                   value={form.scope}
                   onChange={(e) => setForm({ ...form, scope: e.target.value })}
                   disabled={!!editing}
-                  title={editing ? 'Scope is fixed once a template is created.' : 'Who this template applies to'}
+                  title={editing ? t('templateScopeFixed') : t('templateScope')}
                 >
-                  {canUseSchoolScope && <option value="school">School-wide</option>}
-                  <option value="teacher">Teacher</option>
-                  <option value="class">Class</option>
+                  {canUseSchoolScope && <option value="school">{t('scopeSchool')}</option>}
+                  <option value="teacher">{t('scopeTeacher')}</option>
+                  <option value="class">{t('scopeClass')}</option>
                 </select>
-                {editing && (
-                  <p className="rg-hint">Scope is fixed once a template is created — make a new template to change it.</p>
-                )}
-                {!canUseSchoolScope && (
-                  <p className="rg-hint">Only your own or class templates. School-wide templates are for administrators.</p>
-                )}
+                {editing && <p className="rg-hint">{t('templateScopeFixed')}</p>}
+                {!canUseSchoolScope && <p className="rg-hint">{t('templateScopeRestricted')}</p>}
               </div>
 
               {form.scope === 'class' && (
                 <div className="rg-field">
-                  <label className="rg-label" htmlFor="tpl-class">Applies to Class</label>
+                  <label className="rg-label" htmlFor="tpl-class">{t('templateAppliesTo')}</label>
                   <select
                     id="tpl-class"
                     className="rg-select"
                     value={form.classId}
                     onChange={(e) => setForm({ ...form, classId: e.target.value })}
                   >
-                    <option value="">Select a class…</option>
+                    <option value="">{t('templateSelectClass')}</option>
                     {classes.map((cls) => (
                       <option key={cls._id} value={cls._id}>{cls.name}</option>
                     ))}
@@ -226,16 +275,13 @@ const TemplateSettingsModal = ({ open, onClose, profiles, onProfilesChange, clas
                     checked={form.isDefault}
                     onChange={(e) => setForm({ ...form, isDefault: e.target.checked })}
                   />
-                  <span className="rg-source-name">Use as the default for this scope</span>
+                  <span className="rg-source-name">{t('templateDefault')}</span>
                 </label>
-                <p className="rg-hint">
-                  The generator preselects the default template instead of “Default (no profile)”.
-                  Only one template can be the default per scope.
-                </p>
+                <p className="rg-hint">{t('templateDefaultHint')}</p>
               </div>
 
               <div className="rg-field">
-                <label className="rg-label">Data Sources</label>
+                <span className="rg-label">{t('templateSources')}</span>
                 <div className="rg-source-grid">
                   {SOURCES.map((source) => (
                     <label key={source.key} className="rg-source-item">
@@ -244,14 +290,14 @@ const TemplateSettingsModal = ({ open, onClose, profiles, onProfilesChange, clas
                         checked={form.sources.includes(source.key)}
                         onChange={() => handleSourceToggle(source.key)}
                       />
-                      <span className="rg-source-name">{source.label}</span>
+                      <span className="rg-source-name">{t(`source.${source.key}`)}</span>
                     </label>
                   ))}
                 </div>
               </div>
 
               <div className="rg-field">
-                <label className="rg-label">Report Sections</label>
+                <span className="rg-label">{t('templateSections')}</span>
                 <div className="rg-section-list">
                   {SECTIONS.map((section) => {
                     const current = form.sections.find(s => s.key === section.key);
@@ -263,7 +309,7 @@ const TemplateSettingsModal = ({ open, onClose, profiles, onProfilesChange, clas
                             checked={current?.enabled ?? true}
                             onChange={() => handleSectionToggle(section.key)}
                           />
-                          <span className="rg-source-name">{section.label}</span>
+                          <span className="rg-source-name">{t(`section.${section.key}`)}</span>
                         </label>
                         <input
                           type="number"
@@ -272,7 +318,8 @@ const TemplateSettingsModal = ({ open, onClose, profiles, onProfilesChange, clas
                           onChange={(e) => handleSectionWords(section.key, e.target.value)}
                           min={50}
                           max={500}
-                          title={`Max words for ${section.label}`}
+                          aria-label={t('maxWordsFor', { section: t(`section.${section.key}`) })}
+                          title={t('maxWordsFor', { section: t(`section.${section.key}`) })}
                         />
                       </div>
                     );
@@ -281,36 +328,37 @@ const TemplateSettingsModal = ({ open, onClose, profiles, onProfilesChange, clas
               </div>
 
               <div className="rg-field">
-                <label className="rg-label" htmlFor="tpl-prompt">Template Prompt (Optional)</label>
+                <label className="rg-label" htmlFor="tpl-prompt">{t('templatePrompt')}</label>
                 <textarea
                   id="tpl-prompt"
                   className="rg-textarea"
                   value={form.templatePrompt}
                   onChange={(e) => setForm({ ...form, templatePrompt: e.target.value })}
-                  placeholder="Custom instructions for the AI when generating reports with this template..."
+                  placeholder={t('templatePromptPlaceholder')}
+                  dir="auto"
                   rows={4}
                 />
               </div>
 
               <div className="rg-field">
-                <label className="rg-label" htmlFor="tpl-lang">Default Language</label>
+                <label className="rg-label" htmlFor="tpl-lang">{t('templateLanguage')}</label>
                 <select
                   id="tpl-lang"
                   className="rg-select"
                   value={form.defaultLanguage}
                   onChange={(e) => setForm({ ...form, defaultLanguage: e.target.value })}
                 >
-                  <option value="en">English</option>
-                  <option value="ar">Arabic</option>
+                  <option value="en">{t('languageEnglish')}</option>
+                  <option value="ar">{t('languageArabic')}</option>
                 </select>
               </div>
             </div>
             <div className="rg-modal-foot">
               <button type="button" className="rg-btn rg-btn-ghost" onClick={() => { setEditing(null); setCreating(false); }}>
-                Cancel
+                {t('cancelAction')}
               </button>
               <button type="button" className="rg-btn rg-btn-primary" onClick={handleSave} disabled={saving || !form.name}>
-                {saving ? 'Saving...' : 'Save Template'}
+                {saving ? t('templateSaving') : (editing ? t('templateSave') : t('templateCreate'))}
               </button>
             </div>
           </>

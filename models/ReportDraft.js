@@ -10,6 +10,27 @@ const approvedRecipientSchema = new mongoose.Schema({
     type: String
 }, { _id: false });
 
+const draftSectionSchema = new mongoose.Schema({
+    key: String,
+    enabled: Boolean,
+    maxWords: Number
+}, { _id: false });
+
+// The configuration a draft was generated with. Older drafts have none and
+// are shown as "settings not recorded".
+const draftConfigSchema = new mongoose.Schema({
+    sources: [String],
+    sections: [draftSectionSchema],
+    subjectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Subject', default: null },
+    classId: { type: mongoose.Schema.Types.ObjectId, ref: 'Class', default: null },
+    reportType: String,
+    academicYear: { type: String, default: null },
+    term: { type: Number, default: null },
+    profileId: { type: mongoose.Schema.Types.ObjectId, ref: 'ReportProfile', default: null },
+    profileUpdatedAt: { type: Date, default: null },
+    customPromptHash: { type: String, default: null }
+}, { _id: false });
+
 const reportDraftSchema = new mongoose.Schema({
     school: {
         type: mongoose.Schema.Types.ObjectId,
@@ -82,6 +103,11 @@ const reportDraftSchema = new mongoose.Schema({
         ref: 'ReportProfile',
         default: null
     },
+    // Additive snapshot: what the teacher configured when this draft was made.
+    config: {
+        type: draftConfigSchema,
+        default: null
+    },
     recipients: {
         student: { type: Boolean, default: true },
         mother: { type: Boolean, default: true },
@@ -128,6 +154,23 @@ const reportDraftSchema = new mongoose.Schema({
         type: Number,
         default: 0
     },
+    // R12: a send in flight longer than ten minutes is treated as unconfirmed.
+    sendingStartedAt: {
+        type: Date,
+        default: null
+    },
+    // R11: set on the draft a regenerate replaced.
+    supersededBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'ReportDraft',
+        default: null
+    },
+    // R14: the client's key for this generation, so a retried request cannot
+    // create (and pay for) a second draft.
+    idempotencyKey: {
+        type: String,
+        default: null
+    },
     tokenUsage: {
         inputTokens: { type: Number, default: 0 },
         outputTokens: { type: Number, default: 0 },
@@ -142,5 +185,10 @@ reportDraftSchema.plugin(tenantIsolationPlugin);
 reportDraftSchema.index({ school: 1, student: 1, status: 1 });
 reportDraftSchema.index({ school: 1, teacher: 1, createdAt: -1 });
 reportDraftSchema.index({ status: 1, createdAt: -1 });
+// Old drafts carry no key, so the unique scope is only the keyed ones.
+reportDraftSchema.index(
+    { teacher: 1, idempotencyKey: 1 },
+    { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } }
+);
 
 export const ReportDraft = mongoose.model('ReportDraft', reportDraftSchema);

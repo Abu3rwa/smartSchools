@@ -1,4 +1,5 @@
 import { resolveCategoryMaxMarks } from './gradebookDefaults.js';
+import { gradePercentage, meanOfPercentages } from './gradeAverage.js';
 
 export const getAvailableSubjects = ({ currentClass, subjects }) => {
     const classSubjects = currentClass?.subjects
@@ -131,7 +132,8 @@ export const processGradebookData = ({
             info: student,
             categories: {},
             overallTotal: 0,
-            overallCount: 0
+            overallCount: 0,
+            overallPercentages: []
         };
     });
 
@@ -153,13 +155,17 @@ export const processGradebookData = ({
             data[studentId].categories[category] = { total: 0, count: 0, percentageTotal: 0 };
         }
 
-        const percentage = (grade.marks / grade.maxMarks) * 100;
+        const percentage = gradePercentage(grade);
+        if (percentage === null) {
+            return;
+        }
         data[studentId].categories[category].total += grade.marks;
         data[studentId].categories[category].count += 1;
         data[studentId].categories[category].percentageTotal += percentage;
 
         data[studentId].overallTotal += percentage;
         data[studentId].overallCount += 1;
+        data[studentId].overallPercentages.push(percentage);
     });
 
     const categoryScales = {};
@@ -175,11 +181,12 @@ export const processGradebookData = ({
 };
 
 export const getStudentOverallAverage = (studentData) => {
-    if (!studentData || studentData.overallCount === 0) {
+    const average = meanOfPercentages(studentData?.overallPercentages || []);
+    if (average === null) {
         return '-';
     }
 
-    return (studentData.overallTotal / studentData.overallCount).toFixed(1);
+    return average.toFixed(1);
 };
 
 export const getStudentCategoryAverage = (studentData, category) => {
@@ -213,7 +220,7 @@ export const getClassOverallAverage = ({ students = [], processedData = {} }) =>
 
     const total = validStudents.reduce((sum, student) => {
         const studentData = processedData[student._id];
-        return sum + (studentData.overallTotal / studentData.overallCount);
+        return sum + (meanOfPercentages(studentData.overallPercentages || []) || 0);
     }, 0);
 
     return `${(total / validStudents.length).toFixed(1)}%`;

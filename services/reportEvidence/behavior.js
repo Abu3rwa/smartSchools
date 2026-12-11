@@ -3,10 +3,16 @@ import { endOfDay } from './dateRange.js';
 
 const serious = (row) => row.formalCase?.isSerious || ['high', 'critical'].includes(row.severity);
 const countedCase = (row) => row.formalCase && !['voided', 'merged'].includes(row.formalCase.status);
-export async function collect({ schoolId, studentId, startDate, endDate }) {
-    const incidents = await behaviorEvidenceRows({ schoolId, studentId, startDate, endDate: endDate ? endOfDay(endDate) : null });
 
-    if (incidents.length === 0) {
+// A praise note and a rule breach are not the same evidence; only incidents
+// feed the type list, the status counts and the trend.
+const POSITIVE_CATEGORIES = new Set(['achievement', 'leadership', 'kindness', 'participation', 'improvement']);
+const isPositive = (row) => row.incidentType === 'positive' || POSITIVE_CATEGORIES.has(row.category);
+
+export async function collect({ schoolId, studentId, startDate, endDate }) {
+    const records = await behaviorEvidenceRows({ schoolId, studentId, startDate, endDate: endDate ? endOfDay(endDate) : null });
+
+    if (records.length === 0) {
         return {
             source: 'behavior',
             available: false,
@@ -16,6 +22,9 @@ export async function collect({ schoolId, studentId, startDate, endDate }) {
             trend: 'insufficient_data'
         };
     }
+
+    const incidents = records.filter((row) => !isPositive(row));
+    const positives = records.filter(isPositive);
 
     const byStatus = {};
     const byType = {};
@@ -51,7 +60,7 @@ export async function collect({ schoolId, studentId, startDate, endDate }) {
 
     const facts = [];
     const formalCount = incidents.filter(countedCase).length;
-    facts.push(`Behavior records: ${incidents.length} total, including ${formalCount} formal cases. Routine observations do not count toward consequences.`);
+    facts.push(`Behavior records: ${records.length} total — ${incidents.length} incidents and ${positives.length} positive observations. Formal cases: ${formalCount}.`);
     facts.push(`Serious incidents: ${seriousCount}.`);
     facts.push(`Resolved: ${resolvedCount}. Pending: ${pendingCount}. In progress: ${inProgressCount}.`);
 
@@ -68,11 +77,11 @@ export async function collect({ schoolId, studentId, startDate, endDate }) {
     return {
         source: 'behavior',
         available: true,
-        recordCount: incidents.length,
+        recordCount: records.length,
         metrics: {
-            totalRecords: incidents.length,
-            totalIncidents: formalCount,
-            routineRecords: incidents.length - formalCount,
+            totalRecords: records.length,
+            totalIncidents: incidents.length,
+            totalPositives: positives.length,
             seriousCount,
             resolvedCount,
             pendingCount,

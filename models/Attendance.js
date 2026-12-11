@@ -8,6 +8,15 @@ import {
     getViewRangeInTimeZone
 } from '../utils/schoolTimezone.js';
 
+// Shared status grouping: the model's counters and the report evidence
+// collector must agree on what counts as present, late or an excused absence.
+// `late` and `excused` are legacy values still found on older rows.
+export const ATTENDANCE_PRESENT_STATUSES = ['present'];
+export const ATTENDANCE_ABSENT_STATUSES = ['absent'];
+export const ATTENDANCE_LATE_STATUSES = ['tardy', 'tardy_excused', 'late'];
+export const ATTENDANCE_EXCUSED_STATUSES = ['absent_excused', 'tardy_excused', 'excused'];
+export const ATTENDANCE_EXCUSED_ABSENCE_STATUSES = ['absent_excused', 'excused'];
+
 const attendanceSchema = new mongoose.Schema({
     school: {
         type: mongoose.Schema.Types.ObjectId,
@@ -232,10 +241,10 @@ attendanceSchema.virtual('summary').get(function() {
 // Pre-save middleware to calculate attendance statistics
 attendanceSchema.pre('save', function(next) {
     if (this.isModified('studentAttendance') || this.isModified('totalStudents')) {
-        this.present = this.studentAttendance.filter(s => s.status === 'present').length;
-        this.absent = this.studentAttendance.filter(s => s.status === 'absent').length;
-        this.late = this.studentAttendance.filter(s => ['tardy', 'tardy_excused', 'late'].includes(s.status)).length;
-        this.excused = this.studentAttendance.filter(s => ['absent_excused', 'tardy_excused', 'excused'].includes(s.status)).length;
+        this.present = this.studentAttendance.filter(s => ATTENDANCE_PRESENT_STATUSES.includes(s.status)).length;
+        this.absent = this.studentAttendance.filter(s => ATTENDANCE_ABSENT_STATUSES.includes(s.status)).length;
+        this.late = this.studentAttendance.filter(s => ATTENDANCE_LATE_STATUSES.includes(s.status)).length;
+        this.excused = this.studentAttendance.filter(s => ATTENDANCE_EXCUSED_STATUSES.includes(s.status)).length;
         
         // Calculate attendance rate (present + tardy variants) / totalStudents * 100
         const attendedCount = this.present + this.late;
