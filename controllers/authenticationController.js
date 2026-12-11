@@ -19,6 +19,7 @@ import { sendTransactionalEmail } from '../services/transactionalEmailService.js
 import { getPlatformBranding } from '../services/platformBrandingService.js';
 import { getClientUrl } from '../helpers/portalUrl.js';
 import { encryptSecret, decryptSecret } from '../utils/secretCrypto.js';
+import { clientRedirectOrigins } from '../utils/requestOrigins.js';
 import logger from '../utils/logger.js';
 
 const DEFAULT_CLIENT_URL = getClientUrl();
@@ -59,15 +60,7 @@ export const googleSignInIssue = ({ user, schoolId, role }) => {
 const isLocalLikeUrl = (value = '') => /localhost|127\.0\.0\.1|0\.0\.0\.0/i.test(String(value));
 
 const getAllowedClientOrigins = () => (
-    [
-        process.env.FRONTEND_URL,
-        process.env.CLIENT_URL,
-        'https://smile3-8c8c5.web.app',
-        'http://localhost:5173',
-        'https://schoolworkso.onrender.com'
-    ]
-        .filter(Boolean)
-        .map((value) => String(value).trim().replace(/\/$/, ''))
+    clientRedirectOrigins.map((value) => String(value).trim().replace(/\/$/, ''))
 );
 
 const resolveSafeClientUrl = (candidate) => {
