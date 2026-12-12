@@ -41,15 +41,24 @@ export const isTeacherOnlyAccount = (user) => {
 };
 
 /**
+ * Staff roles the Google "teacher" door may admit. A Google account with none
+ * of these is not school staff and still gets the not-teacher refusal.
+ */
+const GOOGLE_DOOR_STAFF_ROLES = ['teacher', 'admin', 'super_admin'];
+
+/**
  * Every reason the Google callback must refuse a sign-in, as a single word the
  * login page can turn into a sentence. Empty means the sign-in may continue.
  */
 export const googleSignInIssue = ({ user, schoolId, role }) => {
     if (user && user.isActive === false) return 'account_inactive';
-    if (user && role === 'teacher' && !accountRoles(user).includes('teacher')) {
+    const roles = user ? accountRoles(user) : [];
+    const isPlatformStaff = roles.includes('super_admin');
+    if (user && role === 'teacher' && !roles.some((entry) => GOOGLE_DOOR_STAFF_ROLES.includes(entry))) {
         return 'not_teacher';
     }
-    if (user && user.school && schoolId && String(user.school) !== String(schoolId)) {
+    // Platform staff sign in outside any one school's tenant context.
+    if (user && !isPlatformStaff && user.school && schoolId && String(user.school) !== String(schoolId)) {
         return 'school_mismatch';
     }
     // A public page must never mint school accounts: without a school in the
@@ -1029,8 +1038,10 @@ export const googleCallback = asyncHandler(async (req, res) => {
                 isActive: true,
                 school: schoolId // Assign to school if provided
             });
-        } else if (!user.school && schoolId) {
-            // Existing user without school - assign to selected school
+        } else if (!user.school && schoolId && !accountRoles(user).includes('super_admin')) {
+            // Existing user without school - assign to selected school.
+            // Platform staff stay school-free even when they arrive through a
+            // school-branded login link.
             user.school = schoolId;
             await user.save();
         }

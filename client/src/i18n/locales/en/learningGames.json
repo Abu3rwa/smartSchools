@@ -1,0 +1,67 @@
+{
+  "library": {
+    "studentTitle": "Learning games",
+    "studentSubtitle": "Play three-dimensional journeys that match your class. Progress saves as you go.",
+    "refresh": "Refresh",
+    "allSubjects": "All subjects",
+    "loading": "Loading games…",
+    "retry": "Try again",
+    "empty": "No games are available for your class yet.",
+    "loadFailed": "Could not load the games. Check the connection and try again.",
+    "grades": "Grades {{range}}",
+    "grade": "Grade {{grade}}",
+    "minutes": "{{minutes}} min",
+    "bestScore": "Best {{percent}}%",
+    "play": "Play",
+    "continue": "Continue",
+    "backToLibrary": "Back to games",
+    "disabled": "Games are not enabled for this school.",
+    "disabledHint": "Ask your school administrator if you expected to see games here.",
+    "backToDashboard": "Back to dashboard",
+    "featuresUnavailable": "Couldn't load this page. Try again in a moment."
+  },
+  "player": {
+    "frameTitle": "Learning game",
+    "back": "Back",
+    "saved": "Saved",
+    "saving": "Saving…",
+    "saveFailed": "Couldn't save",
+    "previewMode": "Preview",
+    "retry": "Retry",
+    "fullscreen": "Full screen",
+    "loadFailed": "This game could not be opened.",
+    "loading": "Opening the game…",
+    "finishedTitle": "Journey complete",
+    "finishedScore": "You scored {{score}} of {{max}}.",
+    "finishedBack": "Back to games"
+  },
+  "teacher": {
+    "title": "Learning games",
+    "subtitle": "Preview, present on the projector, or check which students finished.",
+    "preview": "Preview",
+    "present": "Present",
+    "results": "Results",
+    "closePreview": "Close"
+  },
+  "results": {
+    "title": "Class results",
+    "close": "Close",
+    "empty": "No students in your classes have played this game yet.",
+    "loadFailed": "Could not load class results.",
+    "noStudents": "No students in this class.",
+    "student": "Student",
+    "completed": "Finished",
+    "best": "Best score",
+    "lastPlayed": "Last played",
+    "finished": "{{completed}} finished",
+    "notStarted": "Not started",
+    "unnamed": "Unnamed student"
+  },
+  "subjects": {
+    "social_studies": "Social Studies",
+    "science": "Science",
+    "ela": "English",
+    "math": "Math",
+    "other": "Other"
+  }
+}

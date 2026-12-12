@@ -1,0 +1,325 @@
+.sag__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sag__primary,
+.sag__ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 8px;
+  padding: 8px 13px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.sag__primary {
+  background: var(--accent-primary);
+  color: #fff;
+}
+
+.sag__primary:disabled,
+.sag__ghost:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sag__ghost {
+  background: var(--bg-card, var(--bg-secondary));
+  border-color: var(--border-color);
+  color: var(--text-secondary);
+}
+
+.sag__notice,
+.sag__error {
+  border-radius: 9px;
+  padding: 10px 13px;
+  font-size: 13px;
+}
+
+.sag__notice {
+  background: rgba(46, 160, 100, 0.12);
+  border: 1px solid rgba(46, 160, 100, 0.4);
+  color: #23754a;
+}
+
+.sag__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: rgba(192, 57, 43, 0.1);
+  border: 1px solid rgba(192, 57, 43, 0.38);
+  color: #a33125;
+}
+
+.sag__error button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sag__report {
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 13px;
+}
+
+.sag__report.is-ok {
+  background: rgba(46, 160, 100, 0.1);
+  border: 1px solid rgba(46, 160, 100, 0.42);
+}
+
+.sag__report.is-bad {
+  background: rgba(192, 57, 43, 0.09);
+  border: 1px solid rgba(192, 57, 43, 0.4);
+}
+
+.sag__report header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sag__report header button {
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.sag__report ul {
+  margin: 8px 0 0;
+  padding-inline-start: 18px;
+  color: var(--text-secondary);
+}
+
+.sag__report p {
+  margin: 10px 0 0;
+  color: var(--text-secondary);
+}
+
+.sag__section {
+  background: var(--bg-card, var(--bg-secondary));
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.sag__section h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  color: var(--text-primary);
+}
+
+.sag__hint {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.sag__empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.sag__table-wrap {
+  overflow-x: auto;
+}
+
+.sag__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.sag__table th,
+.sag__table td {
+  text-align: start;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-primary);
+  vertical-align: top;
+}
+
+.sag__table th {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sag__slug {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.sag__badge {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.sag__badge.is-published {
+  background: rgba(46, 160, 100, 0.14);
+  color: #23754a;
+}
+
+.sag__badge.is-draft {
+  background: rgba(160, 120, 46, 0.14);
+  color: #8a6418;
+}
+
+.sag__badge.is-retired {
+  background: rgba(120, 120, 120, 0.16);
+  color: #5d5d5d;
+}
+
+.sag__row-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sag__state {
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  padding: 40px 0;
+  color: var(--text-muted);
+}
+
+.sag__schools {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.sag__school {
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sag__school > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sag__school > header > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sag__school-body label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.sag__school-body select {
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border-radius: 7px;
+  padding: 5px 8px;
+  font-size: 12.5px;
+}
+
+.sag__checks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.sag__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-primary);
+}
+
+.sag__school > footer {
+  margin-top: auto;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.sag__switch {
+  position: relative;
+  display: inline-flex;
+  width: 40px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.sag__switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.sag__switch span {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--border-color);
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.sag__switch span::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  inset-inline-start: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.18s ease;
+}
+
+.sag__switch input:checked + span {
+  background: var(--accent-primary);
+}
+
+.sag__switch input:checked + span::after {
+  transform: translateX(18px);
+}
+
+[dir="rtl"] .sag__switch input:checked + span::after {
+  transform: translateX(-18px);
+}
+
+@media (max-width: 480px) {
+  .sag__actions {
+    width: 100%;
+  }
+}

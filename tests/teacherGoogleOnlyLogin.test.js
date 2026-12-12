@@ -98,10 +98,27 @@ test('Google sign-in refuses a deactivated account', () => {
     assert.equal(googleSignInIssue({ user, schoolId: 'school-1', role: 'teacher' }), 'account_inactive');
 });
 
-test('the teacher door refuses a Google account that is not a teacher', () => {
+test('the teacher door refuses a Google account that is not school staff', () => {
     const user = { ...teacherAccount, role: 'student', roles: ['student'] };
     assert.equal(googleSignInIssue({ user, schoolId: 'school-1', role: 'teacher' }), 'not_teacher');
     assert.equal(googleSignInIssue({ user, schoolId: 'school-1', role: '' }), '');
+});
+
+test('the teacher door admits admins and super admins', () => {
+    const admin = { ...teacherAccount, role: 'admin', roles: ['admin'] };
+    assert.equal(googleSignInIssue({ user: admin, schoolId: 'school-1', role: 'teacher' }), '');
+
+    const superAdmin = { ...teacherAccount, role: 'super_admin', roles: ['super_admin'], school: null };
+    assert.equal(googleSignInIssue({ user: superAdmin, schoolId: null, role: 'teacher' }), '');
+});
+
+test('a super admin is not tied to one school tenant', () => {
+    const superAdmin = { ...teacherAccount, role: 'super_admin', roles: ['super_admin'], school: 'school-9' };
+    assert.equal(googleSignInIssue({ user: superAdmin, schoolId: 'school-1', role: 'teacher' }), '');
+    assert.equal(
+        googleSignInIssue({ user: { ...superAdmin, isActive: false }, schoolId: 'school-1', role: 'teacher' }),
+        'account_inactive'
+    );
 });
 
 test('a Google account from another school is refused', () => {

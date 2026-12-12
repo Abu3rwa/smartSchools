@@ -56,6 +56,13 @@ export const resolveSchoolFeatureContext = async (schoolId) => {
             }
             return acc;
         }, {});
+    // interactiveGames is included with every plan, and its switch is written to
+    // the school even when the school has no subscription row (Subscription
+    // features win when both exist). Keep an explicit opt-out authoritative so
+    // that switch never looks ignored.
+    if (!subscription && typeof schoolFeatureOverridesRaw.interactiveGames === 'boolean') {
+        schoolFeatureOverrides.interactiveGames = schoolFeatureOverridesRaw.interactiveGames;
+    }
     const subscriptionFeatureOverrides = subscription
         ? coerceFeatureFlags(subscription.features)
         : {};

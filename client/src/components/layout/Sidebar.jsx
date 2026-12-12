@@ -471,6 +471,14 @@ const Sidebar = () => {
       feature: "standardsPractice",
       section: "assessment",
     },
+    {
+      path: "/portal/games-teacher",
+      icon: NavStar,
+      labelKey: "gamesTeacher",
+      roles: ["admin", "teacher"],
+      feature: "interactiveGames",
+      section: "assessment",
+    },
     // Social Studies — teacher
     // {
     //   path: "/portal/social-studies",
@@ -819,6 +827,14 @@ const Sidebar = () => {
       icon: NavPencil,
       labelKey: "assignments",
       roles: ["student"],
+      section: "assessment",
+    },
+    {
+      path: "/portal/games",
+      icon: NavStar,
+      labelKey: "games",
+      roles: ["student"],
+      feature: "interactiveGames",
       section: "assessment",
     },
     {

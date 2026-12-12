@@ -17,7 +17,8 @@ import {
     HiOutlineShieldCheck,
     HiOutlineDocumentText,
     HiOutlineCash,
-    HiOutlineInboxIn
+    HiOutlineInboxIn,
+    HiOutlinePlay
 } from 'react-icons/hi';
 import './Sidebar.css';
 
@@ -46,6 +47,7 @@ const AdminSidebar = () => {
         { path: '/admin/users', icon: HiOutlineUserGroup, label: 'Users' },
         { path: '/admin/subscriptions', icon: HiOutlineCreditCard, label: 'Subscriptions' },
         { path: '/admin/ai-credit', icon: HiOutlineCash, label: 'AI Credit' },
+        { path: '/admin/games', icon: HiOutlinePlay, label: 'Games Library' },
         { path: '/admin/landing', icon: HiOutlineDocumentText, label: 'Landing CMS' },
         { path: '/admin/demo-requests', icon: HiOutlineInboxIn, label: 'Demo Requests' },
         { path: '/admin/settings', icon: HiOutlineCog, label: 'Settings' },

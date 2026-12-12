@@ -200,6 +200,12 @@ export const FEATURES = {
         description: 'AI spelling diagnostics, grade-level rankings and parent-support drafts. Enabled per school by the platform team; every run is metered against AI credit.',
         plans: []
     },
+    interactiveGames: {
+        key: 'interactiveGames',
+        label: 'Interactive Games Library',
+        description: 'Self-contained learning games (3D scenes, maps, simulations) that play offline. Included with every plan; a school can switch its library to an approved list of games.',
+        plans: ['starter', 'professional', 'enterprise']
+    },
     skillpathLeaderboard: {
         key: 'skillpathLeaderboard',
         label: 'SkillPath Leaderboards',

@@ -112,6 +112,8 @@ import liveLessonRoutes from "./routes/liveLessonRoutes.js";
 import liveLessonDraftRoutes from "./routes/liveLessonDraftRoutes.js";
 import classworkSelfCheckRoutes from "./routes/classworkSelfCheckRoutes.js";
 import languageGameRoutes from "./routes/languageGameRoutes.js";
+import learningGameRoutes from "./routes/learningGameRoutes.js";
+import platformLearningGameRoutes from "./routes/platformLearningGameRoutes.js";
 import financeRoutes from "./routes/financeRoutes.js";
 import sessionBillingRoutes from "./routes/sessionBillingRoutes.js";
 import hrRoutes from "./routes/hrRoutes.js";
@@ -267,6 +269,7 @@ app.use("/api/live", express.json({ limit: "3mb" }));
 // SkillPath CSV imports carry up to 5 MiB of text inside JSON; must parse
 // before the 1mb global parser below or the body is rejected early.
 app.use("/api/language-games/import", express.json({ limit: "8mb" }));
+app.use("/api/learning-games/admin/upload", express.text({ type: ["text/html", "text/plain", "application/octet-stream"], limit: "6mb" }));
 // Curriculum CSV imports send up to 1 MiB of CSV text inside JSON.
 app.use("/api/curriculum-maps/:mapId/import/csv", express.json({ limit: "3mb" }));
 app.use(express.json({ limit: "1mb" }));
@@ -347,6 +350,8 @@ app.use("/api/subjects", subjectRoutes);
 app.use("/api/grades", gradeRoutes);
 app.use("/api/classwork-checks", classworkSelfCheckRoutes);
 app.use("/api/language-games", languageGameRoutes);
+app.use("/api/learning-games/admin", platformLearningGameRoutes);
+app.use("/api/learning-games", learningGameRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/auth/gmail", gmailAuthRoutes);

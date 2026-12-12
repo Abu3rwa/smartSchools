@@ -34,6 +34,7 @@ import FeatureGate from "./components/FeatureGate";
 
 import ErrorBoundary from "./components/ErrorBoundary";
 import GoogleReauthPrompt from "./components/GoogleReauthPrompt";
+import GamesUnavailable from "./pages/learningGames/GamesUnavailable";
 
 const LandingPage = lazy(() => import("./pages/landing/LandingPage"));
 const RegisterSchoolPage = lazy(() => import("./pages/auth/RegisterSchoolPage"));
@@ -179,6 +180,10 @@ const SuperAdminSubscriptionsPage = lazy(() => import("./pages/superAdmin/SuperA
 const SuperAdminSubscriptionDetailsPage = lazy(() => import("./pages/superAdmin/SuperAdminSubscriptionDetailsPage"));
 const SuperAdminLandingPageEditor = lazy(() => import("./pages/superAdmin/SuperAdminLandingPageEditor"));
 const SuperAdminDemoRequestsPage = lazy(() => import("./pages/superAdmin/SuperAdminDemoRequestsPage"));
+const SuperAdminGamesPage = lazy(() => import("./pages/superAdmin/SuperAdminGamesPage"));
+const StudentGamesPage = lazy(() => import("./pages/learningGames/StudentGamesPage"));
+const StudentGamePlayerPage = lazy(() => import("./pages/learningGames/StudentGamePlayerPage"));
+const TeacherGamesPage = lazy(() => import("./pages/learningGames/TeacherGamesPage"));
 const ApiDocsPage = lazy(() => import("./pages/docs/ApiDocsPage"));
 const LiveLessonsPage = lazy(() => import("./pages/liveLessons/LiveLessonsPage"));
 const LiveLessonBuilderPage = lazy(() => import("./pages/liveLessons/builder/LiveLessonBuilderPage"));
@@ -652,6 +657,36 @@ function App() {
               element={
                 <RoleRoute roles={["student"]}>
                   <VocabularyStudentPage />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="games"
+              element={
+                <RoleRoute roles={["student"]}>
+                  <FeatureGate feature="interactiveGames" fallback={<GamesUnavailable />}>
+                    <StudentGamesPage />
+                  </FeatureGate>
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="games/:slug"
+              element={
+                <RoleRoute roles={["student"]}>
+                  <FeatureGate feature="interactiveGames" fallback={<GamesUnavailable />}>
+                    <StudentGamePlayerPage />
+                  </FeatureGate>
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="games-teacher"
+              element={
+                <RoleRoute roles={["teacher", "admin"]}>
+                  <FeatureGate feature="interactiveGames" fallback={<GamesUnavailable />}>
+                    <TeacherGamesPage />
+                  </FeatureGate>
                 </RoleRoute>
               }
             />
@@ -2104,6 +2139,7 @@ function App() {
             <Route path="analytics" element={<Navigate to="/admin/dashboard" replace />} />
             <Route path="landing" element={<SuperAdminLandingPageEditor />} />
             <Route path="demo-requests" element={<SuperAdminDemoRequestsPage />} />
+            <Route path="games" element={<SuperAdminGamesPage />} />
             <Route path="settings" element={<SuperAdminSettingsPage />} />
             <Route path="ai-credit" element={<SuperAdminAiCreditPage />} />
             <Route path="subscriptions" element={<SuperAdminSubscriptionsPage />} />

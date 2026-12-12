@@ -1,0 +1,67 @@
+{
+  "library": {
+    "studentTitle": "الألعاب التعليمية",
+    "studentSubtitle": "العب رحلات ثلاثية الأبعاد تناسب صفك. يُحفظ تقدمك أثناء اللعب.",
+    "refresh": "تحديث",
+    "allSubjects": "كل المواد",
+    "loading": "جارٍ تحميل الألعاب…",
+    "retry": "إعادة المحاولة",
+    "empty": "لا توجد ألعاب متاحة لصفك بعد.",
+    "loadFailed": "تعذّر تحميل الألعاب. تحقّق من الاتصال وأعد المحاولة.",
+    "grades": "الصفوف {{range}}",
+    "grade": "الصف {{grade}}",
+    "minutes": "{{minutes}} دقيقة",
+    "bestScore": "أفضل نتيجة {{percent}}٪",
+    "play": "العب",
+    "continue": "متابعة",
+    "backToLibrary": "العودة إلى الألعاب",
+    "disabled": "الألعاب غير مفعّلة لهذه المدرسة.",
+    "disabledHint": "اسأل إدارة مدرستك إن كنت تتوقع رؤية الألعاب هنا.",
+    "backToDashboard": "العودة إلى لوحة المعلومات",
+    "featuresUnavailable": "تعذّر تحميل هذه الصفحة. أعد المحاولة بعد قليل."
+  },
+  "player": {
+    "frameTitle": "لعبة تعليمية",
+    "back": "رجوع",
+    "saved": "تم الحفظ",
+    "saving": "جارٍ الحفظ…",
+    "saveFailed": "تعذّر الحفظ",
+    "previewMode": "معاينة",
+    "retry": "إعادة",
+    "fullscreen": "ملء الشاشة",
+    "loadFailed": "تعذّر فتح هذه اللعبة.",
+    "loading": "جارٍ فتح اللعبة…",
+    "finishedTitle": "اكتملت الرحلة",
+    "finishedScore": "حصلت على {{score}} من {{max}}.",
+    "finishedBack": "العودة إلى الألعاب"
+  },
+  "teacher": {
+    "title": "الألعاب التعليمية",
+    "subtitle": "عاين اللعبة، أو اعرضها على الشاشة، أو تحقّق من الطلاب الذين أكملوها.",
+    "preview": "معاينة",
+    "present": "عرض",
+    "results": "النتائج",
+    "closePreview": "إغلاق"
+  },
+  "results": {
+    "title": "نتائج الصف",
+    "close": "إغلاق",
+    "empty": "لم يلعب هذه اللعبة أي طالب من صفوفك بعد.",
+    "loadFailed": "تعذّر تحميل نتائج الصف.",
+    "noStudents": "لا يوجد طلاب في هذا الصف.",
+    "student": "الطالب",
+    "completed": "أكمل",
+    "best": "أفضل نتيجة",
+    "lastPlayed": "آخر لعب",
+    "finished": "أكمل {{completed}}",
+    "notStarted": "لم يبدأ",
+    "unnamed": "طالب بلا اسم"
+  },
+  "subjects": {
+    "social_studies": "الدراسات الاجتماعية",
+    "science": "العلوم",
+    "ela": "اللغة الإنجليزية",
+    "math": "الرياضيات",
+    "other": "أخرى"
+  }
+}

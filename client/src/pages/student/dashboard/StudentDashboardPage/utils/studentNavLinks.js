@@ -32,6 +32,13 @@ export const studentNavLinks = [
     section: "learning",
   },
   {
+    path: "/portal/games",
+    icon: HiOutlineStar,
+    labelKey: "games",
+    feature: "interactiveGames",
+    section: "learning",
+  },
+  {
     path: "/portal/practice",
     icon: HiOutlineLightningBolt,
     labelKey: "practice",

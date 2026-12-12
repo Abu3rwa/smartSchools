@@ -1,0 +1,63 @@
+{
+  "title": "Interactive Games Library",
+  "subtitle": "Upload self-contained game files, publish a version, then choose which schools can play.",
+  "refresh": "Refresh",
+  "close": "Close",
+  "loading": "Loading the games library…",
+  "errors": {
+    "load": "Could not load the games library.",
+    "upload": "The upload failed.",
+    "publish": "Could not publish this game.",
+    "preview": "Could not load the game file.",
+    "schoolSave": "Could not save this school's access."
+  },
+  "notice": {
+    "published": "{{title}} version {{version}} is published.",
+    "schoolSaved": "Game access saved for {{name}}."
+  },
+  "upload": {
+    "button": "Upload game",
+    "uploading": "Checking file…",
+    "success": "Version {{version}} was added as a draft.",
+    "passed": "File passed every check (version {{version}}).",
+    "failed": "The file did not pass validation",
+    "warnings": "Things to review"
+  },
+  "catalog": {
+    "title": "Game catalog",
+    "empty": "No games uploaded yet. Upload one HTML file to start.",
+    "game": "Game",
+    "subject": "Subject",
+    "grades": "Grades",
+    "version": "Published version",
+    "status": "Status",
+    "actions": "Actions",
+    "latest": "Latest upload {{version}}",
+    "preview": "Preview",
+    "publish": "Publish {{version}}"
+  },
+  "status": {
+    "draft": "Draft",
+    "published": "Published",
+    "retired": "Retired"
+  },
+  "subjects": {
+    "social_studies": "Social Studies",
+    "science": "Science",
+    "ela": "English",
+    "math": "Math",
+    "other": "Other"
+  },
+  "schools": {
+    "title": "School access",
+    "hint": "The switch follows the subscription feature list. Schools on \"All games\" see every published game for their grades.",
+    "empty": "No schools found.",
+    "on": "On",
+    "off": "Off",
+    "mode": "Which games",
+    "allGames": "All published games",
+    "selected": "Selected games only",
+    "noPublished": "Publish a game before choosing it here.",
+    "save": "Save access"
+  }
+}

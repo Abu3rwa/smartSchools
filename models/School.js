@@ -578,6 +578,17 @@ const schoolSchema = new mongoose.Schema({
         },
         features: {
             ...schoolFeatureSchemaDefinition
+        },
+        learningGames: {
+            mode: {
+                type: String,
+                enum: ['all', 'selected'],
+                default: 'all'
+            },
+            slugs: {
+                type: [String],
+                default: []
+            }
         }
     },
     // AI Report settings
