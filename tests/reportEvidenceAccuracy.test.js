@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { buildEvidencePack } from '../services/reportEvidence/index.js';
 import * as homeworkCollector from '../services/reportEvidence/homework.js';
 import * as gradesCollector from '../services/reportEvidence/grades.js';
-import * as standardsCollector from '../services/reportEvidence/standards.js';
+import { createStandardsCollector } from '../services/reportEvidence/standards.js';
 import gradeService from '../services/gradeService.js';
 import Assignment from '../models/Assignment.js';
 import Grade from '../models/Grade.js';
@@ -179,13 +179,32 @@ test('a zero max-marks denominator never produces a fabricated 0% average', asyn
 /* Standards accuracy                                                  */
 /* ------------------------------------------------------------------ */
 
-test('standards entries without percentages do not fabricate a 0% overall', async () => {
-    MasteryRecord.find = () => chain([]);
-    StandardsGradebookEntry.find = () => chain([
-        { standard: '444444444444444444444444', percentage: null, submittedAt: new Date('2026-11-05') }
-    ]);
-    Standard.find = () => chain([]);
-    const result = await standardsCollector.collect(baseParams);
+test('standards answers without percentages do not fabricate a 0% overall', async () => {
+    const collector = createStandardsCollector({
+        standardsLoader: async () => [{
+            _id: '444444444444444444444444',
+            code: 'S1',
+            name: 'Standard 1',
+            subject: '333333333333333333333333',
+            masteryThreshold: 80
+        }],
+        subjectResolver: async () => ['333333333333333333333333'],
+        subjectNameLoader: async () => [{ _id: '333333333333333333333333', name: 'Reading' }],
+        evidenceLoader: async () => ({
+            rows: [{
+                studentId: STUDENT,
+                standardId: '444444444444444444444444',
+                percent: null,
+                scale4: null,
+                date: new Date('2026-11-05'),
+                scoredPoints: 3,
+                sourceType: 'standards_test',
+                sourceId: 'source-1'
+            }]
+        }),
+        policyLoader: async () => ({})
+    });
+    const result = await collector.collect({ ...baseParams, academicYear: '2026-2027' });
     assert.equal(result.available, true);
     assert.ok(result.metrics.overallPct == null, 'no measured percentage => no overall figure');
 });

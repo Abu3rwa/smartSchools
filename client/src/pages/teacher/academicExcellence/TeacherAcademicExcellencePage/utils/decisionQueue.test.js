@@ -1,0 +1,270 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  QUEUE_LANES,
+  assessedOf,
+  buildQueueCards,
+  buildRecheckUsage,
+  groupByLane,
+  isBulkMoveOnEligible,
+  laneCounts,
+  laneForStandard,
+  normalizePackChoice,
+  primaryActionFor,
+  recheckUsageFor,
+  selectBulkMoveOnCandidates,
+  stillNotYetAfterRecheck,
+  whyForStandard
+} from './decisionQueue.js';
+
+const summary = (overrides = {}) => ({
+  standardId: 'std1',
+  met: 0,
+  notYet: 0,
+  decision: 'none',
+  ...overrides
+});
+
+const openCycle = (overrides = {}) => ({
+  id: 'cycle1',
+  standardId: 'std1',
+  status: 'open',
+  decision: 'small_group',
+  studentIds: ['s1', 's2'],
+  outcomes: null,
+  ...overrides
+});
+
+test('not enough answers when the engine has fewer than the instructional minimum', () => {
+  assert.equal(laneForStandard({ summary: summary({ met: 1, notYet: 1 }), minPoints: 3 }), 'not_enough');
+  assert.equal(laneForStandard({ summary: summary({ met: 0, notYet: 0 }) }), 'not_enough');
+  assert.equal(assessedOf(summary({ met: 2, notYet: 1 })), 3);
+});
+
+test('enough answers with no not-yet students is on track', () => {
+  assert.equal(
+    laneForStandard({ summary: summary({ met: 4, notYet: 0, decision: 'move_on' }) }),
+    'on_track'
+  );
+});
+
+test('enough answers with not-yet students needs a decision', () => {
+  assert.equal(
+    laneForStandard({ summary: summary({ met: 2, notYet: 2, decision: 'small_group' }) }),
+    'needs_decision'
+  );
+});
+
+test('an open cycle runs, and a ready-to-close cycle is its own lane', () => {
+  assert.equal(
+    laneForStandard({ summary: summary({ met: 2, notYet: 2 }), cycle: openCycle() }),
+    'support_running'
+  );
+  assert.equal(
+    laneForStandard({
+      summary: summary({ met: 2, notYet: 2 }),
+      cycle: openCycle({ outcomes: { readyToClose: true, counts: { supported: 2, metAfterSupport: 2 } } })
+    }),
+    'ready_to_close'
+  );
+});
+
+test('a closed move-on cycle stays on track even if old numbers would say otherwise', () => {
+  assert.equal(
+    laneForStandard({
+      summary: summary({ met: 2, notYet: 2 }),
+      cycle: { status: 'closed', decision: 'move_on', studentIds: [] }
+    }),
+    'on_track'
+  );
+});
+
+test('the main button follows the engine suggestion, never invents one', () => {
+  assert.equal(primaryActionFor({ lane: 'needs_decision', decision: 'whole_class' }), 'reteach');
+  assert.equal(primaryActionFor({ lane: 'needs_decision', decision: 'small_group' }), 'support');
+  assert.equal(primaryActionFor({ lane: 'needs_decision', decision: 'individual' }), 'support');
+  assert.equal(primaryActionFor({ lane: 'needs_decision', decision: 'move_on' }), 'move_on');
+  assert.equal(primaryActionFor({ lane: 'needs_decision', decision: 'none' }), null);
+  assert.equal(primaryActionFor({ lane: 'support_running' }), 'build_pack');
+  assert.equal(primaryActionFor({ lane: 'ready_to_close' }), 'close_cycle');
+  assert.equal(primaryActionFor({ lane: 'on_track', decision: 'move_on' }), null);
+  assert.equal(primaryActionFor({ lane: 'not_enough' }), null);
+});
+
+test('the why line carries the real numbers behind each lane', () => {
+  assert.deepEqual(
+    whyForStandard({ summary: summary({ met: 1, notYet: 1 }), minPoints: 3 }),
+    { key: 'responses.why.notEnough', values: { assessed: 2, minPoints: 3 } }
+  );
+  assert.deepEqual(
+    whyForStandard({ summary: summary({ met: 3, notYet: 1, decision: 'individual' }) }),
+    { key: 'responses.why.individual', values: { notYet: 1, assessed: 4 } }
+  );
+  assert.deepEqual(
+    whyForStandard({ summary: summary({ met: 2, notYet: 3, decision: 'whole_class' }) }),
+    { key: 'responses.why.wholeClass', values: { notYet: 3, assessed: 5 } }
+  );
+  assert.deepEqual(
+    whyForStandard({
+      summary: summary({ met: 3, notYet: 0 }),
+      cycle: { status: 'closed', decision: 'move_on' }
+    }),
+    { key: 'responses.why.onTrack', values: { met: 3, assessed: 3 } }
+  );
+  assert.deepEqual(
+    whyForStandard({
+      summary: summary({ met: 2, notYet: 2 }),
+      cycle: openCycle({ outcomes: { readyToClose: true, counts: { supported: 2, metAfterSupport: 2 } } })
+    }),
+    { key: 'responses.why.readyToClose', values: { supported: 2, metAfterSupport: 2 } }
+  );
+});
+
+test('bulk move-on only takes standards the engine already sees as secure', () => {
+  assert.equal(
+    isBulkMoveOnEligible({ summary: summary({ met: 3, notYet: 0, decision: 'move_on' }) }),
+    true
+  );
+  assert.equal(
+    isBulkMoveOnEligible({ summary: summary({ met: 3, notYet: 1, decision: 'individual' }) }),
+    false
+  );
+  assert.equal(
+    isBulkMoveOnEligible({ summary: summary({ met: 1, notYet: 0 }) }),
+    false
+  );
+  assert.equal(
+    isBulkMoveOnEligible({
+      summary: summary({ met: 3, notYet: 0 }),
+      cycle: openCycle()
+    }),
+    false
+  );
+  assert.equal(
+    isBulkMoveOnEligible({
+      summary: summary({ met: 3, notYet: 0 }),
+      cycle: { status: 'closed', decision: 'move_on' }
+    }),
+    false
+  );
+});
+
+test('candidates are collected in the standards order, skipping ineligible ones', () => {
+  const standards = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const summaries = [
+    { standardId: 'a', met: 3, notYet: 0, decision: 'move_on' },
+    { standardId: 'b', met: 3, notYet: 1, decision: 'individual' },
+    { standardId: 'c', met: 4, notYet: 0, decision: 'move_on' }
+  ];
+  const candidates = selectBulkMoveOnCandidates({ standards, summaries });
+  assert.deepEqual(candidates.map((item) => item.standard.id), ['a', 'c']);
+});
+
+test('queue cards group into the five lanes in order and count correctly', () => {
+  const cards = [
+    { standard: { id: '1' }, lane: 'on_track' },
+    { standard: { id: '2' }, lane: 'needs_decision' },
+    { standard: { id: '3' }, lane: 'needs_decision' },
+    { standard: { id: '4' }, lane: 'not_enough' }
+  ];
+  const groups = groupByLane(cards);
+  assert.deepEqual(groups.map((group) => group.lane), QUEUE_LANES);
+  assert.deepEqual(laneCounts(cards), {
+    needs_decision: 2,
+    ready_to_close: 0,
+    support_running: 0,
+    on_track: 1,
+    not_enough: 1
+  });
+});
+
+test('cards are built only from standards that have a summary', () => {
+  const standards = [{ id: 'std1' }, { id: 'std2' }];
+  const summaries = [summary({ standardId: 'std1', met: 3, notYet: 0, decision: 'move_on' })];
+  const cards = buildQueueCards({ standards, summaries });
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].standard.id, 'std1');
+  assert.equal(cards[0].lane, 'on_track');
+});
+
+test('remembered pack choices clamp to 1–20 whole numbers and known session types', () => {
+  assert.deepEqual(normalizePackChoice({ practiceCount: 8, recheckCount: 3, sessionType: 'homework' }), {
+    practiceCount: 8,
+    recheckCount: 3,
+    sessionType: 'homework'
+  });
+  assert.deepEqual(normalizePackChoice({ practiceCount: 0, recheckCount: 99, sessionType: 'both' }), {
+    practiceCount: 1,
+    recheckCount: 20,
+    sessionType: 'classwork'
+  });
+  assert.deepEqual(normalizePackChoice(null), {
+    practiceCount: 6,
+    recheckCount: 4,
+    sessionType: 'classwork'
+  });
+  assert.equal(normalizePackChoice({ practiceCount: 7.6 }).practiceCount, 8);
+});
+
+test('re-check use counts every scheduled re-check for the standard across loaded cycles', () => {
+  const usage = buildRecheckUsage({
+    cap: 2,
+    cycles: [
+      { standardId: 'std1', actions: [{ type: 'recheck' }, { type: 'practice' }] },
+      { standardId: 'std1', actions: [{ type: 'recheck' }] },
+      { standardId: 'std2', actions: [] }
+    ]
+  });
+  assert.deepEqual(usage.get('std1'), { used: 2, cap: 2, exhausted: true });
+  assert.equal(usage.has('std2'), false);
+  assert.deepEqual(recheckUsageFor(usage, 'std2'), { used: 0, cap: 0, exhausted: false });
+});
+
+test('a zero cap means unlimited and never reads as exhausted', () => {
+  const usage = buildRecheckUsage({
+    cap: 0,
+    cycles: [{ standardId: 'std1', actions: [{ type: 'recheck' }, { type: 'recheck' }] }]
+  });
+  assert.deepEqual(usage.get('std1'), { used: 2, cap: 0, exhausted: false });
+});
+
+test('queue cards carry the re-check use the card needs to stay inside the cap', () => {
+  const usage = buildRecheckUsage({
+    cap: 1,
+    cycles: [{
+      standardId: 'std1',
+      status: 'open',
+      actions: [{ type: 'recheck' }],
+      studentIds: ['s1']
+    }]
+  });
+  const cards = buildQueueCards({
+    standards: [{ id: 'std1' }],
+    summaries: [summary({ standardId: 'std1', met: 2, notYet: 2 })],
+    cyclesByStandard: new Map([['std1', {
+      standardId: 'std1',
+      status: 'open',
+      decision: 'small_group',
+      studentIds: ['s1'],
+      outcomes: null
+    }]]),
+    recheckUsageByStandard: usage
+  });
+  assert.equal(cards[0].lane, 'support_running');
+  assert.deepEqual(cards[0].recheck, { used: 1, cap: 1, exhausted: true });
+});
+
+test('only submitted re-checks that are still not yet count for the different-help suggestion', () => {
+  const cycle = {
+    outcomes: {
+      students: [
+        { studentId: 's1', outcome: 'still_not_yet', recheckSubmitted: true },
+        { studentId: 's2', outcome: 'still_not_yet', recheckSubmitted: false },
+        { studentId: 's3', outcome: 'met_after_support', recheckSubmitted: true },
+        { studentId: 's4', outcome: 'no_new_evidence', recheckSubmitted: true }
+      ]
+    }
+  };
+  assert.deepEqual(stillNotYetAfterRecheck(cycle).map((student) => student.studentId), ['s1']);
+  assert.deepEqual(stillNotYetAfterRecheck({ outcomes: null }), []);
+});

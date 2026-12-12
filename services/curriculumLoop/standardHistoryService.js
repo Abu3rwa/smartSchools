@@ -13,6 +13,7 @@ import LiveSession from '../../models/LiveSession.js';
 import Assignment from '../../models/Assignment.js';
 import ReteachCycle from '../../models/ReteachCycle.js';
 import Standard from '../../models/Standard.js';
+import StandardEvidenceSetAside from '../../models/StandardEvidenceSetAside.js';
 
 const toId = (value) => (value ? String(value) : '');
 
@@ -169,7 +170,7 @@ const singleStandardUnit = (standardId) => ({
 export const createStandardHistoryService = ({
     repository = curriculumRepository,
     evidenceLoader = collectUnitEvidence,
-    models = { PracticeAttempt, StandardQuestionPool, LiveSession, Assignment, ReteachCycle, Standard },
+    models = { PracticeAttempt, StandardQuestionPool, LiveSession, Assignment, ReteachCycle, Standard, StandardEvidenceSetAside },
     loadUnit = loadUnitForRequest,
     assertAccess = assertClassSubjectStaffAccess,
     resolveTeacher = resolveTeacherProfile,
@@ -212,12 +213,23 @@ export const createStandardHistoryService = ({
 
         const rows = evidence.rows.filter((row) => String(row.standardId) === String(standardId));
 
-        const [textByKey, supportSourceIds] = await Promise.all([
+        const [textByKey, supportSourceIds, setAsideDocs] = await Promise.all([
             resolveQuestionTexts({ schoolId: req.schoolId, studentId, standardId, rows, models }),
-            loadSupportSourceIds({ schoolId: req.schoolId, classId, subjectId, academicYear: year, standardId, models })
+            loadSupportSourceIds({ schoolId: req.schoolId, classId, subjectId, academicYear: year, standardId, models }),
+            models.StandardEvidenceSetAside.find({
+                school: req.schoolId,
+                class: classId,
+                subject: subjectId,
+                academicYear: year,
+                student: studentId,
+                standard: standardId,
+                restored: false
+            })
+                .select('_id sourceType sourceId sourceTitle evidenceDate percent reason setAsideByName setAsideAt')
+                .lean()
         ]);
 
-        const entries = rows.map((row) => {
+        const evidenceEntries = rows.map((row) => {
             const missed = (Array.isArray(row.questions) ? row.questions : [])
                 .filter((question) => question && question.isCorrect === false)
                 .map((question) => ({
@@ -229,15 +241,53 @@ export const createStandardHistoryService = ({
             return {
                 id: `${row.sourceType}:${toId(row.sourceId)}:${new Date(row.date).toISOString()}`,
                 date: new Date(row.date).toISOString(),
+                studentId: student.id,
+                standardId: standard.id,
                 sourceType: row.sourceType,
+                sourceId: toId(row.sourceId),
                 sourceTitle: String(row.sourceTitle || ''),
                 countsYear: row.purpose === 'summative' && row.teachingOnly !== true,
                 precision: row.precision || null,
                 percent: row.percent,
                 fromSupport: supportSourceIds.has(toId(row.sourceId)),
-                missedQuestions: missed
+                missedQuestions: missed,
+                setAside: null
             };
         });
+
+        // An answer set the teacher set aside no longer comes back from the
+        // engine, so it is listed here from its own record: greyed, with the
+        // reason, who set it aside, when, and the undo id.
+        const setAsideEntries = (Array.isArray(setAsideDocs) ? setAsideDocs : []).map((doc) => {
+            const at = doc.evidenceDate || doc.setAsideAt || null;
+            return {
+                id: `set_aside:${toId(doc._id)}`,
+                date: at ? new Date(at).toISOString() : null,
+                studentId: student.id,
+                standardId: standard.id,
+                sourceType: doc.sourceType,
+                sourceId: toId(doc.sourceId),
+                sourceTitle: String(doc.sourceTitle || ''),
+                countsYear: false,
+                precision: null,
+                percent: doc.percent ?? null,
+                fromSupport: supportSourceIds.has(toId(doc.sourceId)),
+                missedQuestions: [],
+                setAside: {
+                    id: toId(doc._id),
+                    reason: String(doc.reason || ''),
+                    byName: String(doc.setAsideByName || ''),
+                    at: doc.setAsideAt || null
+                }
+            };
+        });
+
+        const entries = [...evidenceEntries, ...setAsideEntries]
+            .sort((a, b) => {
+                const aTime = a.date ? new Date(a.date).getTime() : 0;
+                const bTime = b.date ? new Date(b.date).getTime() : 0;
+                return bTime - aTime;
+            });
 
         return {
             student: { id: student.id, name: student.name },

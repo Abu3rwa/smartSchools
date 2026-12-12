@@ -29,6 +29,9 @@ export const resolveEvidencePurpose = ({
     // in-class check rather than leaving it unclassified.
     if (sourceType === 'google_form') return 'formative';
 
+    // A teacher's quick score is their own teaching judgement by default.
+    if (sourceType === 'teacher_check') return 'formative';
+
     // In-app quizzes follow their gradebook category like an ordinary mark.
     if (sourceType === 'gradebook_assessment' || sourceType === 'in_app_quiz') {
         const signals = [gradeType, category]
@@ -142,13 +145,39 @@ export const createEvidenceRow = (fields = {}) => {
         teachingOnly: fields.teachingOnly === true,
         scoredPoints,
         questions: Array.isArray(fields.questions)
-            ? fields.questions.map((question) => ({
-                questionKey: String(question?.questionKey || '').trim(),
-                isCorrect: Boolean(question?.isCorrect),
-                chosenOption: question?.chosenOption === null || question?.chosenOption === undefined
-                    ? null
-                    : String(question.chosenOption)
-            }))
+            ? fields.questions.map((question) => {
+                const normalized = {
+                    questionKey: String(question?.questionKey || '').trim(),
+                    isCorrect: Boolean(question?.isCorrect),
+                    chosenOption: question?.chosenOption === null || question?.chosenOption === undefined
+                        ? null
+                        : String(question.chosenOption)
+                };
+                // Display metadata for the item-analysis panel. Emitted only
+                // when a source supplies it, so a source without question
+                // details keeps producing the original compact shape.
+                const questionText = String(question?.questionText || '').trim();
+                if (questionText) normalized.questionText = questionText;
+                const questionType = String(question?.questionType || '').trim();
+                if (questionType) normalized.questionType = questionType;
+                const questionNumber = toNumber(question?.questionNumber);
+                if (questionNumber !== null) normalized.questionNumber = questionNumber;
+                if (Array.isArray(question?.options) && question.options.length > 0) {
+                    normalized.options = question.options
+                        .map((option) => ({
+                            label: String(option?.label || '').trim(),
+                            text: String(option?.text || '').trim()
+                        }))
+                        .filter((option) => option.label || option.text);
+                }
+                if (Array.isArray(question?.blanks) && question.blanks.length > 0) {
+                    const blankIds = question.blanks
+                        .map((blank) => String(blank?.id || '').trim())
+                        .filter(Boolean);
+                    if (blankIds.length > 0) normalized.blanks = blankIds;
+                }
+                return normalized;
+            })
             : []
     };
 };

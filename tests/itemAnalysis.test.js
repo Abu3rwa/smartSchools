@@ -75,3 +75,63 @@ test('other standards and non-question rows are ignored', () => {
     ];
     assert.deepEqual(analyseItems({ evidenceRows: rows, standardId: 'std-1' }), []);
 });
+
+test('display metadata from the evidence rows is carried onto the item', () => {
+    const rows = [
+        { ...questionRow('std-1', [{
+            questionKey: 'q4',
+            isCorrect: false,
+            chosenOption: 'tried',
+            questionText: 'My brother {{b1}} (try) his best.',
+            questionType: 'fill_in_blank',
+            questionNumber: 4,
+            blanks: ['b1']
+        }]), studentId: 'stu-1' },
+        { ...questionRow('std-1', [{
+            questionKey: 'q4',
+            isCorrect: false,
+            chosenOption: 'try',
+            questionText: 'My brother {{b1}} (try) his best.',
+            questionType: 'fill_in_blank',
+            questionNumber: 4,
+            blanks: ['b1'],
+            options: [{ label: 'A', text: 'try' }, { label: 'B', text: 'tried' }]
+        }]), studentId: 'stu-2' },
+        { ...questionRow('std-1', [{
+            questionKey: 'q4',
+            isCorrect: true,
+            chosenOption: 'tried'
+        }]), studentId: 'stu-3' }
+    ];
+    const [item] = analyseItems({ evidenceRows: rows, standardId: 'std-1' });
+    assert.equal(item.questionText, 'My brother {{b1}} (try) his best.');
+    assert.equal(item.questionType, 'fill_in_blank');
+    assert.equal(item.questionNumber, 4);
+    assert.deepEqual(item.blanks, ['b1']);
+    assert.deepEqual(item.options, [{ label: 'A', text: 'try' }, { label: 'B', text: 'tried' }]);
+});
+
+test('wrong student ids are collected once and only for wrong answers', () => {
+    const rows = [
+        { ...questionRow('std-1', [{ questionKey: 'Q1', isCorrect: false, chosenOption: 'A' }]), studentId: 'stu-1' },
+        { ...questionRow('std-1', [{ questionKey: 'Q1', isCorrect: false, chosenOption: 'A' }]), studentId: 'stu-1' },
+        { ...questionRow('std-1', [{ questionKey: 'Q1', isCorrect: true, chosenOption: null }]), studentId: 'stu-2' }
+    ];
+    const [item] = analyseItems({ evidenceRows: rows, standardId: 'std-1' });
+    assert.deepEqual(item.wrongStudentIds, ['stu-1']);
+});
+
+test('the option breakdown covers every chosen answer, correct ones included', () => {
+    const rows = [
+        questionRow('std-1', [{ questionKey: 'Q1', isCorrect: false, chosenOption: 'A' }]),
+        questionRow('std-1', [{ questionKey: 'Q1', isCorrect: false, chosenOption: 'A' }]),
+        questionRow('std-1', [{ questionKey: 'Q1', isCorrect: false, chosenOption: 'B' }]),
+        questionRow('std-1', [{ questionKey: 'Q1', isCorrect: true, chosenOption: 'C' }])
+    ];
+    const [item] = analyseItems({ evidenceRows: rows, standardId: 'std-1' });
+    assert.deepEqual(item.optionBreakdown, [
+        { option: 'A', count: 2, percent: 50 },
+        { option: 'B', count: 1, percent: 25 },
+        { option: 'C', count: 1, percent: 25 }
+    ]);
+});

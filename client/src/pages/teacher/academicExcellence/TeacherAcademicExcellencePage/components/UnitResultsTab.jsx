@@ -15,15 +15,15 @@ import GridTools from './GridTools';
 import MasteryGrid from './MasteryGrid';
 import MasteryCardList from './MasteryCardList';
 import CellDrawer from './CellDrawer';
-import SideDrawer from './SideDrawer';
 import GridSkeleton from './GridSkeleton';
-import StandardDecisionCard from './StandardDecisionCard';
+import ResponsesWorkspace from './ResponsesWorkspace';
 import LevelOverrideModal from './LevelOverrideModal';
 import AiExplainModal from './AiExplainModal';
 import LiveGroupModal from './LiveGroupModal';
 import SupportPackModal from './SupportPackModal';
 import SupportPromptModal from './SupportPromptModal';
 import CurriculumLoopGuideModal from '../../../../../components/curriculumLoop/CurriculumLoopGuideModal';
+import UnitNarrativePanel from './UnitNarrativePanel';
 import {
   ALL_STANDARDS_KEY,
   choiceToDecision,
@@ -34,6 +34,12 @@ import {
   sourceTypeLabelKey
 } from '../utils/unitResultsPresentation';
 import { buildCsv, buildGridRows } from '../utils/gridView';
+import {
+  buildQueueCards,
+  buildRecheckUsage,
+  selectBulkMoveOnCandidates
+} from '../utils/decisionQueue';
+import { buildSinceLastLook } from '../utils/sinceLastLook';
 import { buildReteachAssignQuery, buildReteachLessonQuery } from '../../../../../utils/reteachPrefill';
 import curriculumLoopService from '../../../../../services/curriculumLoopService';
 
@@ -129,7 +135,7 @@ const UnitResultsTab = ({
   initialUnitKey = '',
   academicYear = ''
 }) => {
-  const { t } = useTranslation('curriculumLoop');
+  const { t, i18n } = useTranslation('curriculumLoop');
   const navigate = useNavigate();
   const [, setSearchParams] = useSearchParams();
   const currentYear = useSelector(selectCurrentAcademicYear);
@@ -137,6 +143,8 @@ const UnitResultsTab = ({
   const dispatch = useDispatch();
   const effectiveYear = academicYear || currentYear;
   const aiExplainOn = Boolean(user?.uiPreferences?.academicExcellenceAiExplain);
+  const narrativePolishOn = Boolean(user?.uiPreferences?.academicExcellenceNarrativePolish);
+  const narrativeLang = i18n.language === 'ar' ? 'ar' : 'en';
   const narrow = useIsNarrow();
   const scopeKey = `${classId || ''}:${subjectId || ''}`;
 
@@ -220,14 +228,20 @@ const UnitResultsTab = ({
   const [sortKey, setSortKey] = useState('name');
   const { hiddenStrands, toggleStrand, showAllStrands } = useGridPreferences(user?.id || user?._id || '');
   const [responsesOpen, setResponsesOpen] = useState(false);
-  const [startHereFocus, setStartHereFocus] = useState('');
+  const [responsesStandardId, setResponsesStandardId] = useState('');
+  const [responsesPreferDetail, setResponsesPreferDetail] = useState(false);
+  const [lastResponsesVisitAt, setLastResponsesVisitAt] = useState(null);
+  const [bulkMoveOnBusy, setBulkMoveOnBusy] = useState(false);
   const [cellTarget, setCellTarget] = useState(null);
   const [drawerBusy, setDrawerBusy] = useState(false);
   const [drawerSaved, setDrawerSaved] = useState(false);
+  const [evidenceBusyId, setEvidenceBusyId] = useState('');
+  const [teacherCheckBusy, setTeacherCheckBusy] = useState(false);
   const [overrideTarget, setOverrideTarget] = useState(null);
   const [overrideBusy, setOverrideBusy] = useState(false);
   const [closingStandardId, setClosingStandardId] = useState('');
   const [guideOpen, setGuideOpen] = useState(false);
+  const [narrativeOpen, setNarrativeOpen] = useState(false);
   const [packTarget, setPackTarget] = useState(null);
   const [promptTarget, setPromptTarget] = useState(null);
   const [aiExplainBusy, setAiExplainBusy] = useState(false);
@@ -245,6 +259,7 @@ const UnitResultsTab = ({
     setCellTarget(null);
     setResponsesOpen(false);
     setLiveGroupTarget(null);
+    setNarrativeOpen(false);
   }, [scopeKey]);
 
   useEffect(() => {
@@ -305,6 +320,23 @@ const UnitResultsTab = ({
   const levelCount = Number(results?.policy?.levelCount) || 4;
   const hasEvidence = useMemo(() => hasAnyEvidence(cells), [cells]);
   const instructionalMinPoints = Number(results?.policy?.sufficiency?.instructionalMinPoints) || 3;
+  const reassessmentCap = Number(results?.policy?.reassessment?.maxPerStandard) || 0;
+
+  // Re-check use per standard from the cycles already loaded, capped by the
+  // school's own policy. The server still enforces the cap when a re-check is
+  // actually scheduled; this only keeps the card honest about the option.
+  const recheckUsage = useMemo(
+    () => buildRecheckUsage({ cycles, cap: reassessmentCap }),
+    [cycles, reassessmentCap]
+  );
+
+  // "Since you last looked" over the engine's own cells and outcomes. The
+  // previous visit time comes from the visit record made when this panel
+  // opened; without one, only the current "ready to close" state shows.
+  const sinceParts = useMemo(
+    () => buildSinceLastLook({ cells, cycles, previousAt: lastResponsesVisitAt }).parts,
+    [cells, cycles, lastResponsesVisitAt]
+  );
 
   // Summaries arrive pre-sorted (priority first, then most not yet). Show up to
   // three whose suggested response is more than "keep collecting evidence" and
@@ -358,6 +390,29 @@ const UnitResultsTab = ({
     [standards]
   );
 
+  // One queue card per standard, in the engine's order. Lanes, the why line and
+  // the bulk rule are pure presentation over the summaries and cycles already
+  // loaded — no second computation of evidence.
+  const queueCards = useMemo(
+    () => buildQueueCards({
+      standards,
+      summaries: results?.standardSummaries,
+      cyclesByStandard: cycleByStandard,
+      minPoints: instructionalMinPoints,
+      recheckUsageByStandard: recheckUsage
+    }),
+    [standards, results, cycleByStandard, instructionalMinPoints, recheckUsage]
+  );
+  const bulkMoveOnCandidates = useMemo(
+    () => selectBulkMoveOnCandidates({
+      standards,
+      summaries: results?.standardSummaries,
+      cyclesByStandard: cycleByStandard,
+      minPoints: instructionalMinPoints
+    }),
+    [standards, results, cycleByStandard, instructionalMinPoints]
+  );
+
   const drawerTarget = useMemo(() => {
     if (!cellTarget) return null;
     const student = studentById.get(cellTarget.studentId);
@@ -375,7 +430,8 @@ const UnitResultsTab = ({
   const {
     entries: historyEntries,
     loading: historyLoading,
-    error: historyError
+    error: historyError,
+    reload: reloadHistory
   } = useStandardHistory({
     classId,
     subjectId,
@@ -392,24 +448,49 @@ const UnitResultsTab = ({
 
   const openResponses = () => {
     setCellTarget(null);
+    setResponsesStandardId('');
+    setResponsesPreferDetail(false);
     setResponsesOpen(true);
   };
 
   const openStartHere = useCallback((standardId) => {
     setCellTarget(null);
+    setResponsesStandardId(String(standardId));
+    setResponsesPreferDetail(true);
     setResponsesOpen(true);
-    setStartHereFocus(String(standardId));
   }, []);
 
-  // Bring the chosen standard's card into view once the responses drawer is on
-  // screen. The drawer unmounts while closed, so this runs after it re-mounts.
+  // A unit switch or refresh can drop the standard on screen; fall back to the
+  // first one instead of showing an empty panel.
   useEffect(() => {
-    if (!responsesOpen || !startHereFocus) return;
-    const card = document.getElementById(`ae-decision-${startHereFocus}`);
-    if (card && typeof card.scrollIntoView === 'function') {
-      card.scrollIntoView({ block: 'nearest' });
-    }
-  }, [responsesOpen, startHereFocus]);
+    if (!responsesOpen || standards.length === 0) return;
+    const valid = standards.some((standard) => String(standard.id) === String(responsesStandardId));
+    if (!valid) setResponsesStandardId(String(standards[0].id));
+  }, [responsesOpen, responsesStandardId, standards]);
+
+  // The queue's "last looked" marker: recorded when the panel opens, used on
+  // the next visit. A failed record simply leaves the line out; it never
+  // blocks the panel or reports a time that was not stored.
+  const visitUnitKey = allStandards ? '' : resolvedUnitKey;
+  useEffect(() => {
+    if (!responsesOpen) return undefined;
+    let cancelled = false;
+    setLastResponsesVisitAt(null);
+    curriculumLoopService
+      .recordResponsesVisit({
+        classId,
+        subjectId,
+        academicYear: effectiveYear,
+        unitKey: visitUnitKey
+      })
+      .then((data) => {
+        if (!cancelled) setLastResponsesVisitAt(data?.previousAt || null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [responsesOpen, visitUnitKey, classId, subjectId, effectiveYear]);
 
   const openCycleThen = async (standard, summary, cycle, buildPath) => {
     try {
@@ -481,6 +562,12 @@ const UnitResultsTab = ({
     } finally {
       setAiExplainBusy(false);
     }
+  };
+
+  // A sent pack remembers its shape for the next one; the preference save is
+  // secondary to the pack itself and never blocks the success message.
+  const rememberPackChoice = (choice) => {
+    dispatch(updateProfile({ uiPreferences: { academicExcellenceSupportPack: choice } }));
   };
 
   const openExplain = (standard) => {
@@ -556,13 +643,13 @@ const UnitResultsTab = ({
     };
   };
 
-  const recordDecision = async (standard, summary, choice, studentIds) => {
+  const recordDecision = async (standard, summary, choice, studentIds, note = '') => {
     if (allStandards) return false;
     const ids = Array.isArray(studentIds) ? studentIds : [];
     const decision = choiceToDecision(choice, ids.length);
     if (!decision) return false;
     try {
-      await ensureCycle({ standard, summary, decision, studentIds: ids });
+      await ensureCycle({ standard, summary, decision, studentIds: ids, note });
       toast.success(t('unitResults.decisions.recorded'));
       refreshCycles();
       return true;
@@ -586,6 +673,35 @@ const UnitResultsTab = ({
     }
   };
 
+  // Bulk move-on records the same move_on response the card records, one
+  // standard at a time, only for standards the queue rule already cleared.
+  const recordBulkMoveOn = async () => {
+    if (bulkMoveOnBusy || bulkMoveOnCandidates.length === 0) return;
+    setBulkMoveOnBusy(true);
+    let saved = 0;
+    for (const candidate of bulkMoveOnCandidates) {
+      try {
+        await ensureCycle({
+          standard: candidate.standard,
+          summary: candidate.summary,
+          decision: 'move_on',
+          studentIds: []
+        });
+        saved += 1;
+      } catch {
+        // The count in the toast stays honest about failures.
+      }
+    }
+    setBulkMoveOnBusy(false);
+    if (saved > 0) {
+      toast.success(t('responses.bulkMoveOn.recorded', { n: saved }));
+      refreshCycles();
+    }
+    if (saved < bulkMoveOnCandidates.length) {
+      toast.error(t('responses.bulkMoveOn.partial'));
+    }
+  };
+
   const recordFromDrawer = async (choice) => {
     if (!drawerTarget || drawerBusy) return;
     setDrawerBusy(true);
@@ -593,6 +709,79 @@ const UnitResultsTab = ({
     const saved = await recordDecision(drawerTarget.standard, drawerTarget.summary, choice, ids);
     setDrawerBusy(false);
     if (saved) setDrawerSaved(true);
+  };
+
+  // One answer set out of the counts, with the teacher's reason. The engine
+  // recomputes without it; the history keeps the greyed record for undo.
+  const setAsideEntry = async (entry, reason) => {
+    if (!drawerTarget || evidenceBusyId) return;
+    setEvidenceBusyId(entry.id);
+    try {
+      await curriculumLoopService.setAsideStandardEvidence({
+        classId,
+        subjectId,
+        academicYear: effectiveYear,
+        payload: {
+          studentId: entry.studentId,
+          standardId: entry.standardId,
+          sourceType: entry.sourceType,
+          sourceId: entry.sourceId,
+          sourceTitle: entry.sourceTitle || '',
+          evidenceDate: entry.date || undefined,
+          percent: entry.percent ?? undefined,
+          reason
+        }
+      });
+      toast.success(t('responses.setAside.done'));
+      reloadHistory();
+      refresh();
+    } catch (error) {
+      toast.error(error?.response?.data?.message || t('responses.setAside.failed'));
+      throw error;
+    } finally {
+      setEvidenceBusyId('');
+    }
+  };
+
+  const undoSetAside = async (setAsideId) => {
+    if (!setAsideId || evidenceBusyId) return;
+    const busyKey = `set_aside:${setAsideId}`;
+    setEvidenceBusyId(busyKey);
+    try {
+      await curriculumLoopService.restoreStandardEvidence({ id: setAsideId });
+      toast.success(t('responses.setAside.undone'));
+      reloadHistory();
+      refresh();
+    } catch (error) {
+      toast.error(error?.response?.data?.message || t('responses.setAside.undoFailed'));
+    } finally {
+      setEvidenceBusyId('');
+    }
+  };
+
+  const saveTeacherCheck = async ({ score, countsYear }) => {
+    if (!drawerTarget || teacherCheckBusy) return;
+    setTeacherCheckBusy(true);
+    try {
+      await curriculumLoopService.saveTeacherCheck({
+        classId,
+        subjectId,
+        academicYear: effectiveYear,
+        payload: {
+          studentId: drawerTarget.student.id,
+          standardId: drawerTarget.standard.id,
+          score,
+          countsYear
+        }
+      });
+      toast.success(t('responses.teacherCheck.saved'));
+      reloadHistory();
+      refresh();
+    } catch (error) {
+      toast.error(error?.response?.data?.message || t('responses.teacherCheck.failed'));
+    } finally {
+      setTeacherCheckBusy(false);
+    }
   };
 
   const openOverride = () => {
@@ -753,6 +942,7 @@ const UnitResultsTab = ({
         t={t}
         onOpenCell={openCell}
         onToggleStrand={toggleStrand}
+        onOpenStandard={openStartHere}
       />
     );
   };
@@ -781,12 +971,19 @@ const UnitResultsTab = ({
         showMode={Boolean(results)}
         onResponses={openResponses}
         responsesDisabled={!showGrid || gridModel.rows.length === 0}
+        onSummaryList={allStandards ? undefined : () => setNarrativeOpen(true)}
+        summariesDisabled={!resolvedUnitKey || resultsLoading}
         onRefresh={refresh}
         refreshing={unitsLoading || resultsLoading}
         onGuide={() => setGuideOpen(true)}
       />
 
       <section className="ae-surface">
+        {showStartHere && !allStandards && (
+          <p className="ae-decide-hint">
+            {t(narrow ? 'unitResults.decisions.hintNarrow' : 'unitResults.decisions.hintLine')}
+          </p>
+        )}
         {showStartHere && (
           <StartHereList items={startHereItems} t={t} onOpen={openStartHere} />
         )}
@@ -830,6 +1027,12 @@ const UnitResultsTab = ({
         history={historyEntries}
         historyLoading={historyLoading}
         historyError={historyError}
+        canManageEvidence
+        evidenceBusyId={evidenceBusyId}
+        onSetAside={setAsideEntry}
+        onUndoSetAside={undoSetAside}
+        onTeacherCheck={saveTeacherCheck}
+        teacherCheckBusy={teacherCheckBusy}
         onRecord={recordFromDrawer}
         onSupportPack={!allStandards && drawerTarget
           ? (studentId) => {
@@ -849,56 +1052,43 @@ const UnitResultsTab = ({
         onClose={() => { if (!drawerBusy) setCellTarget(null); }}
       />
 
-      <SideDrawer
-        open={responsesOpen}
-        title={t('unitResults.responses.title')}
-        closeLabel={t('unitResults.responses.close')}
-        onClose={() => setResponsesOpen(false)}
-        testId="ae-responses-drawer"
-      >
-        {cyclesError && <p className="unit-results-muted">{t('reteach.historyUnavailable')}</p>}
-        <div className="ae-ai-explain-pref">
-          <label className="ae-ai-explain-toggle">
-            <input
-              type="checkbox"
-              checked={aiExplainOn}
-              disabled={aiExplainBusy}
-              onChange={(event) => toggleAiExplain(event.target.checked)}
-            />
-            <span>{t('aiExplain.toggle')}</span>
-          </label>
-          <p className="ae-drawer-muted">{t('aiExplain.hint')}</p>
-        </div>
-        <div className="unit-results-decisions">
-          {standards.map((standard) => {
-            const summary = summaryMap.get(standard.id);
-            const cycle = cycleByStandard.get(String(standard.id)) || null;
-            return (
-              <StandardDecisionCard
-                key={standard.id}
-                standard={standard}
-                summary={summary}
-                students={students}
-                t={t}
-                cycle={cycle}
-                readOnly={allStandards}
-                busy={creatingStandardId === String(standard.id) || closingStandardId === String(standard.id)}
-                onDecide={(choice, studentIds) => recordDecision(standard, summary, choice, studentIds)}
-                onCloseCycle={closeCycleRound}
-                onExplain={aiExplainOn && !allStandards ? () => openExplain(standard) : undefined}
-                onMakeGroup={!allStandards ? () => openLiveGroup(standard, summary) : undefined}
-                reteach={cycle ? reteachActionsFor(standard, summary, cycle) : null}
-              />
-            );
-          })}
-        </div>
-        {sources.length > 0 && (
-          <section className="ae-drawer-section">
-            <h3>{t('unitResults.sources.title')}</h3>
-            <SourceList sources={sources} showRole t={t} />
-          </section>
-        )}
-      </SideDrawer>
+      {responsesOpen && (
+        <ResponsesWorkspace
+          open
+          narrow={narrow}
+          cards={queueCards}
+          students={students}
+          loading={resultsLoading && !results}
+          error={resultsError || ''}
+          onRetry={refresh}
+          cyclesError={Boolean(cyclesError)}
+          activeStandardId={responsesStandardId}
+          preferDetail={responsesPreferDetail}
+          onSelectStandard={setResponsesStandardId}
+          onClose={() => setResponsesOpen(false)}
+          readOnly={allStandards}
+          hasUnits={hasUnits}
+          busyStandardId={creatingStandardId}
+          closingStandardId={closingStandardId}
+          onDecide={recordDecision}
+          onCloseCycle={closeCycleRound}
+          onExplain={aiExplainOn && !allStandards ? openExplain : undefined}
+          onMakeGroup={!allStandards ? openLiveGroup : undefined}
+          reteachFor={(standard, summary, cycle) => (
+            cycle?.status === 'open' ? reteachActionsFor(standard, summary, cycle) : null
+          )}
+          bulkCandidates={bulkMoveOnCandidates}
+          onBulkMoveOn={recordBulkMoveOn}
+          bulkBusy={bulkMoveOnBusy}
+          aiExplainOn={aiExplainOn}
+          aiExplainBusy={aiExplainBusy}
+          onToggleAiExplain={toggleAiExplain}
+          previousVisitAt={lastResponsesVisitAt}
+          sinceParts={sinceParts}
+          sources={sources}
+          t={t}
+        />
+      )}
 
       {explainTarget && (
         <AiExplainModal
@@ -934,6 +1124,8 @@ const UnitResultsTab = ({
         <SupportPackModal
           target={packTarget}
           t={t}
+          initialChoice={user?.uiPreferences?.academicExcellenceSupportPack}
+          onRemember={rememberPackChoice}
           onClose={() => setPackTarget(null)}
           onSent={() => refreshCycles()}
           onCopyPrompt={() => {
@@ -956,6 +1148,21 @@ const UnitResultsTab = ({
           onClose={() => setPromptTarget(null)}
         />
       )}
+
+      <UnitNarrativePanel
+        open={narrativeOpen}
+        t={t}
+        lang={narrativeLang}
+        classId={classId}
+        subjectId={subjectId}
+        academicYear={effectiveYear}
+        unitKey={allStandards ? '' : resolvedUnitKey}
+        polishOn={narrativePolishOn}
+        onTogglePolish={(value) => dispatch(updateProfile({
+          uiPreferences: { academicExcellenceNarrativePolish: value }
+        }))}
+        onClose={() => setNarrativeOpen(false)}
+      />
 
       <CurriculumLoopGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>

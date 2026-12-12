@@ -29,6 +29,17 @@ const chosenOption = (attempt) => {
     return value ? value.slice(0, 200) : null;
 };
 
+const optionsOf = (options) => (Array.isArray(options) ? options : [])
+    .map((option) => ({
+        label: text(option?.label),
+        text: text(option?.text)
+    }))
+    .filter((option) => option.label || option.text);
+
+const blanksOf = (blanks) => (Array.isArray(blanks) ? blanks : [])
+    .map((blank) => text(blank?.id))
+    .filter(Boolean);
+
 /**
  * In-app quiz evidence (D1). A General test is a `StandardAssignment` whose
  * questions live in one pool and each carry an optional standard (C2). Answers
@@ -100,24 +111,40 @@ export const createInAppQuizEvidenceSource = ({
             school: schoolId,
             assignment: { $in: assignmentIds }
         })
-            .select('_id assignment questions._id questions.standard questions.questionText')
+            .select('_id assignment questions._id questions.standard questions.questionText questions.questionType questions.options questions.blanks')
             .lean();
 
         // Resolve each pool question to a unit standard, by id (preferred) and by
         // its text for attempts that predate the saved question id.
         const standardByQuestionId = new Map();
         const standardByQuestionText = new Map();
+        const detailsByQuestionId = new Map();
+        const detailsByQuestionText = new Map();
         for (const pool of pools) {
             const assignmentId = toId(pool.assignment);
             if (!assignmentById.has(assignmentId)) continue;
-            for (const question of Array.isArray(pool.questions) ? pool.questions : []) {
+            const questions = Array.isArray(pool.questions) ? pool.questions : [];
+            questions.forEach((question, index) => {
                 const standardId = toId(question?.standard);
-                if (!standardIdSet.has(standardId)) continue;
+                if (!standardIdSet.has(standardId)) return;
                 const questionId = toId(question?._id);
-                if (questionId) standardByQuestionId.set(`${assignmentId}:${questionId}`, standardId);
                 const questionText = text(question?.questionText);
-                if (questionText) standardByQuestionText.set(`${assignmentId}:${questionText}`, standardId);
-            }
+                const details = {
+                    questionText,
+                    questionType: text(question?.questionType),
+                    questionNumber: index + 1,
+                    options: optionsOf(question?.options),
+                    blanks: blanksOf(question?.blanks)
+                };
+                if (questionId) {
+                    standardByQuestionId.set(`${assignmentId}:${questionId}`, standardId);
+                    detailsByQuestionId.set(`${assignmentId}:${questionId}`, details);
+                }
+                if (questionText && !detailsByQuestionText.has(`${assignmentId}:${questionText}`)) {
+                    standardByQuestionText.set(`${assignmentId}:${questionText}`, standardId);
+                    detailsByQuestionText.set(`${assignmentId}:${questionText}`, details);
+                }
+            });
         }
         if (standardByQuestionId.size === 0 && standardByQuestionText.size === 0) {
             return { rows: [], sources: [] };
@@ -129,7 +156,7 @@ export const createInAppQuizEvidenceSource = ({
             student: { $in: [...studentIdSet] },
             status: { $in: EVIDENCE_STATUSES }
         })
-            .select('assignment student questionId questionText studentAnswer isCorrect teacherOverride answeredAt createdAt')
+            .select('assignment student questionId questionText questionType options blanks studentAnswer isCorrect teacherOverride answeredAt createdAt')
             .lean();
 
         // Latest answered attempt per pool question wins. Buckets are kept per
@@ -158,6 +185,9 @@ export const createInAppQuizEvidenceSource = ({
             const questionKey = `${studentId}:${standardId}:${key}`;
             const existing = latestByQuestion.get(questionKey);
             if (!existing || when >= existing.when) {
+                const details = (questionId && detailsByQuestionId.get(key))
+                    || detailsByQuestionText.get(`${assignmentId}:${text(attempt.questionText)}`)
+                    || {};
                 latestByQuestion.set(questionKey, {
                     studentId,
                     standardId,
@@ -165,6 +195,11 @@ export const createInAppQuizEvidenceSource = ({
                     questionKey: questionId || `text:${text(attempt.questionText)}`,
                     isCorrect,
                     chosenOption: chosenOption(attempt),
+                    questionText: details.questionText || text(attempt.questionText),
+                    questionType: details.questionType || text(attempt.questionType),
+                    questionNumber: details.questionNumber || null,
+                    options: details.options?.length ? details.options : optionsOf(attempt.options),
+                    blanks: details.blanks?.length ? details.blanks : blanksOf(attempt.blanks),
                     when
                 });
             }
@@ -186,7 +221,12 @@ export const createInAppQuizEvidenceSource = ({
             bucket.questions.push({
                 questionKey: entry.questionKey,
                 isCorrect: entry.isCorrect,
-                chosenOption: entry.chosenOption
+                chosenOption: entry.chosenOption,
+                questionText: entry.questionText,
+                questionType: entry.questionType,
+                questionNumber: entry.questionNumber,
+                options: entry.options,
+                blanks: entry.blanks
             });
             if (entry.when > bucket.when) bucket.when = entry.when;
         }

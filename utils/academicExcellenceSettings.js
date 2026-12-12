@@ -6,6 +6,35 @@ const DEFAULT_ACADEMIC_EXCELLENCE_RETEACH = Object.freeze({
 
 export const EVIDENCE_LIVE_LESSON_MODES = ['off', 'teaching_only', 'full'];
 
+// A6: the support pack keeps the teacher's last sizes and session type, so the
+// next pack opens pre-filled. These are the same defaults the pack service uses.
+export const DEFAULT_SUPPORT_PACK_PREFERENCES = Object.freeze({
+    practiceCount: 6,
+    recheckCount: 4,
+    sessionType: 'classwork'
+});
+
+export const SUPPORT_PACK_SESSION_TYPES = ['classwork', 'homework'];
+
+const supportPackCount = (value, fallback) => {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return fallback;
+    return Math.min(20, Math.max(1, Math.round(number)));
+};
+
+// A preference, not a rule: unknown or missing fields fall back instead of
+// failing the profile save. A non-object is not a preference at all.
+export const normalizeSupportPackPreferences = (input) => {
+    if (!isPlainObject(input)) return undefined;
+    return {
+        practiceCount: supportPackCount(input.practiceCount, DEFAULT_SUPPORT_PACK_PREFERENCES.practiceCount),
+        recheckCount: supportPackCount(input.recheckCount, DEFAULT_SUPPORT_PACK_PREFERENCES.recheckCount),
+        sessionType: SUPPORT_PACK_SESSION_TYPES.includes(input.sessionType)
+            ? input.sessionType
+            : DEFAULT_SUPPORT_PACK_PREFERENCES.sessionType
+    };
+};
+
 // D1: every assessment type is Year level / Teaching status only / Not used.
 export const EVIDENCE_TYPE_MODES = ['year_level', 'teaching_only', 'off'];
 

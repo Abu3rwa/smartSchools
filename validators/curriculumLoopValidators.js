@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+    EVIDENCE_SOURCE_TYPES,
     IMPORT_STANDARD_DECISION_ACTIONS,
     RETEACH_ACTION_TYPES,
     RETEACH_CYCLE_DECISIONS,
@@ -156,6 +157,7 @@ export const reteachCycleBodySchema = z.object({
     unitKey: z.string().trim().min(1, 'Unit key is required').max(64),
     standardId: objectIdString,
     decision: z.enum(RETEACH_CYCLE_DECISIONS).optional(),
+    note: z.string().trim().max(500).optional(),
     studentIds: z.array(objectIdString).max(200).optional()
 }).passthrough();
 
@@ -189,7 +191,8 @@ const reteachActionSchema = z.object({
 
 export const reteachCycleUpdateBodySchema = z.union([
     z.object({ status: z.literal('closed') }).passthrough(),
-    z.object({ action: reteachActionSchema }).passthrough()
+    z.object({ action: reteachActionSchema }).passthrough(),
+    z.object({ note: z.string().trim().max(500) }).passthrough()
 ]);
 
 export const supportPackBodySchema = z.object({
@@ -204,4 +207,51 @@ export const supportPromptQuerySchema = z.object({
     kind: z.enum(['questions', 'lesson', 'task']).optional(),
     lang: z.enum(['en', 'ar']).optional(),
     count: z.coerce.number().int().min(1).max(20).optional()
+}).passthrough();
+
+export const responsesVisitBodySchema = z.object({
+    // '' is the class-level "All standards" view.
+    unitKey: z.string().trim().max(64).optional()
+}).passthrough();
+
+export const setAsideBodySchema = z.object({
+    studentId: objectIdString,
+    standardId: objectIdString,
+    sourceType: z.enum(EVIDENCE_SOURCE_TYPES),
+    sourceId: z.string().trim().min(1, 'An answer set is required').max(128),
+    sourceTitle: z.string().trim().max(300).optional(),
+    evidenceDate: z.coerce.date().optional(),
+    percent: z.coerce.number().min(0).max(100).optional(),
+    reason: z.string().trim().min(3, 'A reason is required').max(500)
+}).passthrough();
+
+export const setAsideIdParamSchema = z.object({
+    id: objectIdString
+}).passthrough();
+
+export const teacherCheckBodySchema = z.object({
+    standardId: objectIdString,
+    studentId: objectIdString,
+    score: z.number().int('The score must be a whole number').min(0).max(4),
+    countsYear: z.boolean().optional()
+}).passthrough();
+
+export const narrativeQuerySchema = curriculumUnitsQuerySchema.extend({
+    unitKey: z.string().trim().min(1, 'Unit key is required').max(64),
+    lang: z.enum(['en', 'ar']).optional()
+});
+
+export const narrativeStudentParamSchema = z.object({
+    studentId: objectIdString
+}).passthrough();
+
+export const narrativeAcceptBodySchema = z.object({
+    // The locked template (placeholders), never the filled sentence, so the
+    // server re-validates and re-fills every number it stored.
+    template: z.string().trim().min(1, 'The sentence template is required').max(6000)
+}).passthrough();
+
+export const narrativeStudentBodySchema = z.object({
+    nextStep: z.string().trim().max(500),
+    phraseKey: z.string().trim().max(40).optional()
 }).passthrough();

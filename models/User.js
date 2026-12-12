@@ -410,6 +410,19 @@ const userSchema = new mongoose.Schema({
         academicExcellenceAiExplain: {
             type: Boolean,
             default: false
+        },
+        // D6: optional AI polish for the unit summary sentences. Off unless the
+        // teacher opts in; the app's own wording is always shown beside it.
+        academicExcellenceNarrativePolish: {
+            type: Boolean,
+            default: false
+        },
+        // A6: the support pack's last sizes and session type. Absent until the
+        // teacher sends a pack, and additive for existing accounts.
+        academicExcellenceSupportPack: {
+            practiceCount: Number,
+            recheckCount: Number,
+            sessionType: String
         }
     }
 }, {

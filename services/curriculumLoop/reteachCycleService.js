@@ -91,6 +91,7 @@ const serializeCycle = (cycle = {}) => ({
     unitKey: String(cycle.unitKey || ''),
     standardId: toId(cycle.standard),
     decision: cycle.decision,
+    decisionNote: String(cycle.decisionNote || ''),
     studentIds: (Array.isArray(cycle.students) ? cycle.students : []).map(toId),
     actions: (Array.isArray(cycle.actions) ? cycle.actions : []).map((action) => ({
         type: action.type,
@@ -229,6 +230,7 @@ export const createReteachCycleService = ({
         unitKey,
         standardId,
         decision,
+        note,
         studentIds
     }) => {
         await authorize({ req, classId, subjectId });
@@ -299,6 +301,7 @@ export const createReteachCycleService = ({
             unitKey,
             standard: standardId,
             decision: resolvedDecision,
+            decisionNote: String(note || '').trim(),
             students: targetIds,
             actions: [],
             baseline: {
@@ -483,7 +486,16 @@ export const createReteachCycleService = ({
         return serializeCycle(cycle);
     };
 
-    const updateCycle = async ({ req, id, action, status }) => {
+    const updateCycle = async ({ req, id, action, status, note }) => {
+        if (note !== undefined) {
+            const cycle = await loadCycle({ req, id });
+            assertCondition(cycle.status === 'open', 409, 'This reteach cycle is closed', {
+                code: 'RETEACH_CYCLE_CLOSED'
+            });
+            cycle.decisionNote = String(note || '').trim();
+            await cycle.save();
+            return serializeCycle(cycle);
+        }
         if (status) {
             assertCondition(status === 'closed', 400, 'Only closing a cycle is supported', {
                 code: 'RETEACH_UPDATE_INVALID'

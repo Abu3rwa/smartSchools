@@ -1,0 +1,234 @@
+// The teacher queue for "Responses per standard". One lane per standard, and
+// the lane only moves when the engine's numbers move: this module never invents
+// a count, and it never decides anything for the teacher.
+
+export const QUEUE_LANES = Object.freeze([
+  'needs_decision',
+  'ready_to_close',
+  'support_running',
+  'on_track',
+  'not_enough'
+]);
+
+export const LANE_LABEL_KEYS = Object.freeze({
+  needs_decision: 'responses.lanes.needsDecision',
+  ready_to_close: 'responses.lanes.readyToClose',
+  support_running: 'responses.lanes.supportRunning',
+  on_track: 'responses.lanes.onTrack',
+  not_enough: 'responses.lanes.notEnough'
+});
+
+export const LANE_HINT_KEYS = Object.freeze({
+  needs_decision: 'responses.lanes.needsDecisionHint',
+  ready_to_close: 'responses.lanes.readyToCloseHint',
+  support_running: 'responses.lanes.supportRunningHint',
+  on_track: 'responses.lanes.onTrackHint',
+  not_enough: 'responses.lanes.notEnoughHint'
+});
+
+const count = (value) => Number(value) || 0;
+
+export const assessedOf = (summary = {}) => count(summary.met) + count(summary.notYet);
+
+// "Not enough answers" is the engine's own instructional minimum, not a
+// second threshold invented here.
+export const laneForStandard = ({ summary, cycle, minPoints = 3 } = {}) => {
+  const assessed = assessedOf(summary);
+  if (assessed === 0 || assessed < count(minPoints)) return 'not_enough';
+  if (cycle?.status === 'open') {
+    return cycle.outcomes?.readyToClose ? 'ready_to_close' : 'support_running';
+  }
+  if (cycle?.decision === 'move_on') return 'on_track';
+  if (count(summary.notYet) === 0) return 'on_track';
+  return 'needs_decision';
+};
+
+// The one main button a card offers. It follows the engine's suggestion so the
+// card face never argues with its own numbers; the other choices stay one More
+// tap away.
+export const primaryActionFor = ({ lane, decision } = {}) => {
+  if (lane === 'ready_to_close') return 'close_cycle';
+  if (lane === 'support_running') return 'build_pack';
+  if (lane !== 'needs_decision') return null;
+  if (decision === 'move_on') return 'move_on';
+  if (decision === 'whole_class') return 'reteach';
+  if (decision === 'individual' || decision === 'small_group') return 'support';
+  return null;
+};
+
+export const PRIMARY_ACTION_LABEL_KEYS = Object.freeze({
+  move_on: 'unitResults.decisions.moveOn',
+  support: 'unitResults.decisions.support',
+  reteach: 'unitResults.decisions.reteach',
+  build_pack: 'supportPack.build',
+  close_cycle: 'unitResults.cycle.close',
+  make_group: 'liveGroup.button'
+});
+
+// The "Why this suggestion" line: a descriptor of the real numbers behind the
+// lane, rendered by the caller in the teacher's language.
+export const whyForStandard = ({ summary, cycle, minPoints = 3 } = {}) => {
+  const lane = laneForStandard({ summary, cycle, minPoints });
+  const assessed = assessedOf(summary);
+  const notYet = count(summary.notYet);
+  const met = count(summary.met);
+  if (lane === 'not_enough') {
+    return { key: 'responses.why.notEnough', values: { assessed, minPoints: count(minPoints) || 3 } };
+  }
+  if (lane === 'ready_to_close') {
+    return {
+      key: 'responses.why.readyToClose',
+      values: {
+        supported: count(cycle?.outcomes?.counts?.supported),
+        metAfterSupport: count(cycle?.outcomes?.counts?.metAfterSupport)
+      }
+    };
+  }
+  if (lane === 'support_running') {
+    return {
+      key: 'responses.why.supportRunning',
+      values: { supported: count(cycle?.outcomes?.counts?.supported) || (cycle?.studentIds?.length ?? 0) }
+    };
+  }
+  if (lane === 'on_track') {
+    return { key: 'responses.why.onTrack', values: { met, assessed } };
+  }
+  if (summary?.decision === 'whole_class') {
+    return { key: 'responses.why.wholeClass', values: { notYet, assessed } };
+  }
+  if (summary?.decision === 'small_group') {
+    return { key: 'responses.why.smallGroup', values: { notYet, assessed } };
+  }
+  return { key: 'responses.why.individual', values: { notYet, assessed } };
+};
+
+// A standard may be moved on in bulk only when the engine already sees no
+// student not yet secure, the answers are enough to say so, and no support
+// round is still open.
+export const isBulkMoveOnEligible = ({ summary, cycle, minPoints = 3 } = {}) => {
+  const assessed = assessedOf(summary);
+  if (assessed < count(minPoints) || count(summary?.notYet) > 0) return false;
+  if (cycle?.status === 'open') return false;
+  if (cycle?.decision === 'move_on') return false;
+  return true;
+};
+
+export const selectBulkMoveOnCandidates = ({ standards = [], summaries = [], cyclesByStandard, minPoints = 3 } = {}) => {
+  const summaryById = new Map(
+    (Array.isArray(summaries) ? summaries : []).map((summary) => [String(summary.standardId), summary])
+  );
+  const candidates = [];
+  for (const standard of Array.isArray(standards) ? standards : []) {
+    const summary = summaryById.get(String(standard.id));
+    if (!summary) continue;
+    const cycle = cyclesByStandard?.get(String(standard.id)) || null;
+    if (isBulkMoveOnEligible({ summary, cycle, minPoints })) {
+      candidates.push({ standard, summary, cycle });
+    }
+  }
+  return candidates;
+};
+
+// Cards grouped by lane, in the order the queue shows them.
+export const groupByLane = (cards = []) => {
+  const groups = new Map(QUEUE_LANES.map((lane) => [lane, []]));
+  for (const card of Array.isArray(cards) ? cards : []) {
+    if (!card?.lane || !groups.has(card.lane)) continue;
+    groups.get(card.lane).push(card);
+  }
+  return QUEUE_LANES.map((lane) => ({ lane, cards: groups.get(lane) }));
+};
+
+export const laneCounts = (cards = []) => {
+  const counts = {};
+  for (const lane of QUEUE_LANES) counts[lane] = 0;
+  for (const card of Array.isArray(cards) ? cards : []) {
+    if (card?.lane && counts[card.lane] !== undefined) counts[card.lane] += 1;
+  }
+  return counts;
+};
+
+// The re-checks already used per standard, counted across the cycles the page
+// has loaded. The server owns the real cap check; this only keeps the card from
+// offering a step the school's limit already rules out.
+export const buildRecheckUsage = ({ cycles = [], cap = 0 } = {}) => {
+  const max = Number(cap) > 0 ? Number(cap) : 0;
+  const usedByStandard = new Map();
+  for (const cycle of Array.isArray(cycles) ? cycles : []) {
+    const standardId = String(cycle?.standardId || '');
+    if (!standardId) continue;
+    const used = (Array.isArray(cycle?.actions) ? cycle.actions : [])
+      .filter((action) => action?.type === 'recheck').length;
+    usedByStandard.set(standardId, (usedByStandard.get(standardId) || 0) + used);
+  }
+  const usage = new Map();
+  for (const [standardId, used] of usedByStandard) {
+    if (used === 0) continue;
+    usage.set(standardId, { used, cap: max, exhausted: max > 0 && used >= max });
+  }
+  return usage;
+};
+
+export const recheckUsageFor = (usage, standardId) => (
+  usage?.get(String(standardId)) || { used: 0, cap: 0, exhausted: false }
+);
+
+// Students who sat the re-check and are still not yet. The cycle's outcome
+// already allows for evidence dated after the round started; this only counts
+// the submitted re-checks so the card can suggest a different kind of help.
+export const stillNotYetAfterRecheck = (cycle) => {
+  const outcomes = Array.isArray(cycle?.outcomes?.students) ? cycle.outcomes.students : [];
+  return outcomes.filter((student) => student?.recheckSubmitted && student?.outcome === 'still_not_yet');
+};
+
+export const buildQueueCards = ({
+  standards = [],
+  summaries = [],
+  cyclesByStandard,
+  minPoints = 3,
+  recheckUsageByStandard
+} = {}) => {
+  const summaryById = new Map(
+    (Array.isArray(summaries) ? summaries : []).map((summary) => [String(summary.standardId), summary])
+  );
+  const cards = [];
+  for (const standard of Array.isArray(standards) ? standards : []) {
+    const summary = summaryById.get(String(standard.id)) || null;
+    if (!summary) continue;
+    const cycle = cyclesByStandard?.get(String(standard.id)) || null;
+    const lane = laneForStandard({ summary, cycle, minPoints });
+    cards.push({
+      standard,
+      summary,
+      cycle,
+      lane,
+      primary: primaryActionFor({ lane, decision: summary.decision }),
+      why: whyForStandard({ summary, cycle, minPoints }),
+      recheck: recheckUsageFor(recheckUsageByStandard, standard.id)
+    });
+  }
+  return cards;
+};
+
+// Teacher-facing record of a remembered pack choice. Only whole numbers in the
+// service's own 1–20 range survive; anything else falls back to the defaults.
+export const SUPPORT_PACK_DEFAULT_CHOICE = Object.freeze({
+  practiceCount: 6,
+  recheckCount: 4,
+  sessionType: 'classwork'
+});
+
+const clampCount = (value, fallback) => {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.min(20, Math.max(1, Math.round(number)));
+};
+
+export const normalizePackChoice = (choice) => {
+  if (!choice || typeof choice !== 'object') return { ...SUPPORT_PACK_DEFAULT_CHOICE };
+  return {
+    practiceCount: clampCount(choice.practiceCount, SUPPORT_PACK_DEFAULT_CHOICE.practiceCount),
+    recheckCount: clampCount(choice.recheckCount, SUPPORT_PACK_DEFAULT_CHOICE.recheckCount),
+    sessionType: choice.sessionType === 'homework' ? 'homework' : 'classwork'
+  };
+};

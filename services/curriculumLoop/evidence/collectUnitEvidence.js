@@ -10,6 +10,9 @@ import { gradebookEvidenceSource } from './gradebookEvidenceSource.js';
 import { googleFormEvidenceSource } from './googleFormEvidenceSource.js';
 import { inAppQuizEvidenceSource } from './inAppQuizEvidenceSource.js';
 import { liveLessonEvidenceSource } from './liveLessonEvidenceSource.js';
+import { teacherCheckEvidenceSource } from './teacherCheckEvidenceSource.js';
+import { setAsideKeyOf } from '../setAsideKey.js';
+import StandardEvidenceSetAside from '../../../models/StandardEvidenceSetAside.js';
 
 const toId = (value) => (value ? String(value) : '');
 
@@ -21,6 +24,7 @@ export const linkKeyFor = (sourceType, sourceId) => {
     if (sourceType === 'in_app_quiz') return `standard_assignment:${toId(sourceId)}`;
     if (sourceType === 'google_form') return `google_form:${toId(sourceId)}`;
     if (sourceType === 'live_lesson') return `live_lesson:${toId(sourceId)}`;
+    if (sourceType === 'teacher_check') return `teacher_check:${toId(sourceId)}`;
     return `gradebook_assessment:${toId(sourceId)}`;
 };
 
@@ -49,9 +53,10 @@ export const createCollectUnitEvidence = ({
     formSource = googleFormEvidenceSource,
     inAppQuizSource = inAppQuizEvidenceSource,
     liveLessonSource = liveLessonEvidenceSource,
+    teacherCheckSource = teacherCheckEvidenceSource,
     loadRoster = listClassStudents,
     evidenceSettingsLoader = getEffectiveEvidenceSettings,
-    models = { CurriculumUnitAssessment }
+    models = { CurriculumUnitAssessment, StandardEvidenceSetAside }
 } = {}) => {
     const collectUnitEvidence = async ({
         schoolId,
@@ -99,13 +104,25 @@ export const createCollectUnitEvidence = ({
             academicYearDateRange
         };
 
-        const [testResult, practiceResult, quizResult, formResult, inAppQuizResult, liveLessonResult, links] = await Promise.all([
+        const [testResult, practiceResult, quizResult, formResult, inAppQuizResult, liveLessonResult, teacherCheckResult, setAsides, links] = await Promise.all([
             testSource.collect(scope),
             practiceSource.collect(scope),
             quizSource.collect(scope),
             formSource.collect(scope),
             inAppQuizSource.collect(scope),
             liveLessonSource.collect(scope),
+            teacherCheckSource.collect(scope),
+            models.StandardEvidenceSetAside.find({
+                school: schoolId,
+                class: classId,
+                subject: subjectId,
+                academicYear,
+                standard: { $in: standardIds },
+                student: { $in: studentIds },
+                restored: false
+            })
+                .select('student standard sourceType sourceId')
+                .lean(),
             models.CurriculumUnitAssessment.find({
                 school: schoolId,
                 class: classId,
@@ -116,6 +133,16 @@ export const createCollectUnitEvidence = ({
                 .select('role sourceType standardAssignment assessmentGroupId googleFormAssignment')
                 .lean()
         ]);
+
+        // An answer set the teacher set aside is skipped for every count,
+        // decision and reported level — this is the single place that rule is
+        // applied.
+        const setAsideKeys = new Set((Array.isArray(setAsides) ? setAsides : []).map((entry) => setAsideKeyOf({
+            studentId: entry.student,
+            standardId: entry.standard,
+            sourceType: entry.sourceType,
+            sourceId: entry.sourceId
+        })));
 
         const roleByLinkKey = new Map();
         for (const link of links) {
@@ -133,7 +160,8 @@ export const createCollectUnitEvidence = ({
             ...quizResult.rows,
             ...formResult.rows,
             ...inAppQuizResult.rows,
-            ...liveLessonResult.rows
+            ...liveLessonResult.rows,
+            ...teacherCheckResult.rows
         ]
             .map((row) => {
                 const role = roleByLinkKey.get(rowLinkKey(row)) || null;
@@ -143,6 +171,7 @@ export const createCollectUnitEvidence = ({
                     purpose: resolveRowPurpose(row, role)
                 };
             })
+            .filter((row) => !setAsideKeys.has(setAsideKeyOf(row)))
             .sort((a, b) => b.date - a.date);
 
         // Carry the row's derived purpose onto its source so the hub can label an
@@ -160,7 +189,8 @@ export const createCollectUnitEvidence = ({
             ...quizResult.sources,
             ...formResult.sources,
             ...inAppQuizResult.sources,
-            ...liveLessonResult.sources
+            ...liveLessonResult.sources,
+            ...teacherCheckResult.sources
         ]) {
             const key = sourceLinkKey(source);
             if (sourceByKey.has(key)) continue;

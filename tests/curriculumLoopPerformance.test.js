@@ -150,7 +150,7 @@ test('unit results keep 30 students x 3 standards x 12 assessments under one sec
 
 test('evidence collection merges a full year of rows under one second', async () => {
     const rows = evidenceRows.map((row) => ({ ...row, sourceType: 'standards_test', sourceId: 'sa-1', sourceTitle: 'Unit test' }));
-    const callCounts = { loadRoster: 0, test: 0, practice: 0, quiz: 0, form: 0, inApp: 0, live: 0, settings: 0 };
+    const callCounts = { loadRoster: 0, test: 0, practice: 0, quiz: 0, form: 0, inApp: 0, live: 0, teacherCheck: 0, settings: 0 };
     const empty = { rows: [], sources: [] };
     const source = (name, payload) => ({
         collect: async () => {
@@ -169,6 +169,7 @@ test('evidence collection merges a full year of rows under one second', async ()
         formSource: source('form', empty),
         inAppQuizSource: source('inApp', empty),
         liveLessonSource: source('live', empty),
+        teacherCheckSource: source('teacherCheck', empty),
         evidenceSettingsLoader: async () => {
             callCounts.settings += 1;
             return {};
@@ -193,6 +194,11 @@ test('evidence collection merges a full year of rows under one second', async ()
                         }]
                     })
                 })
+            },
+            StandardEvidenceSetAside: {
+                find: () => ({
+                    select: () => ({ lean: async () => [] })
+                })
             }
         }
     });
@@ -211,6 +217,6 @@ test('evidence collection merges a full year of rows under one second', async ()
     assert.equal(collected.rows.length, rows.length);
     assert.equal(collected.sources.length, 1);
     assert.equal(collected.rows[0].purpose, 'summative');
-    assert.deepEqual(callCounts, { loadRoster: 1, test: 1, practice: 1, quiz: 1, form: 1, inApp: 1, live: 1, settings: 1 });
+    assert.deepEqual(callCounts, { loadRoster: 1, test: 1, practice: 1, quiz: 1, form: 1, inApp: 1, live: 1, teacherCheck: 1, settings: 1 });
     assert.ok(duration < TIME_BUDGET_MS, `evidence merge took ${duration.toFixed(1)} ms`);
 });

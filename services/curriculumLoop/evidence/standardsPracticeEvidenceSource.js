@@ -31,6 +31,17 @@ const chosenOption = (attempt) => {
     return value ? value.slice(0, 200) : null;
 };
 
+const optionsOf = (options) => (Array.isArray(options) ? options : [])
+    .map((option) => ({
+        label: text(option?.label),
+        text: text(option?.text)
+    }))
+    .filter((option) => option.label || option.text);
+
+const blanksOf = (blanks) => (Array.isArray(blanks) ? blanks : [])
+    .map((blank) => text(blank?.id))
+    .filter(Boolean);
+
 // A practice assignment counts by the kind the teacher gave it: homework and
 // classwork follow their own type's mode. A plain practice session is always
 // teaching status only, so practice can never set the reported level.
@@ -107,7 +118,7 @@ export const createStandardsPracticeEvidenceSource = ({
             student: { $in: [...studentIdSet] },
             status: { $in: EVIDENCE_STATUSES }
         })
-            .select('assignment student standard questionId questionText studentAnswer isCorrect teacherOverride attemptNumber answeredAt createdAt')
+            .select('assignment student standard questionId questionText questionType options blanks studentAnswer isCorrect teacherOverride attemptNumber answeredAt createdAt')
             .lean();
 
         const firstByQuestion = new Map();
@@ -149,6 +160,10 @@ export const createStandardsPracticeEvidenceSource = ({
                     questionKey,
                     isCorrect,
                     chosenOption: chosenOption(attempt),
+                    questionText,
+                    questionType: text(attempt.questionType),
+                    options: optionsOf(attempt.options),
+                    blanks: blanksOf(attempt.blanks),
                     when,
                     number
                 });
@@ -171,7 +186,11 @@ export const createStandardsPracticeEvidenceSource = ({
             bucket.questions.push({
                 questionKey: entry.questionKey,
                 isCorrect: entry.isCorrect,
-                chosenOption: entry.chosenOption
+                chosenOption: entry.chosenOption,
+                questionText: entry.questionText,
+                questionType: entry.questionType,
+                options: entry.options,
+                blanks: entry.blanks
             });
             if (entry.when > bucket.when) bucket.when = entry.when;
         }

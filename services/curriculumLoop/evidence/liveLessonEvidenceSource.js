@@ -23,6 +23,28 @@ const responseOption = (response) => {
     return value ? value.slice(0, 200) : null;
 };
 
+const optionText = (options, optionId) => {
+    const id = String(optionId || '').trim();
+    if (!id) return null;
+    const match = (Array.isArray(options) ? options : [])
+        .find((option) => String(option?.id || '').trim() === id);
+    return match ? String(match.text || '').trim() || null : null;
+};
+
+const slideDetails = (question) => ({
+    questionText: String(question?.prompt || '').trim(),
+    questionType: String(question?.kind || '').trim(),
+    options: (Array.isArray(question?.options) ? question.options : [])
+        .map((option) => ({
+            label: String(option?.id || '').trim(),
+            text: String(option?.text || '').trim()
+        }))
+        .filter((option) => option.label || option.text),
+    blanks: (Array.isArray(question?.blanks) ? question.blanks : [])
+        .map((blank) => String(blank?.id || '').trim())
+        .filter(Boolean)
+});
+
 const sessionDate = (session) => session?.endedAt || session?.startedAt || null;
 
 /**
@@ -84,14 +106,19 @@ export const createLiveLessonEvidenceSource = ({
         // An explicit standardId wins; otherwise fall back to a "Standard: <code>"
         // line in the speaker notes, matched only against this unit's standards.
         const standardBySlide = new Map();
+        const detailsBySlide = new Map();
         const sessionById = new Map();
         const noteCandidates = [];
         for (const session of sessions) {
             const sessionId = toId(session._id);
             sessionById.set(sessionId, session);
             const slides = Array.isArray(session.lessonSnapshot?.slides) ? session.lessonSnapshot.slides : [];
+            let questionNumber = 0;
             for (const slide of slides) {
+                if (!slide?.question) continue;
+                questionNumber += 1;
                 const key = `${sessionId}:${toId(slide._id)}`;
+                detailsBySlide.set(key, { ...slideDetails(slide.question), questionNumber });
                 const explicit = toId(slide?.question?.standardId);
                 if (explicit && standardIdSet.has(explicit)) {
                     standardBySlide.set(key, explicit);
@@ -158,10 +185,20 @@ export const createLiveLessonEvidenceSource = ({
                 buckets.set(bucketKey, { studentId, standardId, sessionId, questions: [], earned: 0 });
             }
             const bucket = buckets.get(bucketKey);
+            const slideId = toId(response.slideId);
+            const details = detailsBySlide.get(`${sessionId}:${slideId}`) || {};
+            const chosenLabel = optionText(details.options, response?.selectedOptionId);
             bucket.questions.push({
-                questionKey: toId(response.slideId),
+                questionKey: slideId,
                 isCorrect: credit >= 1,
-                chosenOption: responseOption(response)
+                // Prefer the option's readable text; a raw option id is never
+                // shown to the teacher.
+                chosenOption: chosenLabel || responseOption(response),
+                questionText: details.questionText,
+                questionType: details.questionType,
+                questionNumber: details.questionNumber,
+                options: details.options,
+                blanks: details.blanks
             });
             bucket.earned += Math.min(1, Math.max(0, number(credit) ?? 0));
         }

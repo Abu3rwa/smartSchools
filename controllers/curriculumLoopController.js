@@ -17,6 +17,11 @@ import { standardLiveGroupService } from '../services/curriculumLoop/standardLiv
 import { standardLevelOverrideService } from '../services/curriculumLoop/standardLevelOverrideService.js';
 import { currentUnitService } from '../services/curriculumLoop/currentUnitService.js';
 import { adminSummaryService } from '../services/curriculumLoop/adminSummaryService.js';
+import { lastSeenService } from '../services/curriculumLoop/lastSeenService.js';
+import { standardEvidenceSetAsideService } from '../services/curriculumLoop/standardEvidenceSetAsideService.js';
+import { teacherCheckService } from '../services/curriculumLoop/teacherCheckService.js';
+import { narrativeService } from '../services/curriculumLoop/narrativeService.js';
+import { sendPrintableHtml } from '../utils/printableHtml.js';
 
 const createJsonHandler = (statusCode, action) => asyncHandler(async (req, res) => (
     res.status(statusCode).json({ success: true, data: await action({ req }) })
@@ -28,6 +33,12 @@ const unitScope = (req) => ({
     classId: req.query.classId,
     subjectId: req.query.subjectId,
     academicYear: req.query.academicYear
+});
+
+const narrativeScope = (req) => ({
+    ...unitScope(req),
+    unitKey: req.query.unitKey,
+    lang: req.query.lang || 'en'
 });
 
 const assessmentLinkFields = (body = {}) => ({
@@ -63,7 +74,11 @@ export const createCurriculumLoopController = ({
     liveGroupService = standardLiveGroupService,
     overrideService = standardLevelOverrideService,
     currentUnit = currentUnitService,
-    summaryService = adminSummaryService
+    summaryService = adminSummaryService,
+    visitService = lastSeenService,
+    setAsideStore = standardEvidenceSetAsideService,
+    teacherCheckStore = teacherCheckService,
+    narrative = narrativeService
 } = {}) => ({
     previewCurriculumMapCsvImportController: createJsonHandler(
         200,
@@ -131,6 +146,7 @@ export const createCurriculumLoopController = ({
         unitKey: req.body.unitKey,
         standardId: req.body.standardId,
         decision: req.body.decision,
+        note: req.body.note,
         studentIds: req.body.studentIds
     })),
     listReteachCyclesController: createJsonHandler(200, ({ req }) => reteachService.listCycles({
@@ -147,7 +163,8 @@ export const createCurriculumLoopController = ({
         req,
         id: req.params.id,
         action: req.body.action,
-        status: req.body.status
+        status: req.body.status,
+        note: req.body.note
     })),
     getSupportPackController: createJsonHandler(200, ({ req }) => packService.getPreview({
         req,
@@ -238,7 +255,66 @@ export const createCurriculumLoopController = ({
         req,
         mapId: req.params.mapId,
         unitKey: req.body.unitKey
-    }))
+    })),
+    recordResponsesVisitController: createJsonHandler(200, ({ req }) => visitService.recordVisit({
+        req,
+        ...unitScope(req),
+        unitKey: req.body?.unitKey || ''
+    })),
+    createStandardSetAsideController: createJsonHandler(201, ({ req }) => setAsideStore.createSetAside({
+        req,
+        ...unitScope(req),
+        studentId: req.body.studentId,
+        standardId: req.body.standardId,
+        sourceType: req.body.sourceType,
+        sourceId: req.body.sourceId,
+        sourceTitle: req.body.sourceTitle,
+        evidenceDate: req.body.evidenceDate,
+        percent: req.body.percent,
+        reason: req.body.reason
+    })),
+    restoreStandardSetAsideController: createJsonHandler(200, ({ req }) => setAsideStore.restoreSetAside({
+        req,
+        id: req.params.id
+    })),
+    saveTeacherCheckController: createJsonHandler(200, ({ req }) => teacherCheckStore.saveCheck({
+        req,
+        ...unitScope(req),
+        studentId: req.body.studentId,
+        standardId: req.body.standardId,
+        score: req.body.score,
+        countsYear: req.body.countsYear
+    })),
+    getUnitNarrativeController: createJsonHandler(200, ({ req }) => narrative.getNarrative({
+        req,
+        ...narrativeScope(req)
+    })),
+    polishUnitNarrativeController: createJsonHandler(200, ({ req }) => narrative.polishClass({
+        req,
+        ...narrativeScope(req)
+    })),
+    acceptUnitNarrativeController: createJsonHandler(200, ({ req }) => narrative.acceptClassWording({
+        req,
+        ...narrativeScope(req),
+        template: req.body.template
+    })),
+    saveStudentNarrativeController: createJsonHandler(200, ({ req }) => narrative.saveStudentSummary({
+        req,
+        ...narrativeScope(req),
+        studentId: req.params.studentId,
+        nextStep: req.body.nextStep,
+        phraseKey: req.body.phraseKey
+    })),
+    getStudentParentSheetController: asyncHandler(async (req, res) => {
+        const sheet = await narrative.getParentSheet({
+            req,
+            ...narrativeScope(req),
+            studentId: req.params.studentId
+        });
+        return sendPrintableHtml(res, sheet.html, {
+            filename: `${sheet.studentName || 'student'}-${req.query.unitKey || 'unit'}-${sheet.lang}`
+        });
+    })
 });
 
 const curriculumLoopController = createCurriculumLoopController();
@@ -275,5 +351,14 @@ export const {
     listFormAssessmentsController: listFormAssessments,
     getFormQuestionTagsController: getFormQuestionTags,
     setFormQuestionTagsController: setFormQuestionTags,
-    setCurrentUnitController: setCurrentUnit
+    setCurrentUnitController: setCurrentUnit,
+    recordResponsesVisitController: recordResponsesVisit,
+    createStandardSetAsideController: createStandardSetAside,
+    restoreStandardSetAsideController: restoreStandardSetAside,
+    saveTeacherCheckController: saveTeacherCheck,
+    getUnitNarrativeController: getUnitNarrative,
+    polishUnitNarrativeController: polishUnitNarrative,
+    acceptUnitNarrativeController: acceptUnitNarrative,
+    saveStudentNarrativeController: saveStudentNarrative,
+    getStudentParentSheetController: getStudentParentSheet
 } = curriculumLoopController;

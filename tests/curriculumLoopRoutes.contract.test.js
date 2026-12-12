@@ -172,7 +172,13 @@ const unitRoutes = [
     ['GET', '/reteach-cycles/:id/support-prompt'],
     ['PUT', '/standards/:standardId/students/:studentId/level-override'],
     ['DELETE', '/standards/:standardId/students/:studentId/level-override'],
-    ['PUT', '/maps/:mapId/current-unit']
+    ['PUT', '/maps/:mapId/current-unit'],
+    ['POST', '/visits'],
+    ['GET', '/narrative'],
+    ['POST', '/narrative/polish'],
+    ['POST', '/narrative/accept'],
+    ['PUT', '/narrative/students/:studentId'],
+    ['GET', '/narrative/students/:studentId/sheet']
 ];
 
 for (const [method, routePath] of unitRoutes) {

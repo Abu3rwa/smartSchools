@@ -147,7 +147,8 @@
         "gradebook_assessment": "Gradebook quiz",
         "google_form": "Google Form quiz",
         "in_app_quiz": "In-app quiz",
-        "live_lesson": "Live lesson"
+        "live_lesson": "Live lesson",
+        "teacher_check": "Teacher check"
       },
       "questionTags": "Question tags"
     },
@@ -308,7 +309,8 @@
       "noMapHint": "No map yet — import your curriculum map. Standards with evidence are shown below.",
       "empty": "No standards have evidence for this class yet.",
       "emptyHint": "Link a standards test or tag quiz questions with standards, then check back.",
-      "recordHint": "Choose a unit above to record a decision."
+      "recordHint": "Pick a unit above to record a response.",
+      "recordHintNoUnit": "Import a curriculum map to record responses."
     },
     "grid": {
       "title": "Current status by student",
@@ -401,6 +403,13 @@
       "wholeClass": "Most assessed students are not yet secure. Reteach with the whole class before moving on.",
       "noEvidenceYet": "No evidence yet for this standard."
     },
+    "responseTag": {
+      "whole_class": "Reteach class",
+      "small_group": "Small group",
+      "individual": "Individual",
+      "move_on": "Move on",
+      "none": "Keep collecting evidence"
+    },
     "cycle": {
       "label": "Recorded response",
       "beforeAfter": "Before: {{before}} not yet · Now: {{now}} not yet",
@@ -418,6 +427,11 @@
     },
     "decisions": {
       "groupLabel": "Response for {{code}}",
+      "title": "What to do",
+      "hint": "Saves your choice. Nothing is assigned yet.",
+      "hintLine": "Click a standard's code to choose a response: move on, support, or reteach.",
+      "hintNarrow": "Open Responses to choose a response for each standard.",
+      "openFor": "Choose a response for {{code}}",
       "moveOn": "Move on",
       "support": "Move on + support some students",
       "reteach": "Reteach the class",
@@ -427,13 +441,51 @@
       "recorded": "Response recorded.",
       "recordFailed": "The response was not recorded. Try again."
     },
+    "next": {
+      "title": "Next steps",
+      "hint": "Pick an action. This standard and the chosen students are filled in already.",
+      "groupLabel": "Next steps for this standard",
+      "buildPack": "A short practice, then a re-check that opens when the practice is finished.",
+      "copyPrompt": "Copy a ready prompt to use with an AI tool you trust.",
+      "planLesson": "Open the lesson planner with this standard filled in.",
+      "assignPractice": "Open a practice assignment for the chosen students.",
+      "scheduleRecheck": "Open an assessment for the chosen students."
+    },
     "itemAnalysis": {
       "title": "Item analysis",
-      "empty": "No question-level data for this standard yet.",
-      "incorrect": "{{percent}}% answered incorrectly",
-      "mostChosen": "Most chose “{{option}}”",
-      "noMajority": "Answers were spread across options",
-      "questionFallback": "Untitled question"
+      "empty": "No responses yet for this standard.",
+      "incorrectSummary": "{{percent}}% incorrect ({{incorrect}} of {{answers}})",
+      "mostCommonWrong": "Most common wrong answer: {{answer}}",
+      "questionFallback": "Question text unavailable",
+      "questionNumber": "Q{{number}}",
+      "barLabel": "{{percent}}% answered incorrectly, {{incorrect}} of {{answers}} students",
+      "blankLabel": "Blank {{number}}",
+      "blankAnswer": "Blank {{number}}: {{value}}",
+      "showMore": "Show more",
+      "showLess": "Show less",
+      "breakdownShow": "Show answer breakdown",
+      "breakdownHide": "Hide answer breakdown",
+      "breakdownValue": "{{n}} · {{percent}}%",
+      "studentsShow": "Show students",
+      "studentsHide": "Hide students",
+      "studentsTitle": "Answered incorrectly",
+      "sortLabel": "Sort",
+      "sortIncorrect": "Most incorrect first",
+      "sortOrder": "Question order",
+      "types": {
+        "multipleChoice": "Multiple choice",
+        "trueFalse": "True / false",
+        "shortAnswer": "Short answer",
+        "fillInBlank": "Fill in the blank",
+        "multiSelect": "Multiple select",
+        "matching": "Matching",
+        "ordering": "Ordering",
+        "numeric": "Number",
+        "written": "Written response"
+      }
+    },
+    "split": {
+      "label": "Met {{met}} · Not yet {{notYet}} · Not enough evidence {{insufficient}} · No evidence {{noEvidence}}"
     },
     "sources": {
       "title": "Evidence sources",
@@ -469,7 +521,107 @@
     },
     "responses": {
       "title": "Responses per standard",
-      "close": "Close"
+      "close": "Close",
+      "prev": "Previous standard",
+      "next": "Next standard",
+      "standard": "Choose standard",
+      "position": "{{current}} of {{total}}",
+      "loading": "Loading responses…"
+    }
+  },
+  "responses": {
+    "title": "Responses per standard",
+    "close": "Close",
+    "loading": "Loading responses…",
+    "empty": "No standards to review yet.",
+    "emptyHint": "Link a standards test or tag a gradebook quiz, then check back.",
+    "lastLooked": "Last looked {{when}}",
+    "summary": "{{needs}} need a decision · {{running}} in support",
+    "itemCounts": "{{met}} met · {{notYet}} not yet · {{assessed}} assessed",
+    "backToList": "All standards",
+    "more": "More",
+    "whyLabel": "Why this suggestion:",
+    "sinceLastLook": {
+      "title": "Since you last looked",
+      "part": {
+        "new_answers": "New answers",
+        "met_after_support": "Met after support",
+        "ready_to_close": "Ready to close"
+      },
+      "hint": {
+        "new_answers": "Standards with answers added since your last visit.",
+        "met_after_support": "Standards where supported students met them after the round started.",
+        "ready_to_close": "Support rounds whose students met the standard."
+      },
+      "filtering": "Showing {{label}} · {{n}} standards",
+      "clear": "Show all standards",
+      "empty": "Nothing matches this change now.",
+      "emptyHint": "The numbers may have moved since. Show all standards to see the full queue."
+    },
+    "afterRecheck": {
+      "line": "Students still not yet after the re-check: {{n}}. Try a different kind of help, such as a teacher-led live group, instead of another practice pack.",
+      "limit": "The re-check limit for this standard is reached ({{used}} of {{max}}). Plan a teacher-led step instead.",
+      "limitTitle": "The re-check limit for this standard is reached."
+    },
+    "note": {
+      "label": "Staff note (optional)",
+      "placeholder": "Why you chose this response — only staff see this.",
+      "staffNote": "Staff note"
+    },
+    "setAside": {
+      "action": "Set aside",
+      "badge": "Set aside — not counted",
+      "reasonLabel": "Reason (required)",
+      "reasonPlaceholder": "For example: the student was absent for this test.",
+      "confirm": "Set aside this answer set",
+      "cancel": "Cancel",
+      "saving": "Saving…",
+      "done": "Answer set set aside. It no longer counts.",
+      "failed": "The answer set could not be set aside. Try again.",
+      "by": "By {{name}} on {{date}}",
+      "undo": "Undo",
+      "undone": "Answer set restored. It counts again.",
+      "undoFailed": "The answer set could not be restored. Try again."
+    },
+    "teacherCheck": {
+      "title": "Teacher check",
+      "hint": "Your own quick score for this standard, 0–4.",
+      "scoreLabel": "Score 0 to 4",
+      "countsYear": "Counts toward the year level",
+      "countsYearHint": "Leave this off to count for teaching status only.",
+      "save": "Save check",
+      "saving": "Saving…",
+      "saved": "Teacher check saved.",
+      "failed": "The teacher check could not be saved. Try again.",
+      "current": "Your current score: {{score}} / 4"
+    },
+    "lanes": {
+      "needsDecision": "Needs a decision",
+      "needsDecisionHint": "Enough answers are in; choose the next step.",
+      "readyToClose": "Ready to close",
+      "readyToCloseHint": "The supported students met the standard. Close the round.",
+      "supportRunning": "Support running",
+      "supportRunningHint": "Students are working through support. Check back after the re-check.",
+      "onTrack": "On track",
+      "onTrackHint": "No student is not yet secure. Nothing to do.",
+      "notEnough": "Not enough answers yet",
+      "notEnoughHint": "Too few answers to suggest a response. Keep collecting evidence."
+    },
+    "why": {
+      "notEnough": "{{assessed}} answers so far; {{minPoints}} are needed to suggest a response.",
+      "readyToClose": "{{metAfterSupport}} of {{supported}} supported students met the standard.",
+      "supportRunning": "{{supported}} students are in a support round.",
+      "onTrack": "{{met}} of {{assessed}} assessed students met the standard.",
+      "wholeClass": "{{notYet}} of {{assessed}} assessed students are not yet secure; the whole class is suggested for reteach.",
+      "smallGroup": "{{notYet}} of {{assessed}} assessed students are not yet secure; a small group is suggested.",
+      "individual": "{{notYet}} of {{assessed}} assessed students are not yet secure; targeted support is suggested."
+    },
+    "bulkMoveOn": {
+      "hint": "{{n}} standards have no student not yet secure.",
+      "action": "Move on for these {{n}}",
+      "working": "Recording…",
+      "recorded": "Moved on for {{n}} standards.",
+      "partial": "Some responses were not recorded. Try again."
     }
   },
   "reteach": {
@@ -786,5 +938,44 @@
       "onTrack": "On track",
       "supportOpen": "Support open"
     }
+  },
+  "narrative": {
+    "open": "Summaries",
+    "title": "Unit summaries",
+    "subtitle": "Plain sentences built from the same numbers as the grid.",
+    "classTitle": "For the whole class",
+    "studentsTitle": "For each student",
+    "approvedBadge": "Approved",
+    "stale": "The numbers changed since this wording was approved. The app sentences above are current; approve them again.",
+    "accept": "Approve these sentences",
+    "saving": "Saving…",
+    "accepted": "Wording approved.",
+    "acceptFailed": "Couldn't approve the wording.",
+    "preferenceLabel": "Allow AI polish",
+    "preferenceHint": "Off by default. Numbers are locked before the text goes to AI, and nothing is saved until you approve.",
+    "needsPreference": "Switch on Allow AI polish to use this.",
+    "polish": "Polish with AI",
+    "polishing": "Polishing…",
+    "polishFailed": "The AI changed a locked number or used wording families must not see, so the app sentences were kept.",
+    "polishEmpty": "The AI returned no wording, so the app sentences are shown.",
+    "aiWording": "AI polish (not approved yet)",
+    "usePolished": "Approve this wording",
+    "strong": "Strong in",
+    "working": "Working on",
+    "help": "Help given",
+    "nextStep": "Next step",
+    "nextStepHint": "This line appears on the parent sheet after you save it. The levels above stay exactly as the grid shows them.",
+    "nextStepSave": "Save next step",
+    "nextStepSaved": "Next step saved.",
+    "nextStepFailed": "Couldn't save the next step.",
+    "useSuggestion": "Use the suggested line",
+    "printSheet": "Print parent sheet",
+    "printing": "Preparing…",
+    "printFailed": "Couldn't prepare the parent sheet.",
+    "engineNote": "Levels and counts come from the grid and cannot be edited here; only the next step is yours to write.",
+    "studentsEmpty": "No students in this class yet.",
+    "loadFailed": "Couldn't load the summaries.",
+    "close": "Close",
+    "pickUnitFirst": "Pick a unit first."
   }
 }

@@ -1,0 +1,122 @@
+/* Teacher control additions to the cell drawer: set-aside answer sets and the
+   quick 0–4 check. Kept out of the page stylesheet so both stay readable. */
+
+.ae-history-entry.is-set-aside {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.ae-set-aside-badge {
+  display: inline-block;
+  margin-top: 0.35rem;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.ae-set-aside-reason {
+  margin: 0.3rem 0 0;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.ae-set-aside-meta {
+  margin: 0.15rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+}
+
+.ae-set-aside-link {
+  margin-top: 0.4rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent-text, #175cd3);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.ae-set-aside-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ae-set-aside-form {
+  margin-top: 0.45rem;
+}
+
+.ae-set-aside-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.ae-set-aside-label textarea {
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.8rem;
+  resize: vertical;
+}
+
+.ae-set-aside-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+
+.ae-check-scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.4rem 0;
+}
+
+.ae-check-score {
+  min-width: 2.4rem;
+  min-height: 2.4rem;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ae-check-score.is-active {
+  border-color: var(--accent-text, #175cd3);
+  background: var(--accent-bg, #eff8ff);
+  color: var(--accent-text, #175cd3);
+}
+
+.ae-check-score:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ae-check-year {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+}
+
+.ae-check-year input {
+  width: 1rem;
+  height: 1rem;
+}

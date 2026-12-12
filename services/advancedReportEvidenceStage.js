@@ -8,6 +8,7 @@ import {
   calculateAcademicPeriodRange,
   calculateReportDateRange,
 } from "../utils/reportDateRange.js";
+import { inferAcademicYear } from "../utils/academicYear.js";
 import {
   endOfDayInTimeZone,
   startOfDayInTimeZone,
@@ -212,6 +213,11 @@ export const prepareEvidenceStage = async (req, body = {}) => {
   // The list is kept whole for the draft snapshot; only enabled ones are written.
   const requestedSections = submittedSections ?? effectiveProfile?.sections ?? null;
 
+  // The standards engine is year-scoped. A school-calendar period names its
+  // year; a calendar preset takes the year the period ends in.
+  const reportAcademicYear = resolvedAcademicYear
+    || inferAcademicYear(range.endDate, student.school?.settings?.academicYearStartMonth);
+
   const evidencePack = await buildEvidencePack({
     schoolId: student.school._id,
     studentId,
@@ -219,6 +225,8 @@ export const prepareEvidenceStage = async (req, body = {}) => {
     endDate,
     classId: effectiveClassId,
     subjectId: subjectId || undefined,
+    academicYear: reportAcademicYear,
+    school: student.school,
     sources: resolvedSources,
     timeZone: schoolTimeZone,
   });

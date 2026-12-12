@@ -47,6 +47,8 @@ export const withCollectorTimeout = (promise, source, timeoutMs = COLLECTOR_TIME
  * @param {string|Date} params.startDate
  * @param {string|Date} params.endDate
  * @param {string} [params.classId]
+ * @param {string} [params.academicYear] — the school year the standards engine reads
+ * @param {object} [params.school] — school settings (academic-year start month)
  * @param {string[]} [params.sources] — subset of ALL_SOURCES to run; omitted means all, an empty array means none
  * @returns {Promise<{
  *   results: Record<string, object>,
@@ -66,6 +68,8 @@ export async function buildEvidencePack({
     endDate,
     classId,
     subjectId,
+    academicYear,
+    school,
     sources,
     timeZone
 }) {
@@ -90,6 +94,8 @@ export async function buildEvidencePack({
                         endDate,
                         classId,
                         subjectId,
+                        academicYear,
+                        school,
                         timeZone
                     }),
                     source

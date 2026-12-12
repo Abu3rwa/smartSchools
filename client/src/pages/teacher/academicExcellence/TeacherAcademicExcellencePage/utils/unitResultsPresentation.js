@@ -68,6 +68,7 @@ export const sourceTypeLabelKey = (sourceType) => {
   if (sourceType === 'google_form') return 'hub.assessments.sourceTypes.google_form';
   if (sourceType === 'in_app_quiz') return 'hub.assessments.sourceTypes.in_app_quiz';
   if (sourceType === 'live_lesson') return 'hub.assessments.sourceTypes.live_lesson';
+  if (sourceType === 'teacher_check') return 'hub.assessments.sourceTypes.teacher_check';
   return 'hub.assessments.sourceTypes.gradebook_assessment';
 };
 

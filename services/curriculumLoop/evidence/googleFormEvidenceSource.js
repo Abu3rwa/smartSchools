@@ -21,6 +21,21 @@ const answerText = (answer) => {
     return text ? text.slice(0, 200) : null;
 };
 
+// Stored metadata is not guaranteed to keep the choice list, but when it does
+// the item panel can label an option breakdown; accept strings or objects.
+const questionOptions = (question) => {
+    const raw = Array.isArray(question?.options) ? question.options : [];
+    return raw
+        .map((option) => {
+            if (typeof option === 'string') return { label: '', text: option.trim() };
+            return {
+                label: String(option?.label || '').trim(),
+                text: String(option?.text || option?.value || '').trim()
+            };
+        })
+        .filter((option) => option.label || option.text);
+};
+
 /**
  * Google Forms evidence: a quiz form's per-answer grades are summed per tagged
  * standard. A wrong objective answer counts as zero and an approved short
@@ -135,12 +150,12 @@ export const createGoogleFormEvidenceSource = ({
             const questions = Array.isArray(assignment.metadata?.googleForm?.questions)
                 ? assignment.metadata.googleForm.questions
                 : [];
-            for (const question of questions) {
+            questions.forEach((question, index) => {
                 questionById.set(
                     questionKey(toId(assignment._id), String(question.questionId || '')),
-                    question
+                    { ...question, number: index + 1 }
                 );
-            }
+            });
         }
 
         const rows = [];
@@ -196,7 +211,11 @@ export const createGoogleFormEvidenceSource = ({
                 bucket.questions.push({
                     questionKey: questionId,
                     isCorrect,
-                    chosenOption: answerText(answer)
+                    chosenOption: answerText(answer),
+                    questionText: String(question?.title || ''),
+                    questionType: String(question?.type || ''),
+                    questionNumber: question?.number || null,
+                    options: questionOptions(question)
                 });
             }
 

@@ -342,6 +342,9 @@ export const createUnitAssessmentService = ({
         const seenKeys = new Set();
 
         for (const source of (Array.isArray(evidence?.sources) ? evidence.sources : [])) {
+            // A teacher check is evidence about a standard, not an assessment to
+            // catalogue or link, so it never becomes a hub row.
+            if (source.sourceType === 'teacher_check') continue;
             const sourceId = String(source.sourceId || '');
             const key = linkKeyFor(source.sourceType, sourceId);
             const link = linkByKey.get(key) || null;

@@ -14,6 +14,19 @@ const toNumber = (value) => {
     return Number.isFinite(number) ? number : null;
 };
 
+const text = (value) => String(value || '').trim();
+
+const optionsOf = (options) => (Array.isArray(options) ? options : [])
+    .map((option) => ({
+        label: text(option?.label),
+        text: text(option?.text)
+    }))
+    .filter((option) => option.label || option.text);
+
+const blanksOf = (blanks) => (Array.isArray(blanks) ? blanks : [])
+    .map((blank) => text(blank?.id))
+    .filter(Boolean);
+
 const latestAttemptsByQuestion = (attempts = []) => {
     const byQuestion = new Map();
     for (const attempt of attempts) {
@@ -37,7 +50,11 @@ const latestAttemptsByQuestion = (attempts = []) => {
                 : Boolean(override),
             chosenOption: attempt?.studentAnswer === null || attempt?.studentAnswer === undefined
                 ? null
-                : String(attempt.studentAnswer)
+                : String(attempt.studentAnswer),
+            questionText: text(attempt.questionText),
+            questionType: text(attempt.questionType),
+            options: optionsOf(attempt.options),
+            blanks: blanksOf(attempt.blanks)
         };
     });
 };
@@ -100,7 +117,7 @@ export const createStandardsTestEvidenceSource = ({
                 assignment: { $in: assignmentIds },
                 student: { $in: [...studentIdSet] }
             })
-                .select('assignment student standard questionText studentAnswer isCorrect teacherOverride answeredAt createdAt')
+                .select('assignment student standard questionText questionType options blanks studentAnswer isCorrect teacherOverride answeredAt createdAt')
                 .lean()
         ]);
 

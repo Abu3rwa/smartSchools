@@ -536,3 +536,31 @@ test('getCycle returns outcomes, readyToClose and per-student rows', async () =>
     assert.equal(detail.students[0].recheckSubmitted, false);
     assert.equal(detail.latest.metCount, 1);
 });
+
+test('createCycle stores the optional staff note and returns it', async () => {
+    const { service, cycleStore } = makeService();
+
+    const cycle = await service.createCycle({
+        req,
+        ...scope,
+        note: '  Reteach with fraction strips  '
+    });
+
+    assert.equal(cycle.decisionNote, 'Reteach with fraction strips');
+    assert.equal(cycleStore.docs[0].decisionNote, 'Reteach with fraction strips');
+});
+
+test('an open cycle note can be edited, and a closed cycle rejects the edit', async () => {
+    const { service } = makeService();
+    const cycle = await service.createCycle({ req, ...scope, note: 'First plan' });
+
+    const patched = await service.updateCycle({ req, id: cycle.id, note: 'Second plan' });
+    assert.equal(patched.decisionNote, 'Second plan');
+
+    await service.updateCycle({ req, id: cycle.id, status: 'closed' });
+
+    await assert.rejects(
+        () => service.updateCycle({ req, id: cycle.id, note: 'Too late' }),
+        (error) => error.statusCode === 409 && error.code === 'RETEACH_CYCLE_CLOSED'
+    );
+});

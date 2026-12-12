@@ -107,6 +107,13 @@ const reteachCycleSchema = new mongoose.Schema({
         enum: RETEACH_CYCLE_DECISIONS,
         required: true
     },
+    // Staff-only context recorded with the decision. Never sent to families.
+    decisionNote: {
+        type: String,
+        trim: true,
+        default: '',
+        maxlength: 500
+    },
     students: [{
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Student'

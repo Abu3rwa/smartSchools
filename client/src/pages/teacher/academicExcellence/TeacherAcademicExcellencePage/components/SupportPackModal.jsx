@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import useFocusTrap from '../../../../../hooks/useFocusTrap';
 import curriculumLoopService from '../../../../../services/curriculumLoopService';
+import { normalizePackChoice } from '../utils/decisionQueue';
 
 const supportPackErrorMessageKey = (code) => {
   if (code === 'SUPPORT_PACK_NOT_ENOUGH_QUESTIONS') return 'supportPack.notEnough';
@@ -18,7 +19,7 @@ const supportPackErrorMessageKey = (code) => {
  * the AI is only asked at this teacher step when the teacher chooses to draft
  * the rest, and a drafted re-check waits for review before students see it.
  */
-const SupportPackModal = ({ target, t, onClose, onSent, onCopyPrompt }) => {
+const SupportPackModal = ({ target, t, onClose, onSent, onCopyPrompt, initialChoice, onRemember }) => {
   const [preview, setPreview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -31,6 +32,7 @@ const SupportPackModal = ({ target, t, onClose, onSent, onCopyPrompt }) => {
   const [formError, setFormError] = useState('');
   const [partial, setPartial] = useState(false);
   const dialogRef = useRef(null);
+  const initialChoiceRef = useRef(initialChoice);
 
   useFocusTrap({
     active: Boolean(target),
@@ -57,9 +59,14 @@ const SupportPackModal = ({ target, t, onClose, onSent, onCopyPrompt }) => {
         setSelectedIds((data?.students || [])
           .filter((student) => !focusIds || focusIds.has(String(student.id)))
           .map((student) => student.id));
-        setPracticeCount(data?.defaults?.practiceCount ?? 6);
-        setRecheckCount(data?.defaults?.recheckCount ?? 4);
-        setSessionType(data?.defaults?.sessionType ?? 'classwork');
+        // The teacher's own last choices win over the pack defaults; a first
+        // pack starts from the defaults.
+        const remembered = initialChoiceRef.current
+          ? normalizePackChoice(initialChoiceRef.current)
+          : null;
+        setPracticeCount(remembered?.practiceCount ?? data?.defaults?.practiceCount ?? 6);
+        setRecheckCount(remembered?.recheckCount ?? data?.defaults?.recheckCount ?? 4);
+        setSessionType(remembered?.sessionType ?? data?.defaults?.sessionType ?? 'classwork');
       })
       .catch((error) => {
         if (cancelled) return;
@@ -106,10 +113,12 @@ const SupportPackModal = ({ target, t, onClose, onSent, onCopyPrompt }) => {
       });
       if (result?.complete === false) {
         setPartial(true);
+        onRemember?.({ practiceCount, recheckCount, sessionType });
         toast.error(t('supportPack.partial'));
         onSent?.();
         return;
       }
+      onRemember?.({ practiceCount, recheckCount, sessionType });
       toast.success(
         result?.recheckPendingApproval
           ? t('supportPack.sentPendingApproval')

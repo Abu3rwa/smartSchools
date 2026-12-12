@@ -33,7 +33,16 @@ import {
     listFormAssessments,
     getFormQuestionTags,
     setFormQuestionTags,
-    setCurrentUnit
+    setCurrentUnit,
+    recordResponsesVisit,
+    createStandardSetAside,
+    restoreStandardSetAside,
+    saveTeacherCheck,
+    getUnitNarrative,
+    polishUnitNarrative,
+    acceptUnitNarrative,
+    saveStudentNarrative,
+    getStudentParentSheet
 } from '../controllers/curriculumLoopController.js';
 import {
     curriculumUnitsQuerySchema,
@@ -60,7 +69,15 @@ import {
     standardStudentParamSchema,
     standardHistoryQuerySchema,
     standardLiveGroupBodySchema,
-    levelOverrideBodySchema
+    levelOverrideBodySchema,
+    responsesVisitBodySchema,
+    setAsideBodySchema,
+    setAsideIdParamSchema,
+    teacherCheckBodySchema,
+    narrativeQuerySchema,
+    narrativeStudentParamSchema,
+    narrativeAcceptBodySchema,
+    narrativeStudentBodySchema
 } from '../validators/curriculumLoopValidators.js';
 
 const router = express.Router();
@@ -309,6 +326,86 @@ router.put(
         bodySchema: currentUnitBodySchema
     }),
     setCurrentUnit
+);
+
+// Records that the teacher opened the Responses workspace for this unit and
+// returns the previous visit so the screen can compare honestly.
+router.post(
+    '/visits',
+    validateRequestSchema({
+        querySchema: curriculumUnitsQuerySchema,
+        bodySchema: responsesVisitBodySchema
+    }),
+    recordResponsesVisit
+);
+
+// One answer set taken out of a student's evidence, with a required reason.
+router.post(
+    '/set-asides',
+    validateRequestSchema({
+        querySchema: curriculumUnitsQuerySchema,
+        bodySchema: setAsideBodySchema
+    }),
+    createStandardSetAside
+);
+
+router.delete(
+    '/set-asides/:id',
+    validateRequestSchema({ paramsSchema: setAsideIdParamSchema }),
+    restoreStandardSetAside
+);
+
+// The teacher's own 0–4 judgement for one student × standard.
+router.put(
+    '/teacher-checks',
+    validateRequestSchema({
+        querySchema: curriculumUnitsQuerySchema,
+        bodySchema: teacherCheckBodySchema
+    }),
+    saveTeacherCheck
+);
+
+// D1/D2: engine-numbered class and student summaries, with an optional
+// number-locked AI polish the teacher must accept.
+router.get(
+    '/narrative',
+    validateRequestSchema({ querySchema: narrativeQuerySchema }),
+    getUnitNarrative
+);
+
+router.post(
+    '/narrative/polish',
+    validateRequestSchema({ querySchema: narrativeQuerySchema }),
+    polishUnitNarrative
+);
+
+router.post(
+    '/narrative/accept',
+    validateRequestSchema({
+        querySchema: narrativeQuerySchema,
+        bodySchema: narrativeAcceptBodySchema
+    }),
+    acceptUnitNarrative
+);
+
+router.put(
+    '/narrative/students/:studentId',
+    validateRequestSchema({
+        querySchema: narrativeQuerySchema,
+        paramsSchema: narrativeStudentParamSchema,
+        bodySchema: narrativeStudentBodySchema
+    }),
+    saveStudentNarrative
+);
+
+// D3: the printable A4 parent meeting sheet for one student.
+router.get(
+    '/narrative/students/:studentId/sheet',
+    validateRequestSchema({
+        querySchema: narrativeQuerySchema,
+        paramsSchema: narrativeStudentParamSchema
+    }),
+    getStudentParentSheet
 );
 
 export default router;

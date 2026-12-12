@@ -1,4 +1,5 @@
 import api from '../config/api';
+import { printEndpoint } from '../utils/printDocument';
 
 const toData = (response) => response?.data?.data ?? {};
 
@@ -115,6 +116,15 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
+    async recordResponsesVisit({ classId, subjectId, academicYear, unitKey }) {
+        const response = await api.post(
+            '/curriculum-loop/visits',
+            { unitKey: unitKey || '' },
+            { params: scopeParams({ classId, subjectId, academicYear }) }
+        );
+        return toData(response);
+    },
+
     async getClassResults({ classId, subjectId, academicYear }) {
         const response = await api.get('/curriculum-loop/class-results', {
             params: scopeParams({ classId, subjectId, academicYear })
@@ -199,6 +209,73 @@ export const curriculumLoopService = {
             { status: 'closed' }
         );
         return toData(response);
+    },
+
+    async updateReteachCycleNote({ cycleId, note }) {
+        const response = await api.patch(
+            `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}`,
+            { note }
+        );
+        return toData(response);
+    },
+
+    async setAsideStandardEvidence({ classId, subjectId, academicYear, payload }) {
+        const response = await api.post(
+            '/curriculum-loop/set-asides',
+            payload,
+            { params: scopeParams({ classId, subjectId, academicYear }) }
+        );
+        return toData(response);
+    },
+
+    async restoreStandardEvidence({ id }) {
+        const response = await api.delete(`/curriculum-loop/set-asides/${encodeURIComponent(id)}`);
+        return toData(response);
+    },
+
+    async saveTeacherCheck({ classId, subjectId, academicYear, payload }) {
+        const response = await api.put(
+            '/curriculum-loop/teacher-checks',
+            payload,
+            { params: scopeParams({ classId, subjectId, academicYear }) }
+        );
+        return toData(response);
+    },
+
+    async getUnitNarrative({ classId, subjectId, academicYear, unitKey, lang = 'en' }) {
+        const params = { ...scopeParams({ classId, subjectId, academicYear }), unitKey, lang };
+        const response = await api.get('/curriculum-loop/narrative', { params });
+        return toData(response);
+    },
+
+    async polishUnitNarrative({ classId, subjectId, academicYear, unitKey, lang = 'en' }) {
+        const params = { ...scopeParams({ classId, subjectId, academicYear }), unitKey, lang };
+        const response = await api.post('/curriculum-loop/narrative/polish', {}, { params });
+        return toData(response);
+    },
+
+    async acceptUnitNarrative({ classId, subjectId, academicYear, unitKey, lang = 'en', template }) {
+        const params = { ...scopeParams({ classId, subjectId, academicYear }), unitKey, lang };
+        const response = await api.post('/curriculum-loop/narrative/accept', { template }, { params });
+        return toData(response);
+    },
+
+    async saveStudentNarrative({ classId, subjectId, academicYear, unitKey, lang = 'en', studentId, nextStep, phraseKey }) {
+        const params = { ...scopeParams({ classId, subjectId, academicYear }), unitKey, lang };
+        const response = await api.put(
+            `/curriculum-loop/narrative/students/${encodeURIComponent(studentId)}`,
+            { nextStep, phraseKey },
+            { params }
+        );
+        return toData(response);
+    },
+
+    printStudentParentSheet({ classId, subjectId, academicYear, unitKey, lang = 'en', studentId }) {
+        const params = { ...scopeParams({ classId, subjectId, academicYear }), unitKey, lang };
+        return printEndpoint(
+            `/curriculum-loop/narrative/students/${encodeURIComponent(studentId)}/sheet`,
+            { params }
+        );
     },
 
     async getSupportPack({ cycleId }) {

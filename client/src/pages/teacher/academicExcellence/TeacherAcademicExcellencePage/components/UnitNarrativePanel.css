@@ -1,0 +1,161 @@
+/* ── Unit narrative panel (summaries, next steps, parent sheet) ── */
+
+.narrative-panel {
+  width: min(880px, 100%);
+  max-height: 88vh;
+  overflow-y: auto;
+}
+
+.narrative-class {
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 0.9rem;
+}
+
+.narrative-text {
+  margin: 0.35rem 0;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.narrative-approved {
+  margin-top: 0.6rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle, rgba(15, 118, 110, 0.06));
+}
+
+.narrative-badge {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(15, 118, 110, 0.14);
+  color: var(--text-primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.narrative-warning {
+  margin: 0.3rem 0 0;
+  color: var(--warning-text, #b45309);
+  font-size: 0.8rem;
+}
+
+.narrative-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+}
+
+.narrative-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--text-primary);
+}
+
+.narrative-toggle input {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.narrative-polished {
+  margin-top: 0.7rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-sm);
+}
+
+.narrative-polished h4 {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.narrative-students {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.narrative-student {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.7rem;
+  background: var(--bg-card);
+}
+
+.narrative-student-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.3rem;
+}
+
+.narrative-student-head strong {
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.narrative-line {
+  margin: 0.2rem 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.narrative-label {
+  display: inline-block;
+  margin-inline-end: 0.4rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.narrative-help ul {
+  margin: 0.15rem 0 0.3rem;
+  padding-inline-start: 1.1rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.narrative-next-step {
+  margin-top: 0.4rem;
+}
+
+.narrative-next-step textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+}
+
+@media (max-width: 768px) {
+  .narrative-panel {
+    width: 100%;
+    max-height: 100%;
+    height: 100%;
+    border-radius: 0;
+  }
+
+  .narrative-actions {
+    gap: 0.4rem;
+  }
+
+  .narrative-actions .teacher-ae-btn {
+    flex: 1 1 auto;
+  }
+}

@@ -19,6 +19,7 @@ import { sendTransactionalEmail } from '../services/transactionalEmailService.js
 import { getPlatformBranding } from '../services/platformBrandingService.js';
 import { getClientUrl } from '../helpers/portalUrl.js';
 import { encryptSecret, decryptSecret } from '../utils/secretCrypto.js';
+import { normalizeSupportPackPreferences } from '../utils/academicExcellenceSettings.js';
 import { clientRedirectOrigins } from '../utils/requestOrigins.js';
 import logger from '../utils/logger.js';
 
@@ -282,7 +283,9 @@ export const login = asyncHandler(async (req, res) => {
                 permissionScopes: user.permissionScopes || {},
                 uiPreferences: {
                     headerShortcuts: normalizeHeaderShortcuts(user.uiPreferences?.headerShortcuts),
-                    academicExcellenceAiExplain: Boolean(user.uiPreferences?.academicExcellenceAiExplain)
+                    academicExcellenceAiExplain: Boolean(user.uiPreferences?.academicExcellenceAiExplain),
+                    academicExcellenceNarrativePolish: Boolean(user.uiPreferences?.academicExcellenceNarrativePolish),
+                    academicExcellenceSupportPack: normalizeSupportPackPreferences(user.uiPreferences?.academicExcellenceSupportPack)
                 }
             },
             teacherProfile,
@@ -338,6 +341,8 @@ export const getMe = asyncHandler(async (req, res) => {
                 uiPreferences: {
                     headerShortcuts: normalizeHeaderShortcuts(user.uiPreferences?.headerShortcuts),
                     academicExcellenceAiExplain: Boolean(user.uiPreferences?.academicExcellenceAiExplain),
+                    academicExcellenceNarrativePolish: Boolean(user.uiPreferences?.academicExcellenceNarrativePolish),
+                    academicExcellenceSupportPack: normalizeSupportPackPreferences(user.uiPreferences?.academicExcellenceSupportPack),
                     classworkBehaviorRules: user.uiPreferences?.classworkBehaviorRules?.length
                         ? user.uiPreferences.classworkBehaviorRules.map((rule) => ({
                             id: rule.id, label: rule.label, value: rule.value, direction: rule.direction
@@ -376,6 +381,24 @@ export const updateProfile = asyncHandler(async (req, res) => {
     const submittedAiExplain = req.body?.uiPreferences?.academicExcellenceAiExplain;
     if (submittedAiExplain !== undefined) {
         updates['uiPreferences.academicExcellenceAiExplain'] = submittedAiExplain === true;
+    }
+
+    const submittedNarrativePolish = req.body?.uiPreferences?.academicExcellenceNarrativePolish;
+    if (submittedNarrativePolish !== undefined) {
+        updates['uiPreferences.academicExcellenceNarrativePolish'] = submittedNarrativePolish === true;
+    }
+
+    const submittedSupportPack = req.body?.uiPreferences?.academicExcellenceSupportPack;
+    if (submittedSupportPack !== undefined) {
+        const normalized = normalizeSupportPackPreferences(submittedSupportPack);
+        if (!normalized) {
+            return res.status(400).json({
+                success: false,
+                message: 'Support pack preferences must be an object',
+                code: 'SUPPORT_PACK_PREFERENCES_INVALID'
+            });
+        }
+        updates['uiPreferences.academicExcellenceSupportPack'] = normalized;
     }
 
     const userToUpdate = await User.findById(req.user._id);
@@ -733,7 +756,9 @@ export const switchRole = asyncHandler(async (req, res) => {
                 permissionScopes: user.permissionScopes || {},
                 uiPreferences: {
                     headerShortcuts: normalizeHeaderShortcuts(user.uiPreferences?.headerShortcuts),
-                    academicExcellenceAiExplain: Boolean(user.uiPreferences?.academicExcellenceAiExplain)
+                    academicExcellenceAiExplain: Boolean(user.uiPreferences?.academicExcellenceAiExplain),
+                    academicExcellenceNarrativePolish: Boolean(user.uiPreferences?.academicExcellenceNarrativePolish),
+                    academicExcellenceSupportPack: normalizeSupportPackPreferences(user.uiPreferences?.academicExcellenceSupportPack)
                 }
             },
             profile,

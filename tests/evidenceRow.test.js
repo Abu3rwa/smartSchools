@@ -59,6 +59,36 @@ test('accepts a precision of whole_assessment and normalises questions', () => {
     assert.deepEqual(row.questions, [{ questionKey: 'Q1', isCorrect: true, chosenOption: null }]);
 });
 
+test('keeps optional question display metadata only when a source supplies it', () => {
+    const row = createEvidenceRow(base({
+        questions: [{
+            questionKey: 'Q4',
+            isCorrect: false,
+            chosenOption: 'tried',
+            questionText: 'My brother {{b1}} (try) his best.',
+            questionType: 'fill_in_blank',
+            questionNumber: 4,
+            options: [{ label: 'A', text: 'try' }, { label: '', text: ' ' }],
+            blanks: [{ id: 'b1' }, { id: '' }]
+        }]
+    }));
+    assert.deepEqual(row.questions, [{
+        questionKey: 'Q4',
+        isCorrect: false,
+        chosenOption: 'tried',
+        questionText: 'My brother {{b1}} (try) his best.',
+        questionType: 'fill_in_blank',
+        questionNumber: 4,
+        options: [{ label: 'A', text: 'try' }],
+        blanks: ['b1']
+    }]);
+
+    const bare = createEvidenceRow(base({
+        questions: [{ questionKey: 'Q1', isCorrect: true, chosenOption: null, options: [], blanks: [] }]
+    }));
+    assert.deepEqual(bare.questions, [{ questionKey: 'Q1', isCorrect: true, chosenOption: null }]);
+});
+
 test('rejects a row with no student, standard, source id, date, or precision', () => {
     assert.throws(() => createEvidenceRow(base({ studentId: '' })), /student/);
     assert.throws(() => createEvidenceRow(base({ standardId: '' })), /standard/);

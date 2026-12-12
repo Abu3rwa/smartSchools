@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import SideDrawer from './SideDrawer';
+import TeacherCheckControl from './TeacherCheckControl';
 import {
   decisionPresentation,
   isLowerPrecision,
@@ -7,56 +9,165 @@ import {
   reportedLevelPresentation,
   sourceTypeLabelKey
 } from '../utils/unitResultsPresentation';
+import './CellDrawerEvidence.css';
 
-const HistorySection = ({ history, loading, error, t }) => (
-  <section className="ae-drawer-section" data-testid="ae-history">
-    <h3>{t('unitResults.drawer.history')}</h3>
-    {loading && <p className="ae-drawer-muted">{t('unitResults.drawer.historyLoading')}</p>}
-    {!loading && error && <p className="ae-drawer-error" role="alert">{t('unitResults.drawer.historyFailed')}</p>}
-    {!loading && !error && history.length === 0 && (
-      <p className="ae-drawer-muted">{t('unitResults.drawer.historyEmpty')}</p>
-    )}
-    {!loading && !error && history.length > 0 && (
-      <ul className="ae-history-list">
-        {history.map((entry) => (
-          <li key={entry.id} className="ae-history-entry">
-            <div className="ae-history-head">
-              <span className="ae-history-date">{String(entry.date || '').slice(0, 10)}</span>
-              <span className="ae-history-kind">{t(sourceTypeLabelKey(entry.sourceType))}</span>
-              {entry.percent !== null && entry.percent !== undefined && Number.isFinite(Number(entry.percent)) && (
-                <span className="ae-history-percent">{Math.round(Number(entry.percent))}%</span>
-              )}
-            </div>
-            <div className="ae-history-source">{entry.sourceTitle || t('unitResults.drawer.noSource')}</div>
-            <div className="ae-history-flags">
-              <span className={`ae-history-flag ${entry.countsYear ? 'is-year' : 'is-teaching'}`}>
-                {entry.countsYear
-                  ? t('unitResults.drawer.countsYear')
-                  : t('unitResults.drawer.countsTeaching')}
-              </span>
-              {entry.fromSupport && (
-                <span className="ae-history-flag is-support">{t('unitResults.drawer.fromSupport')}</span>
-              )}
-            </div>
-            {Array.isArray(entry.missedQuestions) && entry.missedQuestions.length > 0 && (
-              <ul className="ae-history-missed">
-                {entry.missedQuestions.map((question, index) => (
-                  <li key={`${question.questionKey}-${index}`}>
-                    <span className="ae-history-missed-label">{t('unitResults.drawer.missed')}</span>
-                    {question.questionText || question.questionKey}
-                    {question.chosenOption
-                      ? ` · ${t('unitResults.drawer.chose')} ${question.chosenOption}`
-                      : ''}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ul>
-    )}
-  </section>
-);
+const dayOf = (value) => (value ? String(value).slice(0, 10) : '');
+
+const HistorySection = ({
+  history,
+  loading,
+  error,
+  t,
+  canManage = false,
+  onSetAside,
+  onUndoSetAside,
+  busyId = ''
+}) => {
+  const [reasonFor, setReasonFor] = useState('');
+  const [reason, setReason] = useState('');
+
+  const startReason = (entryId) => {
+    setReasonFor(entryId);
+    setReason('');
+  };
+
+  const submit = async (entry) => {
+    const trimmed = reason.trim();
+    if (trimmed.length < 3 || !onSetAside) return;
+    try {
+      await onSetAside(entry, trimmed);
+      setReasonFor('');
+      setReason('');
+    } catch {
+      // The parent reports the failure; the typed reason stays on screen.
+    }
+  };
+
+  return (
+    <section className="ae-drawer-section" data-testid="ae-history">
+      <h3>{t('unitResults.drawer.history')}</h3>
+      {loading && <p className="ae-drawer-muted">{t('unitResults.drawer.historyLoading')}</p>}
+      {!loading && error && <p className="ae-drawer-error" role="alert">{t('unitResults.drawer.historyFailed')}</p>}
+      {!loading && !error && history.length === 0 && (
+        <p className="ae-drawer-muted">{t('unitResults.drawer.historyEmpty')}</p>
+      )}
+      {!loading && !error && history.length > 0 && (
+        <ul className="ae-history-list">
+          {history.map((entry) => {
+            const setAside = entry.setAside || null;
+            return (
+              <li
+                key={entry.id}
+                className={`ae-history-entry${setAside ? ' is-set-aside' : ''}`}
+              >
+                <div className="ae-history-head">
+                  <span className="ae-history-date">{dayOf(entry.date)}</span>
+                  <span className="ae-history-kind">{t(sourceTypeLabelKey(entry.sourceType))}</span>
+                  {!setAside && entry.percent !== null && entry.percent !== undefined && Number.isFinite(Number(entry.percent)) && (
+                    <span className="ae-history-percent">{Math.round(Number(entry.percent))}%</span>
+                  )}
+                </div>
+                <div className="ae-history-source">{entry.sourceTitle || t('unitResults.drawer.noSource')}</div>
+                {setAside ? (
+                  <>
+                    <span className="ae-set-aside-badge">{t('responses.setAside.badge')}</span>
+                    <p className="ae-set-aside-reason">{setAside.reason}</p>
+                    <p className="ae-set-aside-meta">
+                      {t('responses.setAside.by', {
+                        name: setAside.byName || '—',
+                        date: dayOf(setAside.at)
+                      })}
+                    </p>
+                    {canManage && onUndoSetAside && (
+                      <button
+                        type="button"
+                        className="ae-set-aside-link"
+                        disabled={busyId === entry.id}
+                        onClick={() => onUndoSetAside(setAside.id)}
+                      >
+                        {t('responses.setAside.undo')}
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="ae-history-flags">
+                      <span className={`ae-history-flag ${entry.countsYear ? 'is-year' : 'is-teaching'}`}>
+                        {entry.countsYear
+                          ? t('unitResults.drawer.countsYear')
+                          : t('unitResults.drawer.countsTeaching')}
+                      </span>
+                      {entry.fromSupport && (
+                        <span className="ae-history-flag is-support">{t('unitResults.drawer.fromSupport')}</span>
+                      )}
+                    </div>
+                    {Array.isArray(entry.missedQuestions) && entry.missedQuestions.length > 0 && (
+                      <ul className="ae-history-missed">
+                        {entry.missedQuestions.map((question, index) => (
+                          <li key={`${question.questionKey}-${index}`}>
+                            <span className="ae-history-missed-label">{t('unitResults.drawer.missed')}</span>
+                            {question.questionText || question.questionKey}
+                            {question.chosenOption
+                              ? ` · ${t('unitResults.drawer.chose')} ${question.chosenOption}`
+                              : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {canManage && onSetAside && entry.sourceId && (
+                      reasonFor === entry.id ? (
+                        <div className="ae-set-aside-form">
+                          <label className="ae-set-aside-label">
+                            <span>{t('responses.setAside.reasonLabel')}</span>
+                            <textarea
+                              rows={2}
+                              maxLength={500}
+                              value={reason}
+                              onChange={(event) => setReason(event.target.value)}
+                              placeholder={t('responses.setAside.reasonPlaceholder')}
+                            />
+                          </label>
+                          <div className="ae-set-aside-actions">
+                            <button
+                              type="button"
+                              className="teacher-ae-btn"
+                              disabled={reason.trim().length < 3 || busyId === entry.id}
+                              onClick={() => submit(entry)}
+                            >
+                              {busyId === entry.id
+                                ? t('responses.setAside.saving')
+                                : t('responses.setAside.confirm')}
+                            </button>
+                            <button
+                              type="button"
+                              className="teacher-ae-btn"
+                              disabled={busyId === entry.id}
+                              onClick={() => { setReasonFor(''); setReason(''); }}
+                            >
+                              {t('responses.setAside.cancel')}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="ae-set-aside-link"
+                          onClick={() => startReason(entry.id)}
+                        >
+                          {t('responses.setAside.action')}
+                        </button>
+                      )
+                    )}
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+};
 
 const CellDrawer = ({
   target,
@@ -74,6 +185,12 @@ const CellDrawer = ({
   onSupportPack,
   onCopyPrompt,
   onOverride,
+  onSetAside,
+  onUndoSetAside,
+  onTeacherCheck,
+  canManageEvidence = false,
+  evidenceBusyId = '',
+  teacherCheckBusy = false,
   onClose
 }) => {
   if (!target) return null;
@@ -88,6 +205,15 @@ const CellDrawer = ({
   const assessed = (Number(summary?.met) || 0) + (Number(summary?.notYet) || 0);
   const latestDate = cell?.latest?.date ? String(cell.latest.date).slice(0, 10) : '';
   const canAct = canDecide && assessed > 0 && !busy && !savedChoice;
+
+  // The latest teacher check comes back through the same history the drawer
+  // already loaded; a 0–4 score is stored as score × 25 percent.
+  const latestTeacherCheck = (Array.isArray(history) ? history : [])
+    .find((entry) => entry.sourceType === 'teacher_check' && !entry.setAside) || null;
+  const teacherCheckScore = latestTeacherCheck && Number.isFinite(Number(latestTeacherCheck.percent))
+    ? Math.round(Number(latestTeacherCheck.percent) / 25)
+    : null;
+  const teacherCheckCountsYear = latestTeacherCheck?.countsYear === true;
 
   return (
     <SideDrawer
@@ -151,7 +277,27 @@ const CellDrawer = ({
         )}
       </section>
 
-      <HistorySection history={history} loading={historyLoading} error={historyError} t={t} />
+      {onTeacherCheck && (
+        <TeacherCheckControl
+          key={`${student.id}:${standard.id}`}
+          currentScore={teacherCheckScore}
+          initialCountsYear={teacherCheckCountsYear}
+          busy={teacherCheckBusy}
+          t={t}
+          onSave={onTeacherCheck}
+        />
+      )}
+
+      <HistorySection
+        history={history}
+        loading={historyLoading}
+        error={historyError}
+        t={t}
+        canManage={canManageEvidence}
+        onSetAside={onSetAside}
+        onUndoSetAside={onUndoSetAside}
+        busyId={evidenceBusyId}
+      />
 
       <section className="ae-drawer-section">
         <h3>{t('unitResults.drawer.reported')}</h3>

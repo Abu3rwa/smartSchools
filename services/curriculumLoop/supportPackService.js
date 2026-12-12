@@ -2,6 +2,7 @@ import { assertCondition } from '../curriculum/curriculumErrors.js';
 import { assertClassSubjectStaffAccess } from './unitLookup.js';
 import { resolveTeacherProfile, isTeacherAuthorizedForClassSubject } from '../../helpers/teacherScoping.js';
 import { getEffectiveAssessmentPolicy } from '../academicExcellenceSettingsService.js';
+import { DEFAULT_SUPPORT_PACK_PREFERENCES } from '../../utils/academicExcellenceSettings.js';
 import {
     createStandardAssignmentWithPool,
     buildQuestionPool,
@@ -21,11 +22,7 @@ import Teacher from '../../models/Teacher.js';
 const toId = (value) => (value ? String(value) : '');
 const normalizeText = (value) => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
-export const SUPPORT_PACK_DEFAULTS = Object.freeze({
-    practiceCount: 6,
-    recheckCount: 4,
-    sessionType: 'classwork'
-});
+export const SUPPORT_PACK_DEFAULTS = DEFAULT_SUPPORT_PACK_PREFERENCES;
 
 export const MAX_SUPPORT_PACK_COUNT = 20;
 

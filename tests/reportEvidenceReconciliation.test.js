@@ -6,9 +6,7 @@ import SpellingSession from '../models/SpellingSession.js';
 import SpellingRetestItem from '../models/SpellingRetestItem.js';
 import LiveSession from '../models/LiveSession.js';
 import LiveResponse from '../models/LiveResponse.js';
-import MasteryRecord from '../models/MasteryRecord.js';
 import StandardsGradebookEntry from '../models/StandardsGradebookEntry.js';
-import Standard from '../models/Standard.js';
 import StudentBehavior from '../models/StudentBehavior.js';
 import Assignment from '../models/Assignment.js';
 import Grade from '../models/Grade.js';
@@ -23,7 +21,7 @@ import { collect as collectAttendance } from '../services/reportEvidence/attenda
 import { collect as collectSpelling } from '../services/reportEvidence/spelling.js';
 import { collect as collectGrades } from '../services/reportEvidence/grades.js';
 import { collect as collectLiveLessons } from '../services/reportEvidence/liveLessons.js';
-import { collect as collectStandards } from '../services/reportEvidence/standards.js';
+import { createStandardsCollector } from '../services/reportEvidence/standards.js';
 import { collect as collectBehavior } from '../services/reportEvidence/behavior.js';
 import { collect as collectHomework } from '../services/reportEvidence/homework.js';
 import {
@@ -35,6 +33,7 @@ const SCHOOL = 'a'.repeat(24);
 const STUDENT = 'e'.repeat(24);
 const CLASS = 'f'.repeat(24);
 const STANDARD = 'b'.repeat(24);
+const SUBJECT = '8'.repeat(24);
 const OTHER_STUDENT = '9'.repeat(24);
 
 const chain = (value) => {
@@ -230,16 +229,32 @@ test('four sessions and zero responses is "answered in 0 of 4", not "no data"', 
 /* R5 — standards: undated entries stay out of the period average      */
 /* ------------------------------------------------------------------ */
 
-test('an undated 10% standards entry is excluded from the 70% period average', async (t) => {
-    t.mock.method(MasteryRecord, 'find', () => chain([]));
-    t.mock.method(StandardsGradebookEntry, 'find', () => chain([
-        { standard: STANDARD, percentage: 80, submittedAt: new Date('2026-11-04') },
-        { standard: STANDARD, percentage: 60, submittedAt: new Date('2026-11-06') },
-        { standard: STANDARD, percentage: 10, submittedAt: null, releasedAt: null, createdAt: null }
-    ]));
-    t.mock.method(Standard, 'find', () => chain([{ _id: STANDARD, code: 'S1', name: 'Standard 1' }]));
+test('an undated 10% standards answer is excluded from the 70% period average', async () => {
+    const answer = (percent, scale4, date) => ({
+        studentId: STUDENT,
+        standardId: STANDARD,
+        percent,
+        scale4,
+        date,
+        scoredPoints: 1,
+        sourceType: 'standards_test',
+        sourceId: 'source-1'
+    });
+    const collector = createStandardsCollector({
+        standardsLoader: async () => [{ _id: STANDARD, code: 'S1', name: 'Standard 1', subject: SUBJECT, masteryThreshold: 80 }],
+        subjectResolver: async () => [SUBJECT],
+        subjectNameLoader: async () => [{ _id: SUBJECT, name: 'Reading' }],
+        evidenceLoader: async () => ({
+            rows: [
+                answer(80, 4, new Date('2026-11-04')),
+                answer(60, 3, new Date('2026-11-06')),
+                answer(10, 1, null)
+            ]
+        }),
+        policyLoader: async () => ({})
+    });
 
-    const result = await collectStandards(baseParams);
+    const result = await collector.collect({ ...baseParams, academicYear: '2026-2027' });
 
     assert.equal(result.metrics.overallPct, 70);
     assert.equal(result.metrics.undatedEntries, 1);

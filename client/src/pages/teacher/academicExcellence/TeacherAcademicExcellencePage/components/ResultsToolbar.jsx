@@ -36,6 +36,8 @@ const ResultsToolbar = ({
   showMode,
   onResponses,
   responsesDisabled,
+  onSummaryList,
+  summariesDisabled,
   onRefresh,
   refreshing,
   onGuide
@@ -132,6 +134,17 @@ const ResultsToolbar = ({
         <button type="button" className="ae-tool-btn" onClick={onResponses} disabled={responsesDisabled}>
           {t('unitResults.tools.responses')}
         </button>
+        {onSummaryList && (
+          <button
+            type="button"
+            className="ae-tool-btn"
+            onClick={onSummaryList}
+            disabled={summariesDisabled}
+            title={summariesDisabled ? t('narrative.pickUnitFirst') : undefined}
+          >
+            {t('narrative.open')}
+          </button>
+        )}
         <button type="button" className="ae-tool-btn" onClick={onRefresh} disabled={refreshing}>
           {t('unitResults.refresh')}
         </button>

@@ -33,6 +33,7 @@ const makeModels = (state) => ({
   Assignment: { find: () => chain(state.forms || []) },
   ReteachCycle: { find: () => chain(state.cycles || []) },
   Standard: { findOne: () => chain(state.standardDoc || null) },
+  StandardEvidenceSetAside: { find: () => chain(state.setAsides || []) },
 });
 
 const makeHarness = (overrides = {}) => {
@@ -183,6 +184,67 @@ test("a row from a recorded support action is marked From support", async () => 
   });
 
   assert.equal(result.entries[0].fromSupport, true);
+});
+
+test("each evidence entry carries the identity a set-aside action needs", async () => {
+  const { service } = makeHarness({ rows: [row({ sourceType: "in_app_quiz", sourceId: ids.quiz })] });
+
+  const result = await service.getHistory({
+    req,
+    classId: ids.class,
+    subjectId: ids.subject,
+    academicYear: "2026/2027",
+    unitKey: "u1",
+    standardId: ids.standard,
+    studentId: ids.student,
+  });
+
+  assert.equal(result.entries[0].studentId, ids.student);
+  assert.equal(result.entries[0].standardId, ids.standard);
+  assert.equal(result.entries[0].sourceId, ids.quiz);
+  assert.equal(result.entries[0].setAside, null);
+});
+
+test("a set-aside answer set is listed greyed with its reason and who set it aside", async () => {
+  const { service } = makeHarness({
+    rows: [row({ date: new Date("2026-10-01T10:00:00Z") })],
+    setAsides: [{
+      _id: "setaside-doc-1",
+      sourceType: "gradebook_assessment",
+      sourceId: ids.quiz,
+      sourceTitle: "Fractions quiz",
+      evidenceDate: new Date("2026-10-05T10:00:00Z"),
+      percent: 40,
+      reason: "Student was absent for this quiz",
+      setAsideByName: "Nadia Saleh",
+      setAsideAt: new Date("2026-10-06T09:00:00Z"),
+    }],
+  });
+
+  const result = await service.getHistory({
+    req,
+    classId: ids.class,
+    subjectId: ids.subject,
+    academicYear: "2026/2027",
+    unitKey: "u1",
+    standardId: ids.standard,
+    studentId: ids.student,
+  });
+
+  assert.equal(result.entries.length, 2);
+  const setAsideEntry = result.entries[0];
+  assert.equal(setAsideEntry.id, "set_aside:setaside-doc-1");
+  assert.equal(setAsideEntry.date, "2026-10-05T10:00:00.000Z");
+  assert.equal(setAsideEntry.sourceType, "gradebook_assessment");
+  assert.equal(setAsideEntry.sourceId, ids.quiz);
+  assert.equal(setAsideEntry.sourceTitle, "Fractions quiz");
+  assert.equal(setAsideEntry.countsYear, false);
+  assert.equal(setAsideEntry.percent, 40);
+  assert.equal(setAsideEntry.setAside.reason, "Student was absent for this quiz");
+  assert.equal(setAsideEntry.setAside.byName, "Nadia Saleh");
+  assert.equal(setAsideEntry.setAside.id, "setaside-doc-1");
+  // The live row is still listed alongside the greyed record.
+  assert.equal(result.entries[1].setAside, null);
 });
 
 test("All standards mode resolves the standard and scopes evidence to one standard", async () => {

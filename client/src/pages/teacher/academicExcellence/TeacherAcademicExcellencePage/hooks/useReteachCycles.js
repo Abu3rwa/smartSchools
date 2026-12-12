@@ -45,13 +45,14 @@ const useReteachCycles = ({ classId, subjectId, academicYear, unitKey }) => {
 
   const refresh = useCallback(() => setRefreshToken((token) => token + 1), []);
 
-  const ensureCycle = useCallback(async ({ standard, summary, decision, studentIds }) => {
+  const ensureCycle = useCallback(async ({ standard, summary, decision, studentIds, note }) => {
     const targetIds = Array.isArray(studentIds)
       ? studentIds
       : (summary?.notYetStudentIds || []);
     const targetKey = sortIdsKey(targetIds);
     const targetDecision = decision
       || (summary?.decision && summary.decision !== 'none' ? summary.decision : null);
+    const trimmedNote = String(note || '').trim();
 
     const existing = (Array.isArray(cycles) ? cycles : []).find((cycle) => (
       String(cycle.standardId) === String(standard.id)
@@ -59,7 +60,24 @@ const useReteachCycles = ({ classId, subjectId, academicYear, unitKey }) => {
       && String(cycle.decision) === String(targetDecision)
       && sortIdsKey(cycle.studentIds) === targetKey
     ));
-    if (existing) return existing;
+    if (existing) {
+      // A note typed on an existing round is saved onto that round instead of
+      // silently dropping out of the decision record.
+      if (trimmedNote && trimmedNote !== String(existing.decisionNote || '')) {
+        // A failure here must surface to the caller, never report the round as
+        // saved with the note silently dropped.
+        const updated = await curriculumLoopService.updateReteachCycleNote({
+          cycleId: existing.id,
+          note: trimmedNote
+        });
+        const merged = { ...existing, decisionNote: updated?.decisionNote || trimmedNote };
+        setCycles((previous) => (Array.isArray(previous)
+          ? previous.map((cycle) => (cycle.id === existing.id ? merged : cycle))
+          : previous));
+        return merged;
+      }
+      return existing;
+    }
 
     setCreatingStandardId(String(standard.id));
     try {
@@ -71,6 +89,7 @@ const useReteachCycles = ({ classId, subjectId, academicYear, unitKey }) => {
           unitKey,
           standardId: standard.id,
           decision: targetDecision || undefined,
+          note: trimmedNote || undefined,
           studentIds: targetIds
         }
       });

@@ -18,7 +18,8 @@ const MasteryGrid = ({
   levelCount,
   t,
   onOpenCell,
-  onToggleStrand
+  onToggleStrand,
+  onOpenStandard
 }) => {
   const wrapRef = useRef(null);
   const dragRef = useRef(null);
@@ -286,21 +287,39 @@ const MasteryGrid = ({
               )}
             </tr>
             <tr role="row" aria-rowindex={2}>
-              {visibleStandards.map((standard, column) => (
-                <th
-                  key={standard.id}
-                  scope="col"
-                  role="columnheader"
-                  aria-colindex={column + 2}
-                  data-col={column}
-                  className={`ae-col-head${standard.isPriority ? ' is-priority' : ''}`}
-                  title={[standard.code, standard.name].filter(Boolean).join(' — ')}
-                  tabIndex={-1}
-                >
-                  {standard.isPriority && <span className="ae-star" aria-hidden="true">★</span>}
-                  <span>{standard.code || standard.name}</span>
-                </th>
-              ))}
+              {visibleStandards.map((standard, column) => {
+                const code = standard.code || standard.name;
+                const label = (
+                  <>
+                    {standard.isPriority && <span className="ae-star" aria-hidden="true">★</span>}
+                    <span className="ae-col-code">{code}</span>
+                  </>
+                );
+                return (
+                  <th
+                    key={standard.id}
+                    scope="col"
+                    role="columnheader"
+                    aria-colindex={column + 2}
+                    data-col={column}
+                    className={`ae-col-head${standard.isPriority ? ' is-priority' : ''}`}
+                    title={[standard.code, standard.name].filter(Boolean).join(' — ')}
+                    tabIndex={-1}
+                  >
+                    {onOpenStandard ? (
+                      <button
+                        type="button"
+                        className="ae-col-decide"
+                        onClick={() => onOpenStandard(standard.id)}
+                        title={t('unitResults.decisions.openFor', { code })}
+                        aria-label={t('unitResults.decisions.openFor', { code })}
+                      >
+                        {label}
+                      </button>
+                    ) : label}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
 

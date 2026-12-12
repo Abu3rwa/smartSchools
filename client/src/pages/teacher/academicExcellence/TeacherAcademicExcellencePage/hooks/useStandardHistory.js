@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import curriculumLoopService from '../../../../../services/curriculumLoopService';
 
 /**
@@ -20,6 +20,8 @@ const useStandardHistory = ({
     : '';
 
   const [state, setState] = useState({ key: '', entries: [], error: '' });
+  const [refreshToken, setRefreshToken] = useState(0);
+  const reload = useCallback(() => setRefreshToken((token) => token + 1), []);
 
   useEffect(() => {
     if (!ready) return undefined;
@@ -47,13 +49,14 @@ const useStandardHistory = ({
     return () => {
       cancelled = true;
     };
-  }, [ready, requestKey, classId, subjectId, academicYear, studentId, standardId, unitKey]);
+  }, [ready, refreshToken, requestKey, classId, subjectId, academicYear, studentId, standardId, unitKey]);
 
   const resolved = ready && state.key === requestKey;
   return {
     entries: resolved ? state.entries : [],
     loading: ready && !resolved,
-    error: resolved ? state.error : ''
+    error: resolved ? state.error : '',
+    reload
   };
 };
 

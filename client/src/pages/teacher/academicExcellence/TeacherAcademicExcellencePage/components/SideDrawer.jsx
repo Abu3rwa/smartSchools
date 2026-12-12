@@ -1,7 +1,16 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import useFocusTrap from '../../../../../hooks/useFocusTrap';
 
-const SideDrawer = ({ open, title, closeLabel, onClose, children, testId }) => {
+const SideDrawer = ({
+  open,
+  title,
+  closeLabel,
+  onClose,
+  children,
+  testId,
+  wide = false,
+  headerExtra = null
+}) => {
   const panelRef = useRef(null);
 
   useFocusTrap({
@@ -9,6 +18,14 @@ const SideDrawer = ({ open, title, closeLabel, onClose, children, testId }) => {
     containerRef: panelRef,
     onEscape: onClose
   });
+
+  // Floating helpers sit above the backdrop; hide the app's own while the
+  // panel is open so they cannot cover its content.
+  useEffect(() => {
+    if (!open) return undefined;
+    document.body.classList.add('ae-drawer-open');
+    return () => document.body.classList.remove('ae-drawer-open');
+  }, [open]);
 
   if (!open) return null;
 
@@ -20,7 +37,7 @@ const SideDrawer = ({ open, title, closeLabel, onClose, children, testId }) => {
     >
       <aside
         ref={panelRef}
-        className="ae-drawer"
+        className={`ae-drawer${wide ? ' is-wide' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -28,8 +45,11 @@ const SideDrawer = ({ open, title, closeLabel, onClose, children, testId }) => {
         data-testid={testId}
       >
         <header className="ae-drawer-head">
-          <h2>{title}</h2>
-          <button type="button" className="ae-icon-btn" onClick={onClose} aria-label={closeLabel}>×</button>
+          <div className="ae-drawer-head-row">
+            <h2>{title}</h2>
+            <button type="button" className="ae-icon-btn" onClick={onClose} aria-label={closeLabel}>×</button>
+          </div>
+          {headerExtra && <div className="ae-drawer-head-extra">{headerExtra}</div>}
         </header>
         <div className="ae-drawer-body">{children}</div>
       </aside>
