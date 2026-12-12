@@ -18,7 +18,7 @@
 <script type="application/json" id="learning-game-manifest">
 {
   "slug": "lewis-clark-journey-west",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "title": { "en": "Lewis & Clark: Journey West", "ar": "لويس وكلارك: الرحلة نحو الغرب" },
   "summary": {
     "en": "Travel with the Corps of Discovery across a 3D map of the American West, from St. Louis to the Pacific Ocean and back (1804–1806).",
@@ -2929,7 +2929,7 @@ function boot() {
   var qLang = params.get('lang'), qMode = params.get('mode');
   if (qMode === 'preview' || qMode === 'present') gameMode = qMode;
   setLang(qLang === 'ar' ? 'ar' : 'en');
-  if (embedded) post('ready', { slug: 'lewis-clark-journey-west', version: '1.0.0' });
+  if (embedded) post('ready', { slug: 'lewis-clark-journey-west', version: '1.0.1' });
   setTimeout(function () {
     var __t=[performance.now()]; buildTerrain(); __t.push(performance.now()); placeTrees(); __t.push(performance.now()); buildTexture(); __t.push(performance.now());
     for (var i = 0; i < STOPS.length; i++) SEGS.push(buildSeg(STOPS[i].path));
