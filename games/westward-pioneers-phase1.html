@@ -14,7 +14,7 @@
 <script type="application/json" id="learning-game-manifest">
 {
   "slug": "westward-pioneers-phase1",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "title": {
     "en": "Westward: a pioneer family",
     "ar": "رحلة عائلة من الروّاد نحو الغرب"
@@ -180,6 +180,18 @@ button{font:inherit;cursor:pointer}
 #btns{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
 #btns button,.btn{background:var(--paper);border:2px solid var(--edge);border-radius:8px;padding:7px 11px;font-weight:800;color:var(--ink);min-height:40px}
 #btns button:hover,.btn:hover{background:#fff6dc}
+/* sound toggle + intro SVG map (phase 1 update) */
+#bSound{position:absolute;left:12px;bottom:12px;z-index:12;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:21px;padding:0;background:var(--paper);border:2px solid var(--edge);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+#bSound:hover{background:#fff6dc}
+#introMap{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:8;width:min(780px,95vw);max-height:64vh;padding:8px;display:none;pointer-events:none}
+#introMap.on{display:block}
+#introMap svg{display:block;width:100%;height:auto;max-height:calc(64vh - 18px)}
+#introMap .mLayer{transition:opacity .55s ease}
+#introMap text{font-family:Nunito,system-ui,sans-serif}
+#introMap .ar{font-family:Cairo,'Noto Naskh Arabic',Tahoma,sans-serif;direction:rtl}
+#introMap .hot{animation:imPulse 1.5s ease-in-out infinite}
+@keyframes imPulse{0%,100%{filter:drop-shadow(0 0 0 rgba(185,74,36,0))}50%{filter:drop-shadow(0 0 7px rgba(185,74,36,.85))}}
+@media (prefers-reduced-motion:reduce){#introMap .hot{animation:none}#introMap .mLayer{transition:none}}
 .btn.primary{background:var(--red);color:#fff;border-color:#7d2e14}
 .btn.primary:hover{background:#cf5a2f}
 .btn:disabled{opacity:.45;cursor:not-allowed}
@@ -287,6 +299,8 @@ button:focus-visible{outline:3px solid #1d6fd6;outline-offset:2px}
 <div id="bigmap" class="panel"><div class="tabs"><b>Map</b><button class="btn" data-m="local">This area</button><button class="btn" data-m="country">The country</button><button class="btn" id="mapClose">Close (M)</button></div><canvas id="bigc" width="1200" height="640"></canvas></div>
 <button id="skip" class="btn">Skip intro</button>
 <div id="fade"><div><h2 id="fadeT"></h2><p id="fadeP"></p><p class="ar" id="fadeA" style="margin-top:8px;font-size:16px"></p></div></div>
+<div id="introMap" class="panel" aria-hidden="true"></div>
+<button id="bSound" aria-pressed="false" aria-label="Sound" title="Sound on — tap to mute">🔊</button>
 <div id="title"><div class="card panel">
   <h1>Westward</h1>
   <div class="tag">A pioneer family heads west</div>
@@ -833,13 +847,55 @@ const SAVE_KEY = 'westward.v1';
 const S = {
   name: '', stage: 'title', day: 1, month: 'April', money: START_MONEY, health: 100,
   done: {}, bonus: {}, journal: [], wagon: null, animals: null, cargo: {}, camp: {}, checks: {}, entries: {}, parts: {},
-  tday: 0, miles: 0, foodUsed: 0, delay: 0, t2: {}
+  tday: 0, miles: 0, foodUsed: 0, delay: 0, t2: {}, muted: false
 };
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { } }
 function load() { try { const j = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (j && j.name) return j; } catch (e) { } return null; }
 function report(type, data) { try { parent !== window && parent.postMessage({ source: 'westward', type, data, state: { stage: S.stage, day: S.day, money: S.money } }, '*'); } catch (e) { } }
 function addJournal(text) { S.journal.push({ day: S.day, month: S.month, text }); save(); if ($('#journal').classList.contains('open')) renderJournal(); }
 function tpl(s) { return s.replace(/\{name\}/g, esc(S.name || 'friend')); }
+
+// ---------- sound (synthesized Web Audio; nothing downloaded; mute persists) ----------
+const SND = (() => {
+  let ac = null, master = null;
+  function ctx() {
+    try {
+      if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0.22; master.connect(ac.destination); }
+      if (ac.state === 'suspended') ac.resume();
+    } catch (e) { ac = null; }
+    return ac;
+  }
+  function tone(freq, t0, dur, type, vol, slideTo) {
+    const a = ctx(); if (!a || !master) return;
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol == null ? 0.6 : vol, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+    o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 0.03);
+  }
+  function play(name) {
+    if (S.muted) return;
+    const a = ctx(); if (!a) return; const t = a.currentTime;
+    if (name === 'click') tone(440, t, 0.08, 'triangle', 0.5, 300);
+    else if (name === 'say') tone(300, t, 0.11, 'sine', 0.32, 430);
+    else if (name === 'good') { tone(523, t, 0.13, 'sine', 0.5); tone(784, t + 0.1, 0.22, 'sine', 0.5); }
+    else if (name === 'nope') tone(230, t, 0.2, 'sine', 0.4, 150);
+    else if (name === 'reward') [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.09, 0.24, 'triangle', 0.42));
+    else if (name === 'map') tone(180, t, 0.5, 'sine', 0.3, 440);
+  }
+  return { play, resume: () => { try { ctx(); } catch (e) { } } };
+})();
+// Resume the audio clock on the first gesture (browser autoplay rules).
+['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => SND.resume(), { capture: true }));
+function setMuted(m) {
+  S.muted = !!m; save();
+  const b = $('#bSound'); if (!b) return;
+  b.textContent = S.muted ? '🔇' : '🔊';
+  b.setAttribute('aria-pressed', String(S.muted));
+  b.setAttribute('title', S.muted ? 'Sound off — tap to turn on' : 'Sound on — tap to mute');
+}
 
 // ---------- level plumbing ----------
 let level = null; // {group, colliders, inter, objectives, bounds, map, update, spawn, area, sub}
@@ -976,6 +1032,7 @@ function say(who, text, ar, o = {}) {
   return new Promise(res => {
     openDlg(`<div class="who">${esc(who)}</div><div class="txt">${tpl(text)}${arLine(ar)}</div>${o.fact ? `<div class="fact ${o.cls || ''}">${o.fact}</div>` : ''}<div class="row"><span class="note">${o.note || ''}</span><button class="btn primary" id="dNext">${o.btn || 'Next'} ▸</button></div>`,
       e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'e' || e.key === 'E') { e.preventDefault(); done(); } }, who);
+    SND.play(o.cls === 'good' ? 'good' : 'say');
     function done() { closeDlg(); res(); }
     $('#dNext').onclick = done; setTimeout(() => $('#dNext')?.focus({ preventScroll: true }), 30);
   });
@@ -985,7 +1042,8 @@ function choose(who, text, ar, opts, o = {}) {
   return new Promise(res => {
     openDlg(`<div class="who">${esc(who)}</div><div class="txt">${tpl(text)}${arLine(ar)}</div><div class="opts">${opts.map((op, i) => `<button class="opt" data-i="${i}"><span class="n">${i + 1}</span><span>${esc(op.t)}${op.s ? `<small>${esc(op.s)}</small>` : ''}${op.ar ? `<small class="ar">${esc(op.ar)}</small>` : ''}</span></button>`).join('')}</div>${o.note ? `<div class="row"><span class="note">${o.note}</span></div>` : ''}`,
       e => { const n = parseInt(e.key, 10); if (n >= 1 && n <= opts.length) { e.preventDefault(); pick(n - 1); } }, who);
-    function pick(i) { closeDlg(); res(i); }
+    SND.play('say');
+    function pick(i) { SND.play('click'); closeDlg(); res(i); }
     dlg.querySelectorAll('.opt').forEach(b => b.onclick = () => pick(+b.dataset.i));
     setTimeout(() => dlg.querySelector('.opt')?.focus({ preventScroll: true }), 30);
   });
@@ -1017,7 +1075,7 @@ async function checkQuestion(q, i, total) {
   while (true) {
     const k = await choose(`Check ${i + 1} of ${total}`, q.q, q.ar, q.o.map(t => ({ t })));
     if (k === q.a) { await say('Correct!', q.o[q.a], 'إجابة صحيحة', { cls: 'good' }); return first; }
-    first = false; await say('Not quite', q.hint || 'Think about what you learned, then try again.', 'حاول مرة أخرى', {});
+    first = false; SND.play('nope'); await say('Not quite', q.hint || 'Think about what you learned, then try again.', 'حاول مرة أخرى', {});
   }
 }
 function fade(title, text, ar, ms = 2200) {
@@ -1059,7 +1117,9 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 function cycleView() { cam.mode = (cam.mode + 1) % VIEWS.length; cam.dist = VIEWS[cam.mode].dist; cam.pitch = VIEWS[cam.mode].pitch; toast('Camera: ' + VIEWS[cam.mode].name + ' view'); }
-$('#bJ').onclick = () => toggleJournal(); $('#bM').onclick = () => toggleMap(); $('#bV').onclick = () => cycleView();
+$('#bJ').onclick = () => { SND.play('click'); toggleJournal(); }; $('#bM').onclick = () => { SND.play('click'); toggleMap(); }; $('#bV').onclick = () => { SND.play('click'); cycleView(); };
+$('#bSound').onclick = () => { setMuted(!S.muted); if (!S.muted) { SND.resume(); SND.play('click'); } toast(S.muted ? 'Sound off' : 'Sound on', S.muted ? 'الصوت مُغلق' : 'الصوت مفتوح'); };
+setMuted(S.muted);
 
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 let pdown = null;
@@ -1823,17 +1883,100 @@ async function actTrailGate() {
 // ===== main.js =====
 // ---------- title, intro and flow ----------
 let skipIntro = false;
+// ---------- intro SVG map: the 13 original colonies (by region) + the Louisiana Purchase ----------
+const COLONY_REGIONS = [
+  { name: 'New England', ar: 'نيو إنغلاند', color: '#3f6fb0', y: 70, h: 104,
+    states: ['New Hampshire', 'Massachusetts', 'Rhode Island', 'Connecticut'] },
+  { name: 'Middle Colonies', ar: 'المستعمرات الوسطى', color: '#3f8a4a', y: 174, h: 94,
+    states: ['New York', 'New Jersey', 'Pennsylvania', 'Delaware'] },
+  { name: 'Southern Colonies', ar: 'المستعمرات الجنوبية', color: '#b9702c', y: 268, h: 150,
+    states: ['Maryland', 'Virginia', 'North Carolina', 'South Carolina', 'Georgia'] }
+];
+const LAND_PATH = 'M70,110 Q58,70 120,66 L645,70 Q712,74 702,135 L706,360 Q708,422 648,424 L470,432 Q440,474 410,432 L150,422 Q62,416 70,348 Z';
+function introMapSVG() {
+  const bands = COLONY_REGIONS.map(r => {
+    const names = r.states.map((s, i) => `<text x="548" y="${r.y + 32 + i * 20}" font-size="14" font-weight="700" fill="#fff">${s}</text>`).join('');
+    return `<g><rect x="520" y="${r.y}" width="186" height="${r.h}" fill="${r.color}"/><text x="548" y="${r.y + 18}" font-size="12" font-weight="800" fill="#fff" opacity=".85">${r.name.toUpperCase()}</text>${names}</g>`;
+  }).join('');
+  const legend = COLONY_REGIONS.map((r, i) => {
+    const y = 417 + i * 21;
+    return `<rect x="18" y="${y - 11}" width="14" height="14" rx="3" fill="${r.color}"/><text x="38" y="${y}" font-size="12" font-weight="700" fill="#2b1d12">${r.name}</text><text x="186" y="${y}" font-size="12" class="ar" fill="#2b1d12">${r.ar}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 760 482" role="img" aria-label="Map of the United States about 1803: the thirteen original colonies grouped by region, and the Louisiana Purchase">
+  <rect x="0" y="0" width="760" height="482" fill="#9cc7e8"/>
+  <defs>
+    <clipPath id="landClip"><path d="${LAND_PATH}"/></clipPath>
+    <marker id="imArrow" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#5a3c12"/></marker>
+  </defs>
+  <g clip-path="url(#landClip)">
+    <rect x="0" y="0" width="760" height="482" fill="#e7dcc2"/>
+    <g class="mLayer g-west"><rect x="30" y="30" width="162" height="440" fill="#cfe3cf"/></g>
+    <g class="mLayer g-lp"><rect x="190" y="30" width="330" height="440" fill="#e8b04a"/>
+      <text x="352" y="232" font-size="21" font-weight="800" text-anchor="middle" fill="#5a3c12">Louisiana</text>
+      <text x="352" y="258" font-size="21" font-weight="800" text-anchor="middle" fill="#5a3c12">Purchase</text>
+      <text x="352" y="281" font-size="15" font-weight="700" text-anchor="middle" fill="#6b4a18">1803</text>
+      <text x="352" y="305" font-size="15" text-anchor="middle" class="ar" fill="#6b4a18">صفقة لويزيانا</text>
+    </g>
+    <g class="mLayer g-rockies">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => `<path d="M${182 + i * 7},${110 + i * 36} l15,27 l-30,0 Z" fill="#9c8666"/>`).join('')}</g>
+    <g class="mLayer g-colonies">${bands}</g>
+  </g>
+  <path d="${LAND_PATH}" fill="none" stroke="#7a5a34" stroke-width="2"/>
+  <g class="mLayer g-river"><path d="M520,74 Q508,180 512,250 Q516,330 452,430" fill="none" stroke="#2b6fb0" stroke-width="5" stroke-linecap="round"/>
+    <text x="498" y="196" font-size="12" font-weight="700" fill="#1c4e82" transform="rotate(85 498 196)">Mississippi River</text></g>
+  <g class="mLayer g-trail"><path d="M516,250 Q360,252 300,230 Q210,208 100,176" fill="none" stroke="#b94a24" stroke-width="4" stroke-dasharray="9 7" stroke-linecap="round"/>
+    <text x="296" y="214" font-size="13" font-weight="800" fill="#7a2f14">Oregon Trail</text></g>
+  <g class="mLayer g-extent"><path d="M195,452 L515,452" stroke="#5a3c12" stroke-width="2" marker-start="url(#imArrow)" marker-end="url(#imArrow)"/>
+    <text x="355" y="470" font-size="12.5" text-anchor="middle" font-weight="700" fill="#5a3c12">From the Mississippi River to the Rocky Mountains</text></g>
+  <g class="mLayer g-no"><circle cx="452" cy="430" r="6" fill="#7a2f14"/><text x="462" y="446" font-size="13" font-weight="800" fill="#7a2f14">New Orleans</text></g>
+  <text x="112" y="300" font-size="13" font-weight="700" fill="#3f6f3f" transform="rotate(-90 112 300)">Pacific Ocean</text>
+  <text x="208" y="96" font-size="12" font-weight="700" fill="#6b5236">Rocky Mts.</text>
+  <text x="20" y="26" font-size="17" font-weight="800" fill="#2b1d12">The United States, about 1803</text>
+  <text x="20" y="46" font-size="13" class="ar" fill="#5b4630">الولايات المتحدة نحو عام ١٨٠٣</text>
+  <rect x="10" y="386" width="286" height="86" rx="8" fill="#fbf4e0" opacity=".93" stroke="#c9a15a"/>
+  <text x="18" y="400" font-size="12" font-weight="800" fill="#2b1d12">The 13 original colonies, by region</text>
+  ${legend}
+  </svg>`;
+}
+let introMapBuilt = false;
+function showIntroMap(on) {
+  const m = $('#introMap'); if (!m) return;
+  if (on && !introMapBuilt) { m.innerHTML = introMapSVG(); introMapBuilt = true; }
+  m.classList.toggle('on', !!on);
+}
+const IM_FOCUS = {
+  us: ['g-colonies'],
+  river: ['g-river', 'g-no', 'g-colonies'],
+  lp: ['g-lp'],
+  extent: ['g-lp', 'g-rockies', 'g-extent'],
+  plains: ['g-lp'],
+  trail: ['g-trail', 'g-west', 'g-rockies', 'g-lp', 'g-colonies']
+};
+const IM_HOT = { us: 'g-colonies', river: 'g-river', lp: 'g-lp', extent: 'g-lp', plains: 'g-lp', trail: 'g-trail' };
+const IM_REVEAL = ['g-trail', 'g-extent'];
+const IM_GROUPS = ['g-west', 'g-rockies', 'g-lp', 'g-colonies', 'g-river', 'g-no', 'g-trail', 'g-extent'];
+function setIntroMapShow(k) {
+  const m = $('#introMap'); if (!m) return;
+  const focus = IM_FOCUS[k] || [];
+  IM_GROUPS.forEach(g => {
+    const el = m.querySelector('.' + g); if (!el) return;
+    const on = focus.includes(g);
+    el.style.opacity = on ? '1' : (IM_REVEAL.includes(g) ? '0' : '0.32');
+    el.classList.toggle('hot', g === IM_HOT[k]);
+  });
+}
+
 async function playMapIntro() {
   S.stage = 'map'; save(); report('stage', { stage: 'map' });
   $('#hud').style.display = 'none';
   const L = buildMapLevel(); setLevel(L);
+  showIntroMap(true);
   cinematic = mapCam(MAP_CARDS[0].cam); camera.position.copy(cinematic.pos).add(new THREE.Vector3(0, 12, 8)); _lk.copy(cinematic.look);
   skipIntro = false; $('#skip').style.display = 'block';
   for (let i = 0; i < MAP_CARDS.length && !skipIntro; i++) {
-    const c = MAP_CARDS[i]; L.setShow(c.show); cinematic = mapCam(c.cam);
+    const c = MAP_CARDS[i]; L.setShow(c.show); setIntroMapShow(c.show); SND.play('map'); cinematic = mapCam(c.cam);
     await say(c.who, c.text, c.ar, { btn: i < MAP_CARDS.length - 1 ? 'Next' : 'Go home', note: `${i + 1} of ${MAP_CARDS.length}` });
   }
-  $('#skip').style.display = 'none';
+  $('#skip').style.display = 'none'; showIntroMap(false);
   addJournal('The Louisiana Purchase doubled the size of the United States. By the 1840s, pioneers were heading west on the Oregon Trail.');
   await fade('Home, back east', 'A farm in the crowded East.', 'مزرعة في الشرق المزدحم.', 1600);
   enterFarm(true); setTimeout(unfade, 150);
@@ -1855,7 +1998,7 @@ function titleScreen() {
   if (saved && saved.stage && saved.stage !== 'title') {
     const where = { map: 'the beginning', farm: 'the farm, back east', town: 'the jumping-off town', act1done: 'the end of Act 1' }[saved.stage] || 'where you left off';
     tb.innerHTML = `<p style="font-size:17px;margin:14px 0 4px">Welcome back, <b>${esc(saved.name)}</b>. You were at ${esc(where)}.</p><div class="row"><button class="btn primary" id="tCont">Continue ▸</button><button class="btn" id="tNew">Start a new game</button></div>`;
-    $('#tCont').onclick = () => { Object.assign(S, saved); hideTitle(); resume(); };
+    $('#tCont').onclick = () => { Object.assign(S, saved); setMuted(S.muted); hideTitle(); resume(); };
     $('#tNew').onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } titleScreen(); };
     setTimeout(() => $('#tCont').focus(), 50);
     return;
