@@ -1,7 +1,7 @@
 /**
- * Loads the bundled Lewis & Clark game into the LearningGame catalog and
- * publishes it. Safe to re-run: versions are immutable, so an unchanged file
- * is left alone and a changed file becomes a new published version.
+ * Loads the bundled learning games into the LearningGame catalog and publishes
+ * them. Safe to re-run: versions are immutable, so an unchanged file is left
+ * alone and a changed file becomes a new published version.
  *
  * Usage: node scripts/seed-learning-games.js [--publish]
  */
@@ -16,20 +16,25 @@ import { validateGameHtml } from '../services/learningGames/htmlValidator.js';
 import { uploadGameHtml, updateGameCatalog } from '../services/learningGames/catalogService.js';
 
 const MONGO_URI = process.env.MONGO_URI || process.env.MONGODB_URI;
-const GAME_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'games', 'lewis-clark-journey-west.html');
+const GAMES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'games');
+const GAME_FILES = [
+    'lewis-clark-journey-west.html',
+    'westward-pioneers-phase1.html'
+];
 
 if (!MONGO_URI) {
     console.error('MONGO_URI is not set.');
     process.exit(1);
 }
 
-const run = async () => {
-    const html = await fs.readFile(GAME_PATH, 'utf8');
+const seedGame = async (fileName) => {
+    const html = await fs.readFile(path.join(GAMES_DIR, fileName), 'utf8');
     const preflight = validateGameHtml({ html });
     if (!preflight.passed) {
-        console.error('Game file failed validation:');
+        console.error(`${fileName} failed validation:`);
         preflight.errors.forEach((error) => console.error(` - ${error}`));
-        process.exit(1);
+        process.exitCode = 1;
+        return;
     }
 
     const manifest = preflight.manifest;
@@ -47,15 +52,16 @@ const run = async () => {
             .lean()
         : null;
     if (existingVersion) {
-        console.log(`Version ${manifest.version} already exists; creating a new version number before re-uploading.`);
+        console.log(`${manifest.slug}: version ${manifest.version} already exists; bump the manifest version before re-uploading.`);
         return;
     }
 
     const report = await uploadGameHtml({ html, uploadedBy: null });
     if (!report.passed) {
-        console.error('Upload rejected:');
+        console.error(`${manifest.slug}: upload rejected:`);
         report.errors.forEach((error) => console.error(` - ${error}`));
-        process.exit(1);
+        process.exitCode = 1;
+        return;
     }
 
     if (process.argv.includes('--publish')) {
@@ -63,6 +69,12 @@ const run = async () => {
         console.log(`Published ${manifest.slug} version ${report.version}.`);
     } else {
         console.log(`Uploaded ${manifest.slug} version ${report.version} as a draft. Run with --publish to publish it.`);
+    }
+};
+
+const run = async () => {
+    for (const fileName of GAME_FILES) {
+        await seedGame(fileName);
     }
 };
 
