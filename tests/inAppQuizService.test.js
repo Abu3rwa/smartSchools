@@ -13,7 +13,9 @@ import {
   InAppQuizError,
   materializeInAppQuiz,
   resolveInAppQuizResultsVisibility,
+  resolveInAppQuizWindowEnd,
   sanitizeInAppQuizQuestions,
+  syncInAppQuizWindow,
 } from "../services/inAppQuizService.js";
 
 const assignment = {
@@ -86,6 +88,55 @@ test("results visibility defaults to manual release and keeps known values", () 
   assert.equal(resolveInAppQuizResultsVisibility("nonsense"), "manual_release");
   assert.equal(resolveInAppQuizResultsVisibility("immediate"), "immediate");
   assert.equal(resolveInAppQuizResultsVisibility(" MANUAL_RELEASE "), "manual_release");
+});
+
+test("the answering window stays open through the due day", () => {
+  assert.equal(resolveInAppQuizWindowEnd(null), null);
+  assert.equal(resolveInAppQuizWindowEnd("not-a-date"), null);
+  assert.equal(
+    resolveInAppQuizWindowEnd(new Date("2026-11-20T00:00:00Z")).toISOString(),
+    "2026-11-20T23:59:59.999Z",
+  );
+  assert.equal(
+    resolveInAppQuizWindowEnd(new Date("2026-11-20T10:00:00Z")).toISOString(),
+    "2026-11-20T23:59:59.999Z",
+  );
+});
+
+test("the linked quiz window follows the assignment due date and status", async (t) => {
+  const updates = [];
+  t.mock.method(StandardAssignment, "updateOne", async (filter, update) => {
+    updates.push({ filter, update });
+    return { acknowledged: true };
+  });
+
+  const linked = {
+    _id: "assignment-1",
+    school: "school-1",
+    dueDate: new Date("2026-11-20T00:00:00Z"),
+    metadata: { inAppQuiz: { standardAssignmentId: "quiz-1" } },
+  };
+
+  const opened = await syncInAppQuizWindow({ assignment: linked, status: "published" });
+  assert.equal(opened.endAt.toISOString(), "2026-11-20T23:59:59.999Z");
+  assert.equal(updates[0].filter._id, "quiz-1");
+  assert.equal(updates[0].filter.school, "school-1");
+  assert.equal(updates[0].update.$set.dueDate.toISOString(), "2026-11-20T00:00:00.000Z");
+  assert.equal(
+    updates[0].update.$set["practiceConfig.availability.endAt"].toISOString(),
+    "2026-11-20T23:59:59.999Z",
+  );
+
+  const closedAt = Date.now();
+  await syncInAppQuizWindow({ assignment: linked, status: "closed" });
+  const closedEnd = updates[1].update.$set["practiceConfig.availability.endAt"];
+  assert.ok(closedEnd.getTime() >= closedAt && closedEnd.getTime() <= Date.now());
+
+  assert.equal(
+    await syncInAppQuizWindow({ assignment: { metadata: {} }, status: "published" }),
+    null,
+  );
+  assert.equal(updates.length, 2);
 });
 
 test("the question set accepts two to four choice options", () => {
@@ -242,7 +293,11 @@ test("a valid set publishes one linked quiz and reports its totals", async (t) =
     questionWorkflow: { status: "published" },
     save: async () => created,
   };
-  t.mock.method(StandardAssignment, "create", async () => created);
+  let createdPayload = null;
+  t.mock.method(StandardAssignment, "create", async (payload) => {
+    createdPayload = payload;
+    return created;
+  });
   t.mock.method(StandardQuestionPool, "findOneAndUpdate", async () => ({ _id: "pool-new" }));
 
   const result = await materializeInAppQuiz({ assignment, schoolId: "school-1", actorUserId: "teacher-1" });
@@ -252,6 +307,10 @@ test("a valid set publishes one linked quiz and reports its totals", async (t) =
   assert.equal(result.maxMarks, 2);
   assert.equal(result.gradebookCategory, "quiz");
   assert.equal(result.resultsVisibility, "manual_release");
+  assert.equal(
+    createdPayload.practiceConfig.availability.endAt.toISOString(),
+    "2026-11-20T23:59:59.999Z",
+  );
 });
 
 test("a draft without a stored category falls back to the assignment type's category", async (t) => {

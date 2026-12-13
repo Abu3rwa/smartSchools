@@ -12,6 +12,7 @@ import {
 } from 'react-icons/hi';
 import {
   collectAssignmentResources,
+  dueDayEndsAt,
   formatDateTime,
   formatNumber,
   getSafeUrl,
@@ -40,8 +41,8 @@ const AssignmentDetailContent = ({ assignment, lessonPlans, isParent }) => {
 
   const resultAvailability = assignment?.resultAvailability || null;
   const googleFormSync = assignment?.googleFormSync || null;
-  const dueDateTime = assignment?.dueDate ? new Date(assignment.dueDate).getTime() : null;
-  const hasPassedDueDate = Number.isFinite(dueDateTime) && dueDateTime < now;
+  const dueDayEnd = dueDayEndsAt(assignment?.dueDate);
+  const hasPassedDueDate = dueDayEnd !== null && dueDayEnd < now;
   const isClosed = resultAvailability?.isClosed
     || assignment?.status === 'closed'
     || hasPassedDueDate;

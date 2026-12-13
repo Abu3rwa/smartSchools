@@ -58,6 +58,7 @@ import {
   materializeInAppQuiz,
   resolveInAppQuizResultsVisibility,
   sanitizeInAppQuizQuestions,
+  syncInAppQuizWindow,
 } from "../services/inAppQuizService.js";
 import {
   createGoogleQuiz,
@@ -3839,6 +3840,7 @@ export const updateAssignment = asyncHandler(async (req, res) => {
   // In-app quiz questions can be edited until the quiz is published; after that
   // the linked General test is the source of truth and the set is locked.
   const existingInAppQuiz = assignment.metadata?.inAppQuiz || null;
+  const linkedInAppQuizIdBeforeEdit = toId(existingInAppQuiz?.standardAssignmentId);
   let sanitizedInAppQuestions = null;
   if (body.metadata !== undefined) {
     const rawInAppQuestions = metadata?.inAppQuiz?.questions;
@@ -3982,6 +3984,25 @@ export const updateAssignment = asyncHandler(async (req, res) => {
             ? error.message
             : "In-app quiz creation failed. The assignment remains unchanged.",
         code: error?.code || "IN_APP_QUIZ_CREATE_FAILED",
+      });
+    }
+  }
+
+  // A published in-app quiz answers through its linked StandardAssignment, so
+  // its answering window has to move with this assignment's due date and status.
+  if (linkedInAppQuizIdBeforeEdit) {
+    try {
+      await syncInAppQuizWindow({ assignment, status });
+    } catch (error) {
+      logger.error("In-app quiz window sync failed", {
+        assignmentId: String(assignment._id),
+        message: error?.message,
+      });
+      return res.status(502).json({
+        success: false,
+        message:
+          "The in-app quiz window could not be updated. The assignment remains unchanged.",
+        code: "IN_APP_QUIZ_SYNC_FAILED",
       });
     }
   }

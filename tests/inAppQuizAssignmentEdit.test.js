@@ -4,6 +4,7 @@ import Assignment from '../models/Assignment.js';
 import AssignmentType from '../models/AssignmentType.js';
 import Class from '../models/Class.js';
 import Grade from '../models/Grade.js';
+import StandardAssignment from '../models/StandardAssignment.js';
 import { updateAssignment } from '../controllers/assignmentController.js';
 import { sanitizeInAppQuizQuestions } from '../services/inAppQuizService.js';
 
@@ -77,12 +78,16 @@ const publishedQuizAssignment = () => {
     };
 };
 
-const mockUpdateDeps = (t, assignment) => {
+const mockUpdateDeps = (t, assignment, quizWindowUpdates = []) => {
     t.mock.method(AssignmentType, 'bulkWrite', async () => ({}));
     t.mock.method(Assignment, 'findOne', async () => assignment);
     t.mock.method(Class, 'findOne', async () => classDoc);
     t.mock.method(AssignmentType, 'findOne', async () => quizType);
     t.mock.method(Grade, 'exists', async () => null);
+    t.mock.method(StandardAssignment, 'updateOne', async (filter, update) => {
+        quizWindowUpdates.push({ filter, update });
+        return { acknowledged: true };
+    });
     t.mock.method(Assignment, 'findById', () => ({
         populate() { return this; },
         lean: async () => assignment
@@ -157,4 +162,45 @@ test('a published in-app quiz still refuses changed questions', async (t) => {
     assert.equal(response.statusCode, 400);
     assert.match(response.body.message, /cannot be changed after it is published/i);
     assert.equal(assignment.metadata.inAppQuiz.standardAssignmentId, 'quiz-1');
+});
+
+test('editing the due date moves the linked quiz window to the end of that day', async (t) => {
+    const assignment = publishedQuizAssignment();
+    const quizWindowUpdates = [];
+    mockUpdateDeps(t, assignment, quizWindowUpdates);
+
+    const response = await invoke(editRequest({ dueDate: '2026-11-20' }));
+
+    assert.equal(response.statusCode, 200, response.body?.message);
+    assert.equal(quizWindowUpdates.length, 1);
+    assert.equal(quizWindowUpdates[0].filter._id, 'quiz-1');
+    assert.equal(quizWindowUpdates[0].filter.school, 'school-1');
+    assert.equal(
+        quizWindowUpdates[0].update.$set.dueDate.toISOString(),
+        '2026-11-20T00:00:00.000Z'
+    );
+    assert.equal(
+        quizWindowUpdates[0].update.$set['practiceConfig.availability.endAt'].toISOString(),
+        '2026-11-20T23:59:59.999Z'
+    );
+});
+
+test('closing the assignment ends the linked quiz window and publishing reopens it', async (t) => {
+    const assignment = publishedQuizAssignment();
+    const quizWindowUpdates = [];
+    mockUpdateDeps(t, assignment, quizWindowUpdates);
+
+    const closing = await invoke(editRequest({ status: 'closed' }));
+    assert.equal(closing.statusCode, 200, closing.body?.message);
+    assert.equal(assignment.status, 'closed');
+    const closedEnd = quizWindowUpdates.at(-1).update.$set['practiceConfig.availability.endAt'];
+    assert.ok(closedEnd instanceof Date);
+
+    const reopening = await invoke(editRequest({ status: 'published' }));
+    assert.equal(reopening.statusCode, 200, reopening.body?.message);
+    assert.equal(assignment.status, 'published');
+    assert.equal(
+        quizWindowUpdates.at(-1).update.$set['practiceConfig.availability.endAt'],
+        null
+    );
 });

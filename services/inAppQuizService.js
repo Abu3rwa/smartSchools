@@ -1,6 +1,7 @@
 import Class from "../models/Class.js";
 import Subject from "../models/Subject.js";
 import AssignmentType from "../models/AssignmentType.js";
+import StandardAssignment from "../models/StandardAssignment.js";
 import {
   createStandardAssignmentWithPool,
   sanitizeImportedQuestions,
@@ -43,6 +44,44 @@ export const resolveInAppQuizResultsVisibility = (value) => {
 };
 
 const toId = (value) => (value == null ? "" : String(value));
+
+/**
+ * A teacher picks a due date, not a time, and the stored value is UTC midnight
+ * of that day. The answering window therefore ends when that day ends; using
+ * the stored instant directly would close the quiz the moment the day begins.
+ */
+export const resolveInAppQuizWindowEnd = (value) => {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  date.setUTCHours(23, 59, 59, 999);
+  return date;
+};
+
+/**
+ * Keep the linked quiz's window in step with its class assignment: closing the
+ * assignment stops answering now, while publishing it reopens the window
+ * through the end of the due day. Runs on every edit so a quiz materialized
+ * under the old instant-based window repairs itself.
+ */
+export const syncInAppQuizWindow = async ({ assignment, status }) => {
+  const linkedId = toId(assignment?.metadata?.inAppQuiz?.standardAssignmentId);
+  if (!linkedId) return null;
+  const endAt =
+    status === "published"
+      ? resolveInAppQuizWindowEnd(assignment.dueDate)
+      : new Date();
+  await StandardAssignment.updateOne(
+    { _id: linkedId, school: assignment.school },
+    {
+      $set: {
+        dueDate: assignment.dueDate || null,
+        "practiceConfig.availability.endAt": endAt,
+      },
+    },
+  );
+  return { endAt };
+};
 
 /**
  * Resolve the optional standard chosen per question to a real Standard in this
@@ -175,7 +214,10 @@ export const materializeInAppQuiz = async ({ assignment, schoolId, actorUserId }
     practiceConfig: {
       sessionType: "assessment",
       questionLimit: totalMarks,
-      availability: { startAt: null, endAt: assignment.dueDate || null },
+      availability: {
+        startAt: null,
+        endAt: resolveInAppQuizWindowEnd(assignment.dueDate),
+      },
     },
     assessmentConfig: {
       maxMarks: totalMarks,

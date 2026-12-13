@@ -39,6 +39,16 @@ export const formatDateTime = (value, locale) => {
   });
 };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// The teacher picks a day, stored as that day's UTC midnight; answering stays
+// open until the day it names ends, not the moment it begins.
+export const dueDayEndsAt = (value) => {
+  if (!value) return null;
+  const time = new Date(value).getTime();
+  return Number.isFinite(time) ? time + DAY_MS - 1 : null;
+};
+
 export const getValidLessonPlans = (assignment) => {
   if (!Array.isArray(assignment?.lessonPlans)) return [];
   return assignment.lessonPlans.filter((item) => item && (item.title || item.date));

@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collectAssignmentResources, formatNumber, getSafeUrl } from './assignmentDetailPresentation.js';
+import { collectAssignmentResources, dueDayEndsAt, formatNumber, getSafeUrl } from './assignmentDetailPresentation.js';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+test('a due date stays open for its whole day, not until it begins', () => {
+  const end = dueDayEndsAt('2026-11-20T00:00:00.000Z');
+  assert.equal(end, Date.parse('2026-11-20T00:00:00.000Z') + DAY_MS - 1);
+  assert.ok(end > Date.parse('2026-11-20T12:00:00.000Z'), 'still open at noon');
+  assert.ok(end < Date.parse('2026-11-21T00:00:00.000Z'), 'closed at the next day');
+  assert.equal(dueDayEndsAt(null), null);
+  assert.equal(dueDayEndsAt('not-a-date'), null);
+});
 
 test('resources combine external links, Drive files and uploaded files', () => {
   const resources = collectAssignmentResources({
