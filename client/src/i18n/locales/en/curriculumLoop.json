@@ -365,7 +365,11 @@
       "hint": "Reported levels summarize all evidence for the unit. Provisional levels need more evidence before they count.",
       "overridden": "Overridden",
       "provisional": "Provisional",
-      "confirm": "Needs confirmation"
+      "confirm": "Needs confirmation",
+      "shortConfirm": "Check",
+      "shortOverridden": "Manual",
+      "legendConfirm": "Big jump from the last level",
+      "legendProvisional": "More evidence needed"
     },
     "reportedLevels": {
       "none": "No level",

@@ -2,6 +2,7 @@ import { memo } from 'react';
 import {
   levelPresentation,
   reportedBadges,
+  reportedCellMarker,
   reportedLevelPresentation,
   reportedLevelValue,
   supportOutcomeLabelKey
@@ -34,10 +35,17 @@ const StatusCell = ({
   const label = t(presentation.labelKey);
   const supportLabel = support ? t(supportOutcomeLabelKey(support.outcome)) : '';
   const badges = reportedMode ? reportedBadges(reported || {}) : [];
+  const marker = reportedMode ? reportedCellMarker(reported || {}) : null;
   const title = [label, ...badges.map((badge) => t(badge.labelKey)), reported?.overrideReason, supportLabel]
     .filter(Boolean)
     .join(' · ');
-  const ariaLabel = [studentName, standardCode, label, supportLabel].filter(Boolean).join(', ');
+  const ariaLabel = [
+    studentName,
+    standardCode,
+    label,
+    ...badges.map((badge) => t(badge.labelKey)),
+    supportLabel
+  ].filter(Boolean).join(', ');
   const className = reportedMode
     ? `is-reported tone-${presentation.tone}`
     : `is-${presentation.className}`;
@@ -65,15 +73,17 @@ const StatusCell = ({
         }
       }}
     >
-      {support && <span className="ae-cell-support" aria-hidden="true" />}
-      <span className="ae-cell-symbol" aria-hidden="true">{symbol}</span>
-      {badges.length > 0 && (
-        <span className="ae-cell-badges" aria-hidden="true">
-          {badges.map((badge) => (
-            <span key={badge.tone} className={`ae-cell-badge ${badge.tone}`} />
-          ))}
+      <span className="ae-cell-inner">
+        <span className="ae-cell-symbol" aria-hidden="true">
+          {support && <span className="ae-cell-support" aria-hidden="true" />}
+          {symbol}
         </span>
-      )}
+        {marker && (
+          <span className={`ae-cell-caption is-${marker.tone}`} aria-hidden="true">
+            {t(marker.shortKey || marker.labelKey)}
+          </span>
+        )}
+      </span>
     </td>
   );
 };

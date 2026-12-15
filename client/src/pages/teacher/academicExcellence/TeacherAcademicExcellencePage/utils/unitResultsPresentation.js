@@ -40,10 +40,36 @@ export const reportedLevelPresentation = (level, levelCount = 4) => {
 // The badges shown beside a reported level: override, provisional, confirm.
 export const reportedBadges = (reported = {}) => {
   const badges = [];
-  if (reported.overridden) badges.push({ tone: 'overridden', labelKey: 'unitResults.reported.overridden' });
+  if (reported.overridden) {
+    badges.push({
+      tone: 'overridden',
+      labelKey: 'unitResults.reported.overridden',
+      shortKey: 'unitResults.reported.shortOverridden'
+    });
+  }
   if (reported.provisional) badges.push({ tone: 'provisional', labelKey: 'unitResults.reported.provisional' });
-  if (reported.needsConfirmation) badges.push({ tone: 'confirm', labelKey: 'unitResults.reported.confirm' });
+  if (reported.needsConfirmation) {
+    badges.push({
+      tone: 'confirm',
+      labelKey: 'unitResults.reported.confirm',
+      shortKey: 'unitResults.reported.shortConfirm'
+    });
+  }
   return badges;
+};
+
+// The one short word a grid cell shows under the level. Overridden stands above
+// the rest because it is the teacher's own decision; a jump check is more
+// urgent than the low-evidence note when both apply.
+const CELL_MARKER_PRIORITY = ['overridden', 'confirm', 'provisional'];
+
+export const reportedCellMarker = (reported = {}) => {
+  const badges = reportedBadges(reported);
+  for (const tone of CELL_MARKER_PRIORITY) {
+    const badge = badges.find((entry) => entry.tone === tone);
+    if (badge) return badge;
+  }
+  return null;
 };
 
 const FALLBACK_DECISION = { tone: 'none', labelKey: 'unitResults.decision.none' };

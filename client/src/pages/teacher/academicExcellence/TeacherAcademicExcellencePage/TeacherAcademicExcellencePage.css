@@ -2513,6 +2513,28 @@
 .ae-legend-item.tone-meets .ae-legend-dot { background: var(--mastery-mastered-bg); color: var(--mastery-mastered); }
 .ae-legend-item.tone-exceeds .ae-legend-dot { background: var(--mastery-mastered-bg); color: var(--mastery-mastered); box-shadow: inset 0 0 0 2px var(--mastery-mastered); }
 
+.ae-legend-marker {
+  gap: 0.3rem;
+  padding-inline-start: 0.55rem;
+  border-inline-start: 1px solid var(--border-color);
+}
+
+.ae-legend-tag {
+  padding: 0.05rem 0.3rem;
+  border-radius: 4px;
+  background: var(--bg-secondary);
+  font-size: 0.62rem;
+  font-weight: 700;
+}
+
+.ae-legend-tag.is-confirm { color: var(--status-warning); }
+.ae-legend-tag.is-provisional { color: var(--text-secondary); }
+
+.ae-legend-marker-hint {
+  color: var(--text-muted);
+  font-size: 0.68rem;
+}
+
 /* ── Grid shell: the only scroll container ────── */
 .ae-page {
   --ae-student-w: 176px;
@@ -2863,23 +2885,30 @@
   color: var(--text-muted);
 }
 
-.ae-cell-badges {
+.ae-cell-inner {
   display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 2px;
-  margin-inline-start: 3px;
-  vertical-align: super;
+  max-width: 100%;
+  line-height: 1;
 }
 
-.ae-cell-badge {
-  width: 5px;
-  height: 5px;
-  border-radius: 999px;
-  background: var(--text-muted);
+.ae-cell-caption {
+  max-width: 64px;
+  overflow: hidden;
+  font-size: 0.54rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.ae-cell-badge.overridden { background: var(--primary); }
-.ae-cell-badge.provisional { background: var(--status-warning); }
-.ae-cell-badge.confirm { background: var(--mastery-at-risk); }
+.ae-cell-caption.is-provisional { color: var(--text-secondary); }
+.ae-cell-caption.is-confirm { color: var(--status-warning); }
+.ae-cell-caption.is-overridden { color: var(--primary); }
 
 /* Row + column crosshair via overlays, so level tints stay underneath. */
 .ae-grid tbody tr:hover > td.ae-cell,
@@ -3170,6 +3199,15 @@
 .ae-chip-symbol {
   font-weight: 600;
 }
+
+.ae-chip-marker {
+  font-size: 0.62rem;
+  font-weight: 700;
+}
+
+.ae-chip-marker.is-provisional { color: var(--text-secondary); }
+.ae-chip-marker.is-confirm { color: var(--status-warning); }
+.ae-chip-marker.is-overridden { color: var(--primary); }
 
 .ae-chip-support {
   display: inline-block;

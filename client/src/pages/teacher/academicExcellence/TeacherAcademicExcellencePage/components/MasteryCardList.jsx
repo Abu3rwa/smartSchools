@@ -1,4 +1,10 @@
-import { levelPresentation, reportedLevelPresentation, reportedLevelValue, supportOutcomeLabelKey } from '../utils/unitResultsPresentation';
+import {
+  levelPresentation,
+  reportedCellMarker,
+  reportedLevelPresentation,
+  reportedLevelValue,
+  supportOutcomeLabelKey
+} from '../utils/unitResultsPresentation';
 
 /**
  * Phone layout: one card per student with a chip per visible standard. The
@@ -43,18 +49,23 @@ const MasteryCardList = ({ rows, standards, mode, levelCount, t, onOpenCell }) =
               ? (reportedValue === null ? '–' : String(reportedValue))
               : presentation.symbol;
             const className = reportedMode ? `tone-${presentation.tone}` : `is-${presentation.className}`;
+            const marker = reportedMode ? reportedCellMarker(cell?.reported || {}) : null;
+            const markerLabel = marker ? t(marker.shortKey || marker.labelKey) : '';
             return (
               <button
                 key={standard.id}
                 type="button"
                 className={`ae-chip ${className}${support ? ' is-in-support' : ''}`}
-                title={`${standard.code || standard.name} — ${label}${supportLabel ? ` · ${supportLabel}` : ''}`}
-                aria-label={`${row.student.name || row.student.id}, ${standard.code || standard.name}, ${label}${supportLabel ? `, ${supportLabel}` : ''}`}
+                title={`${standard.code || standard.name} — ${label}${markerLabel ? ` · ${markerLabel}` : ''}${supportLabel ? ` · ${supportLabel}` : ''}`}
+                aria-label={`${row.student.name || row.student.id}, ${standard.code || standard.name}, ${label}${markerLabel ? `, ${markerLabel}` : ''}${supportLabel ? `, ${supportLabel}` : ''}`}
                 onClick={() => onOpenCell(row.student.id, standard.id)}
               >
                 {support && <span className="ae-chip-support" aria-hidden="true" />}
                 <span className="ae-chip-code">{standard.code || standard.name}</span>
                 <span className="ae-chip-symbol" aria-hidden="true">{symbol}</span>
+                {marker && (
+                  <span className={`ae-chip-marker is-${marker.tone}`} aria-hidden="true">{markerLabel}</span>
+                )}
               </button>
             );
           })}

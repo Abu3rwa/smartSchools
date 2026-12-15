@@ -17,6 +17,7 @@ import {
   levelPresentation,
   meetsAnchor,
   reportedBadges,
+  reportedCellMarker,
   reportedLevelPresentation,
   reportedLevelValue,
   resolveUnitSelection,
@@ -142,6 +143,19 @@ test('reported badges appear only for the flags that are set', () => {
       'unitResults.reported.confirm'
     ]
   );
+  assert.equal(badges[2].shortKey, 'unitResults.reported.shortConfirm');
+});
+
+test('the cell shows one short marker, preferring the teacher\'s own decision then a check', () => {
+  assert.equal(reportedCellMarker({}), null);
+  assert.equal(reportedCellMarker({ provisional: true }).tone, 'provisional');
+  assert.equal(reportedCellMarker({ provisional: true, needsConfirmation: true }).tone, 'confirm');
+  assert.equal(
+    reportedCellMarker({ overridden: true, provisional: true, needsConfirmation: true }).tone,
+    'overridden'
+  );
+  assert.equal(reportedCellMarker({ needsConfirmation: true }).shortKey, 'unitResults.reported.shortConfirm');
+  assert.equal(reportedCellMarker({ overridden: true }).shortKey, 'unitResults.reported.shortOverridden');
 });
 
 test('the unit option label exposes title and weeks without throwing', () => {
