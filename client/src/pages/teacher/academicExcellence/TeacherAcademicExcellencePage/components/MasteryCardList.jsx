@@ -1,4 +1,4 @@
-import { levelPresentation, reportedLevelPresentation, supportOutcomeLabelKey } from '../utils/unitResultsPresentation';
+import { levelPresentation, reportedLevelPresentation, reportedLevelValue, supportOutcomeLabelKey } from '../utils/unitResultsPresentation';
 
 /**
  * Phone layout: one card per student with a chip per visible standard. The
@@ -38,9 +38,10 @@ const MasteryCardList = ({ rows, standards, mode, levelCount, t, onOpenCell }) =
               ? reportedLevelPresentation(cell?.reported?.level, levelCount)
               : levelPresentation(cell?.level || 'no_evidence');
             const label = t(presentation.labelKey);
-            const symbol = reportedMode && !Number.isFinite(Number(cell?.reported?.level))
-              ? '–'
-              : (reportedMode ? String(cell.reported.level) : presentation.symbol);
+            const reportedValue = reportedMode ? reportedLevelValue(cell?.reported?.level) : null;
+            const symbol = reportedMode
+              ? (reportedValue === null ? '–' : String(reportedValue))
+              : presentation.symbol;
             const className = reportedMode ? `tone-${presentation.tone}` : `is-${presentation.className}`;
             return (
               <button

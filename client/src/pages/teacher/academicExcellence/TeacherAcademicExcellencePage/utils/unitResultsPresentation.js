@@ -17,12 +17,21 @@ export const levelPresentation = (level) => LEVEL_PRESENTATION[level] || FALLBAC
 // 4 on a 5-level scale.
 export const meetsAnchor = (levelCount) => (levelCount === 5 ? 4 : 3);
 
+// The API sends level: null when there is no summative evidence yet; Number(null)
+// is 0, so null/empty must be rejected before coercing.
+export const reportedLevelValue = (level) => {
+  if (level === null || level === undefined || level === '') return null;
+  const value = Number(level);
+  return Number.isFinite(value) ? value : null;
+};
+
 export const reportedLevelPresentation = (level, levelCount = 4) => {
+  const value = reportedLevelValue(level);
+  if (value === null) return { tone: 'none', labelKey: 'unitResults.reportedLevels.none' };
   const anchor = meetsAnchor(levelCount);
-  if (!Number.isFinite(Number(level))) return { tone: 'none', labelKey: 'unitResults.reportedLevels.none' };
-  if (level <= 1) return { tone: 'beginning', labelKey: 'unitResults.reportedLevels.beginning' };
-  if (level < anchor) return { tone: 'developing', labelKey: 'unitResults.reportedLevels.developing' };
-  if (level === anchor) return { tone: 'meets', labelKey: 'unitResults.reportedLevels.meets' };
+  if (value <= 1) return { tone: 'beginning', labelKey: 'unitResults.reportedLevels.beginning' };
+  if (value < anchor) return { tone: 'developing', labelKey: 'unitResults.reportedLevels.developing' };
+  if (value === anchor) return { tone: 'meets', labelKey: 'unitResults.reportedLevels.meets' };
   return { tone: 'exceeds', labelKey: 'unitResults.reportedLevels.exceeds' };
 };
 
@@ -107,6 +116,18 @@ export const selectStartHere = (standards = [], summaries = [], { minPoints = 3,
     if (items.length >= max) break;
   }
   return items;
+};
+
+export const startHereChipParts = ({ standard = {}, summary = {}, assessed = 0 } = {}) => {
+  const notYet = Number(summary.notYet) || 0;
+  const total = Number(assessed) || 0;
+  return {
+    code: standard.code || standard.name || '',
+    notYet,
+    assessed: total,
+    ratio: `${notYet}/${total}`,
+    decision: summary.decision || 'none'
+  };
 };
 
 export const hasAnyEvidence = (cells = []) => (Array.isArray(cells) ? cells : [])

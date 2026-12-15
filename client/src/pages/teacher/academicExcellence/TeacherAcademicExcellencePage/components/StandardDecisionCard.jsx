@@ -33,7 +33,7 @@ const StandardDecisionCard = ({
   why = null,
   recheckUse = null,
   readOnly = false,
-  hasUnits = true,
+  hideReadOnlyHint = false,
   busy = false,
   onDecide,
   onCloseCycle,
@@ -277,10 +277,8 @@ const StandardDecisionCard = ({
         </div>
       )}
 
-      {readOnly ? (
-        <p className="unit-results-muted">
-          {t(hasUnits ? 'unitResults.all.recordHint' : 'unitResults.all.recordHintNoUnit')}
-        </p>
+      {readOnly && !hideReadOnlyHint ? (
+        <p className="unit-results-muted">{t('unitResults.all.recordHint')}</p>
       ) : null}
 
       {supportOpen && !readOnly && (

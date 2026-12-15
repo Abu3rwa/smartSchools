@@ -86,6 +86,10 @@ const ResponsesWorkspace = ({
   narrow,
   cards = [],
   students = [],
+  units = [],
+  unitKey = '',
+  unitsLoading = false,
+  onSelectUnit,
   loading = false,
   error = '',
   onRetry,
@@ -278,10 +282,11 @@ const ResponsesWorkspace = ({
 
   const renderDetail = () => {
     if (!activeCard) {
-      return <p className="unit-results-muted">{t('unitResults.itemAnalysis.empty')}</p>;
+      return <p className="unit-results-muted">{t('responses.empty')}</p>;
     }
     const { standard, summary, cycle, lane, why } = activeCard;
     const busy = busyStandardId === String(standard.id) || closingStandardId === String(standard.id);
+    const unitList = Array.isArray(units) ? units : [];
     return (
       <div className="ae-queue-detail">
         {narrow && (
@@ -293,6 +298,38 @@ const ResponsesWorkspace = ({
             <HiChevronLeft aria-hidden="true" />
             <span>{t('responses.backToList')}</span>
           </button>
+        )}
+        {readOnly && (
+          <div className="ae-queue-unit">
+            {unitList.length > 0 ? (
+              <>
+                <label className="ae-queue-unit-label" htmlFor="ae-queue-unit-select">
+                  {t('responses.unitPicker.label')}
+                </label>
+                <select
+                  id="ae-queue-unit-select"
+                  className="ae-queue-unit-select"
+                  value={unitKey || ''}
+                  disabled={unitsLoading}
+                  onChange={(event) => {
+                    if (event.target.value) onSelectUnit?.(event.target.value);
+                  }}
+                >
+                  <option value="">{t('responses.unitPicker.placeholder')}</option>
+                  {unitList.map((unit) => (
+                    <option key={unit.key} value={unit.key}>
+                      {unit.title || unit.key}
+                    </option>
+                  ))}
+                </select>
+                <p className="ae-queue-unit-hint">{t('responses.unitPicker.hint')}</p>
+              </>
+            ) : (
+              <p className="ae-drawer-muted">
+                {t(hasUnits ? 'responses.unitPicker.loading' : 'unitResults.all.recordHintNoUnit')}
+              </p>
+            )}
+          </div>
         )}
         {cyclesError && <p className="unit-results-muted">{t('reteach.historyUnavailable')}</p>}
         <StandardDecisionCard
@@ -306,7 +343,7 @@ const ResponsesWorkspace = ({
           why={why}
           recheckUse={activeCard.recheck || null}
           readOnly={readOnly}
-          hasUnits={hasUnits}
+          hideReadOnlyHint
           busy={busy}
           onDecide={(choice, studentIds, note) => onDecide?.(standard, summary, choice, studentIds, note)}
           onCloseCycle={onCloseCycle}

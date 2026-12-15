@@ -76,37 +76,6 @@ const SourceList = ({ sources, showRole, t }) => (
 
 const cycleRank = (cycle) => (cycle?.status === 'open' ? 2 : 1);
 
-// A short "where to look first" strip: the top standards whose suggested
-// response is more than "keep collecting evidence". One click opens that
-// standard's decision card.
-const StartHereList = ({ items, t, onOpen }) => (
-  <section className="ae-start-here" aria-label={t('unitResults.startHere.title')}>
-    <h2 className="ae-start-here-title">{t('unitResults.startHere.title')}</h2>
-    {items.length === 0 ? (
-      <p className="ae-start-here-empty">{t('unitResults.startHere.empty')}</p>
-    ) : (
-      <ul className="ae-start-here-list">
-        {items.map(({ standard, summary, assessed }) => {
-          const code = standard.code || standard.name || '';
-          const notYet = Number(summary.notYet) || 0;
-          return (
-            <li key={standard.id}>
-              <button type="button" className="ae-start-here-item" onClick={() => onOpen(standard.id)}>
-                <span className="ae-start-here-code">{code}</span>
-                <span className="ae-start-here-stat">
-                  {t('unitResults.startHere.line', { notYet, assessed })}
-                  {' · '}
-                  {t(`unitResults.startHere.action.${summary.decision}`)}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    )}
-  </section>
-);
-
 const useIsNarrow = () => {
   const [narrow, setNarrow] = useState(
     () => typeof window !== 'undefined'
@@ -227,6 +196,7 @@ const UnitResultsTab = ({
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortKey, setSortKey] = useState('name');
   const { hiddenStrands, toggleStrand, showAllStrands } = useGridPreferences(user?.id || user?._id || '');
+  const [focusMode, setFocusMode] = useState(false);
   const [responsesOpen, setResponsesOpen] = useState(false);
   const [responsesStandardId, setResponsesStandardId] = useState('');
   const [responsesPreferDetail, setResponsesPreferDetail] = useState(false);
@@ -261,6 +231,19 @@ const UnitResultsTab = ({
     setLiveGroupTarget(null);
     setNarrativeOpen(false);
   }, [scopeKey]);
+
+  useEffect(() => {
+    if (!focusMode) return undefined;
+    document.body.classList.add('ae-focus-mode');
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) setFocusMode(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.classList.remove('ae-focus-mode');
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [focusMode]);
 
   useEffect(() => {
     setDrawerBusy(false);
@@ -966,31 +949,28 @@ const UnitResultsTab = ({
         loadingUnits={unitsLoading}
         markingCurrent={markingCurrent}
         onMarkCurrent={allStandards ? undefined : markCurrentUnit}
-        mode={levelMode}
-        onModeChange={setLevelMode}
-        showMode={Boolean(results)}
-        onResponses={openResponses}
-        responsesDisabled={!showGrid || gridModel.rows.length === 0}
-        onSummaryList={allStandards ? undefined : () => setNarrativeOpen(true)}
-        summariesDisabled={!resolvedUnitKey || resultsLoading}
-        onRefresh={refresh}
-        refreshing={unitsLoading || resultsLoading}
-        onGuide={() => setGuideOpen(true)}
-      />
-
-      <section className="ae-surface">
-        {showStartHere && !allStandards && (
-          <p className="ae-decide-hint">
-            {t(narrow ? 'unitResults.decisions.hintNarrow' : 'unitResults.decisions.hintLine')}
-          </p>
-        )}
-        {showStartHere && (
-          <StartHereList items={startHereItems} t={t} onOpen={openStartHere} />
-        )}
-
+      >
         <GridTools
           t={t}
           mode={levelMode}
+          onModeChange={setLevelMode}
+          showMode={Boolean(results)}
+          startHere={showStartHere ? {
+            items: startHereItems,
+            onOpen: openStartHere,
+            hint: allStandards
+              ? ''
+              : t(narrow ? 'unitResults.decisions.hintNarrow' : 'unitResults.decisions.hintLine')
+          } : null}
+          onResponses={openResponses}
+          responsesDisabled={!showGrid || gridModel.rows.length === 0}
+          onSummaryList={allStandards ? undefined : () => setNarrativeOpen(true)}
+          summariesDisabled={!resolvedUnitKey || resultsLoading}
+          onRefresh={refresh}
+          refreshing={unitsLoading || resultsLoading}
+          onGuide={() => setGuideOpen(true)}
+          focusMode={focusMode}
+          onToggleFocus={() => setFocusMode((value) => !value)}
           query={query}
           onQueryChange={setQuery}
           needsSupportOnly={needsSupportOnly}
@@ -1009,7 +989,9 @@ const UnitResultsTab = ({
           onPrint={() => window.print()}
           actionsDisabled={!showGrid || gridModel.visibleStandards.length === 0}
         />
+      </ResultsToolbar>
 
+      <section className="ae-surface">
         <div className="ae-grid-region">
           {renderContent()}
         </div>
@@ -1058,6 +1040,10 @@ const UnitResultsTab = ({
           narrow={narrow}
           cards={queueCards}
           students={students}
+          units={units}
+          unitKey={allStandards ? '' : resolvedUnitKey}
+          unitsLoading={unitsLoading}
+          onSelectUnit={handleUnitChange}
           loading={resultsLoading && !results}
           error={resultsError || ''}
           onRetry={refresh}

@@ -3,6 +3,8 @@ import { useSelector } from 'react-redux';
 import api from '../../../../../config/api';
 import teacherService from '../../../../../services/teacherService';
 import { selectUser } from '../../../../../store/slices/authSlice';
+import { selectCurrentAcademicYear } from '../../../../../store/slices/uiSlice';
+import { buildClassOptions, filterClassPairsByYear } from '../utils/classOptions';
 
 const pairKey = (classId, subjectId) => `${classId}:${subjectId}`;
 
@@ -29,6 +31,7 @@ const dedupePairs = (pairs = []) => {
  */
 const useDecisionScope = ({ initialClassId = '', initialSubjectId = '' } = {}) => {
   const user = useSelector(selectUser);
+  const currentAcademicYear = useSelector(selectCurrentAcademicYear);
   const [pairs, setPairs] = useState(null);
   const [error, setError] = useState(false);
   const [pickedClassId, setPickedClassId] = useState(initialClassId);
@@ -46,6 +49,7 @@ const useDecisionScope = ({ initialClassId = '', initialSubjectId = '' } = {}) =
           nextPairs = rows.map((row) => ({
             classId: idOf(row?.class),
             className: row?.class?.name || '',
+            academicYear: row?.class?.academicYear || '',
             subjectId: idOf(row?.subject),
             subjectName: row?.subject?.name || ''
           }));
@@ -57,6 +61,7 @@ const useDecisionScope = ({ initialClassId = '', initialSubjectId = '' } = {}) =
               ? cls.subjects.map((entry) => ({
                 classId: idOf(cls),
                 className: cls?.name || '',
+                academicYear: cls?.academicYear || '',
                 subjectId: idOf(entry?.subject),
                 subjectName: entry?.subject?.name || ''
               }))
@@ -79,52 +84,49 @@ const useDecisionScope = ({ initialClassId = '', initialSubjectId = '' } = {}) =
     };
   }, [user?.role]);
 
-  const classOptions = useMemo(() => {
-    const byId = new Map();
-    for (const pair of pairs || []) {
-      if (!byId.has(pair.classId)) {
-        byId.set(pair.classId, { id: pair.classId, name: pair.className || pair.classId });
-      }
-    }
-    return [...byId.values()];
-  }, [pairs]);
+  const visiblePairs = useMemo(
+    () => filterClassPairsByYear(pairs || [], currentAcademicYear),
+    [pairs, currentAcademicYear]
+  );
+
+  const classOptions = useMemo(() => buildClassOptions(visiblePairs), [visiblePairs]);
 
   // A pick stays only while the pair still exists; otherwise the first class
   // and its first subject are used, without extra state writes.
   const selectedClassId = useMemo(() => {
     if (!pairs) return pickedClassId;
-    if (pairs.some((pair) => pair.classId === pickedClassId)) return pickedClassId;
-    return pairs[0]?.classId || '';
-  }, [pairs, pickedClassId]);
+    if (visiblePairs.some((pair) => pair.classId === pickedClassId)) return pickedClassId;
+    return visiblePairs[0]?.classId || '';
+  }, [pairs, visiblePairs, pickedClassId]);
 
   const subjectOptions = useMemo(() => {
     const byId = new Map();
-    for (const pair of pairs || []) {
+    for (const pair of visiblePairs) {
       if (pair.classId !== selectedClassId) continue;
       if (!byId.has(pair.subjectId)) {
         byId.set(pair.subjectId, { id: pair.subjectId, name: pair.subjectName || pair.subjectId });
       }
     }
     return [...byId.values()];
-  }, [pairs, selectedClassId]);
+  }, [visiblePairs, selectedClassId]);
 
   const selectedSubjectId = useMemo(() => {
     if (!pairs) return pickedSubjectId;
-    if (pairs.some((pair) => pair.classId === selectedClassId && pair.subjectId === pickedSubjectId)) {
+    if (visiblePairs.some((pair) => pair.classId === selectedClassId && pair.subjectId === pickedSubjectId)) {
       return pickedSubjectId;
     }
-    return pairs.find((pair) => pair.classId === selectedClassId)?.subjectId || '';
-  }, [pairs, selectedClassId, pickedSubjectId]);
+    return visiblePairs.find((pair) => pair.classId === selectedClassId)?.subjectId || '';
+  }, [pairs, visiblePairs, selectedClassId, pickedSubjectId]);
 
   const selectClass = useCallback((classId) => {
     setPickedClassId(classId);
-    const first = (pairs || []).find((pair) => pair.classId === classId);
+    const first = visiblePairs.find((pair) => pair.classId === classId);
     setPickedSubjectId(first?.subjectId || '');
-  }, [pairs]);
+  }, [visiblePairs]);
 
   const setSelectedSubjectId = useCallback((subjectId) => setPickedSubjectId(subjectId), []);
 
-  const classLabel = classOptions.find((option) => option.id === selectedClassId)?.name || '';
+  const classLabel = classOptions.find((option) => option.id === selectedClassId)?.label || '';
   const subjectLabel = subjectOptions.find((option) => option.id === selectedSubjectId)?.name || '';
 
   return {

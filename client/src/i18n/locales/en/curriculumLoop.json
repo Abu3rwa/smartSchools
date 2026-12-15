@@ -325,6 +325,8 @@
       "scrollNext": "Scroll to the next strand"
     },
     "tools": {
+      "filters": "Filters",
+      "more": "More actions",
       "searchPlaceholder": "Search students",
       "needsSupport": "Needs support",
       "inSupport": "In support only",
@@ -339,6 +341,8 @@
       "exportCsv": "Export CSV",
       "exportCurrentOnly": "Available in Current status only",
       "print": "Print",
+      "focusMode": "Focus mode",
+      "exitFocusMode": "Exit focus mode",
       "responses": "Responses",
       "noMatches": "No students match these filters.",
       "noColumns": "No standards are shown.",
@@ -347,6 +351,7 @@
     "mode": {
       "label": "Level view",
       "current": "Current status (for teaching)",
+      "currentShort": "Current status",
       "reported": "Reported level",
       "reportedCaption": "Reported level · for the academic year"
     },
@@ -532,6 +537,12 @@
   "responses": {
     "title": "Responses per standard",
     "close": "Close",
+    "unitPicker": {
+      "label": "Unit",
+      "placeholder": "Choose a unit…",
+      "hint": "Choose a unit to record a response for this standard.",
+      "loading": "Loading units…"
+    },
     "loading": "Loading responses…",
     "empty": "No standards to review yet.",
     "emptyHint": "Link a standards test or tag a gradebook quiz, then check back.",

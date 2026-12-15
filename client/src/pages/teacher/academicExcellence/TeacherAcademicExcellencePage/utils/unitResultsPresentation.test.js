@@ -14,9 +14,11 @@ import {
   meetsAnchor,
   reportedBadges,
   reportedLevelPresentation,
+  reportedLevelValue,
   resolveUnitSelection,
   selectStartHere,
   sourceTypeLabelKey,
+  startHereChipParts,
   supportDecisionFor,
   unitOptionLabel
 } from './unitResultsPresentation.js';
@@ -104,6 +106,17 @@ test('reported levels map to tones and labels on each scale', () => {
     reportedLevelPresentation(3, 4).labelKey,
     'unitResults.reportedLevels.meets'
   );
+});
+
+test('a null reported level has no level instead of becoming 0 or "null"', () => {
+  assert.equal(reportedLevelValue(null), null);
+  assert.equal(reportedLevelValue(undefined), null);
+  assert.equal(reportedLevelValue(''), null);
+  assert.equal(reportedLevelValue('3'), 3);
+  assert.equal(reportedLevelPresentation(null, 4).tone, 'none');
+  assert.equal(reportedLevelPresentation(null, 4).labelKey, 'unitResults.reportedLevels.none');
+  assert.equal(reportedLevelPresentation('', 4).tone, 'none');
+  assert.equal(reportedLevelPresentation('3', 4).labelKey, 'unitResults.reportedLevels.meets');
 });
 
 test('reported badges appear only for the flags that are set', () => {
@@ -205,6 +218,23 @@ test('Start here tolerates missing summaries and missing arrays', () => {
   assert.deepEqual(selectStartHere(), []);
   assert.deepEqual(selectStartHere([{ id: 'a' }], []), []);
   assert.deepEqual(selectStartHere([{ id: 'a' }], [{ standardId: 'x', decision: 'individual', notYet: 5 }]), []);
+});
+
+test('Start here chips carry the short code, ratio and decision', () => {
+  const parts = startHereChipParts({
+    standard: { code: 'ELA.5.L.2.C', name: 'Verb tenses' },
+    summary: { decision: 'whole_class', notYet: 9 },
+    assessed: 14
+  });
+  assert.deepEqual(parts, {
+    code: 'ELA.5.L.2.C',
+    notYet: 9,
+    assessed: 14,
+    ratio: '9/14',
+    decision: 'whole_class'
+  });
+  assert.equal(startHereChipParts({ standard: { name: 'Fallback' } }).code, 'Fallback');
+  assert.equal(startHereChipParts().ratio, '0/0');
 });
 
 test('each evidence source maps to its own label, defaulting to gradebook', () => {

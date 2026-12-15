@@ -31,16 +31,7 @@ const ResultsToolbar = ({
   loadingUnits,
   markingCurrent,
   onMarkCurrent,
-  mode,
-  onModeChange,
-  showMode,
-  onResponses,
-  responsesDisabled,
-  onSummaryList,
-  summariesDisabled,
-  onRefresh,
-  refreshing,
-  onGuide
+  children
 }) => {
   const unitList = Array.isArray(units) ? units : [];
   const allStandards = isAllStandards(unitKey);
@@ -61,7 +52,7 @@ const ResultsToolbar = ({
           title={t('screen.classLabel')}
         >
           {classOptions.map((option) => (
-            <option key={option.id} value={option.id}>{option.name}</option>
+            <option key={option.id} value={option.id}>{option.label || option.name}</option>
           ))}
         </select>
 
@@ -107,51 +98,7 @@ const ResultsToolbar = ({
         )}
       </div>
 
-      <div className="ae-toolbar-actions">
-        {showMode && (
-          <div className="ae-segmented" role="group" aria-label={t('unitResults.mode.label')}>
-            <button
-              type="button"
-              className={mode === 'current' ? 'active' : ''}
-              aria-pressed={mode === 'current'}
-              onClick={() => onModeChange('current')}
-            >
-              {t('unitResults.mode.current')}
-            </button>
-            <button
-              type="button"
-              className={mode === 'reported' ? 'active' : ''}
-              aria-pressed={mode === 'reported'}
-              onClick={() => onModeChange('reported')}
-            >
-              {t('unitResults.mode.reported')}
-            </button>
-          </div>
-        )}
-        {showMode && mode === 'reported' && (
-          <span className="ae-mode-caption">{t('unitResults.mode.reportedCaption')}</span>
-        )}
-        <button type="button" className="ae-tool-btn" onClick={onResponses} disabled={responsesDisabled}>
-          {t('unitResults.tools.responses')}
-        </button>
-        {onSummaryList && (
-          <button
-            type="button"
-            className="ae-tool-btn"
-            onClick={onSummaryList}
-            disabled={summariesDisabled}
-            title={summariesDisabled ? t('narrative.pickUnitFirst') : undefined}
-          >
-            {t('narrative.open')}
-          </button>
-        )}
-        <button type="button" className="ae-tool-btn" onClick={onRefresh} disabled={refreshing}>
-          {t('unitResults.refresh')}
-        </button>
-        <button type="button" className="ae-tool-btn" onClick={onGuide}>
-          {t('guide.open')}
-        </button>
-      </div>
+      {children}
     </header>
   );
 };

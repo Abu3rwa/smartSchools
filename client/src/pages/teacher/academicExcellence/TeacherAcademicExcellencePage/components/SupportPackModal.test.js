@@ -78,6 +78,25 @@ test('the live-lesson group dialog has every string in both languages', () => {
   }
 });
 
+test('the compact grid controls have every string in both languages', () => {
+  const enKeys = [
+    ['tools', 'filters'],
+    ['tools', 'more'],
+    ['mode', 'currentShort'],
+    ['tools', 'focusMode'],
+    ['tools', 'exitFocusMode']
+  ];
+  for (const [group, key] of enKeys) {
+    assert.ok(isFilled(en.unitResults?.[group]?.[key]), `en ${group}.${key} is missing`);
+    assert.ok(isFilled(ar.unitResults?.[group]?.[key]), `ar ${group}.${key} is missing`);
+    assert.notEqual(
+      en.unitResults[group][key],
+      ar.unitResults[group][key],
+      `ar ${group}.${key} is still English`
+    );
+  }
+});
+
 test('the live-lesson group dialog is translated without stray English in Arabic', () => {
   const shared = ['title', 'nameLabel', 'make', 'cancel', 'close', 'made', 'noneLeft'];
   shared.forEach((key) => {

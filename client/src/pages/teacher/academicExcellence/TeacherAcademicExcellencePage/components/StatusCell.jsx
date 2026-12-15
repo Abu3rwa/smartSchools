@@ -3,6 +3,7 @@ import {
   levelPresentation,
   reportedBadges,
   reportedLevelPresentation,
+  reportedLevelValue,
   supportOutcomeLabelKey
 } from '../utils/unitResultsPresentation';
 
@@ -40,8 +41,9 @@ const StatusCell = ({
   const className = reportedMode
     ? `is-reported tone-${presentation.tone}`
     : `is-${presentation.className}`;
+  const reportedValue = reportedMode ? reportedLevelValue(reported?.level) : null;
   const symbol = reportedMode
-    ? (Number.isFinite(Number(reported?.level)) ? String(reported.level) : '–')
+    ? (reportedValue === null ? '–' : String(reportedValue))
     : presentation.symbol;
 
   return (
