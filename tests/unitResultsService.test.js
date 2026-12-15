@@ -165,6 +165,17 @@ test('composes the unit results payload', async () => {
     assert.deepEqual(result.sources, evidence.sources);
 });
 
+test('exposes the thresholds behind the suggestion so the modal can state the rule', async () => {
+    const service = buildService();
+    const result = await service.getUnitResults(scope);
+
+    assert.deepEqual(result.reteach, { wholeClassPercent: 50, individualMaxStudents: 3 });
+    assert.deepEqual(
+        result.standards.map((standard) => [standard.id, standard.masteryThreshold]),
+        [['std-1', 80], ['std-2', 60]]
+    );
+});
+
 test('each standard summary lists the de-duplicated sources behind its met and not_yet counts', async () => {
     const service = buildService({
         evidencePayload: {

@@ -373,6 +373,7 @@ const UnitResultsTab = ({
       summaries: results?.standardSummaries,
       cyclesByStandard: cycleByStandard,
       minPoints: instructionalMinPoints,
+      reteach: results?.reteach,
       recheckUsageByStandard: recheckUsage
     }),
     [standards, results, cycleByStandard, instructionalMinPoints, recheckUsage]

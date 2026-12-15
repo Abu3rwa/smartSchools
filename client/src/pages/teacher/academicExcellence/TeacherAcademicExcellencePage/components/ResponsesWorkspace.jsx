@@ -138,6 +138,7 @@ const ResponsesWorkspace = ({
 }) => {
   const { i18n } = useTranslation('curriculumLoop');
   const sheetRef = useRef(null);
+  const closeRef = useRef(null);
   // The workspace is mounted fresh each time it opens, so the phone starts on
   // the lane list (or straight on the chosen standard when one was clicked).
   const [phoneDetail, setPhoneDetail] = useState(Boolean(preferDetail));
@@ -147,8 +148,14 @@ const ResponsesWorkspace = ({
   useFocusTrap({
     active: open,
     containerRef: sheetRef,
+    initialFocusRef: closeRef,
     onEscape: onClose
   });
+
+  // Opening by double-click can leave a word of the title selected.
+  useEffect(() => {
+    if (open) window.getSelection?.()?.removeAllRanges();
+  }, [open]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -203,9 +210,6 @@ const ResponsesWorkspace = ({
 
   const renderList = () => (
     <div className="ae-queue-list" role="region" aria-label={t('responses.title')}>
-      {previousVisitAt && (
-        <p className="ae-queue-lastseen-inline">{visitLine}</p>
-      )}
       {sinceParts.length > 0 && (
         <div className="ae-since" role="group" aria-label={t('responses.sinceLastLook.title')}>
           <p className="ae-since-title">{t('responses.sinceLastLook.title')}</p>
@@ -320,18 +324,6 @@ const ResponsesWorkspace = ({
           )}
         </>
       )}
-      <div className="ae-queue-pref">
-        <label className="ae-ai-explain-toggle">
-          <input
-            type="checkbox"
-            checked={aiExplainOn}
-            disabled={aiExplainBusy || !onToggleAiExplain}
-            onChange={(event) => onToggleAiExplain?.(event.target.checked)}
-          />
-          <span>{t('aiExplain.toggle')}</span>
-        </label>
-        <p className="ae-drawer-muted">{t('aiExplain.hint')}</p>
-      </div>
     </div>
   );
 
@@ -412,6 +404,9 @@ const ResponsesWorkspace = ({
           onUndo={onUndo}
           onCloseCycle={onCloseCycle}
           onExplain={onExplain ? () => onExplain(standard) : undefined}
+          aiExplainOn={aiExplainOn}
+          aiExplainBusy={aiExplainBusy}
+          onToggleAiExplain={onToggleAiExplain}
           onMakeGroup={onMakeGroup ? () => onMakeGroup(standard, summary) : undefined}
           onAssignPractice={onAssignPractice
             ? () => onAssignPractice(standard, summary, cycle)
@@ -467,9 +462,10 @@ const ResponsesWorkspace = ({
         <header className="ae-queue-head">
           <div className="ae-queue-head-text">
             <h2>{t('responses.title')}</h2>
-            {visitLine && !narrow && <p className="ae-queue-lastseen">{visitLine}</p>}
+            {visitLine && <p className="ae-queue-lastseen">{visitLine}</p>}
           </div>
           <button
+            ref={closeRef}
             type="button"
             className="ae-icon-btn ae-queue-close"
             onClick={onClose}

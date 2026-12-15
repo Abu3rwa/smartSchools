@@ -135,8 +135,30 @@ export const responseActionsFor = ({ summary, cycle } = {}) => {
 };
 
 // The "Why this suggestion" line: a descriptor of the real numbers behind the
-// lane, rendered by the caller in the teacher's language.
-export const whyForStandard = ({ summary, cycle, minPoints = 3 } = {}) => {
+// lane, rendered by the caller in the teacher's language. `rule` restates the
+// engine's own thresholds (sent with the results) and is left out when the
+// results do not carry them, rather than guessing numbers.
+const finiteOrNull = (value) => {
+  if (value === null || value === undefined || value === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+};
+
+export const suggestionRuleFor = ({ decision, reteach, masteryThreshold } = {}) => {
+  const wholeClassPercent = finiteOrNull(reteach?.wholeClassPercent);
+  const individualMax = finiteOrNull(reteach?.individualMaxStudents);
+  const mastery = finiteOrNull(masteryThreshold);
+  if (wholeClassPercent === null || individualMax === null || mastery === null) return null;
+  const key = {
+    whole_class: 'responses.why.rule.wholeClass',
+    small_group: 'responses.why.rule.smallGroup',
+    individual: 'responses.why.rule.individual'
+  }[decision];
+  if (!key) return null;
+  return { key, values: { wholeClassPercent, individualMax, masteryThreshold: mastery } };
+};
+
+export const whyForStandard = ({ summary, cycle, minPoints = 3, reteach, masteryThreshold } = {}) => {
   const lane = laneForStandard({ summary, cycle, minPoints });
   const assessed = assessedOf(summary);
   const notYet = count(summary.notYet);
@@ -162,13 +184,14 @@ export const whyForStandard = ({ summary, cycle, minPoints = 3 } = {}) => {
   if (lane === 'on_track') {
     return { key: 'responses.why.onTrack', values: { met, assessed } };
   }
-  if (summary?.decision === 'whole_class') {
-    return { key: 'responses.why.wholeClass', values: { notYet, assessed } };
-  }
-  if (summary?.decision === 'small_group') {
-    return { key: 'responses.why.smallGroup', values: { notYet, assessed } };
-  }
-  return { key: 'responses.why.individual', values: { notYet, assessed } };
+  const rule = suggestionRuleFor({ decision: summary?.decision, reteach, masteryThreshold });
+  const values = { notYet, assessed };
+  const keys = {
+    whole_class: 'responses.why.wholeClass',
+    small_group: 'responses.why.smallGroup'
+  };
+  const why = { key: keys[summary?.decision] || 'responses.why.individual', values };
+  return rule ? { ...why, rule } : why;
 };
 
 // A standard may be moved on in bulk only when the engine already sees no
@@ -258,6 +281,7 @@ export const buildQueueCards = ({
   summaries = [],
   cyclesByStandard,
   minPoints = 3,
+  reteach,
   recheckUsageByStandard
 } = {}) => {
   const summaryById = new Map(
@@ -275,7 +299,7 @@ export const buildQueueCards = ({
       cycle,
       lane,
       primary: primaryActionFor({ lane, decision: summary.decision }),
-      why: whyForStandard({ summary, cycle, minPoints }),
+      why: whyForStandard({ summary, cycle, minPoints, reteach, masteryThreshold: standard.masteryThreshold }),
       recheck: recheckUsageFor(recheckUsageByStandard, standard.id)
     });
   }

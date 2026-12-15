@@ -128,6 +128,62 @@ test('the why line carries the real numbers behind each lane', () => {
   );
 });
 
+test('the why line states the school thresholds only when the results carry them', () => {
+  const reteach = { wholeClassPercent: 50, individualMaxStudents: 3 };
+  assert.deepEqual(
+    whyForStandard({
+      summary: summary({ met: 2, notYet: 3, decision: 'whole_class' }),
+      reteach,
+      masteryThreshold: 80
+    }),
+    {
+      key: 'responses.why.wholeClass',
+      values: { notYet: 3, assessed: 5 },
+      rule: {
+        key: 'responses.why.rule.wholeClass',
+        values: { wholeClassPercent: 50, individualMax: 3, masteryThreshold: 80 }
+      }
+    }
+  );
+  assert.equal(
+    whyForStandard({
+      summary: summary({ met: 8, notYet: 6, decision: 'small_group' }),
+      reteach,
+      masteryThreshold: 70
+    }).rule.key,
+    'responses.why.rule.smallGroup'
+  );
+  assert.equal(
+    whyForStandard({
+      summary: summary({ met: 3, notYet: 1, decision: 'individual' }),
+      reteach,
+      masteryThreshold: 70
+    }).rule.key,
+    'responses.why.rule.individual'
+  );
+  assert.equal(
+    whyForStandard({ summary: summary({ met: 8, notYet: 6, decision: 'small_group' }), reteach }).rule,
+    undefined
+  );
+  assert.equal(
+    whyForStandard({ summary: summary({ met: 8, notYet: 6, decision: 'small_group' }), masteryThreshold: 70 }).rule,
+    undefined
+  );
+});
+
+test('queue cards pass the school thresholds and the standard\'s own bar into the why line', () => {
+  const cards = buildQueueCards({
+    standards: [{ id: 's1', code: 'X', masteryThreshold: 75 }],
+    summaries: [summary({ standardId: 's1', met: 8, notYet: 6, decision: 'small_group' })],
+    reteach: { wholeClassPercent: 50, individualMaxStudents: 3 }
+  });
+  assert.deepEqual(cards[0].why.rule.values, {
+    wholeClassPercent: 50,
+    individualMax: 3,
+    masteryThreshold: 75
+  });
+});
+
 test('bulk move-on only takes standards the engine already sees as secure', () => {
   assert.equal(
     isBulkMoveOnEligible({ summary: summary({ met: 3, notYet: 0, decision: 'move_on' }) }),

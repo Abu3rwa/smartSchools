@@ -699,7 +699,13 @@
       "onTrack": "{{met}} of {{assessed}} assessed students met the standard.",
       "wholeClass": "{{notYet}} of {{assessed}} assessed students are not yet secure; the whole class is suggested for reteach.",
       "smallGroup": "{{notYet}} of {{assessed}} assessed students are not yet secure; a small group is suggested.",
-      "individual": "{{notYet}} of {{assessed}} assessed students are not yet secure; targeted support is suggested."
+      "individual": "{{notYet}} of {{assessed}} assessed students are not yet secure; targeted support is suggested.",
+      "rule": {
+        "wholeClass": "Whole class is suggested when {{wholeClassPercent}}% or more of assessed students are not yet secure.",
+        "smallGroup": "A small group is suggested when more than {{individualMax}} students, but under {{wholeClassPercent}}% of assessed students, are not yet secure.",
+        "individual": "Individual support is suggested when {{individualMax}} or fewer students, and under {{wholeClassPercent}}% of assessed students, are not yet secure.",
+        "notSecure": "Not secure means the latest result is below this standard's mastery bar ({{masteryThreshold}}%, or below 3 on a 4-point rubric)."
+      }
     },
     "bulkMoveOn": {
       "hint": "{{n}} standards have no student not yet secure.",
@@ -720,7 +726,7 @@
   },
   "aiExplain": {
     "toggle": "Explain mistakes with AI",
-    "hint": "Uses AI credits. Never sees student names.",
+    "hint": "Adds a likely mistake and a teaching move for each hard question. Uses AI credits. Never sees student names.",
     "button": "Why did they get it wrong?",
     "close": "Close",
     "loading": "Reading the answers…",

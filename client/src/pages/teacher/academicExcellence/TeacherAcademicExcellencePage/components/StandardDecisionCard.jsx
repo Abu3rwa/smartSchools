@@ -63,6 +63,9 @@ const StandardDecisionCard = ({
   onUndo,
   onCloseCycle,
   onExplain,
+  aiExplainOn = false,
+  aiExplainBusy = false,
+  onToggleAiExplain,
   onMakeGroup,
   onAssignPractice,
   onAcceptAnswer,
@@ -140,6 +143,8 @@ const StandardDecisionCard = ({
     : (suggestDifferentHelp ? 'make_group' : primaryActionFor({ lane, decision: summary?.decision }));
   const bottomPrimary = ['build_pack', 'close_cycle', 'make_group'].includes(primary) ? primary : null;
   const actionBar = responseActionsFor({ summary, cycle });
+  const showActionBar = canRespond
+    && Boolean(actionBar.accept || actionBar.alternatives.length > 0 || notYetStudents.length > 0);
 
   const idsForDecision = (decision) => {
     if (decision === 'move_on' || decision === 'extend') return [];
@@ -181,9 +186,6 @@ const StandardDecisionCard = ({
       disabledTitleKey: 'responses.afterRecheck.limitTitle'
     });
   }
-  if (onExplain && assessed > 0) {
-    moreActions.push({ key: 'explain', labelKey: 'aiExplain.button', onClick: onExplain });
-  }
   if (onMakeGroup && notYetStudents.length > 0 && primary !== 'make_group') {
     moreActions.push({ key: 'group', labelKey: 'liveGroup.button', onClick: onMakeGroup });
   }
@@ -193,6 +195,7 @@ const StandardDecisionCard = ({
 
   return (
     <article className="unit-results-decision-card" id={`ae-decision-${standard.id}`}>
+      <div className="unit-results-sticky">
       <header className="unit-results-decision-header">
         <h3 className="unit-results-decision-title">
           {standard.isPriority && (
@@ -242,24 +245,6 @@ const StandardDecisionCard = ({
         </div>
       )}
 
-      {contributingSources.length > 0 && (
-        <div className="unit-results-sources-from">
-          <p className="unit-results-sources-from-label">{t('unitResults.sources.fromLabel')}</p>
-          <ul className="unit-results-sources-from-list">
-            {contributingSources.map((source) => (
-              <li key={`${source.sourceType}:${source.sourceId}`}>
-                <span className="unit-results-source-type">
-                  {t(sourceTypeLabelKey(source.sourceType))}
-                </span>{' '}
-                <span className="unit-results-source-title" dir="auto">
-                  {sourceDisplayTitle({ source, t, language, standardCodes })}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
       {assessed === 0 ? (
         <p className="unit-results-muted">{t('unitResults.decision.noEvidenceYet')}</p>
       ) : (
@@ -279,7 +264,7 @@ const StandardDecisionCard = ({
         </div>
       )}
 
-      {canRespond && (actionBar.accept || actionBar.alternatives.length > 0 || notYetStudents.length > 0) && (
+      {showActionBar && (
         <div
           className="unit-results-actionbar"
           role="group"
@@ -320,6 +305,12 @@ const StandardDecisionCard = ({
               </button>
             )}
           </div>
+        </div>
+      )}
+      </div>
+
+      {showActionBar && (
+        <div className="unit-results-actionbar unit-results-actionbar-extra">
           <div className="unit-results-actionbar-fields">
             <label className="unit-results-actionbar-field">
               <span>{t('responses.followUp.label')}</span>
@@ -344,6 +335,24 @@ const StandardDecisionCard = ({
               />
             </label>
           </div>
+        </div>
+      )}
+
+      {contributingSources.length > 0 && (
+        <div className="unit-results-sources-from">
+          <p className="unit-results-sources-from-label">{t('unitResults.sources.fromLabel')}</p>
+          <ul className="unit-results-sources-from-list">
+            {contributingSources.map((source) => (
+              <li key={`${source.sourceType}:${source.sourceId}`}>
+                <span className="unit-results-source-type">
+                  {t(sourceTypeLabelKey(source.sourceType))}
+                </span>{' '}
+                <span className="unit-results-source-title" dir="auto">
+                  {sourceDisplayTitle({ source, t, language, standardCodes })}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -406,7 +415,42 @@ const StandardDecisionCard = ({
         <p className="unit-results-why">
           <span className="unit-results-why-label">{t('responses.whyLabel')}</span>{' '}
           {t(why.key, why.values)}
+          {why.rule && (
+            <>
+              {' '}
+              {t(why.rule.key, why.rule.values)}
+              {' '}
+              {t('responses.why.rule.notSecure', why.rule.values)}
+            </>
+          )}
         </p>
+      )}
+
+      {assessed > 0 && (onToggleAiExplain || onExplain) && (
+        <div className="ae-ai-explain">
+          {onToggleAiExplain && (
+            <label className="ae-ai-explain-toggle">
+              <input
+                type="checkbox"
+                checked={aiExplainOn}
+                disabled={aiExplainBusy}
+                onChange={(event) => onToggleAiExplain(event.target.checked)}
+              />
+              <span>{t('aiExplain.toggle')}</span>
+            </label>
+          )}
+          {onToggleAiExplain && <p className="ae-drawer-muted">{t('aiExplain.hint')}</p>}
+          {onExplain && (
+            <button
+              type="button"
+              className="teacher-ae-btn ae-ai-explain-button"
+              disabled={busy}
+              onClick={onExplain}
+            >
+              {t('aiExplain.button')}
+            </button>
+          )}
+        </div>
       )}
 
       {assessed > 0 && (

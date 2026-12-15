@@ -286,7 +286,8 @@ export const createUnitResultsService = ({
                 id: standard.id,
                 code: standard.code,
                 name: standard.name,
-                isPriority: standard.isPriority
+                isPriority: standard.isPriority,
+                masteryThreshold: standard.masteryThreshold
             })),
             students: evidence.students.map((student) => ({
                 id: student.id,
@@ -296,6 +297,10 @@ export const createUnitResultsService = ({
             cells,
             standardSummaries: orderedStandards.map((standard) => summariesById.get(standard.id)),
             policy,
+            reteach: {
+                wholeClassPercent: reteachThresholds.wholeClassPercent,
+                individualMaxStudents: reteachThresholds.individualMaxStudents
+            },
             sources: evidence.sources,
             // Internal: the cycle outcomes need the raw rows to prove which
             // evidence is new. Only exposed when the caller asks for it.
@@ -352,6 +357,7 @@ export const createUnitResultsService = ({
             cells: result.cells,
             standardSummaries: result.standardSummaries,
             policy: result.policy,
+            reteach: result.reteach,
             sources: result.sources
         };
         if (includeEvidenceRows) {
@@ -405,6 +411,7 @@ export const createUnitResultsService = ({
             cells: result.cells.filter((cell) => withEvidence.has(cell.standardId)),
             standardSummaries: result.standardSummaries.filter((summary) => withEvidence.has(summary.standardId)),
             policy: result.policy,
+            reteach: result.reteach,
             sources: result.sources
         };
     };
