@@ -79,7 +79,8 @@ export const buildGridRows = ({
       cells: rowCells,
       support: rowSupport,
       mastered: rowCells.filter((cell) => levelOf(cell) === 'met').length,
-      notYet: rowCells.filter((cell) => levelOf(cell) === 'not_yet').length
+      notYet: rowCells.filter((cell) => levelOf(cell) === 'not_yet').length,
+      assessed: rowCells.filter((cell) => ['met', 'not_yet'].includes(levelOf(cell))).length
     };
   });
 
@@ -117,7 +118,8 @@ export const buildGridRows = ({
     const summary = summaryMap.get(standard.id) || {};
     const met = Number(summary.met) || 0;
     const total = summaryTotal(summary);
-    return { standard, met, total, percent: total ? Math.round((met / total) * 100) : 0 };
+    const assessed = met + (Number(summary.notYet) || 0);
+    return { standard, met, assessed, total, percent: total ? Math.round((met / total) * 100) : 0 };
   });
 
   return { allStrands, visibleStrands, visibleStandards, rows, standardsWithStats };

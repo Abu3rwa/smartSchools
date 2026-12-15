@@ -61,13 +61,109 @@ export const reportedBadges = (reported = {}) => {
 // the jump check because it is the teacher's own decision.
 const CELL_MARKER_PRIORITY = ['overridden', 'confirm'];
 
-export const reportedCellMarker = (reported = {}) => {
+const PRACTICE_ONLY_MARKER = Object.freeze({
+  tone: 'practice',
+  labelKey: 'unitResults.reported.practiceOnly',
+  shortKey: 'unitResults.reported.shortPractice'
+});
+
+// A cell with work but no reported level has only practice evidence: say so
+// instead of a bare dash that reads as "never assessed".
+export const reportedCellMarker = (reported = {}, { hasEvidence = false } = {}) => {
   const badges = reportedBadges(reported);
   for (const tone of CELL_MARKER_PRIORITY) {
     const badge = badges.find((entry) => entry.tone === tone);
     if (badge) return badge;
   }
+  if (hasEvidence && reportedLevelValue(reported?.level) === null) return PRACTICE_ONLY_MARKER;
   return null;
+};
+
+export const DEFAULT_PASS_MARK = 80;
+
+export const passMarkFor = (standard) => {
+  const value = Number(standard?.masteryThreshold);
+  return Number.isFinite(value) && value > 0 ? value : DEFAULT_PASS_MARK;
+};
+
+// Display only: a "not yet" whose latest score already reaches the school's
+// Developing cut is close, not far. The saved status stays not_yet.
+export const isAlmostThere = (cell, developingPercent) => {
+  if (cell?.level !== 'not_yet') return false;
+  const percent = Number(cell?.latest?.percent);
+  const cut = Number(developingPercent);
+  return Number.isFinite(percent) && Number.isFinite(cut) && percent >= cut;
+};
+
+const ALMOST_PRESENTATION = Object.freeze({
+  className: 'almost',
+  symbol: '◐',
+  labelKey: 'unitResults.levels.almost'
+});
+
+export const statusPresentation = (level, { almost = false } = {}) => (
+  almost && level === 'not_yet' ? ALMOST_PRESENTATION : levelPresentation(level)
+);
+
+// The score bands the reported level uses, from the school's own policy.
+export const levelBands = (policy = {}) => {
+  const levelCount = Number(policy?.levelCount) || 4;
+  const developing = Number.isFinite(Number(policy?.developingPercent)) ? Number(policy.developingPercent) : 50;
+  const meets = Number.isFinite(Number(policy?.meetsPercent)) ? Number(policy.meetsPercent) : 80;
+  return {
+    levelCount,
+    developing,
+    meets,
+    developingTop: Math.max(developing, meets - 1),
+    hasExceeds: levelCount > meetsAnchor(levelCount)
+  };
+};
+
+// One next step for this student, from their own status (the class
+// suggestion stays separate).
+export const studentNextStepKey = (cell, { almost = false } = {}) => {
+  const level = cell?.level || 'no_evidence';
+  if (level === 'met') return 'unitResults.drawer.next.met';
+  if (level === 'not_yet') return almost ? 'unitResults.drawer.next.almost' : 'unitResults.drawer.next.reteach';
+  return 'unitResults.drawer.next.assess';
+};
+
+const roundPercent = (value) => (Number.isFinite(Number(value)) ? Math.round(Number(value)) : null);
+
+/**
+ * Why the reported level and the current status tell different stories for
+ * one cell, or null when they agree. Returns an i18n key and its values; the
+ * caller fills the source names.
+ */
+export const levelStatusGap = (cell, levelCount = 4) => {
+  if (!cell || cell.level === 'no_evidence') return null;
+  const reported = cell.reported || {};
+  const value = reportedLevelValue(reported.level);
+  const latest = cell.latest || {};
+  const latestValues = {
+    latestSource: latest.sourceTitle || '',
+    latestDate: latest.date ? String(latest.date).slice(0, 10) : '',
+    latestPercent: roundPercent(latest.percent)
+  };
+  if (value === null) {
+    return { key: 'unitResults.drawer.gap.practiceOnly', values: latestValues };
+  }
+  const meetsOrAbove = value >= meetsAnchor(levelCount);
+  const statusMet = cell.level === 'met';
+  if (meetsOrAbove === statusMet) return null;
+  const basis = reported.basis || {};
+  const values = {
+    ...latestValues,
+    level: value,
+    reportSource: basis.sourceTitle || '',
+    reportDate: basis.date ? String(basis.date).slice(0, 10) : '',
+    reportPercent: roundPercent(basis.percent)
+  };
+  if (reported.overridden) return { key: 'unitResults.drawer.gap.overridden', values };
+  return {
+    key: statusMet ? 'unitResults.drawer.gap.statusAhead' : 'unitResults.drawer.gap.statusBehind',
+    values
+  };
 };
 
 const FALLBACK_DECISION = { tone: 'none', labelKey: 'unitResults.decision.none' };

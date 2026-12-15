@@ -152,3 +152,51 @@ test('evidence type modes never change a standards test', async () => {
     assert.equal(result.rows.length, 1);
     assert.equal(result.rows[0].purpose, 'summative');
 });
+
+test('the answer list reads the same attempts as the score: every answered attempt in the entry session', async () => {
+    const answered = (questionText, isCorrect, answeredAt, extra = {}) => ({
+        assignment: 'sa-1',
+        student: 'stu-1',
+        session: 'ses-1',
+        status: 'answered',
+        questionText,
+        isCorrect,
+        studentAnswer: 'A',
+        answeredAt,
+        ...extra
+    });
+    const { models } = buildModels({
+        standards: [{ _id: 'std-1', category: null }],
+        assignments: [{ _id: 'sa-1', standard: 'std-1', title: 'Commas test', practiceConfig: { sessionType: 'assessment' } }],
+        entries: [{
+            assignment: 'sa-1',
+            student: 'stu-1',
+            standard: 'std-1',
+            session: 'ses-1',
+            status: 'submitted',
+            percentage: 75,
+            score: 75,
+            maxScore: 100,
+            submittedAt: '2026-11-08T00:00:00.000Z'
+        }],
+        attempts: [
+            answered('Add the comma.', true, '2026-11-08T01:00:00.000Z'),
+            // The same pool question served twice: the score counts both.
+            answered('Add the comma.', false, '2026-11-08T01:05:00.000Z'),
+            answered('Which is a tag question?', true, '2026-11-08T01:10:00.000Z'),
+            answered('Address the reader.', true, '2026-11-08T01:15:00.000Z'),
+            answered('Not graded yet', null, '2026-11-08T01:20:00.000Z', { status: 'pending_review' }),
+            answered('Old session', true, '2026-11-01T01:00:00.000Z', { session: 'ses-0' })
+        ]
+    });
+    const source = createStandardsTestEvidenceSource({ models });
+
+    const [row] = (await source.collect(scope)).rows;
+
+    assert.equal(row.scoredPoints, 4);
+    assert.equal(row.questions.filter((question) => question.isCorrect).length, 3);
+    assert.deepEqual(
+        row.questions.map((question) => question.questionKey),
+        ['Add the comma.', 'Add the comma.', 'Which is a tag question?', 'Address the reader.']
+    );
+});

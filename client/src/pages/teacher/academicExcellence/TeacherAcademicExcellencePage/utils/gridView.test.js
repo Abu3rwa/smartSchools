@@ -145,3 +145,17 @@ test('buildCsv quotes names and adds a BOM', () => {
   assert.ok(csv.includes('RL.5.1'));
   assert.ok(csv.includes('Met'));
 });
+
+test('each row counts the standards the student was assessed on, and each column its assessed students', () => {
+  const view = buildGridRows({ students, standards, cells, summaryMap: summaries });
+  const bilal = view.rows.find((row) => row.student.id === 'st1');
+  const huda = view.rows.find((row) => row.student.id === 'st3');
+  assert.equal(bilal.mastered, 1);
+  assert.equal(bilal.assessed, 2);
+  assert.equal(huda.assessed, 0);
+  const theme = view.standardsWithStats.find((stat) => stat.standard.id === 's2');
+  assert.equal(theme.met, 1);
+  assert.equal(theme.assessed, 2);
+  assert.equal(theme.total, 3);
+  assert.equal(theme.percent, 33);
+});

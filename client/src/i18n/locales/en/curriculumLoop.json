@@ -318,11 +318,16 @@
       "student": "Student",
       "lowerPrecision": "Score covers the whole assessment, not one question.",
       "metCount": "Mastered",
-      "metPercent": "% met",
+      "metPercent": "% of class met",
       "inSupport": "In support",
       "hideStrand": "Hide {{strand}}",
       "scrollPrev": "Scroll to the previous strand",
-      "scrollNext": "Scroll to the next strand"
+      "scrollNext": "Scroll to the next strand",
+      "metPercentHint": "Share of all students in the class who met each standard, including students not assessed yet.",
+      "metPercentCell": "{{met}} of {{total}} students met · {{assessed}} assessed",
+      "metCountHint": "Standards met out of the standards this student has been assessed on.",
+      "metOfAssessed": "{{met}} of {{assessed}} met",
+      "metOfAssessedLong": "{{met}} met of {{assessed}} assessed ({{total}} standards shown)"
     },
     "tools": {
       "filters": "Filters",
@@ -353,13 +358,17 @@
       "current": "Current status (for teaching)",
       "currentShort": "Current status",
       "reported": "Reported level",
-      "reportedCaption": "Reported level · for the academic year"
+      "reportedCaption": "Reported level · for the academic year",
+      "currentExplain": "Current status: is the student secure right now? Uses their latest work of any kind.",
+      "reportedExplain": "Reported level: the level for the report card. Uses only work that counts toward the year.",
+      "bands": "Report levels: Beginning below {{developing}}% · Developing {{developing}}–{{developingTop}}% · Meets {{meets}}% or more · Exceeds: a perfect test or a teacher score of 4."
     },
     "levels": {
       "met": "Met",
       "notYet": "Not yet",
       "insufficient": "Not enough evidence",
-      "noEvidence": "No evidence"
+      "noEvidence": "No evidence",
+      "almost": "Almost there"
     },
     "reported": {
       "hint": "Reported levels use year-level assessments. Check marks a big jump from the last level.",
@@ -367,7 +376,9 @@
       "confirm": "Needs confirmation",
       "shortConfirm": "Check",
       "shortOverridden": "Manual",
-      "legendConfirm": "Big jump from the last level"
+      "legendConfirm": "Big jump from the last level",
+      "practiceOnly": "Practice only – nothing on the report card yet",
+      "shortPractice": "Practice"
     },
     "reportedLevels": {
       "none": "No level",
@@ -538,16 +549,16 @@
     "drawer": {
       "title": "Student evidence",
       "close": "Close",
-      "evidencePoints": "Evidence points",
+      "evidencePoints": "Pieces of work",
       "occasions": "Assessment days",
-      "scoredPoints": "Points scored",
+      "scoredPoints": "Questions answered",
       "latest": "Latest evidence",
       "source": "Source",
       "noSource": "Untitled source",
       "percent": "Score",
       "date": "Date",
       "reported": "Reported level",
-      "suggested": "Suggested next step",
+      "suggested": "Suggestion for the whole class",
       "override": "Change reported level",
       "saving": "Saving…",
       "saved": "Recorded.",
@@ -558,10 +569,30 @@
       "historyFailed": "Couldn't load the answer history.",
       "historyEmpty": "No answers recorded yet.",
       "missed": "Missed",
-      "chose": "chose",
+      "chose": "Chose",
       "fromSupport": "From support",
-      "countsYear": "Counts toward the year level",
-      "countsTeaching": "Teaching status only"
+      "countsYear": "Counts on the report card",
+      "countsTeaching": "Practice only",
+      "evidencePointsHint": "Tests, quizzes, lessons and teacher checks with this standard.",
+      "occasionsHint": "Different days this standard was checked.",
+      "scoredPointsHint": "All questions on this standard, across all work.",
+      "correctOf": "{{correct}} of {{total}} correct ({{percent}}%)",
+      "passMark": "Pass mark for Met",
+      "passMarkValue": "{{percent}}% or more",
+      "correctAnswer": "Correct answer",
+      "suggestedStudent": "Next step for this student",
+      "next": {
+        "met": "Secure. Move on or give an extension task.",
+        "almost": "Close. A short check-in or small-group practice should be enough.",
+        "reteach": "Needs reteaching on this standard.",
+        "assess": "Not assessed yet. Check this standard first."
+      },
+      "gap": {
+        "practiceOnly": "No report level yet: nothing that counts toward the year has checked this standard. The status comes from practice work: {{latestSource}} on {{latestDate}}.",
+        "statusAhead": "Report level is {{level}} from {{reportSource}} on {{reportDate}} ({{reportPercent}}%), which counts toward the year. Status is Met because the latest work, {{latestSource}} on {{latestDate}}, scored {{latestPercent}}%.",
+        "statusBehind": "Report level is {{level}} from {{reportSource}} on {{reportDate}} ({{reportPercent}}%). Status is Not yet because the latest work, {{latestSource}} on {{latestDate}}, scored {{latestPercent}}%.",
+        "overridden": "Report level {{level}} was set by a teacher. Status comes from the latest work, {{latestSource}} on {{latestDate}} ({{latestPercent}}%)."
+      }
     },
     "responses": {
       "title": "Responses per standard",
@@ -571,6 +602,19 @@
       "standard": "Choose standard",
       "position": "{{current}} of {{total}}",
       "loading": "Loading responses…"
+    },
+    "legendHints": {
+      "mastered": "Latest work reached this standard's pass mark (usually 80%).",
+      "almost": "Not yet, but the latest score is {{developing}}% or more: close to the pass mark.",
+      "at_risk": "Latest score is below {{developing}}%: needs reteaching.",
+      "not_started": "No work on this standard yet."
+    },
+    "bands": {
+      "none": "No report card work yet",
+      "beginning": "below {{developing}}%",
+      "developing": "{{developing}}–{{developingTop}}%",
+      "meets": "{{meets}}% or more",
+      "exceeds": "a perfect test or a teacher score of 4"
     }
   },
   "responses": {
@@ -664,14 +708,15 @@
       "by": "By {{name}} on {{date}}",
       "undo": "Undo",
       "undone": "Answer set restored. It counts again.",
-      "undoFailed": "The answer set could not be restored. Try again."
+      "undoFailed": "The answer set could not be restored. Try again.",
+      "hint": "Stops this result from counting, for example after an absence. You can undo it."
     },
     "teacherCheck": {
       "title": "Teacher check",
       "hint": "Your own quick score for this standard, 0–4.",
       "scoreLabel": "Score 0 to 4",
-      "countsYear": "Counts toward the year level",
-      "countsYearHint": "Leave this off to count for teaching status only.",
+      "countsYear": "Count this on the report card",
+      "countsYearHint": "Off: it only updates the student's current status.",
       "save": "Save check",
       "saving": "Saving…",
       "saved": "Teacher check saved.",

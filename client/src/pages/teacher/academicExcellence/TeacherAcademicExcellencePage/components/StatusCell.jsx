@@ -1,10 +1,10 @@
 import { memo } from 'react';
 import {
-  levelPresentation,
   reportedBadges,
   reportedCellMarker,
   reportedLevelPresentation,
   reportedLevelValue,
+  statusPresentation,
   supportOutcomeLabelKey
 } from '../utils/unitResultsPresentation';
 
@@ -14,6 +14,7 @@ import {
  */
 const StatusCell = ({
   level,
+  almost = false,
   reported,
   support,
   mode,
@@ -31,12 +32,15 @@ const StatusCell = ({
   const reportedMode = mode === 'reported';
   const presentation = reportedMode
     ? reportedLevelPresentation(reported?.level, levelCount)
-    : levelPresentation(level);
+    : statusPresentation(level, { almost });
   const label = t(presentation.labelKey);
   const supportLabel = support ? t(supportOutcomeLabelKey(support.outcome)) : '';
   const badges = reportedMode ? reportedBadges(reported || {}) : [];
-  const marker = reportedMode ? reportedCellMarker(reported || {}) : null;
-  const title = [label, ...badges.map((badge) => t(badge.labelKey)), reported?.overrideReason, supportLabel]
+  const marker = reportedMode
+    ? reportedCellMarker(reported || {}, { hasEvidence: level !== 'no_evidence' })
+    : null;
+  const markerLabel = marker && !badges.some((badge) => badge.tone === marker.tone) ? t(marker.labelKey) : '';
+  const title = [label, ...badges.map((badge) => t(badge.labelKey)), markerLabel, reported?.overrideReason, supportLabel]
     .filter(Boolean)
     .join(' · ');
   const ariaLabel = [
@@ -44,6 +48,7 @@ const StatusCell = ({
     standardCode,
     label,
     ...badges.map((badge) => t(badge.labelKey)),
+    markerLabel,
     supportLabel
   ].filter(Boolean).join(', ');
   const className = reportedMode

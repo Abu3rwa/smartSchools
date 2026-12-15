@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DEFAULT_PASS_MARK,
+  isAlmostThere,
+  levelBands,
+  levelStatusGap,
+  passMarkFor,
+  statusPresentation,
+  studentNextStepKey,
   ALL_STANDARDS_KEY,
   cellKey,
   choiceToDecision,
@@ -373,4 +380,55 @@ test('default source role follows the assessment purpose', () => {
 test('sourceKey combines the source type and id', () => {
   assert.equal(sourceKey({ sourceType: 'standards_test', sourceId: 'sa-1' }), 'standards_test:sa-1');
   assert.equal(sourceKey(), ':');
+});
+
+test('a not-yet cell at or above the Developing cut reads as almost there, display only', () => {
+  const cell = (percent) => ({ level: 'not_yet', latest: { percent } });
+  assert.equal(isAlmostThere(cell(73), 50), true);
+  assert.equal(isAlmostThere(cell(50), 50), true);
+  assert.equal(isAlmostThere(cell(18), 50), false);
+  assert.equal(isAlmostThere({ level: 'met', latest: { percent: 90 } }, 50), false);
+  assert.equal(statusPresentation('not_yet', { almost: true }).labelKey, 'unitResults.levels.almost');
+  assert.equal(statusPresentation('not_yet').labelKey, 'unitResults.levels.notYet');
+  assert.equal(statusPresentation('met', { almost: true }).labelKey, 'unitResults.levels.met');
+});
+
+test('a cell with work but no reported level is marked practice only', () => {
+  assert.equal(reportedCellMarker({ level: null }, { hasEvidence: true }).tone, 'practice');
+  assert.equal(reportedCellMarker({ level: null }, { hasEvidence: false }), null);
+  assert.equal(reportedCellMarker({ level: 2 }, { hasEvidence: true }), null);
+  assert.equal(reportedCellMarker({ level: 2, overridden: true }, { hasEvidence: true }).tone, 'overridden');
+});
+
+test('level bands come from the school policy', () => {
+  assert.deepEqual(levelBands({ levelCount: 4, developingPercent: 50, meetsPercent: 80 }), {
+    levelCount: 4, developing: 50, meets: 80, developingTop: 79, hasExceeds: true
+  });
+  assert.equal(levelBands({ levelCount: 3 }).hasExceeds, false);
+  assert.equal(levelBands(undefined).meets, 80);
+  assert.equal(passMarkFor({ masteryThreshold: 70 }), 70);
+  assert.equal(passMarkFor({}), DEFAULT_PASS_MARK);
+});
+
+test('level and status gaps are explained, agreement is not', () => {
+  const latest = { sourceTitle: 'Exit ticket', date: '2026-11-20T00:00:00.000Z', percent: 90 };
+  const basis = { sourceTitle: 'Unit test', date: '2026-11-08T00:00:00.000Z', percent: 64 };
+  const ahead = levelStatusGap({ level: 'met', latest, reported: { level: 2, basis } }, 4);
+  assert.equal(ahead.key, 'unitResults.drawer.gap.statusAhead');
+  assert.equal(ahead.values.level, 2);
+  assert.equal(ahead.values.reportDate, '2026-11-08');
+  assert.equal(ahead.values.latestPercent, 90);
+  assert.equal(levelStatusGap({ level: 'not_yet', latest, reported: { level: 3, basis } }, 4).key, 'unitResults.drawer.gap.statusBehind');
+  assert.equal(levelStatusGap({ level: 'met', latest, reported: { level: 3, basis } }, 4), null);
+  assert.equal(levelStatusGap({ level: 'not_yet', latest, reported: { level: 2, basis } }, 4), null);
+  assert.equal(levelStatusGap({ level: 'met', latest, reported: { level: null } }, 4).key, 'unitResults.drawer.gap.practiceOnly');
+  assert.equal(levelStatusGap({ level: 'met', latest, reported: { level: 2, overridden: true } }, 4).key, 'unitResults.drawer.gap.overridden');
+  assert.equal(levelStatusGap({ level: 'no_evidence', reported: { level: null } }, 4), null);
+});
+
+test('the student next step follows that student, not the class', () => {
+  assert.equal(studentNextStepKey({ level: 'met' }), 'unitResults.drawer.next.met');
+  assert.equal(studentNextStepKey({ level: 'not_yet' }, { almost: true }), 'unitResults.drawer.next.almost');
+  assert.equal(studentNextStepKey({ level: 'not_yet' }), 'unitResults.drawer.next.reteach');
+  assert.equal(studentNextStepKey(null), 'unitResults.drawer.next.assess');
 });

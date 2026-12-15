@@ -22,6 +22,18 @@ const toId = (value) => (value ? String(value) : '');
 
 const overrideKey = (studentId, standardId) => `${toId(studentId)}:${toId(standardId)}`;
 
+// How many of the latest result's questions were right, so the teacher reads
+// "2 of 11 correct" instead of a bare question count. Whole-assessment marks
+// carry no questions and add nothing.
+const questionTally = (row) => {
+    const questions = Array.isArray(row?.questions) ? row.questions : [];
+    if (questions.length === 0) return {};
+    return {
+        questionCount: questions.length,
+        correctCount: questions.filter((question) => question?.isCorrect === true).length
+    };
+};
+
 const loadOverrides = async ({ schoolId, classId, subjectId, academicYear }) => {
     const rows = await StandardLevelOverride.find({
         school: schoolId,
@@ -192,7 +204,9 @@ export const createUnitResultsService = ({
                             scale4: basis.scale4,
                             date: basis.date || null,
                             sourceTitle: basis.sourceTitle,
-                            precision: basis.precision
+                            precision: basis.precision,
+                            sourceType: basis.sourceType || null,
+                            ...questionTally(basis)
                         }
                         : null,
                     evidenceCount,

@@ -332,3 +332,12 @@ test('highest_of_last_two reassessment scoring takes the better recent attempt',
     assert.equal(result.basis.percent, 85);
     assert.equal(result.level, 3);
 });
+
+test('a standards test is judged by its percent, not its percent-on-a-0–4 value', () => {
+    const test75 = row({ sourceType: 'standards_test', percent: 75, scale4: 3 });
+    assert.equal(currentStatusFor({ evidenceRows: [test75], standard: standard() }).status, 'not_yet');
+    assert.equal(reportedLevelFor({ evidenceRows: [test75], standard: standard() }).level, 2);
+    const test82 = row({ sourceType: 'standards_test', percent: 82, scale4: 3.28 });
+    assert.equal(currentStatusFor({ evidenceRows: [test82], standard: standard() }).status, 'met');
+    assert.equal(reportedLevelFor({ evidenceRows: [test82], standard: standard() }).level, 3);
+});

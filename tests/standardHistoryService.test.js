@@ -311,3 +311,42 @@ test("access is checked before any evidence is collected", async () => {
   );
   assert.equal(evidenceCalled, false);
 });
+
+test("a missed question shows the chosen and correct answers with their option text", async () => {
+  const { service } = makeHarness({
+    rows: [
+      row({
+        questions: [
+          {
+            questionKey: "Which sentence uses a comma correctly?",
+            isCorrect: false,
+            chosenOption: "D",
+            correctAnswer: "B",
+            options: [
+              { label: "B", text: "Yes, I will come." },
+              { label: "D", text: "Yes I, will come." },
+            ],
+          },
+          { questionKey: "Typed answer", isCorrect: false, chosenOption: "yes", correctAnswer: "no", options: [] },
+        ],
+      }),
+    ],
+  });
+
+  const result = await service.getHistory({
+    req,
+    classId: ids.class,
+    subjectId: ids.subject,
+    academicYear: "2026/2027",
+    unitKey: "u1",
+    standardId: ids.standard,
+    studentId: ids.student,
+  });
+
+  const [choice, typed] = result.entries[0].missedQuestions;
+  assert.equal(choice.chosenOption, "D");
+  assert.equal(choice.chosenAnswer, "D. Yes I, will come.");
+  assert.equal(choice.correctAnswer, "B. Yes, I will come.");
+  assert.equal(typed.chosenAnswer, "yes");
+  assert.equal(typed.correctAnswer, "no");
+});

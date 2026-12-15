@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HiChevronLeft, HiChevronRight } from 'react-icons/hi';
 import StatusCell from './StatusCell';
+import { isAlmostThere } from '../utils/unitResultsPresentation';
 
 const COLUMN_MOVES = {
   ArrowRight: [0, 1],
@@ -16,6 +17,7 @@ const MasteryGrid = ({
   standardsWithStats,
   mode,
   levelCount,
+  developingPercent,
   t,
   onOpenCell,
   onToggleStrand,
@@ -281,7 +283,14 @@ const MasteryGrid = ({
                 </th>
               ))}
               {!reportedMode && (
-                <th scope="col" rowSpan={2} className="ae-met-col" role="columnheader" aria-colindex={columnCount}>
+                <th
+                  scope="col"
+                  rowSpan={2}
+                  className="ae-met-col"
+                  role="columnheader"
+                  aria-colindex={columnCount}
+                  title={t('unitResults.grid.metCountHint')}
+                >
                   {t('unitResults.grid.metCount')}
                 </th>
               )}
@@ -289,6 +298,7 @@ const MasteryGrid = ({
             <tr role="row" aria-rowindex={2}>
               {visibleStandards.map((standard, column) => {
                 const code = standard.code || standard.name;
+                const fullName = [standard.code, standard.name].filter(Boolean).join(' — ');
                 const label = (
                   <>
                     {standard.isPriority && <span className="ae-star" aria-hidden="true">★</span>}
@@ -303,7 +313,7 @@ const MasteryGrid = ({
                     aria-colindex={column + 2}
                     data-col={column}
                     className={`ae-col-head${standard.isPriority ? ' is-priority' : ''}`}
-                    title={[standard.code, standard.name].filter(Boolean).join(' — ')}
+                    title={fullName}
                     tabIndex={-1}
                   >
                     {onOpenStandard ? (
@@ -311,7 +321,7 @@ const MasteryGrid = ({
                         type="button"
                         className="ae-col-decide"
                         onClick={() => onOpenStandard(standard.id)}
-                        title={t('unitResults.decisions.openFor', { code })}
+                        title={[fullName, t('unitResults.decisions.openFor', { code })].filter(Boolean).join('\n')}
                         aria-label={t('unitResults.decisions.openFor', { code })}
                       >
                         {label}
@@ -358,6 +368,7 @@ const MasteryGrid = ({
                     <StatusCell
                       key={standard.id}
                       level={cell?.level || 'no_evidence'}
+                      almost={isAlmostThere(cell, developingPercent)}
                       reported={cell?.reported || null}
                       support={row.support?.[column] || null}
                       mode={mode}
@@ -380,10 +391,11 @@ const MasteryGrid = ({
                     className="ae-met-col"
                     role="gridcell"
                     aria-colindex={columnCount}
-                    aria-label={`${row.student.name || row.student.id}: ${row.mastered}/${visibleStandards.length}`}
+                    aria-label={`${row.student.name || row.student.id}: ${t('unitResults.grid.metOfAssessedLong', { met: row.mastered, assessed: row.assessed, total: visibleStandards.length })}`}
+                    title={t('unitResults.grid.metOfAssessedLong', { met: row.mastered, assessed: row.assessed, total: visibleStandards.length })}
                   >
                     <span className="ae-met-value">{row.mastered}</span>
-                    <span className="ae-met-total">/{visibleStandards.length}</span>
+                    <span className="ae-met-total">/{row.assessed}</span>
                   </td>
                 )}
               </tr>
@@ -393,7 +405,9 @@ const MasteryGrid = ({
           {!reportedMode && (
             <tfoot>
               <tr role="row" aria-rowindex={rows.length + 3}>
-                <th scope="row" className="ae-student-col ae-foot-label">{t('unitResults.grid.metPercent')}</th>
+                <th scope="row" className="ae-student-col ae-foot-label" title={t('unitResults.grid.metPercentHint')}>
+                  {t('unitResults.grid.metPercent')}
+                </th>
                 {visibleStandards.map((standard, column) => {
                   const stat = statById.get(String(standard.id));
                   const percent = stat?.percent ?? 0;
@@ -404,7 +418,7 @@ const MasteryGrid = ({
                       role="gridcell"
                       aria-colindex={column + 2}
                       data-col={column}
-                      title={stat ? `${stat.met}/${stat.total}` : ''}
+                      title={stat ? t('unitResults.grid.metPercentCell', { met: stat.met, total: stat.total, assessed: stat.assessed }) : ''}
                       aria-label={`${standard.code || standard.name}: ${percent}%`}
                     >
                       {percent}%

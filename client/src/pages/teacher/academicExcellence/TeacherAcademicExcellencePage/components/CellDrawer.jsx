@@ -3,11 +3,16 @@ import SideDrawer from './SideDrawer';
 import TeacherCheckControl from './TeacherCheckControl';
 import {
   decisionPresentation,
+  isAlmostThere,
   isLowerPrecision,
-  levelPresentation,
+  levelBands,
+  levelStatusGap,
+  passMarkFor,
   reportedBadges,
   reportedLevelPresentation,
-  sourceTypeLabelKey
+  sourceTypeLabelKey,
+  statusPresentation,
+  studentNextStepKey
 } from '../utils/unitResultsPresentation';
 import './CellDrawerEvidence.css';
 
@@ -107,9 +112,16 @@ const HistorySection = ({
                           <li key={`${question.questionKey}-${index}`}>
                             <span className="ae-history-missed-label">{t('unitResults.drawer.missed')}</span>
                             {question.questionText || question.questionKey}
-                            {question.chosenOption
-                              ? ` · ${t('unitResults.drawer.chose')} ${question.chosenOption}`
-                              : ''}
+                            {(question.chosenAnswer || question.chosenOption) && (
+                              <span className="ae-history-answer">
+                                {t('unitResults.drawer.chose')}: {question.chosenAnswer || question.chosenOption}
+                              </span>
+                            )}
+                            {question.correctAnswer && (
+                              <span className="ae-history-answer">
+                                {t('unitResults.drawer.correctAnswer')}: {question.correctAnswer}
+                              </span>
+                            )}
                           </li>
                         ))}
                       </ul>
@@ -153,6 +165,7 @@ const HistorySection = ({
                           type="button"
                           className="ae-set-aside-link"
                           onClick={() => startReason(entry.id)}
+                          title={t('responses.setAside.hint')}
                         >
                           {t('responses.setAside.action')}
                         </button>
@@ -173,6 +186,7 @@ const CellDrawer = ({
   target,
   mode,
   levelCount,
+  policy,
   t,
   canDecide,
   canOverride,
@@ -197,7 +211,13 @@ const CellDrawer = ({
 
   const { student, standard, cell, summary } = target;
   const level = cell?.level || 'no_evidence';
-  const presentation = levelPresentation(level);
+  const almost = isAlmostThere(cell, levelBands(policy).developing);
+  const presentation = statusPresentation(level, { almost });
+  const gap = levelStatusGap(cell, levelCount);
+  const sourceName = (title, sourceType) => title || (sourceType ? t(sourceTypeLabelKey(sourceType)) : t('unitResults.drawer.noSource'));
+  const correctCount = Number(cell?.latest?.correctCount);
+  const questionCount = Number(cell?.latest?.questionCount);
+  const hasTally = Number.isFinite(correctCount) && Number.isFinite(questionCount) && questionCount > 0;
   const reported = cell?.reported || null;
   const reportedPresentation = reportedLevelPresentation(reported?.level, levelCount);
   const badges = reportedBadges(reported || {});
@@ -235,18 +255,37 @@ const CellDrawer = ({
 
       <dl className="ae-drawer-facts">
         <div>
-          <dt>{t('unitResults.drawer.evidencePoints')}</dt>
+          <dt>
+            {t('unitResults.drawer.evidencePoints')}
+            <small className="ae-drawer-hint">{t('unitResults.drawer.evidencePointsHint')}</small>
+          </dt>
           <dd>{cell?.evidenceCount ?? 0}</dd>
         </div>
         <div>
-          <dt>{t('unitResults.drawer.occasions')}</dt>
+          <dt>
+            {t('unitResults.drawer.occasions')}
+            <small className="ae-drawer-hint">{t('unitResults.drawer.occasionsHint')}</small>
+          </dt>
           <dd>{cell?.occasions ?? 0}</dd>
         </div>
         <div>
-          <dt>{t('unitResults.drawer.scoredPoints')}</dt>
+          <dt>
+            {t('unitResults.drawer.scoredPoints')}
+            <small className="ae-drawer-hint">{t('unitResults.drawer.scoredPointsHint')}</small>
+          </dt>
           <dd>{cell?.scoredPoints ?? 0}</dd>
         </div>
       </dl>
+
+      {gap && (
+        <p className="ae-drawer-explain" role="note">
+          {t(gap.key, {
+            ...gap.values,
+            latestSource: sourceName(gap.values.latestSource, cell?.latest?.sourceType),
+            reportSource: sourceName(gap.values.reportSource, null)
+          })}
+        </p>
+      )}
 
       <section className="ae-drawer-section">
         <h3>{t('unitResults.drawer.latest')}</h3>
@@ -254,14 +293,26 @@ const CellDrawer = ({
           <ul className="ae-drawer-evidence">
             <li>
               <span>{t('unitResults.drawer.source')}</span>
-              <strong>{cell.latest.sourceTitle || t('unitResults.drawer.noSource')}</strong>
+              <strong>{sourceName(cell.latest.sourceTitle, cell.latest.sourceType)}</strong>
             </li>
             {Number.isFinite(Number(cell.latest.percent)) && (
               <li>
                 <span>{t('unitResults.drawer.percent')}</span>
-                <strong>{Math.round(Number(cell.latest.percent))}%</strong>
+                <strong>
+                  {hasTally
+                    ? t('unitResults.drawer.correctOf', {
+                      correct: correctCount,
+                      total: questionCount,
+                      percent: Math.round(Number(cell.latest.percent))
+                    })
+                    : `${Math.round(Number(cell.latest.percent))}%`}
+                </strong>
               </li>
             )}
+            <li>
+              <span>{t('unitResults.drawer.passMark')}</span>
+              <strong>{t('unitResults.drawer.passMarkValue', { percent: passMarkFor(standard) })}</strong>
+            </li>
             {latestDate && (
               <li>
                 <span>{t('unitResults.drawer.date')}</span>
@@ -277,7 +328,10 @@ const CellDrawer = ({
         )}
       </section>
 
-      {onTeacherCheck && (
+      {onTeacherCheck && historyLoading && (
+        <p className="ae-drawer-muted">{t('unitResults.drawer.historyLoading')}</p>
+      )}
+      {onTeacherCheck && !historyLoading && (
         <TeacherCheckControl
           key={`${student.id}:${standard.id}`}
           currentScore={teacherCheckScore}
@@ -311,6 +365,8 @@ const CellDrawer = ({
       </section>
 
       <section className="ae-drawer-section">
+        <h3>{t('unitResults.drawer.suggestedStudent')}</h3>
+        <p className="ae-drawer-decision">{t(studentNextStepKey(cell, { almost }))}</p>
         <h3>{t('unitResults.drawer.suggested')}</h3>
         <p className={`ae-drawer-decision tone-${decision.tone}`}>{t(decision.labelKey)}</p>
       </section>

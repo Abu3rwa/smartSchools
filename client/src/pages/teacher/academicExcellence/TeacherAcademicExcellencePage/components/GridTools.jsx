@@ -4,7 +4,7 @@ import {
   HiOutlineInformationCircle,
   HiSearch
 } from 'react-icons/hi';
-import { startHereChipParts } from '../utils/unitResultsPresentation';
+import { levelBands, startHereChipParts } from '../utils/unitResultsPresentation';
 import Legend from './Legend';
 
 const STATUS_LEVELS = [
@@ -48,13 +48,25 @@ const GridTools = ({
   onShowAllStrands,
   onExport,
   onPrint,
-  actionsDisabled
+  actionsDisabled,
+  policy
 }) => {
   const reportedMode = mode === 'reported';
   const focusLabel = focusMode
     ? t('unitResults.tools.exitFocusMode')
     : t('unitResults.tools.focusMode');
   const startItems = startHere?.items || [];
+  const bands = levelBands(policy);
+  const bandsText = t('unitResults.mode.bands', {
+    developing: bands.developing,
+    developingTop: bands.developingTop,
+    meets: bands.meets
+  });
+  const modeInfo = [
+    t('unitResults.mode.currentExplain'),
+    t('unitResults.mode.reportedExplain'),
+    bandsText
+  ].join('\n');
 
   useEffect(() => {
     const clampPanels = () => {
@@ -106,6 +118,7 @@ const GridTools = ({
   return (
     <>
     {showMode && (
+      <div className="ae-mode-block">
       <div className="ae-mode-group">
         <div className="ae-segmented" role="group" aria-label={t('unitResults.mode.label')}>
           <button
@@ -128,12 +141,16 @@ const GridTools = ({
         </div>
         <span
           className="ae-mode-info"
-          title={t('unitResults.mode.reportedCaption')}
-          aria-label={t('unitResults.mode.reportedCaption')}
+          title={modeInfo}
+          aria-label={modeInfo}
           role="img"
         >
           <HiOutlineInformationCircle aria-hidden="true" />
         </span>
+      </div>
+      <p className="ae-mode-hint">
+        {reportedMode ? t('unitResults.mode.reportedExplain') : t('unitResults.mode.currentExplain')}
+      </p>
       </div>
     )}
 
@@ -359,7 +376,7 @@ const GridTools = ({
     </details>
 
     <div className="ae-tools-legend">
-      <Legend t={t} mode={mode} />
+      <Legend t={t} mode={mode} policy={policy} />
     </div>
     </>
   );

@@ -1,8 +1,9 @@
 import {
-  levelPresentation,
+  isAlmostThere,
   reportedCellMarker,
   reportedLevelPresentation,
   reportedLevelValue,
+  statusPresentation,
   supportOutcomeLabelKey
 } from '../utils/unitResultsPresentation';
 
@@ -10,7 +11,7 @@ import {
  * Phone layout: one card per student with a chip per visible standard. The
  * chips open the same drawer as grid cells, so a narrow screen loses no tool.
  */
-const MasteryCardList = ({ rows, standards, mode, levelCount, t, onOpenCell }) => (
+const MasteryCardList = ({ rows, standards, mode, levelCount, developingPercent, t, onOpenCell }) => (
   <div className="ae-cards">
     {rows.map((row) => (
       <article key={row.student.id} className="ae-student-card">
@@ -19,7 +20,7 @@ const MasteryCardList = ({ rows, standards, mode, levelCount, t, onOpenCell }) =
             {row.student.name || row.student.id}
           </strong>
           <span className="ae-student-card-met">
-            {t('unitResults.grid.metCount')} {row.mastered}/{standards.length}
+            {t('unitResults.grid.metOfAssessed', { met: row.mastered, assessed: row.assessed })}
           </span>
         </header>
 
@@ -42,14 +43,16 @@ const MasteryCardList = ({ rows, standards, mode, levelCount, t, onOpenCell }) =
             const reportedMode = mode === 'reported';
             const presentation = reportedMode
               ? reportedLevelPresentation(cell?.reported?.level, levelCount)
-              : levelPresentation(cell?.level || 'no_evidence');
+              : statusPresentation(cell?.level || 'no_evidence', { almost: isAlmostThere(cell, developingPercent) });
             const label = t(presentation.labelKey);
             const reportedValue = reportedMode ? reportedLevelValue(cell?.reported?.level) : null;
             const symbol = reportedMode
               ? (reportedValue === null ? '–' : String(reportedValue))
               : presentation.symbol;
             const className = reportedMode ? `tone-${presentation.tone}` : `is-${presentation.className}`;
-            const marker = reportedMode ? reportedCellMarker(cell?.reported || {}) : null;
+            const marker = reportedMode
+              ? reportedCellMarker(cell?.reported || {}, { hasEvidence: Boolean(cell) && cell.level !== 'no_evidence' })
+              : null;
             const markerLabel = marker ? t(marker.shortKey || marker.labelKey) : '';
             return (
               <button

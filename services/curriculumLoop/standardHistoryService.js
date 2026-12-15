@@ -19,6 +19,17 @@ const toId = (value) => (value ? String(value) : '');
 
 const text = (value) => String(value || '').trim();
 
+// "D" alone tells the teacher nothing: show the option's own words with its
+// letter. A value that is not an option label (a typed answer) is shown as is.
+const answerWithText = (options, value) => {
+    const answer = text(value);
+    if (!answer) return '';
+    const option = (Array.isArray(options) ? options : [])
+        .find((entry) => text(entry?.label).toLowerCase() === answer.toLowerCase());
+    if (!option || !text(option.text)) return answer;
+    return `${text(option.label)}. ${text(option.text)}`;
+};
+
 const ATTEMPT_SOURCE_TYPES = ['standards_test', 'standards_practice', 'in_app_quiz'];
 
 const liveQuestionText = (slide) => text(slide?.question?.prompt) || text(slide?.title);
@@ -235,7 +246,9 @@ export const createStandardHistoryService = ({
                 .map((question) => ({
                     questionKey: text(question.questionKey),
                     questionText: questionLabel(row, question, textByKey),
-                    chosenOption: question.chosenOption ?? null
+                    chosenOption: question.chosenOption ?? null,
+                    chosenAnswer: answerWithText(question.options, question.chosenOption),
+                    correctAnswer: answerWithText(question.options, question.correctAnswer)
                 }));
 
             return {

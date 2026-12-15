@@ -456,3 +456,31 @@ test('the All standards view uses the academic-year range, not a unit range, for
     assert.ok(flagsPayload.dateRange.startDate instanceof Date);
     assert.ok(flagsPayload.dateRange.endDate instanceof Date);
 });
+
+test('the latest result carries how many of its questions were correct', async () => {
+    const service = buildService({
+        evidencePayload: {
+            students: [{ id: 'stu-1', name: 'Amy' }],
+            rows: [evidenceRow('stu-1', 'std-1', 18, {
+                sourceType: 'standards_test',
+                questions: [
+                    { questionKey: 'q1', isCorrect: true },
+                    { questionKey: 'q2', isCorrect: true },
+                    ...Array.from({ length: 9 }, (_, index) => ({ questionKey: `m${index}`, isCorrect: false }))
+                ]
+            })],
+            sources: []
+        }
+    });
+    const result = await service.getUnitResults(scope);
+    const cell = result.cells.find((entry) => entry.studentId === 'stu-1' && entry.standardId === 'std-1');
+    assert.equal(cell.latest.correctCount, 2);
+    assert.equal(cell.latest.questionCount, 11);
+    assert.equal(cell.latest.sourceType, 'standards_test');
+
+    const noQuestions = await buildService({
+        evidencePayload: { students: [{ id: 'stu-1', name: 'Amy' }], rows: [evidenceRow('stu-1', 'std-1', 70)], sources: [] }
+    }).getUnitResults(scope);
+    const markCell = noQuestions.cells.find((entry) => entry.studentId === 'stu-1' && entry.standardId === 'std-1');
+    assert.equal(markCell.latest.correctCount, undefined);
+});

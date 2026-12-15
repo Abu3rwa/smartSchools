@@ -27,6 +27,39 @@ const blanksOf = (blanks) => (Array.isArray(blanks) ? blanks : [])
     .map((blank) => text(blank?.id))
     .filter(Boolean);
 
+const questionFromAttempt = (attempt) => {
+    const override = attempt?.teacherOverride?.isCorrect;
+    const isCorrect = override === null || override === undefined
+        ? Boolean(attempt.isCorrect)
+        : Boolean(override);
+    return {
+        questionKey: String(attempt.questionText || '').trim(),
+        isCorrect,
+        chosenOption: attempt?.studentAnswer === null || attempt?.studentAnswer === undefined
+            ? null
+            : String(attempt.studentAnswer),
+        correctAnswer: text(attempt?.correctAnswer),
+        questionText: text(attempt.questionText),
+        questionType: text(attempt.questionType),
+        options: optionsOf(attempt.options),
+        blanks: blanksOf(attempt.blanks),
+        earned: isCorrect ? 1 : 0,
+        possible: 1
+    };
+};
+
+// The test's score counts every answered attempt in the entry's session (see
+// countAssessmentAttempts), including a pool question served twice. The
+// answer list reads the same attempts so its count matches the score.
+const sessionAttempts = (attempts = [], sessionId) => attempts
+    .filter((attempt) => toId(attempt?.session) === sessionId)
+    .filter((attempt) => attempt?.status === 'answered')
+    .filter((attempt) => String(attempt?.questionText || '').trim())
+    .sort((a, b) => new Date(a?.answeredAt || a?.createdAt || 0) - new Date(b?.answeredAt || b?.createdAt || 0))
+    .map(questionFromAttempt);
+
+// Entries written before sessions were recorded keep the latest answer per
+// question.
 const latestAttemptsByQuestion = (attempts = []) => {
     const byQuestion = new Map();
     for (const attempt of attempts) {
@@ -41,26 +74,12 @@ const latestAttemptsByQuestion = (attempts = []) => {
         }
     }
 
-    return [...byQuestion.values()].map(({ attempt }) => {
-        const override = attempt?.teacherOverride?.isCorrect;
-        const isCorrect = override === null || override === undefined
-            ? Boolean(attempt.isCorrect)
-            : Boolean(override);
-        return {
-            questionKey: String(attempt.questionText || '').trim(),
-            isCorrect,
-            chosenOption: attempt?.studentAnswer === null || attempt?.studentAnswer === undefined
-                ? null
-                : String(attempt.studentAnswer),
-            correctAnswer: text(attempt?.correctAnswer),
-            questionText: text(attempt.questionText),
-            questionType: text(attempt.questionType),
-            options: optionsOf(attempt.options),
-            blanks: blanksOf(attempt.blanks),
-            earned: isCorrect ? 1 : 0,
-            possible: 1
-        };
-    });
+    return [...byQuestion.values()].map(({ attempt }) => questionFromAttempt(attempt));
+};
+
+const questionsForEntry = (entry, attempts) => {
+    const sessionId = toId(entry?.session);
+    return sessionId ? sessionAttempts(attempts, sessionId) : latestAttemptsByQuestion(attempts);
 };
 
 export const createStandardsTestEvidenceSource = ({
@@ -114,14 +133,14 @@ export const createStandardsTestEvidenceSource = ({
                 assignment: { $in: assignmentIds },
                 status: { $in: EVIDENCE_STATUSES }
             })
-                .select('assignment student standard status percentage score maxScore effectiveScore submittedAt releasedAt updatedAt createdAt')
+                .select('assignment student standard session status percentage score maxScore effectiveScore submittedAt releasedAt updatedAt createdAt')
                 .lean(),
             models.PracticeAttempt.find({
                 school: schoolId,
                 assignment: { $in: assignmentIds },
                 student: { $in: [...studentIdSet] }
             })
-                .select('assignment student standard questionText questionType options blanks studentAnswer correctAnswer isCorrect teacherOverride answeredAt createdAt')
+                .select('assignment student standard session status questionText questionType options blanks studentAnswer correctAnswer isCorrect teacherOverride answeredAt createdAt')
                 .lean()
         ]);
 
@@ -147,7 +166,8 @@ export const createStandardsTestEvidenceSource = ({
             const percent = toNumber(entry.percentage);
             if (percent === null && toNumber(entry.maxScore) === null) continue;
 
-            const questions = latestAttemptsByQuestion(
+            const questions = questionsForEntry(
+                entry,
                 attemptsByStudentAssignment.get(`${toId(entry.student)}:${toId(entry.assignment)}`) || []
             );
 

@@ -62,7 +62,11 @@ export const currentStatusFor = ({ evidenceRows = [], standard = {} } = {}) => {
 
     const scale4 = latest.scale4 === null || latest.scale4 === undefined ? null : Number(latest.scale4);
     const percent = Number(latest.percent);
-    const met = (scale4 !== null && scale4 >= MASTERY_SCALE4)
+    // Only a teacher quick score is a 0–4 judgement. A standards test's 0–4
+    // value is its percent ÷ 25, so a 75% test must not read as Met while its
+    // reported level is Developing.
+    const judgedOnScale = latest.sourceType !== 'standards_test' || !Number.isFinite(percent);
+    const met = (judgedOnScale && scale4 !== null && scale4 >= MASTERY_SCALE4)
         || (Number.isFinite(percent) && percent >= thresholdFor(standard));
 
     const status = met ? 'met' : 'not_yet';

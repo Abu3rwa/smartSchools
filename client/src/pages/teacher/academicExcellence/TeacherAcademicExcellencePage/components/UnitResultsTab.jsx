@@ -31,6 +31,7 @@ import {
   hasAnyEvidence,
   indexSummaries,
   isAllStandards,
+  levelBands,
   selectStartHere,
   sourceKey,
   sourceLinkPayload
@@ -1014,6 +1015,7 @@ const UnitResultsTab = ({
         standards={gridModel.visibleStandards}
         mode={levelMode}
         levelCount={levelCount}
+        developingPercent={levelBands(results?.policy).developing}
         t={t}
         onOpenCell={openCell}
       />
@@ -1025,6 +1027,7 @@ const UnitResultsTab = ({
         standardsWithStats={gridModel.standardsWithStats}
         mode={levelMode}
         levelCount={levelCount}
+        developingPercent={levelBands(results?.policy).developing}
         t={t}
         onOpenCell={openCell}
         onToggleStrand={toggleStrand}
@@ -1091,6 +1094,7 @@ const UnitResultsTab = ({
           onExport={exportCsv}
           onPrint={() => window.print()}
           actionsDisabled={!showGrid || gridModel.visibleStandards.length === 0}
+          policy={results?.policy}
         />
       </ResultsToolbar>
 
@@ -1104,6 +1108,7 @@ const UnitResultsTab = ({
         target={drawerTarget}
         mode={levelMode}
         levelCount={levelCount}
+        policy={results?.policy}
         t={t}
         canDecide={!allStandards}
         canOverride
