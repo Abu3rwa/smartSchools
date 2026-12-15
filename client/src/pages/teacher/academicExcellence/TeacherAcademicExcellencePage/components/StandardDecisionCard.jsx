@@ -65,6 +65,10 @@ const StandardDecisionCard = ({
   onMakeGroup,
   onAssignPractice,
   onAcceptAnswer,
+  onOpenStudent,
+  onFlagQuestion,
+  onUnflagQuestion,
+  questionFlagBusyKey = '',
   reteach
 }) => {
   const [supportOpen, setSupportOpen] = useState(false);
@@ -416,6 +420,10 @@ const StandardDecisionCard = ({
           t={t}
           readOnly={readOnly}
           onAcceptAnswer={onAcceptAnswer}
+          onOpenStudent={onOpenStudent}
+          onFlagQuestion={onFlagQuestion}
+          onUnflagQuestion={onUnflagQuestion}
+          questionFlagBusyKey={questionFlagBusyKey}
         />
       )}
 

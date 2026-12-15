@@ -193,6 +193,7 @@ const UnitResultsTab = ({
   const [drawerSaved, setDrawerSaved] = useState(false);
   const [evidenceBusyId, setEvidenceBusyId] = useState('');
   const [acceptAnswerBusy, setAcceptAnswerBusy] = useState(false);
+  const [questionFlagBusyKey, setQuestionFlagBusyKey] = useState('');
   const [sourceLinkBusyKey, setSourceLinkBusyKey] = useState('');
   const [teacherCheckBusy, setTeacherCheckBusy] = useState(false);
   const [overrideTarget, setOverrideTarget] = useState(null);
@@ -776,6 +777,44 @@ const UnitResultsTab = ({
     }
   };
 
+  const flagQuestion = async (standard, item) => {
+    if (allStandards || questionFlagBusyKey) return;
+    setQuestionFlagBusyKey(`flag:${item.questionKey}`);
+    try {
+      await curriculumLoopService.flagStandardQuestion({
+        classId,
+        subjectId,
+        academicYear: effectiveYear,
+        payload: {
+          standardId: standard.id,
+          questionKey: item.questionKey,
+          questionText: item.questionText || ''
+        }
+      });
+      toast.success(t('unitResults.itemAnalysis.flag.done'));
+      refresh();
+    } catch (error) {
+      toast.error(error?.response?.data?.message || t('unitResults.itemAnalysis.flag.failed'));
+      if (error?.response?.status === 409) refresh();
+    } finally {
+      setQuestionFlagBusyKey('');
+    }
+  };
+
+  const unflagQuestion = async (standard, item) => {
+    if (allStandards || questionFlagBusyKey || !item?.flagId) return;
+    setQuestionFlagBusyKey(`unflag:${item.questionKey}`);
+    try {
+      await curriculumLoopService.unflagStandardQuestion({ id: item.flagId });
+      toast.success(t('unitResults.itemAnalysis.flag.undone'));
+      refresh();
+    } catch (error) {
+      toast.error(error?.response?.data?.message || t('unitResults.itemAnalysis.flag.unflagFailed'));
+    } finally {
+      setQuestionFlagBusyKey('');
+    }
+  };
+
   const linkSource = async (source, role) => {
     const key = sourceKey(source);
     if (allStandards || !resolvedUnitKey || sourceLinkBusyKey) return;
@@ -1131,6 +1170,10 @@ const UnitResultsTab = ({
             ? (standard, summary, cycle) => reteachActionsFor(standard, summary, cycle).onAssignPractice()
             : undefined}
           onAcceptAnswer={!allStandards ? acceptAnswer : undefined}
+          onOpenStudent={!allStandards ? openCell : undefined}
+          onFlagQuestion={!allStandards ? flagQuestion : undefined}
+          onUnflagQuestion={!allStandards ? unflagQuestion : undefined}
+          questionFlagBusyKey={questionFlagBusyKey}
           reteachFor={(standard, summary, cycle) => (
             cycle?.status === 'open' ? reteachActionsFor(standard, summary, cycle) : null
           )}

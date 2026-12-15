@@ -4,7 +4,11 @@ import {
   barSegments,
   blankAnswerParts,
   displayQuestion,
+  formatAnswerValue,
+  formatCorrectAnswer,
+  isCorrectAnswer,
   itemKey,
+  mostCommonWrongAnswers,
   optionLabel,
   questionTypeLabelKey,
   quoteAnswer,
@@ -18,6 +22,7 @@ const t = (key, options = {}) => {
   if (key === 'unitResults.itemAnalysis.questionNumber') return `Q${options.number}`;
   if (key === 'unitResults.itemAnalysis.types.multipleChoice') return 'Multiple choice';
   if (key === 'unitResults.itemAnalysis.questionFallback') return 'Question text unavailable';
+  if (key === 'unitResults.itemAnalysis.blankAnswer') return `Blank ${options.number}: ${options.value}`;
   return key;
 };
 
@@ -136,4 +141,82 @@ test('default sorting is most incorrect first and does not mutate the input', ()
 test('item keys fall back to an index, never to an empty value', () => {
   assert.equal(itemKey({ questionKey: 'q1' }, 4), 'q1');
   assert.equal(itemKey({}, 4), 'item-4');
+});
+
+test('display metadata prefixes the source title when the item carries one', () => {
+  const display = displayQuestion({
+    questionKey: 'q14',
+    questionText: 'Choose the correct form.',
+    questionType: 'multiple_choice',
+    questionNumber: 14,
+    sourceTitle: 'Mock Test'
+  }, t);
+  assert.equal(display.meta, 'Mock Test · Q14 · Multiple choice');
+
+  const fallbackDisplay = displayQuestion({
+    questionKey: 'q15',
+    questionType: 'multiple_choice',
+    questionNumber: 15,
+    sourceTypes: ['in_app_quiz']
+  }, t);
+  assert.equal(fallbackDisplay.meta, 'hub.assessments.sourceTypes.in_app_quiz · Q15 · Multiple choice');
+});
+
+test('answers show their text with the option label when the question carries one', () => {
+  const item = {
+    options: [
+      { label: 'A', text: 'has went' },
+      { label: 'B', text: 'has gone' }
+    ]
+  };
+  assert.equal(formatAnswerValue(item, 'has gone', t), 'B · has gone');
+  assert.equal(formatAnswerValue(item, 'B', t), 'B · has gone');
+  assert.equal(formatAnswerValue(item, 'has gone', t, { withLabel: false }), 'has gone');
+  assert.equal(formatAnswerValue(item, 'unknown answer', t), 'unknown answer');
+  assert.equal(formatAnswerValue({}, 'b1::tried|b2::cheered', t), 'Blank 1: tried · Blank 2: cheered');
+});
+
+test('the correct answer resolves from text, label, or a combined prefix', () => {
+  const item = {
+    correctAnswer: 'B',
+    options: [
+      { label: 'A', text: 'has went' },
+      { label: 'B', text: 'has gone' }
+    ]
+  };
+  assert.equal(formatCorrectAnswer(item, t), 'B · has gone');
+  assert.equal(formatCorrectAnswer({ ...item, correctAnswer: 'has gone' }, t), 'B · has gone');
+  assert.equal(formatCorrectAnswer({ ...item, correctAnswer: 'b · has gone' }, t), 'B · has gone');
+  assert.equal(formatCorrectAnswer({ ...item, correctAnswer: 'b · invented' }, t), 'b · invented');
+  assert.equal(formatCorrectAnswer({ ...item, correctAnswer: '' }, t), '');
+});
+
+test('a correct row is matched against the stored correct answer', () => {
+  const item = {
+    correctAnswer: 'B',
+    options: [
+      { label: 'A', text: 'has went' },
+      { label: 'B', text: 'has gone' }
+    ]
+  };
+  assert.equal(isCorrectAnswer(item, 'B'), true);
+  assert.equal(isCorrectAnswer(item, 'has gone'), true);
+  assert.equal(isCorrectAnswer(item, 'A'), false);
+  assert.equal(isCorrectAnswer(item, 'has went'), false);
+  assert.equal(isCorrectAnswer({ ...item, correctAnswer: 'b · has gone' }, 'has gone'), true);
+  assert.equal(isCorrectAnswer({ ...item, correctAnswer: '' }, 'B'), false);
+});
+
+test('tied wrong answers are all listed while the legacy single falls back cleanly', () => {
+  assert.deepEqual(
+    mostCommonWrongAnswers({
+      mostChosenWrongs: [
+        { chosenOption: 'A', count: 2 },
+        { chosenOption: 'C', count: 2 }
+      ]
+    }),
+    ['A', 'C']
+  );
+  assert.deepEqual(mostCommonWrongAnswers({ mostChosenWrong: { chosenOption: 'B', count: 1 } }), ['B']);
+  assert.deepEqual(mostCommonWrongAnswers({}), []);
 });

@@ -111,7 +111,7 @@ export const createInAppQuizEvidenceSource = ({
             school: schoolId,
             assignment: { $in: assignmentIds }
         })
-            .select('_id assignment questions._id questions.standard questions.questionText questions.questionType questions.options questions.blanks')
+            .select('_id assignment questions._id questions.standard questions.questionText questions.questionType questions.options questions.blanks questions.correctAnswer')
             .lean();
 
         // Resolve each pool question to a unit standard, by id (preferred) and by
@@ -134,7 +134,8 @@ export const createInAppQuizEvidenceSource = ({
                     questionType: text(question?.questionType),
                     questionNumber: index + 1,
                     options: optionsOf(question?.options),
-                    blanks: blanksOf(question?.blanks)
+                    blanks: blanksOf(question?.blanks),
+                    correctAnswer: text(question?.correctAnswer)
                 };
                 if (questionId) {
                     standardByQuestionId.set(`${assignmentId}:${questionId}`, standardId);
@@ -156,7 +157,7 @@ export const createInAppQuizEvidenceSource = ({
             student: { $in: [...studentIdSet] },
             status: { $in: EVIDENCE_STATUSES }
         })
-            .select('assignment student questionId questionText questionType options blanks studentAnswer isCorrect teacherOverride answeredAt createdAt')
+            .select('assignment student questionId questionText questionType options blanks studentAnswer correctAnswer isCorrect teacherOverride answeredAt createdAt')
             .lean();
 
         // Latest answered attempt per pool question wins. Buckets are kept per
@@ -200,6 +201,7 @@ export const createInAppQuizEvidenceSource = ({
                     questionNumber: details.questionNumber || null,
                     options: details.options?.length ? details.options : optionsOf(attempt.options),
                     blanks: details.blanks?.length ? details.blanks : blanksOf(attempt.blanks),
+                    correctAnswer: text(attempt.correctAnswer) || details.correctAnswer || '',
                     when
                 });
             }
@@ -226,7 +228,10 @@ export const createInAppQuizEvidenceSource = ({
                 questionType: entry.questionType,
                 questionNumber: entry.questionNumber,
                 options: entry.options,
-                blanks: entry.blanks
+                blanks: entry.blanks,
+                correctAnswer: entry.correctAnswer,
+                earned: entry.isCorrect ? 1 : 0,
+                possible: 1
             });
             if (entry.when > bucket.when) bucket.when = entry.when;
         }

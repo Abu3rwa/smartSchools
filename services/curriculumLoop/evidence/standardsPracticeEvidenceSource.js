@@ -118,7 +118,7 @@ export const createStandardsPracticeEvidenceSource = ({
             student: { $in: [...studentIdSet] },
             status: { $in: EVIDENCE_STATUSES }
         })
-            .select('assignment student standard questionId questionText questionType options blanks studentAnswer isCorrect teacherOverride attemptNumber answeredAt createdAt')
+            .select('assignment student standard questionId questionText questionType options blanks studentAnswer correctAnswer isCorrect teacherOverride attemptNumber answeredAt createdAt')
             .lean();
 
         const firstByQuestion = new Map();
@@ -160,6 +160,7 @@ export const createStandardsPracticeEvidenceSource = ({
                     questionKey,
                     isCorrect,
                     chosenOption: chosenOption(attempt),
+                    correctAnswer: text(attempt.correctAnswer),
                     questionText,
                     questionType: text(attempt.questionType),
                     options: optionsOf(attempt.options),
@@ -187,10 +188,13 @@ export const createStandardsPracticeEvidenceSource = ({
                 questionKey: entry.questionKey,
                 isCorrect: entry.isCorrect,
                 chosenOption: entry.chosenOption,
+                correctAnswer: entry.correctAnswer,
                 questionText: entry.questionText,
                 questionType: entry.questionType,
                 options: entry.options,
-                blanks: entry.blanks
+                blanks: entry.blanks,
+                earned: entry.isCorrect ? 1 : 0,
+                possible: 1
             });
             if (entry.when > bucket.when) bucket.when = entry.when;
         }

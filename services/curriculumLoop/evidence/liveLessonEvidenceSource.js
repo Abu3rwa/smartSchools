@@ -31,19 +31,30 @@ const optionText = (options, optionId) => {
     return match ? String(match.text || '').trim() || null : null;
 };
 
-const slideDetails = (question) => ({
-    questionText: String(question?.prompt || '').trim(),
-    questionType: String(question?.kind || '').trim(),
-    options: (Array.isArray(question?.options) ? question.options : [])
+const slideDetails = (question) => {
+    const options = (Array.isArray(question?.options) ? question.options : [])
         .map((option) => ({
             label: String(option?.id || '').trim(),
             text: String(option?.text || '').trim()
         }))
-        .filter((option) => option.label || option.text),
-    blanks: (Array.isArray(question?.blanks) ? question.blanks : [])
-        .map((blank) => String(blank?.id || '').trim())
+        .filter((option) => option.label || option.text);
+    const correctIds = Array.isArray(question?.correctOptionIds)
+        ? question.correctOptionIds
+        : (question?.correctOptionId ? [question.correctOptionId] : []);
+    const correctAnswer = correctIds
+        .map((id) => optionText(options, id))
         .filter(Boolean)
-});
+        .join(' | ');
+    return {
+        questionText: String(question?.prompt || '').trim(),
+        questionType: String(question?.kind || '').trim(),
+        options,
+        blanks: (Array.isArray(question?.blanks) ? question.blanks : [])
+            .map((blank) => String(blank?.id || '').trim())
+            .filter(Boolean),
+        correctAnswer
+    };
+};
 
 const sessionDate = (session) => session?.endedAt || session?.startedAt || null;
 
@@ -188,19 +199,23 @@ export const createLiveLessonEvidenceSource = ({
             const slideId = toId(response.slideId);
             const details = detailsBySlide.get(`${sessionId}:${slideId}`) || {};
             const chosenLabel = optionText(details.options, response?.selectedOptionId);
+            const creditValue = Math.min(1, Math.max(0, number(credit) ?? 0));
             bucket.questions.push({
                 questionKey: slideId,
                 isCorrect: credit >= 1,
                 // Prefer the option's readable text; a raw option id is never
                 // shown to the teacher.
                 chosenOption: chosenLabel || responseOption(response),
+                correctAnswer: details.correctAnswer || '',
                 questionText: details.questionText,
                 questionType: details.questionType,
                 questionNumber: details.questionNumber,
                 options: details.options,
-                blanks: details.blanks
+                blanks: details.blanks,
+                earned: creditValue,
+                possible: 1
             });
-            bucket.earned += Math.min(1, Math.max(0, number(credit) ?? 0));
+            bucket.earned += creditValue;
         }
 
         const purpose = mode === MODE_FULL ? 'summative' : 'formative';

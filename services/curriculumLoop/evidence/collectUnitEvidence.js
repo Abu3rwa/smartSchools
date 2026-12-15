@@ -12,7 +12,9 @@ import { inAppQuizEvidenceSource } from './inAppQuizEvidenceSource.js';
 import { liveLessonEvidenceSource } from './liveLessonEvidenceSource.js';
 import { teacherCheckEvidenceSource } from './teacherCheckEvidenceSource.js';
 import { setAsideKeyOf } from '../setAsideKey.js';
+import { applyQuestionFlagsToRow } from './questionFlags.js';
 import StandardEvidenceSetAside from '../../../models/StandardEvidenceSetAside.js';
+import StandardQuestionFlag from '../../../models/StandardQuestionFlag.js';
 
 const toId = (value) => (value ? String(value) : '');
 
@@ -56,7 +58,7 @@ export const createCollectUnitEvidence = ({
     teacherCheckSource = teacherCheckEvidenceSource,
     loadRoster = listClassStudents,
     evidenceSettingsLoader = getEffectiveEvidenceSettings,
-    models = { CurriculumUnitAssessment, StandardEvidenceSetAside }
+    models = { CurriculumUnitAssessment, StandardEvidenceSetAside, StandardQuestionFlag }
 } = {}) => {
     const collectUnitEvidence = async ({
         schoolId,
@@ -84,7 +86,7 @@ export const createCollectUnitEvidence = ({
         const studentIds = students.map((student) => student.id).filter(Boolean);
 
         if (standardIds.length === 0 || studentIds.length === 0) {
-            return { standards, students, rows: [], sources: [] };
+            return { standards, students, rows: [], analysisRows: [], sources: [], questionFlags: [] };
         }
 
         const unitKey = String(unit?.unitKey || unit?.key || '');
@@ -104,7 +106,7 @@ export const createCollectUnitEvidence = ({
             academicYearDateRange
         };
 
-        const [testResult, practiceResult, quizResult, formResult, inAppQuizResult, liveLessonResult, teacherCheckResult, setAsides, links] = await Promise.all([
+        const [testResult, practiceResult, quizResult, formResult, inAppQuizResult, liveLessonResult, teacherCheckResult, setAsides, links, questionFlags] = await Promise.all([
             testSource.collect(scope),
             practiceSource.collect(scope),
             quizSource.collect(scope),
@@ -131,7 +133,19 @@ export const createCollectUnitEvidence = ({
                 unitKey
             })
                 .select('role sourceType standardAssignment assessmentGroupId googleFormAssignment')
-                .lean()
+                .lean(),
+            models.StandardQuestionFlag
+                ? models.StandardQuestionFlag.find({
+                    school: schoolId,
+                    class: classId,
+                    subject: subjectId,
+                    academicYear,
+                    standard: { $in: standardIds },
+                    restored: false
+                })
+                    .select('_id standard questionKey questionText reason flaggedByName flaggedAt')
+                    .lean()
+                : Promise.resolve([])
         ]);
 
         // An answer set the teacher set aside is skipped for every count,
@@ -154,7 +168,20 @@ export const createCollectUnitEvidence = ({
             roleByLinkKey.set(`${toId(link.sourceType)}:${toId(sourceId)}`, link.role);
         }
 
-        const rows = [
+        // A flagged question is skipped for scoring and mastery — this is the
+        // single place that rule is applied. The flag record stays for display
+        // and undo, and the analysis rows keep the question visible.
+        const activeFlags = Array.isArray(questionFlags) ? questionFlags : [];
+        const flagMapByStandard = new Map();
+        for (const flag of activeFlags) {
+            const standardId = toId(flag.standard);
+            const questionKey = String(flag.questionKey || '').trim();
+            if (!standardId || !questionKey) continue;
+            if (!flagMapByStandard.has(standardId)) flagMapByStandard.set(standardId, new Map());
+            flagMapByStandard.get(standardId).set(questionKey, flag);
+        }
+
+        const scored = [
             ...testResult.rows,
             ...practiceResult.rows,
             ...quizResult.rows,
@@ -173,6 +200,15 @@ export const createCollectUnitEvidence = ({
             })
             .filter((row) => !setAsideKeys.has(setAsideKeyOf(row)))
             .sort((a, b) => b.date - a.date);
+
+        const rows = [];
+        const analysisRows = [];
+        for (const row of scored) {
+            const flagMap = flagMapByStandard.get(toId(row.standardId));
+            const { scoringRow, analysisRow } = applyQuestionFlagsToRow(row, flagMap);
+            if (scoringRow) rows.push(scoringRow);
+            analysisRows.push(analysisRow);
+        }
 
         // Carry the row's derived purpose onto its source so the hub can label an
         // assessment's purpose without re-deriving it from a bare source type.
@@ -214,7 +250,19 @@ export const createCollectUnitEvidence = ({
         const sources = [...sourceByKey.values()]
             .sort((a, b) => (b.date ? b.date.getTime() : 0) - (a.date ? a.date.getTime() : 0));
 
-        return { standards, students, rows, sources };
+        const serializedFlags = activeFlags
+            .filter((flag) => toId(flag.standard) && String(flag.questionKey || '').trim())
+            .map((flag) => ({
+                id: toId(flag._id || flag.id),
+                standardId: toId(flag.standard),
+                questionKey: String(flag.questionKey || '').trim(),
+                questionText: String(flag.questionText || ''),
+                reason: String(flag.reason || ''),
+                flaggedByName: String(flag.flaggedByName || ''),
+                flaggedAt: flag.flaggedAt || null
+            }));
+
+        return { standards, students, rows, analysisRows, sources, questionFlags: serializedFlags };
     };
 
     return { collectUnitEvidence };

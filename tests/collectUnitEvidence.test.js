@@ -56,7 +56,8 @@ const build = ({
     teacherCheckResult = { rows: [], sources: [] },
     settings = {},
     links = [],
-    setAsides = []
+    setAsides = [],
+    questionFlags = []
 } = {}) => {
     const calls = {};
 
@@ -123,6 +124,12 @@ const build = ({
                 find: (query) => {
                     calls.setAsideQuery = query;
                     return chain(setAsides);
+                }
+            },
+            StandardQuestionFlag: {
+                find: (query) => {
+                    calls.questionFlagQuery = query;
+                    return chain(questionFlags);
                 }
             }
         }
@@ -634,4 +641,113 @@ test('a teacher check row joins the evidence as teaching status only', async () 
     assert.equal(result.rows[0].role, null);
     assert.equal(result.sources[0].sourceType, 'teacher_check');
     assert.equal(result.sources[0].purpose, 'formative');
+});
+
+test('a flagged question leaves the scoring row but stays visible in the analysis row', async () => {
+    const quizRowWithQuestions = {
+        studentId: 'stu-1',
+        standardId: 'std-1',
+        sourceType: 'in_app_quiz',
+        sourceId: 'quiz-1',
+        sourceTitle: 'Fractions quiz',
+        date: new Date('2026-11-08T00:00:00.000Z'),
+        earned: 1,
+        possible: 3,
+        percent: 33.33,
+        precision: 'question',
+        purpose: 'summative',
+        teachingOnly: false,
+        scoredPoints: 3,
+        questions: [
+            { questionKey: 'q1', isCorrect: true, chosenOption: 'A', earned: 1, possible: 1 },
+            { questionKey: 'q2', isCorrect: false, chosenOption: 'B', earned: 0, possible: 1 },
+            { questionKey: 'q3', isCorrect: false, chosenOption: 'C', earned: 0, possible: 1 }
+        ]
+    };
+    const built = build({
+        inAppQuizResult: {
+            rows: [quizRowWithQuestions],
+            sources: [{ sourceType: 'in_app_quiz', sourceId: 'quiz-1', title: 'Fractions quiz', date: '2026-11-08T00:00:00.000Z' }]
+        },
+        questionFlags: [{
+            _id: 'flag-1',
+            standard: 'std-1',
+            questionKey: 'q2',
+            questionText: 'Which is correct?',
+            reason: 'Two options are defensible',
+            flaggedByName: 'Nadia Saleh',
+            flaggedAt: new Date('2026-12-01T10:00:00.000Z')
+        }]
+    });
+    const service = createCollectUnitEvidence(depsOf(built));
+
+    const result = await service.collectUnitEvidence(scope);
+
+    assert.equal(built.calls.questionFlagQuery.school, 'school-1');
+    assert.equal(built.calls.questionFlagQuery.restored, false);
+    assert.equal(built.calls.questionFlagQuery.standard.$in[0], 'std-1');
+
+    assert.equal(result.rows.length, 1);
+    assert.equal(result.rows[0].earned, 1);
+    assert.equal(result.rows[0].possible, 2);
+    assert.equal(result.rows[0].percent, 50);
+    assert.equal(result.rows[0].scale4, null);
+    assert.equal(result.rows[0].scoredPoints, 2);
+    assert.deepEqual(result.rows[0].questions.map((question) => question.questionKey), ['q1', 'q3']);
+
+    assert.equal(result.analysisRows.length, 1);
+    assert.equal(result.analysisRows[0].questions.length, 3);
+    const flagged = result.analysisRows[0].questions.find((question) => question.questionKey === 'q2');
+    assert.equal(flagged.flagged, true);
+    assert.equal(flagged.flagId, 'flag-1');
+
+    assert.deepEqual(result.questionFlags, [{
+        id: 'flag-1',
+        standardId: 'std-1',
+        questionKey: 'q2',
+        questionText: 'Which is correct?',
+        reason: 'Two options are defensible',
+        flaggedByName: 'Nadia Saleh',
+        flaggedAt: new Date('2026-12-01T10:00:00.000Z')
+    }]);
+});
+
+test('a row whose questions are all flagged is dropped from scoring but kept for analysis', async () => {
+    const fullRow = {
+        studentId: 'stu-1',
+        standardId: 'std-1',
+        sourceType: 'in_app_quiz',
+        sourceId: 'quiz-1',
+        sourceTitle: 'Fractions quiz',
+        date: new Date('2026-11-08T00:00:00.000Z'),
+        earned: 0,
+        possible: 2,
+        percent: 0,
+        precision: 'question',
+        purpose: 'summative',
+        teachingOnly: false,
+        scoredPoints: 2,
+        questions: [
+            { questionKey: 'q1', isCorrect: false, chosenOption: 'A', earned: 0, possible: 1 },
+            { questionKey: 'q2', isCorrect: false, chosenOption: 'B', earned: 0, possible: 1 }
+        ]
+    };
+    const built = build({
+        inAppQuizResult: {
+            rows: [fullRow],
+            sources: [{ sourceType: 'in_app_quiz', sourceId: 'quiz-1', title: 'Fractions quiz', date: '2026-11-08T00:00:00.000Z' }]
+        },
+        questionFlags: [
+            { _id: 'flag-1', standard: 'std-1', questionKey: 'q1' },
+            { _id: 'flag-2', standard: 'std-1', questionKey: 'q2' }
+        ]
+    });
+    const service = createCollectUnitEvidence(depsOf(built));
+
+    const result = await service.collectUnitEvidence(scope);
+
+    assert.deepEqual(result.rows, []);
+    assert.equal(result.analysisRows.length, 1);
+    assert.equal(result.analysisRows[0].questions.length, 2);
+    assert.ok(result.analysisRows[0].questions.every((question) => question.flagged === true));
 });

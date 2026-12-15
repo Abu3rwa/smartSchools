@@ -59,8 +59,28 @@ test('accepts a precision of whole_assessment and normalises questions', () => {
     assert.deepEqual(row.questions, [{ questionKey: 'Q1', isCorrect: true, chosenOption: null }]);
 });
 
-test('keeps optional question display metadata only when a source supplies it', () => {
+test('keeps a supplied correctAnswer and per-question earned/possible', () => {
     const row = createEvidenceRow(base({
+        questions: [{
+            questionKey: 'Q1',
+            isCorrect: false,
+            chosenOption: 'A',
+            correctAnswer: 'B',
+            earned: 0,
+            possible: 2
+        }]
+    }));
+    assert.deepEqual(row.questions, [{
+        questionKey: 'Q1',
+        isCorrect: false,
+        chosenOption: 'A',
+        correctAnswer: 'B',
+        earned: 0,
+        possible: 2
+    }]);
+});
+
+test('keeps optional question display metadata only when a source supplies it', () => {    const row = createEvidenceRow(base({
         questions: [{
             questionKey: 'Q4',
             isCorrect: false,

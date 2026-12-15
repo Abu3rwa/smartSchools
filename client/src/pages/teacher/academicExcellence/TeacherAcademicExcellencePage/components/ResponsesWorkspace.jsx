@@ -93,6 +93,10 @@ const ResponsesWorkspace = ({
   onMakeGroup,
   onAssignPractice,
   onAcceptAnswer,
+  onOpenStudent,
+  onFlagQuestion,
+  onUnflagQuestion,
+  questionFlagBusyKey = '',
   reteachFor,
   bulkCandidates = [],
   onBulkMoveOn,
@@ -354,6 +358,16 @@ const ResponsesWorkspace = ({
           onAcceptAnswer={onAcceptAnswer
             ? (item, answer) => onAcceptAnswer(standard, item, answer)
             : undefined}
+          onOpenStudent={onOpenStudent
+            ? (studentId) => onOpenStudent(studentId, standard.id)
+            : undefined}
+          onFlagQuestion={onFlagQuestion
+            ? (item) => onFlagQuestion(standard, item)
+            : undefined}
+          onUnflagQuestion={onUnflagQuestion
+            ? (item) => onUnflagQuestion(standard, item)
+            : undefined}
+          questionFlagBusyKey={questionFlagBusyKey}
           reteach={reteachFor ? reteachFor(standard, summary, cycle) : null}
         />
         {sources.length > 0 && (

@@ -19,6 +19,7 @@ import { currentUnitService } from '../services/curriculumLoop/currentUnitServic
 import { adminSummaryService } from '../services/curriculumLoop/adminSummaryService.js';
 import { lastSeenService } from '../services/curriculumLoop/lastSeenService.js';
 import { standardEvidenceSetAsideService } from '../services/curriculumLoop/standardEvidenceSetAsideService.js';
+import { standardQuestionFlagService } from '../services/curriculumLoop/standardQuestionFlagService.js';
 import { acceptStandardAnswerService } from '../services/curriculumLoop/acceptStandardAnswerService.js';
 import { teacherCheckService } from '../services/curriculumLoop/teacherCheckService.js';
 import { narrativeService } from '../services/curriculumLoop/narrativeService.js';
@@ -78,6 +79,7 @@ export const createCurriculumLoopController = ({
     summaryService = adminSummaryService,
     visitService = lastSeenService,
     setAsideStore = standardEvidenceSetAsideService,
+    questionFlagStore = standardQuestionFlagService,
     answerOverrideService = acceptStandardAnswerService,
     teacherCheckStore = teacherCheckService,
     narrative = narrativeService
@@ -281,6 +283,18 @@ export const createCurriculumLoopController = ({
         req,
         id: req.params.id
     })),
+    createStandardQuestionFlagController: createJsonHandler(201, ({ req }) => questionFlagStore.createQuestionFlag({
+        req,
+        ...unitScope(req),
+        standardId: req.body.standardId,
+        questionKey: req.body.questionKey,
+        questionText: req.body.questionText,
+        reason: req.body.reason
+    })),
+    restoreStandardQuestionFlagController: createJsonHandler(200, ({ req }) => questionFlagStore.restoreQuestionFlag({
+        req,
+        id: req.params.id
+    })),
     acceptStandardAnswerController: createJsonHandler(200, ({ req }) => answerOverrideService.acceptAnswer({
         req,
         ...unitScope(req),
@@ -368,6 +382,8 @@ export const {
     recordResponsesVisitController: recordResponsesVisit,
     createStandardSetAsideController: createStandardSetAside,
     restoreStandardSetAsideController: restoreStandardSetAside,
+    createStandardQuestionFlagController: createStandardQuestionFlag,
+    restoreStandardQuestionFlagController: restoreStandardQuestionFlag,
     acceptStandardAnswerController: acceptStandardAnswer,
     saveTeacherCheckController: saveTeacherCheck,
     getUnitNarrativeController: getUnitNarrative,

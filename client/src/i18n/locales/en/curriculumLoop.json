@@ -463,6 +463,12 @@
       "empty": "No responses yet for this standard.",
       "incorrectSummary": "{{percent}}% incorrect ({{incorrect}} of {{answers}})",
       "mostCommonWrong": "Most common wrong answer: {{answer}}",
+      "mostCommonWrongs": "Most common wrong answers: {{answers}}",
+      "correctAnswer": "Correct: {{answer}}",
+      "correctRow": "Correct answer",
+      "answeredOf": "Answered by {{answers}} of {{total}}",
+      "answeredHint": "Some students did not answer this question — they were absent, skipped it, or were not assigned it.",
+      "openStudentHint": "Open this student's evidence for this standard",
       "questionFallback": "Question text unavailable",
       "questionNumber": "Q{{number}}",
       "barLabel": "{{percent}}% answered incorrectly, {{incorrect}} of {{answers}} students",
@@ -487,6 +493,18 @@
         "none": "No wrong answers matched this answer. Nothing changed.",
         "failed": "Couldn't accept this answer. Try again.",
         "unsupported": "Answers from this source can't be regraded automatically."
+      },
+      "flag": {
+        "action": "Flag this question",
+        "title": "Unclear or misleading — leave this question out of this standard's mastery score",
+        "flagging": "Flagging…",
+        "flagged": "Flagged — left out of mastery score",
+        "unflag": "Unflag question",
+        "unflagging": "Removing flag…",
+        "done": "Question flagged and left out of the mastery score.",
+        "undone": "Flag removed; the question counts again.",
+        "failed": "Couldn't flag this question. Try again.",
+        "unflagFailed": "Couldn't remove the flag. Try again."
       },
       "types": {
         "multipleChoice": "Multiple choice",

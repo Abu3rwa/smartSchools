@@ -153,6 +153,12 @@ export const createEvidenceRow = (fields = {}) => {
                         ? null
                         : String(question.chosenOption)
                 };
+                const correctAnswer = String(question?.correctAnswer ?? '').trim();
+                if (correctAnswer) normalized.correctAnswer = correctAnswer.slice(0, 500);
+                const questionEarned = toNumber(question?.earned);
+                if (questionEarned !== null) normalized.earned = questionEarned;
+                const questionPossible = toNumber(question?.possible);
+                if (questionPossible !== null && questionPossible > 0) normalized.possible = questionPossible;
                 // Display metadata for the item-analysis panel. Emitted only
                 // when a source supplies it, so a source without question
                 // details keeps producing the original compact shape.

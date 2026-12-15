@@ -250,6 +250,17 @@ export const setAsideIdParamSchema = z.object({
     id: objectIdString
 }).passthrough();
 
+export const questionFlagBodySchema = z.object({
+    standardId: objectIdString,
+    questionKey: z.string().trim().min(1, 'A question is required').max(600),
+    questionText: z.string().trim().max(2000).optional(),
+    reason: z.string().trim().max(500).optional()
+}).passthrough();
+
+export const questionFlagIdParamSchema = z.object({
+    id: objectIdString
+}).passthrough();
+
 export const teacherCheckBodySchema = z.object({
     standardId: objectIdString,
     studentId: objectIdString,

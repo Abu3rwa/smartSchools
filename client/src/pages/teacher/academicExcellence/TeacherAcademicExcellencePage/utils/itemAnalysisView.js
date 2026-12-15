@@ -2,6 +2,8 @@
 // turns stored item-analysis fields into teacher-facing labels and never
 // derives a new score.
 
+import { sourceTypeLabelKey } from './unitResultsPresentation.js';
+
 const QUESTION_TYPE_KEYS = {
   multiple_choice: 'unitResults.itemAnalysis.types.multipleChoice',
   mcq: 'unitResults.itemAnalysis.types.multipleChoice',
@@ -136,7 +138,11 @@ export const displayQuestion = (item = {}, t) => {
   const number = Number.isFinite(Number(item?.questionNumber)) && Number(item?.questionNumber) > 0
     ? Number(item.questionNumber)
     : null;
+  const sourceTitle = String(item?.sourceTitle || '').trim();
+  const sourceType = Array.isArray(item?.sourceTypes) ? String(item.sourceTypes[0] || '') : '';
+  const sourceLabel = sourceTitle || (sourceType ? t(sourceTypeLabelKey(sourceType)) : '');
   const meta = [
+    sourceLabel,
     number ? t('unitResults.itemAnalysis.questionNumber', { number }) : '',
     typeKey ? t(typeKey) : ''
   ].filter(Boolean).join(' · ');
@@ -156,6 +162,113 @@ export const optionLabel = (item = {}, option) => {
     .find((entry) => String(entry?.text ?? '') === value || String(entry?.label ?? '') === value);
   const label = String(match?.label || '').trim();
   return /^[A-Za-z]{1,2}$/.test(label) ? label : '';
+};
+
+const letterLabel = (label) => {
+  const value = String(label ?? '').trim();
+  return /^[A-Za-z]{1,2}$/.test(value) ? value : '';
+};
+
+// Resolves an answer value (option text, option label, or a stored answer) to
+// its readable text plus an option letter when the question carries one.
+export const resolveAnswerOption = (item = {}, option) => {
+  const value = String(option ?? '').trim();
+  if (!value) return { label: '', text: '', matched: false };
+  const options = (Array.isArray(item?.options) ? item.options : [])
+    .map((entry) => ({
+      label: letterLabel(entry?.label),
+      rawLabel: String(entry?.label ?? '').trim(),
+      text: String(entry?.text ?? '').trim()
+    }))
+    .filter((entry) => entry.rawLabel || entry.text);
+  const lower = value.toLowerCase();
+  const match = options.find((entry) => (
+    (entry.text && entry.text.toLowerCase() === lower)
+    || (entry.rawLabel && entry.rawLabel.toLowerCase() === lower)
+  ));
+  if (match) {
+    return {
+      label: match.label || letterLabel(match.rawLabel),
+      text: match.text || match.rawLabel || value,
+      matched: true
+    };
+  }
+  return { label: letterLabel(value), text: value, matched: false };
+};
+
+const formatBlankParts = (parts, t) => parts
+  .map((part) => t('unitResults.itemAnalysis.blankAnswer', { number: part.number, value: part.value }))
+  .join(' · ');
+
+// Answers show their text, with the option letter first when the question
+// carries one (for example "B · has gone"). Fill-in answers keep their blanks.
+export const formatAnswerValue = (item, option, t, { withLabel = true } = {}) => {
+  const parts = blankAnswerParts(option);
+  if (parts) return formatBlankParts(parts, t);
+  const resolved = resolveAnswerOption(item, option);
+  if (!resolved.text) return '';
+  if (withLabel && resolved.label && resolved.label.toLowerCase() !== resolved.text.toLowerCase()) {
+    return `${resolved.label} · ${resolved.text}`;
+  }
+  return resolved.text;
+};
+
+const CORRECT_ANSWER_PREFIX = /^([A-Za-z]{1,2})\s*[.)·:-]\s*(.+)$/;
+
+// A stored correct answer may be an option text, an option letter, or the
+// combined "b · has gone" form; all resolve to the same readable answer.
+export const formatCorrectAnswer = (item = {}, t) => {
+  const raw = String(item?.correctAnswer ?? '').trim();
+  if (!raw) return '';
+  const prefixed = raw.match(CORRECT_ANSWER_PREFIX);
+  if (prefixed) {
+    const [, , rest] = prefixed;
+    const byRest = resolveAnswerOption(item, rest);
+    if (byRest.matched) return formatAnswerValue(item, rest, t);
+    return raw;
+  }
+  return formatAnswerValue(item, raw, t);
+};
+
+export const isCorrectAnswer = (item = {}, option) => {
+  const raw = String(item?.correctAnswer ?? '').trim();
+  const value = String(option ?? '').trim();
+  if (!raw || !value) return false;
+  const normalize = (entry) => String(entry ?? '').trim().toLowerCase();
+  if (normalize(value) === normalize(raw)) return true;
+
+  const prefixed = raw.match(CORRECT_ANSWER_PREFIX);
+  if (prefixed) {
+    const [, label, rest] = prefixed;
+    const optionResolved = resolveAnswerOption(item, option);
+    if (normalize(rest) === normalize(optionResolved.text)) return true;
+    if (normalize(rest) === normalize(option)) return true;
+    const byLabel = resolveAnswerOption(item, label);
+    if (byLabel.matched && normalize(byLabel.text) === normalize(optionResolved.text)) return true;
+    return false;
+  }
+
+  const optionResolved = resolveAnswerOption(item, option);
+  const rawResolved = resolveAnswerOption(item, raw);
+  if (optionResolved.matched && rawResolved.matched) {
+    if (optionResolved.label && rawResolved.label) {
+      return normalize(optionResolved.label) === normalize(rawResolved.label);
+    }
+    return normalize(optionResolved.text) === normalize(rawResolved.text);
+  }
+  if (rawResolved.matched && normalize(rawResolved.text) === normalize(optionResolved.text)) return true;
+  if (optionResolved.label && normalize(raw) === normalize(optionResolved.label)) return true;
+  return false;
+};
+
+export const mostCommonWrongAnswers = (item = {}) => {
+  const list = Array.isArray(item?.mostChosenWrongs) ? item.mostChosenWrongs : [];
+  const choices = list
+    .map((entry) => String(entry?.chosenOption ?? '').trim())
+    .filter(Boolean);
+  if (choices.length > 0) return choices;
+  const single = String(item?.mostChosenWrong?.chosenOption ?? '').trim();
+  return single ? [single] : [];
 };
 
 const questionNumber = (item) => {

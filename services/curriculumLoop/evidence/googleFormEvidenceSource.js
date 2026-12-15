@@ -15,6 +15,16 @@ const toNumber = (value) => {
 
 const questionKey = (assignmentId, questionId) => `${assignmentId}:${questionId}`;
 
+const correctAnswerText = (question) => {
+    const raw = question?.correctAnswer ?? question?.answerKey;
+    const values = Array.isArray(raw) ? raw : [raw];
+    const text = values
+        .map((value) => String(value ?? '').trim())
+        .filter(Boolean)
+        .join(' | ');
+    return text ? text.slice(0, 500) : '';
+};
+
 const answerText = (answer) => {
     const values = Array.isArray(answer?.values) ? answer.values : [];
     const text = values.map((value) => String(value ?? '').trim()).filter(Boolean).join(' | ');
@@ -212,10 +222,13 @@ export const createGoogleFormEvidenceSource = ({
                     questionKey: questionId,
                     isCorrect,
                     chosenOption: answerText(answer),
+                    correctAnswer: correctAnswerText(question),
                     questionText: String(question?.title || ''),
                     questionType: String(question?.type || ''),
                     questionNumber: question?.number || null,
-                    options: questionOptions(question)
+                    options: questionOptions(question),
+                    earned,
+                    possible: points
                 });
             }
 

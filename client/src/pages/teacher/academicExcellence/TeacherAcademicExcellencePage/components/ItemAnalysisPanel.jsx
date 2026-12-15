@@ -1,33 +1,31 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   barSegments,
-  blankAnswerParts,
   displayQuestion,
+  formatAnswerValue,
+  formatCorrectAnswer,
+  isCorrectAnswer,
   itemKey,
-  optionLabel,
-  quoteAnswer,
+  mostCommonWrongAnswers,
   roundedPercent,
   sortItems,
   splitTemplate
 } from '../utils/itemAnalysisView';
 
-const formatBlankParts = (parts, t) => parts
-  .map((part) => t('unitResults.itemAnalysis.blankAnswer', { number: part.number, value: part.value }))
-  .join(' · ');
-
 const REGRADABLE_SOURCE_TYPES = ['in_app_quiz', 'standards_practice', 'standards_test'];
 
-// A fill-in answer keeps its blank labels; any other answer gets exactly one
-// set of quotes, with an option letter when the question carries one.
-const answerText = (item, option, t, { withLabel = true } = {}) => {
-  const parts = blankAnswerParts(option);
-  if (parts) return formatBlankParts(parts, t);
-  const label = withLabel ? optionLabel(item, option) : '';
-  const quoted = quoteAnswer(option);
-  return label ? `${label} · ${quoted}` : quoted;
-};
-
-const ItemCard = ({ item, t, studentsById, readOnly = false, onAcceptAnswer }) => {
+const ItemCard = ({
+  item,
+  t,
+  studentsById,
+  totalStudents = 0,
+  readOnly = false,
+  onAcceptAnswer,
+  onOpenStudent,
+  onFlagQuestion,
+  onUnflagQuestion,
+  flagBusyKey = ''
+}) => {
   const baseId = useId();
   const textRef = useRef(null);
   const [textOpen, setTextOpen] = useState(false);
@@ -42,7 +40,6 @@ const ItemCard = ({ item, t, studentsById, readOnly = false, onAcceptAnswer }) =
   const incorrect = Number(item.incorrect) || 0;
   const bar = barSegments(item);
   const segments = splitTemplate(display.text);
-  const chosen = item.mostChosenWrong?.chosenOption;
   const breakdown = Array.isArray(item.optionBreakdown) ? item.optionBreakdown : [];
   const wrongCounts = new Map(
     (Array.isArray(item.wrongAnswers) ? item.wrongAnswers : [])
@@ -62,11 +59,16 @@ const ItemCard = ({ item, t, studentsById, readOnly = false, onAcceptAnswer }) =
       setAcceptingOption(null);
     }
   };
-  const wrongNames = [...new Set(
-    (Array.isArray(item.wrongStudentIds) ? item.wrongStudentIds : [])
-      .map((studentId) => studentsById.get(String(studentId))?.name)
-      .filter(Boolean)
-  )];
+  const wrongStudents = [];
+  const seenStudents = new Set();
+  for (const studentId of Array.isArray(item.wrongStudentIds) ? item.wrongStudentIds : []) {
+    const key = String(studentId);
+    if (seenStudents.has(key)) continue;
+    const student = studentsById.get(key);
+    if (!student?.name) continue;
+    seenStudents.add(key);
+    wrongStudents.push({ id: key, name: student.name });
+  }
 
   // "Show more" appears only when the clamped text really needs two lines;
   // measuring the rendered box keeps that honest at every panel width.
@@ -83,22 +85,45 @@ const ItemCard = ({ item, t, studentsById, readOnly = false, onAcceptAnswer }) =
 
   const canExpandText = display.hasText && textOverflow;
 
-  const wrongTag = chosen
-    ? t('unitResults.itemAnalysis.mostCommonWrong', {
-      answer: answerText(item, chosen, t, { withLabel: false })
+  const correctText = formatCorrectAnswer(item, t);
+  const wrongChoices = mostCommonWrongAnswers(item);
+  const wrongTag = wrongChoices.length > 1
+    ? t('unitResults.itemAnalysis.mostCommonWrongs', {
+      answers: wrongChoices.map((option) => formatAnswerValue(item, option, t)).join(', ')
     })
-    : '';
+    : wrongChoices.length === 1
+      ? t('unitResults.itemAnalysis.mostCommonWrong', {
+        answer: formatAnswerValue(item, wrongChoices[0], t)
+      })
+      : '';
+
+  const flagged = Boolean(item.flagged);
+  const flagKey = `flag:${item.questionKey}`;
+  const unflagKey = `unflag:${item.questionKey}`;
+  const flagBusy = flagBusyKey === flagKey;
+  const unflagBusy = flagBusyKey === unflagKey;
+  const totalForAnswers = Math.max(Number(totalStudents) || 0, answers);
 
   return (
-    <li className="unit-results-item ae-item-card">
+    <li className={`unit-results-item ae-item-card${flagged ? ' is-flagged' : ''}`}>
       <div className="ae-item-head">
         <div className="ae-item-heading">
           {display.meta && <span className="ae-item-meta">{display.meta}</span>}
           {!display.hasText && <span className="ae-item-missing">{display.fallback}</span>}
         </div>
-        <span className="ae-item-stat">
-          {t('unitResults.itemAnalysis.incorrectSummary', { percent, incorrect, answers })}
-        </span>
+        <div className="ae-item-stats">
+          <span className="ae-item-stat">
+            {t('unitResults.itemAnalysis.incorrectSummary', { percent, incorrect, answers })}
+          </span>
+          {totalForAnswers > 0 && (
+            <span
+              className="ae-item-answered"
+              title={t('unitResults.itemAnalysis.answeredHint')}
+            >
+              {t('unitResults.itemAnalysis.answeredOf', { answers, total: totalForAnswers })}
+            </span>
+          )}
+        </div>
       </div>
 
       {display.hasText && (
@@ -135,7 +160,15 @@ const ItemCard = ({ item, t, studentsById, readOnly = false, onAcceptAnswer }) =
 
       <div className="ae-item-footer">
         <div className="ae-item-tags">
+          {correctText && (
+            <span className="ae-item-correcttag">
+              {t('unitResults.itemAnalysis.correctAnswer', { answer: correctText })}
+            </span>
+          )}
           {wrongTag && <span className="ae-item-wrongtag">{wrongTag}</span>}
+          {flagged && (
+            <span className="ae-item-flaggedtag">{t('unitResults.itemAnalysis.flag.flagged')}</span>
+          )}
         </div>
         <div className="ae-item-actions">
           {canExpandText && (
@@ -162,7 +195,7 @@ const ItemCard = ({ item, t, studentsById, readOnly = false, onAcceptAnswer }) =
                 : 'unitResults.itemAnalysis.breakdownShow')}
             </button>
           )}
-          {wrongNames.length > 0 && (
+          {wrongStudents.length > 0 && (
             <button
               type="button"
               className="ae-item-action"
@@ -173,6 +206,31 @@ const ItemCard = ({ item, t, studentsById, readOnly = false, onAcceptAnswer }) =
               {t(studentsOpen
                 ? 'unitResults.itemAnalysis.studentsHide'
                 : 'unitResults.itemAnalysis.studentsShow')}
+            </button>
+          )}
+          {!readOnly && !flagged && onFlagQuestion && (
+            <button
+              type="button"
+              className="ae-item-action ae-item-flag"
+              title={t('unitResults.itemAnalysis.flag.title')}
+              disabled={flagBusy}
+              onClick={() => onFlagQuestion(item)}
+            >
+              {t(flagBusy
+                ? 'unitResults.itemAnalysis.flag.flagging'
+                : 'unitResults.itemAnalysis.flag.action')}
+            </button>
+          )}
+          {!readOnly && flagged && onUnflagQuestion && item.flagId && (
+            <button
+              type="button"
+              className="ae-item-action"
+              disabled={unflagBusy}
+              onClick={() => onUnflagQuestion(item)}
+            >
+              {t(unflagBusy
+                ? 'unitResults.itemAnalysis.flag.unflagging'
+                : 'unitResults.itemAnalysis.flag.unflag')}
             </button>
           )}
         </div>
@@ -186,9 +244,20 @@ const ItemCard = ({ item, t, studentsById, readOnly = false, onAcceptAnswer }) =
               const optionKey = String(entry.option);
               const wrongCount = wrongCounts.get(optionKey) || 0;
               const accepting = acceptingOption === optionKey;
+              const isCorrect = isCorrectAnswer(item, entry.option);
               return (
-                <li key={optionKey} className="ae-item-breakdown-row">
-                  <span className="ae-item-breakdown-label" dir="auto">{answerText(item, entry.option, t)}</span>
+                <li
+                  key={optionKey}
+                  className={`ae-item-breakdown-row${isCorrect ? ' is-correct' : ''}`}
+                >
+                  <span className="ae-item-breakdown-label" dir="auto">
+                    {formatAnswerValue(item, entry.option, t)}
+                    {isCorrect && (
+                      <span className="ae-item-breakdown-correcttag">
+                        {t('unitResults.itemAnalysis.correctRow')}
+                      </span>
+                    )}
+                  </span>
                   <span className="ae-item-breakdown-value">
                     {t('unitResults.itemAnalysis.breakdownValue', {
                       n: entry.count,
@@ -225,11 +294,26 @@ const ItemCard = ({ item, t, studentsById, readOnly = false, onAcceptAnswer }) =
         </>
       )}
 
-      {studentsOpen && wrongNames.length > 0 && (
+      {studentsOpen && wrongStudents.length > 0 && (
         <div id={`${baseId}-students`} className="ae-item-students">
           <span className="ae-item-students-title">{t('unitResults.itemAnalysis.studentsTitle')}</span>
           <ul>
-            {wrongNames.map((name) => <li key={name}>{name}</li>)}
+            {wrongStudents.map((student) => (
+              <li key={student.id}>
+                {onOpenStudent ? (
+                  <button
+                    type="button"
+                    className="ae-item-student-chip is-button"
+                    title={t('unitResults.itemAnalysis.openStudentHint')}
+                    onClick={() => onOpenStudent(student.id)}
+                  >
+                    {student.name}
+                  </button>
+                ) : (
+                  <span className="ae-item-student-chip">{student.name}</span>
+                )}
+              </li>
+            ))}
           </ul>
         </div>
       )}
@@ -237,13 +321,24 @@ const ItemCard = ({ item, t, studentsById, readOnly = false, onAcceptAnswer }) =
   );
 };
 
-const ItemAnalysisPanel = ({ items, students = [], t, readOnly = false, onAcceptAnswer }) => {
+const ItemAnalysisPanel = ({
+  items,
+  students = [],
+  t,
+  readOnly = false,
+  onAcceptAnswer,
+  onOpenStudent,
+  onFlagQuestion,
+  onUnflagQuestion,
+  questionFlagBusyKey = ''
+}) => {
   const [sortMode, setSortMode] = useState('incorrect');
   const rows = useMemo(() => sortItems(items, sortMode), [items, sortMode]);
   const studentsById = useMemo(
     () => new Map((Array.isArray(students) ? students : []).map((student) => [String(student.id), student])),
     [students]
   );
+  const totalStudents = Array.isArray(students) ? students.length : 0;
 
   if (rows.length === 0) {
     return <p className="unit-results-muted">{t('unitResults.itemAnalysis.empty')}</p>;
@@ -270,8 +365,13 @@ const ItemAnalysisPanel = ({ items, students = [], t, readOnly = false, onAccept
             item={item}
             t={t}
             studentsById={studentsById}
+            totalStudents={totalStudents}
             readOnly={readOnly}
             onAcceptAnswer={onAcceptAnswer}
+            onOpenStudent={onOpenStudent}
+            onFlagQuestion={onFlagQuestion}
+            onUnflagQuestion={onUnflagQuestion}
+            flagBusyKey={questionFlagBusyKey}
           />
         ))}
       </ul>

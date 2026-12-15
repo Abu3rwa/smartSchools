@@ -146,3 +146,54 @@ test('wrong answer counts and evidence source types are carried on the item', ()
     assert.deepEqual(item.wrongAnswers, [{ option: 'A', count: 2 }]);
     assert.deepEqual(item.sourceTypes.sort(), ['in_app_quiz', 'standards_test']);
 });
+
+test('tied wrong options are all kept while mostChosenWrong keeps the first by label', () => {
+    const rows = [
+        questionRow('std-1', [{ questionKey: 'Q1', isCorrect: false, chosenOption: 'D' }]),
+        questionRow('std-1', [{ questionKey: 'Q1', isCorrect: false, chosenOption: 'B' }]),
+        questionRow('std-1', [{ questionKey: 'Q1', isCorrect: true, chosenOption: null }])
+    ];
+    const [item] = analyseItems({ evidenceRows: rows, standardId: 'std-1' });
+    assert.deepEqual(item.mostChosenWrong, { chosenOption: 'B', count: 1 });
+    assert.deepEqual(item.mostChosenWrongs, [
+        { chosenOption: 'B', count: 1 },
+        { chosenOption: 'D', count: 1 }
+    ]);
+});
+
+test('the correct answer is carried from the question and falls back to correct responses', () => {
+    const explicit = [
+        { ...questionRow('std-1', [{
+            questionKey: 'Q1',
+            isCorrect: false,
+            chosenOption: 'A',
+            correctAnswer: 'B'
+        }]), sourceTitle: 'Mock Test', sourceId: 'sa-1' },
+        questionRow('std-1', [{ questionKey: 'Q1', isCorrect: false, chosenOption: 'A', correctAnswer: 'B' }]),
+        questionRow('std-1', [{ questionKey: 'Q1', isCorrect: true, chosenOption: 'B', correctAnswer: 'B' }])
+    ];
+    const [explicitItem] = analyseItems({ evidenceRows: explicit, standardId: 'std-1' });
+    assert.equal(explicitItem.correctAnswer, 'B');
+    assert.equal(explicitItem.sourceTitle, 'Mock Test');
+    assert.equal(explicitItem.sourceId, 'sa-1');
+
+    const inferred = [
+        questionRow('std-1', [{ questionKey: 'Q2', isCorrect: true, chosenOption: 'has gone' }]),
+        questionRow('std-1', [{ questionKey: 'Q2', isCorrect: true, chosenOption: 'has gone' }]),
+        questionRow('std-1', [{ questionKey: 'Q2', isCorrect: false, chosenOption: 'go' }]),
+        questionRow('std-1', [{ questionKey: 'Q2', isCorrect: true, chosenOption: 'went' }])
+    ];
+    const [inferredItem] = analyseItems({ evidenceRows: inferred, standardId: 'std-1' });
+    assert.equal(inferredItem.correctAnswer, 'has gone');
+});
+
+test('a flagged question is marked on the item with its flag id', () => {
+    const rows = [
+        { ...questionRow('std-1', [{ questionKey: 'Q7', isCorrect: false, chosenOption: 'A', flagged: true, flagId: 'flag-1' }]), studentId: 'stu-1' },
+        questionRow('std-1', [{ questionKey: 'Q7', isCorrect: false, chosenOption: 'A', flagged: true, flagId: 'flag-1' }]),
+        questionRow('std-1', [{ questionKey: 'Q7', isCorrect: true, chosenOption: 'B', flagged: true, flagId: 'flag-1' }])
+    ];
+    const [item] = analyseItems({ evidenceRows: rows, standardId: 'std-1' });
+    assert.equal(item.flagged, true);
+    assert.equal(item.flagId, 'flag-1');
+});

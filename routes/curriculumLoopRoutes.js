@@ -37,6 +37,8 @@ import {
     recordResponsesVisit,
     createStandardSetAside,
     restoreStandardSetAside,
+    createStandardQuestionFlag,
+    restoreStandardQuestionFlag,
     acceptStandardAnswer,
     saveTeacherCheck,
     getUnitNarrative,
@@ -74,6 +76,8 @@ import {
     responsesVisitBodySchema,
     setAsideBodySchema,
     setAsideIdParamSchema,
+    questionFlagBodySchema,
+    questionFlagIdParamSchema,
     standardAnswerOverrideParamSchema,
     acceptStandardAnswerBodySchema,
     teacherCheckBodySchema,
@@ -356,6 +360,22 @@ router.delete(
     '/set-asides/:id',
     validateRequestSchema({ paramsSchema: setAsideIdParamSchema }),
     restoreStandardSetAside
+);
+
+// One question flagged as unclear or misleading so it leaves the mastery score.
+router.post(
+    '/question-flags',
+    validateRequestSchema({
+        querySchema: curriculumUnitsQuerySchema,
+        bodySchema: questionFlagBodySchema
+    }),
+    createStandardQuestionFlag
+);
+
+router.delete(
+    '/question-flags/:id',
+    validateRequestSchema({ paramsSchema: questionFlagIdParamSchema }),
+    restoreStandardQuestionFlag
 );
 
 // Accepts one answer from an item breakdown as correct for every student who gave it.

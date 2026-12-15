@@ -136,6 +136,15 @@ export const createUnitResultsService = ({
             rowsByStandard.get(key).push(row);
         }
 
+        // Item analysis keeps flagged questions visible so the teacher can see
+        // and unflag them; scoring, counts and levels use the scored rows.
+        const analysisRowsByStandard = new Map();
+        for (const row of Array.isArray(evidence.analysisRows) ? evidence.analysisRows : evidence.rows) {
+            const key = toId(row.standardId);
+            if (!analysisRowsByStandard.has(key)) analysisRowsByStandard.set(key, []);
+            analysisRowsByStandard.get(key).push(row);
+        }
+
         const cellKey = (studentId, standardId) => `${studentId}:${standardId}`;
         const cellByKey = new Map();
         const sourcesByStandard = new Map(standards.map((standard) => [standard.id, new Map()]));
@@ -251,7 +260,7 @@ export const createUnitResultsService = ({
                         date: source.date
                     })),
                 itemAnalysis: analyseItems({
-                    evidenceRows: rowsByStandard.get(standard.id) || [],
+                    evidenceRows: analysisRowsByStandard.get(standard.id) || [],
                     standardId: standard.id
                 })
             }];

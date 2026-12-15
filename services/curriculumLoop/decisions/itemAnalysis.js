@@ -43,8 +43,14 @@ export const analyseItems = ({ evidenceRows = [], standardId = null } = {}) => {
                     incorrect: 0,
                     wrongOptions: new Map(),
                     chosenOptions: new Map(),
+                    correctOptions: new Map(),
                     wrongStudentIds: new Set(),
                     sourceTypes: new Set(),
+                    sourceTitle: '',
+                    sourceId: '',
+                    explicitCorrectAnswer: '',
+                    flagged: false,
+                    flagId: null,
                     questionText: '',
                     questionType: '',
                     questionNumber: null,
@@ -55,6 +61,8 @@ export const analyseItems = ({ evidenceRows = [], standardId = null } = {}) => {
             const entry = stats.get(questionKey);
             entry.answers += 1;
             if (row.sourceType) entry.sourceTypes.add(String(row.sourceType));
+            if (!entry.sourceTitle) entry.sourceTitle = textOf(row.sourceTitle);
+            if (!entry.sourceId) entry.sourceId = toKey(row.sourceId);
 
             if (!entry.questionText) entry.questionText = textOf(question.questionText);
             if (!entry.questionType) entry.questionType = textOf(question.questionType);
@@ -66,6 +74,15 @@ export const analyseItems = ({ evidenceRows = [], standardId = null } = {}) => {
             const blanks = blankList(question.blanks);
             if (blanks.length > entry.blanks.length) entry.blanks = blanks;
 
+            const explicitCorrectAnswer = textOf(question.correctAnswer);
+            if (!entry.explicitCorrectAnswer && explicitCorrectAnswer) {
+                entry.explicitCorrectAnswer = explicitCorrectAnswer;
+            }
+            if (question.flagged) {
+                entry.flagged = true;
+                if (question.flagId) entry.flagId = toKey(question.flagId);
+            }
+
             const chosen = question.chosenOption === null || question.chosenOption === undefined
                 ? null
                 : String(question.chosenOption);
@@ -73,7 +90,11 @@ export const analyseItems = ({ evidenceRows = [], standardId = null } = {}) => {
                 entry.chosenOptions.set(chosen, (entry.chosenOptions.get(chosen) || 0) + 1);
             }
 
-            if (!question.isCorrect) {
+            if (question.isCorrect) {
+                if (chosen !== null) {
+                    entry.correctOptions.set(chosen, (entry.correctOptions.get(chosen) || 0) + 1);
+                }
+            } else {
                 entry.incorrect += 1;
                 const studentId = toKey(row.studentId);
                 if (studentId) entry.wrongStudentIds.add(studentId);
@@ -87,16 +108,29 @@ export const analyseItems = ({ evidenceRows = [], standardId = null } = {}) => {
     return [...stats.values()]
         .filter((entry) => entry.answers >= MIN_ANSWERS)
         .map((entry) => {
-            let mostChosenWrong = null;
-            for (const [chosenOption, count] of entry.wrongOptions.entries()) {
+            const wrongAnswers = [...entry.wrongOptions.entries()]
+                .map(([option, count]) => ({ option, count }))
+                .sort((a, b) => b.count - a.count || a.option.localeCompare(b.option));
+            const wrongChoices = wrongAnswers.map((answer) => ({
+                chosenOption: answer.option,
+                count: answer.count
+            }));
+            const topWrongCount = wrongChoices.length > 0 ? wrongChoices[0].count : 0;
+            const mostChosenWrongs = wrongChoices.filter((answer) => answer.count === topWrongCount);
+            const mostChosenWrong = mostChosenWrongs[0] || null;
+
+            let inferredCorrectAnswer = null;
+            for (const [chosenOption, count] of entry.correctOptions.entries()) {
                 if (
-                    !mostChosenWrong
-                    || count > mostChosenWrong.count
-                    || (count === mostChosenWrong.count && chosenOption < mostChosenWrong.chosenOption)
+                    !inferredCorrectAnswer
+                    || count > inferredCorrectAnswer.count
+                    || (count === inferredCorrectAnswer.count && chosenOption < inferredCorrectAnswer.chosenOption)
                 ) {
-                    mostChosenWrong = { chosenOption, count };
+                    inferredCorrectAnswer = { chosenOption, count };
                 }
             }
+            const correctAnswer = entry.explicitCorrectAnswer
+                || (inferredCorrectAnswer ? inferredCorrectAnswer.chosenOption : '');
 
             const optionBreakdown = [...entry.chosenOptions.entries()]
                 .map(([option, count]) => ({
@@ -108,9 +142,6 @@ export const analyseItems = ({ evidenceRows = [], standardId = null } = {}) => {
                     b.count - a.count
                     || a.option.localeCompare(b.option)
                 ));
-            const wrongAnswers = [...entry.wrongOptions.entries()]
-                .map(([option, count]) => ({ option, count }))
-                .sort((a, b) => b.count - a.count || a.option.localeCompare(b.option));
 
             return {
                 questionKey: entry.questionKey,
@@ -118,6 +149,12 @@ export const analyseItems = ({ evidenceRows = [], standardId = null } = {}) => {
                 incorrect: entry.incorrect,
                 incorrectPercent: Math.round((entry.incorrect / entry.answers) * 10000) / 100,
                 mostChosenWrong,
+                mostChosenWrongs,
+                correctAnswer,
+                sourceTitle: entry.sourceTitle,
+                sourceId: entry.sourceId,
+                flagged: entry.flagged,
+                flagId: entry.flagId,
                 questionText: entry.questionText,
                 questionType: entry.questionType,
                 questionNumber: entry.questionNumber,
