@@ -1,3 +1,5 @@
+import { linkSourceFor } from '../../../../curriculum/CurriculumPage/components/unitHub/unitAssessmentsPresentation.js';
+
 const FALLBACK_LEVEL = {
   className: 'not_started',
   symbol: '–',
@@ -172,4 +174,83 @@ export const choiceToDecision = (choice, studentCount) => {
   if (choice === 'individual' || choice === 'small_group' || choice === 'whole_class') return choice;
   if (choice === 'support') return supportDecisionFor(studentCount);
   return null;
+};
+
+const GENERIC_SOURCE_TITLES = new Set([
+  '',
+  'manual',
+  'manual assessment',
+  'untitled',
+  'untitled assessment'
+]);
+
+const normalizeTitle = (title) => String(title || '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+export const isGenericSourceTitle = (title) => GENERIC_SOURCE_TITLES.has(normalizeTitle(title));
+
+export const formatSourceDate = (value, language = 'en') => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat(language || 'en', {
+      day: 'numeric',
+      month: 'short'
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+};
+
+export const sourceStandardCodes = (source = {}, standardsById = new Map()) => {
+  const ids = Array.isArray(source.standardIds)
+    ? source.standardIds
+    : (source.standardId ? [source.standardId] : []);
+  const codes = [];
+  for (const id of ids) {
+    const standard = standardsById.get(String(id));
+    const label = standard?.code || standard?.name || '';
+    if (label && !codes.includes(label)) codes.push(label);
+  }
+  return codes;
+};
+
+export const sourceDisplayTitle = ({ source = {}, t, language = 'en', standardCodes = [] } = {}) => {
+  if (!isGenericSourceTitle(source.title)) return String(source.title || '').trim();
+  const codes = (Array.isArray(standardCodes) ? standardCodes : []).filter(Boolean);
+  const date = formatSourceDate(source.date, language);
+  const parts = [codes.join(', '), date].filter(Boolean);
+  if (parts.length > 0) return parts.join(' · ');
+  return t ? t(sourceTypeLabelKey(source.sourceType)) : '';
+};
+
+export const sourceKey = (source = {}) => `${source.sourceType || ''}:${source.sourceId || ''}`;
+
+export const groupSourcesByLink = (sources = []) => {
+  const linked = [];
+  const unlinked = [];
+  for (const source of Array.isArray(sources) ? sources : []) {
+    if (!source) continue;
+    if (source.linked) linked.push(source);
+    else unlinked.push(source);
+  }
+  return { linked, unlinked };
+};
+
+export const sourceLinkPayload = (source = {}, role = '') => {
+  const storedType = linkSourceFor(source.sourceType);
+  const sourceId = source.sourceId ? String(source.sourceId) : '';
+  if (!storedType || !sourceId || !role) return null;
+  const payload = { role, sourceType: storedType };
+  if (storedType === 'standard_assignment') payload.standardAssignmentId = sourceId;
+  else if (storedType === 'gradebook_assessment') payload.assessmentGroupId = sourceId;
+  else payload.formAssignmentId = sourceId;
+  return payload;
+};
+
+export const defaultSourceRole = (source = {}) => {
+  if (source.purpose === 'summative') return 'unit_test';
+  if (source.purpose === 'formative') return 'quick_check';
+  if (source.sourceType === 'standards_test') return 'unit_test';
+  return 'quick_check';
 };

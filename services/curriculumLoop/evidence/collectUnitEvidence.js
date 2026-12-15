@@ -177,9 +177,14 @@ export const createCollectUnitEvidence = ({
         // Carry the row's derived purpose onto its source so the hub can label an
         // assessment's purpose without re-deriving it from a bare source type.
         const purposeBySourceKey = new Map();
+        const standardsBySourceKey = new Map();
         for (const row of rows) {
             const key = rowLinkKey(row);
             if (!purposeBySourceKey.has(key)) purposeBySourceKey.set(key, row.purpose);
+            const standardId = toId(row.standardId);
+            if (!standardId) continue;
+            if (!standardsBySourceKey.has(key)) standardsBySourceKey.set(key, new Set());
+            standardsBySourceKey.get(key).add(standardId);
         }
 
         const sourceByKey = new Map();
@@ -201,7 +206,8 @@ export const createCollectUnitEvidence = ({
                 date: toDate(source.date),
                 role: roleByLinkKey.get(key) || null,
                 purpose: purposeBySourceKey.get(key) || resolveEvidencePurpose({ sourceType: source.sourceType }),
-                linked: roleByLinkKey.has(key)
+                linked: roleByLinkKey.has(key),
+                standardIds: [...(standardsBySourceKey.get(key) || [])]
             });
         }
 

@@ -214,9 +214,11 @@ test('merges both sources, attaches roles and link state, and sorts by date', as
     const linked = result.sources.find((source) => source.sourceId === 'sa-1');
     assert.equal(linked.linked, true);
     assert.equal(linked.role, 'unit_test');
+    assert.deepEqual(linked.standardIds, ['std-1']);
     const unlinked = result.sources.find((source) => source.sourceId === 'g-1');
     assert.equal(unlinked.linked, false);
     assert.equal(unlinked.role, null);
+    assert.deepEqual(unlinked.standardIds, ['std-1']);
     assert.equal(result.sources[0].sourceId, 'g-1');
 });
 

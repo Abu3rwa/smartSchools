@@ -17,6 +17,7 @@ import MasteryCardList from './MasteryCardList';
 import CellDrawer from './CellDrawer';
 import GridSkeleton from './GridSkeleton';
 import ResponsesWorkspace from './ResponsesWorkspace';
+import UnitSourcesList from './UnitSourcesList';
 import LevelOverrideModal from './LevelOverrideModal';
 import AiExplainModal from './AiExplainModal';
 import LiveGroupModal from './LiveGroupModal';
@@ -31,7 +32,8 @@ import {
   indexSummaries,
   isAllStandards,
   selectStartHere,
-  sourceTypeLabelKey
+  sourceKey,
+  sourceLinkPayload
 } from '../utils/unitResultsPresentation';
 import { buildCsv, buildGridRows } from '../utils/gridView';
 import {
@@ -56,22 +58,6 @@ const EmptyState = ({ title, hint, action }) => (
     {hint && <p className="ae-state-hint">{hint}</p>}
     {action}
   </div>
-);
-
-const SourceList = ({ sources, showRole, t }) => (
-  <ul className="unit-results-source-list">
-    {sources.map((source) => (
-      <li key={`${source.sourceType}_${source.sourceId}`} className="unit-results-source">
-        <span className="unit-results-source-type">{t(sourceTypeLabelKey(source.sourceType))}</span>
-        <span className="unit-results-source-title">{source.title || '—'}</span>
-        {showRole && (
-          <span className="unit-results-source-role">
-            {source.role ? t(`hub.roles.${source.role}`) : t('unitResults.sources.unlinked')}
-          </span>
-        )}
-      </li>
-    ))}
-  </ul>
 );
 
 const cycleRank = (cycle) => (cycle?.status === 'open' ? 2 : 1);
@@ -207,6 +193,7 @@ const UnitResultsTab = ({
   const [drawerSaved, setDrawerSaved] = useState(false);
   const [evidenceBusyId, setEvidenceBusyId] = useState('');
   const [acceptAnswerBusy, setAcceptAnswerBusy] = useState(false);
+  const [sourceLinkBusyKey, setSourceLinkBusyKey] = useState('');
   const [teacherCheckBusy, setTeacherCheckBusy] = useState(false);
   const [overrideTarget, setOverrideTarget] = useState(null);
   const [overrideBusy, setOverrideBusy] = useState(false);
@@ -789,6 +776,30 @@ const UnitResultsTab = ({
     }
   };
 
+  const linkSource = async (source, role) => {
+    const key = sourceKey(source);
+    if (allStandards || !resolvedUnitKey || sourceLinkBusyKey) return;
+    const payload = sourceLinkPayload(source, role);
+    if (!payload) return;
+    setSourceLinkBusyKey(key);
+    try {
+      await curriculumLoopService.linkUnitAssessment({
+        classId,
+        subjectId,
+        academicYear: effectiveYear,
+        unitKey: resolvedUnitKey,
+        payload
+      });
+      toast.success(t('unitResults.sources.linkDone'));
+      refresh();
+    } catch (error) {
+      toast.error(error?.response?.data?.message || t('unitResults.sources.linkFailed'));
+      if (error?.response?.status === 409) refresh();
+    } finally {
+      setSourceLinkBusyKey('');
+    }
+  };
+
   const saveTeacherCheck = async ({ score, countsYear }) => {
     if (!drawerTarget || teacherCheckBusy) return;
     setTeacherCheckBusy(true);
@@ -932,7 +943,15 @@ const UnitResultsTab = ({
           />
           {sources.length > 0 && (
             <div className="ae-state-sources">
-              <SourceList sources={sources} t={t} />
+              <UnitSourcesList
+                sources={sources}
+                standards={standards}
+                language={i18n.language}
+                canLink={!allStandards && Boolean(resolvedUnitKey)}
+                busyKey={sourceLinkBusyKey}
+                onLinkSource={linkSource}
+                t={t}
+              />
             </div>
           )}
         </>
@@ -1124,6 +1143,9 @@ const UnitResultsTab = ({
           previousVisitAt={lastResponsesVisitAt}
           sinceParts={sinceParts}
           sources={sources}
+          standards={standards}
+          onLinkSource={linkSource}
+          linkSourceBusyKey={sourceLinkBusyKey}
           t={t}
         />
       )}

@@ -9,7 +9,11 @@ import {
   HiStar
 } from 'react-icons/hi';
 import ItemAnalysisPanel from './ItemAnalysisPanel';
-import { decisionPresentation } from '../utils/unitResultsPresentation';
+import {
+  decisionPresentation,
+  sourceDisplayTitle,
+  sourceTypeLabelKey
+} from '../utils/unitResultsPresentation';
 import {
   PRIMARY_ACTION_LABEL_KEYS,
   RESPONSE_ACTION_LABEL_KEYS,
@@ -74,6 +78,8 @@ const StandardDecisionCard = ({
   const noEvidence = summary?.noEvidence ?? 0;
   const assessed = met + notYet;
   const decision = decisionPresentation(summary?.decision);
+  const contributingSources = Array.isArray(summary?.sources) ? summary.sources : [];
+  const standardCodes = [standard?.code || standard?.name || ''].filter(Boolean);
   const splitTotal = met + notYet + insufficient + noEvidence;
   const splitSegments = [
     { tone: 'met', value: met },
@@ -233,6 +239,24 @@ const StandardDecisionCard = ({
               style={{ width: `${(segment.value / splitTotal) * 100}%` }}
             />
           ))}
+        </div>
+      )}
+
+      {contributingSources.length > 0 && (
+        <div className="unit-results-sources-from">
+          <p className="unit-results-sources-from-label">{t('unitResults.sources.fromLabel')}</p>
+          <ul className="unit-results-sources-from-list">
+            {contributingSources.map((source) => (
+              <li key={`${source.sourceType}:${source.sourceId}`}>
+                <span className="unit-results-source-type">
+                  {t(sourceTypeLabelKey(source.sourceType))}
+                </span>{' '}
+                <span className="unit-results-source-title" dir="auto">
+                  {sourceDisplayTitle({ source, t, language, standardCodes })}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

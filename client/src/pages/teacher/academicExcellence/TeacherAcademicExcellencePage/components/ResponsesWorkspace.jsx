@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { HiChevronLeft, HiStar } from 'react-icons/hi';
 import useFocusTrap from '../../../../../hooks/useFocusTrap';
 import StandardDecisionCard from './StandardDecisionCard';
-import { sourceTypeLabelKey } from '../utils/unitResultsPresentation';
+import UnitSourcesList from './UnitSourcesList';
 import { LANE_HINT_KEYS, LANE_LABEL_KEYS, groupByLane, laneCounts } from '../utils/decisionQueue';
 import './ResponsesWorkspace.css';
 
@@ -59,22 +59,6 @@ const QueueItem = ({ card, active, onSelect, t }) => {
   );
 };
 
-const SourcesList = ({ sources, showRole, t }) => (
-  <ul className="unit-results-source-list">
-    {sources.map((source) => (
-      <li key={`${source.sourceType}_${source.sourceId}`} className="unit-results-source">
-        <span className="unit-results-source-type">{t(sourceTypeLabelKey(source.sourceType))}</span>
-        <span className="unit-results-source-title">{source.title || t(sourceTypeLabelKey(source.sourceType))}</span>
-        {showRole && (
-          <span className="unit-results-source-role">
-            {source.role ? t(`hub.roles.${source.role}`) : t('unitResults.sources.unlinked')}
-          </span>
-        )}
-      </li>
-    ))}
-  </ul>
-);
-
 /**
  * The Responses queue: one lane list, one standard at a time. Desktop shows
  * both panes; a phone shows the lane list full screen, then the standard full
@@ -119,6 +103,9 @@ const ResponsesWorkspace = ({
   previousVisitAt = null,
   sinceParts = [],
   sources = [],
+  standards = [],
+  onLinkSource,
+  linkSourceBusyKey = '',
   t
 }) => {
   const { i18n } = useTranslation('curriculumLoop');
@@ -372,7 +359,15 @@ const ResponsesWorkspace = ({
         {sources.length > 0 && (
           <section className="ae-drawer-section">
             <h3>{t('unitResults.sources.title')}</h3>
-            <SourcesList sources={sources} showRole t={t} />
+            <UnitSourcesList
+              sources={sources}
+              standards={standards}
+              language={i18n.language}
+              canLink={!readOnly && Boolean(unitKey)}
+              busyKey={linkSourceBusyKey}
+              onLinkSource={onLinkSource}
+              t={t}
+            />
           </section>
         )}
       </div>

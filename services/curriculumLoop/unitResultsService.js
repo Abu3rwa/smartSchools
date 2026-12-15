@@ -138,6 +138,7 @@ export const createUnitResultsService = ({
 
         const cellKey = (studentId, standardId) => `${studentId}:${standardId}`;
         const cellByKey = new Map();
+        const sourcesByStandard = new Map(standards.map((standard) => [standard.id, new Map()]));
         const countsByStandard = new Map(
             standards.map((standard) => [standard.id, {
                 met: 0,
@@ -192,6 +193,26 @@ export const createUnitResultsService = ({
                 });
 
                 const counts = countsByStandard.get(standard.id);
+                if (status === 'met' || status === 'not_yet') {
+                    const contributors = sourcesByStandard.get(standard.id);
+                    for (const row of studentRows) {
+                        const sourceType = row.sourceType ? String(row.sourceType) : '';
+                        const sourceId = toId(row.sourceId);
+                        if (!sourceType || !sourceId) continue;
+                        const key = `${sourceType}:${sourceId}`;
+                        const rowDate = row.date ? new Date(row.date) : null;
+                        const when = rowDate && !Number.isNaN(rowDate.getTime()) ? rowDate : null;
+                        const existing = contributors.get(key);
+                        if (existing && when && existing.when && when <= existing.when) continue;
+                        contributors.set(key, {
+                            sourceType,
+                            sourceId,
+                            title: String(row.sourceTitle || existing?.title || ''),
+                            date: when || existing?.when || null,
+                            when: when || existing?.when || null
+                        });
+                    }
+                }
                 if (status === 'met') {
                     counts.met += 1;
                 } else if (status === 'not_yet') {
@@ -221,6 +242,14 @@ export const createUnitResultsService = ({
                 }),
                 notYetStudentIds: counts.notYetStudentIds,
                 noEvidenceStudentIds: counts.noEvidenceStudentIds,
+                sources: [...sourcesByStandard.get(standard.id).values()]
+                    .sort((a, b) => (b.date ? b.date.getTime() : 0) - (a.date ? a.date.getTime() : 0))
+                    .map((source) => ({
+                        sourceType: source.sourceType,
+                        sourceId: source.sourceId,
+                        title: source.title,
+                        date: source.date
+                    })),
                 itemAnalysis: analyseItems({
                     evidenceRows: rowsByStandard.get(standard.id) || [],
                     standardId: standard.id

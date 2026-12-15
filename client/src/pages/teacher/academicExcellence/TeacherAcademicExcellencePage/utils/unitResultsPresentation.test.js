@@ -5,10 +5,14 @@ import {
   cellKey,
   choiceToDecision,
   decisionPresentation,
+  defaultSourceRole,
+  formatSourceDate,
+  groupSourcesByLink,
   hasAnyEvidence,
   indexCells,
   indexSummaries,
   isAllStandards,
+  isGenericSourceTitle,
   isLowerPrecision,
   levelPresentation,
   meetsAnchor,
@@ -17,6 +21,10 @@ import {
   reportedLevelValue,
   resolveUnitSelection,
   selectStartHere,
+  sourceDisplayTitle,
+  sourceKey,
+  sourceLinkPayload,
+  sourceStandardCodes,
   sourceTypeLabelKey,
   startHereChipParts,
   supportDecisionFor,
@@ -254,4 +262,103 @@ test('each evidence source maps to its own label, defaulting to gradebook', () =
   assert.equal(sourceTypeLabelKey('live_lesson'), 'hub.assessments.sourceTypes.live_lesson');
   assert.equal(sourceTypeLabelKey('gradebook_assessment'), 'hub.assessments.sourceTypes.gradebook_assessment');
   assert.equal(sourceTypeLabelKey('unknown'), 'hub.assessments.sourceTypes.gradebook_assessment');
+});
+
+test('generic source titles are detected regardless of case and spacing', () => {
+  assert.equal(isGenericSourceTitle('Manual Assessment'), true);
+  assert.equal(isGenericSourceTitle('  manual   assessment '), true);
+  assert.equal(isGenericSourceTitle(''), true);
+  assert.equal(isGenericSourceTitle('Untitled'), true);
+  assert.equal(isGenericSourceTitle('Perfect Verb Tenses Test'), false);
+});
+
+test('source display titles keep real titles and fall back to standard + date', () => {
+  const standardsById = new Map([
+    ['std-1', { id: 'std-1', code: 'ELA.5.L.1.B', name: 'Perfect verb tenses' }]
+  ]);
+  const source = {
+    sourceType: 'standards_test',
+    sourceId: 'sa-1',
+    title: 'Unit 3 test',
+    date: '2026-11-06T12:00:00.000Z',
+    standardIds: ['std-1']
+  };
+  assert.deepEqual(sourceStandardCodes(source, standardsById), ['ELA.5.L.1.B']);
+  assert.equal(
+    sourceDisplayTitle({ source, language: 'en', standardCodes: ['ELA.5.L.1.B'] }),
+    'Unit 3 test'
+  );
+
+  const generic = { ...source, sourceType: 'gradebook_assessment', title: 'Manual Assessment' };
+  const title = sourceDisplayTitle({ source: generic, language: 'en', standardCodes: ['ELA.5.L.1.B'] });
+  assert.match(title, /^ELA\.5\.L\.1\.B · /);
+
+  const bare = { sourceType: 'standards_test', sourceId: 'sa-2', title: '' };
+  const t = (key) => `label:${key}`;
+  assert.equal(
+    sourceDisplayTitle({ source: bare, t }),
+    'label:hub.assessments.sourceTypes.standard_assignment'
+  );
+});
+
+test('source standard codes resolve names and de-duplicate', () => {
+  const standardsById = new Map([
+    ['std-1', { id: 'std-1', code: '5.NF.1' }],
+    ['std-2', { id: 'std-2', name: 'Compare fractions' }]
+  ]);
+  assert.deepEqual(
+    sourceStandardCodes({ standardIds: ['std-1', 'std-2', 'std-1'] }, standardsById),
+    ['5.NF.1', 'Compare fractions']
+  );
+  assert.deepEqual(sourceStandardCodes({ standardId: 'std-2' }, standardsById), ['Compare fractions']);
+  assert.deepEqual(sourceStandardCodes({}, standardsById), []);
+});
+
+test('formatSourceDate handles valid, empty and invalid values', () => {
+  assert.equal(formatSourceDate(''), '');
+  assert.equal(formatSourceDate('not-a-date'), '');
+  assert.ok(formatSourceDate('2026-11-06T12:00:00.000Z', 'en').length > 0);
+});
+
+test('sources split into linked and unlinked groups keeping order', () => {
+  const sources = [
+    { sourceType: 'standards_test', sourceId: 'a', linked: true },
+    { sourceType: 'gradebook_assessment', sourceId: 'b', linked: false },
+    { sourceType: 'google_form', sourceId: 'c', linked: true }
+  ];
+  const grouped = groupSourcesByLink(sources);
+  assert.deepEqual(grouped.linked.map((source) => source.sourceId), ['a', 'c']);
+  assert.deepEqual(grouped.unlinked.map((source) => source.sourceId), ['b']);
+  assert.deepEqual(groupSourcesByLink(), { linked: [], unlinked: [] });
+});
+
+test('source link payloads follow the existing unit assessment link model', () => {
+  assert.deepEqual(
+    sourceLinkPayload({ sourceType: 'standards_test', sourceId: 'sa-1' }, 'unit_test'),
+    { role: 'unit_test', sourceType: 'standard_assignment', standardAssignmentId: 'sa-1' }
+  );
+  assert.deepEqual(
+    sourceLinkPayload({ sourceType: 'gradebook_assessment', sourceId: 'g-1' }, 'quick_check'),
+    { role: 'quick_check', sourceType: 'gradebook_assessment', assessmentGroupId: 'g-1' }
+  );
+  assert.deepEqual(
+    sourceLinkPayload({ sourceType: 'google_form', sourceId: 'form-1' }, 'pre_check'),
+    { role: 'pre_check', sourceType: 'google_form', formAssignmentId: 'form-1' }
+  );
+  assert.equal(sourceLinkPayload({ sourceType: 'standards_practice', sourceId: 'sp-1' }, 'quick_check'), null);
+  assert.equal(sourceLinkPayload({ sourceType: 'live_lesson', sourceId: 'l-1' }, 'quick_check'), null);
+  assert.equal(sourceLinkPayload({ sourceType: 'teacher_check', sourceId: 't-1' }, 'quick_check'), null);
+  assert.equal(sourceLinkPayload({ sourceType: 'standards_test', sourceId: 'sa-1' }, ''), null);
+});
+
+test('default source role follows the assessment purpose', () => {
+  assert.equal(defaultSourceRole({ sourceType: 'gradebook_assessment', purpose: 'summative' }), 'unit_test');
+  assert.equal(defaultSourceRole({ sourceType: 'google_form', purpose: 'formative' }), 'quick_check');
+  assert.equal(defaultSourceRole({ sourceType: 'standards_test', purpose: 'unclassified' }), 'unit_test');
+  assert.equal(defaultSourceRole({ sourceType: 'gradebook_assessment', purpose: 'unclassified' }), 'quick_check');
+});
+
+test('sourceKey combines the source type and id', () => {
+  assert.equal(sourceKey({ sourceType: 'standards_test', sourceId: 'sa-1' }), 'standards_test:sa-1');
+  assert.equal(sourceKey(), ':');
 });

@@ -505,7 +505,15 @@
     },
     "sources": {
       "title": "Evidence sources",
-      "unlinked": "Not linked to this unit"
+      "unlinked": "Not linked to this unit",
+      "linkedGroup": "Linked to this unit",
+      "unlinkedGroup": "Not linked",
+      "linkAction": "Link to this unit",
+      "linkDone": "Linked to this unit",
+      "linkFailed": "Couldn't link this source",
+      "fromLabel": "Met / Not yet come from",
+      "selectUnitHint": "Open a single unit to link sources to it.",
+      "nonLinkableHint": "Practice sets, live lessons and teacher checks can't be linked through the unit assessment list."
     },
     "drawer": {
       "title": "Student evidence",

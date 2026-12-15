@@ -165,6 +165,72 @@ test('composes the unit results payload', async () => {
     assert.deepEqual(result.sources, evidence.sources);
 });
 
+test('each standard summary lists the de-duplicated sources behind its met and not_yet counts', async () => {
+    const service = buildService({
+        evidencePayload: {
+            students: [
+                { id: 'stu-1', name: 'Amy' },
+                { id: 'stu-2', name: 'Bilal' },
+                { id: 'stu-3', name: 'Cara' }
+            ],
+            rows: [
+                evidenceRow('stu-1', 'std-1', 90, {
+                    sourceType: 'standards_test',
+                    sourceId: 'sa-1',
+                    sourceTitle: 'Unit 1 test',
+                    date: '2026-11-06T00:00:00.000Z'
+                }),
+                evidenceRow('stu-1', 'std-1', 85, {
+                    sourceType: 'standards_test',
+                    sourceId: 'sa-1',
+                    sourceTitle: 'Unit 1 test (resit)',
+                    date: '2026-11-08T00:00:00.000Z'
+                }),
+                evidenceRow('stu-2', 'std-1', 40, {
+                    sourceType: 'gradebook_assessment',
+                    sourceId: 'g-1',
+                    sourceTitle: 'Quiz',
+                    date: '2026-11-10T00:00:00.000Z'
+                }),
+                evidenceRow('stu-3', 'std-1', 20, {
+                    scoredPoints: 1,
+                    sourceType: 'live_lesson',
+                    sourceId: 'l-1',
+                    sourceTitle: 'Live review',
+                    date: '2026-11-11T00:00:00.000Z'
+                })
+            ],
+            sources: []
+        }
+    });
+    const result = await service.getUnitResults(scope);
+
+    const summaryOne = result.standardSummaries.find((summary) => summary.standardId === 'std-1');
+    assert.deepEqual(
+        summaryOne.sources.map((source) => ({
+            ...source,
+            date: source.date instanceof Date ? source.date.toISOString() : source.date
+        })),
+        [
+            {
+                sourceType: 'gradebook_assessment',
+                sourceId: 'g-1',
+                title: 'Quiz',
+                date: '2026-11-10T00:00:00.000Z'
+            },
+            {
+                sourceType: 'standards_test',
+                sourceId: 'sa-1',
+                title: 'Unit 1 test (resit)',
+                date: '2026-11-08T00:00:00.000Z'
+            }
+        ]
+    );
+
+    const summaryTwo = result.standardSummaries.find((summary) => summary.standardId === 'std-2');
+    assert.deepEqual(summaryTwo.sources, []);
+});
+
 test('a teacher override replaces the reported level and records its reason', async () => {
     const service = buildService({
         overrides: new Map([['stu-1:std-1', { level: 4, reason: 'Portfolio review' }]])
