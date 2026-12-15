@@ -406,13 +406,15 @@
       "individual": "A few students need targeted support and a re-check; the class moves on.",
       "smallGroup": "A small group needs support. Pull them together; the rest of the class moves on.",
       "wholeClass": "Most assessed students are not yet secure. Reteach with the whole class before moving on.",
-      "noEvidenceYet": "No evidence yet for this standard."
+      "noEvidenceYet": "No evidence yet for this standard.",
+      "extend": "Students are ready for deeper work. Extend or enrich."
     },
     "responseTag": {
       "whole_class": "Reteach class",
       "small_group": "Small group",
       "individual": "Individual",
       "move_on": "Move on",
+      "extend": "Extend/enrich",
       "none": "Keep collecting evidence"
     },
     "cycle": {
@@ -552,6 +554,25 @@
     "backToList": "All standards",
     "more": "More",
     "whyLabel": "Why this suggestion:",
+    "followUp": {
+      "label": "Follow-up date (optional)",
+      "recorded": "Follow-up date"
+    },
+    "actions": {
+      "groupLabel": "Choose a response",
+      "accept": "Accept: {{label}}",
+      "chooseStudents": "Choose students…",
+      "undo": "Undo response",
+      "undone": "Response undone.",
+      "undoFailed": "The response was not undone. Try again."
+    },
+    "actionLabels": {
+      "wholeClass": "Reteach whole class",
+      "smallGroup": "Small group",
+      "individual": "Targeted support",
+      "moveOn": "Move on",
+      "extend": "Extend/enrich"
+    },
     "sinceLastLook": {
       "title": "Since you last looked",
       "part": {

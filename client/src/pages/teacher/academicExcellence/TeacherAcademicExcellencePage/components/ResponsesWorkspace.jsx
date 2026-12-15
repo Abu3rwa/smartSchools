@@ -103,6 +103,7 @@ const ResponsesWorkspace = ({
   busyStandardId = '',
   closingStandardId = '',
   onDecide,
+  onUndo,
   onCloseCycle,
   onExplain,
   onMakeGroup,
@@ -345,7 +346,16 @@ const ResponsesWorkspace = ({
           readOnly={readOnly}
           hideReadOnlyHint
           busy={busy}
-          onDecide={(choice, studentIds, note) => onDecide?.(standard, summary, choice, studentIds, note)}
+          language={i18n.language}
+          onDecide={(choice, studentIds, note, followUpDate) => onDecide?.(
+            standard,
+            summary,
+            choice,
+            studentIds,
+            note,
+            followUpDate
+          )}
+          onUndo={onUndo}
           onCloseCycle={onCloseCycle}
           onExplain={onExplain ? () => onExplain(standard) : undefined}
           onMakeGroup={onMakeGroup ? () => onMakeGroup(standard, summary) : undefined}

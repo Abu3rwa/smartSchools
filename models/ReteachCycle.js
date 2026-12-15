@@ -114,6 +114,10 @@ const reteachCycleSchema = new mongoose.Schema({
         default: '',
         maxlength: 500
     },
+    followUpDate: {
+        type: Date,
+        default: null
+    },
     students: [{
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Student'

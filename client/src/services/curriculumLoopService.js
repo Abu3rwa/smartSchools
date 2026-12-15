@@ -211,10 +211,21 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
-    async updateReteachCycleNote({ cycleId, note }) {
+    async updateReteachCycle({ cycleId, note, followUpDate }) {
+        const payload = {};
+        if (note !== undefined) payload.note = note;
+        if (followUpDate !== undefined) payload.followUpDate = followUpDate;
         const response = await api.patch(
             `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}`,
-            { note }
+            payload
+        );
+        return toData(response);
+    },
+
+    async undoReteachCycle({ cycleId }) {
+        const response = await api.patch(
+            `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}`,
+            { status: 'undone' }
         );
         return toData(response);
     },

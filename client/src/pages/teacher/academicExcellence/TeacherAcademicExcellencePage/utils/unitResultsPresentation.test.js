@@ -186,6 +186,15 @@ test('move_on has its own recorded sentence', () => {
   assert.equal(decisionPresentation('move_on').tone, 'move_on');
 });
 
+test('explicit response decisions pass through and extend has its own sentence', () => {
+  assert.equal(choiceToDecision('individual', 0), 'individual');
+  assert.equal(choiceToDecision('whole_class', 0), 'whole_class');
+  assert.equal(choiceToDecision('small_group', 5), 'small_group');
+  assert.equal(choiceToDecision('extend', 0), 'extend');
+  assert.equal(decisionPresentation('extend').labelKey, 'unitResults.decision.extend');
+  assert.equal(decisionPresentation('extend').tone, 'extend');
+});
+
 test('Start here keeps actionable summaries in order, up to three', () => {
   const standards = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
   const summaries = [

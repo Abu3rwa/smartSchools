@@ -153,11 +153,14 @@ export const reteachCyclesQuerySchema = curriculumUnitsQuerySchema.extend({
     standardId: objectIdString.optional()
 });
 
+const optionalFollowUpDate = z.union([z.null(), z.coerce.date()]).optional();
+
 export const reteachCycleBodySchema = z.object({
     unitKey: z.string().trim().min(1, 'Unit key is required').max(64),
     standardId: objectIdString,
     decision: z.enum(RETEACH_CYCLE_DECISIONS).optional(),
     note: z.string().trim().max(500).optional(),
+    followUpDate: optionalFollowUpDate,
     studentIds: z.array(objectIdString).max(200).optional()
 }).passthrough();
 
@@ -191,8 +194,15 @@ const reteachActionSchema = z.object({
 
 export const reteachCycleUpdateBodySchema = z.union([
     z.object({ status: z.literal('closed') }).passthrough(),
+    z.object({ status: z.literal('undone') }).passthrough(),
     z.object({ action: reteachActionSchema }).passthrough(),
-    z.object({ note: z.string().trim().max(500) }).passthrough()
+    z.object({
+        note: z.string().trim().max(500).optional(),
+        followUpDate: optionalFollowUpDate
+    }).passthrough().refine(
+        (body) => body.note !== undefined || body.followUpDate !== undefined,
+        { message: 'Provide a note or a follow-up date to update' }
+    )
 ]);
 
 export const supportPackBodySchema = z.object({

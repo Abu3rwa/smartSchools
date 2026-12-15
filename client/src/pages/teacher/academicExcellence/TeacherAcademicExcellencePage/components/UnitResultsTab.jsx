@@ -210,6 +210,7 @@ const UnitResultsTab = ({
   const [overrideTarget, setOverrideTarget] = useState(null);
   const [overrideBusy, setOverrideBusy] = useState(false);
   const [closingStandardId, setClosingStandardId] = useState('');
+  const [recordingStandardId, setRecordingStandardId] = useState('');
   const [guideOpen, setGuideOpen] = useState(false);
   const [narrativeOpen, setNarrativeOpen] = useState(false);
   const [packTarget, setPackTarget] = useState(null);
@@ -218,7 +219,7 @@ const UnitResultsTab = ({
   const [explainTarget, setExplainTarget] = useState(null);
   const [liveGroupTarget, setLiveGroupTarget] = useState(null);
 
-  const { cycles, cyclesError, creatingStandardId, ensureCycle, refresh: refreshCycles } = useReteachCycles({
+  const { cycles, cyclesError, creatingStandardId, ensureCycle, undoCycle, refresh: refreshCycles } = useReteachCycles({
     classId,
     subjectId,
     academicYear: effectiveYear,
@@ -263,6 +264,7 @@ const UnitResultsTab = ({
   const cycleByStandard = useMemo(() => {
     const map = new Map();
     for (const cycle of Array.isArray(cycles) ? cycles : []) {
+      if (!cycle || cycle.status === 'undone') continue;
       const key = String(cycle.standardId);
       const existing = map.get(key);
       if (
@@ -626,19 +628,36 @@ const UnitResultsTab = ({
     };
   };
 
-  const recordDecision = async (standard, summary, choice, studentIds, note = '') => {
+  const recordDecision = async (standard, summary, choice, studentIds, note = '', followUpDate = '') => {
     if (allStandards) return false;
     const ids = Array.isArray(studentIds) ? studentIds : [];
     const decision = choiceToDecision(choice, ids.length);
     if (!decision) return false;
+    setRecordingStandardId(String(standard.id));
     try {
-      await ensureCycle({ standard, summary, decision, studentIds: ids, note });
+      await ensureCycle({ standard, summary, decision, studentIds: ids, note, followUpDate });
       toast.success(t('unitResults.decisions.recorded'));
       refreshCycles();
       return true;
-    } catch {
-      toast.error(t('unitResults.decisions.recordFailed'));
+    } catch (error) {
+      toast.error(error?.response?.data?.message || t('unitResults.decisions.recordFailed'));
       return false;
+    } finally {
+      setRecordingStandardId('');
+    }
+  };
+
+  const undoDecision = async (cycle) => {
+    if (!cycle?.id || allStandards) return;
+    setRecordingStandardId(String(cycle.standardId));
+    try {
+      await undoCycle({ cycleId: cycle.id });
+      toast.success(t('responses.actions.undone'));
+      refreshCycles();
+    } catch (error) {
+      toast.error(error?.response?.data?.message || t('responses.actions.undoFailed'));
+    } finally {
+      setRecordingStandardId('');
     }
   };
 
@@ -1054,9 +1073,10 @@ const UnitResultsTab = ({
           onClose={() => setResponsesOpen(false)}
           readOnly={allStandards}
           hasUnits={hasUnits}
-          busyStandardId={creatingStandardId}
+          busyStandardId={recordingStandardId || creatingStandardId}
           closingStandardId={closingStandardId}
           onDecide={recordDecision}
+          onUndo={undoDecision}
           onCloseCycle={closeCycleRound}
           onExplain={aiExplainOn && !allStandards ? openExplain : undefined}
           onMakeGroup={!allStandards ? openLiveGroup : undefined}

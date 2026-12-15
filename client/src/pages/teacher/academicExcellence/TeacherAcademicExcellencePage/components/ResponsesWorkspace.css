@@ -416,6 +416,107 @@
   color: var(--text-primary);
 }
 
+/* Response action bar under the suggestion */
+.unit-results-actionbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.55rem 0.6rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+}
+
+.unit-results-actionbar-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.unit-results-actionbar-accept,
+.unit-results-actionbar-btn {
+  min-height: 44px;
+}
+
+.unit-results-actionbar-btn:focus-visible,
+.unit-results-actionbar-accept:focus-visible,
+.unit-results-actionbar-pick:focus-visible,
+.unit-results-cycle-undo:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.unit-results-actionbar-pick {
+  min-height: 36px;
+  padding: 0.2rem 0.5rem;
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.unit-results-actionbar-pick:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.unit-results-actionbar-pick:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.unit-results-actionbar-fields {
+  display: grid;
+  grid-template-columns: minmax(140px, 200px) minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.unit-results-actionbar-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.unit-results-actionbar-date {
+  min-height: 36px;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+.unit-results-actionbar-date:focus-visible,
+.unit-results-actionbar .unit-results-note-input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.unit-results-actionbar .unit-results-note-input {
+  min-height: 36px;
+}
+
+.unit-results-cycle-actions {
+  display: flex;
+  margin-top: 0.3rem;
+}
+
+.unit-results-cycle-undo {
+  min-height: 36px;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.78rem;
+}
+
 /* One main action + More */
 .unit-results-card-actions {
   display: flex;
@@ -594,5 +695,9 @@
   .unit-results-more-menu {
     inset-inline-end: auto;
     inset-inline-start: 0;
+  }
+
+  .unit-results-actionbar-fields {
+    grid-template-columns: 1fr;
   }
 }

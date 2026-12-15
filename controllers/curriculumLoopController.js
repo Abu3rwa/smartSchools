@@ -147,6 +147,7 @@ export const createCurriculumLoopController = ({
         standardId: req.body.standardId,
         decision: req.body.decision,
         note: req.body.note,
+        followUpDate: req.body.followUpDate,
         studentIds: req.body.studentIds
     })),
     listReteachCyclesController: createJsonHandler(200, ({ req }) => reteachService.listCycles({
@@ -164,7 +165,8 @@ export const createCurriculumLoopController = ({
         id: req.params.id,
         action: req.body.action,
         status: req.body.status,
-        note: req.body.note
+        note: req.body.note,
+        followUpDate: req.body.followUpDate
     })),
     getSupportPackController: createJsonHandler(200, ({ req }) => packService.getPreview({
         req,

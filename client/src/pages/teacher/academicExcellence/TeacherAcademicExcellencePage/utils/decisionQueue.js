@@ -38,7 +38,7 @@ export const laneForStandard = ({ summary, cycle, minPoints = 3 } = {}) => {
   if (cycle?.status === 'open') {
     return cycle.outcomes?.readyToClose ? 'ready_to_close' : 'support_running';
   }
-  if (cycle?.decision === 'move_on') return 'on_track';
+  if (cycle?.decision === 'move_on' || cycle?.decision === 'extend') return 'on_track';
   if (count(summary.notYet) === 0) return 'on_track';
   return 'needs_decision';
 };
@@ -64,6 +64,31 @@ export const PRIMARY_ACTION_LABEL_KEYS = Object.freeze({
   close_cycle: 'unitResults.cycle.close',
   make_group: 'liveGroup.button'
 });
+
+export const SUGGESTED_RESPONSE_DECISIONS = Object.freeze(['individual', 'small_group', 'whole_class']);
+
+export const RESPONSE_ACTION_LABEL_KEYS = Object.freeze({
+  whole_class: 'responses.actionLabels.wholeClass',
+  small_group: 'responses.actionLabels.smallGroup',
+  individual: 'responses.actionLabels.individual',
+  move_on: 'responses.actionLabels.moveOn',
+  extend: 'responses.actionLabels.extend'
+});
+
+export const suggestionDecisionFor = (summary = {}) => (
+  SUGGESTED_RESPONSE_DECISIONS.includes(summary?.decision) ? summary.decision : ''
+);
+
+// The response bar under the suggestion: Accept the engine's suggestion, plus
+// every other recordable response except the current one.
+export const responseActionsFor = ({ summary, cycle } = {}) => {
+  const current = cycle && cycle.status !== 'undone' ? cycle.decision : '';
+  const suggested = suggestionDecisionFor(summary);
+  const accept = suggested && suggested !== current ? suggested : '';
+  const alternatives = ['whole_class', 'small_group', 'move_on', 'extend']
+    .filter((decision) => decision !== suggested && decision !== current);
+  return { accept, alternatives };
+};
 
 // The "Why this suggestion" line: a descriptor of the real numbers behind the
 // lane, rendered by the caller in the teacher's language.
@@ -109,7 +134,7 @@ export const isBulkMoveOnEligible = ({ summary, cycle, minPoints = 3 } = {}) => 
   const assessed = assessedOf(summary);
   if (assessed < count(minPoints) || count(summary?.notYet) > 0) return false;
   if (cycle?.status === 'open') return false;
-  if (cycle?.decision === 'move_on') return false;
+  if (cycle?.decision === 'move_on' || cycle?.decision === 'extend') return false;
   return true;
 };
 

@@ -564,3 +564,73 @@ test('an open cycle note can be edited, and a closed cycle rejects the edit', as
         (error) => error.statusCode === 409 && error.code === 'RETEACH_CYCLE_CLOSED'
     );
 });
+
+test('extend records a closed cycle with no students and no actions', async () => {
+    const { service } = makeService();
+
+    const cycle = await service.createCycle({ req, ...scope, decision: 'extend' });
+
+    assert.equal(cycle.status, 'closed');
+    assert.equal(cycle.decision, 'extend');
+    assert.deepEqual(cycle.studentIds, []);
+    assert.deepEqual(cycle.actions, []);
+    assert.equal(cycle.followUpDate, null);
+
+    await assert.rejects(
+        () => service.attachAction({ req, id: cycle.id, action: { type: 'recheck', refId: ASSIGNMENT } }),
+        (error) => error.statusCode === 409 && error.code === 'RETEACH_CYCLE_CLOSED'
+    );
+});
+
+test('followUpDate is stored, editable on an open cycle, and cleared with null', async () => {
+    const { service, cycleStore } = makeService();
+
+    const cycle = await service.createCycle({ req, ...scope, followUpDate: '2026-12-05' });
+    assert.equal(new Date(cycle.followUpDate).toISOString().slice(0, 10), '2026-12-05');
+    assert.equal(new Date(cycleStore.docs[0].followUpDate).toISOString().slice(0, 10), '2026-12-05');
+
+    const moved = await service.updateCycle({ req, id: cycle.id, followUpDate: '2026-12-12' });
+    assert.equal(new Date(moved.followUpDate).toISOString().slice(0, 10), '2026-12-12');
+
+    const cleared = await service.updateCycle({ req, id: cycle.id, followUpDate: null });
+    assert.equal(cleared.followUpDate, null);
+
+    await assert.rejects(
+        () => service.updateCycle({ req, id: cycle.id, followUpDate: 'not-a-date' }),
+        (error) => error.statusCode === 400 && error.code === 'RETEACH_FOLLOW_UP_INVALID'
+    );
+});
+
+test('a new response supersedes the open cycle for the same standard and unit', async () => {
+    const { service } = makeService();
+
+    const first = await service.createCycle({ req, ...scope });
+    assert.equal(first.status, 'open');
+
+    const second = await service.createCycle({ req, ...scope, decision: 'whole_class' });
+    assert.equal(second.status, 'open');
+
+    const { cycles } = await service.listCycles({
+        req,
+        classId: CLASS,
+        subjectId: SUBJECT,
+        academicYear: '2026-2027',
+        unitKey: 'u1'
+    });
+    const byId = new Map(cycles.map((cycle) => [cycle.id, cycle]));
+    assert.equal(byId.get(first.id).status, 'closed');
+    assert.equal(byId.get(second.id).status, 'open');
+});
+
+test('undo marks the cycle undone and blocks further actions', async () => {
+    const { service } = makeService();
+    const cycle = await service.createCycle({ req, ...scope });
+
+    const undone = await service.updateCycle({ req, id: cycle.id, status: 'undone' });
+    assert.equal(undone.status, 'undone');
+
+    await assert.rejects(
+        () => service.attachAction({ req, id: cycle.id, action: { type: 'recheck', refId: ASSIGNMENT } }),
+        (error) => error.statusCode === 409 && error.code === 'RETEACH_CYCLE_CLOSED'
+    );
+});

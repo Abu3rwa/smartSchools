@@ -3,6 +3,7 @@ import {
   HiOutlineArrowRight,
   HiOutlineClock,
   HiOutlineRefresh,
+  HiOutlineSparkles,
   HiOutlineUser,
   HiOutlineUserGroup,
   HiStar
@@ -11,7 +12,9 @@ import ItemAnalysisPanel from './ItemAnalysisPanel';
 import { decisionPresentation } from '../utils/unitResultsPresentation';
 import {
   PRIMARY_ACTION_LABEL_KEYS,
+  RESPONSE_ACTION_LABEL_KEYS,
   primaryActionFor,
+  responseActionsFor,
   stillNotYetAfterRecheck
 } from '../utils/decisionQueue';
 
@@ -20,7 +23,22 @@ const RESPONSE_ICONS = {
   small_group: HiOutlineUserGroup,
   individual: HiOutlineUser,
   move_on: HiOutlineArrowRight,
+  extend: HiOutlineSparkles,
   none: HiOutlineClock
+};
+
+const formatFollowUpDate = (value, language) => {
+  const date = new Date(value);
+  if (!value || Number.isNaN(date.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat(language || 'en', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
 };
 
 const StandardDecisionCard = ({
@@ -35,7 +53,9 @@ const StandardDecisionCard = ({
   readOnly = false,
   hideReadOnlyHint = false,
   busy = false,
+  language = 'en',
   onDecide,
+  onUndo,
   onCloseCycle,
   onExplain,
   onMakeGroup,
@@ -44,6 +64,7 @@ const StandardDecisionCard = ({
   const [supportOpen, setSupportOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
   const [note, setNote] = useState('');
+  const [followUpDate, setFollowUpDate] = useState('');
 
   const met = summary?.met ?? 0;
   const notYet = summary?.notYet ?? 0;
@@ -82,14 +103,17 @@ const StandardDecisionCard = ({
     ));
   };
 
-  const recordSupport = () => {
-    if (selectedIds.length === 0) return;
-    onDecide('support', selectedIds, note);
-    setSupportOpen(false);
+  const recordSupport = async () => {
+    if (selectedIds.length === 0 || busy) return;
+    const saved = await onDecide('support', selectedIds, note, followUpDate);
+    if (saved === true) {
+      setNote('');
+      setFollowUpDate('');
+      setSupportOpen(false);
+    }
   };
 
-  const canChoose = !readOnly && assessed > 0 && !busy;
-  const hasCycle = Boolean(cycle);
+  const canRespond = !readOnly && assessed > 0;
   // A re-check already happened and students are still not yet: another pack of
   // the same kind is the weakest suggestion, so the card offers a teacher-led
   // live group first. The pack stays available under More; the teacher decides.
@@ -102,22 +126,32 @@ const StandardDecisionCard = ({
   const primary = readOnly
     ? null
     : (suggestDifferentHelp ? 'make_group' : primaryActionFor({ lane, decision: summary?.decision }));
+  const bottomPrimary = ['build_pack', 'close_cycle', 'make_group'].includes(primary) ? primary : null;
+  const actionBar = responseActionsFor({ summary, cycle });
 
-  const runPrimary = () => {
-    if (primary === 'close_cycle') { onCloseCycle?.(cycle); return; }
-    if (primary === 'build_pack') { reteach?.onBuildPack?.(); return; }
-    if (primary === 'make_group') { onMakeGroup?.(); return; }
-    if (primary === 'support') { openSupport(); return; }
-    if (primary === 'move_on') { onDecide('move_on', [], note); return; }
-    if (primary === 'reteach') { onDecide('reteach', allStudentIds, note); }
+  const idsForDecision = (decision) => {
+    if (decision === 'move_on' || decision === 'extend') return [];
+    if (decision === 'whole_class') return allStudentIds;
+    return notYetStudents.map((student) => student.id);
   };
 
-  // Everything the card can do, minus whatever became the main button.
-  const moreDecisions = [
-    { kind: 'move_on', labelKey: 'unitResults.decisions.moveOn' },
-    { kind: 'support', labelKey: 'unitResults.decisions.support' },
-    { kind: 'reteach', labelKey: 'unitResults.decisions.reteach' }
-  ].filter((choice) => choice.kind !== primary);
+  const runDecision = async (decision) => {
+    if (!decision || busy) return;
+    const saved = await onDecide?.(decision, idsForDecision(decision), note, followUpDate);
+    if (saved === true) {
+      setNote('');
+      setFollowUpDate('');
+    }
+  };
+
+  const runPrimary = () => {
+    if (bottomPrimary === 'close_cycle') { onCloseCycle?.(cycle); return; }
+    if (bottomPrimary === 'build_pack') { reteach?.onBuildPack?.(); return; }
+    if (bottomPrimary === 'make_group') { onMakeGroup?.(); }
+  };
+
+  // Everything the card can do beyond the response bar, minus whatever became
+  // the main button.
   const moreActions = [];
   if (reteach) {
     if (primary !== 'build_pack') {
@@ -141,8 +175,9 @@ const StandardDecisionCard = ({
   if (onMakeGroup && notYetStudents.length > 0 && primary !== 'make_group') {
     moreActions.push({ key: 'group', labelKey: 'liveGroup.button', onClick: onMakeGroup });
   }
-  const hasMore = (canChoose && moreDecisions.length > 0) || moreActions.length > 0;
-  const showActions = !readOnly && Boolean(primary || hasMore);
+  const hasMore = moreActions.length > 0;
+  const showActions = !readOnly && Boolean(bottomPrimary || hasMore);
+  const showUndo = !readOnly && Boolean(cycle?.id) && Boolean(onUndo);
 
   return (
     <article className="unit-results-decision-card" id={`ae-decision-${standard.id}`}>
@@ -214,6 +249,74 @@ const StandardDecisionCard = ({
         </div>
       )}
 
+      {canRespond && (actionBar.accept || actionBar.alternatives.length > 0 || notYetStudents.length > 0) && (
+        <div
+          className="unit-results-actionbar"
+          role="group"
+          aria-label={t('responses.actions.groupLabel')}
+        >
+          <div className="unit-results-actionbar-buttons">
+            {actionBar.accept && (
+              <button
+                type="button"
+                className="teacher-ae-btn primary unit-results-actionbar-accept"
+                disabled={busy || (actionBar.accept !== 'move_on' && actionBar.accept !== 'extend' && notYet === 0)}
+                onClick={() => runDecision(actionBar.accept)}
+              >
+                {t('responses.actions.accept', {
+                  label: t(RESPONSE_ACTION_LABEL_KEYS[actionBar.accept])
+                })}
+              </button>
+            )}
+            {actionBar.alternatives.map((decision) => (
+              <button
+                key={decision}
+                type="button"
+                className="teacher-ae-btn unit-results-actionbar-btn"
+                disabled={busy || (decision !== 'move_on' && decision !== 'extend' && notYet === 0)}
+                onClick={() => runDecision(decision)}
+              >
+                {t(RESPONSE_ACTION_LABEL_KEYS[decision])}
+              </button>
+            ))}
+            {notYetStudents.length > 0 && !supportOpen && (
+              <button
+                type="button"
+                className="unit-results-actionbar-pick"
+                disabled={busy}
+                onClick={openSupport}
+              >
+                {t('responses.actions.chooseStudents')}
+              </button>
+            )}
+          </div>
+          <div className="unit-results-actionbar-fields">
+            <label className="unit-results-actionbar-field">
+              <span>{t('responses.followUp.label')}</span>
+              <input
+                type="date"
+                className="unit-results-actionbar-date"
+                value={followUpDate}
+                disabled={busy}
+                onChange={(event) => setFollowUpDate(event.target.value)}
+              />
+            </label>
+            <label className="unit-results-actionbar-field unit-results-actionbar-note">
+              <span>{t('responses.note.label')}</span>
+              <textarea
+                className="unit-results-note-input"
+                rows={1}
+                maxLength={500}
+                value={note}
+                disabled={busy}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder={t('responses.note.placeholder')}
+              />
+            </label>
+          </div>
+        </div>
+      )}
+
       {why && (
         <p className="unit-results-why">
           <span className="unit-results-why-label">{t('responses.whyLabel')}</span>{' '}
@@ -235,6 +338,12 @@ const StandardDecisionCard = ({
             <p className="unit-results-cycle-note">
               <span className="unit-results-decision-label">{t('responses.note.staffNote')}:</span>{' '}
               {cycle.decisionNote}
+            </p>
+          )}
+          {cycle.followUpDate && (
+            <p className="unit-results-cycle-note">
+              <span className="unit-results-decision-label">{t('responses.followUp.recorded')}:</span>{' '}
+              {formatFollowUpDate(cycle.followUpDate, language)}
             </p>
           )}
           {cycle.status === 'open' && cycle.outcomes && (
@@ -267,6 +376,18 @@ const StandardDecisionCard = ({
             <p className="unit-results-cycle-limit">
               {t('responses.afterRecheck.limit', { used: recheckUse.used, max: recheckUse.cap })}
             </p>
+          )}
+          {showUndo && (
+            <div className="unit-results-cycle-actions">
+              <button
+                type="button"
+                className="teacher-ae-btn unit-results-cycle-undo"
+                disabled={busy}
+                onClick={() => onUndo?.(cycle)}
+              >
+                {t('responses.actions.undo')}
+              </button>
+            </div>
           )}
         </div>
       )}
@@ -319,35 +440,16 @@ const StandardDecisionCard = ({
         </div>
       )}
 
-      {canChoose && (
-        <label className="unit-results-note">
-          <span className="unit-results-note-label">{t('responses.note.label')}</span>
-          <textarea
-            className="unit-results-note-input"
-            rows={2}
-            maxLength={500}
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            placeholder={t('responses.note.placeholder')}
-          />
-        </label>
-      )}
-
       {showActions && (
         <div className="unit-results-card-actions">
-          {primary && (
+          {bottomPrimary && (
             <button
               type="button"
               className="teacher-ae-btn primary unit-results-card-primary"
               onClick={runPrimary}
-              disabled={busy || (
-                primary !== 'close_cycle'
-                && primary !== 'build_pack'
-                && primary !== 'make_group'
-                && !canChoose
-              )}
+              disabled={busy}
             >
-              {t(PRIMARY_ACTION_LABEL_KEYS[primary] || 'unitResults.decisions.moveOn')}
+              {t(PRIMARY_ACTION_LABEL_KEYS[bottomPrimary] || 'unitResults.decisions.moveOn')}
             </button>
           )}
           {hasMore && (
@@ -356,47 +458,21 @@ const StandardDecisionCard = ({
                 {t('responses.more')}
               </summary>
               <div className="unit-results-more-menu">
-                {canChoose && moreDecisions.length > 0 && (
-                  <>
-                    <p className="unit-results-more-group">{t('unitResults.decisions.title')}</p>
-                    {moreDecisions.map((choice) => (
-                      <button
-                        key={choice.kind}
-                        type="button"
-                        className="unit-results-more-item"
-                        disabled={busy || (choice.kind !== 'move_on' && notYet === 0)}
-                        onClick={() => {
-                          if (choice.kind === 'support') openSupport();
-                          else if (choice.kind === 'reteach') onDecide('reteach', allStudentIds, note);
-                          else onDecide('move_on', [], note);
-                        }}
-                      >
-                        {t(choice.labelKey)}
-                      </button>
-                    ))}
-                  </>
-                )}
-                {moreActions.length > 0 && (
-                  <>
-                    {hasCycle && (
-                      <p className="unit-results-more-group">{t('unitResults.next.title')}</p>
-                    )}
-                    {moreActions.map((action) => (
-                      <button
-                        key={action.key}
-                        type="button"
-                        className="unit-results-more-item"
-                        title={action.disabled
-                          ? t(action.disabledTitleKey)
-                          : (action.titleKey ? t(action.titleKey) : undefined)}
-                        disabled={busy || action.disabled}
-                        onClick={action.onClick}
-                      >
-                        {t(action.labelKey)}
-                      </button>
-                    ))}
-                  </>
-                )}
+                <p className="unit-results-more-group">{t('unitResults.next.title')}</p>
+                {moreActions.map((action) => (
+                  <button
+                    key={action.key}
+                    type="button"
+                    className="unit-results-more-item"
+                    title={action.disabled
+                      ? t(action.disabledTitleKey)
+                      : (action.titleKey ? t(action.titleKey) : undefined)}
+                    disabled={busy || action.disabled}
+                    onClick={action.onClick}
+                  >
+                    {t(action.labelKey)}
+                  </button>
+                ))}
               </div>
             </details>
           )}

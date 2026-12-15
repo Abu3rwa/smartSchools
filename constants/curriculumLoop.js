@@ -22,11 +22,11 @@ export const STANDARD_LEVEL_OVERRIDE_MAX_LEVEL = 5;
 
 export const RETEACH_DECISIONS = ['none', 'individual', 'small_group', 'whole_class'];
 
-export const RETEACH_CYCLE_DECISIONS = ['individual', 'small_group', 'whole_class', 'move_on'];
+export const RETEACH_CYCLE_DECISIONS = ['individual', 'small_group', 'whole_class', 'move_on', 'extend'];
 
 export const RETEACH_ACTION_TYPES = ['reteach_lesson', 'practice', 'recheck'];
 
-export const RETEACH_CYCLE_STATUSES = ['open', 'closed'];
+export const RETEACH_CYCLE_STATUSES = ['open', 'closed', 'undone'];
 
 // How an imported standard is handled: skip it, create it, link the existing
 // one, or keep both. `custom` is the legacy CSV value for "create".

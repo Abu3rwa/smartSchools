@@ -11,7 +11,8 @@ import {
     assessmentGroupParamsSchema,
     assessmentTagsBodySchema,
     assessmentScoresBodySchema,
-    reteachCycleBodySchema
+    reteachCycleBodySchema,
+    reteachCycleUpdateBodySchema
 } from '../validators/curriculumLoopValidators.js';
 import {
     curriculumImportApplyBodySchema,
@@ -268,4 +269,35 @@ test('reteachCycleBodySchema accepts move_on without any students', () => {
         standardId: '507f1f77bcf86cd799439011',
         decision: 'later'
     }));
+});
+
+test('reteachCycleBodySchema accepts extend and an optional followUpDate', () => {
+    const parsed = reteachCycleBodySchema.parse({
+        unitKey: 'u1',
+        standardId: '507f1f77bcf86cd799439011',
+        decision: 'extend',
+        followUpDate: '2026-12-05'
+    });
+    assert.equal(parsed.decision, 'extend');
+    assert.equal(parsed.followUpDate.toISOString().slice(0, 10), '2026-12-05');
+
+    const cleared = reteachCycleBodySchema.parse({
+        unitKey: 'u1',
+        standardId: '507f1f77bcf86cd799439011',
+        followUpDate: null
+    });
+    assert.equal(cleared.followUpDate, null);
+});
+
+test('reteachCycleUpdateBodySchema accepts note/date edits and undo', () => {
+    const edited = reteachCycleUpdateBodySchema.parse({
+        note: 'Switch to modelling',
+        followUpDate: '2026-12-10'
+    });
+    assert.equal(edited.note, 'Switch to modelling');
+    assert.equal(edited.followUpDate.toISOString().slice(0, 10), '2026-12-10');
+
+    assert.equal(reteachCycleUpdateBodySchema.parse({ followUpDate: null }).followUpDate, null);
+    assert.equal(reteachCycleUpdateBodySchema.parse({ status: 'undone' }).status, 'undone');
+    assert.throws(() => reteachCycleUpdateBodySchema.parse({ status: 'open' }));
 });

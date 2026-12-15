@@ -12,8 +12,11 @@ import {
   normalizePackChoice,
   primaryActionFor,
   recheckUsageFor,
+  RESPONSE_ACTION_LABEL_KEYS,
+  responseActionsFor,
   selectBulkMoveOnCandidates,
   stillNotYetAfterRecheck,
+  suggestionDecisionFor,
   whyForStandard
 } from './decisionQueue.js';
 
@@ -267,4 +270,53 @@ test('only submitted re-checks that are still not yet count for the different-he
   };
   assert.deepEqual(stillNotYetAfterRecheck(cycle).map((student) => student.studentId), ['s1']);
   assert.deepEqual(stillNotYetAfterRecheck({ outcomes: null }), []);
+});
+
+test('a closed extend cycle is on track and not bulk move-on eligible', () => {
+  assert.equal(
+    laneForStandard({
+      summary: summary({ met: 2, notYet: 2, decision: 'extend' }),
+      cycle: { status: 'closed', decision: 'extend', studentIds: [] }
+    }),
+    'on_track'
+  );
+  assert.equal(
+    isBulkMoveOnEligible({ cycle: { status: 'closed', decision: 'extend' } }),
+    false
+  );
+});
+
+test('the action bar accepts the suggestion and offers the other responses', () => {
+  assert.equal(suggestionDecisionFor(summary({ decision: 'small_group' })), 'small_group');
+  assert.equal(suggestionDecisionFor(summary({ decision: 'move_on' })), '');
+  assert.equal(suggestionDecisionFor(summary({ decision: 'none' })), '');
+
+  assert.deepEqual(
+    responseActionsFor({ summary: summary({ decision: 'small_group' }) }),
+    {
+      accept: 'small_group',
+      alternatives: ['whole_class', 'move_on', 'extend']
+    }
+  );
+  assert.deepEqual(
+    responseActionsFor({
+      summary: summary({ decision: 'small_group' }),
+      cycle: { status: 'open', decision: 'whole_class' }
+    }),
+    {
+      accept: 'small_group',
+      alternatives: ['move_on', 'extend']
+    }
+  );
+  assert.deepEqual(
+    responseActionsFor({
+      summary: summary({ decision: 'small_group' }),
+      cycle: { status: 'open', decision: 'small_group' }
+    }),
+    {
+      accept: '',
+      alternatives: ['whole_class', 'move_on', 'extend']
+    }
+  );
+  assert.equal(RESPONSE_ACTION_LABEL_KEYS.extend, 'responses.actionLabels.extend');
 });

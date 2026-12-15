@@ -16,6 +16,15 @@ import StandardsGradebookEntry from '../../models/StandardsGradebookEntry.js';
 
 const toId = (value) => (value ? String(value) : '');
 
+const normalizeFollowUpDate = (value) => {
+    if (value === null || value === undefined || value === '') return null;
+    const date = new Date(value);
+    assertCondition(!Number.isNaN(date.getTime()), 400, 'Invalid follow-up date', {
+        code: 'RETEACH_FOLLOW_UP_INVALID'
+    });
+    return date;
+};
+
 const REF_MODEL_BY_ACTION = {
     reteach_lesson: 'LessonPlan',
     practice: 'StandardAssignment',
@@ -92,6 +101,7 @@ const serializeCycle = (cycle = {}) => ({
     standardId: toId(cycle.standard),
     decision: cycle.decision,
     decisionNote: String(cycle.decisionNote || ''),
+    followUpDate: cycle.followUpDate || null,
     studentIds: (Array.isArray(cycle.students) ? cycle.students : []).map(toId),
     actions: (Array.isArray(cycle.actions) ? cycle.actions : []).map((action) => ({
         type: action.type,
@@ -222,6 +232,25 @@ export const createReteachCycleService = ({
         return cycle;
     };
 
+    const closeOpenCycles = async ({ req, classId, subjectId, academicYear, unitKey, standardId }) => {
+        const openCycles = await models.ReteachCycle.find({
+            school: req.schoolId,
+            class: classId,
+            subject: subjectId,
+            academicYear,
+            unitKey,
+            standard: standardId,
+            status: 'open'
+        }).lean();
+        for (const row of openCycles) {
+            const cycle = await models.ReteachCycle.findOne({ _id: row._id, school: req.schoolId });
+            if (cycle && cycle.status === 'open') {
+                cycle.status = 'closed';
+                await cycle.save();
+            }
+        }
+    };
+
     const createCycle = async ({
         req,
         classId,
@@ -231,6 +260,7 @@ export const createReteachCycleService = ({
         standardId,
         decision,
         note,
+        followUpDate,
         studentIds
     }) => {
         await authorize({ req, classId, subjectId });
@@ -265,12 +295,13 @@ export const createReteachCycleService = ({
             code: 'RETEACH_CYCLE_INVALID_DECISION'
         });
 
-        // "Move on" records the decision without an intervention: it needs no
-        // students and no actions, and it is closed the moment it is made.
-        const moveOn = resolvedDecision === 'move_on';
+        // "Move on" and "Extend/enrich" record the decision without an
+        // intervention: they need no students and no actions, and they are
+        // closed the moment they are made.
+        const autoClosed = resolvedDecision === 'move_on' || resolvedDecision === 'extend';
         let targetIds = [];
 
-        if (!moveOn) {
+        if (!autoClosed) {
             assertCondition(notYetCount > 0, 400, 'No students are not yet at mastery for this standard', {
                 code: 'RETEACH_CYCLE_NOT_NEEDED'
             });
@@ -293,6 +324,19 @@ export const createReteachCycleService = ({
             });
         }
 
+        const parsedFollowUpDate = normalizeFollowUpDate(followUpDate);
+
+        // A new response for the same standard supersedes any open round: the
+        // previous round stays as history but is no longer running.
+        await closeOpenCycles({
+            req,
+            classId,
+            subjectId,
+            academicYear: year,
+            unitKey,
+            standardId
+        });
+
         const cycle = await models.ReteachCycle.create({
             school: req.schoolId,
             academicYear: year,
@@ -302,6 +346,7 @@ export const createReteachCycleService = ({
             standard: standardId,
             decision: resolvedDecision,
             decisionNote: String(note || '').trim(),
+            followUpDate: parsedFollowUpDate,
             students: targetIds,
             actions: [],
             baseline: {
@@ -317,7 +362,7 @@ export const createReteachCycleService = ({
                     };
                 })
             },
-            status: moveOn ? 'closed' : 'open',
+            status: autoClosed ? 'closed' : 'open',
             createdBy: req.user?._id || null
         });
 
@@ -486,14 +531,23 @@ export const createReteachCycleService = ({
         return serializeCycle(cycle);
     };
 
-    const updateCycle = async ({ req, id, action, status, note }) => {
-        if (note !== undefined) {
+    const updateCycle = async ({ req, id, action, status, note, followUpDate }) => {
+        if (note !== undefined || followUpDate !== undefined) {
             const cycle = await loadCycle({ req, id });
             assertCondition(cycle.status === 'open', 409, 'This reteach cycle is closed', {
                 code: 'RETEACH_CYCLE_CLOSED'
             });
-            cycle.decisionNote = String(note || '').trim();
+            if (note !== undefined) cycle.decisionNote = String(note || '').trim();
+            if (followUpDate !== undefined) cycle.followUpDate = normalizeFollowUpDate(followUpDate);
             await cycle.save();
+            return serializeCycle(cycle);
+        }
+        if (status === 'undone') {
+            const cycle = await loadCycle({ req, id });
+            if (cycle.status !== 'undone') {
+                cycle.status = 'undone';
+                await cycle.save();
+            }
             return serializeCycle(cycle);
         }
         if (status) {

@@ -49,6 +49,7 @@ const FALLBACK_DECISION = { tone: 'none', labelKey: 'unitResults.decision.none' 
 export const DECISION_PRESENTATION = Object.freeze({
   none: FALLBACK_DECISION,
   move_on: { tone: 'move_on', labelKey: 'unitResults.decision.moveOn' },
+  extend: { tone: 'extend', labelKey: 'unitResults.decision.extend' },
   individual: { tone: 'individual', labelKey: 'unitResults.decision.individual' },
   small_group: { tone: 'small_group', labelKey: 'unitResults.decision.smallGroup' },
   whole_class: { tone: 'whole_class', labelKey: 'unitResults.decision.wholeClass' }
@@ -162,10 +163,13 @@ export const supportDecisionFor = (studentCount) => {
   return count === 1 ? 'individual' : 'small_group';
 };
 
-// The three plain choices on the card map to the stored decisions.
+// The card's plain choices map to the stored decisions; a stored decision
+// value can also be passed straight through.
 export const choiceToDecision = (choice, studentCount) => {
   if (choice === 'move_on') return 'move_on';
+  if (choice === 'extend') return 'extend';
   if (choice === 'reteach') return 'whole_class';
+  if (choice === 'individual' || choice === 'small_group' || choice === 'whole_class') return choice;
   if (choice === 'support') return supportDecisionFor(studentCount);
   return null;
 };
