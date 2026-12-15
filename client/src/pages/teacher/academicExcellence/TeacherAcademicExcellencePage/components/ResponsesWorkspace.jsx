@@ -108,6 +108,7 @@ const ResponsesWorkspace = ({
   onExplain,
   onMakeGroup,
   onAssignPractice,
+  onAcceptAnswer,
   reteachFor,
   bulkCandidates = [],
   onBulkMoveOn,
@@ -362,6 +363,9 @@ const ResponsesWorkspace = ({
           onMakeGroup={onMakeGroup ? () => onMakeGroup(standard, summary) : undefined}
           onAssignPractice={onAssignPractice
             ? () => onAssignPractice(standard, summary, cycle)
+            : undefined}
+          onAcceptAnswer={onAcceptAnswer
+            ? (item, answer) => onAcceptAnswer(standard, item, answer)
             : undefined}
           reteach={reteachFor ? reteachFor(standard, summary, cycle) : null}
         />

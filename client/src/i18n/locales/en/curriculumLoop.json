@@ -479,6 +479,15 @@
       "sortLabel": "Sort",
       "sortIncorrect": "Most incorrect first",
       "sortOrder": "Question order",
+      "accept": {
+        "action": "Accept this answer",
+        "accepting": "Saving…",
+        "title": "Mark this answer correct for every student who gave it and recalculate Met / Not yet",
+        "done": "Accepted. {{updated}} answers marked correct.",
+        "none": "No wrong answers matched this answer. Nothing changed.",
+        "failed": "Couldn't accept this answer. Try again.",
+        "unsupported": "Answers from this source can't be regraded automatically."
+      },
       "types": {
         "multipleChoice": "Multiple choice",
         "trueFalse": "True / false",

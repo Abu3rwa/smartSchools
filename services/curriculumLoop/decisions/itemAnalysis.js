@@ -44,6 +44,7 @@ export const analyseItems = ({ evidenceRows = [], standardId = null } = {}) => {
                     wrongOptions: new Map(),
                     chosenOptions: new Map(),
                     wrongStudentIds: new Set(),
+                    sourceTypes: new Set(),
                     questionText: '',
                     questionType: '',
                     questionNumber: null,
@@ -53,6 +54,7 @@ export const analyseItems = ({ evidenceRows = [], standardId = null } = {}) => {
             }
             const entry = stats.get(questionKey);
             entry.answers += 1;
+            if (row.sourceType) entry.sourceTypes.add(String(row.sourceType));
 
             if (!entry.questionText) entry.questionText = textOf(question.questionText);
             if (!entry.questionType) entry.questionType = textOf(question.questionType);
@@ -106,6 +108,9 @@ export const analyseItems = ({ evidenceRows = [], standardId = null } = {}) => {
                     b.count - a.count
                     || a.option.localeCompare(b.option)
                 ));
+            const wrongAnswers = [...entry.wrongOptions.entries()]
+                .map(([option, count]) => ({ option, count }))
+                .sort((a, b) => b.count - a.count || a.option.localeCompare(b.option));
 
             return {
                 questionKey: entry.questionKey,
@@ -119,7 +124,9 @@ export const analyseItems = ({ evidenceRows = [], standardId = null } = {}) => {
                 options: entry.options,
                 blanks: entry.blanks,
                 wrongStudentIds: [...entry.wrongStudentIds],
-                optionBreakdown
+                sourceTypes: [...entry.sourceTypes],
+                optionBreakdown,
+                wrongAnswers
             };
         })
         .sort((a, b) => (

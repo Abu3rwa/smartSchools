@@ -37,6 +37,7 @@ import {
     recordResponsesVisit,
     createStandardSetAside,
     restoreStandardSetAside,
+    acceptStandardAnswer,
     saveTeacherCheck,
     getUnitNarrative,
     polishUnitNarrative,
@@ -73,6 +74,8 @@ import {
     responsesVisitBodySchema,
     setAsideBodySchema,
     setAsideIdParamSchema,
+    standardAnswerOverrideParamSchema,
+    acceptStandardAnswerBodySchema,
     teacherCheckBodySchema,
     narrativeQuerySchema,
     narrativeStudentParamSchema,
@@ -353,6 +356,17 @@ router.delete(
     '/set-asides/:id',
     validateRequestSchema({ paramsSchema: setAsideIdParamSchema }),
     restoreStandardSetAside
+);
+
+// Accepts one answer from an item breakdown as correct for every student who gave it.
+router.post(
+    '/standards/:standardId/accept-answer',
+    validateRequestSchema({
+        paramsSchema: standardAnswerOverrideParamSchema,
+        querySchema: curriculumUnitsQuerySchema,
+        bodySchema: acceptStandardAnswerBodySchema
+    }),
+    acceptStandardAnswer
 );
 
 // The teacher's own 0–4 judgement for one student × standard.

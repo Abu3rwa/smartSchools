@@ -12,6 +12,7 @@ import {
   parseNumericRule,
   parseOrderingItems,
   parseBlankDefinitions,
+  parseBlankKeyDefinitions,
   findBlankTokens,
   renderBlankSegments,
   encodeOrderingKey,
@@ -23,7 +24,8 @@ import {
   gradeMatching,
   gradeOrdering,
   gradeFillInBlank,
-  gradeNumericResponse
+  gradeNumericResponse,
+  normalizeBlankAnswer
 } from '../services/assessment/objectiveGrading.js';
 
 test('parses numbers exactly without floating-point drift', () => {
@@ -167,6 +169,48 @@ test('fill in the blank scores each blank independently', () => {
 
   const caseSensitive = [{ id: 'b1', accepts: ['Paris'], caseSensitive: true }];
   assert.equal(gradeFillInBlank({ studentAnswer: { b1: 'paris' }, blanks: caseSensitive }).score, 0);
+});
+
+test('fill-in-blank normalization trims, collapses spaces, strips end punctuation and matches smart quotes', () => {
+  assert.equal(normalizeBlankAnswer('  Has   Visited.  '), 'has visited');
+  assert.equal(normalizeBlankAnswer('has visited!'), normalizeBlankAnswer('  HAS VISITED '));
+  assert.equal(normalizeBlankAnswer('\u2019s visited'), normalizeBlankAnswer("'s visited"));
+  assert.equal(normalizeBlankAnswer('the Nile.'), normalizeBlankAnswer('Nile'));
+  assert.equal(normalizeBlankAnswer('...'), '');
+
+  const blanks = [{ id: 'b1', accepts: ['has visited', "'s visited"] }];
+  assert.equal(gradeFillInBlank({ studentAnswer: [{ id: 'b1', text: '  Has visited. ' }], blanks }).isCorrect, true);
+  assert.equal(gradeFillInBlank({ studentAnswer: [{ id: 'b1', text: '\u2019s visited' }], blanks }).isCorrect, true);
+  assert.equal(gradeFillInBlank({ studentAnswer: [{ id: 'b1', text: 'visited' }], blanks }).isCorrect, false);
+  assert.equal(gradeFillInBlank({ studentAnswer: [{ id: 'b1', text: '...' }], blanks }).isCorrect, false);
+});
+
+test('fill-in-blank accepts tilde variants and falls back to the stored key grammar', () => {
+  const blanks = [{ id: 'b1', accepts: ["has visited~'s visited"] }];
+  assert.equal(gradeFillInBlank({ studentAnswer: [{ id: 'b1', text: "'s visited" }], blanks }).isCorrect, true);
+  assert.equal(gradeFillInBlank({ studentAnswer: [{ id: 'b1', text: 'has visited' }], blanks }).isCorrect, true);
+
+  assert.deepEqual(parseBlankKeyDefinitions("b1::has visited~'s visited|b2::twice"), [
+    { id: 'b1', accepts: ['has visited', "'s visited"], caseSensitive: false, label: '' },
+    { id: 'b2', accepts: ['twice'], caseSensitive: false, label: '' }
+  ]);
+
+  const fromKey = gradeFillInBlank({
+    studentAnswer: [{ id: 'b1', text: 'Has visited.' }],
+    blanks: [],
+    correctAnswer: "b1::has visited~'s visited"
+  });
+  assert.equal(fromKey.isCorrect, true);
+  assert.equal(fromKey.detail.matched, 1);
+
+  const described = gradeFillInBlank({
+    studentAnswer: 'b1: has visited',
+    blanks: [{ id: 'b1', accepts: ['has visited'] }]
+  });
+  assert.equal(described.isCorrect, true);
+
+  const multiDescribed = decodeResponseMap('b1: has visited; b2: twice');
+  assert.deepEqual(multiDescribed, { b1: 'has visited', b2: 'twice' });
 });
 
 test('numeric response grading keeps the raw input for diagnostics', () => {

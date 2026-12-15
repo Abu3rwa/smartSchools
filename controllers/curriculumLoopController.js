@@ -19,6 +19,7 @@ import { currentUnitService } from '../services/curriculumLoop/currentUnitServic
 import { adminSummaryService } from '../services/curriculumLoop/adminSummaryService.js';
 import { lastSeenService } from '../services/curriculumLoop/lastSeenService.js';
 import { standardEvidenceSetAsideService } from '../services/curriculumLoop/standardEvidenceSetAsideService.js';
+import { acceptStandardAnswerService } from '../services/curriculumLoop/acceptStandardAnswerService.js';
 import { teacherCheckService } from '../services/curriculumLoop/teacherCheckService.js';
 import { narrativeService } from '../services/curriculumLoop/narrativeService.js';
 import { sendPrintableHtml } from '../utils/printableHtml.js';
@@ -77,6 +78,7 @@ export const createCurriculumLoopController = ({
     summaryService = adminSummaryService,
     visitService = lastSeenService,
     setAsideStore = standardEvidenceSetAsideService,
+    answerOverrideService = acceptStandardAnswerService,
     teacherCheckStore = teacherCheckService,
     narrative = narrativeService
 } = {}) => ({
@@ -279,6 +281,15 @@ export const createCurriculumLoopController = ({
         req,
         id: req.params.id
     })),
+    acceptStandardAnswerController: createJsonHandler(200, ({ req }) => answerOverrideService.acceptAnswer({
+        req,
+        ...unitScope(req),
+        standardId: req.params.standardId,
+        questionKey: req.body.questionKey,
+        questionText: req.body.questionText,
+        answer: req.body.answer,
+        reason: req.body.reason
+    })),
     saveTeacherCheckController: createJsonHandler(200, ({ req }) => teacherCheckStore.saveCheck({
         req,
         ...unitScope(req),
@@ -357,6 +368,7 @@ export const {
     recordResponsesVisitController: recordResponsesVisit,
     createStandardSetAsideController: createStandardSetAside,
     restoreStandardSetAsideController: restoreStandardSetAside,
+    acceptStandardAnswerController: acceptStandardAnswer,
     saveTeacherCheckController: saveTeacherCheck,
     getUnitNarrativeController: getUnitNarrative,
     polishUnitNarrativeController: polishUnitNarrative,

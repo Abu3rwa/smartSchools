@@ -1,10 +1,11 @@
-import { resolvePracticeQuestionType } from '../../constants/practiceQuestionTypes.js';
+import { resolvePracticeQuestionType, PRACTICE_VARIANT_SEPARATOR } from '../../constants/practiceQuestionTypes.js';
 import { normalizeShortText } from '../../validators/mapPracticeValidators.js';
 import {
   decodeOrderingResponse,
   decodeResponseMap,
   encodeOrderingKey,
-  gradeNumericAgainstRule
+  gradeNumericAgainstRule,
+  parseBlankKeyDefinitions
 } from './answerFormat.js';
 import { rationalToText } from './numericAnswer.js';
 
@@ -135,32 +136,44 @@ export const gradeOrdering = ({ studentAnswer, orderingItems = [] }) => {
   };
 };
 
-const normalizeBlankAnswer = (value, { caseSensitive = false } = {}) => {
+export const normalizeBlankAnswer = (value, { caseSensitive = false } = {}) => {
   const text = String(value ?? '')
     .normalize('NFKC')
-    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u2018\u2019\u02BC]/g, "'")
     .replace(/[\u201C\u201D]/g, '"')
     .replace(/[\u2010-\u2015]/g, '-')
     .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^["]+|["]+$/g, '')
+    .replace(/[.,!?;:]+$/g, '')
     .trim();
-  if (caseSensitive) return text.replace(/[.,!?;:]+$/g, '').trim();
+  if (caseSensitive) return text;
   // Students answer in sentences: "the Nile" and "Nile." must both match the authored blank.
   return text
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s']/gu, ' ')
     .replace(/\b(a|an|the)\b/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 };
 
-export const gradeFillInBlank = ({ studentAnswer, blanks = [] }) => {
-  const definitions = blanks
+const splitBlankAccepts = (value) => (Array.isArray(value) ? value : [value])
+  .flatMap((entry) => String(entry ?? '').split(PRACTICE_VARIANT_SEPARATOR))
+  .map((entry) => entry.trim())
+  .filter(Boolean);
+
+export const gradeFillInBlank = ({ studentAnswer, blanks = [], correctAnswer = null }) => {
+  let definitions = (Array.isArray(blanks) ? blanks : [])
     .map((blank, index) => ({
       id: String(blank?.id || `b${index + 1}`),
-      accepts: (Array.isArray(blank?.accepts) ? blank.accepts : [blank?.accepts]).map((entry) => String(entry ?? '').trim()).filter(Boolean),
+      accepts: splitBlankAccepts(blank?.accepts),
       caseSensitive: Boolean(blank?.caseSensitive)
     }))
     .filter((blank) => blank.accepts.length);
+  // A legacy attempt may carry only the authored key string, not the blank list.
+  if (!definitions.length && correctAnswer) {
+    definitions = parseBlankKeyDefinitions(correctAnswer);
+  }
   if (!definitions.length) return REVIEW('no_blanks');
 
   const responses = decodeResponseMap(studentAnswer);
@@ -169,9 +182,11 @@ export const gradeFillInBlank = ({ studentAnswer, blanks = [] }) => {
 
   const detail = definitions.map((blank) => {
     const given = String(responses[blank.id] ?? '').trim();
-    const matched = Boolean(given) && blank.accepts.some((accept) => (
-      normalizeBlankAnswer(given, blank) === normalizeBlankAnswer(accept, blank)
-    ));
+    const normalizedGiven = normalizeBlankAnswer(given, blank);
+    const matched = Boolean(normalizedGiven) && blank.accepts.some((accept) => {
+      const normalizedAccept = normalizeBlankAnswer(accept, blank);
+      return Boolean(normalizedAccept) && normalizedGiven === normalizedAccept;
+    });
     return { id: blank.id, given, accepts: blank.accepts, matched };
   });
   const matched = detail.filter((entry) => entry.matched).length;

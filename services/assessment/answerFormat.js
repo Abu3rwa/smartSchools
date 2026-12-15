@@ -124,6 +124,25 @@ export const renderBlankSegments = (prompt, blanks = []) => {
  * Accepts `answer~also-accepted|second::other` — ids are optional and blanks fall back to
  * positional ids (b1, b2, ...) in the order they appear in the prompt.
  */
+/**
+ * Read the stored key grammar directly (`b1::has visited~'s visited|b2::...`)
+ * when the blank definitions themselves are missing from a legacy attempt.
+ */
+export const parseBlankKeyDefinitions = (value) => {
+  const chunks = splitSegments(value, PRACTICE_PAIR_SEPARATOR);
+  const blanks = [];
+  let position = 0;
+  chunks.forEach((chunk) => {
+    position += 1;
+    const splitIndex = chunk.indexOf(PRACTICE_TERM_SEPARATOR);
+    const id = splitIndex === -1 ? `b${position}` : chunk.slice(0, splitIndex).trim();
+    const body = splitIndex === -1 ? chunk : chunk.slice(splitIndex + PRACTICE_TERM_SEPARATOR.length);
+    const accepts = Array.from(new Set(splitSegments(body, PRACTICE_VARIANT_SEPARATOR)));
+    if (id && accepts.length) blanks.push({ id, accepts, caseSensitive: false, label: '' });
+  });
+  return blanks;
+};
+
 export const parseBlankDefinitions = (value, prompt) => {
   const tokenIds = findBlankTokens(prompt);
   if (!tokenIds.length) {
@@ -271,12 +290,23 @@ export const decodeResponseMap = (response) => {
     }
   }
   const values = {};
+  let paired = 0;
   splitSegments(raw, PRACTICE_PAIR_SEPARATOR).forEach((chunk) => {
     const splitIndex = chunk.indexOf(PRACTICE_TERM_SEPARATOR);
     if (splitIndex === -1) return;
     values[chunk.slice(0, splitIndex).trim()] = chunk.slice(splitIndex + PRACTICE_TERM_SEPARATOR.length).trim();
+    paired += 1;
   });
-  return values;
+  if (paired > 0) return values;
+
+  // Stored descriptions use "b1: value; b2: value" (single colon, semicolons).
+  const described = {};
+  raw.split(';').forEach((chunk) => {
+    const match = chunk.trim().match(/^([A-Za-z][A-Za-z0-9_-]*)\s*:\s*(.*)$/);
+    if (!match) return;
+    described[match[1]] = match[2].trim().replace(/^—$/, '');
+  });
+  return described;
 };
 
 export const describeObjectiveAnswer = (grade) => {

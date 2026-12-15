@@ -235,6 +235,17 @@ export const setAsideBodySchema = z.object({
     reason: z.string().trim().min(3, 'A reason is required').max(500)
 }).passthrough();
 
+export const standardAnswerOverrideParamSchema = z.object({
+    standardId: objectIdString
+}).passthrough();
+
+export const acceptStandardAnswerBodySchema = z.object({
+    questionKey: z.string().trim().min(1, 'A question is required').max(600),
+    questionText: z.string().trim().max(2000).optional(),
+    answer: z.string().trim().min(1, 'An answer is required').max(500),
+    reason: z.string().trim().max(500).optional()
+}).passthrough();
+
 export const setAsideIdParamSchema = z.object({
     id: objectIdString
 }).passthrough();

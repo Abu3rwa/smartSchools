@@ -135,3 +135,14 @@ test('the option breakdown covers every chosen answer, correct ones included', (
         { option: 'C', count: 1, percent: 25 }
     ]);
 });
+
+test('wrong answer counts and evidence source types are carried on the item', () => {
+    const rows = [
+        { ...questionRow('std-1', [{ questionKey: 'Q1', isCorrect: false, chosenOption: 'A' }]), sourceType: 'in_app_quiz' },
+        { ...questionRow('std-1', [{ questionKey: 'Q1', isCorrect: false, chosenOption: 'A' }]), sourceType: 'standards_test' },
+        { ...questionRow('std-1', [{ questionKey: 'Q1', isCorrect: true, chosenOption: 'C' }]), sourceType: 'in_app_quiz' }
+    ];
+    const [item] = analyseItems({ evidenceRows: rows, standardId: 'std-1' });
+    assert.deepEqual(item.wrongAnswers, [{ option: 'A', count: 2 }]);
+    assert.deepEqual(item.sourceTypes.sort(), ['in_app_quiz', 'standards_test']);
+});

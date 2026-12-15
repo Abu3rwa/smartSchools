@@ -244,6 +244,15 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
+    async acceptStandardAnswer({ classId, subjectId, academicYear, standardId, questionKey, questionText, answer, reason }) {
+        const response = await api.post(
+            `/curriculum-loop/standards/${encodeURIComponent(standardId)}/accept-answer`,
+            { questionKey, questionText, answer, ...(reason ? { reason } : {}) },
+            { params: scopeParams({ classId, subjectId, academicYear }) }
+        );
+        return toData(response);
+    },
+
     async saveTeacherCheck({ classId, subjectId, academicYear, payload }) {
         const response = await api.put(
             '/curriculum-loop/teacher-checks',

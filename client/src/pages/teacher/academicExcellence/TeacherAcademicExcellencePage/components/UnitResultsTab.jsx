@@ -206,6 +206,7 @@ const UnitResultsTab = ({
   const [drawerBusy, setDrawerBusy] = useState(false);
   const [drawerSaved, setDrawerSaved] = useState(false);
   const [evidenceBusyId, setEvidenceBusyId] = useState('');
+  const [acceptAnswerBusy, setAcceptAnswerBusy] = useState(false);
   const [teacherCheckBusy, setTeacherCheckBusy] = useState(false);
   const [overrideTarget, setOverrideTarget] = useState(null);
   const [overrideBusy, setOverrideBusy] = useState(false);
@@ -761,6 +762,33 @@ const UnitResultsTab = ({
     }
   };
 
+  const acceptAnswer = async (standard, item, answer) => {
+    if (allStandards || acceptAnswerBusy) return;
+    setAcceptAnswerBusy(true);
+    try {
+      const result = await curriculumLoopService.acceptStandardAnswer({
+        classId,
+        subjectId,
+        academicYear: effectiveYear,
+        standardId: standard.id,
+        questionKey: item.questionKey,
+        questionText: item.questionText || '',
+        answer
+      });
+      const updated = Number(result?.updated) || 0;
+      if (updated > 0) {
+        toast.success(t('unitResults.itemAnalysis.accept.done', { updated }));
+        refresh();
+      } else {
+        toast.error(t('unitResults.itemAnalysis.accept.none'));
+      }
+    } catch (error) {
+      toast.error(error?.response?.data?.message || t('unitResults.itemAnalysis.accept.failed'));
+    } finally {
+      setAcceptAnswerBusy(false);
+    }
+  };
+
   const saveTeacherCheck = async ({ score, countsYear }) => {
     if (!drawerTarget || teacherCheckBusy) return;
     setTeacherCheckBusy(true);
@@ -1083,6 +1111,7 @@ const UnitResultsTab = ({
           onAssignPractice={!allStandards
             ? (standard, summary, cycle) => reteachActionsFor(standard, summary, cycle).onAssignPractice()
             : undefined}
+          onAcceptAnswer={!allStandards ? acceptAnswer : undefined}
           reteachFor={(standard, summary, cycle) => (
             cycle?.status === 'open' ? reteachActionsFor(standard, summary, cycle) : null
           )}

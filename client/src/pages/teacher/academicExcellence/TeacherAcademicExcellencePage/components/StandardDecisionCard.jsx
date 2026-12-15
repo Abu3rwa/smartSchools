@@ -60,6 +60,7 @@ const StandardDecisionCard = ({
   onExplain,
   onMakeGroup,
   onAssignPractice,
+  onAcceptAnswer,
   reteach
 }) => {
   const [supportOpen, setSupportOpen] = useState(false);
@@ -385,7 +386,13 @@ const StandardDecisionCard = ({
       )}
 
       {assessed > 0 && (
-        <ItemAnalysisPanel items={summary?.itemAnalysis} students={students} t={t} />
+        <ItemAnalysisPanel
+          items={summary?.itemAnalysis}
+          students={students}
+          t={t}
+          readOnly={readOnly}
+          onAcceptAnswer={onAcceptAnswer}
+        />
       )}
 
       {cycle && (

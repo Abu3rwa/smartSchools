@@ -1362,6 +1362,42 @@
   opacity: 0.65;
 }
 
+.ae-item-breakdown-accept {
+  grid-column: 1 / -1;
+}
+
+.ae-item-accept {
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-primary);
+  color: var(--text-accent);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ae-item-accept:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+
+.ae-item-accept:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.ae-item-accept:disabled {
+  color: var(--text-secondary);
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+
+.ae-item-accept-note {
+  margin: 0.3rem 0 0;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+}
+
 .ae-item-students {
   margin-top: 0.15rem;
   font-size: 0.78rem;
