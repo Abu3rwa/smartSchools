@@ -207,8 +207,7 @@ export const createStandardsCollector = ({
         if (tracked.length > 0) {
             facts.push(
                 `Current mastery (all-time): ${tracked.length} standards tracked. ` +
-                `Mastered: ${masteredCount}. Still working on: ${needsReviewCount}. ` +
-                `Not enough answers yet: ${insufficientCount}.`
+                `Mastered: ${masteredCount}. Still working on: ${needsReviewCount}.`
             );
         }
         if (periodRows.length > 0) {

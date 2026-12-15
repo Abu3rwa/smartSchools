@@ -362,14 +362,12 @@
       "noEvidence": "No evidence"
     },
     "reported": {
-      "hint": "Reported levels summarize all evidence for the unit. Provisional levels need more evidence before they count.",
+      "hint": "Reported levels use year-level assessments. Check marks a big jump from the last level.",
       "overridden": "Overridden",
-      "provisional": "Provisional",
       "confirm": "Needs confirmation",
       "shortConfirm": "Check",
       "shortOverridden": "Manual",
-      "legendConfirm": "Big jump from the last level",
-      "legendProvisional": "More evidence needed"
+      "legendConfirm": "Big jump from the last level"
     },
     "reportedLevels": {
       "none": "No level",
@@ -541,7 +539,7 @@
       "title": "Student evidence",
       "close": "Close",
       "evidencePoints": "Evidence points",
-      "occasions": "Assessments",
+      "occasions": "Assessment days",
       "scoredPoints": "Points scored",
       "latest": "Latest evidence",
       "source": "Source",
@@ -689,11 +687,11 @@
       "supportRunningHint": "Students are working through support. Check back after the re-check.",
       "onTrack": "On track",
       "onTrackHint": "No student is not yet secure. Nothing to do.",
-      "notEnough": "Not enough answers yet",
-      "notEnoughHint": "Too few answers to suggest a response. Keep collecting evidence."
+      "notEnough": "No scores yet",
+      "notEnoughHint": "No student has a score for this standard yet. Assess it to get a suggested response."
     },
     "why": {
-      "notEnough": "{{assessed}} answers so far; {{minPoints}} are needed to suggest a response.",
+      "notEnough": "No student has a score for this standard yet.",
       "readyToClose": "{{metAfterSupport}} of {{supported}} supported students met the standard.",
       "supportRunning": "{{supported}} students are in a support round.",
       "onTrack": "{{met}} of {{assessed}} assessed students met the standard.",
@@ -856,7 +854,8 @@
     "policy": {
       "heading": "Assessment & mastery policy",
       "intro": "These defaults decide when a standard counts as mastered and which reported level a student receives. Changes are recorded in the history below.",
-      "sufficiencyHeading": "Evidence sufficiency",
+      "sufficiencyHeading": "Evidence rule",
+      "sufficiencyRule": "Any scored answer gives Met or Not yet right away. One year-level assessment sets the reported level.",
       "reassessmentHeading": "Reassessment",
       "historyHeading": "Recent changes",
       "historyEmpty": "No policy changes recorded yet.",
@@ -878,14 +877,11 @@
         "levelCount": "3, 4, or 5 levels. Meets is level 3 (or 4 on a five-level scale).",
         "meetsPercent": "Accuracy at or above this is Meets (70–90%).",
         "developingPercent": "Accuracy at or above this, but below Meets, is Developing (40–60%).",
-        "instructionalMinPoints": "Below this many points, the current status shows as not enough evidence.",
-        "reportedMinPoints": "Points needed across occasions before a reported level is shown.",
-        "reportedMinOccasions": "Separate assessment occasions needed before a reported level is shown.",
-        "aggregation": "How evidence points combine into one score.",
+        "aggregation": "How scores from different days combine into one.",
         "latestWeight": "Used by the decaying average (0.5–0.8).",
         "consistencyLevelJump": "A swing this many levels between scores is flagged for confirmation.",
         "reassessmentMax": "0 means no limit.",
-        "reassessmentScoring": "Which score counts when a standard is reassessed.",
+        "reassessmentScoring": "Which score counts after a reassessment. Used only with Latest score.",
         "correctiveRequired": "A reteach or practice action must be recorded before a re-check."
       },
       "aggregations": {
@@ -948,8 +944,8 @@
         "heading": "Read Unit results",
         "points": [
           "Open Academic Excellence and choose the Unit results tab, then the class, subject and unit.",
-          "Current status (for teaching) uses the latest evidence and the minimum-points bar; below the bar a cell reads Not enough evidence.",
-          "Reported level follows the school policy. It stays Provisional until enough points and occasions exist, and Needs confirmation after a big jump.",
+          "Current status (for teaching) uses the latest evidence: any scored answer shows Met or Not yet.",
+          "Reported level uses year-level assessments; one is enough. It shows Needs confirmation after a big jump.",
           "Each cell shows a symbol and a word, never colour alone. A tilde means the score covers the whole assessment. Flags show absences and a support plan.",
           "Suggested response per standard: no reteach needed, a few students, a small group, or the whole class."
         ]

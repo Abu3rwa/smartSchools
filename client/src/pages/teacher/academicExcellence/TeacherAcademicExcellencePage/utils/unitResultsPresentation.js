@@ -37,7 +37,7 @@ export const reportedLevelPresentation = (level, levelCount = 4) => {
   return { tone: 'exceeds', labelKey: 'unitResults.reportedLevels.exceeds' };
 };
 
-// The badges shown beside a reported level: override, provisional, confirm.
+// The badges shown beside a reported level: override, confirm.
 export const reportedBadges = (reported = {}) => {
   const badges = [];
   if (reported.overridden) {
@@ -47,7 +47,6 @@ export const reportedBadges = (reported = {}) => {
       shortKey: 'unitResults.reported.shortOverridden'
     });
   }
-  if (reported.provisional) badges.push({ tone: 'provisional', labelKey: 'unitResults.reported.provisional' });
   if (reported.needsConfirmation) {
     badges.push({
       tone: 'confirm',
@@ -59,9 +58,8 @@ export const reportedBadges = (reported = {}) => {
 };
 
 // The one short word a grid cell shows under the level. Overridden stands above
-// the rest because it is the teacher's own decision; a jump check is more
-// urgent than the low-evidence note when both apply.
-const CELL_MARKER_PRIORITY = ['overridden', 'confirm', 'provisional'];
+// the jump check because it is the teacher's own decision.
+const CELL_MARKER_PRIORITY = ['overridden', 'confirm'];
 
 export const reportedCellMarker = (reported = {}) => {
   const badges = reportedBadges(reported);
@@ -132,15 +130,15 @@ export const indexSummaries = (summaries = []) => {
 
 // "Start here" shows up to `max` standards whose suggested response is more
 // than "keep collecting evidence", in the order the summaries arrive (priority
-// first, then most not yet), and only when enough students were assessed.
-export const selectStartHere = (standards = [], summaries = [], { minPoints = 3, max = 3 } = {}) => {
+// first, then most not yet), and only when at least one student was assessed.
+export const selectStartHere = (standards = [], summaries = [], { max = 3 } = {}) => {
   const summaryMap = indexSummaries(summaries);
   const items = [];
   for (const standard of Array.isArray(standards) ? standards : []) {
     const summary = summaryMap.get(standard.id);
     if (!summary || !summary.decision || summary.decision === 'none') continue;
     const assessed = (Number(summary.met) || 0) + (Number(summary.notYet) || 0);
-    if (assessed < minPoints) continue;
+    if (assessed === 0) continue;
     items.push({ standard, summary, assessed });
     if (items.length >= max) break;
   }

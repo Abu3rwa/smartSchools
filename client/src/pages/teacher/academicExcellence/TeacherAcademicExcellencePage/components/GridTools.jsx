@@ -10,7 +10,6 @@ import Legend from './Legend';
 const STATUS_LEVELS = [
   ['met', 'met'],
   ['not_yet', 'notYet'],
-  ['insufficient', 'insufficient'],
   ['no_evidence', 'noEvidence']
 ];
 

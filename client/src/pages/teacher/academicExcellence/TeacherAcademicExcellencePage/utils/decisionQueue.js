@@ -74,11 +74,10 @@ export const sortQueueCards = (cards = [], sort = DEFAULT_QUEUE_SORT) => {
     .map((entry) => entry.card);
 };
 
-// "Not enough answers" is the engine's own instructional minimum, not a
-// second threshold invented here.
-export const laneForStandard = ({ summary, cycle, minPoints = 3 } = {}) => {
+// One student with a score is enough to suggest a response.
+export const laneForStandard = ({ summary, cycle } = {}) => {
   const assessed = assessedOf(summary);
-  if (assessed === 0 || assessed < count(minPoints)) return 'not_enough';
+  if (assessed === 0) return 'not_enough';
   if (cycle?.status === 'open') {
     return cycle.outcomes?.readyToClose ? 'ready_to_close' : 'support_running';
   }
@@ -158,13 +157,13 @@ export const suggestionRuleFor = ({ decision, reteach, masteryThreshold } = {}) 
   return { key, values: { wholeClassPercent, individualMax, masteryThreshold: mastery } };
 };
 
-export const whyForStandard = ({ summary, cycle, minPoints = 3, reteach, masteryThreshold } = {}) => {
-  const lane = laneForStandard({ summary, cycle, minPoints });
+export const whyForStandard = ({ summary, cycle, reteach, masteryThreshold } = {}) => {
+  const lane = laneForStandard({ summary, cycle });
   const assessed = assessedOf(summary);
   const notYet = count(summary.notYet);
   const met = count(summary.met);
   if (lane === 'not_enough') {
-    return { key: 'responses.why.notEnough', values: { assessed, minPoints: count(minPoints) || 3 } };
+    return { key: 'responses.why.notEnough', values: {} };
   }
   if (lane === 'ready_to_close') {
     return {
@@ -194,18 +193,18 @@ export const whyForStandard = ({ summary, cycle, minPoints = 3, reteach, mastery
   return rule ? { ...why, rule } : why;
 };
 
-// A standard may be moved on in bulk only when the engine already sees no
-// student not yet secure, the answers are enough to say so, and no support
-// round is still open.
-export const isBulkMoveOnEligible = ({ summary, cycle, minPoints = 3 } = {}) => {
+// A standard may be moved on in bulk only when at least one student has a
+// score, the engine sees no student not yet secure, and no support round is
+// still open.
+export const isBulkMoveOnEligible = ({ summary, cycle } = {}) => {
   const assessed = assessedOf(summary);
-  if (assessed < count(minPoints) || count(summary?.notYet) > 0) return false;
+  if (assessed === 0 || count(summary?.notYet) > 0) return false;
   if (cycle?.status === 'open') return false;
   if (cycle?.decision === 'move_on' || cycle?.decision === 'extend') return false;
   return true;
 };
 
-export const selectBulkMoveOnCandidates = ({ standards = [], summaries = [], cyclesByStandard, minPoints = 3 } = {}) => {
+export const selectBulkMoveOnCandidates = ({ standards = [], summaries = [], cyclesByStandard } = {}) => {
   const summaryById = new Map(
     (Array.isArray(summaries) ? summaries : []).map((summary) => [String(summary.standardId), summary])
   );
@@ -214,7 +213,7 @@ export const selectBulkMoveOnCandidates = ({ standards = [], summaries = [], cyc
     const summary = summaryById.get(String(standard.id));
     if (!summary) continue;
     const cycle = cyclesByStandard?.get(String(standard.id)) || null;
-    if (isBulkMoveOnEligible({ summary, cycle, minPoints })) {
+    if (isBulkMoveOnEligible({ summary, cycle })) {
       candidates.push({ standard, summary, cycle });
     }
   }
@@ -280,7 +279,6 @@ export const buildQueueCards = ({
   standards = [],
   summaries = [],
   cyclesByStandard,
-  minPoints = 3,
   reteach,
   recheckUsageByStandard
 } = {}) => {
@@ -292,14 +290,14 @@ export const buildQueueCards = ({
     const summary = summaryById.get(String(standard.id)) || null;
     if (!summary) continue;
     const cycle = cyclesByStandard?.get(String(standard.id)) || null;
-    const lane = laneForStandard({ summary, cycle, minPoints });
+    const lane = laneForStandard({ summary, cycle });
     cards.push({
       standard,
       summary,
       cycle,
       lane,
       primary: primaryActionFor({ lane, decision: summary.decision }),
-      why: whyForStandard({ summary, cycle, minPoints, reteach, masteryThreshold: standard.masteryThreshold }),
+      why: whyForStandard({ summary, cycle, reteach, masteryThreshold: standard.masteryThreshold }),
       recheck: recheckUsageFor(recheckUsageByStandard, standard.id)
     });
   }

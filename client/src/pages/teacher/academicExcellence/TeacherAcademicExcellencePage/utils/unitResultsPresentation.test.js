@@ -133,22 +133,21 @@ test('reported badges appear only for the flags that are set', () => {
   const badges = reportedBadges({ overridden: true, provisional: true, needsConfirmation: true });
   assert.deepEqual(
     badges.map((badge) => badge.tone),
-    ['overridden', 'provisional', 'confirm']
+    ['overridden', 'confirm']
   );
   assert.deepEqual(
     badges.map((badge) => badge.labelKey),
     [
       'unitResults.reported.overridden',
-      'unitResults.reported.provisional',
       'unitResults.reported.confirm'
     ]
   );
-  assert.equal(badges[2].shortKey, 'unitResults.reported.shortConfirm');
+  assert.equal(badges[1].shortKey, 'unitResults.reported.shortConfirm');
 });
 
 test('the cell shows one short marker, preferring the teacher\'s own decision then a check', () => {
   assert.equal(reportedCellMarker({}), null);
-  assert.equal(reportedCellMarker({ provisional: true }).tone, 'provisional');
+  assert.equal(reportedCellMarker({ provisional: true }), null);
   assert.equal(reportedCellMarker({ provisional: true, needsConfirmation: true }).tone, 'confirm');
   assert.equal(
     reportedCellMarker({ overridden: true, provisional: true, needsConfirmation: true }).tone,
@@ -222,7 +221,7 @@ test('Start here keeps actionable summaries in order, up to three', () => {
   const summaries = [
     { standardId: 'a', decision: 'small_group', met: 1, notYet: 3 },   // assessed 4 → keep
     { standardId: 'b', decision: 'none', met: 5, notYet: 0 },          // none → skip
-    { standardId: 'c', decision: 'individual', met: 0, notYet: 2 },    // assessed 2 < 3 → skip
+    { standardId: 'c', decision: 'individual', met: 0, notYet: 0 },    // nobody assessed → skip
     { standardId: 'd', decision: 'whole_class', met: 2, notYet: 3 }    // assessed 5 → keep
   ];
   const items = selectStartHere(standards, summaries);
@@ -230,19 +229,18 @@ test('Start here keeps actionable summaries in order, up to three', () => {
   assert.equal(items[0].assessed, 4);
 });
 
-test('Start here respects a custom minimum and cap', () => {
+test('Start here needs only one assessed student and respects the cap', () => {
   const standards = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
   const summaries = standards.map((standard) => ({
     standardId: standard.id,
     decision: 'individual',
     met: 0,
-    notYet: 2
+    notYet: 1
   }));
   assert.deepEqual(
-    selectStartHere(standards, summaries, { minPoints: 2, max: 2 }).map((item) => item.standard.id),
+    selectStartHere(standards, summaries, { max: 2 }).map((item) => item.standard.id),
     ['a', 'b']
   );
-  assert.deepEqual(selectStartHere(standards, summaries, { minPoints: 5 }), []);
 });
 
 test('Start here tolerates missing summaries and missing arrays', () => {

@@ -61,7 +61,6 @@ const NumberField = ({ value, min, max, step = 1, disabled, onChange, label }) =
 const AssessmentPolicySettings = ({ settings, updateSettingField }) => {
   const { t } = useFeatureNamespaces("curriculumLoop");
   const policy = settings?.assessmentPolicy || {};
-  const sufficiency = policy.sufficiency || {};
   const reassessment = policy.reassessment || {};
   const history = Array.isArray(settings?.assessmentPolicyHistory)
     ? settings.assessmentPolicyHistory.slice(-5).reverse()
@@ -110,33 +109,7 @@ const AssessmentPolicySettings = ({ settings, updateSettingField }) => {
       </SettingsRow>
 
       <strong style={{ fontSize: "0.9rem", marginTop: "0.75rem" }}>{t("settings.policy.sufficiencyHeading")}</strong>
-      <SettingsRow label={fieldLabel("sufficiency.instructionalMinPoints")} hint={t("settings.policy.hints.instructionalMinPoints")}>
-        <NumberField
-          value={sufficiency.instructionalMinPoints ?? 3}
-          min={1}
-          max={6}
-          label={fieldLabel("sufficiency.instructionalMinPoints")}
-          onChange={(v) => field("sufficiency.instructionalMinPoints", v)}
-        />
-      </SettingsRow>
-      <SettingsRow label={fieldLabel("sufficiency.reportedMinPoints")} hint={t("settings.policy.hints.reportedMinPoints")}>
-        <NumberField
-          value={sufficiency.reportedMinPoints ?? 6}
-          min={4}
-          max={20}
-          label={fieldLabel("sufficiency.reportedMinPoints")}
-          onChange={(v) => field("sufficiency.reportedMinPoints", v)}
-        />
-      </SettingsRow>
-      <SettingsRow label={fieldLabel("sufficiency.reportedMinOccasions")} hint={t("settings.policy.hints.reportedMinOccasions")}>
-        <NumberField
-          value={sufficiency.reportedMinOccasions ?? 2}
-          min={1}
-          max={4}
-          label={fieldLabel("sufficiency.reportedMinOccasions")}
-          onChange={(v) => field("sufficiency.reportedMinOccasions", v)}
-        />
-      </SettingsRow>
+      <p className="admin-ae-setting-note">{t("settings.policy.sufficiencyRule")}</p>
 
       <SettingsRow label={fieldLabel("aggregation")} hint={t("settings.policy.hints.aggregation")}>
         <select

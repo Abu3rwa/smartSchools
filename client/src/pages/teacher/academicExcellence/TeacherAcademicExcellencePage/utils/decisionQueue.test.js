@@ -43,9 +43,10 @@ const openCycle = (overrides = {}) => ({
   ...overrides
 });
 
-test('not enough answers when the engine has fewer than the instructional minimum', () => {
-  assert.equal(laneForStandard({ summary: summary({ met: 1, notYet: 1 }), minPoints: 3 }), 'not_enough');
+test('not enough answers only when no student has a score', () => {
   assert.equal(laneForStandard({ summary: summary({ met: 0, notYet: 0 }) }), 'not_enough');
+  assert.equal(laneForStandard({ summary: summary({ met: 1, notYet: 0, decision: 'move_on' }) }), 'on_track');
+  assert.equal(laneForStandard({ summary: summary({ met: 0, notYet: 1, decision: 'individual' }) }), 'needs_decision');
   assert.equal(assessedOf(summary({ met: 2, notYet: 1 })), 3);
 });
 
@@ -101,8 +102,8 @@ test('the main button follows the engine suggestion, never invents one', () => {
 
 test('the why line carries the real numbers behind each lane', () => {
   assert.deepEqual(
-    whyForStandard({ summary: summary({ met: 1, notYet: 1 }), minPoints: 3 }),
-    { key: 'responses.why.notEnough', values: { assessed: 2, minPoints: 3 } }
+    whyForStandard({ summary: summary({ met: 0, notYet: 0 }) }),
+    { key: 'responses.why.notEnough', values: {} }
   );
   assert.deepEqual(
     whyForStandard({ summary: summary({ met: 3, notYet: 1, decision: 'individual' }) }),
@@ -195,6 +196,10 @@ test('bulk move-on only takes standards the engine already sees as secure', () =
   );
   assert.equal(
     isBulkMoveOnEligible({ summary: summary({ met: 1, notYet: 0 }) }),
+    true
+  );
+  assert.equal(
+    isBulkMoveOnEligible({ summary: summary({ met: 0, notYet: 0 }) }),
     false
   );
   assert.equal(

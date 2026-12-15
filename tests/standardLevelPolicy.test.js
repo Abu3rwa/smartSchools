@@ -54,7 +54,7 @@ test('a 3 on the 0–4 scale is met even below the percent threshold', () => {
     assert.equal(result.status, 'met');
 });
 
-test('below both bars is not_yet once points are sufficient', () => {
+test('below both bars is not_yet', () => {
     const result = currentStatusFor({
         evidenceRows: [row({ percent: 79, scale4: 2.9, scoredPoints: 3 })],
         standard: standard()
@@ -75,30 +75,35 @@ test('rows for another standard are ignored', () => {
     assert.equal(result.status, 'no_evidence');
 });
 
-test('insufficient evidence when total scored points are below the instructional bar', () => {
+test('one scored answer is enough for a current status', () => {
     const result = currentStatusFor({
         evidenceRows: [row({ percent: 90, scoredPoints: 1 }), row({ percent: 90, scoredPoints: 1, occasionDate: '2026-11-02' })],
         standard: standard()
     });
-    assert.equal(result.status, 'insufficient');
+    assert.equal(result.status, 'met');
     assert.equal(result.scoredPoints, 2);
     assert.equal(result.occasions, 2);
     assert.equal(result.latestMet, true);
 });
 
-test('the instructional bar is configurable and defaults to 3', () => {
+test('a low score on thin evidence is not_yet, never hidden as insufficient', () => {
     assert.equal(
-        currentStatusFor({ evidenceRows: [row({ scoredPoints: 2 })], standard: standard() }).status,
-        'insufficient'
+        currentStatusFor({ evidenceRows: [row({ percent: 0, scoredPoints: 2 })], standard: standard() }).status,
+        'not_yet'
     );
     assert.equal(
-        currentStatusFor({
-            evidenceRows: [row({ scoredPoints: 2 })],
-            standard: standard(),
-            policy: { sufficiency: { instructionalMinPoints: 2 } }
-        }).status,
-        'met'
+        currentStatusFor({ evidenceRows: [row({ percent: 30, scoredPoints: 1 })], standard: standard() }).status,
+        'not_yet'
     );
+});
+
+test('saved sufficiency numbers no longer change the current status', () => {
+    const result = currentStatusFor({
+        evidenceRows: [row({ percent: 90, scoredPoints: 1 })],
+        standard: standard(),
+        policy: { sufficiency: { instructionalMinPoints: 6 } }
+    });
+    assert.equal(result.status, 'met');
 });
 
 test('formative-only evidence still drives the current status', () => {
@@ -175,14 +180,20 @@ test('the teaching-only flag alone bars a summative-looking row from the reporte
     assert.equal(result.scoredPoints, 0);
 });
 
-test('a single summative occasion is provisional and never reported as final', () => {
+test('one summative assessment sets a firm reported level', () => {
     const result = reportedLevelFor({ evidenceRows: [row({ percent: 85, scoredPoints: 4 })], standard: standard() });
     assert.equal(result.level, 3);
-    assert.equal(result.provisional, true);
+    assert.equal(result.provisional, false);
     assert.equal(result.occasions, 1);
 });
 
-test('6 points across 2 occasions clears the reported sufficiency bar', () => {
+test('one gradebook mark on one day is a firm reported level', () => {
+    const result = reportedLevelFor({ evidenceRows: [row({ percent: 90, scoredPoints: 1 })], standard: standard() });
+    assert.equal(result.level, 3);
+    assert.equal(result.provisional, false);
+});
+
+test('two occasions are reported with their combined points', () => {
     const result = reportedLevelFor({
         evidenceRows: [
             row({ percent: 85, scoredPoints: 3, occasionDate: '2026-11-01', date: '2026-11-01T00:00:00.000Z' }),
@@ -196,15 +207,47 @@ test('6 points across 2 occasions clears the reported sufficiency bar', () => {
     assert.equal(result.scoredPoints, 6);
 });
 
-test('5 points over 2 occasions stays provisional', () => {
+test('saved sufficiency numbers no longer make a reported level provisional', () => {
     const result = reportedLevelFor({
-        evidenceRows: [
-            row({ percent: 85, scoredPoints: 3, occasionDate: '2026-11-01', date: '2026-11-01T00:00:00.000Z' }),
-            row({ percent: 85, scoredPoints: 2, occasionDate: '2026-11-08', date: '2026-11-08T00:00:00.000Z' })
-        ],
-        standard: standard()
+        evidenceRows: [row({ percent: 85, scoredPoints: 2 })],
+        standard: standard(),
+        policy: { sufficiency: { reportedMinPoints: 20, reportedMinOccasions: 4 } }
     });
-    assert.equal(result.provisional, true);
+    assert.equal(result.provisional, false);
+});
+
+// ── teacher quick score (0–4) in the reported level ─────────────────────────
+
+const quickScore = (score, overrides = {}) => row({
+    sourceType: 'teacher_check',
+    percent: score * 25,
+    scale4: score,
+    scoredPoints: 3,
+    precision: 'whole_assessment',
+    ...overrides
+});
+
+test('a quick score of 3 is Meets in both views on the default scale', () => {
+    assert.equal(currentStatusFor({ evidenceRows: [quickScore(3)], standard: standard() }).status, 'met');
+    assert.equal(reportedLevelFor({ evidenceRows: [quickScore(3)], standard: standard() }).level, 3);
+});
+
+test('quick scores map 0–1 Beginning, 2 Developing, 3 Meets, 4 top on a 4-level scale', () => {
+    const levelOf = (score) => reportedLevelFor({ evidenceRows: [quickScore(score)], standard: standard() }).level;
+    assert.deepEqual([0, 1, 2, 3, 4].map(levelOf), [1, 1, 2, 3, 4]);
+});
+
+test('quick scores follow the school cuts on 3- and 5-level scales', () => {
+    const levelOf = (score, policy) => reportedLevelFor({ evidenceRows: [quickScore(score)], standard: standard(), policy }).level;
+    const three = { levelCount: 3, meetsPercent: 90, developingPercent: 60 };
+    assert.deepEqual([1, 2, 3, 4].map((score) => levelOf(score, three)), [1, 2, 3, 3]);
+    const five = { levelCount: 5, meetsPercent: 75, developingPercent: 40 };
+    assert.deepEqual([1, 2, 3, 4].map((score) => levelOf(score, five)), [1, 2, 4, 5]);
+});
+
+test('only teacher quick scores are placed on the level cuts', () => {
+    const quiz = row({ percent: 75, scale4: 3 });
+    assert.equal(reportedLevelFor({ evidenceRows: [quiz], standard: standard() }).level, 2);
 });
 
 test('the latest summative occasion decides by default', () => {

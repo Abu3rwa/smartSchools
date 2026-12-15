@@ -8,12 +8,7 @@ const POLICY_DEFAULTS = {
     developingPercent: 50,
     aggregation: 'latest',
     latestWeight: 0.65,
-    consistencyLevelJump: 2,
-    sufficiency: {
-        instructionalMinPoints: 3,
-        reportedMinPoints: 6,
-        reportedMinOccasions: 2
-    }
+    consistencyLevelJump: 2
 };
 
 const rowTime = (row) => {
@@ -49,15 +44,12 @@ const rowsForStandard = (evidenceRows, standard) => {
 const countOccasions = (rows) => new Set(rows.map(occasionKeyOf)).size;
 
 /**
- * Current status for teaching (A4). Uses evidence of every purpose and the
- * latest row against the standard's own threshold, but reports `insufficient`
- * while the total scored points are below the instructional bar.
+ * Current status for teaching (A4). Uses evidence of every purpose; the latest
+ * row against the standard's own threshold decides. Any scored evidence is
+ * enough, so a low score always reads as not_yet. The stored sufficiency
+ * settings are no longer read.
  */
-export const currentStatusFor = ({ evidenceRows = [], standard = {}, policy = {} } = {}) => {
-    const minPoints = toFinite(
-        policy?.sufficiency?.instructionalMinPoints,
-        POLICY_DEFAULTS.sufficiency.instructionalMinPoints
-    );
+export const currentStatusFor = ({ evidenceRows = [], standard = {} } = {}) => {
     const rows = rowsForStandard(evidenceRows, standard);
 
     if (rows.length === 0) {
@@ -73,7 +65,7 @@ export const currentStatusFor = ({ evidenceRows = [], standard = {}, policy = {}
     const met = (scale4 !== null && scale4 >= MASTERY_SCALE4)
         || (Number.isFinite(percent) && percent >= thresholdFor(standard));
 
-    const status = scoredPoints < minPoints ? 'insufficient' : (met ? 'met' : 'not_yet');
+    const status = met ? 'met' : 'not_yet';
 
     return {
         status,
@@ -101,20 +93,6 @@ const policyValue = (policy) => {
             : base.aggregation,
         latestWeight: Math.max(0.5, Math.min(0.8, toFinite(policy?.latestWeight, base.latestWeight))),
         consistencyLevelJump: Math.max(1, toFinite(policy?.consistencyLevelJump, base.consistencyLevelJump)),
-        sufficiency: {
-            instructionalMinPoints: toFinite(
-                policy?.sufficiency?.instructionalMinPoints,
-                base.sufficiency.instructionalMinPoints
-            ),
-            reportedMinPoints: toFinite(
-                policy?.sufficiency?.reportedMinPoints,
-                base.sufficiency.reportedMinPoints
-            ),
-            reportedMinOccasions: toFinite(
-                policy?.sufficiency?.reportedMinOccasions,
-                base.sufficiency.reportedMinOccasions
-            )
-        },
         reassessmentScoring: ['latest', 'highest_of_last_two'].includes(policy?.reassessment?.scoring)
             ? policy.reassessment.scoring
             : 'latest'
@@ -215,11 +193,26 @@ const aggregatePercent = (occasions, resolved) => {
     return percents[percents.length - 1];
 };
 
+// A teacher quick score is a 0–4 level judgement, not an accuracy. Its stored
+// percent (score × 25) would put a 3 below the Meets cut, so the reported level
+// places it on the school's own cuts: 2 is Developing, 3 Meets, 4 the top
+// level. Below 2 the stored percent is already under every Developing cut.
+const reportingRow = (row, resolved) => {
+    if (row?.sourceType !== 'teacher_check') return row;
+    if (row.scale4 === null || row.scale4 === undefined) return row;
+    const scale4 = Number(row.scale4);
+    if (!Number.isFinite(scale4) || scale4 < 2) return row;
+    if (scale4 >= RUBRIC_TOP) return { ...row, percent: 100 };
+    if (scale4 >= MASTERY_SCALE4) return { ...row, percent: resolved.meetsPercent };
+    return { ...row, percent: resolved.developingPercent };
+};
+
 /**
  * Reported level for a student × standard from summative evidence only.
- * Returns level null when there is no summative evidence. `provisional` marks
- * evidence below the reported sufficiency bar; `needsConfirmation` marks a
- * jump of the configured size from the previous summative occasion.
+ * Returns level null when there is no summative evidence. One summative
+ * assessment is enough, so `provisional` is always false; the field stays for
+ * existing consumers. `needsConfirmation` marks a jump of the configured size
+ * from the previous summative occasion.
  */
 export const reportedLevelFor = ({ evidenceRows = [], standard = {}, policy = {} } = {}) => {
     const resolved = policyValue(policy);
@@ -227,7 +220,8 @@ export const reportedLevelFor = ({ evidenceRows = [], standard = {}, policy = {}
         .filter((row) => row?.purpose === 'summative')
         // Live answers marked "teaching status only" count toward the current
         // status but must never feed the reported level (Q10).
-        .filter((row) => row?.teachingOnly !== true);
+        .filter((row) => row?.teachingOnly !== true)
+        .map((row) => reportingRow(row, resolved));
 
     if (rows.length === 0) {
         return {
@@ -257,9 +251,6 @@ export const reportedLevelFor = ({ evidenceRows = [], standard = {}, policy = {}
     const aggregate = aggregatePercent(occasions, resolved);
     const level = levelForPercent(aggregate, { scale4: latest.scale4, policy });
 
-    const provisional = scoredPoints < resolved.sufficiency.reportedMinPoints
-        || occasions.length < resolved.sufficiency.reportedMinOccasions;
-
     let needsConfirmation = false;
     if (occasions.length >= 2) {
         const previous = occasions[occasions.length - 2];
@@ -271,7 +262,7 @@ export const reportedLevelFor = ({ evidenceRows = [], standard = {}, policy = {}
 
     return {
         level,
-        provisional,
+        provisional: false,
         needsConfirmation,
         scoredPoints,
         occasions: occasions.length,

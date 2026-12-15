@@ -293,7 +293,6 @@ const UnitResultsTab = ({
   const summaryMap = useMemo(() => indexSummaries(results?.standardSummaries), [results]);
   const levelCount = Number(results?.policy?.levelCount) || 4;
   const hasEvidence = useMemo(() => hasAnyEvidence(cells), [cells]);
-  const instructionalMinPoints = Number(results?.policy?.sufficiency?.instructionalMinPoints) || 3;
   const reassessmentCap = Number(results?.policy?.reassessment?.maxPerStandard) || 0;
 
   // Re-check use per standard from the cycles already loaded, capped by the
@@ -316,8 +315,8 @@ const UnitResultsTab = ({
   // three whose suggested response is more than "keep collecting evidence" and
   // that have enough assessed students to act on.
   const startHereItems = useMemo(
-    () => selectStartHere(standards, results?.standardSummaries, { minPoints: instructionalMinPoints }),
-    [standards, results, instructionalMinPoints]
+    () => selectStartHere(standards, results?.standardSummaries),
+    [standards, results]
   );
 
   const hiddenSet = useMemo(() => new Set(hiddenStrands), [hiddenStrands]);
@@ -372,20 +371,18 @@ const UnitResultsTab = ({
       standards,
       summaries: results?.standardSummaries,
       cyclesByStandard: cycleByStandard,
-      minPoints: instructionalMinPoints,
       reteach: results?.reteach,
       recheckUsageByStandard: recheckUsage
     }),
-    [standards, results, cycleByStandard, instructionalMinPoints, recheckUsage]
+    [standards, results, cycleByStandard, recheckUsage]
   );
   const bulkMoveOnCandidates = useMemo(
     () => selectBulkMoveOnCandidates({
       standards,
       summaries: results?.standardSummaries,
-      cyclesByStandard: cycleByStandard,
-      minPoints: instructionalMinPoints
+      cyclesByStandard: cycleByStandard
     }),
-    [standards, results, cycleByStandard, instructionalMinPoints]
+    [standards, results, cycleByStandard]
   );
 
   const drawerTarget = useMemo(() => {

@@ -1,6 +1,6 @@
 import { levelPresentation } from '../utils/unitResultsPresentation';
 
-const LEGEND_LEVELS = ['met', 'not_yet', 'insufficient', 'no_evidence'];
+const LEGEND_LEVELS = ['met', 'not_yet', 'no_evidence'];
 
 const REPORTED_LEVELS = [
   { tone: 'none', labelKey: 'unitResults.reportedLevels.none' },
@@ -15,11 +15,6 @@ const REPORTED_MARKERS = [
     tone: 'confirm',
     labelKey: 'unitResults.reported.shortConfirm',
     hintKey: 'unitResults.reported.legendConfirm'
-  },
-  {
-    tone: 'provisional',
-    labelKey: 'unitResults.reported.provisional',
-    hintKey: 'unitResults.reported.legendProvisional'
   }
 ];
 

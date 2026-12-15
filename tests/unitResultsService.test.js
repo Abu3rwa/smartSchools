@@ -137,7 +137,7 @@ test('composes the unit results payload', async () => {
     assert.equal(metCell.scoredPoints, 3);
     assert.equal(metCell.occasions, 1);
     assert.equal(metCell.reported.level, 3);
-    assert.equal(metCell.reported.provisional, true);
+    assert.equal(metCell.reported.provisional, false);
     assert.equal(metCell.reported.overridden, false);
     assert.equal(result.policy.levelCount, 4);
     const emptyCell = result.cells.find((cell) => cell.studentId === 'stu-3' && cell.standardId === 'std-2');
@@ -224,6 +224,12 @@ test('each standard summary lists the de-duplicated sources behind its met and n
         })),
         [
             {
+                sourceType: 'live_lesson',
+                sourceId: 'l-1',
+                title: 'Live review',
+                date: '2026-11-11T00:00:00.000Z'
+            },
+            {
                 sourceType: 'gradebook_assessment',
                 sourceId: 'g-1',
                 title: 'Quiz',
@@ -255,7 +261,7 @@ test('a teacher override replaces the reported level and records its reason', as
     assert.equal(cell.reported.provisional, false);
 });
 
-test('a single thin row is insufficient and is not counted as not_yet', async () => {
+test('a single low-evidence row still counts as met or not_yet', async () => {
     const service = buildService({
         evidencePayload: {
             students: [
@@ -272,29 +278,31 @@ test('a single thin row is insufficient and is not counted as not_yet', async ()
     const result = await service.getUnitResults(scope);
 
     const thinCell = result.cells.find((cell) => cell.studentId === 'stu-1' && cell.standardId === 'std-1');
-    assert.equal(thinCell.level, 'insufficient');
+    assert.equal(thinCell.level, 'met');
     assert.equal(thinCell.scoredPoints, 1);
 
     const summaryOne = result.standardSummaries.find((summary) => summary.standardId === 'std-1');
-    assert.equal(summaryOne.insufficient, 1);
+    assert.equal(summaryOne.insufficient, 0);
+    assert.equal(summaryOne.met, 1);
     assert.equal(summaryOne.notYet, 1);
     assert.deepEqual(summaryOne.notYetStudentIds, ['stu-2']);
     assert.deepEqual(summaryOne.noEvidenceStudentIds, []);
 });
 
-test('the school policy controls the instructional sufficiency bar', async () => {
+test('saved sufficiency numbers no longer change the result', async () => {
     const evidencePayload = {
         students: [{ id: 'stu-1', name: 'Amy' }],
-        rows: [evidenceRow('stu-1', 'std-1', 90, { scoredPoints: 2 })],
+        rows: [evidenceRow('stu-1', 'std-1', 30, { scoredPoints: 1 })],
         sources: []
     };
 
     const defaultService = buildService({ evidencePayload });
     const defaultResult = await defaultService.getUnitResults(scope);
     const defaultCell = defaultResult.cells.find((cell) => cell.studentId === 'stu-1' && cell.standardId === 'std-1');
-    assert.equal(defaultCell.level, 'insufficient');
+    assert.equal(defaultCell.level, 'not_yet');
+    assert.equal(defaultCell.reported.provisional, false);
 
-    const relaxedService = buildService({
+    const strictService = buildService({
         evidencePayload,
         policy: {
             levelCount: 4,
@@ -303,13 +311,14 @@ test('the school policy controls the instructional sufficiency bar', async () =>
             aggregation: 'latest',
             latestWeight: 0.65,
             consistencyLevelJump: 2,
-            sufficiency: { instructionalMinPoints: 2, reportedMinPoints: 6, reportedMinOccasions: 2 },
+            sufficiency: { instructionalMinPoints: 6, reportedMinPoints: 20, reportedMinOccasions: 4 },
             reassessment: { maxPerStandard: 2, scoring: 'latest', correctiveRequired: true }
         }
     });
-    const relaxedResult = await relaxedService.getUnitResults(scope);
-    const relaxedCell = relaxedResult.cells.find((cell) => cell.studentId === 'stu-1' && cell.standardId === 'std-1');
-    assert.equal(relaxedCell.level, 'met');
+    const strictResult = await strictService.getUnitResults(scope);
+    const strictCell = strictResult.cells.find((cell) => cell.studentId === 'stu-1' && cell.standardId === 'std-1');
+    assert.equal(strictCell.level, 'not_yet');
+    assert.equal(strictCell.reported.provisional, false);
 });
 
 test('a unit with no evidence still lists its standards as no_evidence', async () => {

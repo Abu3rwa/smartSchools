@@ -100,7 +100,7 @@ test('report standards counts equal the level policy run on the same evidence ro
     assert.match(result.facts.join(' '), /Still working on: 1/);
 });
 
-test('a standard with too few scored points is not counted as mastered or as a mastery failure', async () => {
+test('one scored answer counts toward mastery and the report has no not-enough line', async () => {
     const standards = standardsOf();
     const rows = [row(STANDARD_1, 100, new Date('2026-11-03'), { scoredPoints: 1 })];
     const { collector } = collectorWith({ standards, rows });
@@ -112,11 +112,12 @@ test('a standard with too few scored points is not counted as mastered or as a m
         standard: { id: STANDARD_1, masteryThreshold: 80 },
         policy
     });
-    assert.equal(expected.status, 'insufficient');
+    assert.equal(expected.status, 'met');
     assert.equal(result.metrics.totalStandards, 1);
-    assert.equal(result.metrics.masteredCount, 0);
+    assert.equal(result.metrics.masteredCount, 1);
     assert.equal(result.metrics.needsReviewCount, 0);
-    assert.match(result.facts.join(' '), /Not enough answers yet: 1/);
+    assert.equal(result.metrics.insufficientCount, 0);
+    assert.doesNotMatch(result.facts.join(' '), /Not enough answers/);
 });
 
 /* ------------------------------------------------------------------ */
