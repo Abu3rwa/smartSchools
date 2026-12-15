@@ -59,6 +59,7 @@ const StandardDecisionCard = ({
   onCloseCycle,
   onExplain,
   onMakeGroup,
+  onAssignPractice,
   reteach
 }) => {
   const [supportOpen, setSupportOpen] = useState(false);
@@ -85,6 +86,10 @@ const StandardDecisionCard = ({
     (Array.isArray(students) ? students : []).map((student) => [String(student.id), student])
   );
   const notYetStudents = (summary?.notYetStudentIds || []).map((id) => ({
+    id: String(id),
+    name: studentsById.get(String(id))?.name || String(id)
+  }));
+  const noEvidenceStudents = (summary?.noEvidenceStudentIds || []).map((id) => ({
     id: String(id),
     name: studentsById.get(String(id))?.name || String(id)
   }));
@@ -315,6 +320,61 @@ const StandardDecisionCard = ({
             </label>
           </div>
         </div>
+      )}
+
+      {(notYetStudents.length > 0 || noEvidenceStudents.length > 0) && (
+        <section className="unit-results-students" aria-label={t('responses.students.title')}>
+          {notYetStudents.length > 0 && (
+            <div className="unit-results-students-group">
+              <p className="unit-results-students-title">
+                {t('responses.students.notYetTitle', { n: notYetStudents.length })}
+              </p>
+              <ul className="unit-results-chips">
+                {notYetStudents.map((student) => (
+                  <li key={student.id} className="unit-results-chip not_yet">{student.name}</li>
+                ))}
+              </ul>
+              {!readOnly && (onMakeGroup || onAssignPractice) && (
+                <div className="unit-results-students-actions">
+                  {onMakeGroup && (
+                    <button
+                      type="button"
+                      className="teacher-ae-btn"
+                      disabled={busy}
+                      onClick={() => onMakeGroup()}
+                      title={t('liveGroup.title')}
+                    >
+                      {t('responses.students.createGroup')}
+                    </button>
+                  )}
+                  {onAssignPractice && (
+                    <button
+                      type="button"
+                      className="teacher-ae-btn"
+                      disabled={busy}
+                      onClick={() => onAssignPractice()}
+                    >
+                      {t('responses.students.assignPractice')}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          {noEvidenceStudents.length > 0 && (
+            <div className="unit-results-students-group">
+              <p className="unit-results-students-title">
+                {t('responses.students.needsAssessmentTitle', { n: noEvidenceStudents.length })}
+              </p>
+              <ul className="unit-results-chips">
+                {noEvidenceStudents.map((student) => (
+                  <li key={student.id} className="unit-results-chip no_evidence">{student.name}</li>
+                ))}
+              </ul>
+              <p className="unit-results-students-hint">{t('responses.students.needsAssessmentHint')}</p>
+            </div>
+          )}
+        </section>
       )}
 
       {why && (

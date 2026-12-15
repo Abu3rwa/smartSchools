@@ -107,6 +107,7 @@ const ResponsesWorkspace = ({
   onCloseCycle,
   onExplain,
   onMakeGroup,
+  onAssignPractice,
   reteachFor,
   bulkCandidates = [],
   onBulkMoveOn,
@@ -359,6 +360,9 @@ const ResponsesWorkspace = ({
           onCloseCycle={onCloseCycle}
           onExplain={onExplain ? () => onExplain(standard) : undefined}
           onMakeGroup={onMakeGroup ? () => onMakeGroup(standard, summary) : undefined}
+          onAssignPractice={onAssignPractice
+            ? () => onAssignPractice(standard, summary, cycle)
+            : undefined}
           reteach={reteachFor ? reteachFor(standard, summary, cycle) : null}
         />
         {sources.length > 0 && (

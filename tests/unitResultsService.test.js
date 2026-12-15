@@ -151,6 +151,7 @@ test('composes the unit results payload', async () => {
     assert.equal(summaryOne.noEvidence, 0);
     assert.equal(summaryOne.decision, 'whole_class');
     assert.deepEqual(summaryOne.notYetStudentIds, ['stu-2', 'stu-3']);
+    assert.deepEqual(summaryOne.noEvidenceStudentIds, []);
     assert.equal(summaryOne.itemAnalysis.length, 1);
     assert.equal(summaryOne.itemAnalysis[0].questionKey, 'Q1');
     assert.equal(summaryOne.itemAnalysis[0].incorrectPercent, 33.33);
@@ -159,6 +160,7 @@ test('composes the unit results payload', async () => {
     // Exactly half of the two assessed students → whole class.
     const summaryTwo = result.standardSummaries.find((summary) => summary.standardId === 'std-2');
     assert.equal(summaryTwo.decision, 'whole_class');
+    assert.deepEqual(summaryTwo.noEvidenceStudentIds, ['stu-3']);
 
     assert.deepEqual(result.sources, evidence.sources);
 });
@@ -200,6 +202,7 @@ test('a single thin row is insufficient and is not counted as not_yet', async ()
     assert.equal(summaryOne.insufficient, 1);
     assert.equal(summaryOne.notYet, 1);
     assert.deepEqual(summaryOne.notYetStudentIds, ['stu-2']);
+    assert.deepEqual(summaryOne.noEvidenceStudentIds, []);
 });
 
 test('the school policy controls the instructional sufficiency bar', async () => {

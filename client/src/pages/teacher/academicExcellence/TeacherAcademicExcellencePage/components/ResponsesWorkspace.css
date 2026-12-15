@@ -506,6 +506,81 @@
   min-height: 36px;
 }
 
+.unit-results-students {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.unit-results-students-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+
+.unit-results-students-title {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.unit-results-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.unit-results-chip {
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.unit-results-chip.not_yet {
+  background: var(--mastery-at-risk-bg);
+  color: var(--mastery-at-risk);
+}
+
+.unit-results-chip.no_evidence {
+  background: var(--mastery-not-started-bg);
+  color: var(--mastery-not-started);
+}
+
+.unit-results-students-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.1rem;
+}
+
+.unit-results-students-actions .teacher-ae-btn {
+  min-height: 36px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.78rem;
+}
+
+.unit-results-students-actions .teacher-ae-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.unit-results-students-hint {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
 .unit-results-cycle-actions {
   display: flex;
   margin-top: 0.3rem;

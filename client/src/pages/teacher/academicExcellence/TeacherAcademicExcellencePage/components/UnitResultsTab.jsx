@@ -1080,6 +1080,9 @@ const UnitResultsTab = ({
           onCloseCycle={closeCycleRound}
           onExplain={aiExplainOn && !allStandards ? openExplain : undefined}
           onMakeGroup={!allStandards ? openLiveGroup : undefined}
+          onAssignPractice={!allStandards
+            ? (standard, summary, cycle) => reteachActionsFor(standard, summary, cycle).onAssignPractice()
+            : undefined}
           reteachFor={(standard, summary, cycle) => (
             cycle?.status === 'open' ? reteachActionsFor(standard, summary, cycle) : null
           )}

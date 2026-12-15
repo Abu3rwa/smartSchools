@@ -573,6 +573,14 @@
       "moveOn": "Move on",
       "extend": "Extend/enrich"
     },
+    "students": {
+      "title": "Students",
+      "notYetTitle": "Not yet ({{n}})",
+      "needsAssessmentTitle": "Needs assessment ({{n}})",
+      "needsAssessmentHint": "No evidence yet. Assess these students to see where they stand.",
+      "createGroup": "Create group",
+      "assignPractice": "Assign practice"
+    },
     "sinceLastLook": {
       "title": "Since you last looked",
       "part": {

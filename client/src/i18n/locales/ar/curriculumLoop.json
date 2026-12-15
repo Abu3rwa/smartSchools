@@ -573,6 +573,14 @@
       "moveOn": "المضي قدمًا",
       "extend": "الإثراء والتوسّع"
     },
+    "students": {
+      "title": "الطلاب",
+      "notYetTitle": "لم يتقن بعد ({{n}})",
+      "needsAssessmentTitle": "يحتاج إلى تقييم ({{n}})",
+      "needsAssessmentHint": "لا يوجد دليل بعد. قيّم هؤلاء الطلاب لمعرفة مستواهم.",
+      "createGroup": "إنشاء مجموعة",
+      "assignPractice": "أسنِد تدريبًا"
+    },
     "sinceLastLook": {
       "title": "منذ آخر اطلاع",
       "part": {

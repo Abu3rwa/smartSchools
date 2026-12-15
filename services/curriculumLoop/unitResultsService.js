@@ -144,7 +144,8 @@ export const createUnitResultsService = ({
                 notYet: 0,
                 insufficient: 0,
                 noEvidence: 0,
-                notYetStudentIds: []
+                notYetStudentIds: [],
+                noEvidenceStudentIds: []
             }])
         );
 
@@ -200,6 +201,7 @@ export const createUnitResultsService = ({
                     counts.insufficient += 1;
                 } else {
                     counts.noEvidence += 1;
+                    counts.noEvidenceStudentIds.push(student.id);
                 }
             }
         }
@@ -218,6 +220,7 @@ export const createUnitResultsService = ({
                     thresholds: reteachThresholds
                 }),
                 notYetStudentIds: counts.notYetStudentIds,
+                noEvidenceStudentIds: counts.noEvidenceStudentIds,
                 itemAnalysis: analyseItems({
                     evidenceRows: rowsByStandard.get(standard.id) || [],
                     standardId: standard.id
