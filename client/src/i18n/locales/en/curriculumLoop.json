@@ -588,8 +588,14 @@
     "empty": "No standards to review yet.",
     "emptyHint": "Link a standards test or tag a gradebook quiz, then check back.",
     "lastLooked": "Last looked {{when}}",
-    "summary": "{{needs}} need a decision · {{running}} in support",
-    "itemCounts": "{{met}} met · {{notYet}} not yet · {{assessed}} assessed",
+    "summary": "{{needs}} need a decision · {{running}} with a plan in progress",
+    "summarySupportHint": "Standards with a support plan in progress, including those ready to close.",
+    "notYetShare": "{{percent}}% not yet",
+    "sort": {
+      "label": "Sort",
+      "notYet": "Most not yet first",
+      "standard": "Standard order"
+    },
     "backToList": "All standards",
     "more": "More",
     "whyLabel": "Why this suggestion:",

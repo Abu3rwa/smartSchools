@@ -1,10 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { HiChevronLeft, HiStar } from 'react-icons/hi';
+import { HiChevronDown, HiChevronLeft, HiStar } from 'react-icons/hi';
 import useFocusTrap from '../../../../../hooks/useFocusTrap';
 import StandardDecisionCard from './StandardDecisionCard';
 import UnitSourcesList from './UnitSourcesList';
-import { LANE_HINT_KEYS, LANE_LABEL_KEYS, groupByLane, laneCounts } from '../utils/decisionQueue';
+import {
+  DEFAULT_QUEUE_SORT,
+  LANE_HINT_KEYS,
+  LANE_LABEL_KEYS,
+  groupByLane,
+  laneCounts,
+  notYetPercent,
+  notYetSeverity,
+  summaryCounts
+} from '../utils/decisionQueue';
 import './ResponsesWorkspace.css';
 
 const LANE_TONES = {
@@ -32,13 +41,22 @@ const formatMoment = (value, language) => {
 
 const QueueItem = ({ card, active, onSelect, t }) => {
   const { standard, summary, lane } = card;
-  const met = Number(summary?.met) || 0;
-  const notYet = Number(summary?.notYet) || 0;
-  const assessed = met + notYet;
+  const counts = summaryCounts(summary);
+  const severity = lane === 'needs_decision' ? notYetSeverity(summary) : '';
+  const countParts = [
+    `${t('unitResults.counts.met')} ${counts.met}`,
+    `${t('unitResults.counts.notYet')} ${counts.notYet}`
+  ];
+  if (counts.insufficient > 0) {
+    countParts.push(`${t('unitResults.counts.insufficient')} ${counts.insufficient}`);
+  }
+  if (counts.noEvidence > 0) {
+    countParts.push(`${t('unitResults.counts.noEvidence')} ${counts.noEvidence}`);
+  }
   return (
     <button
       type="button"
-      className={`ae-queue-item tone-${LANE_TONES[lane] || 'waiting'}${active ? ' is-active' : ''}`}
+      className={`ae-queue-item tone-${LANE_TONES[lane] || 'waiting'}${severity ? ` is-sev-${severity}` : ''}${active ? ' is-active' : ''}`}
       aria-current={active ? 'true' : undefined}
       onClick={() => onSelect(String(standard.id))}
     >
@@ -47,13 +65,19 @@ const QueueItem = ({ card, active, onSelect, t }) => {
           <HiStar className="unit-results-star" aria-label={t('unitResults.priority')} />
         )}
         <span className="ae-queue-item-code" dir="auto">{standard.code || standard.name}</span>
-        <span className="ae-queue-item-lane">{t(LANE_LABEL_KEYS[lane])}</span>
+        {severity ? (
+          <span className={`ae-queue-item-severity is-${severity}`}>
+            {t('responses.notYetShare', { percent: notYetPercent(summary) })}
+          </span>
+        ) : (
+          <span className="ae-queue-item-lane">{t(LANE_LABEL_KEYS[lane])}</span>
+        )}
       </span>
       {standard.code && standard.name && (
         <span className="ae-queue-item-name" dir="auto">{standard.name}</span>
       )}
       <span className="ae-queue-item-counts">
-        <span>{t('responses.itemCounts', { met, notYet, assessed })}</span>
+        <span>{countParts.join(' · ')}</span>
       </span>
     </button>
   );
@@ -118,6 +142,7 @@ const ResponsesWorkspace = ({
   // the lane list (or straight on the chosen standard when one was clicked).
   const [phoneDetail, setPhoneDetail] = useState(Boolean(preferDetail));
   const [activePart, setActivePart] = useState('');
+  const [sortMode, setSortMode] = useState(DEFAULT_QUEUE_SORT);
 
   useFocusTrap({
     active: open,
@@ -165,7 +190,9 @@ const ResponsesWorkspace = ({
     }
   };
 
-  const groups = groupByLane(visibleCards).filter((group) => group.cards.length > 0);
+  const groups = groupByLane(visibleCards, sortMode).filter((group) => group.cards.length > 0);
+  const openGroups = groups.filter((group) => group.lane !== 'not_enough');
+  const notEnoughGroup = groups.find((group) => group.lane === 'not_enough') || null;
   const counts = laneCounts(visibleCards);
   const visitLine = previousVisitAt ? t('responses.lastLooked', { when: formatMoment(previousVisitAt, i18n.language) }) : '';
 
@@ -212,7 +239,7 @@ const ResponsesWorkspace = ({
           )}
         </div>
       )}
-      <p className="ae-queue-summary">
+      <p className="ae-queue-summary" title={t('responses.summarySupportHint')}>
         {t('responses.summary', {
           needs: counts.needs_decision,
           running: counts.support_running + counts.ready_to_close
@@ -241,24 +268,58 @@ const ResponsesWorkspace = ({
             {t('responses.sinceLastLook.clear')}
           </button>
         </div>
-      ) : groups.map((group) => (
-        <section key={group.lane} className="ae-queue-lane" aria-label={t(LANE_LABEL_KEYS[group.lane])}>
-          <header className="ae-queue-lane-head">
-            <h3>{t(LANE_LABEL_KEYS[group.lane])}</h3>
-            <span className="ae-queue-lane-count">{group.cards.length}</span>
-          </header>
-          <p className="ae-queue-lane-hint">{t(LANE_HINT_KEYS[group.lane])}</p>
-          {group.cards.map((card) => (
-            <QueueItem
-              key={card.standard.id}
-              card={card}
-              active={Boolean(activeCard) && String(card.standard.id) === String(activeCard.standard.id)}
-              onSelect={selectCard}
-              t={t}
-            />
+      ) : (
+        <>
+          {openGroups.map((group) => (
+            <section key={group.lane} className="ae-queue-lane" aria-label={t(LANE_LABEL_KEYS[group.lane])}>
+              <header className="ae-queue-lane-head">
+                <h3>{t(LANE_LABEL_KEYS[group.lane])}</h3>
+                <span className="ae-queue-lane-count">{group.cards.length}</span>
+              </header>
+              <p className="ae-queue-lane-hint">{t(LANE_HINT_KEYS[group.lane])}</p>
+              {group.lane === 'needs_decision' && group.cards.length > 1 && (
+                <label className="ae-queue-sort">
+                  <span>{t('responses.sort.label')}</span>
+                  <select value={sortMode} onChange={(event) => setSortMode(event.target.value)}>
+                    <option value="not_yet">{t('responses.sort.notYet')}</option>
+                    <option value="standard">{t('responses.sort.standard')}</option>
+                  </select>
+                </label>
+              )}
+              {group.cards.map((card) => (
+                <QueueItem
+                  key={card.standard.id}
+                  card={card}
+                  active={Boolean(activeCard) && String(card.standard.id) === String(activeCard.standard.id)}
+                  onSelect={selectCard}
+                  t={t}
+                />
+              ))}
+            </section>
           ))}
-        </section>
-      ))}
+          {notEnoughGroup && (
+            <details className="ae-queue-lane ae-queue-lane-collapsed">
+              <summary className="ae-queue-lane-head ae-queue-lane-summary">
+                <span className="ae-queue-collapse-icon" aria-hidden="true">
+                  <HiChevronDown />
+                </span>
+                <h3>{t(LANE_LABEL_KEYS.not_enough)}</h3>
+                <span className="ae-queue-lane-count">{notEnoughGroup.cards.length}</span>
+              </summary>
+              <p className="ae-queue-lane-hint">{t(LANE_HINT_KEYS.not_enough)}</p>
+              {notEnoughGroup.cards.map((card) => (
+                <QueueItem
+                  key={card.standard.id}
+                  card={card}
+                  active={Boolean(activeCard) && String(card.standard.id) === String(activeCard.standard.id)}
+                  onSelect={selectCard}
+                  t={t}
+                />
+              ))}
+            </details>
+          )}
+        </>
+      )}
       <div className="ae-queue-pref">
         <label className="ae-ai-explain-toggle">
           <input

@@ -252,6 +252,63 @@
   font-size: 0.7rem;
 }
 
+.ae-queue-sort {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0 0.35rem 0.4rem;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+}
+
+.ae-queue-sort select {
+  min-height: 30px;
+  padding: 0.15rem 0.4rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.74rem;
+}
+
+.ae-queue-lane-collapsed {
+  margin-top: 0.65rem;
+  padding-top: 0.35rem;
+  border-top: 1px dashed var(--border-color);
+}
+
+.ae-queue-lane-summary {
+  justify-content: flex-start;
+  gap: 0.35rem;
+  min-height: 36px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.ae-queue-lane-summary::-webkit-details-marker {
+  display: none;
+}
+
+.ae-queue-lane-summary .ae-queue-lane-count {
+  margin-inline-start: auto;
+}
+
+.ae-queue-lane-summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.ae-queue-collapse-icon {
+  display: inline-flex;
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+.ae-queue-lane-collapsed[open] .ae-queue-collapse-icon {
+  transform: rotate(180deg);
+}
+
 .ae-queue-item {
   display: flex;
   flex-direction: column;
@@ -283,7 +340,10 @@
   box-shadow: inset 0 0 0 1px var(--primary);
 }
 
-.ae-queue-item.tone-needs { border-inline-start-color: var(--mastery-at-risk); }
+.ae-queue-item.tone-needs { border-inline-start-color: var(--mastery-not-started); }
+.ae-queue-item.is-sev-high { border-inline-start-color: var(--mastery-at-risk); }
+.ae-queue-item.is-sev-medium { border-inline-start-color: var(--status-warning); }
+.ae-queue-item.is-sev-low { border-inline-start-color: var(--mastery-not-started); }
 .ae-queue-item.tone-ready { border-inline-start-color: var(--mastery-mastered); }
 .ae-queue-item.tone-running { border-inline-start-color: var(--mastery-developing); }
 .ae-queue-item.tone-ontrack { border-inline-start-color: var(--mastery-mastered); }
@@ -312,6 +372,21 @@
   font-weight: 700;
   white-space: nowrap;
 }
+
+.ae-queue-item-severity {
+  margin-inline-start: auto;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  font-size: 0.66rem;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ae-queue-item-severity.is-high { color: var(--mastery-at-risk); }
+.ae-queue-item-severity.is-medium { color: var(--status-warning); }
+.ae-queue-item-severity.is-low { color: var(--text-secondary); }
 
 .ae-queue-item-name {
   font-size: 0.78rem;

@@ -19,7 +19,8 @@ import {
   RESPONSE_ACTION_LABEL_KEYS,
   primaryActionFor,
   responseActionsFor,
-  stillNotYetAfterRecheck
+  stillNotYetAfterRecheck,
+  summaryCounts
 } from '../utils/decisionQueue';
 
 const RESPONSE_ICONS = {
@@ -76,15 +77,10 @@ const StandardDecisionCard = ({
   const [note, setNote] = useState('');
   const [followUpDate, setFollowUpDate] = useState('');
 
-  const met = summary?.met ?? 0;
-  const notYet = summary?.notYet ?? 0;
-  const insufficient = summary?.insufficient ?? 0;
-  const noEvidence = summary?.noEvidence ?? 0;
-  const assessed = met + notYet;
+  const { met, notYet, insufficient, noEvidence, assessed, total: splitTotal } = summaryCounts(summary);
   const decision = decisionPresentation(summary?.decision);
   const contributingSources = Array.isArray(summary?.sources) ? summary.sources : [];
   const standardCodes = [standard?.code || standard?.name || ''].filter(Boolean);
-  const splitTotal = met + notYet + insufficient + noEvidence;
   const splitSegments = [
     { tone: 'met', value: met },
     { tone: 'not_yet', value: notYet },

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DEFAULT_QUEUE_SORT,
   QUEUE_LANES,
   assessedOf,
   buildQueueCards,
@@ -10,13 +11,17 @@ import {
   laneCounts,
   laneForStandard,
   normalizePackChoice,
+  notYetPercent,
+  notYetSeverity,
   primaryActionFor,
   recheckUsageFor,
   RESPONSE_ACTION_LABEL_KEYS,
   responseActionsFor,
   selectBulkMoveOnCandidates,
+  sortQueueCards,
   stillNotYetAfterRecheck,
   suggestionDecisionFor,
+  summaryCounts,
   whyForStandard
 } from './decisionQueue.js';
 
@@ -188,6 +193,69 @@ test('cards are built only from standards that have a summary', () => {
   assert.equal(cards.length, 1);
   assert.equal(cards[0].standard.id, 'std1');
   assert.equal(cards[0].lane, 'on_track');
+});
+
+test('one shared count breakdown separates assessed from no-evidence students', () => {
+  assert.deepEqual(summaryCounts({ met: 8, notYet: 6, insufficient: 0, noEvidence: 1 }), {
+    met: 8,
+    notYet: 6,
+    insufficient: 0,
+    noEvidence: 1,
+    assessed: 14,
+    total: 15
+  });
+  assert.deepEqual(summaryCounts(null), {
+    met: 0,
+    notYet: 0,
+    insufficient: 0,
+    noEvidence: 0,
+    assessed: 0,
+    total: 0
+  });
+  assert.equal(assessedOf({ met: 8, notYet: 6, noEvidence: 1 }), 14);
+});
+
+test('not-yet share drives the percent text and severity band', () => {
+  assert.equal(notYetPercent(summary({ met: 8, notYet: 6 })), 43);
+  assert.equal(notYetPercent(summary({ met: 0, notYet: 0 })), 0);
+  assert.equal(notYetSeverity(summary({ met: 5, notYet: 5 })), 'high');
+  assert.equal(notYetSeverity(summary({ met: 6, notYet: 4 })), 'medium');
+  assert.equal(notYetSeverity(summary({ met: 3, notYet: 1 })), 'medium');
+  assert.equal(notYetSeverity(summary({ met: 4, notYet: 1 })), 'low');
+  assert.equal(notYetSeverity(summary({ met: 0, notYet: 0 })), 'low');
+});
+
+test('needs-a-decision cards sort by highest not-yet share first by default', () => {
+  const cards = [
+    { standard: { id: 'low' }, lane: 'needs_decision', summary: summary({ met: 9, notYet: 1 }) },
+    { standard: { id: 'high' }, lane: 'needs_decision', summary: summary({ met: 2, notYet: 8 }) },
+    { standard: { id: 'mid' }, lane: 'needs_decision', summary: summary({ met: 6, notYet: 4 }) },
+    { standard: { id: 'tieFirst' }, lane: 'needs_decision', summary: summary({ met: 3, notYet: 3 }) },
+    { standard: { id: 'tieSecond' }, lane: 'needs_decision', summary: summary({ met: 3, notYet: 3 }) }
+  ];
+  assert.deepEqual(
+    sortQueueCards(cards).map((card) => card.standard.id),
+    ['high', 'tieFirst', 'tieSecond', 'mid', 'low']
+  );
+  assert.deepEqual(
+    sortQueueCards(cards, 'standard').map((card) => card.standard.id),
+    ['low', 'high', 'mid', 'tieFirst', 'tieSecond']
+  );
+  const needs = groupByLane(cards).find((group) => group.lane === 'needs_decision');
+  assert.deepEqual(
+    needs.cards.map((card) => card.standard.id),
+    ['high', 'tieFirst', 'tieSecond', 'mid', 'low']
+  );
+  assert.equal(DEFAULT_QUEUE_SORT, 'not_yet');
+});
+
+test('sorting needs-a-decision leaves the other lanes in standards order', () => {
+  const cards = [
+    { standard: { id: 'a' }, lane: 'on_track', summary: summary({ met: 3, notYet: 0 }) },
+    { standard: { id: 'b' }, lane: 'on_track', summary: summary({ met: 3, notYet: 0 }) }
+  ];
+  const onTrack = groupByLane(cards).find((group) => group.lane === 'on_track');
+  assert.deepEqual(onTrack.cards.map((card) => card.standard.id), ['a', 'b']);
 });
 
 test('remembered pack choices clamp to 1–20 whole numbers and known session types', () => {

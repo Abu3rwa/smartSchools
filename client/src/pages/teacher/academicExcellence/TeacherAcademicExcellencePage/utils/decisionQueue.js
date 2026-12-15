@@ -28,7 +28,51 @@ export const LANE_HINT_KEYS = Object.freeze({
 
 const count = (value) => Number(value) || 0;
 
-export const assessedOf = (summary = {}) => count(summary.met) + count(summary.notYet);
+// One tally for the queue card and the detail card, so both always show the
+// same students under the same labels.
+export const summaryCounts = (summary = {}) => {
+  const source = summary || {};
+  const met = count(source.met);
+  const notYet = count(source.notYet);
+  const insufficient = count(source.insufficient);
+  const noEvidence = count(source.noEvidence);
+  return {
+    met,
+    notYet,
+    insufficient,
+    noEvidence,
+    assessed: met + notYet,
+    total: met + notYet + insufficient + noEvidence
+  };
+};
+
+export const assessedOf = (summary = {}) => summaryCounts(summary).assessed;
+
+export const notYetPercent = (summary = {}) => {
+  const { met, notYet } = summaryCounts(summary);
+  const assessed = met + notYet;
+  if (assessed <= 0) return 0;
+  return Math.round((notYet / assessed) * 100);
+};
+
+export const notYetSeverity = (summary = {}) => {
+  const percent = notYetPercent(summary);
+  if (percent >= 50) return 'high';
+  if (percent >= 25) return 'medium';
+  return 'low';
+};
+
+export const DEFAULT_QUEUE_SORT = 'not_yet';
+
+// Highest share of not-yet students first; ties keep the standards order.
+export const sortQueueCards = (cards = [], sort = DEFAULT_QUEUE_SORT) => {
+  const entries = Array.isArray(cards) ? cards : [];
+  if (sort !== 'not_yet') return entries;
+  return entries
+    .map((card, index) => ({ card, index, percent: notYetPercent(card?.summary) }))
+    .sort((a, b) => (b.percent - a.percent) || (a.index - b.index))
+    .map((entry) => entry.card);
+};
 
 // "Not enough answers" is the engine's own instructional minimum, not a
 // second threshold invented here.
@@ -155,13 +199,16 @@ export const selectBulkMoveOnCandidates = ({ standards = [], summaries = [], cyc
 };
 
 // Cards grouped by lane, in the order the queue shows them.
-export const groupByLane = (cards = []) => {
+export const groupByLane = (cards = [], sort = DEFAULT_QUEUE_SORT) => {
   const groups = new Map(QUEUE_LANES.map((lane) => [lane, []]));
   for (const card of Array.isArray(cards) ? cards : []) {
     if (!card?.lane || !groups.has(card.lane)) continue;
     groups.get(card.lane).push(card);
   }
-  return QUEUE_LANES.map((lane) => ({ lane, cards: groups.get(lane) }));
+  return QUEUE_LANES.map((lane) => ({
+    lane,
+    cards: lane === 'needs_decision' ? sortQueueCards(groups.get(lane), sort) : groups.get(lane)
+  }));
 };
 
 export const laneCounts = (cards = []) => {
