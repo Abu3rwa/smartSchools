@@ -3936,3 +3936,50 @@ body.ae-focus-mode .teacher-academic-excellence-page {
 @media print {
   .ae-mode-hint { display: none; }
 }
+
+/* New scoring (Academic Excellence plan): 0-4 score cells, early read,
+   faded old work and the sources dropdown. Only used when the school turns
+   the new scoring on. */
+.ae-cell.is-score .ae-cell-score {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.ae-cell.tone-early,
+.ae-chip.tone-early {
+  color: var(--text-secondary);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border-color, rgba(127, 127, 127, 0.4));
+  font-style: italic;
+}
+
+.ae-cell.is-stale,
+.ae-chip.is-stale {
+  opacity: 0.5;
+}
+
+.ae-cell-caption.is-age,
+.ae-chip-marker.is-age {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.ae-legend-item.tone-early .ae-legend-dot {
+  color: var(--text-secondary);
+  box-shadow: inset 0 0 0 1px var(--border-color, rgba(127, 127, 127, 0.4));
+}
+
+.ae-legend-item.is-stale-sample .ae-legend-dot {
+  background: var(--mastery-mastered-bg);
+  opacity: 0.5;
+}
+
+.ae-sources-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}

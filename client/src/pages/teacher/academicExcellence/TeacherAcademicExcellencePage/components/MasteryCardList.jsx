@@ -3,6 +3,9 @@ import {
   reportedCellMarker,
   reportedLevelPresentation,
   reportedLevelValue,
+  scoreAge,
+  scoreCellDescription,
+  scoreCellPresentation,
   statusPresentation,
   supportOutcomeLabelKey
 } from '../utils/unitResultsPresentation';
@@ -11,7 +14,16 @@ import {
  * Phone layout: one card per student with a chip per visible standard. The
  * chips open the same drawer as grid cells, so a narrow screen loses no tool.
  */
-const MasteryCardList = ({ rows, standards, mode, levelCount, developingPercent, t, onOpenCell }) => (
+const MasteryCardList = ({
+  rows,
+  standards,
+  mode,
+  levelCount,
+  developingPercent,
+  teachingStatus = null,
+  t,
+  onOpenCell
+}) => (
   <div className="ae-cards">
     {rows.map((row) => (
       <article key={row.student.id} className="ae-student-card">
@@ -41,6 +53,29 @@ const MasteryCardList = ({ rows, standards, mode, levelCount, developingPercent,
             const support = row.support?.[index] || null;
             const supportLabel = support ? t(supportOutcomeLabelKey(support.outcome)) : '';
             const reportedMode = mode === 'reported';
+            if (!reportedMode && teachingStatus?.enabled === true) {
+              const score = cell?.teachingStatus?.view ?? null;
+              const scorePresentation = scoreCellPresentation(score, { scoreDisplay: teachingStatus.scoreDisplay });
+              const description = scoreCellDescription(score, t, { scoreDisplay: teachingStatus.scoreDisplay });
+              const age = scoreAge(score);
+              return (
+                <button
+                  key={standard.id}
+                  type="button"
+                  className={`ae-chip tone-${scorePresentation.tone}${scorePresentation.stale ? ' is-stale' : ''}${support ? ' is-in-support' : ''}`}
+                  title={`${standard.code || standard.name} — ${description}${supportLabel ? ` · ${supportLabel}` : ''}`}
+                  aria-label={`${row.student.name || row.student.id}, ${standard.code || standard.name}, ${description}${supportLabel ? `, ${supportLabel}` : ''}`}
+                  onClick={() => onOpenCell(row.student.id, standard.id)}
+                >
+                  {support && <span className="ae-chip-support" aria-hidden="true" />}
+                  <span className="ae-chip-code">{standard.code || standard.name}</span>
+                  <span className="ae-chip-symbol" aria-hidden="true">{scorePresentation.symbol}</span>
+                  {age?.shortKey && (
+                    <span className="ae-chip-marker is-age" aria-hidden="true">{t(age.shortKey, { count: age.count })}</span>
+                  )}
+                </button>
+              );
+            }
             const presentation = reportedMode
               ? reportedLevelPresentation(cell?.reported?.level, levelCount)
               : statusPresentation(cell?.level || 'no_evidence', { almost: isAlmostThere(cell, developingPercent) });

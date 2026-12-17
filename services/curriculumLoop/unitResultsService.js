@@ -10,10 +10,16 @@ import { currentStatusFor, reportedLevelFor } from './decisions/standardLevelPol
 import { decide as decideReteach } from './decisions/reteachGrouping.js';
 import { analyseItems } from './decisions/itemAnalysis.js';
 import { studentContextFlags } from './decisions/studentContextFlags.js';
-import { getEffectiveReteachSettings, getEffectiveAssessmentPolicy } from '../academicExcellenceSettingsService.js';
+import {
+    getEffectiveReteachSettings,
+    getEffectiveAssessmentPolicy,
+    getEffectiveTeachingStatusSettings
+} from '../academicExcellenceSettingsService.js';
+import { scoreCell, summarizeStandardCells } from './decisions/scoreCell.js';
 import { getAcademicYearDateRange } from '../../utils/academicYear.js';
 import { resolveTeacherProfile, isTeacherAuthorizedForClassSubject } from '../../helpers/teacherScoping.js';
 import Standard from '../../models/Standard.js';
+import Class from '../../models/Class.js';
 import StandardLevelOverride from '../../models/StandardLevelOverride.js';
 
 const DEFAULT_MASTERY_THRESHOLD = 80;
@@ -75,6 +81,51 @@ const buildUnitDateRange = ({ unit, academicYear, school }) => {
     return { startDate, endDate, startWeek, endWeek };
 };
 
+// The school's teaching status settings for this class, with any grade or
+// subject override applied. Only used when the new scoring is switched on.
+const loadTeachingStatus = async ({ schoolId, classId, subjectId }) => {
+    const classDoc = classId
+        ? await Class.findOne({ _id: classId, school: schoolId }).select('grade').lean()
+        : null;
+    return getEffectiveTeachingStatusSettings(schoolId, {
+        gradeLevel: classDoc?.grade ?? '',
+        subjectId
+    });
+};
+
+// The teacher's "sources counted" dropdown: 1 to 5, or nothing.
+const viewSourcesValue = (value) => {
+    if (value === null || value === undefined || value === '') return null;
+    const number = Math.round(Number(value));
+    return Number.isFinite(number) && number >= 1 && number <= 5 ? number : null;
+};
+
+const isoOrNull = (value) => {
+    const date = value ? new Date(value) : null;
+    return date && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
+};
+
+// What the grid needs from a score cell. Source ids stay on the server.
+const publicScoreCell = (cell) => (cell
+    ? {
+        state: cell.state,
+        status: cell.status,
+        leaning: cell.leaning ?? null,
+        percent: cell.percent,
+        scale4: cell.scale4,
+        questionsUsed: cell.questionsUsed,
+        questionsNeeded: cell.questionsNeeded,
+        sourcesUsed: cell.sourcesUsed,
+        sourcesRequested: cell.sourcesRequested,
+        sourcesAvailable: cell.sourcesAvailable,
+        absentFromLatestLive: cell.absentFromLatestLive === true,
+        newestDate: isoOrNull(cell.newestDate),
+        ageDays: cell.ageDays,
+        ageWeeks: cell.ageWeeks,
+        stale: cell.stale === true
+    }
+    : null);
+
 const buildYearDateRange = (academicYear, school) => {
     const yearRange = getAcademicYearDateRange(academicYear, school?.settings?.academicYearStartMonth);
     return yearRange
@@ -88,6 +139,7 @@ export const createUnitResultsService = ({
     settingsLoader = getEffectiveReteachSettings,
     policyLoader = getEffectiveAssessmentPolicy,
     overrideLoader = loadOverrides,
+    teachingStatusLoader = loadTeachingStatus,
     flagsLoader = (payload) => studentContextFlags.getFlags(payload),
     models = { Standard },
     resolveTeacher = resolveTeacherProfile,
@@ -114,7 +166,8 @@ export const createUnitResultsService = ({
         standards,
         unit,
         allStandards = false,
-        includeEvidenceRows = false
+        includeEvidenceRows = false,
+        viewSources = null
     }) => {
         const evidence = await evidenceLoader({
             schoolId: req.schoolId,
@@ -129,6 +182,23 @@ export const createUnitResultsService = ({
             policyLoader(req.schoolId),
             overrideLoader({ schoolId: req.schoolId, classId, subjectId, academicYear: year })
         ]);
+
+        // New scoring (plan section 3) runs beside the current status and is
+        // only sent when the school switches it on. A failure to load its
+        // settings leaves the grid exactly as it was.
+        let teachingSettings = null;
+        try {
+            teachingSettings = await teachingStatusLoader({ schoolId: req.schoolId, classId, subjectId });
+        } catch {
+            teachingSettings = null;
+        }
+        const newScoring = teachingSettings?.useNewScoring === true;
+        const dropdown = teachingSettings?.basic?.teacherViewDropdown || {};
+        const dropdownEnabled = newScoring && dropdown.enabled !== false;
+        const effectiveViewSources = dropdownEnabled
+            ? (viewSourcesValue(viewSources) ?? viewSourcesValue(dropdown.defaultSources) ?? 2)
+            : null;
+        const now = new Date();
 
         const dateRange = allStandards || !unit
             ? buildYearDateRange(year, req.school)
@@ -156,6 +226,21 @@ export const createUnitResultsService = ({
             if (!analysisRowsByStandard.has(key)) analysisRowsByStandard.set(key, []);
             analysisRowsByStandard.get(key).push(row);
         }
+
+        // The class's latest live lesson on each standard, for the absence rule.
+        const latestLiveByStandard = new Map();
+        if (newScoring) {
+            for (const row of evidence.rows) {
+                if (row.sourceType !== 'live_lesson') continue;
+                const when = row.date ? new Date(row.date).getTime() : NaN;
+                if (!Number.isFinite(when)) continue;
+                const key = toId(row.standardId);
+                if (!latestLiveByStandard.has(key) || latestLiveByStandard.get(key) < when) {
+                    latestLiveByStandard.set(key, when);
+                }
+            }
+        }
+        const ruleCellsByStandard = new Map(standards.map((standard) => [standard.id, []]));
 
         const cellKey = (studentId, standardId) => `${studentId}:${standardId}`;
         const cellByKey = new Map();
@@ -194,9 +279,28 @@ export const createUnitResultsService = ({
                     }
                     : { ...computedReported, overridden: false, overrideReason: null };
 
+                let teachingStatus;
+                if (newScoring) {
+                    const latestLive = latestLiveByStandard.get(standard.id);
+                    const scoreOptions = {
+                        standardId: standard.id,
+                        now,
+                        classLatestLiveAt: latestLive ? new Date(latestLive) : null
+                    };
+                    // The school rule drives counts and, later, support
+                    // rounds; the teacher's dropdown changes only the view.
+                    const rule = scoreCell(studentRows, teachingSettings, scoreOptions);
+                    const view = effectiveViewSources !== null
+                        ? scoreCell(studentRows, teachingSettings, { ...scoreOptions, viewSources: effectiveViewSources })
+                        : rule;
+                    ruleCellsByStandard.get(standard.id).push(rule);
+                    teachingStatus = { rule: publicScoreCell(rule), view: publicScoreCell(view) };
+                }
+
                 cellByKey.set(cellKey(student.id, standard.id), {
                     studentId: student.id,
                     standardId: standard.id,
+                    ...(teachingStatus ? { teachingStatus } : {}),
                     level: status,
                     latest: basis
                         ? {
@@ -276,7 +380,10 @@ export const createUnitResultsService = ({
                 itemAnalysis: analyseItems({
                     evidenceRows: analysisRowsByStandard.get(standard.id) || [],
                     standardId: standard.id
-                })
+                }),
+                ...(newScoring
+                    ? { teachingStatus: summarizeStandardCells(ruleCellsByStandard.get(standard.id)) }
+                    : {})
             }];
         }));
 
@@ -316,13 +423,40 @@ export const createUnitResultsService = ({
                 individualMaxStudents: reteachThresholds.individualMaxStudents
             },
             sources: evidence.sources,
+            teachingStatus: newScoring
+                ? {
+                    enabled: true,
+                    viewSources: effectiveViewSources,
+                    dropdown: {
+                        enabled: dropdownEnabled,
+                        defaultSources: viewSourcesValue(dropdown.defaultSources) ?? 2
+                    },
+                    minQuestions: teachingSettings.basic.minQuestions,
+                    minSources: teachingSettings.basic.minSources,
+                    staleWeeks: teachingSettings.basic.staleWeeks,
+                    scoreDisplay: teachingSettings.basic.scoreDisplay,
+                    bands: {
+                        notYetPercent: teachingSettings.advanced.notYetPercent,
+                        meetsPercent: teachingSettings.basic.meetsPercent,
+                        exceedsPercent: teachingSettings.advanced.exceedsPercent
+                    }
+                }
+                : { enabled: false },
             // Internal: the cycle outcomes need the raw rows to prove which
             // evidence is new. Only exposed when the caller asks for it.
             evidenceRows: includeEvidenceRows ? evidence.rows : null
         };
     };
 
-    const getUnitResults = async ({ req, classId, subjectId, academicYear, unitKey, includeEvidenceRows = false }) => {
+    const getUnitResults = async ({
+        req,
+        classId,
+        subjectId,
+        academicYear,
+        unitKey,
+        includeEvidenceRows = false,
+        viewSources = null
+    }) => {
         await assertAccess({ req, classId, subjectId, resolveTeacher, canTeach });
 
         const { map, unit } = await loadUnit({
@@ -357,7 +491,8 @@ export const createUnitResultsService = ({
             year,
             standards,
             unit,
-            includeEvidenceRows
+            includeEvidenceRows,
+            viewSources
         });
 
         const payload = {
@@ -372,7 +507,8 @@ export const createUnitResultsService = ({
             standardSummaries: result.standardSummaries,
             policy: result.policy,
             reteach: result.reteach,
-            sources: result.sources
+            sources: result.sources,
+            teachingStatus: result.teachingStatus
         };
         if (includeEvidenceRows) {
             payload.evidence = { rows: result.evidenceRows || [] };
@@ -386,7 +522,7 @@ export const createUnitResultsService = ({
      * evidence sources only return rows for this class, and only standards
      * that actually carry evidence are kept.
      */
-    const getClassResults = async ({ req, classId, subjectId, academicYear }) => {
+    const getClassResults = async ({ req, classId, subjectId, academicYear, viewSources = null }) => {
         await assertAccess({ req, classId, subjectId, resolveTeacher, canTeach });
         const year = String(academicYear || '');
 
@@ -412,7 +548,16 @@ export const createUnitResultsService = ({
             }
             : null;
 
-        const result = await buildResults({ req, classId, subjectId, year, standards, unit, allStandards: true });
+        const result = await buildResults({
+            req,
+            classId,
+            subjectId,
+            year,
+            standards,
+            unit,
+            allStandards: true,
+            viewSources
+        });
 
         const withEvidence = new Set(result.standardSummaries
             .filter((summary) => summary.met + summary.notYet + summary.insufficient > 0)
@@ -426,7 +571,8 @@ export const createUnitResultsService = ({
             standardSummaries: result.standardSummaries.filter((summary) => withEvidence.has(summary.standardId)),
             policy: result.policy,
             reteach: result.reteach,
-            sources: result.sources
+            sources: result.sources,
+            teachingStatus: result.teachingStatus
         };
     };
 

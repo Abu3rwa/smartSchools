@@ -128,11 +128,13 @@ export const createCurriculumLoopController = ({
     getUnitResultsController: createJsonHandler(200, ({ req }) => resultsService.getUnitResults({
         req,
         ...unitScope(req),
-        unitKey: req.params.unitKey
+        unitKey: req.params.unitKey,
+        viewSources: req.query.sources
     })),
     getClassResultsController: createJsonHandler(200, ({ req }) => resultsService.getClassResults({
         req,
-        ...unitScope(req)
+        ...unitScope(req),
+        viewSources: req.query.sources
     })),
     getAdminSummaryController: createJsonHandler(200, ({ req }) => summaryService.getSummary({
         req,

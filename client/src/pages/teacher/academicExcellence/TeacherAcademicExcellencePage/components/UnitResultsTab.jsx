@@ -9,6 +9,7 @@ import useDebouncedValue from '../../../../../hooks/useDebouncedValue';
 import useUnitResults from '../hooks/useUnitResults';
 import useReteachCycles from '../hooks/useReteachCycles';
 import useGridPreferences from '../hooks/useGridPreferences';
+import useViewSources from '../hooks/useViewSources';
 import useStandardHistory from '../hooks/useStandardHistory';
 import ResultsToolbar from './ResultsToolbar';
 import GridTools from './GridTools';
@@ -115,6 +116,7 @@ const UnitResultsTab = ({
   const selectionApplies = selection.scopeKey === scopeKey;
   const pickedKey = selectionApplies ? selection.unitKey : (initialUnitKey || '');
   const preferredUnitKey = isAllStandards(pickedKey) ? '' : pickedKey;
+  const { viewSources, setViewSources } = useViewSources(user?.id || user?._id || '');
   const userAllStandards = selectionApplies ? selection.allStandards : isAllStandards(initialUnitKey);
 
   const {
@@ -135,6 +137,7 @@ const UnitResultsTab = ({
     academicYear: effectiveYear,
     unitKey: preferredUnitKey,
     allStandards: userAllStandards,
+    viewSources,
     unitsFailedText: t('unitResults.unitsFailed'),
     loadFailedText: t('unitResults.loadFailed')
   });
@@ -1024,6 +1027,7 @@ const UnitResultsTab = ({
         mode={levelMode}
         levelCount={levelCount}
         developingPercent={levelBands(results?.policy).developing}
+        teachingStatus={results?.teachingStatus || null}
         t={t}
         onOpenCell={openCell}
       />
@@ -1036,6 +1040,7 @@ const UnitResultsTab = ({
         mode={levelMode}
         levelCount={levelCount}
         developingPercent={levelBands(results?.policy).developing}
+        teachingStatus={results?.teachingStatus || null}
         t={t}
         onOpenCell={openCell}
         onToggleStrand={toggleStrand}
@@ -1103,6 +1108,8 @@ const UnitResultsTab = ({
           onPrint={() => window.print()}
           actionsDisabled={!showGrid || gridModel.visibleStandards.length === 0}
           policy={results?.policy}
+          teachingStatus={results?.teachingStatus || null}
+          onViewSourcesChange={setViewSources}
         />
       </ResultsToolbar>
 

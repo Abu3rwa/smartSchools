@@ -1,4 +1,10 @@
-import { levelBands, meetsAnchor, statusPresentation } from '../utils/unitResultsPresentation';
+import {
+  levelBands,
+  meetsAnchor,
+  statusPresentation,
+  TEACHING_STATUS_ORDER,
+  TEACHING_STATUS_PRESENTATION
+} from '../utils/unitResultsPresentation';
 
 const LEGEND_LEVELS = [
   { level: 'met' },
@@ -37,9 +43,63 @@ const reportedLegendItems = (bands) => {
   return items;
 };
 
-const Legend = ({ t, mode, policy }) => {
+// The new scoring's four statuses with their own cut-offs, plus the two
+// cells that carry no status: an early read and a blank.
+const TeachingLegend = ({ t, teachingStatus }) => {
+  const bands = teachingStatus?.bands || {};
+  const values = {
+    notYet: bands.notYetPercent ?? 50,
+    notYetTop: Math.max(0, (bands.meetsPercent ?? 75) - 1),
+    meets: bands.meetsPercent ?? 75,
+    meetsTop: Math.max(0, (bands.exceedsPercent ?? 90) - 1),
+    exceeds: bands.exceedsPercent ?? 90,
+    weeks: teachingStatus?.staleWeeks ?? 4,
+    count: teachingStatus?.minQuestions ?? 10
+  };
+  const bandKeys = {
+    not_yet: 'unitResults.teaching.bands.notYet',
+    approaching: 'unitResults.teaching.bands.approaching',
+    meets: 'unitResults.teaching.bands.meets',
+    exceeds: 'unitResults.teaching.bands.exceeds'
+  };
+  return (
+    <div className="ae-legend">
+      {TEACHING_STATUS_ORDER.map((status) => {
+        const presentation = TEACHING_STATUS_PRESENTATION[status];
+        return (
+          <span
+            key={status}
+            className={`ae-legend-item tone-${presentation.tone}`}
+            title={t(bandKeys[status], values)}
+          >
+            <span className="ae-legend-dot" aria-hidden="true" />
+            {t(presentation.labelKey)}
+            <span className="ae-legend-band">{t(bandKeys[status], values)}</span>
+          </span>
+        );
+      })}
+      <span className="ae-legend-item tone-early" title={t('unitResults.teaching.earlyReadHint', values)}>
+        <span className="ae-legend-dot" aria-hidden="true">~</span>
+        {t('unitResults.teaching.earlyRead')}
+      </span>
+      <span className="ae-legend-item is-not_started" title={t('unitResults.teaching.notCountedHint')}>
+        <span className="ae-legend-dot" aria-hidden="true">–</span>
+        {t('unitResults.teaching.notCounted')}
+      </span>
+      <span className="ae-legend-item is-stale-sample" title={t('unitResults.teaching.staleHint', values)}>
+        <span className="ae-legend-dot" aria-hidden="true" />
+        {t('unitResults.teaching.stale')}
+      </span>
+    </div>
+  );
+};
+
+const Legend = ({ t, mode, policy, teachingStatus = null }) => {
   const bands = levelBands(policy);
   const bandValues = { developing: bands.developing, developingTop: bands.developingTop, meets: bands.meets };
+  if (mode !== 'reported' && teachingStatus?.enabled === true) {
+    return <TeachingLegend t={t} teachingStatus={teachingStatus} />;
+  }
   return (
     <div className="ae-legend">
       {mode === 'reported' ? (

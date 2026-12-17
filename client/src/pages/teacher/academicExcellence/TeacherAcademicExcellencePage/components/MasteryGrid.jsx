@@ -18,6 +18,7 @@ const MasteryGrid = ({
   mode,
   levelCount,
   developingPercent,
+  teachingStatus = null,
   t,
   onOpenCell,
   onToggleStrand,
@@ -200,6 +201,7 @@ const MasteryGrid = ({
   };
 
   const reportedMode = mode === 'reported';
+  const teachingOn = teachingStatus?.enabled === true;
   const columnCount = visibleStandards.length + (reportedMode ? 1 : 2);
 
   return (
@@ -373,6 +375,8 @@ const MasteryGrid = ({
                       support={row.support?.[column] || null}
                       mode={mode}
                       levelCount={levelCount}
+                      score={teachingOn ? (cell?.teachingStatus?.view ?? null) : undefined}
+                      scoreDisplay={teachingStatus?.scoreDisplay}
                       studentId={row.student.id}
                       standardId={standard.id}
                       studentName={row.student.name || row.student.id}

@@ -1,5 +1,8 @@
 import { memo } from 'react';
 import {
+  scoreAge,
+  scoreCellDescription,
+  scoreCellPresentation,
   reportedBadges,
   reportedCellMarker,
   reportedLevelPresentation,
@@ -26,10 +29,52 @@ const StatusCell = ({
   rowIndex,
   colIndex,
   tabIndex,
+  score,
+  scoreDisplay,
   t,
   onOpen
 }) => {
   const reportedMode = mode === 'reported';
+  // New scoring: the 0-4 score, its age, and the fade when it is old.
+  if (!reportedMode && score !== undefined) {
+    const scorePresentation = scoreCellPresentation(score, { scoreDisplay });
+    const description = scoreCellDescription(score, t, { scoreDisplay });
+    const age = scoreAge(score);
+    const supportText = support ? t(supportOutcomeLabelKey(support.outcome)) : '';
+    const scoreTitle = [description, supportText].filter(Boolean).join(' · ');
+    return (
+      <td
+        role="gridcell"
+        aria-colindex={colIndex + 2}
+        aria-label={[studentName, standardCode, description, supportText].filter(Boolean).join(', ')}
+        title={scoreTitle}
+        tabIndex={tabIndex}
+        data-cell="true"
+        data-row={rowIndex}
+        data-col={colIndex}
+        className={`ae-cell is-score tone-${scorePresentation.tone}${scorePresentation.stale ? ' is-stale' : ''}${support ? ' is-in-support' : ''}`}
+        onClick={() => onOpen(studentId, standardId)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onOpen(studentId, standardId);
+          }
+        }}
+      >
+        <span className="ae-cell-inner">
+          <span className="ae-cell-symbol ae-cell-score" aria-hidden="true">
+            {support && <span className="ae-cell-support" aria-hidden="true" />}
+            {scorePresentation.symbol}
+          </span>
+          {age?.shortKey && (
+            <span className="ae-cell-caption is-age" aria-hidden="true">
+              {t(age.shortKey, { count: age.count })}
+            </span>
+          )}
+        </span>
+      </td>
+    );
+  }
   const presentation = reportedMode
     ? reportedLevelPresentation(reported?.level, levelCount)
     : statusPresentation(level, { almost });

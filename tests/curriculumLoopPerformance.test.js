@@ -89,6 +89,7 @@ test('unit results keep 30 students x 3 standards x 12 assessments under one sec
     };
 
     const service = createUnitResultsService({
+        teachingStatusLoader: async () => null,
         models: {
             Standard: {
                 find: () => {

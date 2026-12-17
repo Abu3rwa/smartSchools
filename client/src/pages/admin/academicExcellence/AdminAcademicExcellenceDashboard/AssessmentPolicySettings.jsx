@@ -69,6 +69,7 @@ const AssessmentPolicySettings = ({ settings, updateSettingField }) => {
   const field = (path, value) => updateSettingField(`assessmentPolicy.${path}`, value);
   const fieldLabel = (path) => {
     if (FIELD_LABEL_KEYS[path]) return t(FIELD_LABEL_KEYS[path]);
+    if (path === "teachingStatus.useNewScoring") return t("settings.teachingStatus.fields.useNewScoring");
     // Teaching status changes are stored as teachingStatus.<group>.<field>.
     const match = /^teachingStatus\.(?:basic|advanced)\.([A-Za-z]+)(?:\.([a-z_]+))?$/.exec(path);
     if (match) {

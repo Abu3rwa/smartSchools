@@ -17,6 +17,7 @@ const useUnitResults = ({
   academicYear,
   unitKey,
   allStandards = false,
+  viewSources = null,
   unitsFailedText,
   loadFailedText
 }) => {
@@ -74,7 +75,13 @@ const useUnitResults = ({
     ? resolveUnitSelection({ requestedKey: unitKey, currentUnitKey, units })
     : (unitKey || '');
   const resultsKey = scopeReady && (showAllStandards || resolvedUnitKey)
-    ? [classId, subjectId, academicYear || '', showAllStandards ? '__all__' : resolvedUnitKey].join(':')
+    ? [
+      classId,
+      subjectId,
+      academicYear || '',
+      showAllStandards ? '__all__' : resolvedUnitKey,
+      viewSources || ''
+    ].join(':')
     : '';
 
   useEffect(() => {
@@ -82,8 +89,14 @@ const useUnitResults = ({
     let cancelled = false;
 
     const request = showAllStandards
-      ? curriculumLoopService.getClassResults({ classId, subjectId, academicYear })
-      : curriculumLoopService.getUnitResults({ classId, subjectId, academicYear, unitKey: resolvedUnitKey });
+      ? curriculumLoopService.getClassResults({ classId, subjectId, academicYear, sources: viewSources })
+      : curriculumLoopService.getUnitResults({
+        classId,
+        subjectId,
+        academicYear,
+        unitKey: resolvedUnitKey,
+        sources: viewSources
+      });
 
     request
       .then((data) => {
@@ -98,7 +111,17 @@ const useUnitResults = ({
     return () => {
       cancelled = true;
     };
-  }, [resultsKey, refreshToken, classId, subjectId, academicYear, resolvedUnitKey, showAllStandards, loadFailedText]);
+  }, [
+    resultsKey,
+    refreshToken,
+    classId,
+    subjectId,
+    academicYear,
+    resolvedUnitKey,
+    showAllStandards,
+    viewSources,
+    loadFailedText
+  ]);
 
   const resultsFresh = Boolean(resultsKey) && resultsResult.key === resultsKey;
 

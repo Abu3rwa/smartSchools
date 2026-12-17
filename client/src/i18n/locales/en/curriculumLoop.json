@@ -615,6 +615,39 @@
       "developing": "{{developing}}–{{developingTop}}%",
       "meets": "{{meets}}% or more",
       "exceeds": "a perfect test or a teacher score of 4"
+    },
+    "teaching": {
+      "hint": "New scoring: each standard uses the latest work on it, pooled into a 0–4 score. Faded cells are old work.",
+      "status": {
+        "notYet": "Not yet",
+        "approaching": "Approaching",
+        "meets": "Meets",
+        "exceeds": "Exceeds"
+      },
+      "bands": {
+        "notYet": "below {{notYet}}%",
+        "approaching": "{{notYet}}–{{notYetTop}}%",
+        "meets": "{{meets}}–{{meetsTop}}%",
+        "exceeds": "{{exceeds}}% or more"
+      },
+      "earlyRead": "Early read",
+      "earlyReadHint": "Fewer than {{count}} questions so far. A hint only, it can't start a support round.",
+      "leaning": "Leaning {{status}}",
+      "questionsSoFar": "{{count}} questions",
+      "questionsNeeded": "{{count}} more questions needed",
+      "notCounted": "Not counted",
+      "notCountedHint": "No answers on this standard yet, so it isn't counted.",
+      "stale": "Old work",
+      "staleHint": "The newest work used is more than {{weeks}} weeks old. The score is kept.",
+      "ageToday": "from today",
+      "ageDays": "{{count}} days old",
+      "ageDaysShort": "{{count}}d",
+      "ageWeeks": "{{count}} weeks old",
+      "ageWeeksShort": "{{count}}w",
+      "sourcesOf": "{{used}} of {{requested}} sources",
+      "sourcesLabel": "Sources counted",
+      "sourcesOption": "Last {{count}}",
+      "sourcesHint": "Changes what you see only. Support rounds use the school's setting."
     }
   },
   "responses": {
@@ -942,7 +975,7 @@
     "teachingStatus": {
       "heading": "Teaching status (new scoring)",
       "intro": "How each student's score on a standard is worked out from their most recent work. These settings are saved now and take effect when the new scoring is switched on.",
-      "notActive": "The current scoring is still in use. Saving here changes nothing teachers see yet.",
+      "notActive": "The new scoring is off. Turn on the switch above and save to try it on the teacher grid.",
       "basicHeading": "Basic",
       "advancedHeading": "Advanced",
       "advancedSummary": "Show advanced settings",
@@ -986,7 +1019,8 @@
         "escalateAfterDays": "Send to the coordinator after (days)",
         "aiPracticeReviewRequired": "Teacher reviews AI practice before students see it",
         "reportMissingWork": "Missing work in the report",
-        "reportNewerQuizzesWeighMore": "Newer quizzes count more in the report"
+        "reportNewerQuizzesWeighMore": "Newer quizzes count more in the report",
+        "useNewScoring": "Show the new scoring on the teacher grid"
       },
       "hints": {
         "minQuestions": "A score needs at least this many recent questions on the standard. Below it the cell shows an early read.",
@@ -995,7 +1029,8 @@
         "staleWeeks": "Older scores are faded, never removed.",
         "meetsPercent": "Shared by teaching status and the report level.",
         "bands": "Not yet below the first cut-off, Approaching up to Meets, Exceeds from the last cut-off.",
-        "weights": "1 means normal weight. 0 leaves a source out of the score."
+        "weights": "1 means normal weight. 0 leaves a source out of the score.",
+        "useNewScoring": "Teachers see the 0–4 score, its age and the sources dropdown. Support rounds and decisions still use the current rules for now."
       },
       "options": {
         "evidenceRule": {

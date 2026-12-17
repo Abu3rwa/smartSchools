@@ -169,6 +169,7 @@ const unit = {
 test('the results grid reads standards and overrides for the requesting school only', async () => {
     const filters = { standards: null, overrides: null };
     const service = createUnitResultsService({
+        teachingStatusLoader: async () => null,
         models: {
             Standard: {
                 find: (filter) => {

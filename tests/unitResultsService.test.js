@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createUnitResultsService } from '../services/curriculumLoop/unitResultsService.js';
+import { resolveTeachingStatusSettings } from '../utils/teachingStatusSettings.js';
 
 const chain = (value) => {
     const wrapper = {
@@ -92,6 +93,11 @@ const buildService = (options = {}) => {
             reassessment: { maxPerStandard: 2, scoring: 'latest', correctiveRequired: true }
         },
         overrideLoader: async () => options.overrides || new Map(),
+        teachingStatusLoader: async (payload) => {
+            if (options.onTeachingStatus) options.onTeachingStatus(payload);
+            if (options.teachingStatusError) throw new Error('settings failed');
+            return options.teachingStatus || null;
+        },
         flagsLoader: async (payload) => {
             if (options.onFlags) options.onFlags(payload);
             return flags;
@@ -483,4 +489,141 @@ test('the latest result carries how many of its questions were correct', async (
     }).getUnitResults(scope);
     const markCell = noQuestions.cells.find((entry) => entry.studentId === 'stu-1' && entry.standardId === 'std-1');
     assert.equal(markCell.latest.correctCount, undefined);
+});
+
+// ---- New scoring (Academic Excellence plan, Phase 4 grid) ----
+
+const teachingStatusOn = resolveTeachingStatusSettings({ useNewScoring: true });
+
+const liveRow = (studentId, standardId, correct, total, date, sourceId = 'live-1') => evidenceRow(studentId, standardId, null, {
+    sourceType: 'live_lesson',
+    sourceId,
+    sourceTitle: 'Live lesson',
+    date,
+    questions: Array.from({ length: total }, (_, index) => ({
+        questionKey: `L${index}`,
+        isCorrect: index < correct,
+        questionType: 'short_answer'
+    }))
+});
+
+const formRow = (studentId, standardId, correct, total, date, sourceId = 'form-1') => evidenceRow(studentId, standardId, null, {
+    sourceType: 'google_form',
+    sourceId,
+    sourceTitle: 'Form',
+    date,
+    questions: Array.from({ length: total }, (_, index) => ({
+        questionKey: `F${index}`,
+        isCorrect: index < correct,
+        questionType: 'short_answer'
+    }))
+});
+
+const newScoringEvidence = {
+    students: [
+        { id: 'stu-1', name: 'Amy' },
+        { id: 'stu-2', name: 'Bilal' },
+        { id: 'stu-3', name: 'Cara' }
+    ],
+    rows: [
+        // Amy: 13 of 20 over a live lesson and a form, so 65% and 2.60.
+        liveRow('stu-1', 'std-1', 6, 10, '2026-11-10T00:00:00.000Z'),
+        formRow('stu-1', 'std-1', 7, 10, '2026-11-08T00:00:00.000Z'),
+        // Bilal answered but got nothing right: 0.00 and Not yet.
+        liveRow('stu-2', 'std-1', 0, 10, '2026-11-10T00:00:00.000Z'),
+        formRow('stu-2', 'std-1', 0, 10, '2026-11-08T00:00:00.000Z')
+        // Cara has no answers: not counted.
+    ],
+    sources: []
+};
+
+test('the new score is not sent while the school has it switched off', async () => {
+    const service = buildService({ teachingStatus: resolveTeachingStatusSettings({}) });
+    const result = await service.getUnitResults(scope);
+    assert.deepEqual(result.teachingStatus, { enabled: false });
+    assert.ok(result.cells.every((cell) => !('teachingStatus' in cell)));
+    assert.ok(result.standardSummaries.every((summary) => !('teachingStatus' in summary)));
+});
+
+test('a failure to load the new settings leaves the current grid as it was', async () => {
+    const service = buildService({ teachingStatusError: true });
+    const result = await service.getUnitResults(scope);
+    assert.deepEqual(result.teachingStatus, { enabled: false });
+    assert.equal(result.cells.length, 6);
+});
+
+test('with the new scoring on, each cell carries its 0-4 score beside the current status', async () => {
+    let loaderPayload = null;
+    const service = buildService({
+        teachingStatus: teachingStatusOn,
+        evidencePayload: newScoringEvidence,
+        onTeachingStatus: (payload) => { loaderPayload = payload; }
+    });
+    const result = await service.getUnitResults(scope);
+
+    assert.equal(loaderPayload.schoolId, 'school-1');
+    assert.equal(result.teachingStatus.enabled, true);
+    assert.equal(result.teachingStatus.viewSources, 2);
+    assert.equal(result.teachingStatus.bands.meetsPercent, 75);
+
+    const cellFor = (studentId) => result.cells
+        .find((cell) => cell.studentId === studentId && cell.standardId === 'std-1');
+
+    const amy = cellFor('stu-1').teachingStatus;
+    assert.equal(amy.rule.state, 'scored');
+    assert.equal(amy.rule.percent, 65);
+    assert.equal(amy.rule.scale4, 2.6);
+    assert.equal(amy.rule.status, 'approaching');
+    assert.equal(amy.view.scale4, 2.6);
+    assert.equal(amy.rule.sourcesUsed, 2);
+    assert.equal(typeof amy.rule.newestDate, 'string');
+    assert.equal('sourceIds' in amy.rule, false);
+
+    const bilal = cellFor('stu-2').teachingStatus;
+    assert.equal(bilal.rule.scale4, 0);
+    assert.equal(bilal.rule.status, 'not_yet');
+
+    const cara = cellFor('stu-3').teachingStatus;
+    assert.equal(cara.rule.state, 'not_counted');
+    assert.equal(cara.rule.scale4, null);
+
+    // The current status is still worked out the old way.
+    assert.ok('level' in cellFor('stu-1'));
+
+    const summary = result.standardSummaries.find((entry) => entry.standardId === 'std-1');
+    assert.equal(summary.teachingStatus.scored, 2);
+    assert.equal(summary.teachingStatus.notCounted, 1);
+    assert.equal(summary.teachingStatus.notYet, 1);
+    assert.equal(summary.teachingStatus.approaching, 1);
+});
+
+test('the sources dropdown changes the view only, never the school rule', async () => {
+    const service = buildService({ teachingStatus: teachingStatusOn, evidencePayload: newScoringEvidence });
+    const result = await service.getUnitResults({ ...scope, viewSources: '1' });
+    assert.equal(result.teachingStatus.viewSources, 1);
+
+    const amy = result.cells.find((cell) => cell.studentId === 'stu-1' && cell.standardId === 'std-1').teachingStatus;
+    // One source holds 10 questions: the live lesson alone, 6 of 10.
+    assert.equal(amy.view.sourcesUsed, 1);
+    assert.equal(amy.view.percent, 60);
+    assert.equal(amy.rule.sourcesUsed, 2);
+    assert.equal(amy.rule.percent, 65);
+});
+
+test('an out-of-range dropdown value falls back to the school default', async () => {
+    const service = buildService({ teachingStatus: teachingStatusOn, evidencePayload: newScoringEvidence });
+    const result = await service.getUnitResults({ ...scope, viewSources: '9' });
+    assert.equal(result.teachingStatus.viewSources, 2);
+});
+
+test('the All standards view carries the new score too', async () => {
+    const service = buildService({
+        teachingStatus: teachingStatusOn,
+        evidencePayload: newScoringEvidence,
+        standardDocs: [{ _id: 'std-1', code: '5.NF.1', name: 'Fractions', masteryThreshold: 80 }]
+    });
+    const result = await service.getClassResults({ ...scope, viewSources: 2 });
+    assert.equal(result.teachingStatus.enabled, true);
+    const amy = result.cells.find((cell) => cell.studentId === 'stu-1');
+    assert.equal(amy.teachingStatus.rule.scale4, 2.6);
 });

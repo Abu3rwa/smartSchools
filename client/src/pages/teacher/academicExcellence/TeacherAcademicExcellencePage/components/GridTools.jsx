@@ -4,7 +4,11 @@ import {
   HiOutlineInformationCircle,
   HiSearch
 } from 'react-icons/hi';
-import { levelBands, startHereChipParts } from '../utils/unitResultsPresentation';
+import {
+  levelBands,
+  startHereChipParts,
+  VIEW_SOURCE_OPTIONS
+} from '../utils/unitResultsPresentation';
 import Legend from './Legend';
 
 const STATUS_LEVELS = [
@@ -49,9 +53,14 @@ const GridTools = ({
   onExport,
   onPrint,
   actionsDisabled,
-  policy
+  policy,
+  teachingStatus = null,
+  onViewSourcesChange
 }) => {
   const reportedMode = mode === 'reported';
+  const teachingOn = teachingStatus?.enabled === true;
+  const showSourcesDropdown = teachingOn && !reportedMode
+    && teachingStatus?.dropdown?.enabled !== false && typeof onViewSourcesChange === 'function';
   const focusLabel = focusMode
     ? t('unitResults.tools.exitFocusMode')
     : t('unitResults.tools.focusMode');
@@ -148,8 +157,27 @@ const GridTools = ({
           <HiOutlineInformationCircle aria-hidden="true" />
         </span>
       </div>
+        {showSourcesDropdown && (
+          <label className="ae-sources-field" title={t('unitResults.teaching.sourcesHint')}>
+            <span>{t('unitResults.teaching.sourcesLabel')}</span>
+            <select
+              className="ae-compact-select"
+              value={String(teachingStatus.viewSources || teachingStatus.dropdown?.defaultSources || 2)}
+              onChange={(event) => onViewSourcesChange(Number(event.target.value))}
+              aria-label={t('unitResults.teaching.sourcesLabel')}
+            >
+              {VIEW_SOURCE_OPTIONS.map((value) => (
+                <option key={value} value={String(value)}>
+                  {t('unitResults.teaching.sourcesOption', { count: value })}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       <p className="ae-mode-hint">
-        {reportedMode ? t('unitResults.mode.reportedExplain') : t('unitResults.mode.currentExplain')}
+        {reportedMode
+          ? t('unitResults.mode.reportedExplain')
+          : (teachingOn ? t('unitResults.teaching.hint') : t('unitResults.mode.currentExplain'))}
       </p>
       </div>
     )}
@@ -376,7 +404,7 @@ const GridTools = ({
     </details>
 
     <div className="ae-tools-legend">
-      <Legend t={t} mode={mode} policy={policy} />
+      <Legend t={t} mode={mode} policy={policy} teachingStatus={teachingStatus} />
     </div>
     </>
   );

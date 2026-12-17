@@ -374,3 +374,117 @@ export const defaultSourceRole = (source = {}) => {
   if (source.sourceType === 'standards_test') return 'unit_test';
   return 'quick_check';
 };
+
+// ---- New scoring (Academic Excellence plan, sections 3 to 5) ----
+// Shown only when the school switches the new scoring on. The four statuses
+// reuse the reported-level colours so the grid keeps one palette.
+export const TEACHING_STATUS_PRESENTATION = Object.freeze({
+  not_yet: { tone: 'beginning', labelKey: 'unitResults.teaching.status.notYet' },
+  approaching: { tone: 'developing', labelKey: 'unitResults.teaching.status.approaching' },
+  meets: { tone: 'meets', labelKey: 'unitResults.teaching.status.meets' },
+  exceeds: { tone: 'exceeds', labelKey: 'unitResults.teaching.status.exceeds' }
+});
+
+export const TEACHING_STATUS_ORDER = Object.freeze(['not_yet', 'approaching', 'meets', 'exceeds']);
+
+export const VIEW_SOURCE_OPTIONS = Object.freeze([1, 2, 3, 4, 5]);
+
+export const isTeachingStatusOn = (results) => results?.teachingStatus?.enabled === true;
+
+// The 0-4 score with two decimals (65% -> "2.60"), or the percentage when the
+// school shows percentages.
+export const formatScore = (score, scoreDisplay = 'scale_0_4') => {
+  if (!score || score.state === 'not_counted') return '–';
+  if (scoreDisplay === 'percent') {
+    const percent = Number(score.percent);
+    return Number.isFinite(percent) ? `${Math.round(percent)}%` : '–';
+  }
+  const value = Number(score.scale4);
+  return Number.isFinite(value) ? value.toFixed(2) : '–';
+};
+
+/**
+ * How one new-scoring cell looks: its tone, the number, its status label and
+ * whether it is faded or only an early read.
+ */
+export const scoreCellPresentation = (score, { scoreDisplay = 'scale_0_4' } = {}) => {
+  if (!score || score.state === 'not_counted') {
+    return {
+      tone: 'none',
+      symbol: '–',
+      labelKey: 'unitResults.teaching.notCounted',
+      leaningKey: '',
+      earlyRead: false,
+      stale: false
+    };
+  }
+  const symbol = formatScore(score, scoreDisplay);
+  if (score.state === 'early_read') {
+    return {
+      tone: 'early',
+      symbol: `~${symbol}`,
+      labelKey: 'unitResults.teaching.earlyRead',
+      leaningKey: TEACHING_STATUS_PRESENTATION[score.leaning]?.labelKey || '',
+      earlyRead: true,
+      stale: score.stale === true
+    };
+  }
+  const status = TEACHING_STATUS_PRESENTATION[score.status] || TEACHING_STATUS_PRESENTATION.not_yet;
+  return {
+    tone: status.tone,
+    symbol,
+    labelKey: status.labelKey,
+    leaningKey: '',
+    earlyRead: false,
+    stale: score.stale === true
+  };
+};
+
+// "6 weeks old" for the title, "6w" under the number. Today's work has no
+// short caption so a fresh grid stays quiet.
+export const scoreAge = (score) => {
+  if (!score || score.state === 'not_counted') return null;
+  const weeks = Number(score.ageWeeks);
+  const days = Number(score.ageDays);
+  if (Number.isFinite(weeks) && weeks >= 1) {
+    return { key: 'unitResults.teaching.ageWeeks', shortKey: 'unitResults.teaching.ageWeeksShort', count: weeks };
+  }
+  if (Number.isFinite(days) && days >= 1) {
+    return { key: 'unitResults.teaching.ageDays', shortKey: 'unitResults.teaching.ageDaysShort', count: days };
+  }
+  return { key: 'unitResults.teaching.ageToday', shortKey: '', count: 0 };
+};
+
+// "2 of 3 sources" when the teacher asked for more sources than the student
+// has answered; nothing when the number matches.
+export const scoreSourcesNote = (score) => {
+  if (!score || score.state === 'not_counted') return null;
+  const used = Number(score.sourcesUsed);
+  const requested = Number(score.sourcesRequested);
+  if (!Number.isFinite(used) || !Number.isFinite(requested) || used >= requested) return null;
+  return { key: 'unitResults.teaching.sourcesOf', used, requested };
+};
+
+// One readable line for a cell's title and screen-reader label.
+export const scoreCellDescription = (score, t, { scoreDisplay = 'scale_0_4' } = {}) => {
+  const presentation = scoreCellPresentation(score, { scoreDisplay });
+  const parts = [];
+  if (presentation.earlyRead) {
+    parts.push(presentation.leaningKey
+      ? t('unitResults.teaching.leaning', { status: t(presentation.leaningKey) })
+      : t(presentation.labelKey));
+    parts.push(t('unitResults.teaching.questionsSoFar', { count: Number(score.questionsUsed) || 0 }));
+    if (Number(score.questionsNeeded) > 0) {
+      parts.push(t('unitResults.teaching.questionsNeeded', { count: Number(score.questionsNeeded) }));
+    }
+  } else {
+    parts.push(t(presentation.labelKey));
+    if (presentation.symbol !== '–') parts.push(presentation.symbol);
+  }
+  const age = scoreAge(score);
+  if (age) parts.push(t(age.key, { count: age.count }));
+  const sources = scoreSourcesNote(score);
+  if (sources) parts.push(t(sources.key, { used: sources.used, requested: sources.requested }));
+  if (presentation.stale) parts.push(t('unitResults.teaching.stale'));
+  return parts.join(' · ');
+};

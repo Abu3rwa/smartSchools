@@ -109,9 +109,11 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
-    async getUnitResults({ classId, subjectId, academicYear, unitKey }) {
+    async getUnitResults({ classId, subjectId, academicYear, unitKey, sources = null }) {
+        const params = scopeParams({ classId, subjectId, academicYear });
+        if (sources) params.sources = sources;
         const response = await api.get(`/curriculum-loop/units/${encodeURIComponent(unitKey)}/results`, {
-            params: scopeParams({ classId, subjectId, academicYear })
+            params
         });
         return toData(response);
     },
@@ -125,9 +127,11 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
-    async getClassResults({ classId, subjectId, academicYear }) {
+    async getClassResults({ classId, subjectId, academicYear, sources = null }) {
+        const params = scopeParams({ classId, subjectId, academicYear });
+        if (sources) params.sources = sources;
         const response = await api.get('/curriculum-loop/class-results', {
-            params: scopeParams({ classId, subjectId, academicYear })
+            params
         });
         return toData(response);
     },

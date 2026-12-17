@@ -79,6 +79,13 @@ const TeachingStatusSettings = ({ settings, updateSettingField }) => {
     <div className="admin-ae-policy">
       <strong style={{ fontSize: "0.95rem", marginTop: "0.75rem" }}>{k("heading")}</strong>
       <p className="admin-ae-setting-note">{k("intro")}</p>
+      <SettingsRow label={label("useNewScoring")} hint={k("hints.useNewScoring")}>
+        <Toggle
+          on={teachingStatus.useNewScoring === true}
+          label={label("useNewScoring")}
+          onChange={(on) => updateSettingField("teachingStatus.useNewScoring", on)}
+        />
+      </SettingsRow>
       {!teachingStatus.useNewScoring && <p className="admin-ae-setting-note">{k("notActive")}</p>}
 
       <strong style={{ fontSize: "0.9rem", marginTop: "0.5rem" }}>{k("basicHeading")}</strong>
