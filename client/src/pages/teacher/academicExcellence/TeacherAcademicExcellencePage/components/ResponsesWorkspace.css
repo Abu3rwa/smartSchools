@@ -959,3 +959,60 @@
 .unit-results-most-missed-source {
   color: var(--text-secondary);
 }
+
+/* One-tap respond (new scoring) */
+.unit-results-one-tap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border, #e5e7eb);
+  border-radius: 10px;
+}
+
+.unit-results-one-tap > .unit-results-muted {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.unit-results-one-tap-add {
+  flex-basis: 100%;
+}
+
+.support-draft-list {
+  margin: 0;
+  padding-inline-start: 20px;
+  display: grid;
+  gap: 10px;
+}
+
+.support-draft-text {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.support-draft-ai {
+  font-size: 0.75rem;
+}
+
+.support-draft-options {
+  margin: 4px 0 0;
+  padding-inline-start: 28px;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.support-draft-options li.is-correct {
+  font-weight: 600;
+  color: var(--color-success, #15803d);
+}
+
+.support-draft-answer {
+  margin: 4px 0 0;
+  padding-inline-start: 28px;
+  font-size: 0.875rem;
+}

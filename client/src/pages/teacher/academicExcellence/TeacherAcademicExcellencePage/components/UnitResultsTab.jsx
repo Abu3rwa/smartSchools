@@ -23,6 +23,13 @@ import LevelOverrideModal from './LevelOverrideModal';
 import AiExplainModal from './AiExplainModal';
 import LiveGroupModal from './LiveGroupModal';
 import SupportPackModal from './SupportPackModal';
+import SupportDraftReviewModal from './SupportDraftReviewModal';
+import {
+  addableStudentIds,
+  oneTapStateFor,
+  supportDraftErrorKey,
+  supportLessonPath
+} from '../utils/oneTapSupport';
 import SupportPromptModal from './SupportPromptModal';
 import CurriculumLoopGuideModal from '../../../../../components/curriculumLoop/CurriculumLoopGuideModal';
 import UnitNarrativePanel from './UnitNarrativePanel';
@@ -211,6 +218,8 @@ const UnitResultsTab = ({
   const [aiExplainBusy, setAiExplainBusy] = useState(false);
   const [explainTarget, setExplainTarget] = useState(null);
   const [liveGroupTarget, setLiveGroupTarget] = useState(null);
+  const [draftTarget, setDraftTarget] = useState(null);
+  const [oneTapBusyStandardId, setOneTapBusyStandardId] = useState('');
 
   const { cycles, cyclesError, creatingStandardId, ensureCycle, undoCycle, refresh: refreshCycles } = useReteachCycles({
     classId,
@@ -223,6 +232,7 @@ const UnitResultsTab = ({
     setCellTarget(null);
     setResponsesOpen(false);
     setLiveGroupTarget(null);
+    setDraftTarget(null);
     setNarrativeOpen(false);
   }, [scopeKey]);
 
@@ -622,6 +632,114 @@ const UnitResultsTab = ({
         });
         return `/portal/standards/assign?${new URLSearchParams(query).toString()}`;
       })
+    };
+  };
+
+  // One-tap respond (teaching status, new scoring only).
+  const teachingStatus = results?.teachingStatus || null;
+  const subjectName = (Array.isArray(subjectOptions) ? subjectOptions : [])
+    .find((option) => String(option.id) === String(subjectId))?.name || '';
+  const packChoice = user?.uiPreferences?.academicExcellenceSupportPack || {};
+
+  const openDraftReview = (standard, cycleId) => {
+    setDraftTarget({
+      cycleId,
+      standard,
+      standardCode: standard.code,
+      standardName: standard.name
+    });
+  };
+
+  const buildSupportLesson = (standard) => {
+    navigate(supportLessonPath({
+      standard,
+      subjectName,
+      language: i18n.language,
+      title: t('oneTap.lessonTitle', { code: standard.code || standard.name })
+    }));
+  };
+
+  const startOneTap = async (standard) => {
+    if (oneTapBusyStandardId || allStandards || !resolvedUnitKey) return;
+    setOneTapBusyStandardId(String(standard.id));
+    try {
+      const result = await curriculumLoopService.respondToStandard({
+        classId,
+        subjectId,
+        academicYear: effectiveYear,
+        payload: {
+          unitKey: resolvedUnitKey,
+          standardId: standard.id,
+          ...(packChoice.practiceCount ? { practiceCount: packChoice.practiceCount } : {}),
+          ...(packChoice.recheckCount ? { recheckCount: packChoice.recheckCount } : {}),
+          ...(packChoice.sessionType ? { sessionType: packChoice.sessionType } : {})
+        }
+      });
+      refreshCycles();
+      if (result?.draft && result?.cycle?.id) {
+        openDraftReview(standard, result.cycle.id);
+      } else {
+        toast.error(t(supportDraftErrorKey(result?.draftError?.code)));
+      }
+    } catch (error) {
+      toast.error(t(supportDraftErrorKey(error?.response?.data?.code)));
+    } finally {
+      setOneTapBusyStandardId('');
+    }
+  };
+
+  const redraftOneTap = async (standard, cycle) => {
+    if (oneTapBusyStandardId || !cycle?.id) return;
+    setOneTapBusyStandardId(String(standard.id));
+    try {
+      await curriculumLoopService.draftSupportPack({
+        cycleId: cycle.id,
+        payload: {
+          ...(packChoice.practiceCount ? { practiceCount: packChoice.practiceCount } : {}),
+          ...(packChoice.recheckCount ? { recheckCount: packChoice.recheckCount } : {}),
+          ...(packChoice.sessionType ? { sessionType: packChoice.sessionType } : {})
+        }
+      });
+      refreshCycles();
+      openDraftReview(standard, cycle.id);
+    } catch (error) {
+      toast.error(t(supportDraftErrorKey(error?.response?.data?.code)));
+    } finally {
+      setOneTapBusyStandardId('');
+    }
+  };
+
+  const addToRound = async (standard, cycle, studentIds) => {
+    if (oneTapBusyStandardId || !cycle?.id) return false;
+    setOneTapBusyStandardId(String(standard.id));
+    try {
+      await curriculumLoopService.addCycleStudents({ cycleId: cycle.id, studentIds });
+      toast.success(t('oneTap.added', { count: studentIds.length }));
+      refreshCycles();
+      return true;
+    } catch (error) {
+      toast.error(error?.response?.data?.message || t('oneTap.addFailed'));
+      return false;
+    } finally {
+      setOneTapBusyStandardId('');
+    }
+  };
+
+  const oneTapFor = (standard, summary, cycle) => {
+    const state = oneTapStateFor({ teachingStatus, summary, cycle, readOnly: allStandards });
+    if (state === 'off') return null;
+    return {
+      state,
+      busy: oneTapBusyStandardId === String(standard.id),
+      addable: addableStudentIds({ summary, cycle }).map((id) => ({
+        id,
+        name: studentById.get(id)?.name || id
+      })),
+      onStart: () => startOneTap(standard),
+      onReview: () => cycle?.id && openDraftReview(standard, cycle.id),
+      onRedraft: () => redraftOneTap(standard, cycle),
+      onBuildLesson: () => buildSupportLesson(standard),
+      onAddStudents: (studentIds) => addToRound(standard, cycle, studentIds)
     };
   };
 
@@ -1195,6 +1313,7 @@ const UnitResultsTab = ({
           reteachFor={(standard, summary, cycle) => (
             cycle?.status === 'open' ? reteachActionsFor(standard, summary, cycle) : null
           )}
+          oneTapFor={oneTapFor}
           bulkCandidates={bulkMoveOnCandidates}
           onBulkMoveOn={recordBulkMoveOn}
           bulkBusy={bulkMoveOnBusy}
@@ -1257,6 +1376,18 @@ const UnitResultsTab = ({
             });
             setPackTarget(null);
           }}
+        />
+      )}
+
+      {draftTarget && (
+        <SupportDraftReviewModal
+          key={draftTarget.cycleId}
+          target={draftTarget}
+          students={students}
+          t={t}
+          onClose={() => setDraftTarget(null)}
+          onSent={() => refreshCycles()}
+          onBuildLesson={() => buildSupportLesson(draftTarget.standard)}
         />
       )}
 

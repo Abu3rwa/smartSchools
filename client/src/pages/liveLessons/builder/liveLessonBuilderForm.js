@@ -122,6 +122,26 @@ export const createDefaultSetup = () => ({
   attestationNoStudentData: false,
 });
 
+/**
+ * A support lesson opened from Academic Excellence arrives with its title,
+ * subject and the standard's own words in the address. They only fill the
+ * form: nothing is generated until the teacher goes on, and the cost is shown
+ * first as for any lesson.
+ */
+export const supportPrefillFromQuery = (searchParams) => {
+  const get = (key) => String((searchParams?.get ? searchParams.get(key) : "") || "").trim();
+  if (get("from") !== "support") return null;
+  return {
+    setup: {
+      title: get("title").slice(0, BUILDER_LIMITS.titleMax),
+      subjectText: get("subject").slice(0, 120),
+      language: get("lang") === "ar" ? "ar" : "en",
+      level: "support",
+    },
+    pastedText: get("source").slice(0, 2000),
+  };
+};
+
 export const draftToSetup = (draft) => {
   const setup = draft?.setup || {};
   return {

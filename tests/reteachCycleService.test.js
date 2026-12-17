@@ -681,3 +681,71 @@ test('moving on named students rejects students outside the class', async () => 
         (error) => error.statusCode === 400 && error.code === 'RETEACH_CYCLE_UNKNOWN_STUDENT'
     );
 });
+
+// Phase 6 — one-tap respond.
+
+test('a one-tap support round never records move on by accident', async () => {
+    const { service, cycleStore } = makeService({
+        resultsLoader: async () => ({
+            ...makeResults({ notYetStudentIds: [] }),
+            standardSummaries: [{ standardId: STANDARD, met: 4, notYet: 0, noEvidence: 0, decision: 'move_on', notYetStudentIds: [] }]
+        })
+    });
+    await assert.rejects(
+        () => service.createCycle({ req, ...scope, requireSupport: true }),
+        (error) => error.code === 'RETEACH_CYCLE_NOT_NEEDED'
+    );
+    assert.equal(cycleStore.docs.length, 0);
+});
+
+test('addStudents joins a running round without closing it for the others', async () => {
+    const assignmentUpdates = [];
+    const { service, cycleStore } = makeService();
+    const models = {
+        ReteachCycle: cycleStore,
+        LessonPlan: makeRefModels({}),
+        StandardAssignment: {
+            ...makeRefModels({ [ASSIGNMENT]: { school: SCHOOL, class: CLASS, subject: SUBJECT } }),
+            updateMany: async (filter, update) => { assignmentUpdates.push({ filter, update }); return { ok: 1 }; }
+        }
+    };
+    const withModels = createReteachCycleService({
+        models,
+        loadUnit: async () => ({ map: { academicYear: '2026-2027' }, unit: UNIT }),
+        resultsLoader: async () => makeResults(),
+        policyLoader: async () => ({ reassessment: { maxPerStandard: 2 } }),
+        assertAccess: async () => {},
+        now: () => new Date('2026-11-30T10:00:00.000Z')
+    });
+
+    const cycle = await service.createCycle({ req, ...scope });
+    const doc = cycleStore.docs.find((entry) => entry._id === cycle.id);
+    doc.baseline = { students: [] };
+    doc.actions = [{ type: 'practice', refModel: 'StandardAssignment', refId: ASSIGNMENT }];
+    doc.draftPack = { studentIds: ['s2', 's3'], practice: [], recheck: [] };
+
+    const updated = await withModels.addStudents({ req, id: cycle.id, studentIds: ['s4', 's2'] });
+
+    assert.equal(updated.status, 'open');
+    assert.deepEqual(updated.studentIds, ['s2', 's3', 's4']);
+    assert.equal(updated.baseline.students.at(-1).studentId, 's4');
+    assert.equal(updated.baseline.students.at(-1).level, 'not_yet');
+    assert.deepEqual(doc.draftPack.studentIds, ['s2', 's3', 's4']);
+    assert.equal(assignmentUpdates.length, 1);
+    assert.deepEqual(assignmentUpdates[0].update.$addToSet.students.$each, ['s4']);
+    assert.deepEqual(assignmentUpdates[0].filter['students.0'], { $exists: true });
+});
+
+test('addStudents refuses a closed round and students outside the class', async () => {
+    const { service, cycleStore } = makeService();
+    const cycle = await service.createCycle({ req, ...scope });
+    await assert.rejects(
+        () => service.addStudents({ req, id: cycle.id, studentIds: ['nobody'] }),
+        (error) => error.code === 'RETEACH_CYCLE_UNKNOWN_STUDENT'
+    );
+    cycleStore.docs.find((entry) => entry._id === cycle.id).status = 'closed';
+    await assert.rejects(
+        () => service.addStudents({ req, id: cycle.id, studentIds: ['s4'] }),
+        (error) => error.code === 'RETEACH_CYCLE_CLOSED'
+    );
+});

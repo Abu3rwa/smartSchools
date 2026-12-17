@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   HiOutlineArrowLeft,
   HiOutlineArrowRight,
@@ -35,6 +35,7 @@ import {
   sourceStats,
   stageFromDraft,
   subjectsForClass,
+  supportPrefillFromQuery,
   validateFiles,
   validateSetup,
 } from "./liveLessonBuilderForm";
@@ -92,9 +93,17 @@ const LiveLessonBuilderPage = () => {
     reason: null,
   });
   const [palettes, setPalettes] = useState([]);
+  const [searchParams] = useSearchParams();
+  // A support lesson from Academic Excellence starts with its form filled in.
+  const [supportPrefill] = useState(() =>
+    routeDraftId ? null : supportPrefillFromQuery(searchParams),
+  );
   const [draft, setDraft] = useState(null);
-  const [setup, setSetup] = useState(createDefaultSetup);
-  const [pastedText, setPastedText] = useState("");
+  const [setup, setSetup] = useState(() => ({
+    ...createDefaultSetup(),
+    ...(supportPrefill?.setup || {}),
+  }));
+  const [pastedText, setPastedText] = useState(() => supportPrefill?.pastedText || "");
   const [pendingFiles, setPendingFiles] = useState([]);
   const [step, setStep] = useState("source");
   const [quote, setQuote] = useState(null);
@@ -124,7 +133,7 @@ const LiveLessonBuilderPage = () => {
 
   const draftRef = useRef(null);
   const setupRef = useRef(setup);
-  const pastedRef = useRef("");
+  const pastedRef = useRef(pastedText);
   const pendingRef = useRef([]);
   const mountedRef = useRef(true);
   const writeChainRef = useRef(Promise.resolve());

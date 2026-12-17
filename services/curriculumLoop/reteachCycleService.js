@@ -120,6 +120,8 @@ const serializeCycle = (cycle = {}) => ({
         }))
     },
     status: cycle.status,
+    // Teaching status (new scoring): drafted questions waiting for review.
+    hasDraft: Boolean(cycle.draftPack && Array.isArray(cycle.draftPack.practice)),
     createdAt: cycle.createdAt || null
 });
 
@@ -274,7 +276,8 @@ export const createReteachCycleService = ({
         decision,
         note,
         followUpDate,
-        studentIds
+        studentIds,
+        requireSupport = false
     }) => {
         await authorize({ req, classId, subjectId });
 
@@ -312,6 +315,11 @@ export const createReteachCycleService = ({
         // intervention: they need no students and no actions, and they are
         // closed the moment they are made.
         const autoClosed = resolvedDecision === 'move_on' || resolvedDecision === 'extend';
+        // A support round asked for in one tap must start a round, never record
+        // "move on" for the class by accident.
+        assertCondition(!(requireSupport && autoClosed), 400, 'No students are not yet at mastery for this standard', {
+            code: 'RETEACH_CYCLE_NOT_NEEDED'
+        });
         let targetIds = [];
         const rosterIds = new Set((Array.isArray(results.students) ? results.students : []).map((student) => toId(student.id)));
         const requestedIds = Array.isArray(studentIds)
@@ -588,7 +596,97 @@ export const createReteachCycleService = ({
         return attachAction({ req, id, action });
     };
 
-    return { createCycle, listCycles, getCycle, attachAction, closeCycle, updateCycle };
+    // Adds students to a running round without closing it for anyone else.
+    // They leave any other open round for the standard, join this round's
+    // practice and re-check if those were already sent, and join its draft.
+    const addStudents = async ({ req, id, studentIds }) => {
+        const cycle = await loadCycle({ req, id });
+        assertCondition(cycle.status === 'open', 409, 'This reteach cycle is closed', {
+            code: 'RETEACH_CYCLE_CLOSED'
+        });
+        const requested = Array.from(new Set((Array.isArray(studentIds) ? studentIds : []).map(toId).filter(Boolean)));
+        assertCondition(requested.length > 0, 400, 'Choose at least one student', {
+            code: 'RETEACH_CYCLE_NO_STUDENTS'
+        });
+
+        const year = String(cycle.academicYear || '');
+        const classId = toId(cycle.class);
+        const subjectId = toId(cycle.subject);
+        const results = await resultsLoader({
+            req,
+            classId,
+            subjectId,
+            academicYear: year,
+            unitKey: cycle.unitKey
+        });
+        const rosterIds = new Set((Array.isArray(results.students) ? results.students : []).map((student) => toId(student.id)));
+        const unknownIds = requested.filter((studentId) => !rosterIds.has(studentId));
+        assertCondition(unknownIds.length === 0, 400, 'Some students are not in this class', {
+            code: 'RETEACH_CYCLE_UNKNOWN_STUDENT',
+            details: { studentIds: unknownIds }
+        });
+
+        const current = new Set((Array.isArray(cycle.students) ? cycle.students : []).map(toId));
+        const newIds = requested.filter((studentId) => !current.has(studentId));
+        if (newIds.length === 0) return serializeCycle(cycle);
+
+        await releaseFromOpenCycles({
+            req,
+            classId,
+            subjectId,
+            academicYear: year,
+            unitKey: cycle.unitKey,
+            standardId: toId(cycle.standard),
+            studentIds: newIds
+        });
+
+        const cellByStudent = new Map();
+        for (const cell of Array.isArray(results.cells) ? results.cells : []) {
+            if (toId(cell.standardId) === toId(cycle.standard)) cellByStudent.set(toId(cell.studentId), cell);
+        }
+
+        cycle.students = [...(Array.isArray(cycle.students) ? cycle.students : []), ...newIds];
+        if (!cycle.baseline) cycle.baseline = {};
+        cycle.baseline.students = [
+            ...(Array.isArray(cycle.baseline.students) ? cycle.baseline.students : []),
+            ...newIds.map((studentId) => {
+                const cell = cellByStudent.get(studentId);
+                return {
+                    student: studentId,
+                    level: cell?.level || 'no_evidence',
+                    latestDate: cell?.latest?.date || null
+                };
+            })
+        ];
+        if (cycle.draftPack && Array.isArray(cycle.draftPack.studentIds)) {
+            cycle.draftPack = {
+                ...cycle.draftPack,
+                studentIds: Array.from(new Set([...cycle.draftPack.studentIds.map(toId), ...newIds]))
+            };
+            if (typeof cycle.markModified === 'function') cycle.markModified('draftPack');
+        }
+        await cycle.save();
+
+        // Only items that name their students: an item for the whole class
+        // already reaches them.
+        const sentIds = (Array.isArray(cycle.actions) ? cycle.actions : [])
+            .filter((action) => (action.type === 'practice' || action.type === 'recheck') && action.refId)
+            .map((action) => action.refId);
+        if (sentIds.length > 0) {
+            await models.StandardAssignment.updateMany(
+                { _id: { $in: sentIds }, school: req.schoolId, 'students.0': { $exists: true } },
+                { $addToSet: { students: { $each: newIds } } }
+            );
+        }
+
+        return serializeCycle(cycle);
+    };
+
+    // The round as the caller may see it: access is checked like every other
+    // read. Used to look up the class before a teaching status check.
+    const findCycle = ({ req, id }) => loadCycle({ req, id, lean: true });
+
+    return { createCycle, listCycles, getCycle, attachAction, closeCycle, updateCycle, addStudents, findCycle };
 };
 
 export const reteachCycleService = createReteachCycleService();

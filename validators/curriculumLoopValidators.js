@@ -205,12 +205,34 @@ export const reteachCycleUpdateBodySchema = z.union([
     )
 ]);
 
+const draftIndexList = z.array(z.coerce.number().int().min(0).max(39)).max(40).optional();
+
 export const supportPackBodySchema = z.object({
     studentIds: z.array(objectIdString).max(200).optional(),
     practiceCount: z.coerce.number().int().min(1).max(20).optional(),
     recheckCount: z.coerce.number().int().min(1).max(20).optional(),
     sessionType: z.enum(['classwork', 'homework']).optional(),
-    questionSource: z.enum(['reuse', 'draft_rest']).optional()
+    questionSource: z.enum(['reuse', 'draft_rest']).optional(),
+    // Sending a reviewed draft: the question positions the teacher kept.
+    fromDraft: z.boolean().optional(),
+    keepPractice: draftIndexList,
+    keepRecheck: draftIndexList
+}).passthrough();
+
+// One tap on a Not yet group (teaching status, new scoring only).
+export const supportRespondBodySchema = z.object({
+    unitKey: z.string().trim().min(1, 'Unit key is required').max(64),
+    standardId: objectIdString,
+    studentIds: z.array(objectIdString).max(200).optional(),
+    note: z.string().trim().max(500).optional(),
+    followUpDate: optionalFollowUpDate,
+    practiceCount: z.coerce.number().int().min(1).max(20).optional(),
+    recheckCount: z.coerce.number().int().min(1).max(20).optional(),
+    sessionType: z.enum(['classwork', 'homework']).optional()
+}).passthrough();
+
+export const reteachCycleStudentsBodySchema = z.object({
+    studentIds: z.array(objectIdString).min(1, 'Choose at least one student').max(200)
 }).passthrough();
 
 export const supportPromptQuerySchema = z.object({

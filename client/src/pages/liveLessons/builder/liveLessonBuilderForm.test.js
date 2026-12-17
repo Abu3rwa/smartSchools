@@ -396,3 +396,22 @@ test("total item count is the setup's slide plus question count", () => {
   assert.equal(totalItemCount({ slideCount: 8, questionCount: 5 }), 13);
   assert.equal(totalItemCount({}), 0);
 });
+
+test("a support lesson from Academic Excellence fills the form only when asked", async () => {
+  const { supportPrefillFromQuery } = await import("./liveLessonBuilderForm.js");
+  const params = new URLSearchParams({
+    from: "support",
+    title: "Support: RL.5.1",
+    subject: "English",
+    source: "RL.5.1 Quote accurately from a text.",
+    lang: "ar",
+  });
+  assert.deepEqual(supportPrefillFromQuery(params), {
+    setup: { title: "Support: RL.5.1", subjectText: "English", language: "ar", level: "support" },
+    pastedText: "RL.5.1 Quote accurately from a text.",
+  });
+  assert.equal(supportPrefillFromQuery(new URLSearchParams({ title: "x" })), null);
+  assert.equal(supportPrefillFromQuery(null), null);
+  const long = supportPrefillFromQuery(new URLSearchParams({ from: "support", title: "t".repeat(500) }));
+  assert.equal(long.setup.title.length, 120);
+});

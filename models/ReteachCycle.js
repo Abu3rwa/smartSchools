@@ -135,6 +135,13 @@ const reteachCycleSchema = new mongoose.Schema({
         enum: RETEACH_CYCLE_STATUSES,
         default: 'open'
     },
+    // Teaching status (new scoring) only: the practice and re-check questions
+    // drafted for this round, held here until the teacher reviews them. No
+    // student sees anything until the teacher sends the reviewed draft.
+    draftPack: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null
+    },
     createdBy: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',

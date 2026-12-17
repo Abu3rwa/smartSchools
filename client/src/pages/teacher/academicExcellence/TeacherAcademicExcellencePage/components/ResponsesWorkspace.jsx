@@ -125,6 +125,7 @@ const ResponsesWorkspace = ({
   onUnflagQuestion,
   questionFlagBusyKey = '',
   reteachFor,
+  oneTapFor,
   bulkCandidates = [],
   onBulkMoveOn,
   bulkBusy = false,
@@ -428,6 +429,7 @@ const ResponsesWorkspace = ({
             : undefined}
           questionFlagBusyKey={questionFlagBusyKey}
           reteach={reteachFor ? reteachFor(standard, summary, cycle) : null}
+          oneTap={oneTapFor ? oneTapFor(standard, summary, cycle) : null}
         />
         {sources.length > 0 && (
           <section className="ae-drawer-section">

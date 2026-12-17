@@ -245,6 +245,12 @@ School-wide defaults; each can be overridden per grade or subject.
 ### Phase 6 — One-tap respond
 - Generate support live lesson + practice + re-check from a Not yet group, tagged with the standard.
 - Teacher review step; add students to a running round.
+- Built 17 Dec 2026 (behind the new scoring switch):
+  - One tap starts the round for the Not yet group and drafts an in-app practice and an in-app re-check. The drafted questions wait on the round; students see nothing until the teacher reviews them and presses Send.
+  - Review shows every question with its answer and marks the ones the AI wrote. The teacher can leave any out. An AI-written re-check question still goes through the pool approval it always needed.
+  - "Build support lesson" opens the live lesson builder with the standard filled in. The teacher sees the cost before anything is generated.
+  - Not yet and Approaching students can be added to a running round. They join its practice and re-check without closing the round for anyone else.
+  - Still to do: let the teacher pick the practice and re-check format (Google Form, in-app assessment or live lesson). Today both are in-app.
 
 ### Phase 7 — Verify, stuck student, continue
 - Re-check validity rules and reset point.

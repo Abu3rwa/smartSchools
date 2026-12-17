@@ -427,3 +427,125 @@ test("authorization failures propagate before any work", async () => {
     (error) => error.statusCode === 403,
   );
 });
+
+// Phase 6 — one-tap respond: drafted questions wait for the teacher's review.
+
+const mcq = (text) => ({
+  questionText: text,
+  questionType: "multiple_choice",
+  options: [
+    { label: "A", text: "Yes" },
+    { label: "B", text: "No" },
+  ],
+  correctAnswer: "A",
+});
+
+test("draftPack holds the drafted questions on the round and creates nothing for students", async () => {
+  const { service, calls } = makeHarness({
+    state: { pools: [{ questions: poolQuestions(7) }] },
+    generatedQuestions: [mcq("AI one"), mcq("AI two"), mcq("AI three")],
+  });
+
+  const draft = await service.draftPack({ req, id: ids.cycle, body: {} });
+
+  assert.equal(calls.createAssignment.length, 0);
+  assert.equal(calls.cycleUpdates.length, 1);
+  const saved = calls.cycleUpdates[0].update.$set.draftPack;
+  assert.equal(saved.practice.length, 6);
+  assert.equal(saved.recheck.length, 4);
+  assert.equal(saved.recheckAiStart, 1);
+  assert.deepEqual(saved.studentIds, [ids.student1, ids.student2]);
+
+  assert.equal(draft.practice.length, 6);
+  assert.equal(draft.recheck.length, 4);
+  assert.equal(draft.recheck[0].draftedByAi, false);
+  assert.equal(draft.recheck[1].draftedByAi, true);
+  assert.equal(draft.practice.every((question) => question.draftedByAi === false), true);
+});
+
+test("sending a reviewed draft uses only the kept questions and clears the draft", async () => {
+  const draftPack = {
+    studentIds: [ids.student1, ids.student2],
+    sessionType: "homework",
+    practice: [mcq("P1"), mcq("P2"), mcq("P3")],
+    recheck: [mcq("R1"), mcq("R2"), mcq("R3")],
+    practiceAiStart: 3,
+    recheckAiStart: 2,
+  };
+  const { service, calls } = makeHarness({ state: { cycle: buildCycle({ draftPack }) } });
+
+  const result = await service.createPack({
+    req,
+    id: ids.cycle,
+    body: { fromDraft: true, keepPractice: [0, 2], keepRecheck: [0, 1] },
+  });
+
+  assert.equal(result.complete, true);
+  assert.equal(calls.generatePool.length, 0);
+  const [practice, recheck] = calls.createAssignment;
+  assert.deepEqual(practice.importedQuestions.map((q) => q.questionText), ["P1", "P3"]);
+  assert.equal(practice.practiceConfig.sessionType, "homework");
+  assert.deepEqual(recheck.importedQuestions.map((q) => q.questionText), ["R1", "R2"]);
+  // Only pool questions were kept for the re-check, so it is published.
+  assert.equal(result.recheckPendingApproval, false);
+  assert.equal(calls.cycleUpdates[0].update.$set.draftPack, null);
+});
+
+test("a kept AI-written re-check question still waits for pool approval", async () => {
+  const draftPack = {
+    studentIds: [ids.student1],
+    sessionType: "classwork",
+    practice: [mcq("P1")],
+    recheck: [mcq("R1"), mcq("AI R2")],
+    recheckAiStart: 1,
+  };
+  const { service, calls } = makeHarness({ state: { cycle: buildCycle({ draftPack }) } });
+
+  const result = await service.createPack({ req, id: ids.cycle, body: { fromDraft: true } });
+
+  assert.equal(result.recheckPendingApproval, true);
+  const recheck = calls.createAssignment[1];
+  assert.equal(recheck.questionWorkflow.status, "draft");
+  assert.equal(recheck.questionWorkflow.requireApprovalBeforeStudentAccess, true);
+});
+
+test("sending a draft refuses when there is none, or when nothing is kept", async () => {
+  const { service } = makeHarness();
+  await assert.rejects(
+    () => service.createPack({ req, id: ids.cycle, body: { fromDraft: true } }),
+    (error) => error.code === "SUPPORT_DRAFT_MISSING",
+  );
+
+  const draftPack = { studentIds: [], practice: [mcq("P1")], recheck: [mcq("R1")] };
+  const withDraft = makeHarness({ state: { cycle: buildCycle({ draftPack }) } });
+  await assert.rejects(
+    () => withDraft.service.createPack({ req, id: ids.cycle, body: { fromDraft: true, keepRecheck: [] } }),
+    (error) => error.code === "SUPPORT_DRAFT_EMPTY",
+  );
+  assert.equal(withDraft.calls.createAssignment.length, 0);
+});
+
+test("getPreview returns the draft for review, and discardDraft clears it", async () => {
+  const draftPack = { studentIds: [ids.student1], practice: [mcq("P1")], recheck: [mcq("R1")] };
+  const { service, calls } = makeHarness({ state: { cycle: buildCycle({ draftPack }) } });
+
+  const preview = await service.getPreview({ req, id: ids.cycle });
+  assert.equal(preview.draft.practice[0].questionText, "P1");
+  assert.deepEqual(preview.draft.practice[0].options, [
+    { label: "A", text: "Yes" },
+    { label: "B", text: "No" },
+  ]);
+
+  await service.discardDraft({ req, id: ids.cycle });
+  assert.equal(calls.cycleUpdates.at(-1).update.$set.draftPack, null);
+});
+
+test("pickReviewedDraft ignores positions outside the draft", async () => {
+  const { pickReviewedDraft } = await import("../services/curriculumLoop/supportPackService.js");
+  const picked = pickReviewedDraft(
+    { practice: [mcq("P1"), mcq("P2")], recheck: [mcq("R1")] },
+    { keepPractice: [1, 7, -1, 1], keepRecheck: [0] },
+  );
+  assert.deepEqual(picked.practice.map((q) => q.questionText), ["P2"]);
+  assert.equal(picked.recheckDraftedByAi, false);
+});

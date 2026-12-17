@@ -84,7 +84,7 @@ const buildUnitDateRange = ({ unit, academicYear, school }) => {
 
 // The school's teaching status settings for this class, with any grade or
 // subject override applied. Only used when the new scoring is switched on.
-const loadTeachingStatus = async ({ schoolId, classId, subjectId }) => {
+export const loadTeachingStatus = async ({ schoolId, classId, subjectId }) => {
     const classDoc = classId
         ? await Class.findOne({ _id: classId, school: schoolId }).select('grade').lean()
         : null;

@@ -11,6 +11,7 @@ import { unitResultsService } from '../services/curriculumLoop/unitResultsServic
 import { misconceptionSummaryService } from '../services/curriculumLoop/misconceptionSummaryService.js';
 import { reteachCycleService } from '../services/curriculumLoop/reteachCycleService.js';
 import { supportPackService } from '../services/curriculumLoop/supportPackService.js';
+import { supportRoundService } from '../services/curriculumLoop/supportRoundService.js';
 import { supportPromptService } from '../services/curriculumLoop/supportPromptService.js';
 import { standardHistoryService } from '../services/curriculumLoop/standardHistoryService.js';
 import { standardLiveGroupService } from '../services/curriculumLoop/standardLiveGroupService.js';
@@ -71,6 +72,7 @@ export const createCurriculumLoopController = ({
     misconceptionService = misconceptionSummaryService,
     reteachService = reteachCycleService,
     packService = supportPackService,
+    roundService = supportRoundService,
     promptService = supportPromptService,
     historyService = standardHistoryService,
     liveGroupService = standardLiveGroupService,
@@ -182,6 +184,32 @@ export const createCurriculumLoopController = ({
         req,
         id: req.params.id,
         body: req.body
+    })),
+    respondToStandardController: createJsonHandler(201, ({ req }) => roundService.respond({
+        req,
+        ...unitScope(req),
+        unitKey: req.body.unitKey,
+        standardId: req.body.standardId,
+        studentIds: req.body.studentIds,
+        note: req.body.note,
+        followUpDate: req.body.followUpDate,
+        practiceCount: req.body.practiceCount,
+        recheckCount: req.body.recheckCount,
+        sessionType: req.body.sessionType
+    })),
+    draftSupportPackController: createJsonHandler(200, ({ req }) => roundService.draft({
+        req,
+        id: req.params.id,
+        body: req.body
+    })),
+    discardSupportDraftController: createJsonHandler(200, ({ req }) => packService.discardDraft({
+        req,
+        id: req.params.id
+    })),
+    addReteachCycleStudentsController: createJsonHandler(200, ({ req }) => roundService.addStudents({
+        req,
+        id: req.params.id,
+        studentIds: req.body.studentIds
     })),
     getSupportPromptController: createJsonHandler(200, ({ req }) => promptService.getPrompt({
         req,
@@ -368,6 +396,10 @@ export const {
     updateReteachCycleController: updateReteachCycle,
     getSupportPackController: getSupportPack,
     createSupportPackController: createSupportPack,
+    respondToStandardController: respondToStandard,
+    draftSupportPackController: draftSupportPack,
+    discardSupportDraftController: discardSupportDraft,
+    addReteachCycleStudentsController: addReteachCycleStudents,
     getSupportPromptController: getSupportPrompt,
     getStandardHistoryController: getStandardHistory,
     getStandardLiveGroupMembersController: getStandardLiveGroupMembers,

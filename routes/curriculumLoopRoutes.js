@@ -21,6 +21,10 @@ import {
     updateReteachCycle,
     getSupportPack,
     createSupportPack,
+    respondToStandard,
+    draftSupportPack,
+    discardSupportDraft,
+    addReteachCycleStudents,
     getSupportPrompt,
     getStandardHistory,
     getStandardLiveGroupMembers,
@@ -68,6 +72,8 @@ import {
     reteachCycleIdParamSchema,
     reteachCycleUpdateBodySchema,
     supportPackBodySchema,
+    supportRespondBodySchema,
+    reteachCycleStudentsBodySchema,
     supportPromptQuerySchema,
     standardStudentParamSchema,
     standardHistoryQuerySchema,
@@ -200,6 +206,39 @@ router.post(
         bodySchema: reteachCycleBodySchema
     }),
     createReteachCycle
+);
+
+router.post(
+    '/reteach-cycles/respond',
+    validateRequestSchema({
+        querySchema: curriculumUnitsQuerySchema,
+        bodySchema: supportRespondBodySchema
+    }),
+    respondToStandard
+);
+
+router.post(
+    '/reteach-cycles/:id/students',
+    validateRequestSchema({
+        paramsSchema: reteachCycleIdParamSchema,
+        bodySchema: reteachCycleStudentsBodySchema
+    }),
+    addReteachCycleStudents
+);
+
+router.post(
+    '/reteach-cycles/:id/support-pack/draft',
+    validateRequestSchema({
+        paramsSchema: reteachCycleIdParamSchema,
+        bodySchema: supportPackBodySchema
+    }),
+    draftSupportPack
+);
+
+router.delete(
+    '/reteach-cycles/:id/support-pack/draft',
+    validateRequestSchema({ paramsSchema: reteachCycleIdParamSchema }),
+    discardSupportDraft
 );
 
 router.get(
