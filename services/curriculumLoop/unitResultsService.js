@@ -16,6 +16,7 @@ import {
     getEffectiveTeachingStatusSettings
 } from '../academicExcellenceSettingsService.js';
 import { scoreCell, summarizeStandardCells } from './decisions/scoreCell.js';
+import { teachingStandardSummary } from './decisions/teachingDecisions.js';
 import { getAcademicYearDateRange } from '../../utils/academicYear.js';
 import { resolveTeacherProfile, isTeacherAuthorizedForClassSubject } from '../../helpers/teacherScoping.js';
 import Standard from '../../models/Standard.js';
@@ -293,7 +294,7 @@ export const createUnitResultsService = ({
                     const view = effectiveViewSources !== null
                         ? scoreCell(studentRows, teachingSettings, { ...scoreOptions, viewSources: effectiveViewSources })
                         : rule;
-                    ruleCellsByStandard.get(standard.id).push(rule);
+                    ruleCellsByStandard.get(standard.id).push({ studentId: student.id, cell: rule, rows: studentRows });
                     teachingStatus = { rule: publicScoreCell(rule), view: publicScoreCell(view) };
                 }
 
@@ -354,36 +355,63 @@ export const createUnitResultsService = ({
             }
         }
 
+        const buildSummary = (standard, counts) => ({
+            standardId: standard.id,
+            met: counts.met,
+            notYet: counts.notYet,
+            insufficient: counts.insufficient,
+            noEvidence: counts.noEvidence,
+            decision: decideReteach({
+                notYetCount: counts.notYet,
+                assessedCount: counts.met + counts.notYet,
+                thresholds: reteachThresholds
+            }),
+            notYetStudentIds: counts.notYetStudentIds,
+            noEvidenceStudentIds: counts.noEvidenceStudentIds,
+            sources: [...sourcesByStandard.get(standard.id).values()]
+                .sort((a, b) => (b.date ? b.date.getTime() : 0) - (a.date ? a.date.getTime() : 0))
+                .map((source) => ({
+                    sourceType: source.sourceType,
+                    sourceId: source.sourceId,
+                    title: source.title,
+                    date: source.date
+                })),
+            itemAnalysis: analyseItems({
+                evidenceRows: analysisRowsByStandard.get(standard.id) || [],
+                standardId: standard.id
+            })
+        });
+
         const summariesById = new Map(standards.map((standard) => {
             const counts = countsByStandard.get(standard.id);
+            const base = buildSummary(standard, counts);
+            if (!newScoring) return [standard.id, base];
+            // New scoring: the class counts, the suggested response and the
+            // students a support round takes all follow the four statuses.
+            // Early reads never start a round, and "On track" waits until
+            // enough of the class has a score.
+            const entries = ruleCellsByStandard.get(standard.id);
+            const teaching = teachingStandardSummary(entries, {
+                coverageMinPercent: teachingSettings.advanced?.coverageMinPercent
+            });
             return [standard.id, {
-                standardId: standard.id,
-                met: counts.met,
-                notYet: counts.notYet,
-                insufficient: counts.insufficient,
-                noEvidence: counts.noEvidence,
+                ...base,
+                met: teaching.counts.meets + teaching.counts.exceeds,
+                notYet: teaching.counts.notYet,
+                approaching: teaching.counts.approaching,
+                insufficient: teaching.counts.earlyRead,
+                noEvidence: teaching.counts.notCounted,
                 decision: decideReteach({
-                    notYetCount: counts.notYet,
-                    assessedCount: counts.met + counts.notYet,
+                    notYetCount: teaching.counts.notYet,
+                    assessedCount: teaching.counts.scored,
                     thresholds: reteachThresholds
                 }),
-                notYetStudentIds: counts.notYetStudentIds,
-                noEvidenceStudentIds: counts.noEvidenceStudentIds,
-                sources: [...sourcesByStandard.get(standard.id).values()]
-                    .sort((a, b) => (b.date ? b.date.getTime() : 0) - (a.date ? a.date.getTime() : 0))
-                    .map((source) => ({
-                        sourceType: source.sourceType,
-                        sourceId: source.sourceId,
-                        title: source.title,
-                        date: source.date
-                    })),
-                itemAnalysis: analyseItems({
-                    evidenceRows: analysisRowsByStandard.get(standard.id) || [],
-                    standardId: standard.id
-                }),
-                ...(newScoring
-                    ? { teachingStatus: summarizeStandardCells(ruleCellsByStandard.get(standard.id)) }
-                    : {})
+                notYetStudentIds: teaching.studentIds.notYet,
+                approachingStudentIds: teaching.studentIds.approaching,
+                noEvidenceStudentIds: teaching.studentIds.notCounted,
+                coverage: teaching.coverage,
+                mostMissed: teaching.mostMissed,
+                teachingStatus: summarizeStandardCells(entries.map((entry) => entry.cell))
             }];
         }));
 
@@ -560,7 +588,9 @@ export const createUnitResultsService = ({
         });
 
         const withEvidence = new Set(result.standardSummaries
-            .filter((summary) => summary.met + summary.notYet + summary.insufficient > 0)
+            .filter((summary) => (
+                summary.met + summary.notYet + summary.insufficient + (summary.approaching || 0) > 0
+            ))
             .map((summary) => summary.standardId));
 
         return {

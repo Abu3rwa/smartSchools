@@ -36,21 +36,23 @@ export const summaryCounts = (summary = {}) => {
   const notYet = count(source.notYet);
   const insufficient = count(source.insufficient);
   const noEvidence = count(source.noEvidence);
+  // Only sent with the new scoring: students between Not yet and Meets.
+  const approaching = count(source.approaching);
   return {
     met,
     notYet,
+    approaching,
     insufficient,
     noEvidence,
-    assessed: met + notYet,
-    total: met + notYet + insufficient + noEvidence
+    assessed: met + notYet + approaching,
+    total: met + notYet + approaching + insufficient + noEvidence
   };
 };
 
 export const assessedOf = (summary = {}) => summaryCounts(summary).assessed;
 
 export const notYetPercent = (summary = {}) => {
-  const { met, notYet } = summaryCounts(summary);
-  const assessed = met + notYet;
+  const { notYet, assessed } = summaryCounts(summary);
   if (assessed <= 0) return 0;
   return Math.round((notYet / assessed) * 100);
 };
@@ -74,6 +76,13 @@ export const sortQueueCards = (cards = [], sort = DEFAULT_QUEUE_SORT) => {
     .map((entry) => entry.card);
 };
 
+// With the new scoring the server sends how much of the class has a score.
+// "On track" waits until that share is reached; a Not yet student still gets
+// a decision straight away.
+export const coverageShort = (summary = {}) => (
+  summary?.coverage && summary.coverage.enough === false ? count(summary.coverage.needed) : 0
+);
+
 // One student with a score is enough to suggest a response.
 export const laneForStandard = ({ summary, cycle } = {}) => {
   const assessed = assessedOf(summary);
@@ -82,7 +91,7 @@ export const laneForStandard = ({ summary, cycle } = {}) => {
     return cycle.outcomes?.readyToClose ? 'ready_to_close' : 'support_running';
   }
   if (cycle?.decision === 'move_on' || cycle?.decision === 'extend') return 'on_track';
-  if (count(summary.notYet) === 0) return 'on_track';
+  if (count(summary.notYet) === 0) return coverageShort(summary) > 0 ? 'not_enough' : 'on_track';
   return 'needs_decision';
 };
 
@@ -163,6 +172,18 @@ export const whyForStandard = ({ summary, cycle, reteach, masteryThreshold } = {
   const notYet = count(summary.notYet);
   const met = count(summary.met);
   if (lane === 'not_enough') {
+    const needed = coverageShort(summary);
+    if (assessed > 0 && needed > 0) {
+      return {
+        key: 'responses.why.assessMore',
+        values: {
+          needed,
+          scored: count(summary.coverage.scored),
+          total: count(summary.coverage.total),
+          minPercent: count(summary.coverage.minPercent)
+        }
+      };
+    }
     return { key: 'responses.why.notEnough', values: {} };
   }
   if (lane === 'ready_to_close') {
@@ -181,6 +202,10 @@ export const whyForStandard = ({ summary, cycle, reteach, masteryThreshold } = {
     };
   }
   if (lane === 'on_track') {
+    const approaching = count(summary.approaching);
+    if (approaching > 0) {
+      return { key: 'responses.why.onTrackPractice', values: { met, assessed, approaching } };
+    }
     return { key: 'responses.why.onTrack', values: { met, assessed } };
   }
   const rule = suggestionRuleFor({ decision: summary?.decision, reteach, masteryThreshold });
@@ -199,6 +224,7 @@ export const whyForStandard = ({ summary, cycle, reteach, masteryThreshold } = {
 export const isBulkMoveOnEligible = ({ summary, cycle } = {}) => {
   const assessed = assessedOf(summary);
   if (assessed === 0 || count(summary?.notYet) > 0) return false;
+  if (coverageShort(summary) > 0) return false;
   if (cycle?.status === 'open') return false;
   if (cycle?.decision === 'move_on' || cycle?.decision === 'extend') return false;
   return true;

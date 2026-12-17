@@ -80,13 +80,14 @@ const StandardDecisionCard = ({
   const [note, setNote] = useState('');
   const [followUpDate, setFollowUpDate] = useState('');
 
-  const { met, notYet, insufficient, noEvidence, assessed, total: splitTotal } = summaryCounts(summary);
+  const { met, notYet, approaching, insufficient, noEvidence, assessed, total: splitTotal } = summaryCounts(summary);
   const decision = decisionPresentation(summary?.decision);
   const contributingSources = Array.isArray(summary?.sources) ? summary.sources : [];
   const standardCodes = [standard?.code || standard?.name || ''].filter(Boolean);
   const splitSegments = [
     { tone: 'met', value: met },
     { tone: 'not_yet', value: notYet },
+    { tone: 'approaching', value: approaching },
     { tone: 'insufficient', value: insufficient },
     { tone: 'no_evidence', value: noEvidence }
   ].filter((segment) => segment.value > 0);
@@ -99,6 +100,13 @@ const StandardDecisionCard = ({
     id: String(id),
     name: studentsById.get(String(id))?.name || String(id)
   }));
+  // New scoring only: students between Not yet and Meets get extra practice,
+  // and the Not yet group's most-missed questions are shown before planning.
+  const approachingStudents = (summary?.approachingStudentIds || []).map((id) => ({
+    id: String(id),
+    name: studentsById.get(String(id))?.name || String(id)
+  }));
+  const mostMissed = Array.isArray(summary?.mostMissed) ? summary.mostMissed : [];
   const noEvidenceStudents = (summary?.noEvidenceStudentIds || []).map((id) => ({
     id: String(id),
     name: studentsById.get(String(id))?.name || String(id)
@@ -356,7 +364,7 @@ const StandardDecisionCard = ({
         </div>
       )}
 
-      {(notYetStudents.length > 0 || noEvidenceStudents.length > 0) && (
+      {(notYetStudents.length > 0 || approachingStudents.length > 0 || noEvidenceStudents.length > 0) && (
         <section className="unit-results-students" aria-label={t('responses.students.title')}>
           {notYetStudents.length > 0 && (
             <div className="unit-results-students-group">
@@ -395,6 +403,19 @@ const StandardDecisionCard = ({
               )}
             </div>
           )}
+          {approachingStudents.length > 0 && (
+            <div className="unit-results-students-group">
+              <p className="unit-results-students-title">
+                {t('responses.students.approachingTitle', { n: approachingStudents.length })}
+              </p>
+              <ul className="unit-results-chips">
+                {approachingStudents.map((student) => (
+                  <li key={student.id} className="unit-results-chip approaching">{student.name}</li>
+                ))}
+              </ul>
+              <p className="unit-results-students-hint">{t('responses.students.approachingHint')}</p>
+            </div>
+          )}
           {noEvidenceStudents.length > 0 && (
             <div className="unit-results-students-group">
               <p className="unit-results-students-title">
@@ -424,6 +445,33 @@ const StandardDecisionCard = ({
             </>
           )}
         </p>
+      )}
+
+      {mostMissed.length > 0 && notYetStudents.length > 0 && (
+        <section className="unit-results-most-missed" aria-label={t('responses.mostMissed.title')}>
+          <p className="unit-results-students-title">
+            {t('responses.mostMissed.title', { n: notYetStudents.length })}
+          </p>
+          <ol className="unit-results-most-missed-list">
+            {mostMissed.map((item) => (
+              <li key={`${item.sourceType}:${item.sourceId}:${item.questionKey}`}>
+                <span className="unit-results-most-missed-count">
+                  {t('responses.mostMissed.count', { missed: item.missed, answered: item.answered })}
+                </span>{' '}
+                <span dir="auto">
+                  {item.questionText
+                    || t('responses.mostMissed.question', {
+                      number: item.questionNumber ?? item.questionKey
+                    })}
+                </span>
+                {item.sourceTitle && (
+                  <span className="unit-results-most-missed-source" dir="auto"> · {item.sourceTitle}</span>
+                )}
+              </li>
+            ))}
+          </ol>
+          <p className="unit-results-students-hint">{t('responses.mostMissed.hint')}</p>
+        </section>
       )}
 
       {assessed > 0 && (onToggleAiExplain || onExplain) && (

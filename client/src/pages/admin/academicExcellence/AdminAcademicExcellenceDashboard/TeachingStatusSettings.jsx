@@ -1,4 +1,5 @@
 import { useFeatureNamespaces } from "../../../../i18n/useFeatureNamespaces";
+import { teachingStatusBandsProblem } from "./teachingStatusChecks";
 
 // Mirrors utils/teachingStatusSettings.js on the server.
 const SOURCE_KEYS = ["live_lesson", "in_app", "google_form", "homework", "classwork", "quiz"];
@@ -63,6 +64,7 @@ const TeachingStatusSettings = ({ settings, updateSettingField }) => {
   const basic = teachingStatus.basic || {};
   const advanced = teachingStatus.advanced || {};
   const dropdown = basic.teacherViewDropdown || {};
+  const bandsProblem = teachingStatusBandsProblem(teachingStatus);
 
   const k = (key) => t(`settings.teachingStatus.${key}`);
   const label = (key) => k(`fields.${key}`);
@@ -134,6 +136,16 @@ const TeachingStatusSettings = ({ settings, updateSettingField }) => {
       </SettingsRow>
       <SettingsRow label={label("meetsPercent")} hint={k("hints.meetsPercent")}>
         <NumberField value={basic.meetsPercent ?? 75} min={51} max={89} label={label("meetsPercent")} onChange={(v) => setBasic("meetsPercent", v)} />
+        {bandsProblem && (
+          <p className="admin-ae-setting-error" role="alert" style={{ color: "var(--status-error, #b91c1c)", margin: 0 }}>
+            {t(
+              bandsProblem.scope === "override"
+                ? "settings.teachingStatus.bandsOrderErrorOverride"
+                : "settings.teachingStatus.bandsOrderError",
+              { notYet: bandsProblem.notYet, meets: bandsProblem.meets, exceeds: bandsProblem.exceeds, n: (bandsProblem.index ?? 0) + 1 }
+            )}
+          </p>
+        )}
         <span>%</span>
       </SettingsRow>
       <SettingsRow label={label("standardsPeriod")}>
@@ -180,6 +192,10 @@ const TeachingStatusSettings = ({ settings, updateSettingField }) => {
         </SettingsRow>
         <SettingsRow label={label("exceedsPercent")}>
           <NumberField value={advanced.exceedsPercent ?? 90} min={52} max={100} label={label("exceedsPercent")} onChange={(v) => setAdvanced("exceedsPercent", v)} />
+          <span>%</span>
+        </SettingsRow>
+        <SettingsRow label={label("coverageMinPercent")} hint={k("hints.coverageMinPercent")}>
+          <NumberField value={advanced.coverageMinPercent ?? 60} min={1} max={100} label={label("coverageMinPercent")} onChange={(v) => setAdvanced("coverageMinPercent", v)} />
           <span>%</span>
         </SettingsRow>
 

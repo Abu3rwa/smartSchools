@@ -36,6 +36,7 @@ const byName = (a, b) => String(a.student.name || '').localeCompare(String(b.stu
 const summaryTotal = (summary = {}) => (
   (Number(summary.met) || 0)
   + (Number(summary.notYet) || 0)
+  + (Number(summary.approaching) || 0)
   + (Number(summary.insufficient) || 0)
   + (Number(summary.noEvidence) || 0)
 );
@@ -118,7 +119,7 @@ export const buildGridRows = ({
     const summary = summaryMap.get(standard.id) || {};
     const met = Number(summary.met) || 0;
     const total = summaryTotal(summary);
-    const assessed = met + (Number(summary.notYet) || 0);
+    const assessed = met + (Number(summary.notYet) || 0) + (Number(summary.approaching) || 0);
     return { standard, met, assessed, total, percent: total ? Math.round((met / total) * 100) : 0 };
   });
 

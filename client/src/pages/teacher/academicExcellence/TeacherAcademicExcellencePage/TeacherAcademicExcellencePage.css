@@ -979,6 +979,7 @@
 
 .unit-results-split-part.is-met { background: var(--mastery-mastered); }
 .unit-results-split-part.is-not_yet { background: var(--mastery-at-risk); }
+.unit-results-split-part.is-approaching { background: color-mix(in srgb, var(--mastery-developing) 65%, var(--mastery-mastered)); }
 .unit-results-split-part.is-insufficient { background: var(--mastery-developing); }
 .unit-results-split-part.is-no_evidence { background: var(--mastery-not-started); }
 

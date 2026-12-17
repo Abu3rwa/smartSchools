@@ -260,6 +260,7 @@ test('one shared count breakdown separates assessed from no-evidence students', 
   assert.deepEqual(summaryCounts({ met: 8, notYet: 6, insufficient: 0, noEvidence: 1 }), {
     met: 8,
     notYet: 6,
+    approaching: 0,
     insufficient: 0,
     noEvidence: 1,
     assessed: 14,
@@ -268,6 +269,7 @@ test('one shared count breakdown separates assessed from no-evidence students', 
   assert.deepEqual(summaryCounts(null), {
     met: 0,
     notYet: 0,
+    approaching: 0,
     insufficient: 0,
     noEvidence: 0,
     assessed: 0,
@@ -448,4 +450,43 @@ test('the action bar accepts the suggestion and offers the other responses', () 
     }
   );
   assert.equal(RESPONSE_ACTION_LABEL_KEYS.extend, 'responses.actionLabels.extend');
+});
+
+// ---- New scoring (Phase 5) ----
+
+test('approaching students count as assessed', () => {
+  assert.equal(assessedOf({ met: 3, notYet: 1, approaching: 2 }), 6);
+  assert.equal(notYetPercent({ met: 3, notYet: 1, approaching: 0 }), 25);
+  assert.equal(notYetPercent({ met: 1, notYet: 1, approaching: 2 }), 25);
+});
+
+test('no On track while too little of the class has a score', () => {
+  const short = { met: 4, notYet: 0, approaching: 0, coverage: { enough: false, needed: 5, scored: 4, total: 15, minPercent: 60 } };
+  assert.equal(laneForStandard({ summary: short }), 'not_enough');
+  assert.deepEqual(whyForStandard({ summary: short }), {
+    key: 'responses.why.assessMore',
+    values: { needed: 5, scored: 4, total: 15, minPercent: 60 }
+  });
+  assert.equal(isBulkMoveOnEligible({ summary: short }), false);
+
+  const enough = { ...short, coverage: { enough: true, needed: 0, scored: 10, total: 15, minPercent: 60 } };
+  assert.equal(laneForStandard({ summary: enough }), 'on_track');
+  assert.equal(isBulkMoveOnEligible({ summary: enough }), true);
+});
+
+test('a Not yet student still gets a decision before the class is covered', () => {
+  const summary = { met: 1, notYet: 1, coverage: { enough: false, needed: 8, scored: 2, total: 15, minPercent: 60 } };
+  assert.equal(laneForStandard({ summary }), 'needs_decision');
+});
+
+test('On track with approaching students suggests extra practice', () => {
+  const summary = { met: 8, notYet: 0, approaching: 3, coverage: { enough: true, needed: 0, scored: 11, total: 12, minPercent: 60 } };
+  assert.deepEqual(whyForStandard({ summary }), {
+    key: 'responses.why.onTrackPractice',
+    values: { met: 8, assessed: 11, approaching: 3 }
+  });
+});
+
+test('summaries without coverage behave as before', () => {
+  assert.equal(laneForStandard({ summary: { met: 4, notYet: 0 } }), 'on_track');
 });

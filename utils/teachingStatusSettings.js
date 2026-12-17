@@ -61,6 +61,9 @@ export const DEFAULT_TEACHING_STATUS_ADVANCED = Object.freeze({
     manualOverride: true,
     roundCloseRule: 'everyone_meets',
     roundCloseSharePercent: 80,
+    // Share of the class that needs a score before a standard can read
+    // "On track". No fixed student count, so small classes are not blocked.
+    coverageMinPercent: 60,
     roundsBeforeFlag: 2,
     flagReminderDays: 3,
     escalateToCoordinator: false,
@@ -110,6 +113,7 @@ const ADVANCED_RULES = {
     manualOverride: BOOLEAN,
     roundCloseRule: ENUM(ROUND_CLOSE_RULES),
     roundCloseSharePercent: INTEGER(50, 100),
+    coverageMinPercent: INTEGER(1, 100),
     roundsBeforeFlag: INTEGER(1, 5),
     flagReminderDays: INTEGER(1, 30),
     escalateToCoordinator: BOOLEAN,
@@ -360,6 +364,14 @@ export const validateTeachingStatusUpdate = (input, current = DEFAULT_TEACHING_S
             }
             validateGroup(BASIC_RULES, entry.basic, `${path}.basic`);
             validateGroup(ADVANCED_RULES, entry.advanced, `${path}.advanced`);
+            // An override's cut-offs, read over the school default, must
+            // still go up in order.
+            const overrideMeets = Number(entry.basic?.meetsPercent ?? meets);
+            const overrideNotYet = Number(entry.advanced?.notYetPercent ?? notYet);
+            const overrideExceeds = Number(entry.advanced?.exceedsPercent ?? exceeds);
+            if (!(overrideNotYet < overrideMeets && overrideMeets < overrideExceeds)) {
+                fail(`${path}.advanced.notYetPercent`, 'The cut-offs must go up: Not yet below Meets, and Meets below Exceeds');
+            }
         });
     }
     return true;

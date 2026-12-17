@@ -699,7 +699,9 @@
       "needsAssessmentTitle": "Needs assessment ({{n}})",
       "needsAssessmentHint": "No evidence yet. Assess these students to see where they stand.",
       "createGroup": "Create group",
-      "assignPractice": "Assign practice"
+      "assignPractice": "Assign practice",
+      "approachingTitle": "Approaching ({{n}})",
+      "approachingHint": "Extra practice on this standard. The next assessment picks them up."
     },
     "sinceLastLook": {
       "title": "Since you last looked",
@@ -781,7 +783,9 @@
         "smallGroup": "A small group is suggested when more than {{individualMax}} students, but under {{wholeClassPercent}}% of assessed students, are not yet secure.",
         "individual": "Individual support is suggested when {{individualMax}} or fewer students, and under {{wholeClassPercent}}% of assessed students, are not yet secure.",
         "notSecure": "Not secure means the latest result is below this standard's mastery bar ({{masteryThreshold}}%, or below 3 on a 4-point rubric)."
-      }
+      },
+      "assessMore": "{{scored}} of {{total}} students have a score. Assess {{needed}} more students first: On track needs {{minPercent}}% of the class.",
+      "onTrackPractice": "{{met}} of {{assessed}} scored students meet the standard. {{approaching}} are approaching: give them extra practice, and the next assessment picks them up."
     },
     "bulkMoveOn": {
       "hint": "{{n}} standards have no student not yet secure.",
@@ -789,6 +793,12 @@
       "working": "Recording…",
       "recorded": "Moved on for {{n}} standards.",
       "partial": "Some responses were not recorded. Try again."
+    },
+    "mostMissed": {
+      "title": "Questions the Not yet group ({{n}}) missed most",
+      "count": "{{missed}} of {{answered}} missed",
+      "question": "Question {{number}}",
+      "hint": "Shown to help you plan. It doesn't change who gets support."
     }
   },
   "reteach": {
@@ -1020,7 +1030,8 @@
         "aiPracticeReviewRequired": "Teacher reviews AI practice before students see it",
         "reportMissingWork": "Missing work in the report",
         "reportNewerQuizzesWeighMore": "Newer quizzes count more in the report",
-        "useNewScoring": "Show the new scoring on the teacher grid"
+        "useNewScoring": "Show the new scoring on the teacher grid",
+        "coverageMinPercent": "Class share needed for On track"
       },
       "hints": {
         "minQuestions": "A score needs at least this many recent questions on the standard. Below it the cell shows an early read.",
@@ -1030,7 +1041,8 @@
         "meetsPercent": "Shared by teaching status and the report level.",
         "bands": "Not yet below the first cut-off, Approaching up to Meets, Exceeds from the last cut-off.",
         "weights": "1 means normal weight. 0 leaves a source out of the score.",
-        "useNewScoring": "Teachers see the 0–4 score, its age and the sources dropdown. Support rounds and decisions still use the current rules for now."
+        "useNewScoring": "Teachers see the 0–4 score, its age and the sources dropdown. Class counts, suggested responses and support rounds follow the four statuses.",
+        "coverageMinPercent": "A standard shows On track only when this share of the class has a score. Individual students always show their own status."
       },
       "options": {
         "evidenceRule": {
@@ -1061,7 +1073,9 @@
           "left_out": "Left out",
           "zero": "Counts as 0"
         }
-      }
+      },
+      "bandsOrderError": "The cut-offs must go up: Not yet ({{notYet}}%) below Meets ({{meets}}%), and Meets below Exceeds ({{exceeds}}%). Fix them before saving.",
+      "bandsOrderErrorOverride": "Override {{n}} has cut-offs out of order: Not yet {{notYet}}%, Meets {{meets}}%, Exceeds {{exceeds}}%. Fix them before saving."
     }
   },
   "guide": {

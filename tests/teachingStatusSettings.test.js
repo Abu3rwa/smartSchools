@@ -202,3 +202,23 @@ test('saving other settings leaves teaching status as it was', async () => {
     assert.equal(updated.teachingStatus.basic.minQuestions, 15);
     assert.ok(!updated.assessmentPolicyHistory.at(-1).changes.some((entry) => entry.path.startsWith('teachingStatus')));
 });
+
+test('coverage share defaults to 60% and stays between 1 and 100', () => {
+    assert.equal(normalizeTeachingStatusSettings({}).advanced.coverageMinPercent, 60);
+    assert.throws(
+        () => validateTeachingStatusUpdate({ advanced: { coverageMinPercent: 0 } }),
+        (error) => error.code === 'TEACHING_STATUS_SETTINGS_INVALID'
+    );
+});
+
+test('an override whose cut-offs go out of order is refused', () => {
+    assert.throws(
+        () => validateTeachingStatusUpdate({
+            overrides: [{ gradeLevel: '5', basic: { meetsPercent: 60 }, advanced: { notYetPercent: 70 } }]
+        }),
+        (error) => error.details?.path === 'teachingStatus.overrides.0.advanced.notYetPercent'
+    );
+    assert.doesNotThrow(() => validateTeachingStatusUpdate({
+        overrides: [{ gradeLevel: '5', basic: { meetsPercent: 80 } }]
+    }));
+});

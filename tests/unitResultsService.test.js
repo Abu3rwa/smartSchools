@@ -627,3 +627,40 @@ test('the All standards view carries the new score too', async () => {
     const amy = result.cells.find((cell) => cell.studentId === 'stu-1');
     assert.equal(amy.teachingStatus.rule.scale4, 2.6);
 });
+
+test('with the new scoring on, the class counts and support round list follow the four statuses', async () => {
+    const service = buildService({ teachingStatus: teachingStatusOn, evidencePayload: newScoringEvidence });
+    const result = await service.getUnitResults(scope);
+    const summary = result.standardSummaries.find((entry) => entry.standardId === 'std-1');
+
+    assert.equal(summary.met, 0);
+    assert.equal(summary.notYet, 1);
+    assert.equal(summary.approaching, 1);
+    assert.equal(summary.noEvidence, 1);
+    assert.deepEqual(summary.notYetStudentIds, ['stu-2']);
+    assert.deepEqual(summary.approachingStudentIds, ['stu-1']);
+    assert.equal(summary.decision, 'whole_class');
+    // 2 of 3 students scored: 67% clears the default 60%.
+    assert.equal(summary.coverage.enough, true);
+    assert.equal(summary.coverage.minPercent, 60);
+    // Bilal missed every question on both sources.
+    assert.equal(summary.mostMissed.length, 5);
+    assert.equal(summary.mostMissed[0].missed, 1);
+});
+
+test('the coverage share comes from the school settings', async () => {
+    const strict = resolveTeachingStatusSettings({ useNewScoring: true, advanced: { coverageMinPercent: 100 } });
+    const service = buildService({ teachingStatus: strict, evidencePayload: newScoringEvidence });
+    const result = await service.getUnitResults(scope);
+    const summary = result.standardSummaries.find((entry) => entry.standardId === 'std-1');
+    assert.equal(summary.coverage.enough, false);
+    assert.equal(summary.coverage.needed, 1);
+});
+
+test('with the new scoring off, the class counts are the current ones', async () => {
+    const service = buildService({ teachingStatus: resolveTeachingStatusSettings({}) });
+    const result = await service.getUnitResults(scope);
+    const summary = result.standardSummaries.find((entry) => entry.standardId === 'std-1');
+    assert.equal('approaching' in summary, false);
+    assert.equal('coverage' in summary, false);
+});

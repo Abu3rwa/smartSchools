@@ -185,7 +185,8 @@ School-wide defaults; each can be overridden per grade or subject.
 ### Advanced
 | Setting | Default |
 |---|---|
-| Band cut-offs (Not yet / Approaching / Exceeds) | 50 / 75 / 90 |
+| Band cut-offs (Not yet / Approaching / Exceeds) | 50 / 75 / 90 (must go up in order; settings refuse overlapping or out-of-order cut-offs, overrides included) |
+| Class share needed for "On track" | 60% of the class scored (no fixed student count) |
 | Source weights | All equal |
 | Question-type weights (MC counts less) | On |
 | Require one produced answer | On |
@@ -235,6 +236,11 @@ School-wide defaults; each can be overridden per grade or subject.
 ### Phase 5 — Bands and decisions
 - Four statuses from configurable cut-offs.
 - Decision queue: Not yet → support; Approaching → practice; no "On track" while most of the class is unassessed ("Assess N more students first").
+- Added 17 Dec 2026:
+  - Coverage check: "On track" needs a set share of the class scored (`coverageMinPercent`, default 60%, no fixed student count so small classes are not blocked). Below it the card says "Assess N more students first". Each student still shows their own status, and a Not yet student still gets a decision straight away.
+  - Cut-off check: settings refuse band cut-offs that overlap or go out of order (Not yet < Meets < Exceeds), on the server and on the admin page, for the school default and each override.
+  - Most-missed questions: each standard lists the questions its Not yet group missed most, from the work their scores used. Display only; it does not change who gets support.
+- Later (not in Phase 5): prerequisite checks between standards before "Meets, move on"; richer extension lessons (Phase 6).
 
 ### Phase 6 — One-tap respond
 - Generate support live lesson + practice + re-check from a Not yet group, tagged with the standard.

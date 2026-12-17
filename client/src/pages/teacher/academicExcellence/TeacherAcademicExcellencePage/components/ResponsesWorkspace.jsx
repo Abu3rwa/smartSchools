@@ -47,6 +47,9 @@ const QueueItem = ({ card, active, onSelect, t }) => {
     `${t('unitResults.counts.met')} ${counts.met}`,
     `${t('unitResults.counts.notYet')} ${counts.notYet}`
   ];
+  if (counts.approaching > 0) {
+    countParts.push(`${t('unitResults.teaching.status.approaching')} ${counts.approaching}`);
+  }
   if (counts.insufficient > 0) {
     countParts.push(`${t('unitResults.counts.insufficient')} ${counts.insufficient}`);
   }

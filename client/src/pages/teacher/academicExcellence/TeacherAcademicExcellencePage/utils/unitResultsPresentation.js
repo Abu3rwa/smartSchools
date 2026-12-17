@@ -233,7 +233,9 @@ export const selectStartHere = (standards = [], summaries = [], { max = 3 } = {}
   for (const standard of Array.isArray(standards) ? standards : []) {
     const summary = summaryMap.get(standard.id);
     if (!summary || !summary.decision || summary.decision === 'none') continue;
-    const assessed = (Number(summary.met) || 0) + (Number(summary.notYet) || 0);
+    const assessed = (Number(summary.met) || 0)
+      + (Number(summary.notYet) || 0)
+      + (Number(summary.approaching) || 0);
     if (assessed === 0) continue;
     items.push({ standard, summary, assessed });
     if (items.length >= max) break;

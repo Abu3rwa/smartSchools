@@ -8,6 +8,7 @@ import useAcademicExcellenceSettings from "./hooks/useAcademicExcellenceSettings
 import AssessmentPolicySettings from "./AssessmentPolicySettings";
 import TeachingStatusSettings from "./TeachingStatusSettings";
 import AdminStandardsSummary from "./AdminStandardsSummary";
+import { teachingStatusBandsProblem } from "./teachingStatusChecks";
 import "./AdminAcademicExcellenceDashboard.css";
 
 const TABS = [
@@ -101,7 +102,7 @@ const AdminAcademicExcellenceDashboard = () => {
                 type="button"
                 className="admin-ae-btn-primary"
                 style={{ marginTop: "0.75rem", justifySelf: "start" }}
-                disabled={savingSettings}
+                disabled={savingSettings || Boolean(teachingStatusBandsProblem(settings?.teachingStatus))}
                 onClick={handleSaveSettings}
               >
                 {savingSettings ? t("adminSummary.saving") : t("adminSummary.save")}
