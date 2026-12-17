@@ -2,8 +2,8 @@
  * Copy prompt per standard. Builds one ready-to-paste prompt for the teacher's
  * own AI tool from what the Academic Excellence screen already shows: the
  * standard, the group that needs support (Not yet, or Approaching), their
- * scores and the questions that group missed most. Nothing is created, saved
- * or sent here and no AI runs in the app.
+ * scores and question results. New scoring prompts withhold unverified
+ * assessment text. Nothing is created, saved or sent here and no AI runs.
  *
  * Students appear only as S1…Sn refs, reshuffled on every copy. The prompt
  * tells the AI to teach the same ideas with new questions, never to copy the
@@ -91,10 +91,8 @@ const correctAnswerText = (question) => {
 };
 
 /**
- * Every question the group answered on this standard, across all their work
- * (live lessons, Google Forms, in-app work, tests), most-missed first: the
- * wording, the correct answer, how many answers were right, and each wrong
- * option chosen with how many chose it. Students stay anonymous.
+ * Summarize eligible answered questions across sources, most-missed first.
+ * Callers choose a limit and decide whether assessment text may be shared.
  */
 export const groupQuestionDetails = (rows = [], { studentIds = [], standardId, limit = 12 } = {}) => {
     const group = new Set((Array.isArray(studentIds) ? studentIds : []).map(toId));
@@ -188,16 +186,18 @@ ${SUPPORT_PROMPT_CSV_HEADERS.join(',')}
 - Use question_type multiple_choice or true_false, and put the correct option letter (A-D) in correct_answer.
 - Save it as a .csv file.`;
 
-const STUDY_GUIDE_PART = `A STUDY GUIDE PDF for students (1 to 2 pages):
-- The idea in simple words, one worked example, and the common mistakes this group makes (described in your own words, without quoting the questions above).
+const studyGuidePart = (assessmentTextWithheld) => `A STUDY GUIDE PDF for students (1 to 2 pages):
+- ${assessmentTextWithheld
+        ? 'The idea in simple words, one worked example, and general common mistakes without claiming this group made them.'
+        : 'The idea in simple words, one worked example, and the common mistakes this group makes (described in your own words, without quoting the questions above).'}
 - 4 to 6 new practice items, with an answer key on a separate last page.`;
 
-const partsFor = (kind, code) => {
+const partsFor = (kind, code, assessmentTextWithheld) => {
     if (kind === 'live_lesson') return [LIVE_LESSON_PART];
     if (kind === 'google_form') return [googleFormPart(code)];
     if (kind === 'in_app') return [IN_APP_PART];
-    if (kind === 'study_guide') return [STUDY_GUIDE_PART];
-    return [LIVE_LESSON_PART, STUDY_GUIDE_PART, googleFormPart(code), IN_APP_PART];
+    if (kind === 'study_guide') return [studyGuidePart(assessmentTextWithheld)];
+    return [LIVE_LESSON_PART, studyGuidePart(assessmentTextWithheld), googleFormPart(code), IN_APP_PART];
 };
 
 const REQUEST_LABELS = {
@@ -222,6 +222,7 @@ export const buildStandardPrompt = ({
     mostMissed = [],
     wrongAnswers = [],
     questionDetails = [],
+    assessmentTextWithheld = false,
     groupSize = 0,
     date = ''
 }) => {
@@ -259,12 +260,12 @@ ${description ? `Standard text: ${description}\n` : ''}Group: ${groupWords}.
 STUDENTS IN THE GROUP: ${groupSize || studentLines.length} (refs only, scores out of 4)
 ${studentLines.length ? studentLines.join('\n') : 'No students are listed.'}
 
-THE GROUP'S ANSWERS ON THIS STANDARD, MOST-MISSED FIRST (all of the group's work, for understanding their mistakes only):
-${missedBlock}${wrongBlock}
+THE GROUP'S ANSWERS ON THIS STANDARD, MOST-MISSED FIRST (${assessmentTextWithheld ? 'eligible recorded answers' : "all of the group's work, for understanding their mistakes only"}):
+${assessmentTextWithheld ? 'Question wording and answer text are withheld for privacy. Option numbers are anonymous; do not infer specific mistakes from the counts.\n' : ''}${missedBlock}${wrongBlock}
 
-WHAT I NEED: ${REQUEST_LABELS[kind] || REQUEST_LABELS.full_pack}, aimed at what these students missed most.
+WHAT I NEED: ${REQUEST_LABELS[kind] || REQUEST_LABELS.full_pack}, ${assessmentTextWithheld ? 'based on the standard, without inventing group-specific mistakes' : 'aimed at what these students missed most'}.
 
-${partsFor(kind, code).join('\n\n')}
+${partsFor(kind, code, assessmentTextWithheld).join('\n\n')}
 
 RULES FOR THE CONTENT:
 - Teach and review the same ideas with all-new questions, examples and texts. Never copy or reword the questions listed above, and never use questions from any test or exam.
@@ -308,7 +309,7 @@ export const createStandardPromptService = ({
             ? await resultsService.getUnitResults({
                 req, classId, subjectId, academicYear, unitKey, includeEvidenceRows: true
             })
-            : await resultsService.getClassResults({ req, classId, subjectId, academicYear });
+            : await resultsService.getClassResults({ req, classId, subjectId, academicYear, includeEvidenceRows: true });
         const summary = (Array.isArray(results?.standardSummaries) ? results.standardSummaries : [])
             .find((entry) => toId(entry?.standardId) === toId(standardId));
         assertCondition(summary, 404, 'The standard is not part of these results', { code: 'UNIT_STANDARD_NOT_FOUND' });
@@ -338,13 +339,31 @@ export const createStandardPromptService = ({
             .map((cell) => [toId(cell.studentId), cell]));
         const studentLines = refs.map((entry) => studentLine(entry.ref, cellByStudent.get(entry.studentId)));
 
-        const mostMissed = ((safeGroup === 'approaching'
+        const newScoring = results?.teachingStatus?.enabled === true;
+        const mostMissed = newScoring ? [] : ((safeGroup === 'approaching'
             ? summary.approachingMostMissed
             : summary.mostMissed) || []).slice(0, MAX_MISSED);
 
-        const questionDetails = groupQuestionDetails(results?.evidence?.rows || [], { studentIds, standardId });
+        const promptRows = unitKey || newScoring
+            ? results?.evidence?.rows || []
+            : [];
+        const details = groupQuestionDetails(promptRows, {
+            studentIds, standardId, ...(newScoring ? { limit: Infinity } : {})
+        });
+        const questionDetails = newScoring
+            ? details.map((detail, index) => ({
+                ...detail,
+                questionText: `Question ${index + 1} (wording withheld for privacy)`,
+                sourceTitle: '',
+                correctAnswer: 'withheld for privacy',
+                wrongAnswers: detail.wrongAnswers.map((answer, answerIndex) => ({
+                    text: `Option ${answerIndex + 1}`,
+                    count: answer.count
+                }))
+            }))
+            : details;
 
-        const attempts = questionDetails.length ? [] : await models.PracticeAttempt.find({
+        const attempts = newScoring || questionDetails.length ? [] : await models.PracticeAttempt.find({
             school: req.schoolId,
             student: { $in: studentIds },
             standard: standardId,
@@ -367,6 +386,7 @@ export const createStandardPromptService = ({
             mostMissed,
             wrongAnswers,
             questionDetails,
+            assessmentTextWithheld: newScoring,
             groupSize: studentIds.length,
             date: today(now())
         });

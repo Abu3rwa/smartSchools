@@ -424,6 +424,15 @@ test('the All standards view hands every subject standard to the evidence engine
     assert.equal(enginePayload.classId, 'class-1');
 });
 
+test('All standards evidence rows are returned only for internal callers that request them', async () => {
+    const service = buildService({ standardDocs: classStandardDocs });
+    const normal = await service.getClassResults(classScope);
+    const internal = await service.getClassResults({ ...classScope, includeEvidenceRows: true });
+
+    assert.equal(Object.hasOwn(normal, 'evidence'), false);
+    assert.deepEqual(internal.evidence.rows, evidence.rows);
+});
+
 test('the All standards view refuses a teacher who does not teach the class and subject', async () => {
     let engineRan = false;
     const service = buildService({

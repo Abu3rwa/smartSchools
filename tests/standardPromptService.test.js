@@ -70,6 +70,73 @@ test('the Approaching prompt takes the Approaching group', async () => {
     assert.doesNotMatch(prompt, /LIVE LESSON/);
 });
 
+test('class-wide prompts request evidence rows without sharing unverified assessment text', async () => {
+    let received;
+    const evidence = {
+        ...results,
+        teachingStatus: { enabled: true },
+        evidence: { rows: [{
+            studentId: 's1', standardId: STANDARD_ID, sourceType: 'google_form',
+            sourceId: 'f1', questions: [{
+                questionKey: 'q1', questionText: 'Private student name: Example Person',
+                isCorrect: false, chosenOption: 'B', correctAnswer: 'A',
+                options: [{ label: 'A', text: 'private@example.test' }, { label: 'B', text: 'Private answer' }]
+            }]
+        }] }
+    };
+    const service = makeService({
+        resultsService: { getClassResults: async (args) => { received = args; return evidence; } }
+    });
+    const { prompt } = await service.getPrompt({ req, classId: 'c', subjectId: 'sub', standardId: STANDARD_ID });
+    assert.equal(received.includeEvidenceRows, true);
+    assert.match(prompt, /Right: 0 of 1 answers/);
+    assert.match(prompt, /wording.*withheld for privacy/i);
+    assert.match(prompt, /without inventing group-specific mistakes/);
+    assert.doesNotMatch(prompt, /Example Person|private@example\.test|Private answer/);
+});
+
+test('new-scoring unit prompts include all question counts without free-text fallback', async () => {
+    const questions = Array.from({ length: 13 }, (_, index) => ({
+        questionKey: `q${index}`, questionText: `Private question ${index}`,
+        correctAnswer: 'Private answer', isCorrect: index !== 12, chosenOption: 'typed personal data'
+    }));
+    const withEvidence = {
+        ...results,
+        teachingStatus: { enabled: true },
+        evidence: { rows: [{ studentId: 's1', standardId: STANDARD_ID,
+            sourceType: 'google_form', sourceId: 'f1', sourceTitle: 'Private title', questions }] }
+    };
+    const service = makeService({ resultsService: { getUnitResults: async () => withEvidence } });
+    const { prompt } = await service.getPrompt({ req, classId: 'c', subjectId: 'sub', unitKey: 'u1', standardId: STANDARD_ID });
+    assert.equal((prompt.match(/Right: [01] of 1 answers/g) || []).length, 13);
+    assert.doesNotMatch(prompt, /Private question|Private answer|Private title|typed personal data/);
+});
+
+test('new-scoring prompts never fall back to unverified most-missed wording', async () => {
+    const noRows = { ...results, teachingStatus: { enabled: true }, evidence: { rows: [] } };
+    const service = makeService({ resultsService: { getClassResults: async () => noRows } });
+    const { prompt } = await service.getPrompt({ req, classId: 'c', subjectId: 'sub', standardId: STANDARD_ID });
+    assert.doesNotMatch(prompt, /story about the fox/);
+    assert.match(prompt, /No question-level results were recorded/);
+});
+
+test('class-wide prompts preserve the legacy fallback when new scoring is disabled', async () => {
+    const legacy = {
+        ...results,
+        teachingStatus: { enabled: false },
+        evidence: { rows: [{
+            studentId: 's1', standardId: STANDARD_ID, sourceType: 'google_form',
+            sourceId: 'f1', questions: [{ questionKey: 'q1', questionText: 'New evidence detail', isCorrect: false }]
+        }] }
+    };
+    const service = makeService({
+        resultsService: { getClassResults: async () => legacy }
+    });
+    const { prompt } = await service.getPrompt({ req, classId: 'c', subjectId: 'sub', standardId: STANDARD_ID });
+    assert.match(prompt, /What is the theme of the story about the fox\?/);
+    assert.doesNotMatch(prompt, /New evidence detail/);
+});
+
 test('an empty group is refused', async () => {
     const empty = {
         ...results,

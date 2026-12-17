@@ -573,7 +573,9 @@ export const createUnitResultsService = ({
      * evidence sources only return rows for this class, and only standards
      * that actually carry evidence are kept.
      */
-    const getClassResults = async ({ req, classId, subjectId, academicYear, viewSources = null }) => {
+    const getClassResults = async ({
+        req, classId, subjectId, academicYear, viewSources = null, includeEvidenceRows = false
+    }) => {
         await assertAccess({ req, classId, subjectId, resolveTeacher, canTeach });
         const year = String(academicYear || '');
 
@@ -607,6 +609,7 @@ export const createUnitResultsService = ({
             standards,
             unit,
             allStandards: true,
+            includeEvidenceRows,
             viewSources
         });
 
@@ -616,7 +619,7 @@ export const createUnitResultsService = ({
             ))
             .map((summary) => summary.standardId));
 
-        return {
+        const payload = {
             unit: null,
             standards: result.standards.filter((standard) => withEvidence.has(standard.id)),
             students: result.students,
@@ -627,6 +630,10 @@ export const createUnitResultsService = ({
             sources: result.sources,
             teachingStatus: result.teachingStatus
         };
+        if (includeEvidenceRows) {
+            payload.evidence = { rows: result.evidenceRows || [] };
+        }
+        return payload;
     };
 
     return { getUnitResults, getClassResults };
