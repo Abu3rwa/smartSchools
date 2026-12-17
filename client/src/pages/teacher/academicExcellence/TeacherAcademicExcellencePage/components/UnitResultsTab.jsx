@@ -255,6 +255,12 @@ const UnitResultsTab = ({
     const map = new Map();
     for (const cycle of Array.isArray(cycles) ? cycles : []) {
       if (!cycle || cycle.status === 'undone') continue;
+      // Moving on (or extending) named students is a record for those
+      // students only; it never stands for the whole standard's decision.
+      if (
+        (cycle.decision === 'move_on' || cycle.decision === 'extend')
+        && Array.isArray(cycle.studentIds) && cycle.studentIds.length > 0
+      ) continue;
       const key = String(cycle.standardId);
       const existing = map.get(key);
       if (
@@ -695,7 +701,9 @@ const UnitResultsTab = ({
   const recordFromDrawer = async (choice) => {
     if (!drawerTarget || drawerBusy) return;
     setDrawerBusy(true);
-    const ids = choice === 'support' ? [drawerTarget.student.id] : [];
+    // The drawer is about one student: both "Move on" and "Support" apply to
+    // that student only, so a running round for the others keeps going.
+    const ids = [drawerTarget.student.id];
     const saved = await recordDecision(drawerTarget.standard, drawerTarget.summary, choice, ids);
     setDrawerBusy(false);
     if (saved) setDrawerSaved(true);

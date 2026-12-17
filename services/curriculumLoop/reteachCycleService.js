@@ -232,7 +232,11 @@ export const createReteachCycleService = ({
         return cycle;
     };
 
-    const closeOpenCycles = async ({ req, classId, subjectId, academicYear, unitKey, standardId }) => {
+    // A new response takes over only the students it names. Those students
+    // leave any other open round for the standard; a round is closed only
+    // when it has no students left. A standard-wide decision with no
+    // students (move on / extend for the whole class) closes every open round.
+    const releaseFromOpenCycles = async ({ req, classId, subjectId, academicYear, unitKey, standardId, studentIds = [] }) => {
         const openCycles = await models.ReteachCycle.find({
             school: req.schoolId,
             class: classId,
@@ -242,12 +246,21 @@ export const createReteachCycleService = ({
             standard: standardId,
             status: 'open'
         }).lean();
+        const taken = new Set((Array.isArray(studentIds) ? studentIds : []).map(toId).filter(Boolean));
         for (const row of openCycles) {
             const cycle = await models.ReteachCycle.findOne({ _id: row._id, school: req.schoolId });
-            if (cycle && cycle.status === 'open') {
+            if (!cycle || cycle.status !== 'open') continue;
+            if (taken.size === 0) {
                 cycle.status = 'closed';
                 await cycle.save();
+                continue;
             }
+            const current = (Array.isArray(cycle.students) ? cycle.students : []);
+            const remaining = current.filter((studentId) => !taken.has(toId(studentId)));
+            if (remaining.length === current.length) continue;
+            cycle.students = remaining;
+            if (remaining.length === 0) cycle.status = 'closed';
+            await cycle.save();
         }
     };
 
@@ -300,16 +313,27 @@ export const createReteachCycleService = ({
         // closed the moment they are made.
         const autoClosed = resolvedDecision === 'move_on' || resolvedDecision === 'extend';
         let targetIds = [];
+        const rosterIds = new Set((Array.isArray(results.students) ? results.students : []).map((student) => toId(student.id)));
+        const requestedIds = Array.isArray(studentIds)
+            ? Array.from(new Set(studentIds.map(toId).filter(Boolean)))
+            : [];
+
+        if (autoClosed && requestedIds.length > 0) {
+            // Moving on (or extending) named students records the decision for
+            // them only; any open round keeps running for everyone else.
+            const unknownIds = requestedIds.filter((id) => !rosterIds.has(id));
+            assertCondition(unknownIds.length === 0, 400, 'Some students are not in this class', {
+                code: 'RETEACH_CYCLE_UNKNOWN_STUDENT',
+                details: { studentIds: unknownIds }
+            });
+            targetIds = requestedIds;
+        }
 
         if (!autoClosed) {
             assertCondition(notYetCount > 0, 400, 'No students are not yet at mastery for this standard', {
                 code: 'RETEACH_CYCLE_NOT_NEEDED'
             });
 
-            const rosterIds = new Set((Array.isArray(results.students) ? results.students : []).map((student) => toId(student.id)));
-            const requestedIds = Array.isArray(studentIds)
-                ? Array.from(new Set(studentIds.map(toId).filter(Boolean)))
-                : [];
             targetIds = requestedIds.length
                 ? requestedIds
                 : (Array.isArray(summary.notYetStudentIds) ? summary.notYetStudentIds : []).map(toId);
@@ -326,15 +350,17 @@ export const createReteachCycleService = ({
 
         const parsedFollowUpDate = normalizeFollowUpDate(followUpDate);
 
-        // A new response for the same standard supersedes any open round: the
-        // previous round stays as history but is no longer running.
-        await closeOpenCycles({
+        // A new response for the same standard takes over its students from
+        // any open round; the earlier round keeps running for the others and
+        // stays as history once it has nobody left.
+        await releaseFromOpenCycles({
             req,
             classId,
             subjectId,
             academicYear: year,
             unitKey,
-            standardId
+            standardId,
+            studentIds: targetIds
         });
 
         const cycle = await models.ReteachCycle.create({

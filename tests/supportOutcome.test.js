@@ -172,13 +172,14 @@ test('readyToClose needs every student met after support or re-check submitted',
     });
     assert.equal(oneStillNotYet.readyToClose, false);
 
-    const recheckCovers = buildCycleOutcomes({
+    // A submitted re-check alone never makes the round ready to close.
+    const recheckOnly = buildCycleOutcomes({
         cycle: makeCycle(),
         cells: makeCells(),
         evidenceRows: [makeRow('s1', '2026-12-01T10:00:00.000Z')],
         recheckSubmittedStudentIds: new Set(['s2'])
     });
-    assert.equal(recheckCovers.readyToClose, true);
+    assert.equal(recheckOnly.readyToClose, false);
 
     const closed = buildCycleOutcomes({
         cycle: makeCycle({ status: 'closed' }),
@@ -211,4 +212,52 @@ test('studentSupportOutcome keeps the documented priority', () => {
         studentSupportOutcome({ level: 'met', newEvidenceCount: 0 }),
         SUPPORT_OUTCOMES.NO_NEW_EVIDENCE
     );
+});
+
+test('a failed re-check never shows the round as ready to close', () => {
+    const outcomes = buildCycleOutcomes({
+        cycle: makeCycle(),
+        cells: makeCells({ s1: 'met', s2: 'not_yet' }),
+        evidenceRows: [
+            makeRow('s1', '2026-12-01T10:00:00.000Z'),
+            makeRow('s2', '2026-12-01T10:00:00.000Z')
+        ],
+        recheckSubmittedStudentIds: new Set(['s1', 's2'])
+    });
+
+    assert.equal(outcomes.students[1].outcome, SUPPORT_OUTCOMES.STILL_NOT_YET);
+    assert.equal(outcomes.readyToClose, false);
+});
+
+test('practice answers never mark met after support before a re-check', () => {
+    const practiceId = '65f000000000000000000200';
+    const cycle = makeCycle({
+        students: ['s1'],
+        actions: [{ type: 'practice', refId: practiceId }]
+    });
+    const bySourceType = buildCycleOutcomes({
+        cycle,
+        cells: makeCells({ s1: 'met' }),
+        evidenceRows: [makeRow('s1', '2026-12-01T10:00:00.000Z', { sourceType: 'standards_practice' })]
+    });
+    assert.equal(bySourceType.students[0].outcome, SUPPORT_OUTCOMES.NO_NEW_EVIDENCE);
+    assert.equal(bySourceType.readyToClose, false);
+
+    const byPracticeAction = buildCycleOutcomes({
+        cycle,
+        cells: makeCells({ s1: 'met' }),
+        evidenceRows: [makeRow('s1', '2026-12-01T10:00:00.000Z', { sourceType: 'in_app_quiz', sourceId: practiceId })]
+    });
+    assert.equal(byPracticeAction.students[0].outcome, SUPPORT_OUTCOMES.NO_NEW_EVIDENCE);
+
+    const withRecheck = buildCycleOutcomes({
+        cycle,
+        cells: makeCells({ s1: 'met' }),
+        evidenceRows: [
+            makeRow('s1', '2026-12-01T10:00:00.000Z', { sourceType: 'standards_practice' }),
+            makeRow('s1', '2026-12-02T10:00:00.000Z', { sourceType: 'standards_test', sourceId: 'recheck-1' })
+        ]
+    });
+    assert.equal(withRecheck.students[0].outcome, SUPPORT_OUTCOMES.MET_AFTER_SUPPORT);
+    assert.equal(withRecheck.readyToClose, true);
 });

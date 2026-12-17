@@ -227,7 +227,7 @@ const baseResults = {
     evidence: {
         rows: [
             { studentId: 'st1', standardId: 's1', sourceType: 'standards_test', sourceId: 'a1', sourceTitle: 'Theme quiz', date: '2026-12-02T00:00:00.000Z', percent: 90, questions: [] },
-            { studentId: 'st3', standardId: 's1', sourceType: 'standards_practice', sourceId: 'a2', sourceTitle: 'Theme practice', date: '2026-12-03T00:00:00.000Z', percent: 40, questions: [] }
+            { studentId: 'st3', standardId: 's1', sourceType: 'standards_test', sourceId: 'a2', sourceTitle: 'Theme re-check', date: '2026-12-03T00:00:00.000Z', percent: 40, questions: [] }
         ]
     }
 };

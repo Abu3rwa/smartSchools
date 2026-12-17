@@ -456,7 +456,7 @@ test('readyToClose appears only when every student met after support or sent a r
     assert.equal(cycles[0].outcomes.readyToClose, true);
 });
 
-test('a submitted re-check also satisfies ready to close', async () => {
+test('a submitted re-check alone does not make the round ready to close', async () => {
     const results = withEvidence([evidenceRow('s2', '2026-12-01T10:00:00.000Z')]);
     const { service } = makeService({
         resultsLoader: async () => results,
@@ -478,7 +478,7 @@ test('a submitted re-check also satisfies ready to close', async () => {
     });
     const outcomes = cycles[0].outcomes;
     assert.equal(outcomes.students.find((student) => student.studentId === 's3').recheckSubmitted, true);
-    assert.equal(outcomes.readyToClose, true);
+    assert.equal(outcomes.readyToClose, false);
 });
 
 test('old cycles without a per-student baseline still compute outcomes', async () => {
@@ -632,5 +632,52 @@ test('undo marks the cycle undone and blocks further actions', async () => {
     await assert.rejects(
         () => service.attachAction({ req, id: cycle.id, action: { type: 'recheck', refId: ASSIGNMENT } }),
         (error) => error.statusCode === 409 && error.code === 'RETEACH_CYCLE_CLOSED'
+    );
+});
+
+test('supporting one student keeps the open round running for the others', async () => {
+    const { service, cycleStore } = makeService();
+
+    const round = await service.createCycle({ req, ...scope });
+    assert.deepEqual(round.studentIds, ['s2', 's3']);
+
+    const single = await service.createCycle({ req, ...scope, decision: 'individual', studentIds: ['s3'] });
+    assert.equal(single.status, 'open');
+    assert.deepEqual(single.studentIds, ['s3']);
+
+    const first = cycleStore.docs.find((doc) => doc._id === round.id);
+    assert.equal(first.status, 'open');
+    assert.deepEqual(first.students.map(String), ['s2']);
+});
+
+test('moving on one student keeps the open round running for the others', async () => {
+    const { service, cycleStore } = makeService();
+
+    const round = await service.createCycle({ req, ...scope });
+    const moved = await service.createCycle({ req, ...scope, decision: 'move_on', studentIds: ['s2'] });
+
+    assert.equal(moved.status, 'closed');
+    assert.deepEqual(moved.studentIds, ['s2']);
+
+    const first = cycleStore.docs.find((doc) => doc._id === round.id);
+    assert.equal(first.status, 'open');
+    assert.deepEqual(first.students.map(String), ['s3']);
+});
+
+test('a round closes only when its last student is taken over', async () => {
+    const { service, cycleStore } = makeService();
+
+    const round = await service.createCycle({ req, ...scope, studentIds: ['s3'] });
+    await service.createCycle({ req, ...scope, decision: 'move_on', studentIds: ['s3'] });
+
+    const first = cycleStore.docs.find((doc) => doc._id === round.id);
+    assert.equal(first.status, 'closed');
+});
+
+test('moving on named students rejects students outside the class', async () => {
+    const { service } = makeService();
+    await assert.rejects(
+        () => service.createCycle({ req, ...scope, decision: 'move_on', studentIds: ['outsider'] }),
+        (error) => error.statusCode === 400 && error.code === 'RETEACH_CYCLE_UNKNOWN_STUDENT'
     );
 });
