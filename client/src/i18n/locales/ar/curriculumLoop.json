@@ -938,6 +938,95 @@
         "latest": "أحدث درجة",
         "highest_of_last_two": "الأعلى من آخر درجتين"
       }
+    },
+    "teachingStatus": {
+      "heading": "حالة التدريس (الاحتساب الجديد)",
+      "intro": "كيف تُحسب درجة كل طالب في المعيار من أحدث أعماله. تُحفظ هذه الإعدادات الآن وتعمل عند تشغيل الاحتساب الجديد.",
+      "notActive": "ما زال الاحتساب الحالي مستخدمًا. الحفظ هنا لا يغيّر شيئًا مما يراه المعلمون الآن.",
+      "basicHeading": "أساسي",
+      "advancedHeading": "متقدم",
+      "advancedSummary": "عرض الإعدادات المتقدمة",
+      "sourcesHeading": "المصادر المحتسبة لحالة التدريس",
+      "reportSourcesHeading": "المصادر المحتسبة لمستوى التقرير",
+      "weightsHeading": "أوزان المصادر",
+      "flagHeading": "الطلاب الذين يبقون في «لم يحقق بعد»",
+      "reportHeading": "مستوى التقرير",
+      "sources": {
+        "live_lesson": "الدروس المباشرة",
+        "in_app": "تقييمات داخل التطبيق",
+        "google_form": "نماذج جوجل",
+        "homework": "الواجبات المنزلية",
+        "classwork": "الأعمال الصفية",
+        "quiz": "الاختبارات القصيرة"
+      },
+      "fields": {
+        "evidenceRule": "قاعدة الأدلة",
+        "minQuestions": "الحد الأدنى للأسئلة",
+        "minSources": "الحد الأدنى للمصادر",
+        "teacherViewDropdown": "عرض المعلم: عدد المصادر المحتسبة",
+        "teacherViewDefault": "عدد المصادر المعروضة افتراضيًا",
+        "staleWeeks": "تبهيت الدرجة بعد (أسابيع)",
+        "scoreDisplay": "طريقة عرض الدرجة",
+        "absentFromLive": "الغياب عن الدرس المباشر",
+        "reportPeriod": "فترة التقرير",
+        "meetsPercent": "علامة التحقق",
+        "standardsPeriod": "فترة المعايير",
+        "notYetPercent": "«لم يحقق بعد» أقل من",
+        "exceedsPercent": "«متفوق» من",
+        "weightQuestionTypes": "أسئلة الاختيار من متعدد تُحتسب أقل",
+        "requireProducedAnswer": "اشتراط إجابة مكتوبة أو محلولة واحدة",
+        "preChecks": "الاختبارات القبلية",
+        "untaggedWarning": "التنبيه على الأسئلة بلا معيار",
+        "manualOverride": "يمكن للمعلم تعديل الحالة (مع ملاحظة)",
+        "roundCloseRule": "إغلاق جولة الدعم عندما",
+        "roundCloseSharePercent": "نسبة الطلاب الذين يحققون",
+        "roundsBeforeFlag": "جولات الدعم قبل تنبيه المعلم",
+        "flagReminderDays": "التذكير بالتنبيه المفتوح بعد (أيام)",
+        "escalateToCoordinator": "إرسال التنبيهات المفتوحة إلى المنسق",
+        "escalateAfterDays": "الإرسال إلى المنسق بعد (أيام)",
+        "aiPracticeReviewRequired": "يراجع المعلم تدريبات الذكاء الاصطناعي قبل أن يراها الطلاب",
+        "reportMissingWork": "الأعمال الناقصة في التقرير",
+        "reportNewerQuizzesWeighMore": "الاختبارات الأحدث تُحتسب أكثر في التقرير"
+      },
+      "hints": {
+        "minQuestions": "تحتاج الدرجة إلى هذا العدد على الأقل من الأسئلة الحديثة على المعيار. وتحته تعرض الخانة قراءة أولية.",
+        "minSources": "تستخدم الدرجة هذا العدد على الأقل من أحدث التقييمات. وتعتمد عليه جولات الدعم والتنبيهات.",
+        "teacherViewDropdown": "يتيح للمعلمين اختيار عدد المصادر الحديثة المعروضة في الجدول (من 1 إلى 5). يغيّر ما يرونه فقط.",
+        "staleWeeks": "تُبهَّت الدرجات الأقدم ولا تُحذف.",
+        "meetsPercent": "مشتركة بين حالة التدريس ومستوى التقرير.",
+        "bands": "«لم يحقق بعد» تحت الحد الأول، و«يقترب» حتى علامة التحقق، و«متفوق» من الحد الأخير.",
+        "weights": "1 يعني وزنًا عاديًا. و0 يستبعد المصدر من الدرجة."
+      },
+      "options": {
+        "evidenceRule": {
+          "live_plus_assignment": "آخر درس مباشر + آخر واجب",
+          "last_n_questions": "آخر الأسئلة من أي مصدر"
+        },
+        "scoreDisplay": {
+          "scale_0_4": "من 0 إلى 4 بمنزلتين عشريتين",
+          "percent": "نسبة مئوية"
+        },
+        "absentFromLive": {
+          "last_two_assignments": "استخدام آخر واجبين",
+          "early_read": "عرض قراءة أولية"
+        },
+        "period": {
+          "semester": "فصل دراسي",
+          "full_year": "سنة كاملة"
+        },
+        "preChecks": {
+          "ignore": "لا تُحتسب",
+          "count": "تُحتسب"
+        },
+        "roundCloseRule": {
+          "everyone_meets": "يحقق الجميع",
+          "share": "تحقق نسبة من الطلاب"
+        },
+        "reportMissingWork": {
+          "left_out": "تُستبعد",
+          "zero": "تُحتسب صفرًا"
+        }
+      }
     }
   },
   "guide": {

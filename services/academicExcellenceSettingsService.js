@@ -5,6 +5,12 @@ import {
     normalizeEvidence,
     validateEvidenceSettings
 } from '../utils/academicExcellenceSettings.js';
+import {
+    flattenTeachingStatus,
+    mergeTeachingStatusUpdate,
+    resolveTeachingStatusSettings,
+    validateTeachingStatusUpdate
+} from '../utils/teachingStatusSettings.js';
 
 const MAX_POLICY_HISTORY = 50;
 
@@ -23,6 +29,16 @@ export const updateSchoolAcademicExcellenceSettings = async (schoolId, updates =
     }
 
     const current = normalizeAcademicExcellenceSettings(school?.settings?.academicExcellence || {});
+    if (updates.teachingStatus !== undefined) {
+        validateTeachingStatusUpdate(updates.teachingStatus, current.teachingStatus);
+    }
+    const nextTeachingStatus = updates.teachingStatus !== undefined
+        ? mergeTeachingStatusUpdate(current.teachingStatus, updates.teachingStatus)
+        : current.teachingStatus;
+    const teachingStatusChanges = diffFlat(
+        flattenTeachingStatus(current.teachingStatus),
+        flattenTeachingStatus(nextTeachingStatus)
+    );
     const nextPolicy = normalizeAssessmentPolicy({
         ...current.assessmentPolicy,
         ...(updates.assessmentPolicy || {}),
@@ -40,7 +56,7 @@ export const updateSchoolAcademicExcellenceSettings = async (schoolId, updates =
     // mode it becomes, not as a raw true/false.
     const nextEvidence = normalizeEvidence(normalizeEvidenceMerge(current.evidence, updates.evidence));
     const evidenceChanges = diffByPaths(current.evidence, nextEvidence, EVIDENCE_PATHS);
-    const changes = [...policyChanges, ...evidenceChanges];
+    const changes = [...policyChanges, ...evidenceChanges, ...teachingStatusChanges];
     const history = current.assessmentPolicyHistory || [];
 
     const merged = {
@@ -52,6 +68,7 @@ export const updateSchoolAcademicExcellenceSettings = async (schoolId, updates =
         },
         evidence: nextEvidence,
         assessmentPolicy: nextPolicy,
+        teachingStatus: nextTeachingStatus,
         assessmentPolicyHistory: changes.length > 0
             ? [...history, {
                 at: new Date(),
@@ -63,6 +80,9 @@ export const updateSchoolAcademicExcellenceSettings = async (schoolId, updates =
 
     school.settings = school.settings || {};
     school.settings.academicExcellence = normalizeAcademicExcellenceSettings(merged);
+    if (typeof school.markModified === 'function') {
+        school.markModified('settings.academicExcellence.teachingStatus');
+    }
     await school.save();
 
     return normalizeAcademicExcellenceSettings(school.settings.academicExcellence);
@@ -105,6 +125,13 @@ const diffByPaths = (before = {}, after = {}, paths = []) => paths
 
 const diffPolicy = (before = {}, after = {}) => diffByPaths(before, after, POLICY_PATHS);
 
+const diffFlat = (before = {}, after = {}) => {
+    const paths = new Set([...Object.keys(before), ...Object.keys(after)]);
+    return [...paths]
+        .map((path) => ({ path, from: before[path] ?? null, to: after[path] ?? null }))
+        .filter((change) => change.from !== change.to);
+};
+
 // An omitted evidence field keeps its current value; a supplied one replaces
 // it (the union validator has already rejected anything invalid).
 const normalizeEvidenceMerge = (current = {}, update) => {
@@ -134,7 +161,17 @@ export const getEffectiveEvidenceSettings = async (schoolId) => {
     return settings?.evidence || normalizeAcademicExcellenceSettings({}).evidence;
 };
 
+/**
+ * Teaching status settings for one class subject: the school default with any
+ * grade / subject overrides applied.
+ */
+export const getEffectiveTeachingStatusSettings = async (schoolId, { gradeLevel = '', subjectId = '' } = {}) => {
+    const settings = await getSchoolAcademicExcellenceSettings(schoolId);
+    return resolveTeachingStatusSettings(settings?.teachingStatus || {}, { gradeLevel, subjectId });
+};
+
 export default {
+    getEffectiveTeachingStatusSettings,
     getSchoolAcademicExcellenceSettings,
     updateSchoolAcademicExcellenceSettings,
     getEffectiveReteachSettings,

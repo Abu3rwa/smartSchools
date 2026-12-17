@@ -6,6 +6,7 @@ import { selectUser } from "../../../../store/slices/authSlice";
 import { selectHasFeature } from "../../../../store/slices/schoolFeaturesSlice";
 import useAcademicExcellenceSettings from "./hooks/useAcademicExcellenceSettings";
 import AssessmentPolicySettings from "./AssessmentPolicySettings";
+import TeachingStatusSettings from "./TeachingStatusSettings";
 import AdminStandardsSummary from "./AdminStandardsSummary";
 import "./AdminAcademicExcellenceDashboard.css";
 
@@ -94,6 +95,7 @@ const AdminAcademicExcellenceDashboard = () => {
           {settings ? (
             <div className="admin-ae-settings-grid">
               <AssessmentPolicySettings settings={settings} updateSettingField={updateSettingField} />
+              <TeachingStatusSettings settings={settings} updateSettingField={updateSettingField} />
 
               <button
                 type="button"

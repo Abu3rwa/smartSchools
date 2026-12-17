@@ -67,7 +67,18 @@ const AssessmentPolicySettings = ({ settings, updateSettingField }) => {
     : [];
 
   const field = (path, value) => updateSettingField(`assessmentPolicy.${path}`, value);
-  const fieldLabel = (path) => (FIELD_LABEL_KEYS[path] ? t(FIELD_LABEL_KEYS[path]) : path);
+  const fieldLabel = (path) => {
+    if (FIELD_LABEL_KEYS[path]) return t(FIELD_LABEL_KEYS[path]);
+    // Teaching status changes are stored as teachingStatus.<group>.<field>.
+    const match = /^teachingStatus\.(?:basic|advanced)\.([A-Za-z]+)(?:\.([a-z_]+))?$/.exec(path);
+    if (match) {
+      const fieldKey = `settings.teachingStatus.fields.${match[1]}`;
+      const sourceKey = match[2] ? `settings.teachingStatus.sources.${match[2]}` : "";
+      const fieldText = t(fieldKey, { defaultValue: match[1] });
+      return sourceKey ? `${fieldText}: ${t(sourceKey, { defaultValue: match[2] })}` : fieldText;
+    }
+    return path;
+  };
   const formatChangeValue = (path, value) => {
     if (value === null || value === undefined) return "—";
     if (path.startsWith("assignmentTypes.")) {

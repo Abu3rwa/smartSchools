@@ -1,3 +1,5 @@
+import { normalizeTeachingStatusSettings } from './teachingStatusSettings.js';
+
 const DEFAULT_ACADEMIC_EXCELLENCE_RETEACH = Object.freeze({
 
     wholeClassPercent: 50,
@@ -301,7 +303,8 @@ export const normalizeAcademicExcellenceSettings = (input = {}) => ({
     reteach: normalizeReteach(input.reteach || {}),
     evidence: normalizeEvidence(input.evidence || {}),
     assessmentPolicy: normalizeAssessmentPolicy(input.assessmentPolicy || {}),
-    assessmentPolicyHistory: normalizePolicyHistory(input.assessmentPolicyHistory)
+    assessmentPolicyHistory: normalizePolicyHistory(input.assessmentPolicyHistory),
+    teachingStatus: normalizeTeachingStatusSettings(input.teachingStatus || {})
 });
 
 export {

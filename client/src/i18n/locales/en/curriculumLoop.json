@@ -938,6 +938,95 @@
         "latest": "Latest score",
         "highest_of_last_two": "Highest of the last two"
       }
+    },
+    "teachingStatus": {
+      "heading": "Teaching status (new scoring)",
+      "intro": "How each student's score on a standard is worked out from their most recent work. These settings are saved now and take effect when the new scoring is switched on.",
+      "notActive": "The current scoring is still in use. Saving here changes nothing teachers see yet.",
+      "basicHeading": "Basic",
+      "advancedHeading": "Advanced",
+      "advancedSummary": "Show advanced settings",
+      "sourcesHeading": "Sources counted for teaching status",
+      "reportSourcesHeading": "Sources counted for the report level",
+      "weightsHeading": "Source weights",
+      "flagHeading": "Students who stay at Not yet",
+      "reportHeading": "Report level",
+      "sources": {
+        "live_lesson": "Live lessons",
+        "in_app": "In-app assessments",
+        "google_form": "Google Forms",
+        "homework": "Homework",
+        "classwork": "Classwork",
+        "quiz": "Quizzes"
+      },
+      "fields": {
+        "evidenceRule": "Evidence rule",
+        "minQuestions": "Minimum questions",
+        "minSources": "Minimum sources",
+        "teacherViewDropdown": "Teacher view: sources counted",
+        "teacherViewDefault": "Default sources shown",
+        "staleWeeks": "Fade a score after (weeks)",
+        "scoreDisplay": "Score display",
+        "absentFromLive": "Absent from the live lesson",
+        "reportPeriod": "Report period",
+        "meetsPercent": "Meets mark",
+        "standardsPeriod": "Standards period",
+        "notYetPercent": "Not yet below",
+        "exceedsPercent": "Exceeds from",
+        "weightQuestionTypes": "Multiple choice counts less",
+        "requireProducedAnswer": "Require one written or worked answer",
+        "preChecks": "Pre-checks",
+        "untaggedWarning": "Warn about questions without a standard",
+        "manualOverride": "Teacher can override a status (with a note)",
+        "roundCloseRule": "Close a support round when",
+        "roundCloseSharePercent": "Share of students who meet",
+        "roundsBeforeFlag": "Support rounds before the teacher is flagged",
+        "flagReminderDays": "Remind about an open flag after (days)",
+        "escalateToCoordinator": "Send open flags to a coordinator",
+        "escalateAfterDays": "Send to the coordinator after (days)",
+        "aiPracticeReviewRequired": "Teacher reviews AI practice before students see it",
+        "reportMissingWork": "Missing work in the report",
+        "reportNewerQuizzesWeighMore": "Newer quizzes count more in the report"
+      },
+      "hints": {
+        "minQuestions": "A score needs at least this many recent questions on the standard. Below it the cell shows an early read.",
+        "minSources": "A score uses at least this many recent assessments. Support rounds and alerts use this number.",
+        "teacherViewDropdown": "Lets teachers choose how many recent sources the grid shows (1 to 5). It changes only what they see.",
+        "staleWeeks": "Older scores are faded, never removed.",
+        "meetsPercent": "Shared by teaching status and the report level.",
+        "bands": "Not yet below the first cut-off, Approaching up to Meets, Exceeds from the last cut-off.",
+        "weights": "1 means normal weight. 0 leaves a source out of the score."
+      },
+      "options": {
+        "evidenceRule": {
+          "live_plus_assignment": "Last live lesson + last assignment",
+          "last_n_questions": "Last questions, any source"
+        },
+        "scoreDisplay": {
+          "scale_0_4": "0 to 4 with two decimals",
+          "percent": "Percentage"
+        },
+        "absentFromLive": {
+          "last_two_assignments": "Use the last 2 assignments",
+          "early_read": "Show an early read"
+        },
+        "period": {
+          "semester": "Semester",
+          "full_year": "Full year"
+        },
+        "preChecks": {
+          "ignore": "Ignored",
+          "count": "Counted"
+        },
+        "roundCloseRule": {
+          "everyone_meets": "Everyone meets",
+          "share": "A share of students meet"
+        },
+        "reportMissingWork": {
+          "left_out": "Left out",
+          "zero": "Counts as 0"
+        }
+      }
     }
   },
   "guide": {

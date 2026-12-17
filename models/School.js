@@ -521,7 +521,11 @@ const schoolSchema = new mongoose.Schema({
                     from: { type: mongoose.Schema.Types.Mixed },
                     to: { type: mongoose.Schema.Types.Mixed }
                 }]
-            }]
+            }],
+            // Teaching status settings from the Dec 2026 plan (basic,
+            // advanced, grade/subject overrides). Normalised on read and save
+            // by utils/teachingStatusSettings.js.
+            teachingStatus: { type: mongoose.Schema.Types.Mixed, default: undefined }
         },
         admissionsPromotion: {
             type: mongoose.Schema.Types.Mixed,
