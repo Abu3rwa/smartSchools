@@ -275,3 +275,10 @@ School-wide defaults; each can be overridden per grade or subject.
 5. Scoring of written answers (parked): auto-mark list for teacher to scan, AI rubric drafts, pending queue.
 6. Later option (Marzano 0–4 scale): tag questions by level (2 = simpler, 3 = target, 4 = beyond) so the score reflects which levels a student gets right, not only the percentage. Default tag 3. This would also handle hard vs easy question sets.
 7. Teacher dropdown: view only (recommended), or also used for support rounds and alerts.
+
+## Update, Dec 17: Phase 6 replaced by copy prompts
+
+Abdu stopped the one-tap support round (too complicated, and it errored). In its place:
+- **Copy AI prompt** on each standard's Not yet and Approaching groups (behind the new scoring switch). Kinds: full pack, live lesson, Google Form, in-app assessment, study guide PDF. The prompt covers the whole group: subject, grade, standard code and text, each student only as "Student 1, Student 2..." with their score, and each question the group answered on the standard (most-missed first) with the correct answer, right of answers, and each wrong option chosen with counts. It asks for new questions on the same ideas, never the missed or exam questions, never mentioning an exam, files tagged with the standard code and saved to the teacher's organized Drive folder with download links. No AI cost in the app.
+- **Evidence list** in the cell drawer: every source behind a student's score on a standard, with date, right of total, percent, and whether it counted or why not.
+- With the switch on, student rows, the status filter and the drawer use the new scores.

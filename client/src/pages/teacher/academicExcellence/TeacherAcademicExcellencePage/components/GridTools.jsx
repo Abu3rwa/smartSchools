@@ -17,6 +17,14 @@ const STATUS_LEVELS = [
   ['no_evidence', 'noEvidence']
 ];
 
+// With the new scoring switch on, Approaching has its own filter.
+const TEACHING_STATUS_LEVELS = [
+  ['met', 'met'],
+  ['approaching', 'approaching'],
+  ['not_yet', 'notYet'],
+  ['no_evidence', 'noEvidence']
+];
+
 const closeDetails = (event) => {
   event.currentTarget.closest('details')?.removeAttribute('open');
 };
@@ -260,7 +268,7 @@ const GridTools = ({
               aria-label={t('unitResults.tools.statusLabel')}
             >
               <option value="all">{t('unitResults.tools.statusAll')}</option>
-              {STATUS_LEVELS.map(([value, key]) => (
+              {(teachingOn ? TEACHING_STATUS_LEVELS : STATUS_LEVELS).map(([value, key]) => (
                 <option key={value} value={value}>{t(`unitResults.levels.${key}`)}</option>
               ))}
             </select>

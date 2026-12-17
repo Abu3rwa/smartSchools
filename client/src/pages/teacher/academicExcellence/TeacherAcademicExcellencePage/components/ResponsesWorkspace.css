@@ -960,59 +960,29 @@
   color: var(--text-secondary);
 }
 
-/* One-tap respond (new scoring) */
-.unit-results-one-tap {
+/* Copy prompt per standard. */
+.standard-prompt-kinds {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 12px 0;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border, #e5e7eb);
-  border-radius: 10px;
+  gap: 0.4rem;
+  margin: 0.6rem 0;
 }
 
-.unit-results-one-tap > .unit-results-muted {
-  flex-basis: 100%;
-  margin: 0;
+.standard-prompt-kinds .is-active {
+  outline: 2px solid var(--primary-color, #2563eb);
+  outline-offset: 1px;
 }
 
-.unit-results-one-tap-add {
-  flex-basis: 100%;
-}
-
-.support-draft-list {
-  margin: 0;
-  padding-inline-start: 20px;
-  display: grid;
-  gap: 10px;
-}
-
-.support-draft-text {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: baseline;
-}
-
-.support-draft-ai {
-  font-size: 0.75rem;
-}
-
-.support-draft-options {
-  margin: 4px 0 0;
-  padding-inline-start: 28px;
-  list-style: none;
-  font-size: 0.875rem;
-}
-
-.support-draft-options li.is-correct {
-  font-weight: 600;
-  color: var(--color-success, #15803d);
-}
-
-.support-draft-answer {
-  margin: 4px 0 0;
-  padding-inline-start: 28px;
-  font-size: 0.875rem;
+.standard-prompt-text {
+  width: 100%;
+  min-height: 12rem;
+  margin-top: 0.4rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: inherit;
+  font-family: inherit;
+  font-size: 0.78rem;
+  resize: vertical;
 }

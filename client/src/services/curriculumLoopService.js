@@ -331,41 +331,20 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
-    // One tap on a Not yet group (teaching status, new scoring only).
-    async respondToStandard({ classId, subjectId, academicYear, payload }) {
-        const response = await api.post('/curriculum-loop/reteach-cycles/respond', payload, {
-            params: scopeParams({ classId, subjectId, academicYear })
-        });
-        return toData(response);
-    },
-
-    async draftSupportPack({ cycleId, payload = {} }) {
-        const response = await api.post(
-            `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}/support-pack/draft`,
-            payload
-        );
-        return toData(response);
-    },
-
-    async discardSupportDraft({ cycleId }) {
-        const response = await api.delete(
-            `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}/support-pack/draft`
-        );
-        return toData(response);
-    },
-
-    async addCycleStudents({ cycleId, studentIds }) {
-        const response = await api.post(
-            `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}/students`,
-            { studentIds }
-        );
-        return toData(response);
-    },
-
     async getSupportPrompt({ cycleId, kind = 'questions', lang = 'en', count = 6 }) {
         const params = { kind, lang, count };
         const response = await api.get(
             `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}/support-prompt`,
+            { params }
+        );
+        return toData(response);
+    },
+
+    async getStandardPrompt({ classId, subjectId, academicYear, unitKey, standardId, group = 'not_yet', kind = 'full_pack', lang = 'en' }) {
+        const params = { ...scopeParams({ classId, subjectId, academicYear }), group, kind, lang };
+        if (unitKey) params.unitKey = unitKey;
+        const response = await api.get(
+            `/curriculum-loop/standards/${encodeURIComponent(standardId)}/support-prompt`,
             { params }
         );
         return toData(response);

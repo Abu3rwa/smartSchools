@@ -26,6 +26,7 @@ import {
     discardSupportDraft,
     addReteachCycleStudents,
     getSupportPrompt,
+    getStandardPrompt,
     getStandardHistory,
     getStandardLiveGroupMembers,
     setStandardLevelOverride,
@@ -75,6 +76,8 @@ import {
     supportRespondBodySchema,
     reteachCycleStudentsBodySchema,
     supportPromptQuerySchema,
+    standardPromptQuerySchema,
+    standardIdParamSchema,
     standardStudentParamSchema,
     standardHistoryQuerySchema,
     standardLiveGroupBodySchema,
@@ -284,6 +287,16 @@ router.get(
         querySchema: supportPromptQuerySchema
     }),
     getSupportPrompt
+);
+
+// Copy prompt for one standard's Not yet or Approaching group (no round needed).
+router.get(
+    '/standards/:standardId/support-prompt',
+    validateRequestSchema({
+        paramsSchema: standardIdParamSchema,
+        querySchema: standardPromptQuerySchema
+    }),
+    getStandardPrompt
 );
 
 router.put(

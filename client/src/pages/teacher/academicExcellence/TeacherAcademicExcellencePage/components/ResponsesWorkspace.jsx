@@ -119,13 +119,13 @@ const ResponsesWorkspace = ({
   onExplain,
   onMakeGroup,
   onAssignPractice,
+  onCopyStandardPrompt,
   onAcceptAnswer,
   onOpenStudent,
   onFlagQuestion,
   onUnflagQuestion,
   questionFlagBusyKey = '',
   reteachFor,
-  oneTapFor,
   bulkCandidates = [],
   onBulkMoveOn,
   bulkBusy = false,
@@ -415,6 +415,9 @@ const ResponsesWorkspace = ({
           onAssignPractice={onAssignPractice
             ? () => onAssignPractice(standard, summary, cycle)
             : undefined}
+          onCopyStandardPrompt={onCopyStandardPrompt
+            ? (group, count) => onCopyStandardPrompt(standard, group, count)
+            : undefined}
           onAcceptAnswer={onAcceptAnswer
             ? (item, answer) => onAcceptAnswer(standard, item, answer)
             : undefined}
@@ -429,7 +432,6 @@ const ResponsesWorkspace = ({
             : undefined}
           questionFlagBusyKey={questionFlagBusyKey}
           reteach={reteachFor ? reteachFor(standard, summary, cycle) : null}
-          oneTap={oneTapFor ? oneTapFor(standard, summary, cycle) : null}
         />
         {sources.length > 0 && (
           <section className="ae-drawer-section">

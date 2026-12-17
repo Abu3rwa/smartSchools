@@ -128,6 +128,7 @@ export const teachingStandardSummary = (entries = [], { coverageMinPercent = DEF
     }
     const scored = ids.notYet.length + ids.approaching.length + ids.meets.length + ids.exceeds.length;
     const notYetSet = new Set(ids.notYet);
+    const approachingSet = new Set(ids.approaching);
     return {
         counts: {
             notYet: ids.notYet.length,
@@ -140,7 +141,8 @@ export const teachingStandardSummary = (entries = [], { coverageMinPercent = DEF
         },
         studentIds: ids,
         coverage: classCoverage({ scored, total: list.length, minPercent: coverageMinPercent }),
-        mostMissed: groupMostMissed(list.filter((entry) => notYetSet.has(toId(entry?.studentId))))
+        mostMissed: groupMostMissed(list.filter((entry) => notYetSet.has(toId(entry?.studentId)))),
+        approachingMostMissed: groupMostMissed(list.filter((entry) => approachingSet.has(toId(entry?.studentId))))
     };
 };
 

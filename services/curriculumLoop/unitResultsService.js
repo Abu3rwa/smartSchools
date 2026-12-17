@@ -15,7 +15,7 @@ import {
     getEffectiveAssessmentPolicy,
     getEffectiveTeachingStatusSettings
 } from '../academicExcellenceSettingsService.js';
-import { scoreCell, summarizeStandardCells } from './decisions/scoreCell.js';
+import { explainScoreCell, scoreCell, summarizeStandardCells } from './decisions/scoreCell.js';
 import { teachingStandardSummary } from './decisions/teachingDecisions.js';
 import { getAcademicYearDateRange } from '../../utils/academicYear.js';
 import { resolveTeacherProfile, isTeacherAuthorizedForClassSubject } from '../../helpers/teacherScoping.js';
@@ -126,6 +126,20 @@ const publicScoreCell = (cell) => (cell
         stale: cell.stale === true
     }
     : null);
+
+// One line of the evidence list. Source ids stay on the server.
+const publicEvidenceSource = (source) => ({
+    sourceType: source.sourceType,
+    sourceTitle: source.sourceTitle,
+    sourceKey: source.sourceKey,
+    date: isoOrNull(source.date),
+    correct: source.correct,
+    possible: source.possible,
+    questionCount: source.questionCount,
+    percent: source.percent,
+    counted: source.counted,
+    reason: source.reason
+});
 
 const buildYearDateRange = (academicYear, school) => {
     const yearRange = getAcademicYearDateRange(academicYear, school?.settings?.academicYearStartMonth);
@@ -291,11 +305,19 @@ export const createUnitResultsService = ({
                     // The school rule drives counts and, later, support
                     // rounds; the teacher's dropdown changes only the view.
                     const rule = scoreCell(studentRows, teachingSettings, scoreOptions);
-                    const view = effectiveViewSources !== null
-                        ? scoreCell(studentRows, teachingSettings, { ...scoreOptions, viewSources: effectiveViewSources })
-                        : rule;
+                    const viewOptions = effectiveViewSources !== null
+                        ? { ...scoreOptions, viewSources: effectiveViewSources }
+                        : scoreOptions;
+                    // The list of every source behind the cell the teacher
+                    // sees, with right/total and why a source was not used.
+                    const explained = explainScoreCell(studentRows, teachingSettings, viewOptions);
+                    const view = explained.cell;
                     ruleCellsByStandard.get(standard.id).push({ studentId: student.id, cell: rule, rows: studentRows });
-                    teachingStatus = { rule: publicScoreCell(rule), view: publicScoreCell(view) };
+                    teachingStatus = {
+                        rule: publicScoreCell(rule),
+                        view: publicScoreCell(view),
+                        evidence: explained.sources.map(publicEvidenceSource)
+                    };
                 }
 
                 cellByKey.set(cellKey(student.id, standard.id), {
@@ -411,6 +433,7 @@ export const createUnitResultsService = ({
                 noEvidenceStudentIds: teaching.studentIds.notCounted,
                 coverage: teaching.coverage,
                 mostMissed: teaching.mostMissed,
+                approachingMostMissed: teaching.approachingMostMissed,
                 teachingStatus: summarizeStandardCells(entries.map((entry) => entry.cell))
             }];
         }));

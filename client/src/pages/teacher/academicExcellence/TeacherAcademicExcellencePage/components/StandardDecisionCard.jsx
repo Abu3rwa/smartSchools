@@ -68,17 +68,15 @@ const StandardDecisionCard = ({
   onToggleAiExplain,
   onMakeGroup,
   onAssignPractice,
+  onCopyStandardPrompt,
   onAcceptAnswer,
   onOpenStudent,
   onFlagQuestion,
   onUnflagQuestion,
   questionFlagBusyKey = '',
-  reteach,
-  oneTap = null
+  reteach
 }) => {
   const [supportOpen, setSupportOpen] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
-  const [addIds, setAddIds] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
   const [note, setNote] = useState('');
   const [followUpDate, setFollowUpDate] = useState('');
@@ -152,30 +150,7 @@ const StandardDecisionCard = ({
   const primary = readOnly
     ? null
     : (suggestDifferentHelp ? 'make_group' : primaryActionFor({ lane, decision: summary?.decision }));
-  // One-tap respond (new scoring) replaces the separate "build pack" step on
-  // the card while its draft is offered.
-  const oneTapState = oneTap?.state || 'off';
-  const oneTapLeads = ['start', 'review', 'redraft'].includes(oneTapState);
-  const bottomPrimary = ['build_pack', 'close_cycle', 'make_group'].includes(primary)
-    && !(oneTapLeads && primary === 'build_pack')
-    ? primary
-    : null;
-  const addable = Array.isArray(oneTap?.addable) ? oneTap.addable : [];
-  const toggleAdd = (studentId) => {
-    setAddIds((previous) => (
-      previous.includes(studentId)
-        ? previous.filter((id) => id !== studentId)
-        : [...previous, studentId]
-    ));
-  };
-  const submitAdd = async () => {
-    if (addIds.length === 0 || oneTap?.busy) return;
-    const saved = await oneTap?.onAddStudents?.(addIds);
-    if (saved === true) {
-      setAddIds([]);
-      setAddOpen(false);
-    }
-  };
+  const bottomPrimary = ['build_pack', 'close_cycle', 'make_group'].includes(primary) ? primary : null;
   const actionBar = responseActionsFor({ summary, cycle });
   const showActionBar = canRespond
     && Boolean(actionBar.accept || actionBar.alternatives.length > 0 || notYetStudents.length > 0);
@@ -427,6 +402,18 @@ const StandardDecisionCard = ({
                   )}
                 </div>
               )}
+              {onCopyStandardPrompt && (
+                <div className="unit-results-students-actions">
+                  <button
+                    type="button"
+                    className="teacher-ae-btn primary"
+                    onClick={() => onCopyStandardPrompt('not_yet', notYetStudents.length)}
+                    title={t('standardPrompt.buttonHint')}
+                  >
+                    {t('standardPrompt.button')}
+                  </button>
+                </div>
+              )}
             </div>
           )}
           {approachingStudents.length > 0 && (
@@ -440,6 +427,18 @@ const StandardDecisionCard = ({
                 ))}
               </ul>
               <p className="unit-results-students-hint">{t('responses.students.approachingHint')}</p>
+              {onCopyStandardPrompt && (
+                <div className="unit-results-students-actions">
+                  <button
+                    type="button"
+                    className="teacher-ae-btn"
+                    onClick={() => onCopyStandardPrompt('approaching', approachingStudents.length)}
+                    title={t('standardPrompt.buttonHint')}
+                  >
+                    {t('standardPrompt.button')}
+                  </button>
+                </div>
+              )}
             </div>
           )}
           {noEvidenceStudents.length > 0 && (
@@ -608,113 +607,6 @@ const StandardDecisionCard = ({
       {cycle?.status === 'open' && afterRecheckNotYet > 0 && (
         <div className="unit-results-recheck-next">
           <p>{t('responses.afterRecheck.line', { n: afterRecheckNotYet })}</p>
-        </div>
-      )}
-
-      {oneTapState !== 'off' && (
-        <div className="unit-results-one-tap">
-          {oneTapState === 'start' && (
-            <>
-              <button
-                type="button"
-                className="teacher-ae-btn primary"
-                onClick={() => oneTap?.onStart?.()}
-                disabled={busy || oneTap?.busy}
-              >
-                {oneTap?.busy
-                  ? t('oneTap.drafting')
-                  : t('oneTap.start', { count: notYetStudents.length })}
-              </button>
-              <p className="unit-results-muted">{t('oneTap.startHint')}</p>
-            </>
-          )}
-          {oneTapState === 'review' && (
-            <>
-              <button
-                type="button"
-                className="teacher-ae-btn primary"
-                onClick={() => oneTap?.onReview?.()}
-                disabled={busy || oneTap?.busy}
-              >
-                {t('oneTap.review')}
-              </button>
-              <p className="unit-results-muted">{t('oneTap.reviewWaiting')}</p>
-            </>
-          )}
-          {oneTapState === 'redraft' && (
-            <>
-              <button
-                type="button"
-                className="teacher-ae-btn primary"
-                onClick={() => oneTap?.onRedraft?.()}
-                disabled={busy || oneTap?.busy}
-              >
-                {oneTap?.busy ? t('oneTap.drafting') : t('oneTap.redraft')}
-              </button>
-              <p className="unit-results-muted">{t('oneTap.redraftHint')}</p>
-            </>
-          )}
-          {oneTap?.onBuildLesson && oneTapState !== 'running' && (
-            <button
-              type="button"
-              className="teacher-ae-btn"
-              onClick={() => oneTap.onBuildLesson()}
-              disabled={busy}
-              title={t('oneTap.buildLessonHint')}
-            >
-              {t('oneTap.buildLesson')}
-            </button>
-          )}
-          {oneTapState !== 'start' && addable.length > 0 && oneTap?.onAddStudents && (
-            <div className="unit-results-one-tap-add">
-              {!addOpen ? (
-                <button
-                  type="button"
-                  className="teacher-ae-btn"
-                  onClick={() => { setAddIds([]); setAddOpen(true); }}
-                  disabled={busy || oneTap?.busy}
-                >
-                  {t('oneTap.addStudents', { count: addable.length })}
-                </button>
-              ) : (
-                <div className="unit-results-support">
-                  <p className="unit-results-support-hint">{t('oneTap.addHint')}</p>
-                  <ul className="unit-results-support-list">
-                    {addable.map((student) => (
-                      <li key={student.id}>
-                        <label className="unit-results-support-item">
-                          <input
-                            type="checkbox"
-                            checked={addIds.includes(student.id)}
-                            onChange={() => toggleAdd(student.id)}
-                          />
-                          <span>{student.name}</span>
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="unit-results-support-actions">
-                    <button
-                      type="button"
-                      className="teacher-ae-btn"
-                      onClick={submitAdd}
-                      disabled={oneTap?.busy || addIds.length === 0}
-                    >
-                      {t('oneTap.addConfirm', { count: addIds.length })}
-                    </button>
-                    <button
-                      type="button"
-                      className="teacher-ae-btn"
-                      onClick={() => setAddOpen(false)}
-                      disabled={oneTap?.busy}
-                    >
-                      {t('unitResults.decisions.cancel')}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
         </div>
       )}
 

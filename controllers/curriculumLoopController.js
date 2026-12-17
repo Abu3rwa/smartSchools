@@ -13,6 +13,7 @@ import { reteachCycleService } from '../services/curriculumLoop/reteachCycleServ
 import { supportPackService } from '../services/curriculumLoop/supportPackService.js';
 import { supportRoundService } from '../services/curriculumLoop/supportRoundService.js';
 import { supportPromptService } from '../services/curriculumLoop/supportPromptService.js';
+import { standardPromptService } from '../services/curriculumLoop/standardPromptService.js';
 import { standardHistoryService } from '../services/curriculumLoop/standardHistoryService.js';
 import { standardLiveGroupService } from '../services/curriculumLoop/standardLiveGroupService.js';
 import { standardLevelOverrideService } from '../services/curriculumLoop/standardLevelOverrideService.js';
@@ -74,6 +75,7 @@ export const createCurriculumLoopController = ({
     packService = supportPackService,
     roundService = supportRoundService,
     promptService = supportPromptService,
+    standardPrompts = standardPromptService,
     historyService = standardHistoryService,
     liveGroupService = standardLiveGroupService,
     overrideService = standardLevelOverrideService,
@@ -217,6 +219,15 @@ export const createCurriculumLoopController = ({
         kind: req.query.kind,
         lang: req.query.lang,
         count: req.query.count
+    })),
+    getStandardPromptController: createJsonHandler(200, ({ req }) => standardPrompts.getPrompt({
+        req,
+        ...unitScope(req),
+        unitKey: req.query.unitKey,
+        standardId: req.params.standardId,
+        group: req.query.group,
+        kind: req.query.kind,
+        lang: req.query.lang
     })),
     getStandardHistoryController: createJsonHandler(200, ({ req }) => historyService.getHistory({
         req,
@@ -401,6 +412,7 @@ export const {
     discardSupportDraftController: discardSupportDraft,
     addReteachCycleStudentsController: addReteachCycleStudents,
     getSupportPromptController: getSupportPrompt,
+    getStandardPromptController: getStandardPrompt,
     getStandardHistoryController: getStandardHistory,
     getStandardLiveGroupMembersController: getStandardLiveGroupMembers,
     setStandardLevelOverrideController: setStandardLevelOverride,

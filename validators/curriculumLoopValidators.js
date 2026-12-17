@@ -241,6 +241,20 @@ export const supportPromptQuerySchema = z.object({
     count: z.coerce.number().int().min(1).max(20).optional()
 }).passthrough();
 
+export const standardPromptQuerySchema = z.object({
+    classId: objectIdString,
+    subjectId: objectIdString,
+    academicYear: z.string().trim().min(4).max(20).optional(),
+    unitKey: z.string().trim().max(64).optional(),
+    group: z.enum(['not_yet', 'approaching']).optional(),
+    kind: z.enum(['live_lesson', 'google_form', 'in_app', 'study_guide', 'full_pack']).optional(),
+    lang: z.enum(['en', 'ar']).optional()
+}).passthrough();
+
+export const standardIdParamSchema = z.object({
+    standardId: objectIdString
+}).passthrough();
+
 export const responsesVisitBodySchema = z.object({
     // '' is the class-level "All standards" view.
     unitKey: z.string().trim().max(64).optional()

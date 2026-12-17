@@ -23,13 +23,26 @@ export const buildStrands = (standards = []) => {
   return [...byKey.values()];
 };
 
-const LEVEL_ORDER = { not_yet: 0, insufficient: 1, no_evidence: 2, met: 3 };
+const LEVEL_ORDER = { not_yet: 0, approaching: 1, insufficient: 2, no_evidence: 3, met: 4 };
 
 export const levelOrder = (level) => (
   Number.isFinite(LEVEL_ORDER[level]) ? LEVEL_ORDER[level] : LEVEL_ORDER.no_evidence
 );
 
-export const levelOf = (cell) => cell?.level || 'no_evidence';
+// With the new scoring switch on, a cell carries its 0-4 status and the row
+// counts, filters and sorting follow it instead of the old met/not met.
+export const teachingLevelOf = (cell) => {
+  const view = cell?.teachingStatus?.view;
+  if (!view) return null;
+  if (view.state === 'not_counted') return 'no_evidence';
+  if (view.state === 'early_read') return 'insufficient';
+  if (view.status === 'meets' || view.status === 'exceeds') return 'met';
+  if (view.status === 'approaching') return 'approaching';
+  if (view.status === 'not_yet') return 'not_yet';
+  return null;
+};
+
+export const levelOf = (cell) => teachingLevelOf(cell) || cell?.level || 'no_evidence';
 
 const byName = (a, b) => String(a.student.name || '').localeCompare(String(b.student.name || ''));
 
@@ -81,7 +94,7 @@ export const buildGridRows = ({
       support: rowSupport,
       mastered: rowCells.filter((cell) => levelOf(cell) === 'met').length,
       notYet: rowCells.filter((cell) => levelOf(cell) === 'not_yet').length,
-      assessed: rowCells.filter((cell) => ['met', 'not_yet'].includes(levelOf(cell))).length
+      assessed: rowCells.filter((cell) => ['met', 'not_yet', 'approaching'].includes(levelOf(cell))).length
     };
   });
 

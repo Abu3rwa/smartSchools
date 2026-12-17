@@ -368,7 +368,8 @@
       "notYet": "Not yet",
       "insufficient": "Not enough evidence",
       "noEvidence": "No evidence",
-      "almost": "Almost there"
+      "almost": "Almost there",
+      "approaching": "Approaching"
     },
     "reported": {
       "hint": "Reported levels use year-level assessments. Check marks a big jump from the last level.",
@@ -648,6 +649,27 @@
       "sourcesLabel": "Sources counted",
       "sourcesOption": "Last {{count}}",
       "sourcesHint": "Changes what you see only. Support rounds use the school's setting."
+    },
+    "evidenceList": {
+      "title": "Evidence behind this score",
+      "scored": "{{status}}: {{score}} of 4 ({{percent}}%), from {{used}} sources and {{questions}} questions.",
+      "earlyRead": "Early read, leaning {{status}}: {{score}} of 4 ({{percent}}%). {{needed}} more questions needed for a full score.",
+      "empty": "No answers on this standard yet.",
+      "noDate": "No date",
+      "rightOf": "{{correct}} of {{total}} right ({{percent}}%)",
+      "noPoints": "No scored questions",
+      "counted": "Counted in the score",
+      "scoreOf": "{{score}} of 4",
+      "reason": {
+        "pending": "Not counted: still waiting to be marked",
+        "no_date": "Not counted: it has no date",
+        "set_aside": "Not counted: you set it aside",
+        "pre_check": "Not counted: it was a pre-check",
+        "source_off": "Not counted: this kind of source is turned off in settings",
+        "before_reset": "Not counted: older than a passed re-check",
+        "beyond_sources": "Not counted: newer work already gave enough sources",
+        "no_points": "Not counted: no scored questions"
+      }
     }
   },
   "responses": {
@@ -1248,38 +1270,29 @@
     "close": "Close",
     "pickUnitFirst": "Pick a unit first."
   },
-  "oneTap": {
-    "start": "Draft support for the Not yet group ({{count}})",
-    "startHint": "One tap starts a support round and drafts a practice and a re-check for you to review. Students see nothing until you send them.",
-    "drafting": "Drafting…",
-    "review": "Review support draft",
-    "reviewWaiting": "The practice and re-check are drafted and wait for your review. Students see nothing yet.",
-    "redraft": "Draft practice and re-check",
-    "redraftHint": "This support round has nothing drafted or sent yet.",
-    "buildLesson": "Build support lesson",
-    "buildLessonHint": "Opens the lesson builder with this standard filled in. You see the cost before anything is made.",
-    "lessonTitle": "Support lesson: {{code}}",
-    "addStudents": "Add students to this round ({{count}} can join)",
-    "addHint": "Added students join this round's practice and re-check. The round keeps running for everyone already in it.",
-    "addConfirm": "Add to round ({{count}})",
-    "added": "Added to the support round: {{count}}",
-    "addFailed": "The students could not be added.",
-    "reviewTitle": "Review support draft",
-    "reviewHint": "Untick any question you want to leave out. Students see nothing until you press Send.",
-    "forStudents": "For {{count}} students",
-    "practiceTitle": "Practice ({{session}}): keeping {{kept}} of {{total}}",
-    "recheckTitle": "Re-check: keeping {{kept}} of {{total}}",
-    "recheckNote": "The re-check opens for each student after they finish the practice. Only the re-check counts as proof.",
-    "aiDrafted": "AI drafted",
-    "answer": "Answer: {{answer}}",
-    "send": "Send to students",
-    "sent": "Support sent to the students.",
-    "discard": "Discard draft",
-    "discarded": "The draft was discarded. The support round is still open.",
-    "discardFailed": "The draft could not be discarded.",
-    "keepOne": "Keep at least one practice and one re-check question.",
-    "draftMissing": "There is no draft to review. Draft the practice and re-check again from the card.",
-    "draftFailed": "The support round started, but the questions could not be drafted. Try again from the card.",
-    "switchOff": "One-tap support needs the new scoring switch on."
+  "standardPrompt": {
+    "button": "Copy AI prompt",
+    "buttonHint": "Copy a ready prompt for your AI: live lesson, Google Form, in-app questions or a study guide, built from what this group missed most.",
+    "title": "Copy AI prompt",
+    "close": "Close",
+    "intro": "Pick what you want made. The prompt is copied for you to paste into your AI. It uses student refs only, asks for new questions and asks the AI to save the files in your Drive.",
+    "lang": "Language for students",
+    "langEn": "English",
+    "langAr": "Arabic",
+    "kindLabel": "What to make",
+    "kinds": {
+      "full_pack": "Full support pack",
+      "live_lesson": "Live lesson",
+      "google_form": "Google Form",
+      "in_app": "In-app questions",
+      "study_guide": "Study guide PDF"
+    },
+    "groupNotYet": "Not yet group ({{count}})",
+    "groupApproaching": "Approaching group ({{count}})",
+    "loading": "Building the prompt…",
+    "loadFailed": "The prompt could not be built. Try again.",
+    "copy": "Copy prompt",
+    "copied": "Copied",
+    "pasteHint": "Paste it into your AI. If copying didn't work, select the text below and copy it."
   }
 }

@@ -10,6 +10,7 @@ export const LEVEL_PRESENTATION = Object.freeze({
   met: { className: 'mastered', symbol: '✓', labelKey: 'unitResults.levels.met' },
   not_yet: { className: 'at_risk', symbol: '✗', labelKey: 'unitResults.levels.notYet' },
   insufficient: { className: 'insufficient', symbol: '?', labelKey: 'unitResults.levels.insufficient' },
+  approaching: { className: 'almost', symbol: '◐', labelKey: 'unitResults.levels.approaching' },
   no_evidence: FALLBACK_LEVEL
 });
 

@@ -120,3 +120,54 @@
   width: 1rem;
   height: 1rem;
 }
+
+/* New scoring: every source behind the student's score. */
+.ae-evidence-items {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.ae-evidence-items li {
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  font-size: 0.8rem;
+}
+
+.ae-evidence-items li.is-not-counted {
+  opacity: 0.75;
+  border-style: dashed;
+}
+
+.ae-evidence-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.ae-evidence-line + .ae-evidence-line {
+  margin-top: 0.2rem;
+}
+
+.ae-evidence-type {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+.ae-evidence-used {
+  color: var(--success-color, #15803d);
+  font-weight: 600;
+}
+
+.ae-evidence-skipped {
+  color: var(--text-muted);
+}
+
+.ae-status-score {
+  font-weight: 600;
+}

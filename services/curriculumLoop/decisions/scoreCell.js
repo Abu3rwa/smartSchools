@@ -417,3 +417,88 @@ export const summarizeStandardCells = (cells = []) => {
 };
 
 export { EVIDENCE_SOURCE_KEYS };
+
+// Why one row of evidence was left out before any choosing, in the same order
+// countableRows checks it. null means the row can count.
+const exclusionReason = (row, settings, resetTime) => {
+    const { basic, advanced } = settings;
+    if (timeOf(row.date) === null) return 'no_date';
+    if (row.pending === true || row.status === 'pending') return 'pending';
+    if (row.setAside === true) return 'set_aside';
+    if (row.role === 'pre_check' && advanced.preChecks !== 'count') return 'pre_check';
+    const key = evidenceSourceKey(row);
+    if (basic.sources?.[key] === false) return 'source_off';
+    const weight = finite(advanced.sourceWeights?.[key]) ?? 1;
+    if (!(weight > 0)) return 'source_off';
+    if (resetTime !== null && timeOf(row.date) < resetTime) return 'before_reset';
+    return null;
+};
+
+const roundPercent = (correct, possible) => (possible > 0
+    ? Math.round((correct / possible) * 10000) / 100
+    : null);
+
+/**
+ * Every piece of evidence behind one student's cell, newest first: what it
+ * was, when, how many it got right, and whether the score used it (and why
+ * not when it did not). Takes the same arguments as scoreCell and returns
+ * { cell, sources }. Display only: it never changes the score.
+ */
+export const explainScoreCell = (rows = [], resolvedSettings = {}, options = {}) => {
+    const settings = withDefaults(resolvedSettings);
+    const cell = scoreCell(rows, resolvedSettings, options);
+    const usedKeys = new Set((cell.sourceIds || []).map((source) => `${toId(source.sourceType)}:${toId(source.sourceId)}`));
+    const resetTime = timeOf(options.resetAt);
+    const weightQuestionTypes = settings.advanced.weightQuestionTypes !== false;
+
+    const groups = new Map();
+    for (const row of Array.isArray(rows) ? rows : []) {
+        if (!row) continue;
+        if (options.standardId && toId(row.standardId) !== toId(options.standardId)) continue;
+        const excluded = exclusionReason(row, settings, resetTime);
+        const key = `${assessmentKey(row)}|${excluded || ''}`;
+        if (!groups.has(key)) {
+            groups.set(key, {
+                sourceType: String(row.sourceType || ''),
+                sourceId: toId(row.sourceId),
+                sourceTitle: String(row.sourceTitle || ''),
+                sourceKey: evidenceSourceKey(row),
+                time: timeOf(row.date),
+                excluded,
+                correct: 0,
+                possible: 0,
+                questionCount: 0
+            });
+        }
+        const group = groups.get(key);
+        const time = timeOf(row.date);
+        if (time !== null && (group.time === null || time > group.time)) group.time = time;
+        if (!group.sourceTitle && row.sourceTitle) group.sourceTitle = String(row.sourceTitle);
+        const points = rowPoints(row, { weightQuestionTypes });
+        group.correct += points.correct;
+        group.possible += points.possible;
+        group.questionCount += points.questionCount;
+    }
+
+    const sources = [...groups.values()].map((group) => {
+        const counted = !group.excluded
+            && usedKeys.has(`${group.sourceType}:${group.sourceId}`);
+        let reason = group.excluded;
+        if (!reason && !counted) reason = group.possible > 0 ? 'beyond_sources' : 'no_points';
+        return {
+            sourceType: group.sourceType,
+            sourceId: group.sourceId,
+            sourceTitle: group.sourceTitle,
+            sourceKey: group.sourceKey,
+            date: group.time !== null ? new Date(group.time) : null,
+            correct: Math.round(group.correct * 100) / 100,
+            possible: Math.round(group.possible * 100) / 100,
+            questionCount: group.questionCount,
+            percent: roundPercent(group.correct, group.possible),
+            counted,
+            reason: counted ? null : reason
+        };
+    }).sort((a, b) => (b.date ? b.date.getTime() : 0) - (a.date ? a.date.getTime() : 0));
+
+    return { cell, sources };
+};
