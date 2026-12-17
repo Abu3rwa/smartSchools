@@ -528,7 +528,7 @@
         flex-direction: column;
         gap: var(--spacing-2xl);
         padding: clamp(2rem, 5vw, 4rem);
-        background: #101828;
+        background: #1d4ed8; /* test: blue login side panel (was #101828) */
         color: #ffffff;
         position: relative;
         overflow: hidden;
