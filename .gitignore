@@ -13,6 +13,7 @@ client/node_modules
 
 # Build outputs
 client/dist
+client/.firebase/
 client/build
 
 # Logs
