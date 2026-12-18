@@ -22,12 +22,11 @@ import {
     logout,
 } from '../../../store/slices/authSlice';
 import { selectTheme, setTheme, selectLanguage, setLanguage } from '../../../store/slices/uiSlice';
-import { creditDisplay } from '../../../utils/aiCredit';
 
-const AccountMenu = ({ anchorEl, open, onClose, isRtl, isDesktop, credit, onOpenShortcuts }) => {
+const AccountMenu = ({ anchorEl, open, onClose, isRtl, isDesktop, showAiCredit, onOpenShortcuts }) => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
-    const { t, i18n } = useTranslation(['layout.header', 'schoolSettings', 'aiCredit']);
+    const { t } = useTranslation(['layout.header', 'schoolSettings', 'aiCredit']);
     const user = useSelector(selectUser);
     const roles = useSelector(selectUserRoles);
     const hasMultipleRoles = useSelector(selectHasMultipleRoles);
@@ -63,8 +62,6 @@ const AccountMenu = ({ anchorEl, open, onClose, isRtl, isDesktop, credit, onOpen
         }
     };
 
-    const balance = credit.eligible ? creditDisplay(credit, t, i18n.language) : null;
-
     return (
         <Menu
             anchorEl={anchorEl}
@@ -86,7 +83,7 @@ const AccountMenu = ({ anchorEl, open, onClose, isRtl, isDesktop, credit, onOpen
                     {t('layout.header:menu.shortcuts')}
                 </MenuItem>
             )}
-            {!isDesktop && balance && (
+            {showAiCredit && (
                 <MenuItem
                     sx={itemSx}
                     component="a"
@@ -98,8 +95,7 @@ const AccountMenu = ({ anchorEl, open, onClose, isRtl, isDesktop, credit, onOpen
                     }}
                 >
                     <ListItemIcon sx={{ minWidth: 26 }}><HiOutlineCreditCard size={17} aria-hidden="true" /></ListItemIcon>
-                    <span className="header-menu-balance-label">{t('aiCredit:chip.label')}</span>
-                    <span className={`header-menu-balance-value is-${balance.state}`}>{balance.value}</span>
+                    {t('aiCredit:chip.label')}
                 </MenuItem>
             )}
             <MenuItem sx={itemSx} onClick={handleSettings}>

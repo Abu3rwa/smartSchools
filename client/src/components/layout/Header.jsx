@@ -15,9 +15,7 @@ import {
 import ShortcutsMenu from './header/ShortcutsMenu';
 import AccountMenu from './header/AccountMenu';
 import ImpersonationBanner from './header/ImpersonationBanner';
-import HeaderCreditChip from './header/HeaderCreditChip';
 import { useHeaderShortcuts } from './header/useHeaderShortcuts';
-import { useAiCreditBadge } from './header/useAiCreditBadge';
 import { resolvePageContext } from './header/pageContext';
 import './Header.css';
 
@@ -83,7 +81,9 @@ const Header = () => {
         locationPathname: location.pathname,
     });
 
-    const credit = useAiCreditBadge(user);
+    // The AI balance is not shown in the header; the account menu links to
+    // the AI credit page for the roles that are billed for AI use.
+    const showAiCredit = user?.role === 'teacher' || user?.role === 'admin';
 
     const pageContext = resolvePageContext(location.pathname, user?.role);
     const pageLabel = pageContext ? t(`layout.sidebar:items.${pageContext.labelKey}`) : '';
@@ -98,7 +98,6 @@ const Header = () => {
     const inlineLimit = headerWidth >= 1120 ? 3 : headerWidth >= 960 ? 2 : headerWidth >= 800 ? 1 : 0;
     const showSection = headerWidth >= 880;
     const showName = headerWidth >= 720;
-    const showDesktopBalance = isDesktop && headerWidth >= 640;
     const visibleShortcuts = isDesktop ? selectedShortcuts.slice(0, inlineLimit) : [];
 
     const handleMenuClick = () => {
@@ -182,8 +181,6 @@ const Header = () => {
                         </div>
                     )}
 
-                    {showDesktopBalance && <HeaderCreditChip credit={credit} />}
-
                     <div className="user-menu">
                         <button
                             ref={accountBtnRef}
@@ -211,7 +208,7 @@ const Header = () => {
                             onClose={() => setUserMenuAnchor(null)}
                             isRtl={isRtl}
                             isDesktop={isDesktop}
-                            credit={credit}
+                            showAiCredit={showAiCredit}
                             onOpenShortcuts={openShortcutsFromAccount}
                         />
 

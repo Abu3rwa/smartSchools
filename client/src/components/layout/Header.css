@@ -182,7 +182,6 @@
 .header-btn:focus-visible,
 .header-shortcut-btn:focus-visible,
 .header-shortcuts-btn:focus-visible,
-.header-credit-chip:focus-visible,
 .shortcuts-panel-row:focus-visible,
 .shortcuts-panel-done:focus-visible {
     outline: 2px solid var(--primary-400);
@@ -508,113 +507,6 @@
     color: var(--text-secondary);
 }
 
-.header-menu-balance-label {
-    flex: 1;
-    min-width: 0;
-}
-
-.header-menu-balance-value {
-    margin-inline-start: auto;
-    padding-inline-start: 12px;
-    font-weight: 700;
-    font-size: 0.8125rem;
-    color: var(--text-primary);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-
-.header-menu-balance-value.is-low {
-    color: var(--warning-500);
-}
-
-.header-menu-balance-value.is-empty,
-.header-menu-balance-value.is-paused {
-    color: var(--error-text);
-}
-
-.header-menu-balance-value.is-loading,
-.header-menu-balance-value.is-unavailable {
-    color: var(--text-secondary);
-    font-weight: 500;
-    font-size: 0.75rem;
-}
-
-/* AI balance chip: neutral unless genuinely low; paused/empty read as errors */
-.header-credit-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 30px;
-    padding: 0 10px;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-full);
-    background: var(--bg-tertiary);
-    color: var(--text-secondary);
-    font-size: 0.75rem;
-    font-weight: 600;
-    text-decoration: none;
-    white-space: nowrap;
-    flex-shrink: 0;
-    min-width: 132px;
-    justify-content: center;
-    transition: border-color var(--transition-fast), color var(--transition-fast);
-}
-
-.header-credit-chip:hover {
-    border-color: var(--primary-400);
-    color: var(--text-primary);
-}
-
-.header-credit-chip strong {
-    color: var(--text-primary);
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
-    direction: ltr;
-    unicode-bidi: isolate;
-}
-
-.header-credit-chip.is-low {
-    border-color: color-mix(in srgb, var(--warning-500) 55%, var(--border-color));
-    color: var(--warning-500);
-}
-
-.header-credit-chip.is-low strong {
-    color: var(--warning-500);
-}
-
-.header-credit-chip.is-empty,
-.header-credit-chip.is-paused {
-    border-color: color-mix(in srgb, var(--error-500) 55%, var(--border-color));
-    color: var(--error-text);
-}
-
-.header-credit-chip.is-empty strong,
-.header-credit-chip.is-paused strong {
-    color: var(--error-text);
-}
-
-.header-credit-chip.is-loading,
-.header-credit-chip.is-unavailable {
-    color: var(--text-secondary);
-}
-
-.header-credit-chip.is-loading strong,
-.header-credit-chip.is-unavailable strong {
-    color: var(--text-secondary);
-    font-weight: 500;
-}
-
-/* The amount alone still reads next to the card icon; the label is first out. */
-@media (max-width: 1279px) {
-    .header-credit-chip {
-        min-width: 96px;
-    }
-
-    .header-credit-chip-label {
-        display: none;
-    }
-}
-
 /* Impersonation Banner */
 .impersonation-banner {
     position: fixed;
@@ -730,7 +622,6 @@
     .header-btn,
     .header-shortcut-btn,
     .header-shortcuts-btn,
-    .header-credit-chip,
     .shortcuts-panel-done,
     .impersonation-stop-btn {
         transition: none;
