@@ -412,6 +412,17 @@ const UnitResultsTab = ({
   }, [cellTarget, studentById, standardById, cellIndex, summaryMap]);
 
   const historyUnitKey = allStandards ? '' : resolvedUnitKey;
+
+  // The panel moves through the students and standards the grid shows, in the
+  // grid's own order and filters.
+  const drawerStudentOrder = useMemo(
+    () => gridModel.rows.map((row) => String(row.student.id)),
+    [gridModel.rows]
+  );
+  const drawerStandardOrder = useMemo(
+    () => gridModel.visibleStandards.map((standard) => String(standard.id)),
+    [gridModel.visibleStandards]
+  );
   const {
     entries: historyEntries,
     loading: historyLoading,
@@ -430,6 +441,20 @@ const UnitResultsTab = ({
     setResponsesOpen(false);
     setCellTarget({ studentId: String(studentId), standardId: String(standardId) });
   }, []);
+
+  // Closing hands focus back to the grid cell the panel was last showing, which
+  // may differ from the one that opened it after moving between students.
+  const closeDrawer = () => {
+    if (drawerBusy) return;
+    const closing = cellTarget;
+    setCellTarget(null);
+    if (!closing) return;
+    window.setTimeout(() => {
+      document
+        .querySelector(`[data-student-id="${closing.studentId}"][data-standard-id="${closing.standardId}"]`)
+        ?.focus?.();
+    }, 0);
+  };
 
   const openResponses = () => {
     setCellTarget(null);
@@ -567,8 +592,10 @@ const UnitResultsTab = ({
     });
   };
 
-  const openLiveGroup = (standard, summary) => {
-    const studentIds = (summary?.notYetStudentIds || []).map(String);
+  const openLiveGroup = (standard, summary, onlyStudentIds) => {
+    const studentIds = (Array.isArray(onlyStudentIds) && onlyStudentIds.length > 0
+      ? onlyStudentIds
+      : (summary?.notYetStudentIds || [])).map(String);
     if (!resolvedUnitKey || studentIds.length === 0) return;
     setLiveGroupTarget({
       standardId: standard.id,
@@ -582,10 +609,14 @@ const UnitResultsTab = ({
     });
   };
 
-  const reteachActionsFor = (standard, summary, cycle) => {
-    const studentIds = Array.isArray(cycle?.studentIds) && cycle.studentIds.length > 0
-      ? cycle.studentIds
-      : (summary?.notYetStudentIds || []);
+  // `onlyStudentIds` narrows the students sent to the assignment page, for the
+  // student panel; the round itself is the standard's existing one.
+  const reteachActionsFor = (standard, summary, cycle, onlyStudentIds) => {
+    const studentIds = Array.isArray(onlyStudentIds) && onlyStudentIds.length > 0
+      ? onlyStudentIds
+      : (Array.isArray(cycle?.studentIds) && cycle.studentIds.length > 0
+        ? cycle.studentIds
+        : (summary?.notYetStudentIds || []));
     return {
       busy: creatingStandardId === String(standard.id),
       onBuildPack: () => openSupportPack(standard, summary, cycle, studentIds),
@@ -1129,6 +1160,7 @@ const UnitResultsTab = ({
         levelCount={levelCount}
         policy={results?.policy}
         t={t}
+        language={i18n.language}
         canDecide={!allStandards}
         canOverride
         busy={drawerBusy}
@@ -1136,13 +1168,38 @@ const UnitResultsTab = ({
         history={historyEntries}
         historyLoading={historyLoading}
         historyError={historyError}
+        onRetryHistory={reloadHistory}
+        studentOrder={drawerStudentOrder}
+        standardOrder={drawerStandardOrder}
+        onNavigate={openCell}
         canManageEvidence
         evidenceBusyId={evidenceBusyId}
+        flagBusyKey={questionFlagBusyKey}
+        onFlagQuestion={!allStandards ? flagQuestion : undefined}
         onSetAside={setAsideEntry}
         onUndoSetAside={undoSetAside}
         onTeacherCheck={saveTeacherCheck}
         teacherCheckBusy={teacherCheckBusy}
         onRecord={recordFromDrawer}
+        onAddToGroup={!allStandards && drawerTarget
+          ? (studentId) => openLiveGroup(drawerTarget.standard, drawerTarget.summary, [studentId])
+          : undefined}
+        onAssignPractice={!allStandards && drawerTarget
+          ? (studentId) => reteachActionsFor(
+            drawerTarget.standard,
+            drawerTarget.summary,
+            cycleByStandard.get(String(drawerTarget.standard.id)) || null,
+            [studentId]
+          ).onAssignPractice()
+          : undefined}
+        onScheduleRecheck={!allStandards && drawerTarget
+          ? (studentId) => reteachActionsFor(
+            drawerTarget.standard,
+            drawerTarget.summary,
+            cycleByStandard.get(String(drawerTarget.standard.id)) || null,
+            [studentId]
+          ).onScheduleRecheck()
+          : undefined}
         onSupportPack={!allStandards && drawerTarget
           ? (studentId) => {
             if (drawerBusy) return;
@@ -1158,7 +1215,7 @@ const UnitResultsTab = ({
           }
           : undefined}
         onOverride={levelMode === 'reported' ? openOverride : undefined}
-        onClose={() => { if (!drawerBusy) setCellTarget(null); }}
+        onClose={closeDrawer}
       />
 
       {responsesOpen && (

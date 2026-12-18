@@ -63,6 +63,8 @@ const MasteryCardList = ({
                   key={standard.id}
                   type="button"
                   className={`ae-chip tone-${scorePresentation.tone}${scorePresentation.stale ? ' is-stale' : ''}${support ? ' is-in-support' : ''}`}
+                  data-student-id={row.student.id}
+                  data-standard-id={standard.id}
                   title={`${standard.code || standard.name} — ${description}${supportLabel ? ` · ${supportLabel}` : ''}`}
                   aria-label={`${row.student.name || row.student.id}, ${standard.code || standard.name}, ${description}${supportLabel ? `, ${supportLabel}` : ''}`}
                   onClick={() => onOpenCell(row.student.id, standard.id)}
@@ -94,6 +96,8 @@ const MasteryCardList = ({
                 key={standard.id}
                 type="button"
                 className={`ae-chip ${className}${support ? ' is-in-support' : ''}`}
+                data-student-id={row.student.id}
+                data-standard-id={standard.id}
                 title={`${standard.code || standard.name} — ${label}${markerLabel ? ` · ${markerLabel}` : ''}${supportLabel ? ` · ${supportLabel}` : ''}`}
                 aria-label={`${row.student.name || row.student.id}, ${standard.code || standard.name}, ${label}${markerLabel ? `, ${markerLabel}` : ''}${supportLabel ? `, ${supportLabel}` : ''}`}
                 onClick={() => onOpenCell(row.student.id, standard.id)}

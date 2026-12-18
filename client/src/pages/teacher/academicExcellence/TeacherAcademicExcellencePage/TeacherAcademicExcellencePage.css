@@ -3339,63 +3339,6 @@ body.ae-drawer-open .messages-fab {
   font-size: 0.85rem;
 }
 
-.ae-drawer-subject {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-
-.ae-drawer-subject strong {
-  font-size: 0.95rem;
-}
-
-.ae-drawer-subject span {
-  color: var(--text-muted);
-  font-size: 0.78rem;
-}
-
-.ae-status-pill {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.2rem 0.55rem;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  background: var(--surface-bg);
-  color: var(--text-secondary);
-}
-
-.ae-status-pill.is-mastered { background: var(--mastery-mastered-bg); color: var(--mastery-mastered); }
-.ae-status-pill.is-at_risk { background: var(--mastery-at-risk-bg); color: var(--mastery-at-risk); }
-.ae-status-pill.is-insufficient { background: color-mix(in srgb, var(--status-warning) 16%, transparent); color: var(--status-warning); }
-.ae-status-pill.is-not_started { background: var(--mastery-not-started-bg); color: var(--mastery-not-started); }
-
-.ae-drawer-facts {
-  display: flex;
-  gap: 0.4rem;
-  margin: 0;
-}
-
-.ae-drawer-facts > div {
-  flex: 1 1 0;
-  padding: 0.4rem 0.5rem;
-  border-radius: var(--radius-sm);
-  background: var(--surface-bg);
-}
-
-.ae-drawer-facts dt {
-  color: var(--text-muted);
-  font-size: 0.68rem;
-}
-
-.ae-drawer-facts dd {
-  margin: 0;
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-
 .ae-drawer-section h3 {
   margin: 0 0 0.25rem;
   color: var(--text-muted);
@@ -3403,32 +3346,6 @@ body.ae-drawer-open .messages-fab {
   font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-}
-
-.ae-drawer-evidence {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ae-drawer-evidence li {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.ae-drawer-evidence li > span {
-  color: var(--text-muted);
-  font-size: 0.78rem;
-}
-
-.ae-drawer-evidence strong {
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-align: end;
 }
 
 .ae-drawer-note,
@@ -3442,100 +3359,6 @@ body.ae-drawer-open .messages-fab {
   margin: 0;
   color: var(--danger-text, #b42318);
   font-size: 0.78rem;
-}
-
-.ae-history-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ae-history-entry {
-  padding: 0.5rem 0.6rem;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: var(--surface-bg);
-}
-
-.ae-history-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.5rem;
-}
-
-.ae-history-date {
-  color: var(--text-muted);
-  font-size: 0.74rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.ae-history-kind {
-  font-size: 0.76rem;
-  font-weight: 600;
-}
-
-.ae-history-percent {
-  margin-inline-start: auto;
-  font-size: 0.8rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.ae-history-source {
-  margin-top: 0.15rem;
-  font-size: 0.8rem;
-  overflow-wrap: anywhere;
-}
-
-.ae-history-flags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-  margin-top: 0.35rem;
-}
-
-.ae-history-flag {
-  padding: 0.05rem 0.4rem;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  font-size: 0.68rem;
-  color: var(--text-muted);
-}
-
-.ae-history-flag.is-year {
-  border-color: var(--success-border, #abefc6);
-  background: var(--success-bg, #ecfdf3);
-  color: var(--success-text, #067647);
-}
-
-.ae-history-flag.is-support {
-  border-color: var(--accent-border, #b2ddff);
-  background: var(--accent-bg, #eff8ff);
-  color: var(--accent-text, #175cd3);
-}
-
-.ae-history-missed {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  margin: 0.4rem 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.76rem;
-}
-
-.ae-history-missed li {
-  overflow-wrap: anywhere;
-}
-
-.ae-history-missed-label {
-  margin-inline-end: 0.35rem;
-  font-weight: 600;
-  color: var(--danger-text, #b42318);
 }
 
 .ae-ai-explain-toggle {
@@ -3619,46 +3442,6 @@ body.ae-drawer-open .messages-fab {
   margin-inline-end: 0.4rem;
   color: var(--text-muted);
   font-weight: 600;
-}
-
-.ae-drawer-reported {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-  margin: 0;
-}
-
-.ae-drawer-badge {
-  padding: 0.05rem 0.35rem;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  background: var(--surface-bg);
-  color: var(--text-secondary);
-  font-size: 0.68rem;
-}
-
-.ae-drawer-decision {
-  margin: 0;
-  padding: 0.4rem 0.55rem;
-  border-inline-start: 3px solid var(--border-color);
-  border-radius: 4px;
-  background: var(--surface-bg);
-  font-size: 0.82rem;
-}
-
-.ae-drawer-decision.tone-move_on { border-inline-start-color: var(--mastery-mastered); }
-.ae-drawer-decision.tone-individual { border-inline-start-color: var(--mastery-at-risk); }
-.ae-drawer-decision.tone-small_group { border-inline-start-color: var(--mastery-developing); }
-.ae-drawer-decision.tone-whole_class { border-inline-start-color: var(--mastery-at-risk); }
-
-.ae-drawer-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--border-color);
 }
 
 .ae-drawer-saved {
@@ -3883,7 +3666,6 @@ body.ae-focus-mode .teacher-academic-excellence-page {
   background: color-mix(in srgb, var(--mastery-developing) 10%, transparent);
 }
 .ae-chip.is-almost { color: var(--mastery-developing); background: var(--mastery-developing-bg); }
-.ae-status-pill.is-almost { background: var(--mastery-developing-bg); color: var(--mastery-developing); }
 .ae-legend-item.is-almost .ae-legend-dot { background: var(--mastery-developing-bg); color: var(--mastery-developing); }
 
 .ae-cell-caption.is-practice,
@@ -3908,30 +3690,6 @@ body.ae-focus-mode .teacher-academic-excellence-page {
 .ae-legend-band {
   color: var(--text-muted);
   font-size: 0.66rem;
-}
-
-.ae-drawer-explain {
-  margin: 0.5rem 0 0;
-  padding: 0.5rem 0.65rem;
-  border-inline-start: 3px solid var(--status-warning);
-  background: var(--bg-secondary);
-  border-radius: 6px;
-  font-size: 0.8rem;
-  line-height: 1.4;
-}
-
-.ae-drawer-hint {
-  display: block;
-  color: var(--text-muted);
-  font-size: 0.7rem;
-  font-weight: 400;
-  line-height: 1.3;
-}
-
-.ae-history-answer {
-  display: block;
-  color: var(--text-secondary);
-  font-size: 0.74rem;
 }
 
 @media print {

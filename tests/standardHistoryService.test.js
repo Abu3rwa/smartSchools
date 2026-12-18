@@ -349,4 +349,121 @@ test("a missed question shows the chosen and correct answers with their option t
   assert.equal(choice.correctAnswer, "B. Yes, I will come.");
   assert.equal(typed.chosenAnswer, "yes");
   assert.equal(typed.correctAnswer, "no");
+  assert.equal(typed.optionsMissing, false);
+});
+
+const historyOf = async (rows) => {
+  const { service } = makeHarness({ rows });
+  const { entries } = await service.getHistory({
+    req,
+    classId: ids.class,
+    subjectId: ids.subject,
+    academicYear: "2026/2027",
+    unitKey: "u1",
+    standardId: ids.standard,
+    studentId: ids.student,
+  });
+  return entries;
+};
+
+test("a true/false answer is not repeated as 'True. True'", async () => {
+  const [entry] = await historyOf([
+    row({
+      questions: [{
+        questionKey: "The sun is a star.", isCorrect: false, chosenOption: "False", correctAnswer: "True",
+        options: [{ label: "True", text: "True" }, { label: "False", text: "False" }],
+      }],
+    }),
+  ]);
+  assert.equal(entry.missedQuestions[0].chosenAnswer, "False");
+  assert.equal(entry.missedQuestions[0].correctAnswer, "True");
+});
+
+test("each entry also lists the questions the student got right, with their wording", async () => {
+  const [entry] = await historyOf([row()]);
+  assert.deepEqual(entry.correctQuestions, [{ questionKey: "What is erosion?", questionText: "What is erosion?" }]);
+  assert.equal(entry.missedQuestions.length, 1);
+});
+
+test("an app-quiz miss lists every option in order with the choice and the answer marked", async () => {
+  const [entry] = await historyOf([
+    row({
+      sourceType: "in_app_quiz",
+      questions: [{
+        questionKey: "q1", questionNumber: 14, questionType: "multiple_choice",
+        questionText: 'Which word is a preposition? "The cat jumped onto the table."',
+        isCorrect: false, chosenOption: "A", correctAnswer: "C",
+        options: [{ label: "A", text: "cat" }, { label: "B", text: "jumped" }, { label: "C", text: "onto" }, { label: "D", text: "table" }],
+      }],
+    }),
+  ]);
+  const [miss] = entry.missedQuestions;
+  assert.equal(miss.number, 14);
+  assert.deepEqual(
+    miss.options.map((option) => [option.label, option.text, option.isChosen, option.isCorrect]),
+    [["A", "cat", true, false], ["B", "jumped", false, false], ["C", "onto", false, true], ["D", "table", false, false]]
+  );
+  assert.equal(miss.chosenAnswer, "A. cat");
+  assert.equal(miss.correctAnswer, "C. onto");
+  assert.equal(miss.isBlank, false);
+  assert.equal(miss.optionsMissing, false);
+});
+
+test("a Google Form miss stores words, not letters; the options still get A, B, C, D and the marks", async () => {
+  const [entry] = await historyOf([
+    row({
+      sourceType: "google_form",
+      sourceId: ids.form,
+      questions: [{
+        questionKey: "f1", questionText: "Pick the conjunction: She wanted tea, but there was none.",
+        questionType: "multiple_choice", isCorrect: false, chosenOption: "wanted", correctAnswer: "but",
+        options: [{ label: "", text: "She" }, { label: "", text: "wanted" }, { label: "", text: "but" }, { label: "", text: "none" }],
+      }],
+    }),
+  ]);
+  const [miss] = entry.missedQuestions;
+  assert.deepEqual(miss.options.map((option) => option.label), ["A", "B", "C", "D"]);
+  assert.deepEqual(miss.options.map((option) => option.isChosen), [false, true, false, false]);
+  assert.deepEqual(miss.options.map((option) => option.isCorrect), [false, false, true, false]);
+  assert.equal(miss.chosenAnswer, "B. wanted");
+  assert.equal(miss.correctAnswer, "C. but");
+  assert.equal(miss.number, null);
+});
+
+test("a live-lesson miss shows letters instead of the stored option ids", async () => {
+  const [entry] = await historyOf([
+    row({
+      sourceType: "live_lesson",
+      questions: [{
+        questionKey: "slide-1", questionText: "Which is a verb?", isCorrect: false, chosenOption: "table", correctAnswer: "run",
+        options: [{ label: "opt_9f2", text: "run" }, { label: "opt_1c7", text: "table" }],
+      }],
+    }),
+  ]);
+  const [miss] = entry.missedQuestions;
+  assert.deepEqual(miss.options.map((option) => [option.label, option.isChosen, option.isCorrect]), [["A", false, true], ["B", true, false]]);
+  assert.equal(miss.chosenAnswer, "B. table");
+});
+
+test("a blank answer is flagged, and missing options or typed answers are told apart", async () => {
+  const [entry] = await historyOf([
+    row({
+      questions: [
+        { questionKey: "blank", isCorrect: false, chosenOption: null, correctAnswer: "B", questionType: "multiple_choice",
+          options: [{ label: "A", text: "x" }, { label: "B", text: "y" }] },
+        { questionKey: "old-import", isCorrect: false, chosenOption: "C", correctAnswer: "B", questionType: "multiple_choice", options: [] },
+        { questionKey: "short", isCorrect: false, chosenOption: "the cat", correctAnswer: "onto", questionType: "short_answer", options: [] },
+      ],
+    }),
+  ]);
+  const [blank, oldImport, short] = entry.missedQuestions;
+  assert.equal(blank.isBlank, true);
+  assert.equal(blank.chosenAnswer, "");
+  assert.equal(blank.options.find((option) => option.isCorrect).label, "B");
+  assert.equal(oldImport.optionsMissing, true);
+  assert.equal(oldImport.options.length, 0);
+  assert.equal(oldImport.chosenAnswer, "C");
+  assert.equal(short.optionsMissing, false);
+  assert.equal(short.chosenAnswer, "the cat");
+  assert.equal(short.correctAnswer, "onto");
 });

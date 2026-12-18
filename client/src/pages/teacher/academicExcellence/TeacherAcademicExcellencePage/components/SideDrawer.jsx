@@ -9,15 +9,25 @@ const SideDrawer = ({
   children,
   testId,
   wide = false,
-  headerExtra = null
+  headerExtra = null,
+  heading = null,
+  initialFocusRef = null,
+  scrollKey = ''
 }) => {
   const panelRef = useRef(null);
+  const bodyRef = useRef(null);
 
   useFocusTrap({
     active: open,
     containerRef: panelRef,
+    initialFocusRef,
     onEscape: onClose
   });
+
+  // Moving to another student or standard starts the panel at the top.
+  useEffect(() => {
+    bodyRef.current?.scrollTo?.(0, 0);
+  }, [scrollKey]);
 
   // Floating helpers sit above the backdrop; hide the app's own while the
   // panel is open so they cannot cover its content.
@@ -46,12 +56,12 @@ const SideDrawer = ({
       >
         <header className="ae-drawer-head">
           <div className="ae-drawer-head-row">
-            <h2>{title}</h2>
+            {heading || <h2>{title}</h2>}
             <button type="button" className="ae-icon-btn" onClick={onClose} aria-label={closeLabel}>×</button>
           </div>
           {headerExtra && <div className="ae-drawer-head-extra">{headerExtra}</div>}
         </header>
-        <div className="ae-drawer-body">{children}</div>
+        <div className="ae-drawer-body" ref={bodyRef}>{children}</div>
       </aside>
     </div>
   );

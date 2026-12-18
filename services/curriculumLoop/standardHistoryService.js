@@ -19,15 +19,67 @@ const toId = (value) => (value ? String(value) : '');
 
 const text = (value) => String(value || '').trim();
 
+const sameText = (left, right) => Boolean(text(left)) && text(left).toLowerCase() === text(right).toLowerCase();
+
+// Sources store a choice differently: app quizzes keep the option letter,
+// while Google Forms and live lessons keep the option's own words (several
+// joined with " | "). Either way the answer is matched against the options
+// the student saw.
+const answerParts = (value) => text(value).split(' | ').map(text).filter(Boolean);
+
+const CHOICE_TYPE = /choice|true|false|select|mcq|boolean/i;
+const BARE_LABEL = /^[A-Da-d]$/;
+
+const formatOption = (option) => (
+    !option.text || sameText(option.label, option.text) ? (option.text || option.label) : `${option.label}. ${option.text}`
+);
+
 // "D" alone tells the teacher nothing: show the option's own words with its
-// letter. A value that is not an option label (a typed answer) is shown as is.
-const answerWithText = (options, value) => {
-    const answer = text(value);
-    if (!answer) return '';
-    const option = (Array.isArray(options) ? options : [])
-        .find((entry) => text(entry?.label).toLowerCase() === answer.toLowerCase());
-    if (!option || !text(option.text)) return answer;
-    return `${text(option.label)}. ${text(option.text)}`;
+// letter. A value that is no option of the question (a typed answer) is shown as is.
+const describeAnswer = (views, flag, raw) => {
+    const picked = views.filter((view) => view[flag]);
+    return picked.length > 0 ? picked.map(formatOption).join(' | ') : text(raw);
+};
+
+/**
+ * One question, ready to show: the stem, every option in the order the student
+ * saw it with the student's choice and the correct answer marked, and flags
+ * for a blank answer and for choice questions whose options were not stored
+ * (for example an old import). Built from the fields the source already keeps;
+ * nothing is copied into the evidence record.
+ */
+const describeQuestion = ({ row, question, textByKey }) => {
+    const chosenParts = answerParts(question.chosenOption);
+    const correctParts = answerParts(question.correctAnswer);
+    const options = (Array.isArray(question.options) ? question.options : []).map((option, position) => {
+        const label = text(option?.label);
+        // Live-lesson option labels are opaque ids; the student saw A, B, C...
+        // A true/false option is its own label and keeps it.
+        const singleLetter = /^[A-Za-z]$/.test(label);
+        const keepsLabel = sameText(label, option?.text);
+        const shownLabel = singleLetter
+            ? label.toUpperCase()
+            : (keepsLabel ? label : String.fromCharCode(65 + (position % 26)));
+        const optionText = text(option?.text) || (/^[A-Za-z]$/.test(label) ? '' : label);
+        const matches = (parts) => parts.some((part) => sameText(label, part) || sameText(optionText, part));
+        return { label: shownLabel, text: optionText, isChosen: matches(chosenParts), isCorrect: matches(correctParts) };
+    });
+    const number = Number(question.questionNumber);
+    const type = text(question.questionType);
+    const optionsMissing = options.length === 0
+        && (CHOICE_TYPE.test(type) || chosenParts.some((part) => BARE_LABEL.test(part)) || correctParts.some((part) => BARE_LABEL.test(part)));
+    return {
+        questionKey: text(question.questionKey),
+        number: Number.isFinite(number) && question.questionNumber !== null ? number : null,
+        questionText: questionLabel(row, question, textByKey),
+        type,
+        options,
+        optionsMissing,
+        isBlank: chosenParts.length === 0,
+        chosenOption: question.chosenOption ?? null,
+        chosenAnswer: describeAnswer(options, 'isChosen', question.chosenOption),
+        correctAnswer: describeAnswer(options, 'isCorrect', question.correctAnswer)
+    };
 };
 
 const ATTEMPT_SOURCE_TYPES = ['standards_test', 'standards_practice', 'in_app_quiz'];
@@ -241,15 +293,16 @@ export const createStandardHistoryService = ({
         ]);
 
         const evidenceEntries = rows.map((row) => {
-            const missed = (Array.isArray(row.questions) ? row.questions : [])
-                .filter((question) => question && question.isCorrect === false)
+            const rowQuestions = Array.isArray(row.questions) ? row.questions : [];
+            const correct = rowQuestions
+                .filter((question) => question && question.isCorrect === true)
                 .map((question) => ({
                     questionKey: text(question.questionKey),
-                    questionText: questionLabel(row, question, textByKey),
-                    chosenOption: question.chosenOption ?? null,
-                    chosenAnswer: answerWithText(question.options, question.chosenOption),
-                    correctAnswer: answerWithText(question.options, question.correctAnswer)
+                    questionText: questionLabel(row, question, textByKey)
                 }));
+            const missed = rowQuestions
+                .filter((question) => question && question.isCorrect === false)
+                .map((question) => describeQuestion({ row, question, textByKey }));
 
             return {
                 id: `${row.sourceType}:${toId(row.sourceId)}:${new Date(row.date).toISOString()}`,
@@ -264,6 +317,7 @@ export const createStandardHistoryService = ({
                 percent: row.percent,
                 fromSupport: supportSourceIds.has(toId(row.sourceId)),
                 missedQuestions: missed,
+                correctQuestions: correct,
                 setAside: null
             };
         });
@@ -286,6 +340,7 @@ export const createStandardHistoryService = ({
                 percent: doc.percent ?? null,
                 fromSupport: supportSourceIds.has(toId(doc.sourceId)),
                 missedQuestions: [],
+                correctQuestions: [],
                 setAside: {
                     id: toId(doc._id),
                     reason: String(doc.reason || ''),

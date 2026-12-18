@@ -1,162 +1,875 @@
-/* Teacher control additions to the cell drawer: set-aside answer sets and the
-   quick 0–4 check. Kept out of the page stylesheet so both stay readable. */
+/* Student evidence panel. Spacing follows an 8px grid (0.5rem steps) and body
+   text uses two sizes: 0.875rem for content, 0.75rem for secondary text.
+   Colours are never the only signal: every status carries an icon and a word. */
 
-.ae-history-entry.is-set-aside {
-  opacity: 0.72;
-  border-style: dashed;
+/* ── Sticky header ───────────────────────────── */
+.ae-drawer-backdrop .ae-drawer-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 0.5rem;
 }
 
-.ae-set-aside-badge {
-  display: inline-block;
-  margin-top: 0.35rem;
-  padding: 0.05rem 0.45rem;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  background: var(--bg-secondary);
+.ae-drawer-head-row {
+  align-items: flex-start;
+}
+
+.ae-drawer-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-inline-size: 0;
+}
+
+.ae-drawer-kicker {
   color: var(--text-muted);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
-.ae-set-aside-reason {
-  margin: 0.3rem 0 0;
-  font-size: 0.78rem;
+.ae-drawer-student {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
   overflow-wrap: anywhere;
 }
 
-.ae-set-aside-meta {
-  margin: 0.15rem 0 0;
-  color: var(--text-muted);
-  font-size: 0.7rem;
+.ae-drawer-student:focus {
+  outline: none;
 }
 
-.ae-set-aside-link {
-  margin-top: 0.4rem;
+.ae-drawer-student:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.ae-drawer-standard {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.ae-drawer-backdrop .ae-icon-btn {
+  min-inline-size: 2.5rem;
+  min-block-size: 2.5rem;
+  font-size: 1.5rem;
+}
+
+.ae-drawer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  inline-size: 100%;
+}
+
+.ae-nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.ae-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 1.125rem;
+  cursor: pointer;
+}
+
+.ae-nav-btn[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ae-nav-pos {
+  min-inline-size: 5.5rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+[dir="rtl"] .ae-nav-glyph {
+  display: inline-block;
+  transform: scaleX(-1);
+}
+
+.ae-drawer-backdrop button:focus-visible,
+.ae-drawer-backdrop summary:focus-visible,
+.ae-drawer-backdrop input:focus-visible,
+.ae-drawer-backdrop textarea:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ── Body ────────────────────────────────────── */
+.ae-drawer-backdrop .ae-drawer-body {
+  gap: 1rem;
+  padding: 1rem;
+  font-size: 0.875rem;
+}
+
+.ae-drawer-backdrop .ae-drawer-section h3,
+.ae-next h3 {
+  margin: 0 0 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* ── Status summary ──────────────────────────── */
+.ae-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+
+.ae-summary-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@media (max-width: 360px) {
+  .ae-summary-chips {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ae-level-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-inline-size: 0;
+  padding: 0.5rem;
+  border-radius: 8px;
+  background: var(--surface-bg);
+  color: var(--text-secondary);
+}
+
+.ae-level-chip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+}
+
+.ae-level-chip-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.ae-level-chip-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.ae-level-chip.is-mastered,
+.ae-level-chip.tone-meets,
+.ae-level-chip.tone-exceeds { background: var(--mastery-mastered-bg); color: var(--mastery-mastered); }
+.ae-level-chip.is-at_risk,
+.ae-level-chip.tone-beginning { background: var(--mastery-at-risk-bg); color: var(--mastery-at-risk); }
+.ae-level-chip.is-almost,
+.ae-level-chip.tone-developing { background: var(--mastery-developing-bg); color: var(--mastery-developing); }
+.ae-level-chip.is-insufficient { background: color-mix(in srgb, var(--status-warning) 16%, transparent); color: var(--status-warning); }
+.ae-level-chip.is-not_started,
+.ae-level-chip.tone-none { background: var(--mastery-not-started-bg); color: var(--mastery-not-started); }
+
+.ae-summary-meta {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+/* Score bar: the marker and its "Met" text show the pass mark. */
+.ae-scorebar {
+  position: relative;
+  padding-block-end: 1.25rem;
+}
+
+.ae-scorebar-track {
+  position: relative;
+  block-size: 0.75rem;
+  border-radius: 999px;
+  background: var(--border-color);
+}
+
+.ae-scorebar-fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: 999px;
+  background: var(--mastery-not-started);
+}
+
+.ae-scorebar-track.is-mastered .ae-scorebar-fill { background: var(--mastery-mastered); }
+.ae-scorebar-track.is-at_risk .ae-scorebar-fill { background: var(--mastery-at-risk); }
+.ae-scorebar-track.is-almost .ae-scorebar-fill { background: var(--mastery-developing); }
+.ae-scorebar-track.is-insufficient .ae-scorebar-fill { background: var(--status-warning); }
+
+.ae-scorebar-mark {
+  position: absolute;
+  inset-block: -0.25rem;
+  inline-size: 2px;
+  margin-inline-start: -1px;
+  background: var(--text-primary);
+}
+
+.ae-scorebar-mark-label {
+  position: absolute;
+  inset-block-end: 0;
+  transform: translateX(-50%);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+[dir="rtl"] .ae-scorebar-mark-label {
+  transform: translateX(50%);
+}
+
+/* ── (i) tooltip ─────────────────────────────── */
+.ae-infotip {
+  position: relative;
+  display: inline-flex;
+}
+
+.ae-infotip-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
   padding: 0;
-  border: none;
-  background: none;
-  color: var(--accent-text, #175cd3);
-  font-size: 0.74rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 0.75rem;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1;
+  cursor: help;
+}
+
+/* A larger invisible target for touch. */
+.ae-infotip-btn::after {
+  content: '';
+  position: absolute;
+  inset: -0.5rem;
+}
+
+.ae-infotip-bubble {
+  position: absolute;
+  z-index: 5;
+  inset-block-start: calc(100% + 0.25rem);
+  inset-inline-end: 0;
+  inline-size: max-content;
+  max-inline-size: min(15rem, 70vw);
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: var(--text-primary);
+  color: var(--bg-card);
+  font-size: 0.75rem;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: start;
+  box-shadow: var(--shadow-lg);
+  /* Not laid out until shown, so a hidden tip never adds a scrollbar. */
+  display: none;
+}
+
+.ae-infotip.is-start .ae-infotip-bubble {
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+}
+
+.ae-infotip:hover .ae-infotip-bubble,
+.ae-infotip:focus-within .ae-infotip-bubble {
+  display: block;
+}
+
+/* ── Next step ───────────────────────────────── */
+.ae-next {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border-color));
+  border-inline-start: 4px solid var(--primary);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--primary) 10%, var(--bg-card));
+}
+
+.ae-next h3 {
+  margin: 0;
+}
+
+.ae-next-text {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.ae-next-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ae-next-actions .teacher-ae-btn,
+.ae-next-actions .teacher-ae-btn-primary,
+.ae-check-footer .teacher-ae-btn-primary {
+  min-block-size: 2.5rem;
+}
+
+.ae-next-more > summary {
+  min-block-size: 2rem;
+  padding-block: 0.25rem;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
-  text-decoration: underline;
 }
 
-.ae-set-aside-link:disabled {
+.ae-next-more[open] > summary {
+  margin-block-end: 0.5rem;
+}
+
+.ae-gap {
+  padding-inline: 0.75rem;
+}
+
+.ae-next-class-toggle,
+.ae-section-toggle,
+.ae-q-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-block-size: 2rem;
+  padding: 0.25rem 0;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.75rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ae-section-toggle {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.ae-next-class-body p {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+}
+
+.ae-quick-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+/* ── Teacher check ───────────────────────────── */
+.ae-check {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+}
+
+.ae-check h3 {
+  margin: 0;
+}
+
+.ae-check-scale {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr));
+  gap: 0.25rem;
+}
+
+.ae-check-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  min-inline-size: 0;
+  min-block-size: 3.5rem;
+  padding: 0.5rem 0.125rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.ae-check-option.is-active {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 16%, var(--bg-card));
+  color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.ae-check-option:disabled {
   opacity: 0.5;
   cursor: default;
 }
 
+.ae-check-number {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.ae-check-name {
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.ae-check-year {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.5rem;
+  font-size: 0.875rem;
+}
+
+.ae-check-year input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.ae-check-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+/* ── Evidence history ────────────────────────── */
+.ae-work-list,
+.ae-q-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ae-work {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--surface-bg);
+}
+
+.ae-work.is-set-aside {
+  border-style: dashed;
+  opacity: 0.8;
+}
+
+.ae-work-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  inline-size: 100%;
+  min-block-size: 2.5rem;
+  padding: 0.25rem 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ae-work-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.ae-work-meta {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.ae-work-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ae-work-score {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ae-work-chevron {
+  color: var(--text-muted);
+}
+
+.ae-work-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding-block: 0.25rem;
+}
+
+.ae-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.ae-badge.is-counts {
+  border-color: color-mix(in srgb, var(--mastery-mastered) 40%, transparent);
+  background: var(--mastery-mastered-bg);
+  color: var(--mastery-mastered);
+}
+
+.ae-badge.is-support {
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
+}
+
+.ae-badge.is-aside {
+  border-style: dashed;
+}
+
+.ae-work-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-block-start: 0.5rem;
+  padding-block-start: 0.5rem;
+  border-block-start: 1px solid var(--border-color);
+}
+
+.ae-q-group-toggle {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.ae-q-group-toggle.is-missed { color: var(--mastery-at-risk); }
+.ae-q-group-toggle.is-correct { color: var(--mastery-mastered); }
+
+/* A missed question in full: the stem, every option, the student's pick in red
+   and the correct answer in green, each also carrying an icon and words. */
+.ae-mcard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-card);
+}
+
+.ae-mcard-heading {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ae-mcard .ae-q-stem {
+  font-weight: 600;
+}
+
+.ae-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ae-option,
+.ae-answer-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  min-inline-size: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.ae-option-mark {
+  inline-size: 1rem;
+  flex: none;
+  font-weight: 700;
+  text-align: center;
+}
+
+.ae-option-text {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+}
+
+.ae-option-label {
+  font-weight: 600;
+}
+
+.ae-option-note {
+  margin-inline-start: auto;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.ae-option.is-wrong,
+.ae-answer-box.is-wrong {
+  border-color: var(--mastery-at-risk);
+  background: var(--mastery-at-risk-bg);
+  color: var(--mastery-at-risk);
+}
+
+.ae-option.is-correct,
+.ae-answer-box.is-correct {
+  border-color: var(--mastery-mastered);
+  background: var(--mastery-mastered-bg);
+  color: var(--mastery-mastered);
+}
+
+.ae-answer-box {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.ae-answer-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.ae-answer-text {
+  display: block;
+  white-space: pre-line;
+}
+
+.ae-mcard-summary {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.ae-q {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-card);
+}
+
+.ae-q-stem {
+  margin: 0;
+  font-weight: 600;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.ae-q-line {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ae-q-line.is-wrong { color: var(--mastery-at-risk); }
+.ae-q-line.is-right { color: var(--mastery-mastered); }
+
+.ae-link-btn {
+  align-self: flex-start;
+  min-block-size: 2rem;
+  padding: 0.25rem 0;
+  border: none;
+  background: none;
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ae-link-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ae-set-aside-reason {
+  margin: 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.ae-set-aside-meta {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
 .ae-set-aside-form {
-  margin-top: 0.45rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .ae-set-aside-label {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
 .ae-set-aside-label textarea {
-  width: 100%;
-  padding: 0.4rem 0.5rem;
+  inline-size: 100%;
+  padding: 0.5rem;
   border: 1px solid var(--border-color);
   border-radius: 8px;
   background: var(--bg-card);
   color: var(--text-primary);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   resize: vertical;
 }
 
 .ae-set-aside-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: 0.4rem;
+  gap: 0.5rem;
 }
 
-.ae-check-scores {
+/* Loading, empty and error states. */
+.ae-skeleton-list {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin: 0.4rem 0;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
-.ae-check-score {
-  min-width: 2.4rem;
-  min-height: 2.4rem;
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
-  background: var(--bg-card);
-  color: var(--text-primary);
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
+.ae-skeleton-row {
+  display: block;
+  block-size: 3.5rem;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--surface-bg) 25%, var(--border-color) 50%, var(--surface-bg) 75%);
+  background-size: 200% 100%;
+  animation: ae-drawer-shimmer 1.2s linear infinite;
 }
 
-.ae-check-score.is-active {
-  border-color: var(--accent-text, #175cd3);
-  background: var(--accent-bg, #eff8ff);
-  color: var(--accent-text, #175cd3);
+@keyframes ae-drawer-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
 }
 
-.ae-check-score:disabled {
-  opacity: 0.5;
-  cursor: default;
+@media (prefers-reduced-motion: reduce) {
+  .ae-skeleton-row {
+    animation: none;
+  }
 }
 
-.ae-check-year {
+.ae-drawer-state {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0.45rem;
-  margin-top: 0.35rem;
-  font-size: 0.8rem;
-}
-
-.ae-check-year input {
-  width: 1rem;
-  height: 1rem;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 1rem;
+  border: 1px dashed var(--border-color);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  text-align: center;
 }
 
 /* New scoring: every source behind the student's score. */
 .ae-evidence-items {
-  list-style: none;
+  display: grid;
+  gap: 0.5rem;
   margin: 0.5rem 0 0;
   padding: 0;
-  display: grid;
-  gap: 0.45rem;
+  list-style: none;
 }
 
 .ae-evidence-items li {
-  padding: 0.5rem 0.65rem;
+  padding: 0.5rem 0.75rem;
   border: 1px solid var(--border-color);
   border-radius: 8px;
   background: var(--bg-secondary);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
 }
 
 .ae-evidence-items li.is-not-counted {
-  opacity: 0.75;
   border-style: dashed;
+  opacity: 0.75;
 }
 
 .ae-evidence-line {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.5rem;
-  flex-wrap: wrap;
 }
 
 .ae-evidence-line + .ae-evidence-line {
-  margin-top: 0.2rem;
+  margin-top: 0.25rem;
 }
 
 .ae-evidence-type {
   color: var(--text-muted);
-  font-size: 0.72rem;
 }
 
 .ae-evidence-used {
@@ -168,6 +881,10 @@
   color: var(--text-muted);
 }
 
-.ae-status-score {
-  font-weight: 600;
+/* Phones and tablets: the panel becomes a full-screen sheet. */
+@media (max-width: 768px) {
+  .ae-drawer-backdrop .ae-drawer {
+    inline-size: 100%;
+    border-inline-start: none;
+  }
 }

@@ -1,13 +1,28 @@
 import { useState } from 'react';
 
-const SCORES = [0, 1, 2, 3, 4];
+// The school's own level names, so the 0–4 scale reads like the report card.
+const SCORE_LEVELS = [
+  { value: 0, labelKey: 'unitResults.levels.noEvidence' },
+  { value: 1, labelKey: 'unitResults.reportedLevels.beginning' },
+  { value: 2, labelKey: 'unitResults.reportedLevels.developing' },
+  { value: 3, labelKey: 'unitResults.reportedLevels.meets' },
+  { value: 4, labelKey: 'unitResults.reportedLevels.exceeds' }
+];
 
 /**
  * The teacher's own quick score for one student × standard. Teaching-status
  * evidence by default; the year-level box is an explicit opt-in per check.
+ * Nothing is chosen until the teacher picks a score, so Save stays off.
  */
-const TeacherCheckControl = ({ currentScore = null, initialCountsYear = false, busy = false, t, onSave }) => {
-  const [score, setScore] = useState(Number.isInteger(currentScore) ? currentScore : null);
+const TeacherCheckControl = ({
+  currentScore = null,
+  currentDate = '',
+  initialCountsYear = false,
+  busy = false,
+  t,
+  onSave
+}) => {
+  const [score, setScore] = useState(null);
   const [countsYear, setCountsYear] = useState(Boolean(initialCountsYear));
 
   const save = () => {
@@ -16,24 +31,24 @@ const TeacherCheckControl = ({ currentScore = null, initialCountsYear = false, b
   };
 
   return (
-    <section className="ae-drawer-section" data-testid="ae-teacher-check">
+    <section className="ae-drawer-section ae-check" data-testid="ae-teacher-check">
       <h3>{t('responses.teacherCheck.title')}</h3>
-      <p className="ae-drawer-muted">{t('responses.teacherCheck.hint')}</p>
       <div
-        className="ae-check-scores"
+        className="ae-check-scale"
         role="group"
         aria-label={t('responses.teacherCheck.scoreLabel')}
       >
-        {SCORES.map((value) => (
+        {SCORE_LEVELS.map(({ value, labelKey }) => (
           <button
             key={value}
             type="button"
-            className={`ae-check-score${score === value ? ' is-active' : ''}`}
+            className={`ae-check-option${score === value ? ' is-active' : ''}`}
             aria-pressed={score === value}
             disabled={busy}
             onClick={() => setScore(value)}
           >
-            {value}
+            <span className="ae-check-number">{value}</span>
+            <span className="ae-check-name">{t(labelKey)}</span>
           </button>
         ))}
       </div>
@@ -47,21 +62,22 @@ const TeacherCheckControl = ({ currentScore = null, initialCountsYear = false, b
         <span>{t('responses.teacherCheck.countsYear')}</span>
       </label>
       <p className="ae-drawer-muted">{t('responses.teacherCheck.countsYearHint')}</p>
-      <div className="ae-drawer-actions">
+      <div className="ae-check-footer">
+        {Number.isInteger(currentScore) ? (
+          <p className="ae-drawer-muted">
+            {t('responses.teacherCheck.current', { score: currentScore, date: currentDate })}
+          </p>
+        ) : <span />}
         <button
           type="button"
-          className="teacher-ae-btn primary"
+          className="teacher-ae-btn-primary"
           onClick={save}
           disabled={score === null || busy}
+          aria-label={t('responses.teacherCheck.save')}
         >
           {busy ? t('responses.teacherCheck.saving') : t('responses.teacherCheck.save')}
         </button>
       </div>
-      {Number.isInteger(currentScore) && (
-        <p className="ae-drawer-muted">
-          {t('responses.teacherCheck.current', { score: currentScore })}
-        </p>
-      )}
     </section>
   );
 };
