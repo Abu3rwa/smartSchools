@@ -70,17 +70,18 @@ test('the Approaching prompt takes the Approaching group', async () => {
     assert.doesNotMatch(prompt, /LIVE LESSON/);
 });
 
-test('class-wide prompts request evidence rows without sharing unverified assessment text', async () => {
+test('class-wide prompts use evidence rows and keep question wording and answers, minus personal details', async () => {
     let received;
     const evidence = {
         ...results,
         teachingStatus: { enabled: true },
+        students: [{ id: 's1', name: 'Example Person' }],
         evidence: { rows: [{
             studentId: 's1', standardId: STANDARD_ID, sourceType: 'google_form',
-            sourceId: 'f1', questions: [{
-                questionKey: 'q1', questionText: 'Private student name: Example Person',
+            sourceId: 'f1', sourceTitle: 'Theme check', questions: [{
+                questionKey: 'q1', questionText: 'Why does Example Person share the bread?',
                 isCorrect: false, chosenOption: 'B', correctAnswer: 'A',
-                options: [{ label: 'A', text: 'private@example.test' }, { label: 'B', text: 'Private answer' }]
+                options: [{ label: 'A', text: 'To show kindness, write to private@example.test' }, { label: 'B', text: 'Because he is hungry' }]
             }]
         }] }
     };
@@ -89,38 +90,41 @@ test('class-wide prompts request evidence rows without sharing unverified assess
     });
     const { prompt } = await service.getPrompt({ req, classId: 'c', subjectId: 'sub', standardId: STANDARD_ID });
     assert.equal(received.includeEvidenceRows, true);
+    assert.match(prompt, /Why does \[name\] share the bread\?/);
+    assert.match(prompt, /Correct answer: A\. To show kindness, write to \[email removed\]/);
+    assert.match(prompt, /"B\. Because he is hungry" \(1\)/);
     assert.match(prompt, /Right: 0 of 1 answers/);
-    assert.match(prompt, /wording.*withheld for privacy/i);
-    assert.match(prompt, /without inventing group-specific mistakes/);
-    assert.doesNotMatch(prompt, /Example Person|private@example\.test|Private answer/);
+    assert.match(prompt, /aimed at what these students missed most/);
+    assert.doesNotMatch(prompt, /Example Person|private@example\.test/);
 });
 
-test('new-scoring unit prompts include all question counts without free-text fallback', async () => {
+test('unit prompts list every answered question, most-missed first, and never quote typed answers', async () => {
     const questions = Array.from({ length: 13 }, (_, index) => ({
-        questionKey: `q${index}`, questionText: `Private question ${index}`,
-        correctAnswer: 'Private answer', isCorrect: index !== 12, chosenOption: 'typed personal data'
+        questionKey: `q${index}`, questionText: `Question about theme ${index}`,
+        correctAnswer: 'Kindness', isCorrect: index !== 12, chosenOption: 'typed personal data'
     }));
     const withEvidence = {
         ...results,
         teachingStatus: { enabled: true },
         evidence: { rows: [{ studentId: 's1', standardId: STANDARD_ID,
-            sourceType: 'google_form', sourceId: 'f1', sourceTitle: 'Private title', questions }] }
+            sourceType: 'google_form', sourceId: 'f1', sourceTitle: 'Theme quiz', questions }] }
     };
     const service = makeService({ resultsService: { getUnitResults: async () => withEvidence } });
     const { prompt } = await service.getPrompt({ req, classId: 'c', subjectId: 'sub', unitKey: 'u1', standardId: STANDARD_ID });
     assert.equal((prompt.match(/Right: [01] of 1 answers/g) || []).length, 13);
-    assert.doesNotMatch(prompt, /Private question|Private answer|Private title|typed personal data/);
+    assert.match(prompt, /1\. Question about theme 12\n/);
+    assert.match(prompt, /Other wrong answers \(typed by students, wording not shared\): 1/);
+    assert.doesNotMatch(prompt, /typed personal data/);
 });
 
-test('new-scoring prompts never fall back to unverified most-missed wording', async () => {
+test('prompts fall back to the most-missed list when no question rows exist', async () => {
     const noRows = { ...results, teachingStatus: { enabled: true }, evidence: { rows: [] } };
     const service = makeService({ resultsService: { getClassResults: async () => noRows } });
     const { prompt } = await service.getPrompt({ req, classId: 'c', subjectId: 'sub', standardId: STANDARD_ID });
-    assert.doesNotMatch(prompt, /story about the fox/);
-    assert.match(prompt, /No question-level results were recorded/);
+    assert.match(prompt, /story about the fox/);
 });
 
-test('class-wide prompts preserve the legacy fallback when new scoring is disabled', async () => {
+test('class-wide prompts use the evidence rows with new scoring off too', async () => {
     const legacy = {
         ...results,
         teachingStatus: { enabled: false },
@@ -133,8 +137,7 @@ test('class-wide prompts preserve the legacy fallback when new scoring is disabl
         resultsService: { getClassResults: async () => legacy }
     });
     const { prompt } = await service.getPrompt({ req, classId: 'c', subjectId: 'sub', standardId: STANDARD_ID });
-    assert.match(prompt, /What is the theme of the story about the fox\?/);
-    assert.doesNotMatch(prompt, /New evidence detail/);
+    assert.match(prompt, /New evidence detail/);
 });
 
 test('an empty group is refused', async () => {

@@ -8,6 +8,7 @@ import TeacherCheckControl from './TeacherCheckControl';
 import EvidenceHistory from './EvidenceHistory';
 import EvidenceBehindScore from './EvidenceBehindScore';
 import {
+  currentLevelOf,
   decisionPresentation,
   isAlmostThere,
   isLowerPrecision,
@@ -20,7 +21,6 @@ import {
   statusPresentation,
   studentNextStepKey
 } from '../utils/unitResultsPresentation';
-import { teachingLevelOf } from '../utils/gridView';
 import {
   arrowMove,
   classMetShare,
@@ -107,7 +107,7 @@ const CellDrawerBody = ({
   }, [studentOrder, standardOrder, student.id, standard.id, onNavigate]);
 
   const teachingView = cell?.teachingStatus?.view || null;
-  const level = teachingLevelOf(cell) || cell?.level || 'no_evidence';
+  const level = currentLevelOf(cell);
   const almost = isAlmostThere(cell, levelBands(policy).developing);
   const presentation = statusPresentation(level, { almost });
   const gap = levelStatusGap(cell, levelCount);

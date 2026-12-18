@@ -87,9 +87,29 @@ export const passMarkFor = (standard) => {
   return Number.isFinite(value) && value > 0 ? value : DEFAULT_PASS_MARK;
 };
 
+// With the new scoring on, a cell's status comes from its 0-4 view:
+// meets/exceeds -> met, approaching, not_yet, an early read -> insufficient,
+// nothing counted -> no_evidence. Null when the new scoring is off.
+export const teachingLevelOf = (cell) => {
+  const view = cell?.teachingStatus?.view;
+  if (!view) return null;
+  if (view.state === 'not_counted') return 'no_evidence';
+  if (view.state === 'early_read') return 'insufficient';
+  if (view.status === 'meets' || view.status === 'exceeds') return 'met';
+  if (view.status === 'approaching') return 'approaching';
+  if (view.status === 'not_yet') return 'not_yet';
+  return null;
+};
+
+// The status this cell shows now: the new scoring's view when it is on,
+// otherwise the saved level.
+export const currentLevelOf = (cell) => teachingLevelOf(cell) || cell?.level || 'no_evidence';
+
 // Display only: a "not yet" whose latest score already reaches the school's
 // Developing cut is close, not far. The saved status stays not_yet.
 export const isAlmostThere = (cell, developingPercent) => {
+  // The new scoring has its own Approaching status, so no extra mark.
+  if (cell?.teachingStatus?.view) return false;
   if (cell?.level !== 'not_yet') return false;
   const percent = Number(cell?.latest?.percent);
   const cut = Number(developingPercent);
@@ -123,8 +143,9 @@ export const levelBands = (policy = {}) => {
 // One next step for this student, from their own status (the class
 // suggestion stays separate).
 export const studentNextStepKey = (cell, { almost = false } = {}) => {
-  const level = cell?.level || 'no_evidence';
+  const level = currentLevelOf(cell);
   if (level === 'met') return 'unitResults.drawer.next.met';
+  if (level === 'approaching') return 'unitResults.drawer.next.almost';
   if (level === 'not_yet') return almost ? 'unitResults.drawer.next.almost' : 'unitResults.drawer.next.reteach';
   return 'unitResults.drawer.next.assess';
 };
@@ -137,7 +158,8 @@ const roundPercent = (value) => (Number.isFinite(Number(value)) ? Math.round(Num
  * caller fills the source names.
  */
 export const levelStatusGap = (cell, levelCount = 4) => {
-  if (!cell || cell.level === 'no_evidence') return null;
+  const level = currentLevelOf(cell);
+  if (!cell || level === 'no_evidence') return null;
   const reported = cell.reported || {};
   const value = reportedLevelValue(reported.level);
   const latest = cell.latest || {};
@@ -150,7 +172,7 @@ export const levelStatusGap = (cell, levelCount = 4) => {
     return { key: 'unitResults.drawer.gap.practiceOnly', values: latestValues };
   }
   const meetsOrAbove = value >= meetsAnchor(levelCount);
-  const statusMet = cell.level === 'met';
+  const statusMet = level === 'met';
   if (meetsOrAbove === statusMet) return null;
   const basis = reported.basis || {};
   const values = {

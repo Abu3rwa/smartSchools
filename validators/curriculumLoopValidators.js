@@ -219,22 +219,6 @@ export const supportPackBodySchema = z.object({
     keepRecheck: draftIndexList
 }).passthrough();
 
-// One tap on a Not yet group (teaching status, new scoring only).
-export const supportRespondBodySchema = z.object({
-    unitKey: z.string().trim().min(1, 'Unit key is required').max(64),
-    standardId: objectIdString,
-    studentIds: z.array(objectIdString).max(200).optional(),
-    note: z.string().trim().max(500).optional(),
-    followUpDate: optionalFollowUpDate,
-    practiceCount: z.coerce.number().int().min(1).max(20).optional(),
-    recheckCount: z.coerce.number().int().min(1).max(20).optional(),
-    sessionType: z.enum(['classwork', 'homework']).optional()
-}).passthrough();
-
-export const reteachCycleStudentsBodySchema = z.object({
-    studentIds: z.array(objectIdString).min(1, 'Choose at least one student').max(200)
-}).passthrough();
-
 export const supportPromptQuerySchema = z.object({
     kind: z.enum(['questions', 'lesson', 'task']).optional(),
     lang: z.enum(['en', 'ar']).optional(),

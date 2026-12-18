@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HiChevronLeft, HiChevronRight } from 'react-icons/hi';
 import StatusCell from './StatusCell';
-import { isAlmostThere } from '../utils/unitResultsPresentation';
+import { currentLevelOf, isAlmostThere } from '../utils/unitResultsPresentation';
 
 const COLUMN_MOVES = {
   ArrowRight: [0, 1],
@@ -369,7 +369,7 @@ const MasteryGrid = ({
                   return (
                     <StatusCell
                       key={standard.id}
-                      level={cell?.level || 'no_evidence'}
+                      level={currentLevelOf(cell)}
                       almost={isAlmostThere(cell, developingPercent)}
                       reported={cell?.reported || null}
                       support={row.support?.[column] || null}

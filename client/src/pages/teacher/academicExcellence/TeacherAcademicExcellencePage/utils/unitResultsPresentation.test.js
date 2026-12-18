@@ -432,3 +432,16 @@ test('the student next step follows that student, not the class', () => {
   assert.equal(studentNextStepKey({ level: 'not_yet' }), 'unitResults.drawer.next.reteach');
   assert.equal(studentNextStepKey(null), 'unitResults.drawer.next.assess');
 });
+
+test('with the new scoring on, the next step, the almost mark and the gap follow the 0-4 status', () => {
+  const view = (status, state = 'scored') => ({ teachingStatus: { view: { state, status, scale4: 3.2 } } });
+  // Old engine says not yet at 73%, new scoring says Meets: the drawer must say Meets.
+  const meets = { level: 'not_yet', latest: { percent: 73 }, ...view('meets') };
+  assert.equal(studentNextStepKey(meets), 'unitResults.drawer.next.met');
+  assert.equal(isAlmostThere(meets, 50), false);
+  assert.equal(studentNextStepKey({ level: 'met', ...view('approaching') }), 'unitResults.drawer.next.almost');
+  assert.equal(studentNextStepKey({ level: 'met', ...view('not_yet') }), 'unitResults.drawer.next.reteach');
+  assert.equal(studentNextStepKey({ level: 'met', ...view(null, 'early_read') }), 'unitResults.drawer.next.assess');
+  // Reported level 3 agrees with a new-scoring Meets even though the old level is not_yet.
+  assert.equal(levelStatusGap({ ...meets, reported: { level: 3, basis: {} } }, 4), null);
+});

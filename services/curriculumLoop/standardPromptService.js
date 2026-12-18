@@ -2,10 +2,11 @@
  * Copy prompt per standard. Builds one ready-to-paste prompt for the teacher's
  * own AI tool from what the Academic Excellence screen already shows: the
  * standard, the group that needs support (Not yet, or Approaching), their
- * scores and question results. New scoring prompts withhold unverified
- * assessment text. Nothing is created, saved or sent here and no AI runs.
+ * scores and every question the group answered on it, with the correct and
+ * wrong answers. Nothing is created, saved or sent here and no AI runs.
  *
- * Students appear only as S1…Sn refs, reshuffled on every copy. The prompt
+ * Students appear only as "Student 1, Student 2…", reshuffled on every copy;
+ * names, emails and long numbers are blanked out of any copied text. The prompt
  * tells the AI to teach the same ideas with new questions, never to copy the
  * missed questions or any test or exam questions, and never to mention a test.
  */
@@ -69,6 +70,38 @@ const wrongAnswerBlock = (entry, index) => {
     }
     if (entry.otherWrong) parts.push(`   Other wrong answers (wording not shared): ${entry.otherWrong}`);
     return parts.join('\n');
+};
+
+const MAX_QUESTION_DETAILS = 40;
+
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Blanks out anything personal that may sit inside copied question or answer
+ * text: the class's student names (whole names and each part of 3+ letters),
+ * email addresses and long numbers such as ids or phone numbers.
+ */
+export const makeScrubber = (students = []) => {
+    const parts = new Set();
+    for (const student of Array.isArray(students) ? students : []) {
+        const name = toText(student?.name);
+        if (!name) continue;
+        parts.add(name);
+        for (const part of name.split(/\s+/)) if (part.length >= 3) parts.add(part);
+    }
+    const names = [...parts].sort((a, b) => b.length - a.length).map(escapeRegExp);
+    const namePattern = names.length
+        ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${names.join('|')})(?![\\p{L}\\p{N}])`, 'giu')
+        : null;
+    return (value) => {
+        let text = toText(value);
+        if (!text) return text;
+        text = text.replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[email removed]');
+        text = text.replace(/\b[0-9a-f]{24}\b/gi, '[id removed]');
+        text = text.replace(/\d{9,}/g, '[number removed]');
+        if (namePattern) text = text.replace(namePattern, '[name]');
+        return text;
+    };
 };
 
 // An answer is forwarded only when it is one of the question's own options
@@ -186,18 +219,16 @@ ${SUPPORT_PROMPT_CSV_HEADERS.join(',')}
 - Use question_type multiple_choice or true_false, and put the correct option letter (A-D) in correct_answer.
 - Save it as a .csv file.`;
 
-const studyGuidePart = (assessmentTextWithheld) => `A STUDY GUIDE PDF for students (1 to 2 pages):
-- ${assessmentTextWithheld
-        ? 'The idea in simple words, one worked example, and general common mistakes without claiming this group made them.'
-        : 'The idea in simple words, one worked example, and the common mistakes this group makes (described in your own words, without quoting the questions above).'}
+const STUDY_GUIDE_PART = `A STUDY GUIDE PDF for students (1 to 2 pages):
+- The idea in simple words, one worked example, and the common mistakes this group makes (described in your own words, without quoting the questions above).
 - 4 to 6 new practice items, with an answer key on a separate last page.`;
 
-const partsFor = (kind, code, assessmentTextWithheld) => {
+const partsFor = (kind, code) => {
     if (kind === 'live_lesson') return [LIVE_LESSON_PART];
     if (kind === 'google_form') return [googleFormPart(code)];
     if (kind === 'in_app') return [IN_APP_PART];
-    if (kind === 'study_guide') return [studyGuidePart(assessmentTextWithheld)];
-    return [LIVE_LESSON_PART, studyGuidePart(assessmentTextWithheld), googleFormPart(code), IN_APP_PART];
+    if (kind === 'study_guide') return [STUDY_GUIDE_PART];
+    return [LIVE_LESSON_PART, STUDY_GUIDE_PART, googleFormPart(code), IN_APP_PART];
 };
 
 const REQUEST_LABELS = {
@@ -222,7 +253,7 @@ export const buildStandardPrompt = ({
     mostMissed = [],
     wrongAnswers = [],
     questionDetails = [],
-    assessmentTextWithheld = false,
+    moreQuestions = 0,
     groupSize = 0,
     date = ''
 }) => {
@@ -240,7 +271,8 @@ export const buildStandardPrompt = ({
     let missedBlock;
     let wrongBlock = '';
     if (questionDetails.length) {
-        missedBlock = questionDetails.map(questionDetailBlock).join('\n');
+        missedBlock = questionDetails.map(questionDetailBlock).join('\n')
+            + (moreQuestions ? `\n(${moreQuestions} more questions were answered on this standard; they are left out to keep this short.)` : '');
     } else {
         missedBlock = mostMissed.length
             ? mostMissed.map(missedLine).join('\n')
@@ -260,12 +292,12 @@ ${description ? `Standard text: ${description}\n` : ''}Group: ${groupWords}.
 STUDENTS IN THE GROUP: ${groupSize || studentLines.length} (refs only, scores out of 4)
 ${studentLines.length ? studentLines.join('\n') : 'No students are listed.'}
 
-THE GROUP'S ANSWERS ON THIS STANDARD, MOST-MISSED FIRST (${assessmentTextWithheld ? 'eligible recorded answers' : "all of the group's work, for understanding their mistakes only"}):
-${assessmentTextWithheld ? 'Question wording and answer text are withheld for privacy. Option numbers are anonymous; do not infer specific mistakes from the counts.\n' : ''}${missedBlock}${wrongBlock}
+THE GROUP'S ANSWERS ON THIS STANDARD, MOST-MISSED FIRST (all of the group's work, for understanding their mistakes only):
+${missedBlock}${wrongBlock}
 
-WHAT I NEED: ${REQUEST_LABELS[kind] || REQUEST_LABELS.full_pack}, ${assessmentTextWithheld ? 'based on the standard, without inventing group-specific mistakes' : 'aimed at what these students missed most'}.
+WHAT I NEED: ${REQUEST_LABELS[kind] || REQUEST_LABELS.full_pack}, aimed at what these students missed most.
 
-${partsFor(kind, code, assessmentTextWithheld).join('\n\n')}
+${partsFor(kind, code).join('\n\n')}
 
 RULES FOR THE CONTENT:
 - Teach and review the same ideas with all-new questions, examples and texts. Never copy or reword the questions listed above, and never use questions from any test or exam.
@@ -339,37 +371,40 @@ export const createStandardPromptService = ({
             .map((cell) => [toId(cell.studentId), cell]));
         const studentLines = refs.map((entry) => studentLine(entry.ref, cellByStudent.get(entry.studentId)));
 
-        const newScoring = results?.teachingStatus?.enabled === true;
-        const mostMissed = newScoring ? [] : ((safeGroup === 'approaching'
+        // The whole group's answers on this standard, most-missed first, with
+        // the wording, the correct answer and each wrong option chosen. The
+        // AI needs these to see the mistakes; any student name, email or long
+        // number that turns up in that text is blanked out first.
+        const scrub = makeScrubber(results?.students);
+        const mostMissed = ((safeGroup === 'approaching'
             ? summary.approachingMostMissed
-            : summary.mostMissed) || []).slice(0, MAX_MISSED);
-
-        const promptRows = unitKey || newScoring
-            ? results?.evidence?.rows || []
-            : [];
-        const details = groupQuestionDetails(promptRows, {
-            studentIds, standardId, ...(newScoring ? { limit: Infinity } : {})
+            : summary.mostMissed) || []).slice(0, MAX_MISSED)
+            .map((item) => ({ ...item, questionText: scrub(item?.questionText), sourceTitle: scrub(item?.sourceTitle) }));
+        const allDetails = groupQuestionDetails(results?.evidence?.rows || [], {
+            studentIds, standardId, limit: Infinity
         });
-        const questionDetails = newScoring
-            ? details.map((detail, index) => ({
-                ...detail,
-                questionText: `Question ${index + 1} (wording withheld for privacy)`,
-                sourceTitle: '',
-                correctAnswer: 'withheld for privacy',
-                wrongAnswers: detail.wrongAnswers.map((answer, answerIndex) => ({
-                    text: `Option ${answerIndex + 1}`,
-                    count: answer.count
-                }))
-            }))
-            : details;
+        const questionDetails = allDetails.slice(0, MAX_QUESTION_DETAILS).map((detail) => ({
+            ...detail,
+            questionText: scrub(detail.questionText),
+            sourceTitle: scrub(detail.sourceTitle),
+            correctAnswer: scrub(detail.correctAnswer),
+            wrongAnswers: detail.wrongAnswers.map((answer) => ({ ...answer, text: scrub(answer.text) }))
+        }));
+        const moreQuestions = Math.max(0, allDetails.length - questionDetails.length);
 
-        const attempts = newScoring || questionDetails.length ? [] : await models.PracticeAttempt.find({
+        const attempts = questionDetails.length ? [] : await models.PracticeAttempt.find({
             school: req.schoolId,
             student: { $in: studentIds },
             standard: standardId,
             status: { $in: ['answered', 'pending_review'] }
         }).select('student questionText correctAnswer options studentAnswer isCorrect teacherOverride').lean();
-        const wrongAnswers = aggregateMissedQuestions(attempts, refByStudent).slice(0, MAX_WRONG_ANSWER_QUESTIONS);
+        const wrongAnswers = aggregateMissedQuestions(attempts, refByStudent).slice(0, MAX_WRONG_ANSWER_QUESTIONS)
+            .map((entry) => ({
+                ...entry,
+                questionText: scrub(entry.questionText),
+                correctAnswer: scrub(entry.correctAnswer),
+                wrongChoices: (entry.wrongChoices || []).map((choice) => ({ ...choice, text: scrub(choice.text) }))
+            }));
 
         const prompt = buildStandardPrompt({
             subject: subjectDoc?.name || '',
@@ -386,7 +421,7 @@ export const createStandardPromptService = ({
             mostMissed,
             wrongAnswers,
             questionDetails,
-            assessmentTextWithheld: newScoring,
+            moreQuestions,
             groupSize: studentIds.length,
             date: today(now())
         });
