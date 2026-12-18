@@ -36,7 +36,11 @@ const QuizResultsPanel = ({ assignment, results, loading, error, onClose, onRetr
     const [selectedQuestion, setSelectedQuestion] = useState(null);
     const [activeAnswer, setActiveAnswer] = useState(null);
 
+    // The panel stays mounted on the Assignments page and renders nothing
+    // until a quiz is picked, so lock the page scroll only while it is open.
+    const isOpen = Boolean(assignment);
     useEffect(() => {
+        if (!isOpen) return undefined;
         const timer = window.setTimeout(() => panelRef.current?.focus(), 0);
         const previousOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
@@ -44,7 +48,7 @@ const QuizResultsPanel = ({ assignment, results, loading, error, onClose, onRetr
             window.clearTimeout(timer);
             document.body.style.overflow = previousOverflow;
         };
-    }, []);
+    }, [isOpen]);
 
     useEffect(() => {
         const handleKeyDown = (event) => {
