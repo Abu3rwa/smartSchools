@@ -205,38 +205,66 @@ const today = (now) => {
     return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
 };
 
+const INTERACTIVE_RULE = 'Every question must be interactive with answers to click or tap: multiple choice (options A-D) or true/false only. No typed-answer, short-answer or open text questions.';
+
 const LIVE_LESSON_PART = `A LIVE LESSON (teach and review in one lesson):
-- 8 to 12 slides: a short warm-up, the idea explained simply, one worked example, guided practice, then 5 to 8 check-for-understanding questions with the correct answer and a one-line explanation for each.
+- The number of teaching slides I chose: a short warm-up, the idea explained simply, worked examples and guided practice, with check-for-understanding questions spread through the lesson, each with the correct answer and a one-line explanation.
+- ${INTERACTIVE_RULE}
 - Give it as a Google Slides deck, and also as plain text with one block per slide (Slide title, Content, Question, Options A-D, Correct answer) so I can paste it into my live lesson builder.`;
 
 const googleFormPart = (code) => `A GOOGLE FORM QUIZ:
-- 10 new questions in quiz mode, with the correct answers and points set, and short feedback for each wrong answer.
+- The number of new questions I chose, in quiz mode, with the correct answers and points set, and short feedback for each wrong answer.
+- ${INTERACTIVE_RULE} In Google Forms use only Multiple choice or Checkboxes, never Short answer or Paragraph.
 - Put ${code} in the form title and description.`;
 
 const IN_APP_PART = `IN-APP ASSESSMENT QUESTIONS (CSV for my app's question import):
-- 8 new questions as CSV rows with exactly these headers, comma-separated, one row per question:
+- The number of new questions I chose, as CSV rows with exactly these headers, comma-separated, one row per question:
 ${SUPPORT_PROMPT_CSV_HEADERS.join(',')}
-- Use question_type multiple_choice or true_false, and put the correct option letter (A-D) in correct_answer.
+- ${INTERACTIVE_RULE} Use question_type multiple_choice or true_false, and put the correct option letter (A-D) in correct_answer.
 - Save it as a .csv file.`;
 
 const STUDY_GUIDE_PART = `A STUDY GUIDE PDF for students (1 to 2 pages):
 - The idea in simple words, one worked example, and the common mistakes this group makes (described in your own words, without quoting the questions above).
-- 4 to 6 new practice items, with an answer key on a separate last page.`;
+- The number of new practice items I chose, each multiple choice or true/false, with an answer key on a separate last page.`;
+
+const OPTIONAL_STUDY_GUIDE_PART = `ONLY IF I SAID YES TO THE PDF: ${STUDY_GUIDE_PART}`;
 
 const partsFor = (kind, code) => {
-    if (kind === 'live_lesson') return [LIVE_LESSON_PART];
-    if (kind === 'google_form') return [googleFormPart(code)];
-    if (kind === 'in_app') return [IN_APP_PART];
+    if (kind === 'live_lesson') return [LIVE_LESSON_PART, OPTIONAL_STUDY_GUIDE_PART];
+    if (kind === 'google_form') return [googleFormPart(code), OPTIONAL_STUDY_GUIDE_PART];
+    if (kind === 'in_app') return [IN_APP_PART, OPTIONAL_STUDY_GUIDE_PART];
     if (kind === 'study_guide') return [STUDY_GUIDE_PART];
-    return [LIVE_LESSON_PART, STUDY_GUIDE_PART, googleFormPart(code), IN_APP_PART];
+    return [LIVE_LESSON_PART, googleFormPart(code), IN_APP_PART, OPTIONAL_STUDY_GUIDE_PART];
 };
+
+// What the AI asks the teacher before it makes anything, per kind. Each ask
+// is a set of choices to tap, never an open question.
+const SLIDES_ASK = 'How many teaching slides for the live lesson? Choices: 6, 8, 10, 12, Other';
+const formAsk = 'How many questions for the Google Form quiz? Choices: 5, 8, 10, 15, Other';
+const inAppAsk = 'How many questions for the in-app quiz? Choices: 5, 8, 10, 15, Other';
+const PDF_ASK = 'Do you also want a study guide PDF? Choices: Yes, No';
+const PRACTICE_ASK = 'How many practice items in the study guide? Choices: 4, 6, 8, Other';
+
+export const asksFor = (kind) => {
+    if (kind === 'live_lesson') return [SLIDES_ASK, PDF_ASK];
+    if (kind === 'google_form') return [formAsk, PDF_ASK];
+    if (kind === 'in_app') return [inAppAsk, PDF_ASK];
+    if (kind === 'study_guide') return [PRACTICE_ASK];
+    return [SLIDES_ASK, formAsk, inAppAsk, PDF_ASK];
+};
+
+const askFirstBlock = (kind) => `BEFORE YOU MAKE ANYTHING, ASK ME FIRST:
+${asksFor(kind).map((ask, index) => `${index + 1}. ${ask}`).join('\n')}${kind === 'study_guide' ? '' : '\n(If I say Yes to the PDF, also ask: ' + PRACTICE_ASK + ')'}
+- Ask these as clickable choices I can tap: use your multiple-choice or option buttons if you have them. If you don't, show each choice as a numbered option so I can answer with one number. Don't ask open text questions.
+- If I pick Other, then ask me for the number.
+- Ask them all together in one message, then wait. Don't create any file until I have answered.`;
 
 const REQUEST_LABELS = {
     live_lesson: 'a live lesson',
     google_form: 'a Google Form quiz',
     in_app: 'in-app assessment questions',
     study_guide: 'a study guide PDF',
-    full_pack: 'a full support pack (live lesson, study guide PDF, Google Form quiz and in-app questions)'
+    full_pack: 'a full support pack (live lesson, Google Form quiz, in-app questions, and a study guide PDF if I want one)'
 };
 
 /**
@@ -297,6 +325,9 @@ ${missedBlock}${wrongBlock}
 
 WHAT I NEED: ${REQUEST_LABELS[kind] || REQUEST_LABELS.full_pack}, aimed at what these students missed most.
 
+${askFirstBlock(kind)}
+
+THEN MAKE:
 ${partsFor(kind, code).join('\n\n')}
 
 RULES FOR THE CONTENT:

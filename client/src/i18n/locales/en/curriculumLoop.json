@@ -1329,7 +1329,7 @@
     "buttonHint": "Copy a ready prompt for your AI: live lesson, Google Form, in-app questions or a study guide, built from what this group missed most.",
     "title": "Copy AI prompt",
     "close": "Close",
-    "intro": "Pick what you want made. The prompt is copied for you to paste into your AI. It uses student refs only, asks for new questions and asks the AI to save the files in your Drive.",
+    "intro": "Pick what you want made. The prompt is copied for you to paste into your AI. Your AI will first ask you, with choices to tap, how many slides or questions you want and whether you want a study guide PDF. Students appear only as Student 1, 2..., the questions are new and clickable, and the files are saved in your Drive.",
     "lang": "Language for students",
     "langEn": "English",
     "langAr": "Arabic",

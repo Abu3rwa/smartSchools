@@ -207,3 +207,27 @@ test('the prompt never holds student names, emails or ids, and lists every answe
     assert.match(prompt, /Right: 1 of 2 answers/);
     assert.match(prompt, /"B\. The fox ran" \(1\)/);
 });
+
+test('each kind asks the teacher first, with tap-to-choose options, before making anything', () => {
+    const base = { standard: { code: 'RL.5.2' }, studentLines: ['Student 1: Not yet'] };
+    const lesson = buildStandardPrompt({ ...base, kind: 'live_lesson' });
+    assert.match(lesson, /BEFORE YOU MAKE ANYTHING, ASK ME FIRST/);
+    assert.match(lesson, /How many teaching slides for the live lesson\? Choices: 6, 8, 10, 12, Other/);
+    assert.match(lesson, /Do you also want a study guide PDF\? Choices: Yes, No/);
+    assert.match(lesson, /clickable choices I can tap/);
+    assert.match(lesson, /Don't create any file until I have answered/);
+    assert.doesNotMatch(lesson, /How many questions for the Google Form/);
+    assert.doesNotMatch(lesson, /\b10 new questions\b|8 to 12 slides/);
+    const form = buildStandardPrompt({ ...base, kind: 'google_form' });
+    assert.match(form, /How many questions for the Google Form quiz\? Choices: 5, 8, 10, 15, Other/);
+    assert.match(form, /never Short answer or Paragraph/);
+    const inApp = buildStandardPrompt({ ...base, kind: 'in_app' });
+    assert.match(inApp, /How many questions for the in-app quiz\?/);
+    const guide = buildStandardPrompt({ ...base, kind: 'study_guide' });
+    assert.match(guide, /How many practice items in the study guide\?/);
+    assert.doesNotMatch(guide, /Do you also want a study guide PDF/);
+    const full = buildStandardPrompt({ ...base, kind: 'full_pack' });
+    for (const ask of [/teaching slides/, /Google Form quiz\? Choices/, /in-app quiz\? Choices/, /study guide PDF\? Choices: Yes, No/]) {
+        assert.match(full, ask);
+    }
+});
