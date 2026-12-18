@@ -640,14 +640,27 @@
         "met": "Secure. Move on or give an extension task.",
         "almost": "Close. A short check-in or small-group practice should be enough.",
         "reteach": "Needs reteaching on this standard.",
-        "assess": "Not assessed yet. Check this standard first."
+        "assess": "Not assessed yet. Check this standard first.",
+        "approaching": "Partly there. A short small-group practice should move them to Meets.",
+        "early": "Keep going — {{n}} more questions before a full score."
       },
       "gap": {
         "practiceOnly": "No report level yet: nothing that counts toward the year has checked this standard. The status comes from practice work: {{latestSource}} on {{latestDate}}.",
         "statusAhead": "Report level is {{level}} from {{reportSource}} on {{reportDate}} ({{reportPercent}}%), which counts toward the year. Status is Met because the latest work, {{latestSource}} on {{latestDate}}, scored {{latestPercent}}%.",
         "statusBehind": "Report level is {{level}} from {{reportSource}} on {{reportDate}} ({{reportPercent}}%). Status is Not yet because the latest work, {{latestSource}} on {{latestDate}}, scored {{latestPercent}}%.",
         "overridden": "Report level {{level}} was set by a teacher. Status comes from the latest work, {{latestSource}} on {{latestDate}} ({{latestPercent}}%)."
-      }
+      },
+      "trendKey": {
+        "counted": "Counted",
+        "notCounted": "Not counted",
+        "current": "Current score"
+      },
+      "teacherCheck": "Record a teacher check",
+      "ofFour": "of 4",
+      "percentOfPoints": "{{percent}}% of points",
+      "sourcesOne": "1 source",
+      "sourcesMany": "{{n}} sources",
+      "noEvidencePill": "No evidence yet"
     },
     "responses": {
       "title": "Responses per standard",
@@ -696,33 +709,34 @@
       "staleHint": "The newest work used is more than {{weeks}} weeks old. The score is kept.",
       "ageToday": "from today",
       "ageDays": "{{count}} days old",
+      "ageDays_one": "{{count}} day old",
       "ageDaysShort": "{{count}}d",
       "ageWeeks": "{{count}} weeks old",
+      "ageWeeks_one": "{{count}} week old",
       "ageWeeksShort": "{{count}}w",
       "sourcesOf": "{{used}} of {{requested}} sources",
       "sourcesLabel": "Sources counted",
       "sourcesOption": "Last {{count}}",
-      "sourcesHint": "Changes what you see only. Support rounds use the school's setting."
+      "sourcesHint": "Changes what you see only. Support rounds use the school's setting.",
+      "trend": "Score over time",
+      "trendEmpty": "The trend appears after the first check."
     },
     "evidenceList": {
-      "title": "Evidence behind this score",
-      "scored": "{{status}}: {{score}} of 4 ({{percent}}%), from {{used}} sources and {{questions}} questions.",
-      "earlyRead": "Early read, leaning {{status}}: {{score}} of 4 ({{percent}}%). {{needed}} more questions needed for a full score.",
-      "empty": "No answers on this standard yet.",
+      "inScore": "In the score ({{n}})",
+      "notInScore": "Not in the score ({{n}})",
+      "usedSoFar": "Used so far ({{n}})",
+      "right": "right",
       "noDate": "No date",
-      "rightOf": "{{correct}} of {{total}} right ({{percent}}%)",
       "noPoints": "No scored questions",
-      "counted": "Counted in the score",
-      "scoreOf": "{{score}} of 4",
       "reason": {
-        "pending": "Not counted: still waiting to be marked",
-        "no_date": "Not counted: it has no date",
-        "set_aside": "Not counted: you set it aside",
-        "pre_check": "Not counted: it was a pre-check",
-        "source_off": "Not counted: this kind of source is turned off in settings",
-        "before_reset": "Not counted: older than a passed re-check",
-        "beyond_sources": "Not counted: newer work already gave enough sources",
-        "no_points": "Not counted: no scored questions"
+        "pending": "Still waiting to be marked",
+        "no_date": "It has no date",
+        "set_aside": "You set it aside",
+        "pre_check": "It was a pre-check",
+        "source_off": "This kind of source is turned off in settings",
+        "before_reset": "Older than a passed re-check",
+        "beyond_sources": "Newer work already gave enough sources",
+        "no_points": "No scored questions"
       }
     }
   },

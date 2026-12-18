@@ -143,6 +143,10 @@ export const levelBands = (policy = {}) => {
 // One next step for this student, from their own status (the class
 // suggestion stays separate).
 export const studentNextStepKey = (cell, { almost = false } = {}) => {
+  // New scoring: Approaching and an early read have their own next steps.
+  const view = cell?.teachingStatus?.view;
+  if (view?.state === 'early_read') return 'unitResults.drawer.next.early';
+  if (view?.state === 'scored' && view.status === 'approaching') return 'unitResults.drawer.next.approaching';
   const level = currentLevelOf(cell);
   if (level === 'met') return 'unitResults.drawer.next.met';
   if (level === 'approaching') return 'unitResults.drawer.next.almost';

@@ -9,6 +9,7 @@ const SideDrawer = ({
   children,
   testId,
   wide = false,
+  variant = '',
   headerExtra = null,
   heading = null,
   initialFocusRef = null,
@@ -41,13 +42,13 @@ const SideDrawer = ({
 
   return (
     <div
-      className="ae-drawer-backdrop"
+      className={`ae-drawer-backdrop${variant ? ` is-${variant}` : ''}`}
       role="presentation"
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
       <aside
         ref={panelRef}
-        className={`ae-drawer${wide ? ' is-wide' : ''}`}
+        className={`ae-drawer${wide ? ' is-wide' : ''}${variant ? ` is-${variant}` : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}

@@ -6,7 +6,7 @@ import NextStepCard from './NextStepCard';
 import InfoTip from './InfoTip';
 import TeacherCheckControl from './TeacherCheckControl';
 import EvidenceHistory from './EvidenceHistory';
-import EvidenceBehindScore from './EvidenceBehindScore';
+import TeachingDrawerContent from './TeachingDrawerContent';
 import {
   currentLevelOf,
   decisionPresentation,
@@ -30,8 +30,6 @@ import {
   teacherCheckScoreOf
 } from '../utils/cellDrawerPresentation';
 import './CellDrawerEvidence.css';
-
-const scoreText = (value) => (Number.isFinite(Number(value)) ? Number(value).toFixed(2) : '');
 
 const isTypingTarget = (node) => {
   const tag = node?.tagName;
@@ -58,6 +56,8 @@ const CellDrawerBody = ({
   onRecord,
   onSupportPack,
   onCopyPrompt,
+  onCopyStandardPrompt,
+  teachingSettings = null,
   onAddToGroup,
   onAssignPractice,
   onScheduleRecheck,
@@ -133,9 +133,6 @@ const CellDrawerBody = ({
       sourceName(latest.sourceTitle, latest.sourceType),
       formatDrawerDate(latest.date, language)
     ].filter(Boolean).join(' · ')
-    : '';
-  const scoreLine = teachingView?.state === 'scored' && Number.isFinite(Number(teachingView.scale4))
-    ? t('unitResults.evidenceList.scoreOf', { score: scoreText(teachingView.scale4) })
     : '';
 
   // The latest teacher check comes back through the same history the drawer
@@ -263,94 +260,122 @@ const CellDrawerBody = ({
       headerExtra={nav}
       initialFocusRef={headingRef}
       scrollKey={`${student.id}:${standard.id}`}
+      variant={teachingView ? 'teaching' : ''}
     >
-      <StatusSummary
-        t={t}
-        presentation={presentation}
-        reportedPresentation={reportedPresentation}
-        reportBadges={badges}
-        percent={percent}
-        passMark={passMarkFor(standard)}
-        metaLine={metaLine}
-        scoreLine={scoreLine}
-        lowerPrecision={isLowerPrecision(latest?.precision)}
-      />
-
-      <NextStepCard
-        t={t}
-        text={t(studentNextStepKey(cell, { almost }))}
-        actions={studentActions}
-        moreActions={moreActions}
-        statusText={busy ? t('unitResults.drawer.saving') : ''}
-        savedText={savedChoice ? t('unitResults.drawer.saved') : ''}
-        wholeClass={wholeClass}
-      />
-
-      {cell && (
-        <p className="ae-quick-stats">
-          <span>{quantity(cell.evidenceCount, 'unitResults.drawer.stats.workOne', 'unitResults.drawer.stats.workMany')}</span>
-          <span aria-hidden="true"> · </span>
-          <span>{quantity(cell.occasions, 'unitResults.drawer.stats.daysOne', 'unitResults.drawer.stats.daysMany')}</span>
-          <span aria-hidden="true"> · </span>
-          <span>{quantity(cell.scoredPoints, 'unitResults.drawer.stats.questionsOne', 'unitResults.drawer.stats.questionsMany')}</span>
-          <InfoTip
-            text={[
-              t('unitResults.drawer.evidencePointsHint'),
-              t('unitResults.drawer.occasionsHint'),
-              t('unitResults.drawer.scoredPointsHint')
-            ].join(' ')}
-            label={t('unitResults.drawer.infoLabel', { name: t('unitResults.drawer.stats.label') })}
-          />
-        </p>
-      )}
-
-      {gap && (
-        <details className="ae-next-more ae-gap">
-          <summary>{t('unitResults.drawer.gapWhy')}</summary>
-          <p className="ae-drawer-muted" role="note">
-            {t(gap.key, {
-              ...gap.values,
-              latestSource: sourceName(gap.values.latestSource, latest?.sourceType),
-              reportSource: sourceName(gap.values.reportSource, null)
-            })}
-          </p>
-        </details>
-      )}
-
-      {onTeacherCheck && !historyLoading && (
-        <TeacherCheckControl
+      {teachingView ? (
+        <TeachingDrawerContent
           key={`${student.id}:${standard.id}`}
-          currentScore={teacherCheckScore}
-          currentDate={formatDrawerDate(latestTeacherCheck?.date, language)}
-          initialCountsYear={latestTeacherCheck?.countsYear === true}
-          busy={teacherCheckBusy}
-          t={t}
-          onSave={onTeacherCheck}
-        />
-      )}
-
-      <EvidenceHistory
-        history={history}
-        loading={historyLoading}
-        error={historyError}
-        t={t}
-        language={language}
-        canManage={canManageEvidence}
-        onSetAside={onSetAside}
-        onUndoSetAside={onUndoSetAside}
-        busyId={evidenceBusyId}
-        onFlagQuestion={onFlagQuestion ? (question) => onFlagQuestion(standard, question) : undefined}
-        flagBusyKey={flagBusyKey}
-        onRetry={onRetryHistory}
-      />
-
-      {teachingView && (
-        <EvidenceBehindScore
-          view={teachingView}
-          evidence={cell?.teachingStatus?.evidence}
+          target={target}
+          mode={mode}
+          levelCount={levelCount}
+          teachingSettings={teachingSettings}
           t={t}
           language={language}
+          canDecide={canDecide}
+          canOverride={canOverride}
+          busy={busy}
+          savedChoice={savedChoice}
+          history={history}
+          historyLoading={historyLoading}
+          historyError={historyError}
+          onRecord={onRecord}
+          onSupportPack={onSupportPack}
+          onCopyStandardPrompt={onCopyStandardPrompt}
+          onAddToGroup={onAddToGroup}
+          onAssignPractice={onAssignPractice}
+          onScheduleRecheck={onScheduleRecheck}
+          onOverride={onOverride}
+          onSetAside={onSetAside}
+          onUndoSetAside={onUndoSetAside}
+          onTeacherCheck={onTeacherCheck}
+          onFlagQuestion={onFlagQuestion}
+          onRetryHistory={onRetryHistory}
+          canManageEvidence={canManageEvidence}
+          evidenceBusyId={evidenceBusyId}
+          flagBusyKey={flagBusyKey}
+          teacherCheckBusy={teacherCheckBusy}
         />
+      ) : (
+        <>
+          <StatusSummary
+            t={t}
+            presentation={presentation}
+            reportedPresentation={reportedPresentation}
+            reportBadges={badges}
+            percent={percent}
+            passMark={passMarkFor(standard)}
+            metaLine={metaLine}
+            lowerPrecision={isLowerPrecision(latest?.precision)}
+          />
+
+          <NextStepCard
+            t={t}
+            text={t(studentNextStepKey(cell, { almost }))}
+            actions={studentActions}
+            moreActions={moreActions}
+            statusText={busy ? t('unitResults.drawer.saving') : ''}
+            savedText={savedChoice ? t('unitResults.drawer.saved') : ''}
+            wholeClass={wholeClass}
+          />
+
+          {cell && (
+            <p className="ae-quick-stats">
+              <span>{quantity(cell.evidenceCount, 'unitResults.drawer.stats.workOne', 'unitResults.drawer.stats.workMany')}</span>
+              <span aria-hidden="true"> · </span>
+              <span>{quantity(cell.occasions, 'unitResults.drawer.stats.daysOne', 'unitResults.drawer.stats.daysMany')}</span>
+              <span aria-hidden="true"> · </span>
+              <span>{quantity(cell.scoredPoints, 'unitResults.drawer.stats.questionsOne', 'unitResults.drawer.stats.questionsMany')}</span>
+              <InfoTip
+                text={[
+                  t('unitResults.drawer.evidencePointsHint'),
+                  t('unitResults.drawer.occasionsHint'),
+                  t('unitResults.drawer.scoredPointsHint')
+                ].join(' ')}
+                label={t('unitResults.drawer.infoLabel', { name: t('unitResults.drawer.stats.label') })}
+              />
+            </p>
+          )}
+
+          {gap && (
+            <details className="ae-next-more ae-gap">
+              <summary>{t('unitResults.drawer.gapWhy')}</summary>
+              <p className="ae-drawer-muted" role="note">
+                {t(gap.key, {
+                  ...gap.values,
+                  latestSource: sourceName(gap.values.latestSource, latest?.sourceType),
+                  reportSource: sourceName(gap.values.reportSource, null)
+                })}
+              </p>
+            </details>
+          )}
+
+          {onTeacherCheck && !historyLoading && (
+            <TeacherCheckControl
+              key={`${student.id}:${standard.id}`}
+              currentScore={teacherCheckScore}
+              currentDate={formatDrawerDate(latestTeacherCheck?.date, language)}
+              initialCountsYear={latestTeacherCheck?.countsYear === true}
+              busy={teacherCheckBusy}
+              t={t}
+              onSave={onTeacherCheck}
+            />
+          )}
+
+          <EvidenceHistory
+            history={history}
+            loading={historyLoading}
+            error={historyError}
+            t={t}
+            language={language}
+            canManage={canManageEvidence}
+            onSetAside={onSetAside}
+            onUndoSetAside={onUndoSetAside}
+            busyId={evidenceBusyId}
+            onFlagQuestion={onFlagQuestion ? (question) => onFlagQuestion(standard, question) : undefined}
+            flagBusyKey={flagBusyKey}
+            onRetry={onRetryHistory}
+          />
+        </>
       )}
     </SideDrawer>
   );

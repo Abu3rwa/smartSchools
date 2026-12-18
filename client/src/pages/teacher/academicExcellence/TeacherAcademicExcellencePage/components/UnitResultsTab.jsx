@@ -47,6 +47,7 @@ import {
 import { buildSinceLastLook } from '../utils/sinceLastLook';
 import { buildReteachAssignQuery, buildReteachLessonQuery } from '../../../../../utils/reteachPrefill';
 import curriculumLoopService from '../../../../../services/curriculumLoopService';
+import { copyPromptText } from '../utils/standardPrompt';
 
 const ErrorState = ({ message, onRetry, t }) => (
   <div className="ae-state ae-state-error" role="alert">
@@ -778,6 +779,26 @@ const UnitResultsTab = ({
     }
   };
 
+  // Copy AI prompt from the student drawer: builds the prompt for one of the
+  // standard's groups (the server picks the students) in the screen's
+  // language and copies it. Returns the text too, so the drawer can show it
+  // when the browser refuses to copy.
+  const copyDrawerPrompt = async (group, kind) => {
+    if (!drawerTarget) return { copied: false, text: '' };
+    const data = await curriculumLoopService.getStandardPrompt({
+      classId,
+      subjectId,
+      academicYear: effectiveYear,
+      unitKey: allStandards ? undefined : resolvedUnitKey,
+      standardId: drawerTarget.standard.id,
+      group,
+      kind,
+      lang: String(i18n.language || '').startsWith('ar') ? 'ar' : 'en'
+    });
+    const text = data?.prompt || '';
+    return { copied: await copyPromptText(text), text };
+  };
+
   const undoSetAside = async (setAsideId) => {
     if (!setAsideId || evidenceBusyId) return;
     const busyKey = `set_aside:${setAsideId}`;
@@ -1214,6 +1235,8 @@ const UnitResultsTab = ({
             openSupportPrompt(drawerTarget.standard, drawerTarget.summary, cycleByStandard.get(String(drawerTarget.standard.id)) || null);
           }
           : undefined}
+        onCopyStandardPrompt={!allStandards && drawerTarget ? copyDrawerPrompt : undefined}
+        teachingSettings={results?.teachingStatus || null}
         onOverride={levelMode === 'reported' ? openOverride : undefined}
         onClose={closeDrawer}
       />

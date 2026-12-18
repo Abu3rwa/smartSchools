@@ -22,7 +22,6 @@ const StatusSummary = ({
   percent = null,
   passMark,
   metaLine = '',
-  scoreLine = '',
   lowerPrecision = false
 }) => {
   const scoreLabel = percent === null
@@ -77,7 +76,6 @@ const StatusSummary = ({
       ) : (
         <p className="ae-summary-meta">{t('unitResults.drawer.noScoreYet')}</p>
       )}
-      {scoreLine && <p className="ae-summary-meta">{scoreLine}</p>}
       {lowerPrecision && <p className="ae-summary-meta">{t('unitResults.grid.lowerPrecision')}</p>}
     </section>
   );

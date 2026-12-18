@@ -439,9 +439,12 @@ test('with the new scoring on, the next step, the almost mark and the gap follow
   const meets = { level: 'not_yet', latest: { percent: 73 }, ...view('meets') };
   assert.equal(studentNextStepKey(meets), 'unitResults.drawer.next.met');
   assert.equal(isAlmostThere(meets, 50), false);
-  assert.equal(studentNextStepKey({ level: 'met', ...view('approaching') }), 'unitResults.drawer.next.almost');
+  assert.equal(studentNextStepKey({ level: 'met', ...view('approaching') }), 'unitResults.drawer.next.approaching');
   assert.equal(studentNextStepKey({ level: 'met', ...view('not_yet') }), 'unitResults.drawer.next.reteach');
-  assert.equal(studentNextStepKey({ level: 'met', ...view(null, 'early_read') }), 'unitResults.drawer.next.assess');
+  assert.equal(studentNextStepKey({ level: 'met', ...view(null, 'early_read') }), 'unitResults.drawer.next.early');
+  assert.equal(studentNextStepKey({ level: 'met', ...view(null, 'not_counted') }), 'unitResults.drawer.next.assess');
+  // Without the new scoring the old mapping stays: approaching reads as close.
+  assert.equal(studentNextStepKey({ level: 'approaching' }), 'unitResults.drawer.next.almost');
   // Reported level 3 agrees with a new-scoring Meets even though the old level is not_yet.
   assert.equal(levelStatusGap({ ...meets, reported: { level: 3, basis: {} } }, 4), null);
 });

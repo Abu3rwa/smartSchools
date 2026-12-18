@@ -365,7 +365,6 @@
 }
 
 .ae-next-class-toggle,
-.ae-section-toggle,
 .ae-q-group-toggle {
   display: flex;
   align-items: center;
@@ -379,13 +378,6 @@
   font-size: 0.75rem;
   text-align: start;
   cursor: pointer;
-}
-
-.ae-section-toggle {
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-muted);
 }
 
 .ae-next-class-body p {
@@ -833,52 +825,6 @@
   border-radius: 8px;
   color: var(--text-secondary);
   text-align: center;
-}
-
-/* New scoring: every source behind the student's score. */
-.ae-evidence-items {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0.5rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ae-evidence-items li {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: var(--bg-secondary);
-  font-size: 0.75rem;
-}
-
-.ae-evidence-items li.is-not-counted {
-  border-style: dashed;
-  opacity: 0.75;
-}
-
-.ae-evidence-line {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.ae-evidence-line + .ae-evidence-line {
-  margin-top: 0.25rem;
-}
-
-.ae-evidence-type {
-  color: var(--text-muted);
-}
-
-.ae-evidence-used {
-  color: var(--success-color, #15803d);
-  font-weight: 600;
-}
-
-.ae-evidence-skipped {
-  color: var(--text-muted);
 }
 
 /* Phones and tablets: the panel becomes a full-screen sheet. */

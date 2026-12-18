@@ -640,14 +640,27 @@
         "met": "متمكن. انتقل أو قدّم مهمة إثرائية.",
         "almost": "قريب. تكفي متابعة قصيرة أو تدريب في مجموعة صغيرة.",
         "reteach": "يحتاج إلى إعادة تدريس هذا المعيار.",
-        "assess": "لم يُقيَّم بعد. قيّم هذا المعيار أولًا."
+        "assess": "لم يُقيَّم بعد. قيّم هذا المعيار أولًا.",
+        "approaching": "قريب إلى حد ما. تدريب قصير في مجموعة صغيرة ينقله إلى «يحقق».",
+        "early": "استمر — يلزم {{n}} أسئلة إضافية قبل الدرجة الكاملة."
       },
       "gap": {
         "practiceOnly": "لا يوجد مستوى للتقرير بعد: لم يقيّم هذا المعيارَ أيُّ عمل يُحتسب للعام. الحالة مأخوذة من عمل تدريبي: {{latestSource}} بتاريخ {{latestDate}}.",
         "statusAhead": "مستوى التقرير {{level}} من {{reportSource}} بتاريخ {{reportDate}} ({{reportPercent}}%)، وهو يُحتسب للعام. والحالة «متحقق» لأن آخر عمل، {{latestSource}} بتاريخ {{latestDate}}، حصل على {{latestPercent}}%.",
         "statusBehind": "مستوى التقرير {{level}} من {{reportSource}} بتاريخ {{reportDate}} ({{reportPercent}}%). والحالة «لم يتحقق بعد» لأن آخر عمل، {{latestSource}} بتاريخ {{latestDate}}، حصل على {{latestPercent}}%.",
         "overridden": "مستوى التقرير {{level}} حدّده معلم يدويًا. والحالة مأخوذة من آخر عمل، {{latestSource}} بتاريخ {{latestDate}} ({{latestPercent}}%)."
-      }
+      },
+      "trendKey": {
+        "counted": "محتسب",
+        "notCounted": "غير محتسب",
+        "current": "الدرجة الحالية"
+      },
+      "teacherCheck": "تسجيل تحقق المعلم",
+      "ofFour": "من 4",
+      "percentOfPoints": "{{percent}}% من النقاط",
+      "sourcesOne": "مصدر واحد",
+      "sourcesMany": "{{n}} مصادر",
+      "noEvidencePill": "لا يوجد دليل بعد"
     },
     "responses": {
       "title": "الاستجابات حسب المعيار",
@@ -696,33 +709,34 @@
       "staleHint": "أحدث عمل مستخدم أقدم من {{weeks}} أسابيع. تبقى الدرجة كما هي.",
       "ageToday": "من اليوم",
       "ageDays": "قبل {{count}} يوم",
+      "ageDays_one": "قبل يوم واحد",
       "ageDaysShort": "{{count}}ي",
       "ageWeeks": "قبل {{count}} أسبوع",
+      "ageWeeks_one": "قبل أسبوع واحد",
       "ageWeeksShort": "{{count}}أ",
       "sourcesOf": "{{used}} من {{requested}} مصادر",
       "sourcesLabel": "المصادر المحتسبة",
       "sourcesOption": "آخر {{count}}",
-      "sourcesHint": "يغيّر ما تراه فقط. جولات الدعم تستخدم إعداد المدرسة."
+      "sourcesHint": "يغيّر ما تراه فقط. جولات الدعم تستخدم إعداد المدرسة.",
+      "trend": "الدرجة عبر الزمن",
+      "trendEmpty": "يظهر التطور بعد أول تقييم."
     },
     "evidenceList": {
-      "title": "الأدلة وراء هذه الدرجة",
-      "scored": "{{status}}: {{score}} من 4 ({{percent}}%)، من {{used}} مصادر و{{questions}} سؤالًا.",
-      "earlyRead": "قراءة مبكرة، تميل إلى {{status}}: {{score}} من 4 ({{percent}}%). يلزم {{needed}} سؤالًا إضافيًا لدرجة كاملة.",
-      "empty": "لا توجد إجابات على هذا المعيار بعد.",
+      "inScore": "محتسبة في الدرجة ({{n}})",
+      "notInScore": "غير محتسبة ({{n}})",
+      "usedSoFar": "المستخدمة حتى الآن ({{n}})",
+      "right": "صحيحة",
       "noDate": "بلا تاريخ",
-      "rightOf": "{{correct}} صحيحة من {{total}} ({{percent}}%)",
       "noPoints": "لا أسئلة مصححة",
-      "counted": "محسوب في الدرجة",
-      "scoreOf": "{{score}} من 4",
       "reason": {
-        "pending": "غير محسوب: ما زال بانتظار التصحيح",
-        "no_date": "غير محسوب: بلا تاريخ",
-        "set_aside": "غير محسوب: قمت بتنحيته",
-        "pre_check": "غير محسوب: كان اختبارًا قبليًا",
-        "source_off": "غير محسوب: هذا النوع من المصادر متوقف في الإعدادات",
-        "before_reset": "غير محسوب: أقدم من إعادة تقييم ناجحة",
-        "beyond_sources": "غير محسوب: الأعمال الأحدث أعطت مصادر كافية",
-        "no_points": "غير محسوب: لا أسئلة مصححة"
+        "pending": "ما زال بانتظار التصحيح",
+        "no_date": "بلا تاريخ",
+        "set_aside": "قمت بتنحيته",
+        "pre_check": "كان اختبارًا قبليًا",
+        "source_off": "هذا النوع من المصادر متوقف في الإعدادات",
+        "before_reset": "أقدم من إعادة تقييم ناجحة",
+        "beyond_sources": "الأعمال الأحدث أعطت مصادر كافية",
+        "no_points": "لا أسئلة مصححة"
       }
     }
   },
