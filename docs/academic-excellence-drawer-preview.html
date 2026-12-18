@@ -1,0 +1,875 @@
+<div class="aed" id="aed" data-theme="light">
+<style>
+  .aed {
+    --bg: #f7f8fa;
+    --card: #ffffff;
+    --ink: #101828;
+    --ink2: #344054;
+    --muted: #52607a;
+    --line: rgba(16, 24, 40, 0.10);
+    --line-strong: rgba(16, 24, 40, 0.18);
+    --surface: #f7f8fa;
+    --sunken: #f1f4f8;
+    --primary: #b45309;
+    --primary-ink: #ffffff;
+    --primary-tint: #fdf3e7;
+    --met-ink: #065f46;
+    --met-bg: #e8f5f0;
+    --met-dot: #059669;
+    --app-ink: #1d4ed8;
+    --app-bg: #edf3ff;
+    --app-dot: #3b82f6;
+    --risk-ink: #b91c1c;
+    --risk-bg: #fdf0ef;
+    --risk-dot: #dc2626;
+    --none-ink: #475569;
+    --none-bg: #f1f4f8;
+    --none-dot: #64748b;
+    --early-ink: #92400e;
+    --early-bg: #fff7e6;
+    --rainbow: #94a3b8;
+    font-family: -apple-system, "Segoe UI", Roboto, "Noto Sans Arabic", "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  .aed[data-theme="dark"] {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --ink: #ffffff;
+    --ink2: #cbd5e1;
+    --muted: #94a3b8;
+    --line: rgba(255, 255, 255, 0.10);
+    --line-strong: rgba(255, 255, 255, 0.22);
+    --surface: #172033;
+    --sunken: #243044;
+    --primary: #fbbf24;
+    --primary-ink: #1c1917;
+    --primary-tint: #2c2412;
+    --met-ink: #6ee7b7;
+    --met-bg: #12332a;
+    --met-dot: #34d399;
+    --app-ink: #93c5fd;
+    --app-bg: #14263f;
+    --app-dot: #60a5fa;
+    --risk-ink: #fca5a5;
+    --risk-bg: #3a1f22;
+    --risk-dot: #f87171;
+    --none-ink: #cbd5e1;
+    --none-bg: #243044;
+    --none-dot: #94a3b8;
+    --early-ink: #fbbf24;
+    --early-bg: #3a2a12;
+  }
+  .aed *, .aed *::before, .aed *::after { box-sizing: border-box; }
+  .aed button { font: inherit; color: inherit; }
+  .aed button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
+  .aed :focus:not(:focus-visible) { outline: none; }
+
+  /* ── Demo control bar ─────────────────────── */
+  .aed-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-block-end: 12px; }
+  .aed-bar-title { font-size: 13px; font-weight: 700; color: var(--ink); margin-inline-end: auto; }
+  .aed-bar-title span { display: block; font-weight: 400; font-size: 11.5px; color: var(--muted); }
+  .aed-ctl { display: inline-flex; align-items: center; gap: 4px; }
+  .aed-ctl > em { font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); margin-inline-end: 2px; }
+  .aed-seg { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--sunken); gap: 2px; }
+  .aed-seg button { border: 0; background: transparent; padding: 4px 9px; border-radius: 7px; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; min-block-size: 26px; white-space: nowrap; }
+  .aed-seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(15, 23, 42, 0.08); }
+
+  /* ── Stage + page behind ──────────────────── */
+  .aed-stage { position: relative; overflow: hidden; border-radius: 16px; border: 1px solid var(--line); background: var(--bg); block-size: min(82vh, 880px); min-block-size: 660px; }
+  .aed-page { position: absolute; inset: 0; padding: 18px; opacity: 0.55; pointer-events: none; }
+  .pg-top { display: flex; align-items: center; gap: 10px; margin-block-end: 14px; }
+  .pg-title { font-size: 16px; font-weight: 700; color: var(--ink); }
+  .pg-pill { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: var(--sunken); color: var(--ink2); font-weight: 600; }
+  .pg-grid { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11.5px; }
+  .pg-grid th { text-align: start; font-weight: 600; color: var(--muted); padding: 6px 8px; border-block-end: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pg-grid td { padding: 6px 8px; border-block-end: 1px solid var(--line); color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pg-cell { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 7px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .pg-cell small { font-weight: 500; font-size: 10px; opacity: 0.85; }
+  .pg-cell.c-met { background: var(--met-bg); color: var(--met-ink); }
+  .pg-cell.c-app { background: var(--app-bg); color: var(--app-ink); }
+  .pg-cell.c-risk { background: var(--risk-bg); color: var(--risk-ink); }
+  .pg-cell.c-none { background: var(--none-bg); color: var(--none-ink); }
+  .pg-cell.c-early { background: var(--early-bg); color: var(--early-ink); border: 1px dashed currentColor; }
+  .pg-cell.is-sel { box-shadow: 0 0 0 2px var(--primary); }
+  .aed-scrim { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.35); }
+
+  /* ── Drawer shell ─────────────────────────── */
+  .aed-drawer { position: absolute; inset-block: 0; inset-inline-end: 0; inline-size: var(--dw, 440px); max-inline-size: 100%; display: flex; flex-direction: column; background: var(--card); border-inline-start: 1px solid var(--line); box-shadow: 0 0 44px rgba(15, 23, 42, 0.22); }
+  .aed-head { flex: none; padding: 12px 16px 10px; border-block-end: 1px solid var(--line); background: var(--card); }
+  .aed-head-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .aed-kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .aed-x { inline-size: 36px; block-size: 36px; margin-inline-end: -8px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  .aed-x:hover { background: var(--sunken); color: var(--ink); }
+  .aed-name { margin: 2px 0 0; font-size: 20px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
+  .aed-std { margin: 2px 0 0; font-size: 13px; color: var(--ink2); line-height: 1.4; }
+  .aed-std b { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .aed-nav { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-block-start: 10px; }
+  .aed-navgrp { display: inline-flex; align-items: center; gap: 4px; }
+  .aed-arrow { inline-size: 30px; block-size: 30px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink2); font-size: 15px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  .aed-arrow:hover { background: var(--sunken); }
+  .aed-navpos { min-inline-size: 78px; text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .aed-flip { display: inline-block; }
+  [dir="rtl"] .aed-flip { transform: scaleX(-1); }
+
+  .aed-body { flex: 1; overflow-y: auto; padding: 14px 16px 20px; display: flex; flex-direction: column; gap: 16px; scrollbar-width: thin; }
+
+  /* ── Shared bits ──────────────────────────── */
+  .aed-h3 { margin: 0 0 8px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+  .aed-info { inline-size: 18px; block-size: 18px; padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; background: transparent; color: var(--muted); font-size: 10.5px; font-weight: 700; font-style: italic; line-height: 1; cursor: help; vertical-align: -3px; }
+  .aed-card { border: 1px solid var(--line); border-radius: 14px; background: var(--card); padding: 14px; }
+
+  /* ── Hero: score + status ─────────────────── */
+  .aed-hero.is-meets, .aed-hero.is-exceeds { box-shadow: inset 3px 0 0 var(--met-dot); }
+  .aed-hero.is-approaching { box-shadow: inset 3px 0 0 var(--app-dot); }
+  .aed-hero.is-not_yet { box-shadow: inset 3px 0 0 var(--risk-dot); }
+  .aed-hero.is-early { box-shadow: inset 3px 0 0 var(--early-ink); }
+  .aed-hero.is-none { box-shadow: inset 3px 0 0 var(--none-dot); }
+  [dir="rtl"] .aed-hero[class*="is-"] { box-shadow: inset -3px 0 0 var(--stripe, transparent); }
+  .aed-hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 12px; flex-wrap: wrap; }
+  .aed-score-row { display: flex; align-items: baseline; gap: 6px; }
+  .aed-num { font-size: 36px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--st-ink, var(--ink)); }
+  .aed-of4 { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .aed-hero.is-meets { --st-ink: var(--met-ink); --st-bg: var(--met-bg); --st-dot: var(--met-dot); }
+  .aed-hero.is-exceeds { --st-ink: var(--met-ink); --st-bg: var(--met-bg); --st-dot: var(--met-dot); }
+  .aed-hero.is-approaching { --st-ink: var(--app-ink); --st-bg: var(--app-bg); --st-dot: var(--app-dot); }
+  .aed-hero.is-not_yet { --st-ink: var(--risk-ink); --st-bg: var(--risk-bg); --st-dot: var(--risk-dot); }
+  .aed-hero.is-early { --st-ink: var(--early-ink); --st-bg: var(--early-bg); --st-dot: var(--early-ink); }
+  .aed-hero.is-none { --st-ink: var(--none-ink); --st-bg: var(--none-bg); --st-dot: var(--none-dot); }
+  .aed-hero { --stripe: var(--st-dot); }
+  .aed-age-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-block-start: 5px; font-size: 12.5px; color: var(--ink2); }
+  .aed-pct { font-weight: 600; }
+  .aed-age { color: var(--muted); }
+  .aed-age::before { content: ""; display: inline-block; inline-size: 3px; block-size: 3px; border-radius: 50%; background: var(--muted); margin-inline-end: 6px; vertical-align: 2px; }
+  .aed-old-chip { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--early-bg); color: var(--early-ink); border: 1px dashed var(--early-ink); }
+  .aed-statuswrap { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  [dir="rtl"] .aed-statuswrap { align-items: flex-start; }
+  .aed-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 8px; border-radius: 999px; font-size: 14px; font-weight: 700; background: var(--st-bg); color: var(--st-ink); border: 1px solid color-mix(in srgb, var(--st-ink) 28%, transparent); white-space: nowrap; }
+  [dir="rtl"] .aed-pill { padding: 6px 8px 6px 12px; }
+  .aed-pill.is-early { border-style: dashed; background: var(--early-bg); color: var(--early-ink); }
+  .aed-pill.is-none { background: var(--none-bg); color: var(--none-ink); }
+  .aed-sym { display: inline-flex; align-items: center; justify-content: center; inline-size: 22px; block-size: 22px; border-radius: 50%; background: color-mix(in srgb, var(--st-ink) 14%, transparent); font-size: 12.5px; font-weight: 700; line-height: 1; }
+  .aed-lean { font-size: 12px; font-weight: 600; color: var(--app-ink); }
+
+  /* Percent band bar */
+  .aed-pbar { margin-block-start: 12px; }
+  .aed-track { position: relative; display: flex; block-size: 10px; border-radius: 999px; overflow: visible; background: var(--sunken); }
+  .aed-track .seg { block-size: 100%; }
+  .aed-track .seg:first-child { border-start-start-radius: 999px; border-end-start-radius: 999px; }
+  .aed-track .seg:last-of-type { border-start-end-radius: 999px; border-end-end-radius: 999px; }
+  .aed-track .s-not { inline-size: 50%; background: color-mix(in srgb, var(--risk-dot) 22%, transparent); }
+  .aed-track .s-app { inline-size: 25%; background: color-mix(in srgb, var(--app-dot) 22%, transparent); }
+  .aed-track .s-met { inline-size: 15%; background: color-mix(in srgb, var(--met-dot) 22%, transparent); }
+  .aed-track .s-exc { inline-size: 10%; background: color-mix(in srgb, var(--met-dot) 42%, transparent); }
+  .aed-fill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 999px; background: var(--st-dot); max-inline-size: 100%; transition: inline-size 240ms ease; }
+  .aed-fill.is-early { background: repeating-linear-gradient(135deg, var(--early-ink) 0 3px, transparent 3px 7px); opacity: 0.75; border-radius: 999px; }
+  .aed-tick { position: absolute; inset-block: -2px; inline-size: 1.5px; margin-inline-start: -0.75px; background: var(--card); opacity: 0.9; }
+  .aed-mark { position: absolute; inset-block: -4px; inline-size: 2px; margin-inline-start: -1px; background: var(--ink); border-radius: 2px; transition: inset-inline-start 240ms ease; }
+  .aed-mark::before { content: ""; position: absolute; inset-block-start: -3px; inset-inline-start: 50%; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--ink); transform: translateX(-50%); border: 2px solid var(--card); }
+  .aed-mark.is-early::before { background: var(--card); border-color: var(--early-ink); }
+  .aed-ticks { position: relative; block-size: 16px; margin-block-start: 4px; }
+  .aed-ticks span { position: absolute; inset-block-start: 2px; transform: translateX(-50%); font-size: 10px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  [dir="rtl"] .aed-ticks span { transform: translateX(50%); }
+
+  .aed-metaline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-block-start: 8px; padding-block-start: 10px; border-block-start: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  .aed-report { display: inline-flex; align-items: center; gap: 5px; }
+  .aed-report b { color: var(--ink2); font-weight: 700; }
+  .aed-note { margin: 8px 0 0; padding: 7px 10px; border-radius: 9px; background: var(--sunken); color: var(--ink2); font-size: 12px; line-height: 1.4; }
+  .aed-note.is-warn { background: var(--early-bg); color: var(--early-ink); font-weight: 600; }
+
+  .aed-bl { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 11px; color: var(--muted); }
+  .aed-bl li { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .aed-bl i { inline-size: 8px; block-size: 8px; border-radius: 2px; flex: none; }
+  .aed-bl b { font-weight: 700; }
+  .aed-bl .t-not b { color: var(--risk-ink); } .aed-bl .t-not i { background: var(--risk-dot); }
+  .aed-bl .t-app b { color: var(--app-ink); } .aed-bl .t-app i { background: var(--app-dot); }
+  .aed-bl .t-met b { color: var(--met-ink); } .aed-bl .t-met i { background: var(--met-dot); }
+  .aed-bl .t-exc b { color: var(--met-ink); } .aed-bl .t-exc i { background: var(--met-dot); box-shadow: inset 0 0 0 2px var(--card); }
+
+  /* ── Next step ────────────────────────────── */
+  .aed-next { padding: 13px 14px 14px; border: 1px solid color-mix(in srgb, var(--primary) 38%, var(--line)); border-inline-start: 4px solid var(--primary); border-radius: 14px; background: color-mix(in srgb, var(--primary) 8%, var(--card)); }
+  .aed-next .aed-h3 { margin-bottom: 6px; color: color-mix(in srgb, var(--primary) 70%, var(--ink)); }
+  .aed-next-text { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); line-height: 1.4; }
+  .aed-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block-start: 11px; }
+  .aed-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-block-size: 38px; padding: 0 13px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--card); color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .aed-btn:hover { background: var(--sunken); }
+  .aed-btn.is-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+  .aed-btn.is-primary:hover { background: color-mix(in srgb, var(--primary) 88%, var(--ink)); }
+  .aed-btn:disabled, .aed-btn[aria-disabled="true"] { background: var(--sunken); border-style: dashed; border-color: var(--line-strong); color: var(--muted); cursor: not-allowed; }
+  .aed-btn .aed-caret { font-size: 11px; color: var(--muted); }
+  .aed-menuwrap { position: relative; }
+  .aed-menu { position: absolute; z-index: 6; inset-block-start: calc(100% + 6px); inset-inline-end: 0; min-inline-size: 220px; padding: 5px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); box-shadow: 0 12px 32px rgba(15, 23, 42, 0.20); }
+  .aed-menu button { display: flex; align-items: center; justify-content: space-between; gap: 12px; inline-size: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; text-align: start; font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer; }
+  .aed-menu button:hover { background: var(--sunken); }
+  .aed-menu button span { font-size: 11px; font-weight: 600; color: var(--muted); }
+  .aed-hintline { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+  .aed-more { margin-block-start: 8px; }
+  .aed-more > summary { font-size: 12px; font-weight: 600; color: var(--ink2); cursor: pointer; min-block-size: 28px; padding-block: 3px; }
+  .aed-more-list { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 6px; }
+
+  /* ── Trend ────────────────────────────────── */
+  .aed-chartcard { border: 1px solid var(--line); border-radius: 14px; background: var(--card); padding: 12px 12px 10px; }
+  .aed-chartcard svg { display: block; inline-size: 100%; block-size: auto; overflow: visible; }
+  .aed-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 2px 0; padding: 0; list-style: none; font-size: 11px; color: var(--muted); }
+  .aed-key li { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .aed-key .kd { inline-size: 8px; block-size: 8px; border-radius: 50%; flex: none; }
+  .aed-key .kd.ko { border: 1.5px solid var(--muted); }
+  .aed-key .kd.kd-dash { inline-size: 12px; block-size: 0; border-radius: 0; border-block-start: 2px dashed var(--ink); }
+  .aed-key .kd.kd-old { border: 1.5px dashed var(--muted); }
+  .aed-empty-trend { padding: 18px 12px; border: 1px dashed var(--line-strong); border-radius: 12px; text-align: center; font-size: 12.5px; color: var(--muted); }
+
+  /* ── Evidence ─────────────────────────────── */
+  .aed-group { display: flex; align-items: center; gap: 6px; margin: 2px 0 6px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink2); }
+  .aed-group + .aed-evlist + .aed-group { margin-block-start: 12px; }
+  .aed-gd { display: inline-flex; align-items: center; justify-content: center; inline-size: 17px; block-size: 17px; border-radius: 50%; font-size: 10px; font-weight: 700; flex: none; }
+  .aed-gd.g-met { background: var(--met-bg); color: var(--met-ink); }
+  .aed-gd.g-none { background: var(--none-bg); color: var(--none-ink); border: 1px dashed var(--line-strong); }
+  .aed-gd.g-early { background: var(--early-bg); color: var(--early-ink); border: 1px dashed var(--early-ink); }
+  .aed-evlist { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .aed-ev { border: 1px solid var(--line); border-radius: 11px; background: var(--card); padding: 9px 11px 10px; }
+  .aed-ev.is-skip { border-style: dashed; background: var(--surface); }
+  .aed-ev.is-old { border-style: dashed; background: var(--surface); }
+  .aed-ev-head { display: flex; align-items: flex-start; gap: 10px; inline-size: 100%; padding: 0; border: 0; background: transparent; text-align: start; cursor: pointer; }
+  .aed-ev-head:disabled { cursor: default; }
+  .aed-ev-main { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; gap: 1px; }
+  .aed-ev-meta { font-size: 11.5px; color: var(--muted); }
+  .aed-ev-title { font-size: 13.5px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+  .aed-ev.is-skip .aed-ev-title { color: var(--ink2); }
+  .aed-ev-score { font-size: 13px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; padding-block-start: 1px; }
+  .aed-ev.is-skip .aed-ev-score { color: var(--ink2); font-weight: 600; }
+  .aed-ev-rightword { font-size: 11.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .aed-chev { color: var(--muted); font-size: 12px; padding-block-start: 3px; flex: none; width: 14px; text-align: center; }
+  .aed-ev-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-block-start: 6px; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .badge.is-count { background: var(--met-bg); color: var(--met-ink); }
+  .badge.is-skip { background: var(--none-bg); color: var(--none-ink); }
+  .badge.is-old { background: var(--early-bg); color: var(--early-ink); border: 1px dashed var(--early-ink); }
+  .badge.is-early { background: var(--early-bg); color: var(--early-ink); border: 1px dashed var(--early-ink); }
+  .aed-reason { font-size: 11.5px; color: var(--muted); }
+  .aed-ev-more { margin-block-start: 8px; padding-block-start: 8px; border-block-start: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .aed-q { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; width: 100%; padding: 7px 9px; border-radius: 8px; background: var(--risk-bg); color: var(--risk-ink); font-size: 12px; font-weight: 600; }
+  .aed-quote { font-weight: 700; }
+  .aed-q-note { font-weight: 600; opacity: 0.95; }
+  .aed-why { margin: 0; font-size: 12px; color: var(--ink2); }
+  .aed-link { padding: 2px 0; border: 0; background: none; color: var(--primary); font-size: 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; min-block-size: 28px; }
+  .aed-emptybox { padding: 14px; border: 1px dashed var(--line-strong); border-radius: 12px; text-align: center; font-size: 12.5px; color: var(--ink2); background: var(--surface); }
+  .aed-footlinks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-block-start: 4px; }
+  .aed-footlinks .sep { color: var(--muted); }
+  .aed-footlinks .aed-link { color: var(--ink2); font-weight: 600; text-decoration: none; }
+  .aed-footlinks .aed-link:hover { text-decoration: underline; }
+  .aed-footnote { margin-block-start: 10px; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+  .aed-footnote b { color: var(--ink2); font-weight: 600; }
+
+  @media (max-width: 720px) {
+    .aed-page { display: none; }
+    .aed-drawer { inline-size: 100%; }
+    .aed-stage { block-size: 86vh; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .aed-fill, .aed-mark { transition: none; }
+  }
+</style>
+
+<div class="aed-bar">
+  <div class="aed-bar-title">Student evidence drawer — redesign preview<span>Click a case, flip direction or theme, resize.</span></div>
+  <div class="aed-ctl"><em>Case</em>
+    <div class="aed-seg" id="aedStateSeg" role="group" aria-label="Case">
+      <button type="button" data-act="state" data-val="exceeds" aria-pressed="false">Exceeds</button>
+      <button type="button" data-act="state" data-val="meets" aria-pressed="true">Meets</button>
+      <button type="button" data-act="state" data-val="approaching" aria-pressed="false">Approaching</button>
+      <button type="button" data-act="state" data-val="not_yet" aria-pressed="false">Not yet</button>
+      <button type="button" data-act="state" data-val="early" aria-pressed="false">Early read</button>
+      <button type="button" data-act="state" data-val="old" aria-pressed="false">Old work</button>
+      <button type="button" data-act="state" data-val="empty" aria-pressed="false">No evidence</button>
+    </div>
+  </div>
+  <div class="aed-ctl"><em>Direction</em>
+    <div class="aed-seg" role="group" aria-label="Direction">
+      <button type="button" data-act="lang" data-val="en" aria-pressed="true">English LTR</button>
+      <button type="button" data-act="lang" data-val="ar" aria-pressed="false">العربية RTL</button>
+    </div>
+  </div>
+  <div class="aed-ctl"><em>Theme</em>
+    <div class="aed-seg" role="group" aria-label="Theme">
+      <button type="button" data-act="theme" data-val="light" aria-pressed="true">Light</button>
+      <button type="button" data-act="theme" data-val="dark" aria-pressed="false">Dark</button>
+    </div>
+  </div>
+  <div class="aed-ctl"><em>Width</em>
+    <div class="aed-seg" role="group" aria-label="Width">
+      <button type="button" data-act="width" data-val="440" aria-pressed="true">Laptop 440</button>
+      <button type="button" data-act="width" data-val="600" aria-pressed="false">Tablet 600</button>
+    </div>
+  </div>
+</div>
+
+<div class="aed-stage" id="aedStage" dir="ltr">
+  <div class="aed-page" aria-hidden="true">
+    <div class="pg-top"><span class="pg-title">Academic Excellence</span><span class="pg-pill">Unit 2 · RL.5.2</span></div>
+    <table class="pg-grid">
+      <thead>
+        <tr><th style="width:18%">Student</th><th>RL.5.1</th><th>RL.5.2</th><th>RL.5.3</th><th>RL.5.4</th><th>RL.5.6</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Layla Hassan</td><td><span class="pg-cell c-met">3.33 <small>2w</small></span></td><td><span class="pg-cell c-met is-sel">3.33 <small>2w</small></span></td><td><span class="pg-cell c-app">2.40 <small>5d</small></span></td><td><span class="pg-cell c-met">3.20 <small>1w</small></span></td><td><span class="pg-cell c-early">~1.20 <small>2d</small></span></td></tr>
+        <tr><td>Omar Ali</td><td><span class="pg-cell c-app">2.60 <small>3d</small></span></td><td><span class="pg-cell c-met">4.00 <small>1w</small></span></td><td><span class="pg-cell c-none">–</span></td><td><span class="pg-cell c-risk">1.20 <small>5w</small></span></td><td><span class="pg-cell c-app">2.00 <small>4d</small></span></td></tr>
+        <tr><td>Sara Nabil</td><td><span class="pg-cell c-met">3.47 <small>6d</small></span></td><td><span class="pg-cell c-risk">1.20 <small>3d</small></span></td><td><span class="pg-cell c-met">3.33 <small>2w</small></span></td><td><span class="pg-cell c-app">2.40 <small>4d</small></span></td><td><span class="pg-cell c-met">3.00 <small>1w</small></span></td></tr>
+        <tr><td>Yusuf Adam</td><td><span class="pg-cell c-none">–</span></td><td><span class="pg-cell c-app">2.20 <small>6d</small></span></td><td><span class="pg-cell c-met">3.13 <small>1w</small></span></td><td><span class="pg-cell c-met">4.00 <small>3d</small></span></td><td><span class="pg-cell c-risk">1.60 <small>2w</small></span></td></tr>
+        <tr><td>Hana Sami</td><td><span class="pg-cell c-app">2.80 <small>5d</small></span></td><td><span class="pg-cell c-met">3.67 <small>1w</small></span></td><td><span class="pg-cell c-app">2.80 <small>2d</small></span></td><td><span class="pg-cell c-none">–</span></td><td><span class="pg-cell c-met">3.33 <small>1w</small></span></td></tr>
+        <tr><td>Adam Idris</td><td><span class="pg-cell c-met">3.00 <small>2w</small></span></td><td><span class="pg-cell c-app">2.40 <small>1w</small></span></td><td><span class="pg-cell c-risk">1.60 <small>4d</small></span></td><td><span class="pg-cell c-app">2.00 <small>1w</small></span></td><td><span class="pg-cell c-early">~1.60 <small>1d</small></span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="aed-scrim"></div>
+  <aside class="aed-drawer" id="aedDrawer" role="dialog" aria-modal="true" aria-label="Student evidence">
+    <header class="aed-head" id="aedHead"></header>
+    <div class="aed-body" id="aedBody"></div>
+  </aside>
+</div>
+<p class="aed-footnote" id="aedNote"></p>
+
+<script>
+(function () {
+  var root = document.getElementById('aed');
+  var stage = document.getElementById('aedStage');
+  var drawer = document.getElementById('aedDrawer');
+  var head = document.getElementById('aedHead');
+  var body = document.getElementById('aedBody');
+  var note = document.getElementById('aedNote');
+
+  var ui = { state: 'meets', lang: 'en', theme: 'light', width: 440, menu: false, copied: '', open: {} };
+
+  var SYM = { not_yet: '✗', approaching: '◐', meets: '✓', exceeds: '★' };
+  var TONE = {
+    exceeds: ['--met-ink', '--met-bg', '--met-dot'],
+    meets: ['--met-ink', '--met-bg', '--met-dot'],
+    approaching: ['--app-ink', '--app-bg', '--app-dot'],
+    not_yet: ['--risk-ink', '--risk-bg', '--risk-dot'],
+    early: ['--early-ink', '--early-bg', '--early-ink'],
+    none: ['--none-ink', '--none-bg', '--none-dot']
+  };
+
+  var T = {
+    en: {
+      locale: 'en-GB',
+      kicker: 'Student evidence', close: 'Close',
+      student: 'Layla Hassan', stdCode: 'RL.5.2', std: 'Determine a theme of a story from details in the text.',
+      nav: 'Students · 3 of 28', nav2: 'Standards · 2 of 6', prevStudent: 'Previous student', nextStudent: 'Next student', prevStd: 'Previous standard', nextStd: 'Next standard',
+      of4: 'of 4', pctOf: '{{p}}% of points',
+      ageToday: 'from today', ageDays: '{{n}} days old', ageWeeks: '{{n}} weeks old', ageWeek1: '1 week old',
+      oldWork: 'Old work', oldNote: 'The newest work used is more than 4 weeks old. The score is kept.',
+      earlyRead: 'Early read', leaning: 'Leaning {{s}}', earlyNote: '{{n}} questions so far — {{m}} more needed for a full score.',
+      noScore: 'No score yet', noEvidence: 'No evidence yet',
+      emptyNote: 'No work on this standard yet — add a teacher check or assign practice.',
+      reportCard: 'Report card level', reportTip: 'Based only on work that counts on the report card.', noLevel: 'No level yet',
+      statuses: { not_yet: 'Not yet', approaching: 'Approaching', meets: 'Meets', exceeds: 'Exceeds' },
+      rep: { beginning: 'Beginning', developing: 'Developing', meets: 'Meets', exceeds: 'Exceeds' },
+      bands: { not_yet: 'below 50%', approaching: '50–74%', meets: '75–89%', exceeds: '90% or more' },
+      meta: '{{u}} sources · {{q}} questions', metaShort: '{{u}} of {{r}} sources · {{q}} questions',
+      trend: 'Score over time', trendEmpty: 'The trend appears after the first check.',
+      keyCounted: 'Counted', keyNot: 'Not counted', keyScore: 'Current score', keyOld: 'Old work', keyEarly: 'Early read',
+      nextTitle: 'Next step for this student',
+      next: {
+        met: 'Secure. Move on or give an extension task.',
+        approaching: 'Partly there. A short small-group practice should move them to Meets.',
+        reteach: 'Needs reteaching on this standard.',
+        assess: 'Not assessed yet. Check this standard first.',
+        early: 'Keep going — {{n}} more questions before a full score.'
+      },
+      buildPack: 'Build support pack', addGroup: 'Add to small group', assignPractice: 'Assign practice', scheduleRecheck: 'Schedule re-check',
+      copyPrompt: 'Copy AI prompt', copied: 'Copied', moreActions: 'More actions', moveOn: 'Moved on', supportStudent: 'Support this student',
+      teacherCheck: 'Record a teacher check', override: 'Change report card level', undo: 'Undo',
+      disabledEarly: 'Support actions unlock at 8 questions — {{n}} more needed.',
+      kinds: { live_lesson: 'Live lesson', google_form: 'Google Form quiz', in_app: 'In-app quiz', study_guide: 'Study guide PDF', full_pack: 'Full support pack' },
+      evidence: 'Evidence', inScore: 'In the score ({{n}})', usedSoFar: 'Used so far ({{n}})', notInScore: 'Not in the score ({{n}})',
+      counted: 'Counted', notCounted: 'Not counted',
+      reason: { beyond_sources: 'Newer work already gave enough sources', set_aside: 'You set it aside', pending: 'Still waiting to be marked' },
+      right: 'right', missed: 'Missed ({{n}})', correct: 'Correct ({{n}})',
+      setAsideBy: 'Set aside by Ms. Reem · 12 Dec', setAsideReason: 'Reason: student was absent for this check.',
+      sampleQ: 'Which sentence best states the theme?', sampleQNote: 'Chose B · Correct D',
+      types: { in_app_quiz: 'In-app quiz', google_form: 'Google Form quiz', live_lesson: 'Live lesson', teacher_check: 'Teacher check', standards_practice: 'Standards practice' },
+      emptyBox: 'No work on this standard yet — add a teacher check or assign practice.'
+    },
+    ar: {
+      locale: 'ar',
+      kicker: 'أدلة الطالب', close: 'إغلاق',
+      student: 'ليلى حسن', stdCode: 'RL.5.2', std: 'حدّد مغزى القصة من تفاصيل النص.',
+      nav: 'الطلاب · 3 من 28', nav2: 'المعايير · 2 من 6', prevStudent: 'الطالب السابق', nextStudent: 'الطالب التالي', prevStd: 'المعيار السابق', nextStd: 'المعيار التالي',
+      of4: 'من 4', pctOf: '{{p}}% من النقاط',
+      ageToday: 'من اليوم', ageDays: 'قبل {{n}} يوم', ageWeeks: 'قبل {{n}} أسبوع', ageWeek1: 'قبل أسبوع',
+      oldWork: 'عمل قديم', oldNote: 'أحدث عمل مستخدم أقدم من 4 أسابيع. تبقى الدرجة كما هي.',
+      earlyRead: 'قراءة مبكرة', leaning: 'يميل إلى {{s}}', earlyNote: '{{n}} أسئلة حتى الآن — يلزم {{m}} أسئلة إضافية لدرجة كاملة.',
+      noScore: 'لا توجد درجة بعد', noEvidence: 'لا يوجد دليل بعد',
+      emptyNote: 'لا يوجد عمل على هذا المعيار بعد — أضِف تحقق معلم أو أسنِد تدريبًا.',
+      reportCard: 'مستوى بطاقة التقرير', reportTip: 'تعتمد فقط على الأعمال التي تُحتسب في بطاقة التقرير.', noLevel: 'بلا مستوى',
+      statuses: { not_yet: 'لم يتحقق بعد', approaching: 'يقترب', meets: 'يحقق', exceeds: 'يتجاوز' },
+      rep: { beginning: 'بداية', developing: 'نامٍ', meets: 'متحقق', exceeds: 'متجاوز' },
+      bands: { not_yet: 'أقل من 50%', approaching: '50–74%', meets: '75–89%', exceeds: '90% أو أكثر' },
+      meta: '{{u}} مصادر · {{q}} سؤالًا', metaShort: '{{u}} من {{r}} مصادر · {{q}} سؤالًا',
+      trend: 'الدرجة عبر الزمن', trendEmpty: 'يظهر التطور بعد أول تقييم.',
+      keyCounted: 'محتسب', keyNot: 'غير محتسب', keyScore: 'الدرجة الحالية', keyOld: 'عمل قديم', keyEarly: 'قراءة مبكرة',
+      nextTitle: 'الخطوة التالية لهذا الطالب',
+      next: {
+        met: 'متمكن. انتقل أو قدّم مهمة إثرائية.',
+        approaching: 'قريب إلى حد ما. تدريب قصير في مجموعة صغيرة ينقله إلى «يحقق».',
+        reteach: 'يحتاج إلى إعادة تدريس هذا المعيار.',
+        assess: 'لم يُقيَّم بعد. قيّم هذا المعيار أولًا.',
+        early: 'استمر — يلزم {{n}} أسئلة إضافية قبل الدرجة الكاملة.'
+      },
+      buildPack: 'أنشئ حزمة دعم', addGroup: 'أضِف إلى مجموعة صغيرة', assignPractice: 'أسنِد تدريبًا', scheduleRecheck: 'حدّد لإعادة التحقق',
+      copyPrompt: 'نسخ مطالبة الذكاء الاصطناعي', copied: 'تم النسخ', moreActions: 'إجراءات أخرى', moveOn: 'المتابعة', supportStudent: 'دعم هذا الطالب',
+      teacherCheck: 'تسجيل تحقق المعلم', override: 'تغيير المستوى المبلَّغ', undo: 'تراجع',
+      disabledEarly: 'تُفتح إجراءات الدعم عند 8 أسئلة — يلزم {{n}} أسئلة إضافية.',
+      kinds: { live_lesson: 'درس مباشر', google_form: 'نموذج Google', in_app: 'أسئلة داخل التطبيق', study_guide: 'دليل دراسة PDF', full_pack: 'حزمة دعم كاملة' },
+      evidence: 'الأدلة', inScore: 'محتسبة في الدرجة ({{n}})', usedSoFar: 'المستخدمة حتى الآن ({{n}})', notInScore: 'غير محتسبة ({{n}})',
+      counted: 'محتسبة', notCounted: 'غير محتسبة',
+      reason: { beyond_sources: 'الأعمال الأحدث أعطت مصادر كافية', set_aside: 'قمت بتنحيتها', pending: 'ما زال بانتظار التصحيح' },
+      right: 'صحيحة', missed: 'أخطأ فيها ({{n}})', correct: 'صحيحة ({{n}})',
+      setAsideBy: 'نحّتها المعلمة ريم · 12 ديسمبر', setAsideReason: 'السبب: الطالب كان غائبًا عن هذا الاختبار.',
+      sampleQ: 'أي جملة تعبّر عن مغزى القصة؟', sampleQNote: 'اختار B · الصحيح D',
+      types: { in_app_quiz: 'اختبار قصير في التطبيق', google_form: 'نموذج Google', live_lesson: 'درس مباشر', teacher_check: 'تحقق المعلم', standards_practice: 'تدريب على المعيار' },
+      emptyBox: 'لا يوجد عمل على هذا المعيار بعد — أضِف تحقق معلم أو أسنِد تدريبًا.'
+    }
+  };
+
+  var DATA = {
+    exceeds: {
+      score: '4.00', pct: 93, status: 'exceeds', ageDays: 9, used: 2, requested: 2, questions: 14, report: 'exceeds',
+      next: 'met', actions: ['assignPractice', 'copyPrompt'],
+      ev: [
+        { id: 'e1', date: '2026-12-09', type: 'in_app_quiz', title: 'Theme and moral check', right: 9, total: 10, counted: true },
+        { id: 'e2', date: '2026-12-04', type: 'live_lesson', title: 'Finding the theme in a fable', right: 4, total: 4, counted: true },
+        { id: 'e3', date: '2026-11-20', type: 'standards_practice', title: 'Quick practice: theme clues', right: 4, total: 8, counted: false, reason: 'beyond_sources' }
+      ],
+      trend: [{ date: '2026-11-06', pct: 45, kind: 'not' }, { date: '2026-11-20', pct: 50, kind: 'not' }, { date: '2026-12-04', pct: 100, kind: 'counted' }, { date: '2026-12-09', pct: 90, kind: 'counted' }]
+    },
+    meets: {
+      score: '3.33', pct: 80, status: 'meets', ageDays: 15, used: 2, requested: 2, questions: 15, report: 'meets',
+      next: 'met', actions: ['assignPractice', 'copyPrompt'],
+      ev: [
+        { id: 'm1', date: '2026-12-03', type: 'google_form', title: 'Theme exit quiz', right: 7, total: 9, counted: true },
+        { id: 'm2', date: '2026-11-29', type: 'in_app_quiz', title: 'Story details to theme', right: 5, total: 6, counted: true },
+        { id: 'm3', date: '2026-11-22', type: 'standards_practice', title: 'Practice: theme clues', right: 6, total: 10, counted: false, reason: 'beyond_sources' },
+        { id: 'm4', date: '2026-11-16', type: 'teacher_check', title: 'Oral exit ticket', right: 1, total: 4, counted: false, reason: 'set_aside' }
+      ],
+      trend: [{ date: '2026-11-02', pct: 40, kind: 'not' }, { date: '2026-11-16', pct: 25, kind: 'not' }, { date: '2026-11-22', pct: 60, kind: 'not' }, { date: '2026-11-29', pct: 83, kind: 'counted' }, { date: '2026-12-03', pct: 78, kind: 'counted' }]
+    },
+    approaching: {
+      score: '2.40', pct: 60, status: 'approaching', ageDays: 5, used: 2, requested: 2, questions: 15, report: 'developing',
+      next: 'approaching', actions: ['addGroup', 'scheduleRecheck', 'copyPrompt'],
+      ev: [
+        { id: 'a1', date: '2026-12-13', type: 'in_app_quiz', title: 'Theme check 2', right: 5, total: 8, counted: true },
+        { id: 'a2', date: '2026-12-11', type: 'google_form', title: 'Theme check 1', right: 4, total: 7, counted: true },
+        { id: 'a3', date: '2026-12-01', type: 'standards_practice', title: 'Practice: theme clues', right: 2, total: 6, counted: false, reason: 'beyond_sources' }
+      ],
+      trend: [{ date: '2026-11-12', pct: 30, kind: 'not' }, { date: '2026-12-01', pct: 33, kind: 'not' }, { date: '2026-12-11', pct: 57, kind: 'counted' }, { date: '2026-12-13', pct: 63, kind: 'counted' }]
+    },
+    not_yet: {
+      score: '1.20', pct: 30, status: 'not_yet', ageDays: 3, used: 2, requested: 2, questions: 10, report: 'beginning',
+      next: 'reteach', actions: ['buildPack', 'addGroup', 'scheduleRecheck', 'copyPrompt'], more: ['moveOn', 'supportStudent'],
+      ev: [
+        { id: 'n1', date: '2026-12-15', type: 'in_app_quiz', title: 'Theme check 2', right: 2, total: 7, counted: true },
+        { id: 'n2', date: '2026-12-14', type: 'live_lesson', title: 'Theme in a fable', right: 1, total: 3, counted: true },
+        { id: 'n3', date: '2026-12-01', type: 'standards_practice', title: 'Practice: theme clues', right: 3, total: 5, counted: false, reason: 'beyond_sources' },
+        { id: 'n4', date: '2026-12-08', type: 'teacher_check', title: 'Oral exit check', right: 1, total: 4, counted: false, reason: 'set_aside' }
+      ],
+      trend: [{ date: '2026-11-10', pct: 20, kind: 'not' }, { date: '2026-12-01', pct: 60, kind: 'not' }, { date: '2026-12-14', pct: 33, kind: 'counted' }, { date: '2026-12-15', pct: 29, kind: 'counted' }]
+    },
+    early: {
+      score: '~1.20', pct: 30, status: null, leaning: 'approaching', ageDays: 1, used: 1, requested: 2, questions: 3, needed: 5, report: null,
+      early: true, next: 'early', actions: ['assignPractice', 'buildPackDisabled'],
+      ev: [
+        { id: 'r1', date: '2026-12-17', type: 'in_app_quiz', title: 'Theme warm-up', right: 1, total: 3, counted: true, early: true },
+        { id: 'r2', date: '2026-12-09', type: 'standards_practice', title: 'Practice: theme clues', right: 3, total: 6, counted: false, reason: 'beyond_sources' }
+      ],
+      trend: [{ date: '2026-12-09', pct: 50, kind: 'not' }, { date: '2026-12-17', pct: 30, kind: 'early' }]
+    },
+    old: {
+      score: '3.33', pct: 80, status: 'meets', ageDays: 44, used: 2, requested: 2, questions: 15, report: 'meets', stale: true,
+      next: 'met', actions: ['assignPractice', 'copyPrompt'],
+      ev: [
+        { id: 'o1', date: '2026-11-04', type: 'google_form', title: 'Theme exit quiz', right: 7, total: 9, counted: true, stale: true },
+        { id: 'o2', date: '2026-10-28', type: 'in_app_quiz', title: 'Story details to theme', right: 5, total: 6, counted: true, stale: true },
+        { id: 'o3', date: '2026-10-20', type: 'standards_practice', title: 'Practice: theme clues', right: 6, total: 10, counted: false, reason: 'beyond_sources' }
+      ],
+      trend: [{ date: '2026-10-06', pct: 40, kind: 'not' }, { date: '2026-10-20', pct: 60, kind: 'not' }, { date: '2026-10-28', pct: 83, kind: 'counted' }, { date: '2026-11-04', pct: 78, kind: 'counted' }]
+    },
+    empty: {
+      score: '–', pct: null, status: 'none', ageDays: null, used: 0, requested: 2, questions: 0, report: null,
+      next: 'assess', actions: ['teacherCheck', 'assignPractice'], empty: true,
+      ev: [], trend: []
+    }
+  };
+
+  function fmt(str, vals) {
+    var out = String(str == null ? '' : str);
+    Object.keys(vals || {}).forEach(function (k) { out = out.split('{{' + k + '}}').join(vals[k]); });
+    return out;
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function scale4(pct) {
+    var p = Math.max(0, Math.min(100, Number(pct) || 0));
+    var v;
+    if (p >= 90) v = 4;
+    else if (p >= 75) v = 3 + (p - 75) / 15;
+    else if (p >= 50) v = 2 + (p - 50) / 25;
+    else v = 2 * (p / 50);
+    return Math.floor(v * 100 + 1e-9) / 100;
+  }
+  function fmtDate(iso, locale) {
+    try {
+      return new Intl.DateTimeFormat(locale === 'ar' ? 'ar' : 'en-GB', { day: 'numeric', month: 'short' }).format(new Date(iso + 'T12:00:00'));
+    } catch (e) { return iso; }
+  }
+  function ageText(days, t) {
+    if (days == null) return '';
+    if (days >= 7) {
+      var w = Math.floor(days / 7);
+      return w === 1 ? t.ageWeek1 : fmt(t.ageWeeks, { n: w });
+    }
+    if (days >= 1) return fmt(t.ageDays, { n: days });
+    return t.ageToday;
+  }
+
+  function renderHead(t) {
+    var chevL = '<span class="aed-flip" aria-hidden="true">‹</span>';
+    var chevR = '<span class="aed-flip" aria-hidden="true">›</span>';
+    head.innerHTML =
+      '<div class="aed-head-top"><span class="aed-kicker">' + esc(t.kicker) + '</span>' +
+      '<button type="button" class="aed-x" data-act="noop" aria-label="' + esc(t.close) + '">×</button></div>' +
+      '<h2 class="aed-name">' + esc(t.student) + '</h2>' +
+      '<p class="aed-std"><b dir="ltr">' + esc(t.stdCode) + '</b> · <span dir="auto">' + esc(t.std) + '</span></p>' +
+      '<nav class="aed-nav" aria-label="' + esc(t.prevStudent) + '">' +
+        '<div class="aed-navgrp">' +
+          '<button type="button" class="aed-arrow" data-act="noop" aria-label="' + esc(t.prevStudent) + '">' + chevL + '</button>' +
+          '<span class="aed-navpos">' + esc(t.nav) + '</span>' +
+          '<button type="button" class="aed-arrow" data-act="noop" aria-label="' + esc(t.nextStudent) + '">' + chevR + '</button>' +
+        '</div>' +
+        '<div class="aed-navgrp">' +
+          '<button type="button" class="aed-arrow" data-act="noop" aria-label="' + esc(t.prevStd) + '">' + chevL + '</button>' +
+          '<span class="aed-navpos">' + esc(t.nav2) + '</span>' +
+          '<button type="button" class="aed-arrow" data-act="noop" aria-label="' + esc(t.nextStd) + '">' + chevR + '</button>' +
+        '</div>' +
+      '</nav>';
+  }
+
+  function pctBar(d, t) {
+    if (d.empty) {
+      return '<div class="aed-pbar" role="img" aria-label="' + esc(t.noScore) + '">' +
+        '<div class="aed-track"><span class="seg s-not"></span><span class="seg s-app"></span><span class="seg s-met"></span><span class="seg s-exc"></span>' +
+        '<span class="aed-tick" style="inset-inline-start:50%"></span><span class="aed-tick" style="inset-inline-start:75%"></span><span class="aed-tick" style="inset-inline-start:90%"></span></div>' +
+        '<div class="aed-ticks"><span style="inset-inline-start:50%">2.00</span><span style="inset-inline-start:75%">3.00</span><span style="inset-inline-start:90%">4.00</span></div></div>';
+    }
+    var label = d.early ? t.earlyRead : t.statuses[d.status];
+    return '<div class="aed-pbar" role="img" aria-label="' + esc(fmt(t.pctOf, { p: d.pct }) + ' · ' + label) + '">' +
+      '<div class="aed-track">' +
+        '<span class="seg s-not"></span><span class="seg s-app"></span><span class="seg s-met"></span><span class="seg s-exc"></span>' +
+        '<span class="aed-fill' + (d.early ? ' is-early' : '') + '" style="inline-size:' + d.pct + '%"></span>' +
+        '<span class="aed-tick" style="inset-inline-start:50%"></span><span class="aed-tick" style="inset-inline-start:75%"></span><span class="aed-tick" style="inset-inline-start:90%"></span>' +
+        '<span class="aed-mark' + (d.early ? ' is-early' : '') + '" style="inset-inline-start:' + d.pct + '%"></span>' +
+      '</div>' +
+      '<div class="aed-ticks"><span style="inset-inline-start:50%">2.00</span><span style="inset-inline-start:75%">3.00</span><span style="inset-inline-start:90%">4.00</span></div>' +
+    '</div>';
+  }
+
+  function bandLegend(t) {
+    var order = ['not_yet', 'approaching', 'meets', 'exceeds'];
+    var cls = { not_yet: 't-not', approaching: 't-app', meets: 't-met', exceeds: 't-exc' };
+    return '<ul class="aed-bl" aria-label="' + esc(t.statuses.not_yet) + '">' + order.map(function (k) {
+      return '<li class="' + cls[k] + '"><i aria-hidden="true"></i><b>' + esc(t.statuses[k]) + '</b> ' + esc(t.bands[k]) + '</li>';
+    }).join('') + '</ul>';
+  }
+
+  function hero(d, t) {
+    var tone = d.early ? 'early' : (d.status || 'none');
+    var pill = '';
+    if (d.early) {
+      pill = '<span class="aed-pill is-early"><span class="aed-sym" aria-hidden="true">~</span>' + esc(t.earlyRead) + '</span>' +
+        '<span class="aed-lean">' + esc(fmt(t.leaning, { s: t.statuses[d.leaning] })) + '</span>';
+    } else if (d.status === 'none') {
+      pill = '<span class="aed-pill is-none"><span class="aed-sym" aria-hidden="true">–</span>' + esc(t.noEvidence) + '</span>';
+    } else {
+      pill = '<span class="aed-pill is-' + d.status + '"><span class="aed-sym" aria-hidden="true">' + SYM[d.status] + '</span>' + esc(t.statuses[d.status]) + '</span>';
+    }
+    var meta = '';
+    if (!d.empty) {
+      meta = d.used < d.requested ? fmt(t.metaShort, { u: d.used, r: d.requested, q: d.questions }) : fmt(t.meta, { u: d.used, q: d.questions });
+    }
+    var rep = d.report ? t.rep[d.report] : t.noLevel;
+    var out = '<section class="aed-card aed-hero is-' + tone + '" aria-label="' + esc(t.of4) + '">';
+    out += '<div class="aed-hero-top">';
+    out += '<div><div class="aed-score-row"><span class="aed-num" dir="ltr">' + esc(d.score) + '</span><span class="aed-of4">' + esc(t.of4) + '</span></div>';
+    out += '<div class="aed-age-row">';
+    if (d.pct != null) out += '<span class="aed-pct">' + esc(fmt(t.pctOf, { p: d.pct })) + '</span>';
+    if (d.ageDays != null) out += '<span class="aed-age">' + esc(ageText(d.ageDays, t)) + '</span>';
+    if (d.stale) out += '<span class="aed-old-chip">' + esc(t.oldWork) + '</span>';
+    out += '</div></div>';
+    out += '<div class="aed-statuswrap">' + pill + '</div>';
+    out += '</div>';
+    out += pctBar(d, t);
+    out += bandLegend(t);
+    out += '<div class="aed-metaline">';
+    if (meta) out += '<span>' + esc(meta) + '</span>'; else out += '<span></span>';
+    out += '<span class="aed-report"><span>' + esc(t.reportCard) + '</span> <b>' + esc(rep) + '</b>' +
+      '<button type="button" class="aed-info" title="' + esc(t.reportTip) + '" aria-label="' + esc(t.reportTip) + '">i</button></span>';
+    out += '</div>';
+    if (d.early) out += '<p class="aed-note">' + esc(fmt(t.earlyNote, { n: d.questions, m: d.needed })) + '</p>';
+    if (d.stale) out += '<p class="aed-note is-warn">' + esc(t.oldNote) + '</p>';
+    if (d.empty) out += '<p class="aed-note">' + esc(t.emptyNote) + '</p>';
+    out += '</section>';
+    return out;
+  }
+
+  var ACTION_LABEL = { buildPack: 'buildPack', addGroup: 'addGroup', assignPractice: 'assignPractice', scheduleRecheck: 'scheduleRecheck', teacherCheck: 'teacherCheck', moveOn: 'moveOn', supportStudent: 'supportStudent', buildPackDisabled: 'buildPack' };
+
+  function promptMenu(d, t) {
+    var kinds = ['live_lesson', 'google_form', 'in_app', 'study_guide', 'full_pack'];
+    var open = ui.menu;
+    var label = ui.copied ? t.copied : t.copyPrompt;
+    var out = '<div class="aed-menuwrap">';
+    out += '<button type="button" class="aed-btn" data-act="prompt" aria-haspopup="menu" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+      esc(label) + ' <span class="aed-caret aed-flip" aria-hidden="true">▾</span></button>';
+    if (open) {
+      out += '<div class="aed-menu" role="menu">' + kinds.map(function (k) {
+        return '<button type="button" role="menuitem" data-act="copy" data-kind="' + k + '">' + esc(t.kinds[k]) + '</button>';
+      }).join('') + '</div>';
+    }
+    out += '</div>';
+    return out;
+  }
+
+  function nextStep(d, t) {
+    var out = '<section class="aed-next" aria-label="' + esc(t.nextTitle) + '">';
+    out += '<h3 class="aed-h3">' + esc(t.nextTitle) + '</h3>';
+    out += '<p class="aed-next-text">' + esc(d.next === 'early' ? fmt(t.next.early, { n: d.needed }) : t.next[d.next]) + '</p>';
+    out += '<div class="aed-actions">';
+    (d.actions || []).forEach(function (key) {
+      if (key === 'copyPrompt') { out += promptMenu(d, t); return; }
+      if (key === 'buildPackDisabled') {
+        out += '<button type="button" class="aed-btn" aria-disabled="true" disabled>' + esc(t.buildPack) + '</button>';
+        return;
+      }
+      var primary = key === 'buildPack' || key === 'addGroup' || key === 'teacherCheck';
+      out += '<button type="button" class="aed-btn' + (primary ? ' is-primary' : '') + '" data-act="noop">' + esc(t[ACTION_LABEL[key]]) + '</button>';
+    });
+    out += '</div>';
+    if (d.actions && d.actions.indexOf('buildPackDisabled') >= 0) {
+      out += '<p class="aed-hintline">' + esc(fmt(t.disabledEarly, { n: d.needed })) + '</p>';
+    }
+    if (d.more && d.more.length) {
+      out += '<details class="aed-more"><summary>' + esc(t.moreActions) + '</summary><div class="aed-more-list">' +
+        d.more.map(function (k) { return '<button type="button" class="aed-btn" data-act="noop">' + esc(t[ACTION_LABEL[k]]) + '</button>'; }).join('') +
+        '</div></details>';
+    }
+    out += '</section>';
+    return out;
+  }
+
+  function chartSvg(d, t) {
+    if (!d.trend || !d.trend.length) {
+      return '<div class="aed-empty-trend">' + esc(t.trendEmpty) + '</div>';
+    }
+    var W = 360, H = 140, padT = 10, padB = 22, padL = 30, padR = 8;
+    var rtl = ui.lang === 'ar';
+    var plotW = W - padL - padR;
+    var plotH = H - padT - padB;
+    var yOf = function (v) { return padT + (1 - v / 4) * plotH; };
+    var n = d.trend.length;
+    var xOf = function (i) {
+      var frac = n === 1 ? 0.5 : i / (n - 1);
+      return rtl ? (W - padR - frac * plotW) : (padL + frac * plotW);
+    };
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(t.trend) + '">';
+    var bands = [[0, 2, 'var(--risk-dot)'], [2, 3, 'var(--app-dot)'], [3, 4, 'var(--met-dot)']];
+    bands.forEach(function (b) {
+      var y1 = yOf(b[1]), y2 = yOf(b[0]);
+      svg += '<rect x="' + padL + '" y="' + y1.toFixed(1) + '" width="' + plotW + '" height="' + (y2 - y1).toFixed(1) + '" fill="' + b[2] + '" opacity="0.06"/>';
+    });
+    [0, 2, 3, 4].forEach(function (v) {
+      var y = yOf(v);
+      svg += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="var(--line)" stroke-width="1"/>';
+      var tx = rtl ? W - 2 : 2;
+      var anchor = rtl ? 'end' : 'start';
+      svg += '<text x="' + tx + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="' + anchor + '" font-size="10" font-weight="600" fill="var(--muted)" style="font-variant-numeric:tabular-nums">' + v.toFixed(2) + '</text>';
+    });
+    var colorFor = function (d2) { return d2.early ? 'var(--early-ink)' : 'var(--st-dot)'; };
+    var counted = d.trend.filter(function (p) { return p.kind === 'counted'; });
+    if (counted.length > 1) {
+      var pathPts = counted.map(function (p) {
+        return xOf(d.trend.indexOf(p)).toFixed(1) + ',' + yOf(scale4(p.pct)).toFixed(1);
+      }).join(' ');
+      svg += '<polyline fill="none" stroke="var(--st-dot)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="' + pathPts + '" opacity="0.9"/>';
+    }
+    if (d.pct != null) {
+      var cy = yOf(scale4(d.pct));
+      svg += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + cy.toFixed(1) + '" y2="' + cy.toFixed(1) + '" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.55"/>';
+    }
+    d.trend.forEach(function (p, i) {
+      var x = xOf(i), y = yOf(scale4(p.pct));
+      var tip = fmtDate(p.date, t.locale) + ' · ' + scale4(p.pct).toFixed(2) + ' · ' + (p.kind === 'counted' ? t.keyCounted : p.kind === 'early' ? t.keyEarly : t.keyNot);
+      if (p.kind === 'counted') {
+        if (d.stale) {
+          svg += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4.5" fill="var(--card)" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="2.5 2"><title>' + esc(tip) + '</title></circle>';
+        } else {
+          svg += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="5" fill="var(--st-dot)" stroke="var(--card)" stroke-width="2"><title>' + esc(tip) + '</title></circle>';
+        }
+      } else if (p.kind === 'early') {
+        svg += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="5" fill="var(--early-bg)" stroke="var(--early-ink)" stroke-width="1.75" stroke-dasharray="3 2.5"><title>' + esc(tip) + '</title></circle>';
+      } else {
+        svg += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3.5" fill="var(--card)" stroke="var(--muted)" stroke-width="1.5"><title>' + esc(tip) + '</title></circle>';
+      }
+      var lx = Math.max(padL - 4, Math.min(W - padR + 4, x));
+      svg += '<text x="' + lx.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="9.5" fill="var(--muted)">' + esc(fmtDate(p.date, t.locale)) + '</text>';
+    });
+    svg += '</svg>';
+    var key = '<ul class="aed-key">' +
+      '<li><span class="kd" style="background:var(--st-dot)"></span>' + esc(t.keyCounted) + '</li>' +
+      '<li><span class="kd ko"></span>' + esc(t.keyNot) + '</li>' +
+      (d.early ? '<li><span class="kd" style="background:var(--early-bg);border:1.5px dashed var(--early-ink)"></span>' + esc(t.keyEarly) + '</li>' : '') +
+      (d.stale ? '<li><span class="kd kd-old"></span>' + esc(t.keyOld) + '</li>' : '') +
+      (d.empty ? '' : '<li><span class="kd kd-dash"></span>' + esc(t.keyScore + ' ' + d.score.replace('~', '')) + '</li>') +
+      '</ul>';
+    return svg + key;
+  }
+
+  function evRow(ev, d, t) {
+    var expandable = ev.counted || ev.reason === 'set_aside';
+    var open = !!ui.open[ev.id];
+    var date = fmtDate(ev.date, t.locale);
+    var missed = Math.max(0, ev.total - ev.right);
+    var badge = '';
+    if (ev.counted) {
+      badge += ev.early
+        ? '<span class="badge is-early"><span aria-hidden="true">~</span> ' + esc(t.earlyRead) + '</span>'
+        : '<span class="badge is-count"><span aria-hidden="true">✓</span> ' + esc(t.counted) + '</span>';
+      if (ev.stale) badge += '<span class="badge is-old">' + esc(t.oldWork) + '</span>';
+    } else {
+      badge += '<span class="badge is-skip"><span aria-hidden="true">–</span> ' + esc(t.notCounted) + '</span>' +
+        '<span class="aed-reason">' + esc(t.reason[ev.reason] || '') + '</span>';
+    }
+    var out = '<li class="aed-ev' + (ev.counted ? '' : ' is-skip') + (ev.stale ? ' is-old' : '') + '">';
+    out += '<button type="button" class="aed-ev-head" data-act="toggle-ev" data-id="' + ev.id + '" aria-expanded="' + (open ? 'true' : 'false') + '"' + (expandable ? '' : ' disabled') + '>' +
+      '<span class="aed-ev-main"><span class="aed-ev-meta">' + esc(date) + ' · ' + esc(t.types[ev.type]) + '</span>' +
+      '<span class="aed-ev-title" dir="auto">' + esc(ev.title) + '</span></span>' +
+      '<span class="aed-ev-score" dir="ltr">' + ev.right + ' / ' + ev.total + '</span>' +
+      '<span class="aed-ev-rightword">' + esc(t.right) + '</span>' +
+      (expandable ? '<span class="aed-chev aed-flip" aria-hidden="true">' + (open ? '▾' : '▸') + '</span>' : '') +
+    '</button>';
+    out += '<div class="aed-ev-badges">' + badge + '</div>';
+    if (open) {
+      out += '<div class="aed-ev-more">';
+      if (ev.counted && !ev.early) {
+        if (missed > 0) {
+          out += '<div class="aed-q"><span class="aed-quote" dir="ltr">Q4</span><span dir="auto">' + esc(t.sampleQ) + '</span><span class="aed-q-note" dir="auto">' + esc(t.sampleQNote) + '</span></div>';
+        }
+        out += '<button type="button" class="aed-link" data-act="noop"><span class="aed-flip" aria-hidden="true">▸</span> ' + esc(fmt(t.correct, { n: ev.right })) + '</button>';
+        if (missed > 0) {
+          out += '<button type="button" class="aed-link" data-act="noop"><span class="aed-flip" aria-hidden="true">▸</span> ' + esc(fmt(t.missed, { n: missed })) + '</button>';
+        }
+      } else if (ev.reason === 'set_aside') {
+        out += '<p class="aed-why">' + esc(t.setAsideBy) + '</p>' +
+          '<p class="aed-why">' + esc(t.setAsideReason) + '</p>' +
+          '<button type="button" class="aed-link" data-act="noop">' + esc(t.undo) + '</button>';
+      }
+      out += '</div>';
+    }
+    out += '</li>';
+    return out;
+  }
+
+  function evidence(d, t) {
+    var out = '<section class="aed-sec" aria-label="' + esc(t.evidence) + '">';
+    out += '<h3 class="aed-h3">' + esc(t.evidence) + '</h3>';
+    if (!d.ev.length) {
+      out += '<div class="aed-emptybox">' + esc(t.emptyBox) + '</div></section>';
+      return out;
+    }
+    var counted = d.ev.filter(function (e) { return e.counted; });
+    var skipped = d.ev.filter(function (e) { return !e.counted; });
+    var usedLabel = d.early ? t.usedSoFar : t.inScore;
+    if (counted.length) {
+      out += '<div class="aed-group"><span class="aed-gd ' + (d.early ? 'g-early' : 'g-met') + '" aria-hidden="true">' + (d.early ? '~' : '✓') + '</span>' + esc(fmt(usedLabel, { n: counted.length })) + '</div>';
+      out += '<ul class="aed-evlist">' + counted.map(function (e) { return evRow(e, d, t); }).join('') + '</ul>';
+    }
+    if (skipped.length) {
+      out += '<div class="aed-group"><span class="aed-gd g-none" aria-hidden="true">–</span>' + esc(fmt(t.notInScore, { n: skipped.length })) + '</div>';
+      out += '<ul class="aed-evlist">' + skipped.map(function (e) { return evRow(e, d, t); }).join('') + '</ul>';
+    }
+    out += '</section>';
+    return out;
+  }
+
+  function render() {
+    var d = DATA[ui.state];
+    var t = T[ui.lang];
+    var scroll = body.scrollTop;
+
+    root.setAttribute('data-theme', ui.theme);
+    stage.setAttribute('dir', ui.lang === 'ar' ? 'rtl' : 'ltr');
+    drawer.style.setProperty('--dw', ui.width + 'px');
+    var tone = d.early ? 'early' : (d.status || 'none');
+    drawer.style.setProperty('--st-ink', 'var(' + TONE[tone][0] + ')');
+    drawer.style.setProperty('--st-bg', 'var(' + TONE[tone][1] + ')');
+    drawer.style.setProperty('--st-dot', 'var(' + TONE[tone][2] + ')');
+
+    renderHead(t);
+
+    var html = '';
+    html += hero(d, t);
+    html += nextStep(d, t);
+    html += '<section class="aed-sec" aria-label="' + esc(t.trend) + '"><h3 class="aed-h3">' + esc(t.trend) + '</h3><div class="aed-chartcard">' + chartSvg(d, t) + '</div></section>';
+    html += evidence(d, t);
+    html += '<footer class="aed-footlinks">' +
+      (d.empty ? '' : '<button type="button" class="aed-link" data-act="noop">' + esc(t.teacherCheck) + '</button><span class="sep" aria-hidden="true">·</span>') +
+      '<button type="button" class="aed-link" data-act="noop">' + esc(t.override) + '</button></footer>';
+    body.innerHTML = html;
+    body.scrollTop = scroll;
+
+    note.innerHTML = '<b>What is new here:</b> one hero card (score, status, band bar, report level), a score-over-time chart, and one evidence list split into <b>in the score</b> and <b>not in the score</b> with the reason beside each item. Status never relies on colour alone: every pill and badge carries a symbol and a word. All text pairs are at or above 4.5:1 in both themes.';
+
+    // Sync pressed states on controls
+    var segs = root.querySelectorAll('.aed-seg button');
+    Array.prototype.forEach.call(segs, function (b) {
+      var act = b.getAttribute('data-act');
+      var val = b.getAttribute('data-val');
+      var on = (act === 'state' && val === ui.state) || (act === 'lang' && val === ui.lang) || (act === 'theme' && val === ui.theme) || (act === 'width' && val === String(ui.width));
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function onAct(act, el, ev) {
+    if (act === 'state') { ui.state = el.getAttribute('data-val'); ui.menu = false; ui.open = {}; ui.copied = ''; render(); }
+    else if (act === 'lang') { ui.lang = el.getAttribute('data-val'); ui.menu = false; render(); }
+    else if (act === 'theme') { ui.theme = el.getAttribute('data-val'); render(); }
+    else if (act === 'width') { ui.width = Number(el.getAttribute('data-val')); render(); }
+    else if (act === 'prompt') { ui.menu = !ui.menu; render(); ev.stopPropagation(); }
+    else if (act === 'copy') {
+      ui.menu = false; ui.copied = el.getAttribute('data-kind'); render();
+      window.setTimeout(function () { if (ui.copied) { ui.copied = ''; render(); } }, 1600);
+    }
+    else if (act === 'toggle-ev') {
+      var id = el.getAttribute('data-id');
+      // One open row at a time keeps the list calm.
+      ui.open = ui.open[id] ? {} : (function () { var o = {}; o[id] = true; return o; })();
+      render();
+    }
+    else if (act === 'noop') { /* mock buttons do nothing */ }
+  }
+
+  root.addEventListener('click', function (ev) {
+    var el = ev.target.closest ? ev.target.closest('[data-act]') : null;
+    if (!el || !root.contains(el)) {
+      if (ui.menu) { ui.menu = false; render(); }
+      return;
+    }
+    onAct(el.getAttribute('data-act'), el, ev);
+  });
+
+  render();
+})();
+</script>
+</div>
