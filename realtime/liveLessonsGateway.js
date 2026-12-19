@@ -2,7 +2,6 @@ import jwt from "jsonwebtoken";
 import { isIssuedBeforeSessionsEnded, isRefreshTokenPayload } from "../utils/accessTokenPolicy.js";
 import process from "node:process";
 import { clearInterval, clearTimeout, setInterval, setTimeout } from "node:timers";
-import { URL } from "node:url";
 import { WebSocketServer } from "ws";
 import Class from "../models/Class.js";
 import User from "../models/User.js";
@@ -40,8 +39,22 @@ import {
   resolveLiveQuestionForStudent,
   sanitizeLiveAnswer,
 } from "../services/liveLessonQuestionService.js";
+import {
+  LIVENESS_INTERVAL_MS,
+  createKeyedQueue,
+  isSessionIdShape,
+  markAlive,
+  outgoingDecision,
+  rejectUpgrade,
+  runLivenessRound,
+  upgradePathname,
+} from "./socketSafety.js";
 
 const AUTH_TIMEOUT_MS = 10000;
+// Answers are at most 4,000 characters and voice offers at most 32 KB, so 64 KB covers
+// every real message; the old 1 MB let one client make the server parse a megabyte.
+const MAX_MESSAGE_BYTES = 64 * 1024;
+export const LIVE_LESSONS_UPGRADE_PATH = "/ws/live-lessons";
 const HEARTBEAT_TIMEOUT_MS = 15000;
 const RATE_WINDOW_MS = 60 * 1000;
 // Presence frames repeat on a timer for every student, so they may reuse a recently
@@ -60,11 +73,29 @@ const sessionSockets = new Map();
 const studentPresence = new Map();
 const studentStatuses = new Map();
 const cursorSpotlights = new Map();
+// Teacher actions for one session run one at a time (see createKeyedQueue).
+const sessionActionQueue = createKeyedQueue();
+// Fields every presence path needs; the lesson copy (all slides) is left in the database.
+const PRESENCE_SESSION_FIELDS = "-lessonSnapshot";
 
 const socketKey = (sessionId, studentId) => `${sessionId}:${studentId}`;
 const sessionKey = (sessionId) => String(sessionId);
-const send = (socket, payload) => {
-  if (socket.readyState === OPEN) socket.send(JSON.stringify(payload));
+const send = (socket, payload, { droppable = false } = {}) => {
+  if (socket.readyState !== OPEN) return;
+  const decision = outgoingDecision(socket.bufferedAmount, { droppable });
+  if (decision === "skip") return;
+  if (decision === "drop") {
+    logger.warn("live_lesson_socket_too_slow", {
+      userId: socket.__liveUserId,
+      sessionId: socket.__liveSessionId,
+      bufferedAmount: socket.bufferedAmount,
+    });
+    // terminate fires "close", which removes the socket from its room; the client
+    // reconnects and gets the current state in one message.
+    socket.terminate();
+    return;
+  }
+  socket.send(JSON.stringify(payload));
 };
 
 const takeRateToken = (socket, bucket) => {
@@ -118,7 +149,7 @@ const broadcast = (sessionId, payload, teacherOnly = false) => {
 
 const broadcastCursorSpotlight = (sessionId, spotlight) => {
   for (const socket of sessionSockets.get(sessionKey(sessionId)) || []) {
-    send(socket, { type: "cursor:spotlight", data: spotlight });
+    send(socket, { type: "cursor:spotlight", data: spotlight }, { droppable: spotlight.visible });
   }
 };
 
@@ -351,6 +382,16 @@ const persistPresence = async (session, socket, action, reason) => {
 
 const handleAction = async (socket, message) => {
   const { action, data = {}, requestId } = message;
+  // A heartbeat from a socket that never went quiet only proves the socket is alive, so it
+  // touches no database. Every student sends one every 5 seconds.
+  if (action === "presence:ping" && !socket.__heartbeatLost) {
+    if (socket.__liveSessionEnded) {
+      return fail(socket, requestId, "SESSION_ENDED", "This session has ended.");
+    }
+    socket.__lastPingAt = Date.now();
+    return send(socket, { type: "ack", requestId, ok: true });
+  }
+  const presenceOnly = ["presence:ping", "presence:away", "presence:back"].includes(action);
   const cacheable = action === "presence:ping" || action === "session:state";
   const cached = socket.__liveSessionCache;
   let session = cacheable
@@ -359,11 +400,16 @@ const handleAction = async (socket, message) => {
     ? cached.session
     : null;
   if (!session) {
-    session = await LiveSession.findOne({
+    const query = LiveSession.findOne({
       _id: socket.__liveSessionId,
       school: socket.__liveSchoolId,
     });
-    if (session) socket.__liveSessionCache = { id: String(session._id), at: Date.now(), session };
+    // Presence only writes an event and refreshes the roster, so it leaves every slide of the
+    // lesson copy in the database. A partial document is never cached for other actions.
+    session = presenceOnly ? await query.select(PRESENCE_SESSION_FIELDS) : await query;
+    if (session && !presenceOnly) {
+      socket.__liveSessionCache = { id: String(session._id), at: Date.now(), session };
+    }
   }
   if (!session) return fail(socket, requestId, "NOT_FOUND", "Live session not found.");
   if (session.status === "ended" && action !== "session:state") {
@@ -624,8 +670,18 @@ const handleAction = async (socket, message) => {
     await appendLiveEvent(session, "results:revealed", { role: "teacher", userId: socket.__liveUserId }, { slideId: String(slide._id) });
   } else if (action === "session:end") {
     if (session.status === "waiting") return fail(socket, requestId, "BAD_STATE", "Start the session before ending it.");
+    // The REST end button can run at the same moment. Only the first to flip the status
+    // ends the lesson, so the end event and the billing run once.
+    const endedAt = new Date();
+    const claimed = await LiveSession.updateOne(
+      { _id: session._id, school: session.school, status: "live" },
+      { $set: { status: "ended", endedAt } },
+    );
+    if (!claimed.modifiedCount) {
+      return fail(socket, requestId, "SESSION_ENDED", "This session has already ended.");
+    }
     session.status = "ended";
-    session.endedAt = new Date();
+    session.endedAt = endedAt;
     resumeLiveSessionPause(session, session.endedAt);
     session.questionOpen = false;
     session.studentsFullscreen = false;
@@ -699,14 +755,14 @@ const canObserveSession = async (user, session) => {
 };
 
 export const initLiveLessonsGateway = (httpServer) => {
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024 });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
   httpServer.on("upgrade", (request, socket, head) => {
-    const pathname = new URL(request.url, "http://localhost").pathname;
-    if (pathname !== "/ws/live-lessons") return;
+    // An unreadable address returns null here instead of throwing; the server's last
+    // upgrade listener closes it.
+    if (upgradePathname(request) !== LIVE_LESSONS_UPGRADE_PATH) return;
     if (!isAllowedRequestOrigin(request.headers.origin)) {
       logger.warn("live_lessons_origin_blocked", { origin: request.headers.origin });
-      socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
-      socket.destroy();
+      rejectUpgrade(socket, "403 Forbidden");
       return;
     }
     wss.handleUpgrade(request, socket, head, (webSocket) => {
@@ -716,6 +772,8 @@ export const initLiveLessonsGateway = (httpServer) => {
 
   wss.on("connection", (socket) => {
     connections.add(socket);
+    markAlive(socket);
+    socket.on("pong", () => markAlive(socket));
     let isAuthenticated = false;
     const timeout = setTimeout(() => {
       if (!isAuthenticated) socket.close(1008, "Authentication timeout");
@@ -754,6 +812,9 @@ export const initLiveLessonsGateway = (httpServer) => {
         if (message.type === "join") {
           if (!takeRateToken(socket, "join")) {
             return fail(socket, message.requestId, "RATE_LIMITED", "Too many join attempts. Wait a moment and try again.");
+          }
+          if (!isSessionIdShape(message.sessionId)) {
+            return fail(socket, message.requestId, "NOT_FOUND", "Live session not found.");
           }
           const session = await LiveSession.findOne({
             _id: message.sessionId,
@@ -824,7 +885,13 @@ export const initLiveLessonsGateway = (httpServer) => {
           if (!takeRateToken(socket, "action")) {
             return fail(socket, message.requestId, "RATE_LIMITED", "Too many live lesson actions. Wait a moment and try again.");
           }
-          await handleAction(socket, message);
+          // Teacher actions change the session, so one session's run in the order they
+          // arrived. Student answers and heartbeats don't wait behind them.
+          if (socket.__liveRole !== "student") {
+            await sessionActionQueue.run(sessionKey(socket.__liveSessionId), () => handleAction(socket, message));
+          } else {
+            await handleAction(socket, message);
+          }
           return;
         }
         fail(socket, message.requestId, "VALIDATION", "Unknown live lesson message.");
@@ -864,7 +931,8 @@ export const initLiveLessonsGateway = (httpServer) => {
         }
         if (previousStatus !== "disconnected") {
           void (async () => {
-            const session = await LiveSession.findOne({ _id: sessionId, school: socket.__liveSchoolId });
+            const session = await LiveSession.findOne({ _id: sessionId, school: socket.__liveSchoolId })
+              .select(PRESENCE_SESSION_FIELDS);
             if (!session) return;
             await appendLiveEvent(
               session,
@@ -908,6 +976,7 @@ export const initLiveLessonsGateway = (httpServer) => {
         statuses.set(String(socket.__liveUserId), otherActiveTab ? "in_lesson" : "disconnected");
         studentStatuses.set(sessionKey(sessionId), statuses);
         void LiveSession.findOne({ _id: sessionId, school: socket.__liveSchoolId })
+          .select(PRESENCE_SESSION_FIELDS)
           .then(async (session) => {
             if (!session) return;
             if (!otherActiveTab) {
@@ -930,7 +999,17 @@ export const initLiveLessonsGateway = (httpServer) => {
       }
     }
   }, 5000);
-  wss.on("close", () => clearInterval(sweepTimer));
+  // Phones that lose signal often never send a close frame. Without a ping their socket
+  // stays in the room and keeps buffering every broadcast until the OS gives up.
+  const livenessTimer = setInterval(() => {
+    const ended = runLivenessRound(wss.clients);
+    if (ended) logger.info("live_lesson_dead_sockets_closed", { count: ended });
+  }, LIVENESS_INTERVAL_MS);
+  livenessTimer.unref?.();
+  wss.on("close", () => {
+    clearInterval(sweepTimer);
+    clearInterval(livenessTimer);
+  });
   logger.info("live_lessons_websocket_started", { path: "/ws/live-lessons" });
   return wss;
 };

@@ -149,8 +149,9 @@ import { scheduleDueSpellingRetestQuizzes } from "./services/spellingRetestQuizS
 import { activateDueScheduledSpellingSessions } from "./services/spellingSessionService.js";
 import { processAttendanceRemindersForEnabledSchools } from "./controllers/attendanceReminderController.js";
 import { runCurriculumImportJobCycle } from "./jobs/curriculumAiImportJobRunner.js";
-import { initRealtimeGateway } from "./realtime/realtimeGateway.js";
-import { initLiveLessonsGateway } from "./realtime/liveLessonsGateway.js";
+import { REALTIME_UPGRADE_PATH, initRealtimeGateway } from "./realtime/realtimeGateway.js";
+import { LIVE_LESSONS_UPGRADE_PATH, initLiveLessonsGateway } from "./realtime/liveLessonsGateway.js";
+import { installUpgradeFallback } from "./realtime/socketSafety.js";
 import { validateTenantIsolation } from "./utils/validateTenantIsolation.js";
 import { allowedOrigins, isAllowedRequestOrigin } from "./utils/requestOrigins.js";
 import { allowedRequestHeaders } from "./config/corsHeaders.js";
@@ -490,6 +491,12 @@ const INBOX_ASSISTANT_JOB_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
 const httpServer = createServer(app);
 initRealtimeGateway(httpServer);
 if (liveLessonsEnabled) initLiveLessonsGateway(httpServer);
+// Last upgrade listener: close any WebSocket request no gateway serves, including one whose
+// address can't be read, so it never hangs open or reaches the crash handler.
+installUpgradeFallback(
+  httpServer,
+  new Set([REALTIME_UPGRADE_PATH, ...(liveLessonsEnabled ? [LIVE_LESSONS_UPGRADE_PATH] : [])]),
+);
 
 // BE-040: Track all interval handles for graceful shutdown
 const activeIntervals = [];

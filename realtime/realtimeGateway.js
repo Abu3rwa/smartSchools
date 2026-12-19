@@ -3,11 +3,12 @@ import { isIssuedBeforeSessionsEnded, isRefreshTokenPayload } from '../utils/acc
 import { WebSocketServer } from 'ws';
 import process from 'node:process';
 import { clearTimeout, setTimeout } from 'node:timers';
-import { URL } from 'node:url';
+import { upgradePathname } from './socketSafety.js';
 
 import User from '../models/User.js';
 import logger from '../utils/logger.js';
 
+export const REALTIME_UPGRADE_PATH = '/ws';
 const OPEN_STATE = 1;
 const AUTH_TIMEOUT_MS = 10000;
 
@@ -87,8 +88,9 @@ export const initRealtimeGateway = (httpServer) => {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   gateway = wss;
   httpServer.on('upgrade', (request, socket, head) => {
-    const pathname = new URL(request.url, 'http://localhost').pathname;
-    if (pathname !== '/ws') return;
+    // An unreadable address returns null instead of throwing (a throw here used to
+    // reach the process-wide handler and restart the API); the last listener closes it.
+    if (upgradePathname(request) !== REALTIME_UPGRADE_PATH) return;
     wss.handleUpgrade(request, socket, head, (webSocket) => {
       wss.emit('connection', webSocket, request);
     });
