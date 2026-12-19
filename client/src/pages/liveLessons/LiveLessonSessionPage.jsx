@@ -1077,6 +1077,33 @@ const LiveLessonSessionPage = () => {
                               : "Your answer was not correct."}
                           </div>
                         )}
+                      {revealed &&
+                        role === "student" &&
+                        state?.myReview?.type === "matching" &&
+                        Array.isArray(state.myReview.rows) &&
+                        state.myReview.rows.length > 0 && (
+                          <ul
+                            className="live-matching-review"
+                            aria-label="Your matches"
+                          >
+                            {state.myReview.rows.map((row, index) => (
+                              <li
+                                key={`${row.statement}-${index}`}
+                                className={`live-matching-review-row ${row.matched ? "correct" : "incorrect"}`}
+                              >
+                                <span className="live-matching-review-statement" dir="auto">
+                                  {row.statement}
+                                </span>
+                                <span className="live-matching-review-choice" dir="auto">
+                                  {row.chosen || "No answer"}
+                                </span>
+                                <span className="live-matching-review-mark">
+                                  {row.matched ? "Correct" : "Not correct"}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                     </section>
                   )}
                   {(isTeacher || role === "student") &&

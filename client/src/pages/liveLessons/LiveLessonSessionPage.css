@@ -589,6 +589,49 @@
 .live-student-result.incorrect {
   color: #a04f47;
 }
+.live-matching-review {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.live-matching-review-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid;
+  border-inline-start-width: 5px;
+  border-radius: 10px;
+}
+.live-matching-review-row.correct {
+  border-color: #23804e;
+  background: #e9f6ee;
+  color: #16492d;
+}
+.live-matching-review-row.incorrect {
+  border-color: #a04f47;
+  background: #fbecea;
+  color: #5e2b26;
+}
+.live-matching-review-statement {
+  font-weight: 700;
+}
+.live-matching-review-mark {
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+@media (max-width: 560px) {
+  .live-matching-review-row {
+    grid-template-columns: 1fr auto;
+  }
+  .live-matching-review-choice {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
 .live-teacher-sidebar {
   display: grid;
   gap: 0.8rem;

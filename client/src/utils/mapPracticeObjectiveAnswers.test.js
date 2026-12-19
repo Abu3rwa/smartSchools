@@ -7,6 +7,7 @@ import {
   getBlankIds,
   moveOrderingItem,
   readBlankAnswers,
+  readBlankDrafts,
   readOrderingOrder,
   splitStemByBlanks
 } from './mapPracticeObjectiveAnswers.js';
@@ -79,4 +80,15 @@ test('blank and numeric answers read back as the teacher wrote them', () => {
   const numeric = { questionType: 'numeric_response', numericRule: { mode: 'tolerance', value: '12', tolerance: '0.5', unit: 'km' } };
   assert.equal(describeStudentAnswer(numeric, ' 12.4 '), '12.4');
   assert.equal(describeCorrectAnswer(numeric), '12 ± 0.5 km');
+});
+
+test('readBlankDrafts keeps the spaces a student is typing', () => {
+  // Typing "ice " then "ice cream": the trailing space must survive the round trip.
+  const typed = readBlankDrafts(buildBlankResponse(new Map([['food', 'ice ']])));
+  assert.equal(typed.get('food'), 'ice ');
+  const full = readBlankDrafts(buildBlankResponse(new Map([['food', 'ice cream']])));
+  assert.equal(full.get('food'), 'ice cream');
+  assert.equal(readBlankDrafts({ food: 'ice ' }).get('food'), 'ice ');
+  // Saved answers are still read back trimmed for display.
+  assert.equal(readBlankAnswers([{ id: 'food', text: 'ice ' }]).get('food'), 'ice');
 });

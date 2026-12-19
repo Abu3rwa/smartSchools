@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
-import { buildBlankResponse, getBlankIds, getQuestionPrompt, readBlankAnswers, splitStemByBlanks } from '../../utils/mapPracticeObjectiveAnswers';
+import { buildBlankResponse, getBlankIds, getQuestionPrompt, readBlankDrafts, splitStemByBlanks } from '../../utils/mapPracticeObjectiveAnswers';
 import './AssessmentAnswers.css';
 
 const FillInBlankAnswerInput = ({ question, value, onChange, labels }) => {
   const ids = useMemo(() => getBlankIds(question), [question]);
-  const answers = readBlankAnswers(value);
+  const answers = readBlankDrafts(value);
   const prompt = getQuestionPrompt(question);
   const segments = useMemo(() => splitStemByBlanks(prompt, ids), [prompt, ids]);
 

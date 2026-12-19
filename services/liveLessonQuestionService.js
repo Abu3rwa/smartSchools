@@ -410,6 +410,29 @@ export const gradeLiveAnswer = (question, answer) => {
   };
 };
 
+/**
+ * What a student sees under a matching question once the teacher reveals the results: every
+ * statement in the order it was written, with the match they chose and whether it was right.
+ * Only the student's own choices travel, never the correct matches, so the review can be shown
+ * without handing the key to the class. Returns null for every other kind of question.
+ */
+export const buildLiveStudentReview = (question, answer) => {
+  if (!question || !answer || liveQuestionKind(question) !== "matching") return null;
+  const graded = gradeLiveAnswer(question, answer);
+  const pairs = graded?.detail?.type === "matching" && Array.isArray(graded.detail.pairs)
+    ? graded.detail.pairs
+    : [];
+  if (!pairs.length) return null;
+  return {
+    type: "matching",
+    rows: pairs.map((pair) => ({
+      statement: text(pair.left),
+      chosen: text(pair.chosen),
+      matched: Boolean(pair.matched),
+    })),
+  };
+};
+
 /** The answer key in the words the class would recognise, for the teacher's live view. */
 export const describeLiveAnswerKey = (question) => {
   const shape = toPracticeQuestionShape(question);

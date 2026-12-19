@@ -47,6 +47,24 @@ export const readBlankAnswers = (response) => {
     .map(([id, value]) => [text(id), text(value)]));
 };
 
+/**
+ * The text a student is still typing, with its spaces kept. readBlankAnswers trims every value,
+ * so an input that reads its value back through it deletes a space the moment it is typed and a
+ * two-word answer such as "ice cream" can never be entered. Grading trims on its own.
+ */
+export const readBlankDrafts = (response) => {
+  const raw = (value) => String(value ?? '');
+  if (Array.isArray(response)) {
+    return new Map(response
+      .filter((entry) => entry && typeof entry === 'object' && text(entry.id))
+      .map((entry) => [text(entry.id), raw(entry.text)]));
+  }
+  if (response && typeof response === 'object') {
+    return new Map(Object.entries(response).map(([id, value]) => [text(id), raw(value)]));
+  }
+  return readBlankAnswers(response);
+};
+
 export const buildBlankResponse = (answersById) => [...answersById.entries()]
   .filter(([, value]) => text(value))
   .map(([id, value]) => ({ id, text: value }));

@@ -191,3 +191,40 @@ test("the teacher payload carries the key for the class question and for every l
   assert.equal("teacherAnswer" in student, false);
   assert.equal("levelAnswers" in student, false);
 });
+
+test("a revealed matching answer shows each statement with the student's own match, colour data only", () => {
+  const question = {
+    kind: "matching",
+    prompt: "Match the animal to its sound",
+    matchingPairs: [
+      { left: "Cat", right: "Meow" },
+      { left: "Dog", right: "Woof" },
+      { left: "Cow", right: "Moo" },
+    ],
+  };
+  const answer = {
+    response: [{ left: "Cat", right: "Meow" }, { left: "Dog", right: "Moo" }],
+    isCorrect: false,
+    score: 0.33,
+  };
+  const revealed = applyStudentAnswer({ question, questionRevealed: true, state: {} }, answer);
+  assert.deepEqual(revealed.myReview, {
+    type: "matching",
+    rows: [
+      { statement: "Cat", chosen: "Meow", matched: true },
+      { statement: "Dog", chosen: "Moo", matched: false },
+      { statement: "Cow", chosen: "", matched: false },
+    ],
+  });
+  // The correct matches for wrong rows never travel to the student.
+  assert.equal(JSON.stringify(revealed.myReview).includes("Woof"), false);
+
+  const beforeReveal = applyStudentAnswer({ question, questionRevealed: false, state: {} }, answer);
+  assert.equal(beforeReveal.myReview, undefined);
+
+  const mcq = applyStudentAnswer(
+    { question: { kind: "mcq", options: [{ id: "a", text: "A" }] }, questionRevealed: true, state: {} },
+    { selectedOptionId: "a", isCorrect: true, score: 1 },
+  );
+  assert.equal(mcq.myReview, undefined);
+});

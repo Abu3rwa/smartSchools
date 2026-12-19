@@ -9,6 +9,7 @@ import { parseBooleanEnv } from "../config/booleanEnv.js";
 import { TUTOR_SOURCE_MAX_CHARS } from "./tutorSourceCore.js";
 import {
   buildLiveStudentQuestion,
+  buildLiveStudentReview,
   buildLiveTeacherAnswer,
   resolveLiveQuestionForStudent,
 } from "./liveLessonQuestionService.js";
@@ -240,6 +241,10 @@ export const applyStudentAnswer = (shared, answer) => ({
     ? {
       myIsCorrect: answer.isCorrect ?? null,
       ...(answer.score === null || answer.score === undefined ? {} : { myScore: answer.score }),
+      ...(() => {
+        const review = buildLiveStudentReview(shared.question, answer);
+        return review ? { myReview: review } : {};
+      })(),
     }
     : {}),
   ...(answer?.grade?.released && answer?.grade?.feedback
