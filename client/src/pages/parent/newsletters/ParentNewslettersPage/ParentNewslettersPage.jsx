@@ -273,7 +273,8 @@ const ParentNewslettersPage = () => {
               ) : letterLoading ? (
                 <div className="pn-muted">Loading...</div>
               ) : letterHtml ? (
-                <iframe className="pn-letter-frame" title="Weekly letter" srcDoc={letterHtml} />
+                // Sandboxed: letter HTML must never run scripts with access to this page.
+                <iframe className="pn-letter-frame" title="Weekly letter" sandbox="allow-popups allow-popups-to-escape-sandbox" srcDoc={letterHtml} />
               ) : (
                 <div className="pn-muted">Could not load this letter.</div>
               )}

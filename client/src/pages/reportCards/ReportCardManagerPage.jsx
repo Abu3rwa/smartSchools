@@ -8,7 +8,6 @@ import {
     HiOutlineEye,
     HiOutlinePaperAirplane,
     HiOutlineUserGroup,
-    HiOutlinePrinter
 } from 'react-icons/hi';
 import {
     fetchReportCards,
@@ -114,10 +113,6 @@ const ReportCardManagerPage = () => {
         }
     }, [dispatch, viewingId, commentForm]);
 
-    const handlePrint = useCallback((id) => {
-        window.open(`/api/report-cards/${id}/pdf`, '_blank');
-    }, []);
-
     return (
         <div className="page-container">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
@@ -202,9 +197,6 @@ const ReportCardManagerPage = () => {
                                         <HiOutlinePaperAirplane size={14} />
                                     </button>
                                 )}
-                                <button className="btn btn-outline-secondary btn-sm" onClick={() => handlePrint(rc._id)} title="Print/PDF">
-                                    <HiOutlinePrinter size={14} />
-                                </button>
                             </div>
                         </div>
                     ))}

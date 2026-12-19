@@ -34,6 +34,10 @@ const useDecisionScope = ({ initialClassId = '', initialSubjectId = '' } = {}) =
   const currentAcademicYear = useSelector(selectCurrentAcademicYear);
   const [pairs, setPairs] = useState(null);
   const [error, setError] = useState(false);
+  // A teacher account without a teacher profile gets 404 from my-classes;
+  // that is a setup gap to explain, not a failure to retry.
+  const [profileMissing, setProfileMissing] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [pickedClassId, setPickedClassId] = useState(initialClassId);
   const [pickedSubjectId, setPickedSubjectId] = useState(initialSubjectId);
 
@@ -54,7 +58,7 @@ const useDecisionScope = ({ initialClassId = '', initialSubjectId = '' } = {}) =
             subjectName: row?.subject?.name || ''
           }));
         } else {
-          const response = await api.get('/classes', { params: { limit: 100 } });
+          const response = await api.get('/classes', { params: { limit: 'all' } });
           const rows = response?.data?.data?.classes || [];
           nextPairs = rows.flatMap((cls) => (
             Array.isArray(cls?.subjects)
@@ -71,10 +75,13 @@ const useDecisionScope = ({ initialClassId = '', initialSubjectId = '' } = {}) =
         if (cancelled) return;
         setPairs(dedupePairs(nextPairs));
         setError(false);
-      } catch {
+        setProfileMissing(false);
+      } catch (loadError) {
         if (cancelled) return;
+        const missingProfile = user?.role === 'teacher' && loadError?.response?.status === 404;
         setPairs([]);
-        setError(true);
+        setProfileMissing(missingProfile);
+        setError(!missingProfile);
       }
     };
 
@@ -82,7 +89,13 @@ const useDecisionScope = ({ initialClassId = '', initialSubjectId = '' } = {}) =
     return () => {
       cancelled = true;
     };
-  }, [user?.role]);
+  }, [user?.role, reloadKey]);
+
+  // Show the loading state again while the retry runs.
+  const retry = useCallback(() => {
+    setPairs(null);
+    setReloadKey((key) => key + 1);
+  }, []);
 
   const visiblePairs = useMemo(
     () => filterClassPairsByYear(pairs || [], currentAcademicYear),
@@ -132,6 +145,8 @@ const useDecisionScope = ({ initialClassId = '', initialSubjectId = '' } = {}) =
   return {
     loading: pairs === null,
     error,
+    profileMissing,
+    retry,
     classOptions,
     subjectOptions,
     selectedClassId,

@@ -5,6 +5,8 @@
  * email clients. Used by the email-send pipeline when a template is active.
  */
 
+import xss from "xss";
+
 function esc(str) {
   return (str || "")
     .toString()
@@ -322,12 +324,25 @@ function renderContactInfoBlock(block, s) {
   return `<div style="text-align:center;color:${esc(s.footerTextColor)};font-size:12px;line-height:1.6;">${parts.join("<br/>")}</div>`;
 }
 
+// Formatting tags and inline styles stay; scripts, event handlers and
+// javascript: links are removed (the xss package's safe defaults).
+const RICH_TEXT_WHITELIST = Object.fromEntries(
+  Object.entries(xss.getDefaultWhiteList()).map(([tag, attributes]) => [tag, [...attributes, "style", "class", "dir"]]),
+);
+export const sanitizeRichContent = (html) => xss(String(html || ""), {
+  whiteList: RICH_TEXT_WHITELIST,
+  stripIgnoreTag: true,
+  stripIgnoreTagBody: ["script", "style"],
+});
+
 /* ── Render text block (supports rich content) ─────────────────── */
 function renderTextBlock(block, s) {
   const style = blockStyle(block, { color: s.bodyTextColor, fontSize: s.baseFontSize });
-  // If richContent is present, render it directly (already sanitised on save).
+  // Rich content is stored as the editor sent it, so it is cleaned here,
+  // after the template variables are filled in and before it reaches a page
+  // or an email.
   if (block.richContent) {
-    return `<div style="line-height:${esc(s.lineHeight)};${style}">${block.richContent}</div>`;
+    return `<div style="line-height:${esc(s.lineHeight)};${style}">${sanitizeRichContent(block.richContent)}</div>`;
   }
   return `<div style="line-height:${esc(s.lineHeight)};${style}">${md2html(block.content || "")}</div>`;
 }

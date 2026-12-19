@@ -144,7 +144,7 @@ export default function ChildLettersReview({ issueId }) {
                 {t('newsletters:childLetters.preview.close')}
               </button>
             </div>
-            <iframe title={t('newsletters:childLetters.preview.title')} srcDoc={previewHtml} />
+            <iframe title={t('newsletters:childLetters.preview.title')} sandbox="allow-popups allow-popups-to-escape-sandbox" srcDoc={previewHtml} />
           </div>
         </div>
       ) : null}

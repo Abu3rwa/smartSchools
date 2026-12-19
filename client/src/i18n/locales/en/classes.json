@@ -48,6 +48,7 @@
     "loading": "Loading classes",
     "refreshing": "Updating…",
     "loadFailedTitle": "Couldn't load classes",
+    "loadFailedBody": "Check your connection and try again.",
     "refreshFailed": "Couldn't refresh the class list. The classes below may be out of date."
   },
   "status": {

@@ -16,6 +16,8 @@ const AcademicExcellenceDecisionScreen = () => {
   const {
     loading,
     error,
+    profileMissing,
+    retry,
     classOptions,
     subjectOptions,
     selectedClassId,
@@ -62,7 +64,21 @@ const AcademicExcellenceDecisionScreen = () => {
     return (
       <div className="teacher-academic-excellence-page">
         <header className="ae-page-head"><h1>{t('screen.title')}</h1></header>
-        <div className="ae-state ae-state-error" role="alert">{t('screen.classesFailed')}</div>
+        <div className="ae-state ae-state-error" role="alert">
+          <p>{t('screen.classesFailed')}</p>
+          <button type="button" className="teacher-ae-btn" onClick={retry}>{t('unitResults.retry')}</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (profileMissing) {
+    return (
+      <div className="teacher-academic-excellence-page">
+        <header className="ae-page-head"><h1>{t('screen.title')}</h1></header>
+        <div className="ae-state">
+          <p className="ae-state-title">{t('screen.profileMissing')}</p>
+        </div>
       </div>
     );
   }

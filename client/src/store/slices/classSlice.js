@@ -18,9 +18,16 @@ const normalizeClassesPagination = (payload) => {
   return null;
 };
 
-export const fetchClasses = createAsyncThunk('classes/fetchClasses', async (params = {}) => {
-  const response = await classService.getClasses(params);
-  return response;
+// Rejects with the server's message (already in the user's language) when
+// there is one; otherwise the page shows its own translated text.
+export const CLASSES_LOAD_FAILED = 'classes_load_failed';
+
+export const fetchClasses = createAsyncThunk('classes/fetchClasses', async (params = {}, { rejectWithValue }) => {
+  try {
+    return await classService.getClasses(params);
+  } catch (error) {
+    return rejectWithValue(error?.response?.data?.message || CLASSES_LOAD_FAILED);
+  }
 });
 
 export const fetchClass = createAsyncThunk(
@@ -190,7 +197,7 @@ const classesSlice = createSlice({
       .addCase(fetchClasses.rejected, (state, action) => {
         if (state.classesRequestId !== action.meta.requestId) return;
         state.status = 'failed';
-        state.error = action.error.message;
+        state.error = action.payload || CLASSES_LOAD_FAILED;
         state.classesRequestId = null;
       })
       .addCase(fetchClass.pending, (state, action) => {
@@ -237,10 +244,9 @@ const classesSlice = createSlice({
           state.classes.push(newCls);
         }
       })
-      .addCase(createClass.rejected, (state, action) => {
-        state.status = 'failed';
-        state.error = action.error.message;
-      })
+      // A failed create is shown by the page's toast; it must not turn the
+      // class list itself into a "couldn't load" state.
+      .addCase(createClass.rejected, () => {})
       .addCase(deleteClass.fulfilled, (state, action) => {
         state.classes = state.classes.filter(
           (classItem) => classItem._id !== action.payload

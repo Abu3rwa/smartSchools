@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import api from '../../../../config/api';
 import { createEmptyTemplateForm, DEFAULT_FILTERS } from '../constants';
 
 const normalizeLanguageValue = (value) => {
@@ -8,7 +9,9 @@ const normalizeLanguageValue = (value) => {
   return normalized;
 };
 
-const useReportTemplates = ({ token }) => {
+// Uses the shared api client: a relative fetch('/api/...') goes to the web
+// host in production instead of the API, and skips token refresh.
+const useReportTemplates = () => {
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -21,14 +24,11 @@ const useReportTemplates = ({ token }) => {
   const fetchTemplates = useCallback(async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (filters.type) params.append('type', filters.type);
-      if (filters.language) params.append('language', filters.language);
+      const params = {};
+      if (filters.type) params.type = filters.type;
+      if (filters.language) params.language = filters.language;
 
-      const response = await fetch(`/api/reports/templates?${params}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      const data = await response.json();
+      const { data } = await api.get('/reports/templates', { params });
       if (data.success) {
         setTemplates(data.data);
       }
@@ -37,7 +37,7 @@ const useReportTemplates = ({ token }) => {
     } finally {
       setLoading(false);
     }
-  }, [filters.language, filters.type, token]);
+  }, [filters.language, filters.type]);
 
   useEffect(() => {
     fetchTemplates();
@@ -75,22 +75,9 @@ const useReportTemplates = ({ token }) => {
     setMessage(null);
 
     try {
-      const url = editingTemplate
-        ? `/api/reports/templates/${editingTemplate._id}`
-        : '/api/reports/templates';
-
-      const method = editingTemplate ? 'PUT' : 'POST';
-
-      const response = await fetch(url, {
-        method,
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify(formData)
-      });
-
-      const data = await response.json();
+      const { data } = editingTemplate
+        ? await api.put(`/reports/templates/${editingTemplate._id}`, formData, { skipErrorToast: true })
+        : await api.post('/reports/templates', formData, { skipErrorToast: true });
 
       if (data.success) {
         setMessage({ type: 'success', text: `Template ${editingTemplate ? 'updated' : 'created'} successfully!` });
@@ -100,21 +87,17 @@ const useReportTemplates = ({ token }) => {
         setMessage({ type: 'error', text: data.message || 'Failed to save template' });
       }
     } catch (err) {
-      setMessage({ type: 'error', text: 'Failed to save template' });
+      setMessage({ type: 'error', text: err?.response?.data?.message || 'Failed to save template' });
     } finally {
       setSaving(false);
     }
-  }, [editingTemplate, fetchTemplates, formData, token]);
+  }, [editingTemplate, fetchTemplates, formData]);
 
   const handleDelete = useCallback(async (templateId) => {
     if (!window.confirm('Are you sure you want to delete this template?')) return;
 
     try {
-      const response = await fetch(`/api/reports/templates/${templateId}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      const data = await response.json();
+      const { data } = await api.delete(`/reports/templates/${templateId}`, { skipErrorToast: true });
 
       if (data.success) {
         setMessage({ type: 'success', text: 'Template deleted successfully!' });
@@ -123,9 +106,9 @@ const useReportTemplates = ({ token }) => {
         setMessage({ type: 'error', text: data.message || 'Failed to delete template' });
       }
     } catch (err) {
-      setMessage({ type: 'error', text: 'Failed to delete template' });
+      setMessage({ type: 'error', text: err?.response?.data?.message || 'Failed to delete template' });
     }
-  }, [fetchTemplates, token]);
+  }, [fetchTemplates]);
 
   const filteredTemplates = useMemo(() => {
     return templates.filter((template) => {

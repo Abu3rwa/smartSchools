@@ -253,7 +253,8 @@
     "title": "Academic Excellence",
     "subtitle": "See where each standard stands and record what happens next.",
     "loadingClasses": "Loading your classes…",
-    "classesFailed": "Your classes could not be loaded. Refresh the page and try again.",
+    "classesFailed": "Your classes could not be loaded. Check your connection and try again.",
+    "profileMissing": "Your teacher profile is not set up yet. Ask an administrator to finish your account.",
     "scopeEmpty": "You do not have a class and subject to show yet. Ask an administrator to add you to a class.",
     "classLabel": "Class",
     "subjectLabel": "Subject"

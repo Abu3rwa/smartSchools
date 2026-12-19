@@ -366,6 +366,7 @@ const AdminNewslettersPage = () => {
                   <iframe
                     title={t('newsletters:admin.preview.title')}
                     className="an-preview-frame"
+                    sandbox="allow-popups allow-popups-to-escape-sandbox"
                     srcDoc={admin.preview.htmlContent || `<p>${t('newsletters:admin.preview.noPreview')}</p>`}
                   />
                 </div>

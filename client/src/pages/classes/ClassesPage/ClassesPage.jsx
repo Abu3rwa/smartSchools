@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { useTranslation } from 'react-i18next';
-import { fetchClasses, selectClasses, selectClassesPagination, selectClassesLoading, selectClassesError, createClass, updateClass, deleteClass } from '../../../store/slices/classSlice';
+import { fetchClasses, selectClasses, selectClassesPagination, selectClassesLoading, selectClassesError, createClass, updateClass, deleteClass, CLASSES_LOAD_FAILED } from '../../../store/slices/classSlice';
 import { fetchDepartments, selectDepartments } from '../../../store/slices/departmentSlice';
 import { selectCurrentAcademicYear } from '../../../store/slices/uiSlice';
 import { selectIsAdmin, selectCanEditClass } from '../../../store/slices/authSlice';
@@ -377,7 +377,7 @@ const ClassesPage = () => {
                             <HiOutlineSearch size={26} />
                         </span>
                         <h3>{t('classes:states.loadFailedTitle')}</h3>
-                        <p>{error}</p>
+                        <p>{error === CLASSES_LOAD_FAILED ? t('classes:states.loadFailedBody') : error}</p>
                         <button type="button" className="btn btn-secondary btn-sm" onClick={() => dispatch(fetchClasses(classQueryParams))}>
                             {t('common:actions.retry')}
                         </button>
