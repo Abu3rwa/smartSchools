@@ -82,7 +82,9 @@ const authenticateSocketFromRequest = async (request) => {
 export const initRealtimeGateway = (httpServer) => {
   if (gateway) return gateway;
 
-  const wss = new WebSocketServer({ noServer: true });
+  // Clients send small JSON control messages; cap them (the ws default is
+  // 100 MiB) so one connection can't exhaust the server's memory.
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   gateway = wss;
   httpServer.on('upgrade', (request, socket, head) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;

@@ -24,6 +24,9 @@ const toRecipientPayload = (items = []) => (
         .filter((item) => String(item.email || '').trim())
 );
 
+const STALE_PROCESSING_MS = 15 * 60 * 1000;
+const STALE_PROCESSING_ERROR = 'Sending was interrupted by a server restart. Check whether it arrived before sending again.';
+
 export const processDueScheduledCommunicationEmails = async ({
     now = new Date(),
     limit = 25,
@@ -31,6 +34,17 @@ export const processDueScheduledCommunicationEmails = async ({
     logModel = CommunicationEmailLog
 } = {}) => {
     const maxItems = Math.max(1, Math.min(Number(limit) || 25, 100));
+
+    // A send that was claimed but never finished (the server restarted while
+    // sending) would otherwise stay "processing" forever. Mark it failed so
+    // the teacher can see it and send again; it is not resent automatically
+    // because nothing shows whether it went out before the restart.
+    const staleBefore = new Date(now.getTime() - STALE_PROCESSING_MS);
+    await scheduleModel.updateMany(
+        { status: 'processing', processingStartedAt: { $lt: staleBefore } },
+        { $set: { status: 'failed', lastError: STALE_PROCESSING_ERROR } }
+    ).setOptions({ skipTenantFilter: true });
+
     const stats = {
         claimed: 0,
         sent: 0,

@@ -743,11 +743,18 @@ const server = httpServer.listen(PORT, () => {
   }
 
   if (process.env.RUN_CURRICULUM_AI_IMPORT_RUNNER !== "false") {
+    // One AI import at a time in this process: a burst of uploads must not
+    // start a new AI import every 15 seconds while earlier ones still run.
+    let curriculumImportRunning = false;
     const runCurriculumImportScheduler = async () => {
+      if (curriculumImportRunning) return;
+      curriculumImportRunning = true;
       try {
         await runCurriculumImportJobCycle();
       } catch (err) {
         reportJobError("Curriculum AI import scheduler", err);
+      } finally {
+        curriculumImportRunning = false;
       }
     };
     setTimeout(runCurriculumImportScheduler, 15 * 1000);
@@ -852,8 +859,18 @@ const server = httpServer.listen(PORT, () => {
 });
 
 // Graceful shutdown handling
+let shuttingDown = false;
+const SHUTDOWN_TIMEOUT_MS = 10 * 1000;
 const gracefulShutdown = async (signal) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
   logger.info(`${signal} received. Starting graceful shutdown...`);
+
+  // Never hang: open WebSocket connections can keep server.close() waiting.
+  setTimeout(() => {
+    logger.error('graceful_shutdown_timed_out', { timeoutMs: SHUTDOWN_TIMEOUT_MS });
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS).unref();
 
   // BE-040: Clear all scheduled job intervals
   for (const handle of activeIntervals) {
@@ -862,8 +879,9 @@ const gracefulShutdown = async (signal) => {
   logger.info(`Cleared ${activeIntervals.length} scheduled job intervals`);
 
   try {
-    // Stop accepting new requests
+    // Stop accepting new requests and drop idle keep-alive connections
     if (server) {
+      server.closeIdleConnections?.();
       await new Promise((resolve) => {
         server.close(() => {
           logger.info('HTTP server closed');
@@ -895,10 +913,12 @@ process.on('uncaughtException', (error) => {
   gracefulShutdown('UNCAUGHT_EXCEPTION');
 });
 
-// Handle unhandled promise rejections
-process.on('unhandledRejection', (reason, promise) => {
-  logger.error('Unhandled Rejection at:', promise, 'reason:', reason);
-  gracefulShutdown('UNHANDLED_REJECTION');
+// A promise nobody awaited failed. That is a bug to fix, but not a reason to
+// take the whole API and every background job down, so log it and carry on.
+process.on('unhandledRejection', (reason) => {
+  logger.error('unhandled_rejection', {
+    error: reason instanceof Error ? reason : { value: String(reason) },
+  });
 });
 
 export default app;

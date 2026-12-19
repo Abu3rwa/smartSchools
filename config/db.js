@@ -512,28 +512,51 @@ const migrateClassUniqueIndex = async () => {  const db = mongoose.connection.db
   }
 };
 
+// Index fixes that run at every start. Each one is isolated: if one fails
+// (for example because existing data has duplicates a new unique index would
+// forbid), the error is logged and the server still starts, instead of
+// exiting and failing again on every restart.
+const STARTUP_INDEX_MIGRATIONS = [
+  migrateDeviceTokenIndex,
+  migrateSpellingSessionIndexes,
+  migrateSpellingPassageIndexes,
+  migrateSpellingEmailDeliveryIndexes,
+  migrateSpellingRetestQuizIndexes,
+  migrateTeacherEmployeeIdIndex,
+  migrateSubjectCodeIndex,
+  migrateWritingDraftNumberIndex,
+  migrateCurriculumUnitAssessmentIndexes,
+  migrateCurriculumMapCurrentIndex,
+  migrateClassUniqueIndex,
+  migrateSupportRespondentIndexes,
+  migrateSupportPlanIndexes,
+];
+
+export const runStartupIndexMigrations = async (migrations = STARTUP_INDEX_MIGRATIONS) => {
+  const failed = [];
+  for (const migration of migrations) {
+    try {
+      await migration();
+    } catch (error) {
+      failed.push(migration.name);
+      logger.error('startup_index_migration_failed', { migration: migration.name, error });
+    }
+  }
+  return failed;
+};
+
 const connectDB = async () => {
   try {
-    await mongoose.connect(process.env.MONGODB_URI);
+    await mongoose.connect(process.env.MONGODB_URI, {
+      serverSelectionTimeoutMS: Number(process.env.MONGODB_SERVER_SELECTION_TIMEOUT_MS) || 15000,
+    });
     logger.success('MongoDB Connected');
-    // Run migrations after connection is established.
-    await migrateDeviceTokenIndex();
-    await migrateSpellingSessionIndexes();
-    await migrateSpellingPassageIndexes();
-    await migrateSpellingEmailDeliveryIndexes();
-    await migrateSpellingRetestQuizIndexes();
-    await migrateTeacherEmployeeIdIndex();
-    await migrateSubjectCodeIndex();
-    await migrateWritingDraftNumberIndex();
-    await migrateCurriculumUnitAssessmentIndexes();
-    await migrateCurriculumMapCurrentIndex();
-    await migrateClassUniqueIndex();
-    await migrateSupportRespondentIndexes();
-    await migrateSupportPlanIndexes();
   } catch (error) {
     logger.error(`❌ MongoDB Connection Error: ${error.message}`);
     process.exit(1);
   }
+  // Run index fixes after the connection is established.
+  await runStartupIndexMigrations();
 };
 
 // Handle connection events

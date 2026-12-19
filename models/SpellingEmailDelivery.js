@@ -57,6 +57,8 @@ const spellingEmailDeliverySchema = new mongoose.Schema(
 );
 
 spellingEmailDeliverySchema.index({ school: 1, status: 1, nextAttemptAt: 1 });
+// The every-minute sender looks across all schools by status and due time.
+spellingEmailDeliverySchema.index({ status: 1, nextAttemptAt: 1 });
 spellingEmailDeliverySchema.index(
   { passage: 1, kind: 1 },
   { unique: true, partialFilterExpression: { passage: { $type: "objectId" } } },

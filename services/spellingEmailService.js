@@ -723,6 +723,14 @@ export async function processDueSpellingEmails({
   limit = 25,
   deliveryId = null,
 } = {}) {
+  // A delivery claimed by a process that stopped mid-send stays "processing"
+  // forever. Hand it back to the retry queue, which caps attempts.
+  if (!deliveryId) {
+    await SpellingEmailDelivery.updateMany(
+      { status: "processing", updatedAt: { $lt: new Date(now.getTime() - 15 * 60 * 1000) } },
+      { $set: { status: "failed", nextAttemptAt: now, lastError: "Sending was interrupted by a server restart." } },
+    ).setOptions({ skipTenantFilter: true });
+  }
   const stats = { claimed: 0, sent: 0, failed: 0 };
   for (
     let index = 0;

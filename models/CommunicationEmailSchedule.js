@@ -155,6 +155,8 @@ const communicationEmailScheduleSchema = new mongoose.Schema(
 );
 
 communicationEmailScheduleSchema.index({ school: 1, status: 1, scheduledFor: 1, createdAt: 1 });
+// The every-minute sender looks across all schools by status and due time.
+communicationEmailScheduleSchema.index({ status: 1, scheduledFor: 1 });
 
 communicationEmailScheduleSchema.plugin(tenantIsolationPlugin);
 

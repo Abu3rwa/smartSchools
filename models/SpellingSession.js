@@ -273,6 +273,11 @@ const spellingSessionSchema = new mongoose.Schema({
 
 spellingSessionSchema.index({ school: 1, student: 1, status: 1, startedAt: -1 });
 spellingSessionSchema.index({ school: 1, createdAt: -1 });
+// The every-minute scheduler finds scheduled sessions that are now due.
+spellingSessionSchema.index(
+    { scheduledAt: 1 },
+    { partialFilterExpression: { status: 'scheduled' }, name: 'scheduled_sessions_due' }
+);
 spellingSessionSchema.index(
     { school: 1, student: 1, retestQuizKey: 1 },
     {
