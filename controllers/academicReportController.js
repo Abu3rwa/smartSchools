@@ -223,24 +223,26 @@ export const generatePredefinedReport = asyncHandler(async (req, res) => {
             endDate = endOfWeek(now, { weekStartsOn: 1 }); // Sunday
             periodLabel = 'This Week';
             break;
-        case 'last-week':
+        case 'last-week': {
             const lastWeek = new Date(now);
             lastWeek.setDate(now.getDate() - 7);
             startDate = startOfWeek(lastWeek, { weekStartsOn: 1 });
             endDate = endOfWeek(lastWeek, { weekStartsOn: 1 });
             periodLabel = 'Last Week';
             break;
+        }
         case 'this-month':
             startDate = startOfMonth(now);
             endDate = endOfMonth(now);
             periodLabel = 'This Month';
             break;
-        case 'last-month':
+        case 'last-month': {
             const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
             startDate = startOfMonth(lastMonth);
             endDate = endOfMonth(lastMonth);
             periodLabel = 'Last Month';
             break;
+        }
         default:
             return res.status(400).json({
                 success: false,

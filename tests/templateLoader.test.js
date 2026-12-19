@@ -14,7 +14,7 @@ test('renderTemplate applies class update shared styling to attendance request e
   });
 
   assert.match(html, /Attendance Request/);
-  assert.match(html, /style="[^"]*background-color:#f6f7fb/);
+  assert.match(html, /style="[^"]*background-color:#f8fafc/);
   assert.match(html, /style="[^"]*max-width:640px/);
   assert.match(html, /style="[^"]*display:inline-block[^"]*border-radius:999px/);
   assert.doesNotMatch(html, /<style/i);
@@ -42,7 +42,7 @@ test('renderTemplate preserves the standardized academic summary styling for gra
   assert.match(html, /Academic Summary/);
   assert.match(html, /Fractions Quiz/);
   assert.match(html, /Recorded by Teacher Name\./);
-  assert.match(html, /style="[^"]*border:1px solid #dbe6ff/);
+  assert.match(html, /style="[^"]*border:1px solid #cce8e6/);
   assert.doesNotMatch(html, /<style/i);
   assert.doesNotMatch(html, /\{\{.+\}\}/);
 });

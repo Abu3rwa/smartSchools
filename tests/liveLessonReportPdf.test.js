@@ -93,7 +93,10 @@ test("a student report contains only the students that were chosen", () => {
 });
 
 test("a render that outstays its budget is rejected as a 504", async () => {
-  await assert.rejects(withTimeout(new Promise(() => {}), 10), (error) => {
+  // withTimeout unrefs its timer so it never holds the server open; in a test
+  // nothing else keeps the event loop alive, so hold it open until it fires.
+  const keepAlive = setInterval(() => {}, 1000);
+  await assert.rejects(withTimeout(new Promise(() => {}), 10).finally(() => clearInterval(keepAlive)), (error) => {
     assert.equal(error.statusCode, 504);
     assert.equal(error.message, "The report took too long to prepare. Please try again.");
     return true;

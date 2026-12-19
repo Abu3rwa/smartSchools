@@ -385,7 +385,7 @@ export const generateBulkInvoices = asyncHandler(async (req, res) => {
 
     res.status(201).json({
         success: true,
-        data: { created: created.length, errors: errors.length, invoiceIds: created, errors }
+        data: { created: created.length, errorCount: errors.length, invoiceIds: created, errors }
     });
 });
 

@@ -138,7 +138,7 @@ export const normalizeWord = (word) => String(word || '').trim().toLowerCase().r
 
 // "v./n." / "n, v" / "adj." -> ['n','v'] (order kept); null when any token is unknown.
 export const parsePartOfSpeech = (value) => {
-    const tokens = String(value || '').toLowerCase().split(/[\/,;|&\s]+/).map((token) => token.replace(/\./g, '').trim()).filter(Boolean);
+    const tokens = String(value || '').toLowerCase().split(/[/,;|&\s]+/).map((token) => token.replace(/\./g, '').trim()).filter(Boolean);
     if (tokens.length === 0 || tokens.some((token) => !PART_OF_SPEECH.includes(token))) return null;
     return [...new Set(tokens)];
 };

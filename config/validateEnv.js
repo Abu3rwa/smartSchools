@@ -91,11 +91,18 @@ export function validateEnvironment() {
       warnings.push('ALLOW_LOCAL_SERVICE_ACCOUNT should be false/empty in production');
     }
 
-    const requiredProdVars = ['CLIENT_URL', 'GOOGLE_LOGIN_REDIRECT_URI'];
-    for (const varName of requiredProdVars) {
-      if (!process.env[varName]) {
-        missing.push(varName);
+    // These were meant to be required but were checked after the exit above,
+    // so production has been starting without them. Report them loudly
+    // instead of exiting, so a missing value never takes the site down.
+    const requiredProdVars = ['CLIENT_URL', 'GOOGLE_LOGIN_REDIRECT_URI', 'JWT_REFRESH_SECRET', 'APP_SECRET_ENCRYPTION_KEY'];
+    const missingProdVars = requiredProdVars.filter((varName) => {
+      if (varName === 'APP_SECRET_ENCRYPTION_KEY') {
+        return !process.env.APP_SECRET_ENCRYPTION_KEY && !process.env.ENCRYPTION_KEY;
       }
+      return !process.env[varName];
+    });
+    if (missingProdVars.length > 0) {
+      logger.error('Production settings missing (set them on the host):', missingProdVars.join(', '));
     }
 
     const oauthUris = ['GOOGLE_LOGIN_REDIRECT_URI', 'GOOGLE_REDIRECT_URI'];

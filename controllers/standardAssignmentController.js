@@ -42,6 +42,7 @@ import {
   resolvePreGeneratedQuestionCount,
   sanitizeImportedQuestions,
   validateQuestionPoolDefinitions,
+  normalizeQuestionPoolDefinitions,
   DEFAULT_PREGENERATED_QUESTION_COUNT,
 } from "../services/standardAssignmentService.js";
 import {

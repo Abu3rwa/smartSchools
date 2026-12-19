@@ -1,0 +1,34 @@
+name: Server checks
+
+# Lint and test the Express server on every push and pull request that
+# touches server code. In Render, turn on "Wait for CI checks" (or deploy only
+# after this passes) so broken server code never reaches teachers.
+on:
+  push:
+    branches: ["**"]
+    paths-ignore:
+      - "client/**"
+      - "**/*.md"
+  pull_request:
+    paths-ignore:
+      - "client/**"
+      - "**/*.md"
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - run: npm test
+        env:
+          NODE_ENV: test

@@ -35,8 +35,9 @@ async function getMigrationFiles() {
         fs.mkdirSync(MIGRATIONS_DIR, { recursive: true });
         return [];
     }
+    // Only dated migration files run; README.js and helpers are skipped.
     return fs.readdirSync(MIGRATIONS_DIR)
-        .filter(f => f.endsWith('.js'))
+        .filter(f => /^\d{14}_.+\.js$/.test(f))
         .sort();
 }
 
