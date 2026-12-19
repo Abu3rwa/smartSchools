@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { changePassword, logout, selectUser } from '../../store/slices/authSlice';
+import { changePassword, signOut, selectUser } from '../../store/slices/authSlice';
 import './ForcePasswordChangePage.css';
 
 const resolveHomeRoute = (user) => user?.role === 'super_admin' ? '/admin/dashboard' : '/portal/dashboard';
@@ -61,7 +61,7 @@ const ForcePasswordChangePage = () => {
     };
 
     const handleLogout = () => {
-        dispatch(logout());
+        dispatch(signOut());
         navigate('/login', { replace: true });
     };
 

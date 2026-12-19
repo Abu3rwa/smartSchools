@@ -235,6 +235,26 @@ export const updateProfile = createAsyncThunk(
   }
 );
 
+// Signs out on the server too, so the stored refresh token and this device's
+// access token stop working, then clears the session here. While an admin is
+// acting as someone else (impersonation or support preview), only the local
+// session is cleared, so the other person is never signed out.
+export const signOut = createAsyncThunk(
+  'auth/signOut',
+  async (_, { dispatch }) => {
+    const actingAsSomeoneElse = Boolean(localStorage.getItem('adminToken'))
+      || localStorage.getItem('supportPreview') === 'true';
+    if (localStorage.getItem('token') && !actingAsSomeoneElse) {
+      try {
+        await api.post('/auth/logout', null, { skipAuthRedirect: true, skipErrorToast: true });
+      } catch {
+        // The local sign-out below still happens.
+      }
+    }
+    dispatch(logout());
+  }
+);
+
 export const changePassword = createAsyncThunk(
   'auth/changePassword',
   async ({ currentPassword, newPassword }, { rejectWithValue }) => {
@@ -427,7 +447,18 @@ const authSlice = createSlice({
       .addCase(updateProfile.fulfilled, (state, action) => {
         state.user = action.payload.user;
       })
-      .addCase(changePassword.fulfilled, (state) => {
+      .addCase(changePassword.fulfilled, (state, action) => {
+        // The server signs out every other device and returns a fresh session
+        // for this one.
+        const nextToken = action.payload?.data?.token;
+        const nextRefreshToken = action.payload?.data?.refreshToken;
+        if (nextToken) {
+          state.token = nextToken;
+          localStorage.setItem('token', nextToken);
+        }
+        if (nextRefreshToken) {
+          localStorage.setItem('refreshToken', nextRefreshToken);
+        }
         if (state.user) {
           state.user.mustChangePassword = false;
           localStorage.setItem('user', JSON.stringify(state.user));

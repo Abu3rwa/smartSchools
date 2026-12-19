@@ -13,7 +13,8 @@ import {
     generateAccessToken,
     generateRefreshToken,
     isRefreshTokenValidForUser,
-    storeRefreshToken
+    storeRefreshToken,
+    endAllSessions
 } from '../services/authTokenService.js';
 import { sendTransactionalEmail } from '../services/transactionalEmailService.js';
 import { getPlatformBranding } from '../services/platformBrandingService.js';
@@ -475,11 +476,17 @@ export const changePassword = asyncHandler(async (req, res) => {
     user.password = newPassword;
     user.mustChangePassword = false;
     await user.save();
-    await clearRefreshToken(user._id);
+    // Sign out every other device, then give this one a fresh session so the
+    // person who just changed their password stays signed in here.
+    await endAllSessions(user._id);
+    const token = generateAccessToken(user);
+    const refreshToken = generateRefreshToken(user._id);
+    await storeRefreshToken(user._id, refreshToken);
 
     res.json({
         success: true,
-        message: 'Password updated successfully'
+        message: 'Password updated successfully',
+        data: { token, refreshToken }
     });
 });
 
@@ -579,7 +586,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
     user.passwordResetToken = undefined;
     user.passwordResetExpires = undefined;
     await user.save();
-    await clearRefreshToken(user._id);
+    await endAllSessions(user._id);
 
     res.json({
         success: true,
@@ -686,7 +693,11 @@ export const refresh = asyncHandler(async (req, res) => {
  * @access  Private
  */
 export const logout = asyncHandler(async (req, res) => {
-    await clearRefreshToken(req.user._id);
+    // A support preview acts as the previewed user; ending it must never sign
+    // that user out.
+    if (!req.previewSession) {
+        await endAllSessions(req.user._id);
+    }
     res.json({
         success: true,
         message: 'Logged out successfully'

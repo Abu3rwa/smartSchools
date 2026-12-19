@@ -66,6 +66,11 @@ const onRefreshed = (nextToken) => {
   refreshSubscribers = [];
 };
 
+// Requests made before anyone is signed in. Their 401s mean "wrong details",
+// not "session expired".
+const AUTH_ENTRY_PATHS = ["/auth/login", "/auth/register", "/auth/forgot-password", "/auth/reset-password"];
+const isAuthEntryRequest = (url = "") => AUTH_ENTRY_PATHS.some((path) => String(url).includes(path));
+
 const clearAuthStorage = () => {
   localStorage.removeItem("token");
   localStorage.removeItem("refreshToken");
@@ -129,6 +134,12 @@ api.interceptors.response.use(
     }
 
     if (status === 401 && localStorage.getItem("supportPreview") === "true") {
+      return Promise.reject(error);
+    }
+
+    // A 401 from signing in (wrong password) or from a call that opted out is
+    // the caller's to show; it is not an expired session, so never reload.
+    if (status === 401 && (originalRequest?.skipAuthRedirect || isAuthEntryRequest(requestUrl))) {
       return Promise.reject(error);
     }
 

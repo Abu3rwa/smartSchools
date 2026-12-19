@@ -3,7 +3,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
-import { selectUser, logout, updateProfile } from '../../../../store/slices/authSlice';
+import { selectUser, signOut, updateProfile } from '../../../../store/slices/authSlice';
 import { selectTheme, setTheme, selectCurrentAcademicYear } from '../../../../store/slices/uiSlice';
 
 /**
@@ -25,7 +25,7 @@ const useSettingsPageData = () => {
     };
 
     const handleLogout = () => {
-        dispatch(logout());
+        dispatch(signOut());
         navigate('/login');
     };
 

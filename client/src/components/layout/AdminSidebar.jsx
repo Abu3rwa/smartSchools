@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { useTheme, useMediaQuery } from '@mui/material';
-import { selectUser, logout } from '../../store/slices/authSlice';
+import { selectUser, signOut } from '../../store/slices/authSlice';
 import { selectSidebarOpen, toggleSidebar, setSidebarOpen } from '../../store/slices/uiSlice';
 import {
     HiOutlineHome,
@@ -102,7 +102,7 @@ const AdminSidebar = () => {
                     </div>
                     <button
                         className="nav-item"
-                        onClick={() => dispatch(logout())}
+                        onClick={() => dispatch(signOut())}
                         style={{ width: '100%', border: 'none', background: 'none', cursor: 'pointer', marginTop: 'var(--spacing-sm)' }}
                     >
                         <HiOutlineLogout className="nav-icon" size={22} />

@@ -19,7 +19,7 @@ import {
     selectHasMultipleRoles,
     selectRoleSwitching,
     switchRole,
-    logout,
+    signOut,
 } from '../../../store/slices/authSlice';
 import { selectTheme, setTheme, selectLanguage, setLanguage } from '../../../store/slices/uiSlice';
 
@@ -49,7 +49,7 @@ const AccountMenu = ({ anchorEl, open, onClose, isRtl, isDesktop, showAiCredit, 
 
     const handleSignOut = () => {
         onClose();
-        dispatch(logout());
+        dispatch(signOut());
         navigate('/login');
     };
 

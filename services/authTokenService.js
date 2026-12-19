@@ -55,6 +55,21 @@ export const clearRefreshToken = async (userId) => {
     ).setOptions({ skipTenantFilter: true });
 };
 
+// Ends every session the user has: the stored refresh token is cleared and
+// every access token issued before now is refused.
+export const endAllSessions = async (userId) => {
+    await User.updateOne(
+        { _id: userId },
+        {
+            $set: {
+                refreshTokenHash: null,
+                refreshTokenExpiresAt: null,
+                sessionsValidAfter: new Date()
+            }
+        }
+    ).setOptions({ skipTenantFilter: true });
+};
+
 export const isRefreshTokenValidForUser = ({ user, refreshToken }) => {
     if (!user?.refreshTokenHash || !refreshToken) return false;
     const incomingHash = hashRefreshToken(refreshToken);

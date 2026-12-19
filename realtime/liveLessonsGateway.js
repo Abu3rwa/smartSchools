@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import { isIssuedBeforeSessionsEnded, isRefreshTokenPayload } from "../utils/accessTokenPolicy.js";
 import process from "node:process";
 import { clearInterval, clearTimeout, setInterval, setTimeout } from "node:timers";
 import { URL } from "node:url";
@@ -671,10 +672,12 @@ const handleAction = async (socket, message) => {
 
 const authenticate = async (token) => {
   const decoded = jwt.verify(token, process.env.JWT_SECRET);
+  if (!decoded?.id || isRefreshTokenPayload(decoded)) return null;
   const user = await User.findById(decoded.id)
-    .select("_id role school department isActive")
+    .select("_id role school department isActive +sessionsValidAfter")
     .setOptions({ skipTenantFilter: true });
   if (!user || !user.isActive || !user.school) return null;
+  if (isIssuedBeforeSessionsEnded(decoded, user)) return null;
   return user;
 };
 

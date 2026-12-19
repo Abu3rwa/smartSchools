@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { selectPlanName, selectSubscriptionCurrentPeriodEnd, selectSubscriptionStatus } from '../store/slices/schoolFeaturesSlice';
 import { selectAppName } from '../store/slices/uiSlice';
-import { logout } from '../store/slices/authSlice';
+import { signOut } from '../store/slices/authSlice';
 import './SubscriptionExpiredWall.css';
 
 const formatDate = (value) => {
@@ -24,7 +24,7 @@ const SubscriptionExpiredWall = () => {
     const supportEmail = useMemo(() => import.meta.env.VITE_SUPPORT_EMAIL || 'support@gradebook.local', []);
 
     const handleLogout = async () => {
-        await dispatch(logout());
+        await dispatch(signOut());
         navigate('/login', { replace: true });
     };
 

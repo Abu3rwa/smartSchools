@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import { isIssuedBeforeSessionsEnded, isRefreshTokenPayload } from '../utils/accessTokenPolicy.js';
 import User from '../models/User.js';
 import { runInTenantContext } from './tenantIsolation.js';
 import { runInAiUsageContext, featureFromPath } from '../utils/aiUsageContext.js';
@@ -32,6 +33,12 @@ export const protect = async (req, res, next) => {
 
         // Verify token
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        if (!decoded?.id || isRefreshTokenPayload(decoded)) {
+            return res.status(401).json({
+                success: false,
+                message: 'Not authorized to access this route'
+            });
+        }
 
         let user;
         let previewAudit = null;
@@ -48,7 +55,7 @@ export const protect = async (req, res, next) => {
                 });
             }
 
-            previewAdmin = await User.findById(decoded.id).populate('school').setOptions({ skipTenantFilter: true });
+            previewAdmin = await User.findById(decoded.id).select('+sessionsValidAfter').populate('school').setOptions({ skipTenantFilter: true });
             user = await User.findById(decoded.previewUserId).populate('school').setOptions({ skipTenantFilter: true });
             if (!previewAdmin || previewAdmin.role !== 'admin' || !previewAdmin.isActive || !user || !user.isActive) {
                 return res.status(401).json({ success: false, message: 'Support preview is no longer valid' });
@@ -75,7 +82,17 @@ export const protect = async (req, res, next) => {
             }
         } else {
             // Get user from token with school populated (skip tenant filter - establishing context)
-            user = await User.findById(decoded.id).populate('school').setOptions({ skipTenantFilter: true });
+            user = await User.findById(decoded.id).select('+sessionsValidAfter').populate('school').setOptions({ skipTenantFilter: true });
+        }
+
+        // A token issued before the owner logged out or changed their
+        // password no longer works.
+        const tokenOwner = previewAdmin || user;
+        if (tokenOwner && isIssuedBeforeSessionsEnded(decoded, tokenOwner)) {
+            return res.status(401).json({
+                success: false,
+                message: 'Your session has ended. Please sign in again.'
+            });
         }
 
         if (!user) {

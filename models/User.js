@@ -238,6 +238,13 @@ const userSchema = new mongoose.Schema({
         select: false,
         default: null
     },
+    // Set when the user logs out or changes/resets their password; access
+    // tokens issued before this moment stop working (utils/accessTokenPolicy.js).
+    sessionsValidAfter: {
+        type: Date,
+        select: false,
+        default: null
+    },
     refreshTokenExpiresAt: {
         type: Date,
         select: false,
