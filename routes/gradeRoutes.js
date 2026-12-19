@@ -67,7 +67,7 @@ router.post('/lesson/email-preview', authorize('teacher', 'admin'), previewGrade
 // Get grades
 router.get('/my-grades', authorize('student'), getMyGrades);
 router.get('/student/:studentId', authorize('teacher', 'admin', 'department_principal', 'parent'), getStudentGrades);
-router.get('/report/:studentId', getStudentGradeReport);
+router.get('/report/:studentId', authorize('teacher', 'admin', 'department_principal', 'parent', 'student'), getStudentGradeReport);
 router.get('/class/:classId', authorize('teacher', 'admin', 'department_principal'), getClassGrades);
 router.get('/gradebook/:classId', authorize('teacher', 'admin', 'department_principal'), getGradebookGrades);
 

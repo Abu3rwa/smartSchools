@@ -23,6 +23,7 @@ export const forgotPasswordBodySchema = z.object({
 });
 
 export const resetPasswordBodySchema = z.object({
+    token: z.string().min(10).max(256),
     password: z.string().min(8, 'Password must be at least 8 characters').max(128),
 });
 

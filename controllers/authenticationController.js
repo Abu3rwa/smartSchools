@@ -61,9 +61,10 @@ export const googleSignInIssue = ({ user, schoolId, role }) => {
     if (user && !isPlatformStaff && user.school && schoolId && String(user.school) !== String(schoolId)) {
         return 'school_mismatch';
     }
-    // A public page must never mint school accounts: without a school in the
-    // link there is nowhere to attach a new teacher.
-    if (!user && !schoolId) return 'no_account';
+    // Google sign-in never creates accounts. A school admin creates or invites
+    // every account first; anyone else could otherwise join any school by
+    // opening its branded login link with their own Google account.
+    if (!user) return 'no_account';
     return '';
 };
 
@@ -497,15 +498,18 @@ export const forgotPassword = asyncHandler(async (req, res) => {
         });
     }
 
+    // Every outcome gets the same answer, so the form never reveals which
+    // email addresses have accounts.
+    const genericAnswer = {
+        success: true,
+        message: 'If an account with that email exists, a password reset link has been sent.'
+    };
+
     // Find user by email (skip tenant filter for password reset)
-    const user = await User.findOne({ email }).setOptions({ skipTenantFilter: true });
+    const user = await User.findOne({ email: String(email).toLowerCase() }).setOptions({ skipTenantFilter: true });
 
     if (!user) {
-        // Don't reveal if email exists or not for security
-        return res.json({
-            success: true,
-            message: 'If an account with that email exists, a password reset link has been sent.'
-        });
+        return res.json(genericAnswer);
     }
 
     // Generate reset token
@@ -524,24 +528,16 @@ export const forgotPassword = asyncHandler(async (req, res) => {
 
     try {
         await sendPasswordResetEmail(user, resetUrl);
-
-        res.json({
-            success: true,
-            message: 'Password reset link sent to your email'
-        });
     } catch (error) {
-        console.error('Password reset email error:', error);
+        logger.error('password_reset_email_failed', { userId: String(user._id), error: error?.message });
 
         // Clear reset token on error
         user.passwordResetToken = undefined;
         user.passwordResetExpires = undefined;
         await user.save({ validateBeforeSave: false });
-
-        res.status(500).json({
-            success: false,
-            message: 'Error sending password reset email'
-        });
     }
+
+    res.json(genericAnswer);
 });
 
 /**
@@ -1014,9 +1010,14 @@ export const googleCallback = asyncHandler(async (req, res) => {
             if (school) schoolId = school._id;
         }
 
-        // Step 6: Find or create user in our database
-        let user = await User.findOne({ email: googleUser.email }).setOptions({ skipTenantFilter: true });
-        let isNewUser = false;
+        // Google must vouch for the address before it can match an account.
+        if (!googleUser?.email || googleUser.verified_email === false) {
+            return res.redirect(`${clientUrl}/login?error=${encodeURIComponent('access_denied')}`);
+        }
+
+        // Step 6: Find the existing user in our database (never created here)
+        let user = await User.findOne({ email: String(googleUser.email).toLowerCase() }).setOptions({ skipTenantFilter: true });
+        const isNewUser = false;
 
         // Deactivated accounts, the wrong door and the wrong school are
         // refused before any token is issued or any token is stored.
@@ -1025,20 +1026,7 @@ export const googleCallback = asyncHandler(async (req, res) => {
             return res.redirect(`${clientUrl}/login?error=${encodeURIComponent(issue)}`);
         }
 
-        if (!user) {
-            // New user - create account
-            isNewUser = true;
-            user = await User.create({
-                email: googleUser.email,
-                password: crypto.randomBytes(32).toString('hex'), // Random password (they'll use Google to login)
-                firstName: googleUser.given_name || googleUser.email.split('@')[0],
-                lastName: googleUser.family_name || '',
-                role: 'teacher',
-                avatar: googleUser.picture || null,
-                isActive: true,
-                school: schoolId // Assign to school if provided
-            });
-        } else if (!user.school && schoolId && !accountRoles(user).includes('super_admin')) {
+        if (!user.school && schoolId && !accountRoles(user).includes('super_admin')) {
             // Existing user without school - assign to selected school.
             // Platform staff stay school-free even when they arrive through a
             // school-branded login link.

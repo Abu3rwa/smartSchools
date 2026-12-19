@@ -274,6 +274,16 @@ app.use("/api/learning-games/admin/upload", express.text({ type: ["text/html", "
 app.use("/api/curriculum-maps/:mapId/import/csv", express.json({ limit: "3mb" }));
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+// Strip MongoDB operators ($...) from the parsed body. The query string was
+// cleaned earlier, but req.body is only filled by the parsers above, so it
+// needs its own pass. Dotted keys stay allowed in bodies because standard
+// codes such as "RL.5.1" are used as object keys there.
+app.use((req, res, next) => {
+  if (req.body && typeof req.body === "object") {
+    req.body = mongoSanitize.sanitize(req.body, { allowDots: true });
+  }
+  next();
+});
 
 // BE-021: Global pagination defaults for list endpoints
 app.use("/api", paginationMiddleware);

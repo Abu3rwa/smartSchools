@@ -11,6 +11,30 @@ import Teacher from "../models/Teacher.js";
 import User from "../models/User.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
 import mongoose from "mongoose";
+import { hasPermission, PERMISSIONS } from "../config/permissions.js";
+
+// Fields a request body may never set: they decide who owns a record and
+// which school it belongs to, so they always come from the server.
+const PROTECTED_HR_FIELDS = new Set(["_id", "id", "__v", "school", "staff", "createdBy", "createdAt", "updatedAt"]);
+
+const editableHrFields = (body, extraProtected = []) => {
+  const blocked = new Set([...PROTECTED_HR_FIELDS, ...extraProtected]);
+  const clean = {};
+  for (const [key, value] of Object.entries(body || {})) {
+    if (blocked.has(key) || key.startsWith("$") || key.includes(".")) continue;
+    clean[key] = value;
+  }
+  return clean;
+};
+
+// Staff who only hold "log professional development" may manage their own
+// PD records; people who can view PD reports may manage anyone's.
+const canManageAllPDRecords = (user) => hasPermission(user, PERMISSIONS.VIEW_PD_REPORTS);
+
+const resolveOwnStaffProfileId = async (req) => {
+  const profile = await StaffProfile.findOne({ user: req.user._id, school: req.user.school }).select("_id").lean();
+  return profile?._id || null;
+};
 
 // ═══════════════════════════════════════════════════════════
 // HR SETTINGS
@@ -38,7 +62,7 @@ export const getHRSettings = asyncHandler(async (req, res) => {
 export const updateHRSettings = asyncHandler(async (req, res) => {
   const settings = await HRSettings.findOneAndUpdate(
     { school: req.user.school },
-    { $set: req.body },
+    { $set: editableHrFields(req.body) },
     { new: true, upsert: true, runValidators: true }
   );
   res.json({ success: true, data: settings });
@@ -267,7 +291,7 @@ export const createContract = asyncHandler(async (req, res) => {
 export const updateContract = asyncHandler(async (req, res) => {
   const contract = await Contract.findOneAndUpdate(
     { _id: req.params.id, school: req.user.school },
-    { $set: req.body },
+    { $set: editableHrFields(req.body) },
     { new: true, runValidators: true }
   );
   if (!contract) {
@@ -327,7 +351,7 @@ export const createLeaveType = asyncHandler(async (req, res) => {
 export const updateLeaveType = asyncHandler(async (req, res) => {
   const type = await LeaveType.findOneAndUpdate(
     { _id: req.params.id, school: req.user.school },
-    { $set: req.body },
+    { $set: editableHrFields(req.body) },
     { new: true, runValidators: true }
   );
   if (!type) {
@@ -755,7 +779,7 @@ export const createCertification = asyncHandler(async (req, res) => {
 export const updateCertification = asyncHandler(async (req, res) => {
   const cert = await Certification.findOneAndUpdate(
     { _id: req.params.id, school: req.user.school },
-    { $set: req.body },
+    { $set: editableHrFields(req.body) },
     { new: true, runValidators: true }
   );
   if (!cert) {
@@ -806,17 +830,27 @@ export const getMyPDRecords = asyncHandler(async (req, res) => {
 
 export const createPDRecord = asyncHandler(async (req, res) => {
   let targetStaffId = req.body.staffId;
-  if (!targetStaffId) {
-    const profile = await StaffProfile.findOne({ user: req.user._id, school: req.user.school });
-    if (!profile) {
+  if (targetStaffId && !canManageAllPDRecords(req.user)) {
+    // Without PD report access a staff member can only log their own PD.
+    targetStaffId = null;
+  }
+  if (targetStaffId) {
+    const targetExists = mongoose.isValidObjectId(String(targetStaffId))
+      && await StaffProfile.exists({ _id: targetStaffId, school: req.user.school });
+    if (!targetExists) {
+      res.status(404);
+      throw new Error("Staff profile not found");
+    }
+  } else {
+    targetStaffId = await resolveOwnStaffProfileId(req);
+    if (!targetStaffId) {
       res.status(400);
       throw new Error("No HR profile found");
     }
-    targetStaffId = profile._id;
   }
 
   const record = await ProfessionalDevelopment.create({
-    ...req.body,
+    ...editableHrFields(req.body, ["staffId"]),
     school: req.user.school,
     staff: targetStaffId,
   });
@@ -824,10 +858,19 @@ export const createPDRecord = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, data: record });
 });
 
+// Limits a PD lookup to the caller's own records unless they manage everyone's.
+const pdRecordFilter = async (req) => {
+  const filter = { _id: req.params.id, school: req.user.school };
+  if (!canManageAllPDRecords(req.user)) {
+    filter.staff = await resolveOwnStaffProfileId(req);
+  }
+  return filter;
+};
+
 export const updatePDRecord = asyncHandler(async (req, res) => {
   const record = await ProfessionalDevelopment.findOneAndUpdate(
-    { _id: req.params.id, school: req.user.school },
-    { $set: req.body },
+    await pdRecordFilter(req),
+    { $set: editableHrFields(req.body) },
     { new: true, runValidators: true }
   );
   if (!record) {
@@ -838,7 +881,7 @@ export const updatePDRecord = asyncHandler(async (req, res) => {
 });
 
 export const deletePDRecord = asyncHandler(async (req, res) => {
-  const record = await ProfessionalDevelopment.findOneAndDelete({ _id: req.params.id, school: req.user.school });
+  const record = await ProfessionalDevelopment.findOneAndDelete(await pdRecordFilter(req));
   if (!record) {
     res.status(404);
     throw new Error("PD record not found");
@@ -973,7 +1016,7 @@ export const updateReview = asyncHandler(async (req, res) => {
   // Staff can only update self-assessment fields
   if (review.staff.toString() !== req.body._staffProfileId) {
     // Admin/reviewer update
-    Object.assign(review, req.body);
+    Object.assign(review, editableHrFields(req.body, ["_staffProfileId"]));
   }
 
   await review.save();

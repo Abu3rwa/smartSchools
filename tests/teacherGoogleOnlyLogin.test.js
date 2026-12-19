@@ -132,9 +132,10 @@ test('a Google account from another school is refused', () => {
     );
 });
 
-test('Google sign-in never creates an account from the public login page', () => {
+test('Google sign-in never creates an account, even from a school login link', () => {
     assert.equal(googleSignInIssue({ user: null, schoolId: null, role: '' }), 'no_account');
-    assert.equal(googleSignInIssue({ user: null, schoolId: 'school-1', role: 'teacher' }), '');
+    assert.equal(googleSignInIssue({ user: null, schoolId: 'school-1', role: 'teacher' }), 'no_account');
+    assert.equal(googleSignInIssue({ user: null, schoolId: 'school-1', role: '' }), 'no_account');
 });
 
 test('a teacher invite carries the Google door and no temporary password', () => {

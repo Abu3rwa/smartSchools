@@ -155,6 +155,82 @@ const getBySubjectSummary = async (matchQuery) => {
     }));
 };
 
+const STAFF_GRADE_READER_ROLES = new Set(['admin', 'department_principal', 'super_admin', 'teacher']);
+
+/**
+ * Students may read only their own grades and parents only their linked
+ * children. Staff roles are checked by the teacher scope or allowed through.
+ * Returns '' when allowed, otherwise the 403 message.
+ */
+const checkFamilyStudentAccess = async (req, studentId) => {
+    const role = req.user?.role;
+    if (STAFF_GRADE_READER_ROLES.has(role)) return '';
+    if (!mongoose.isValidObjectId(studentId)) return 'Access denied';
+    if (role === 'parent') {
+        const child = await getParentLinkedStudentById({
+            schoolId: req.schoolId,
+            parentUser: req.user,
+            childId: studentId
+        });
+        return child ? '' : 'Access denied';
+    }
+    if (role === 'student') {
+        const ownRecord = await Student.exists({ _id: studentId, user: req.user._id, school: req.schoolId });
+        return ownRecord ? '' : 'Access denied';
+    }
+    return 'Access denied';
+};
+
+/**
+ * Teachers may only write grades for class and subject pairs they teach.
+ * Admins and other staff roles that reach the write routes are unchanged.
+ * Returns '' when allowed, otherwise the 403 message.
+ */
+const checkTeacherGradeWrite = async (req, pairs) => {
+    if (req.user?.role !== 'teacher') return '';
+    const teacherProfile = await resolveTeacherProfile(req);
+    if (!teacherProfile) return 'Teacher profile not found';
+
+    const checked = new Set();
+    for (const pair of pairs) {
+        const classId = String(pair?.classId || '');
+        const subjectId = String(pair?.subjectId || '');
+        if (!mongoose.isValidObjectId(classId) || !mongoose.isValidObjectId(subjectId)) {
+            return 'A valid class and subject are required';
+        }
+        const key = `${classId}:${subjectId}`;
+        if (checked.has(key)) continue;
+        checked.add(key);
+        const authorized = await isTeacherAuthorizedForClassSubject(teacherProfile._id, classId, subjectId);
+        if (!authorized) {
+            return 'You are not authorized to change grades for this subject in this class';
+        }
+    }
+    return '';
+};
+
+/**
+ * For teachers, every student a new grade is written for must be in that
+ * class now or already hold a grade there this year (a student who moved).
+ * Returns '' when allowed, otherwise the 403 message.
+ */
+const checkTeacherGradeStudents = async (req, studentsByClass, academicYear) => {
+    if (req.user?.role !== 'teacher') return '';
+    for (const [classId, studentIdSet] of studentsByClass.entries()) {
+        const studentIds = [...studentIdSet].filter((id) => mongoose.isValidObjectId(id));
+        if (studentIds.length !== studentIdSet.size) return 'Invalid student';
+        const [inClass, withGrades] = await Promise.all([
+            Student.find({ _id: { $in: studentIds }, school: req.schoolId, currentClass: classId }).distinct('_id'),
+            Grade.find({ student: { $in: studentIds }, school: req.schoolId, class: classId, academicYear }).distinct('student')
+        ]);
+        const allowed = new Set([...inClass, ...withGrades].map((id) => String(id)));
+        if (studentIds.some((id) => !allowed.has(String(id)))) {
+            return 'Some students are not in this class';
+        }
+    }
+    return '';
+};
+
 const getTeacherGradeScope = async (req, classId = null) => {
     if (req.user.role !== 'teacher') {
         return {
@@ -1398,6 +1474,11 @@ export const getStudentGradeReport = asyncHandler(async (req, res) => {
     const { studentId } = req.params;
     const academicYear = resolveRequestedAcademicYear(req.query.academicYear, req.school);
 
+    const familyDenied = await checkFamilyStudentAccess(req, studentId);
+    if (familyDenied) {
+        return res.status(403).json({ success: false, message: familyDenied });
+    }
+
     if (req.user.role === 'teacher') {
         const studentDoc = await Student.findById(studentId).select('_id currentClass').lean();
         if (!studentDoc) {
@@ -1415,6 +1496,9 @@ export const getStudentGradeReport = asyncHandler(async (req, res) => {
     // Get student details
     const student = await Student.findById(studentId)
         .populate('currentClass', 'name grade section');
+    if (!student) {
+        return res.status(404).json({ success: false, message: 'Student not found' });
+    }
 
     res.json({
         success: true,
@@ -1438,6 +1522,11 @@ export const getStudentGradeReport = asyncHandler(async (req, res) => {
 export const getMonthlyAverage = asyncHandler(async (req, res) => {
     const { studentId } = req.params;
     const { subject, month, academicYear } = req.query;
+
+    const familyDenied = await checkFamilyStudentAccess(req, studentId);
+    if (familyDenied) {
+        return res.status(403).json({ success: false, message: familyDenied });
+    }
 
     if (!subject || !month) {
         return res.status(400).json({
@@ -1486,6 +1575,11 @@ export const getSemesterAverage = asyncHandler(async (req, res) => {
     const { studentId } = req.params;
     const { subject, semester, academicYear } = req.query;
 
+    const familyDenied = await checkFamilyStudentAccess(req, studentId);
+    if (familyDenied) {
+        return res.status(403).json({ success: false, message: familyDenied });
+    }
+
     if (!subject || !semester) {
         return res.status(400).json({
             success: false,
@@ -1532,6 +1626,11 @@ export const getSemesterAverage = asyncHandler(async (req, res) => {
 export const getOverallAverage = asyncHandler(async (req, res) => {
     const { studentId } = req.params;
     const academicYear = resolveRequestedAcademicYear(req.query.academicYear, req.school);
+
+    const familyDenied = await checkFamilyStudentAccess(req, studentId);
+    if (familyDenied) {
+        return res.status(403).json({ success: false, message: familyDenied });
+    }
 
     if (req.user.role === 'teacher') {
         const studentDoc = await Student.findById(studentId).select('_id currentClass').lean();
@@ -2162,6 +2261,11 @@ export const getSpreadsheetData = asyncHandler(async (req, res) => {
         return res.status(400).json({ success: false, message: 'Subject is required' });
     }
 
+    const teacherDenied = await checkTeacherGradeWrite(req, [{ classId, subjectId: resolvedSubjectId }]);
+    if (teacherDenied) {
+        return res.status(403).json({ success: false, message: teacherDenied });
+    }
+
     const year = resolveRequestedAcademicYear(academicYear, req.school);
     const semesterNumber = semester ? Number(semester) : null;
 
@@ -2281,13 +2385,35 @@ export const batchSaveGrades = asyncHandler(async (req, res) => {
         .select('_id maxMarks category date')
         .lean();
     const columnMap = new Map(columns.map((column) => [column._id.toString(), column]));
-    const existingGradeIds = [...new Set(entries.map((entry) => entry._id).filter(Boolean))];
+    const existingGradeIds = [...new Set(entries.map((entry) => entry._id).filter(Boolean).map(String))];
+    if (existingGradeIds.some((id) => !mongoose.isValidObjectId(id))) {
+        return res.status(400).json({ success: false, message: 'Invalid grade id' });
+    }
     const existingGrades = existingGradeIds.length
         ? await Grade.find({ _id: { $in: existingGradeIds }, school: req.schoolId })
-            .select('_id liveSession marks maxMarks')
+            .select('_id liveSession marks maxMarks class subject')
             .lean()
         : [];
     const existingGradesById = new Map(existingGrades.map((grade) => [String(grade._id), grade]));
+
+    // Teachers may only touch class and subject pairs they teach, both for
+    // existing grades (by their stored class and subject) and for new ones.
+    const writePairs = existingGrades.map((grade) => ({ classId: grade.class, subjectId: grade.subject }));
+    const newStudentsByClass = new Map();
+    for (const entry of entries) {
+        if (entry._id) continue;
+        const entryClassId = String(entry.class || resolvedClassId);
+        writePairs.push({ classId: entryClassId, subjectId: entry.subject || resolvedSubjectId });
+        const entryStudentId = entry.studentId || entry.student;
+        if (!entryStudentId) continue;
+        if (!newStudentsByClass.has(entryClassId)) newStudentsByClass.set(entryClassId, new Set());
+        newStudentsByClass.get(entryClassId).add(String(entryStudentId));
+    }
+    const teacherDenied = await checkTeacherGradeWrite(req, writePairs)
+        || await checkTeacherGradeStudents(req, newStudentsByClass, year);
+    if (teacherDenied) {
+        return res.status(403).json({ success: false, message: teacherDenied });
+    }
 
     for (const entry of entries) {
         const resolvedStudentId = entry.studentId || entry.student;
@@ -2428,6 +2554,11 @@ export const autoFillColumn = asyncHandler(async (req, res) => {
 
     if (!classId || !resolvedSubjectId || value === undefined) {
         return res.status(400).json({ success: false, message: 'classId, subject, and value are required' });
+    }
+
+    const teacherDenied = await checkTeacherGradeWrite(req, [{ classId, subjectId: resolvedSubjectId }]);
+    if (teacherDenied) {
+        return res.status(403).json({ success: false, message: teacherDenied });
     }
 
     const year = resolveRequestedAcademicYear(academicYear, req.school);
@@ -2700,6 +2831,11 @@ export const importGrades = asyncHandler(async (req, res) => {
     const { classId, subjectId, academicYear, semester, rows, category } = req.body;
     if (!classId || !subjectId || !academicYear || !semester || !Array.isArray(rows) || rows.length === 0) {
         return res.status(400).json({ success: false, message: 'classId, subjectId, academicYear, semester, and rows are required' });
+    }
+
+    const teacherDenied = await checkTeacherGradeWrite(req, [{ classId, subjectId }]);
+    if (teacherDenied) {
+        return res.status(403).json({ success: false, message: teacherDenied });
     }
 
     let normalizedRows = rows;

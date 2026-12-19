@@ -40,10 +40,14 @@ router.use(requireSchoolContext);
 router.get('/theme-labels', getThemeLabels);
 
 // ─── Month Config ─────────────────────────────────────────────────────────────────
-router.route('/config/month').get(getMonthConfigs).post(createMonthConfig);
-router.route('/config/month/:id').get(getMonthConfig).put(updateMonthConfig);
-router.post('/config/month/:id/publish', publishMonthConfig);
-router.post('/config/month/:id/close', closeMonthConfig);
+router.route('/config/month')
+    .get(authorize('admin', 'teacher', 'department_principal'), getMonthConfigs)
+    .post(authorize('admin'), createMonthConfig);
+router.route('/config/month/:id')
+    .get(authorize('admin', 'teacher', 'department_principal'), getMonthConfig)
+    .put(authorize('admin'), updateMonthConfig);
+router.post('/config/month/:id/publish', authorize('admin'), publishMonthConfig);
+router.post('/config/month/:id/close', authorize('admin'), closeMonthConfig);
 
 // ─── Records ──────────────────────────────────────────────────────────────────────
 router.route('/records')
@@ -81,18 +85,20 @@ router.get('/awards/candidates', authorize('admin', 'teacher'), getAwardCandidat
 router.post('/awards/decision', authorize('admin', 'teacher'), setAwardDecision);
 
 // ─── Recommendations ──────────────────────────────────────────────────────────────
-router.get('/records/:id/recommendations', getRecommendations);
-router.post('/recommendations/regenerate/:id', regenerateRecommendations);
+router.get('/records/:id/recommendations', authorize('admin', 'teacher', 'department_principal'), getRecommendations);
+router.post('/recommendations/regenerate/:id', authorize('admin', 'teacher', 'department_principal'), regenerateRecommendations);
 
 // ─── Supervisor scope ─────────────────────────────────────────────────────────────
-router.get('/supervisor/teachers', getSupervisorTeachers);
+router.get('/supervisor/teachers', authorize('admin', 'department_principal'), getSupervisorTeachers);
 
 // ─── Supervisor assignments (admin) ───────────────────────────────────────────────
-router.route('/supervisor-assignments').get(getSupervisorAssignments).post(createSupervisorAssignment);
-router.delete('/supervisor-assignments/:id', deleteSupervisorAssignment);
+router.route('/supervisor-assignments')
+    .get(authorize('admin'), getSupervisorAssignments)
+    .post(authorize('admin'), createSupervisorAssignment);
+router.delete('/supervisor-assignments/:id', authorize('admin'), deleteSupervisorAssignment);
 
 // ─── Audit ────────────────────────────────────────────────────────────────────────
-router.get('/audit', getAuditLogs);
+router.get('/audit', authorize('admin'), getAuditLogs);
 
 // ─── Trait Config ────────────────────────────────────────────────────────────────
 router.get('/traits', getTraits);
