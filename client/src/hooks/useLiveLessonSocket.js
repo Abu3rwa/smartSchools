@@ -27,6 +27,9 @@ export default function useLiveLessonSocket(sessionId, role) {
   const [state, setState] = useState(null);
   const [error, setError] = useState("");
   const [roster, setRoster] = useState([]);
+  // The teacher's live answer panel: who answered the slide on screen and what they chose.
+  const [answerSummary, setAnswerSummary] = useState(null);
+  const currentSlideIdRef = useRef(null);
   const [sessionJoined, setSessionJoined] = useState(false);
   const [cursorSpotlight, setCursorSpotlight] = useState({
     enabled: false,
@@ -147,7 +150,14 @@ export default function useLiveLessonSocket(sessionId, role) {
         } else if (message.type === "session:state" || message.type === "teacher:state") {
           setState(message.data);
           setRoster(message.data.roster || []);
+          currentSlideIdRef.current = message.data?.slide?._id ? String(message.data.slide._id) : null;
+          if (message.type === "teacher:state") setAnswerSummary(message.data.answerSummary ?? null);
           setError("");
+        } else if (message.type === "answers:update") {
+          // A late update for a slide the teacher already left must not replace the new one.
+          if (message.data && String(message.data.slideId) === currentSlideIdRef.current) {
+            setAnswerSummary(message.data);
+          }
         } else if (message.type === "roster:update") {
           setRoster(message.data?.roster || []);
         } else if (message.type === "results:revealed") {
@@ -351,6 +361,7 @@ export default function useLiveLessonSocket(sessionId, role) {
   return {
     state,
     roster,
+    answerSummary,
     connection,
     error,
     sendAction,

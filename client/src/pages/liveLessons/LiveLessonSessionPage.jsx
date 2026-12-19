@@ -17,6 +17,15 @@ import { selectUser } from "../../store/slices/authSlice";
 import { useSelector } from "react-redux";
 import LiveLessonSlide from "../../components/liveLessons/LiveLessonSlide";
 import LiveStudentAnswer from "../../components/liveLessons/LiveStudentAnswer";
+import LiveAnswersPanel from "../../components/liveLessons/LiveAnswersPanel";
+import LiveSlideStrip from "../../components/liveLessons/LiveSlideStrip";
+import LiveConsoleSettings from "../../components/liveLessons/LiveConsoleSettings";
+import {
+  formatSeconds,
+  readConsoleSettings,
+  saveConsoleSettings,
+  secondsLeft,
+} from "../../utils/liveAnswerPanel.js";
 import useLiveLessonSocket from "../../hooks/useLiveLessonSocket";
 import useLiveLessonVoice from "./voice/useLiveLessonVoice";
 import LiveVoiceChip from "./voice/LiveVoiceChip";
@@ -145,6 +154,7 @@ const LiveLessonSessionPage = () => {
   const {
     state: socketState,
     roster,
+    answerSummary,
     connection,
     error: socketError,
     sendAction,
@@ -174,6 +184,13 @@ const LiveLessonSessionPage = () => {
   const [voiceCameraBusyId, setVoiceCameraBusyId] = useState(null);
   const [voiceCameraError, setVoiceCameraError] = useState("");
   const [timerNow, setTimerNow] = useState(Date.now());
+  const [sidebarTab, setSidebarTab] = useState("live");
+  const [consoleSettings, setConsoleSettings] = useState(() => readConsoleSettings());
+  const [settingsBusy, setSettingsBusy] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(true);
+  const [changingAnswer, setChangingAnswer] = useState(false);
+  const [questionNow, setQuestionNow] = useState(Date.now());
+  const appliedSettingsRef = useRef("");
   const presentationRef = useRef(null);
   const slideStageRef = useRef(null);
 
@@ -327,7 +344,12 @@ const LiveLessonSessionPage = () => {
   const currentIndex =
     state?.currentSlideIndex ?? session?.currentSlideIndex ?? 0;
   const totalSlides = state?.totalSlides ?? session?.totalSlides ?? 0;
-  const submittedAnswer = state?.myAnswer || localAnswer;
+  // The answer just sent wins over the one in the last state message, which may be older
+  // when a student changed their answer.
+  const submittedAnswer = localAnswer || state?.myAnswer;
+  const allowAnswerChange = state?.allowAnswerChange !== false;
+  const questionEndsAt = state?.questionOpen ? state?.questionEndsAt : null;
+  const questionSeconds = secondsLeft(questionEndsAt, questionNow);
   const currentRoster = roster.length
     ? roster
     : state?.roster || session?.roster || [];
@@ -637,7 +659,15 @@ const LiveLessonSessionPage = () => {
 
   useEffect(() => {
     setLocalAnswer(null);
+    setChangingAnswer(false);
   }, [slide?._id]);
+
+  useEffect(() => {
+    if (!questionEndsAt) return undefined;
+    setQuestionNow(Date.now());
+    const timer = window.setInterval(() => setQuestionNow(Date.now()), 500);
+    return () => window.clearInterval(timer);
+  }, [questionEndsAt]);
 
   useEffect(() => {
     if (
@@ -700,6 +730,31 @@ const LiveLessonSessionPage = () => {
     },
     [sendAction],
   );
+
+  // The teacher's saved choice on answer changes applies to every lesson they run, so a new
+  // session is brought in line with it once the connection is up.
+  useEffect(() => {
+    if (!isTeacher || connection !== "connected" || !state || sessionStatus === "ended") return;
+    if (appliedSettingsRef.current === String(sessionId)) return;
+    appliedSettingsRef.current = String(sessionId);
+    if ((state.allowAnswerChange !== false) !== consoleSettings.allowAnswerChange) {
+      void act("settings:update", { allowAnswerChange: consoleSettings.allowAnswerChange });
+    }
+  }, [act, connection, consoleSettings.allowAnswerChange, isTeacher, sessionId, sessionStatus, state]);
+
+  const changeConsoleSettings = async (patch) => {
+    const next = { ...consoleSettings, ...patch };
+    setConsoleSettings(next);
+    saveConsoleSettings(next);
+    if (typeof patch.allowAnswerChange === "boolean" && sessionStatus !== "ended") {
+      setSettingsBusy(true);
+      try {
+        await act("settings:update", { allowAnswerChange: patch.allowAnswerChange });
+      } finally {
+        setSettingsBusy(false);
+      }
+    }
+  };
 
   // Observers hold no socket control, so an admin closing a lesson its teacher abandoned
   // goes through the REST endpoint that performs the same end and broadcasts the new state.
@@ -823,12 +878,13 @@ const LiveLessonSessionPage = () => {
   ]);
 
   const submitAnswer = async (payload) => {
-    if (submitting || submittedAnswer || !slide?._id || isPaused) return;
+    if (submitting || (submittedAnswer && !changingAnswer) || !slide?._id || isPaused) return;
     setSubmitting(true);
     setActionError("");
     try {
       await sendAction("answer:submit", { slideId: String(slide._id), ...payload });
       setLocalAnswer(payload);
+      setChangingAnswer(false);
     } catch (requestError) {
       setActionError(requestError.message);
     } finally {
@@ -1030,7 +1086,9 @@ const LiveLessonSessionPage = () => {
                         </span>
                         <span>
                           {state?.questionOpen
-                            ? "Answers open"
+                            ? questionSeconds !== null
+                              ? `Answers open · ${formatSeconds(questionSeconds)} left`
+                              : "Answers open"
                             : revealed
                               ? "Results revealed"
                               : "Waiting for teacher"}
@@ -1047,23 +1105,39 @@ const LiveLessonSessionPage = () => {
                       <LiveStudentAnswer
                         key={String(slide._id)}
                         question={slide.question}
-                        answer={submittedAnswer}
+                        answer={changingAnswer ? null : submittedAnswer}
                         canAnswer={
                           role === "student" &&
                           !isTeacher &&
                           !isPaused &&
                           Boolean(state?.questionOpen) &&
-                          !submittedAnswer
+                          (!submittedAnswer || changingAnswer)
                         }
                         submitting={submitting}
                         onSubmit={submitAnswer}
                       />
-                      {submittedAnswer && !revealed && role === "student" && (
+                      {submittedAnswer && !changingAnswer && !revealed && role === "student" && (
                         <div className="live-answer-locked">
-                          Answer submitted — it is locked until your teacher
-                          reveals the results.
+                          {allowAnswerChange && state?.questionOpen
+                            ? "Answer sent. You can change it until your teacher releases the answers."
+                            : "Answer submitted. It is locked until your teacher reveals the results."}
                         </div>
                       )}
+                      {submittedAnswer &&
+                        !changingAnswer &&
+                        !revealed &&
+                        role === "student" &&
+                        allowAnswerChange &&
+                        state?.questionOpen &&
+                        !isPaused && (
+                          <button
+                            type="button"
+                            className="live-session-secondary live-change-answer"
+                            onClick={() => setChangingAnswer(true)}
+                          >
+                            Change answer
+                          </button>
+                        )}
                       {revealed &&
                         role === "student" &&
                         state?.myAnswer &&
@@ -1183,6 +1257,14 @@ const LiveLessonSessionPage = () => {
                   : "This live lesson has ended."}
             </div>
           )}
+          {isTeacher && sessionStatus === "live" && (
+            <LiveSlideStrip
+              outline={state?.slideOutline || []}
+              currentIndex={currentIndex}
+              disabled={connection !== "connected" || isPaused}
+              onJump={(index) => act("slide:change", { index })}
+            />
+          )}
           {isTeacher &&
             sessionStatus !== "ended" &&
             sessionStatus !== "waiting" && (
@@ -1237,6 +1319,32 @@ const LiveLessonSessionPage = () => {
                     >
                       Release answers <kbd>R</kbd>
                     </button>
+                    <label className="live-question-timer">
+                      <select
+                        aria-label="Question timer"
+                        value=""
+                        disabled={connection !== "connected" || isPaused || revealed || !state?.questionOpen}
+                        onChange={(event) => {
+                          const seconds = Number(event.target.value);
+                          if (Number.isFinite(seconds)) void act("question:timer", { seconds });
+                        }}
+                      >
+                        <option value="" disabled>
+                          {questionSeconds !== null ? "Change timer" : "Question timer"}
+                        </option>
+                        <option value="30">30 seconds</option>
+                        <option value="60">1 minute</option>
+                        <option value="90">1 minute 30</option>
+                        <option value="120">2 minutes</option>
+                        <option value="180">3 minutes</option>
+                        {questionSeconds !== null && <option value="0">Stop the timer</option>}
+                      </select>
+                      {questionSeconds !== null && (
+                        <span className="live-question-countdown" role="timer" aria-live="off">
+                          {formatSeconds(questionSeconds)}
+                        </span>
+                      )}
+                    </label>
                   </div>
                 )}
                 <div className="live-session-end">
@@ -1289,6 +1397,67 @@ const LiveLessonSessionPage = () => {
 
         {isTeacher || isObserver ? (
           <aside className="live-teacher-sidebar">
+            {isTeacher && sessionStatus !== "ended" && (
+              <div className="live-sidebar-tabs" role="tablist" aria-label="Teacher panel">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={sidebarTab === "live"}
+                  onClick={() => setSidebarTab("live")}
+                >
+                  Live
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={sidebarTab === "settings"}
+                  onClick={() => setSidebarTab("settings")}
+                >
+                  Settings
+                </button>
+              </div>
+            )}
+            {isTeacher && sessionStatus !== "ended" && sidebarTab === "settings" ? (
+              <LiveConsoleSettings
+                settings={consoleSettings}
+                busy={settingsBusy || connection !== "connected"}
+                onChange={changeConsoleSettings}
+              />
+            ) : (
+            <>
+            {isTeacher && sessionStatus === "live" && (
+              <LiveAnswersPanel
+                summary={answerSummary}
+                roster={currentRoster}
+                showNames={consoleSettings.showNames}
+                questionOpen={Boolean(state?.questionOpen)}
+                revealed={revealed}
+                hasQuestion={Boolean(slide?.question)}
+              />
+            )}
+            {isTeacher && sessionStatus !== "ended" && (
+              <section className="live-control-card live-notes-card" aria-label="Speaker notes">
+                <div className="live-answers-head">
+                  <h2>Speaker notes</h2>
+                  <button
+                    type="button"
+                    className="live-answers-toggle"
+                    aria-expanded={notesOpen}
+                    onClick={() => setNotesOpen((open) => !open)}
+                  >
+                    {notesOpen ? "Hide" : "Show"}
+                  </button>
+                </div>
+                {notesOpen && (
+                  <>
+                    <p className="live-notes-text" dir="auto">
+                      {state?.speakerNotes || "No notes on this slide."}
+                    </p>
+                    <small>Only you see these. Students never receive them.</small>
+                  </>
+                )}
+              </section>
+            )}
             {isObserver && canEndObservedSession && sessionStatus === "live" && (
               <div className="live-control-card">
                 <h2>Lesson control</h2>
@@ -1560,6 +1729,8 @@ const LiveLessonSessionPage = () => {
                   )}
                 </div>
               )}
+            </>
+            )}
           </aside>
         ) : (
           sessionStatus === "waiting" && (
