@@ -20,6 +20,7 @@ import {
   summarizeQuestionResults,
 } from "../services/liveLessonPrepService.js";
 import { findOwnedSession } from "./liveLessonController.js";
+import { liveGatewayCapacity } from "../realtime/liveLessonsGateway.js";
 
 const validId = (id) => mongoose.Types.ObjectId.isValid(String(id || ""));
 const BANK_PAGE_SIZE = 50;
@@ -207,4 +208,15 @@ export const deleteQuestionBankItem = asyncHandler(async (req, res) => {
   });
   if (!result.deletedCount) return res.status(404).json({ success: false, message: "Question not found." });
   return res.json({ success: true });
+});
+
+/**
+ * GET /capacity?sessionId= — how many classes are live on this server against its limit, so a
+ * teacher about to start is warned when the server is full. The teacher's own waiting room does
+ * not count against them.
+ */
+export const getLiveCapacity = asyncHandler(async (req, res) => {
+  const sessionId = validId(req.query?.sessionId) ? String(req.query.sessionId) : "";
+  const { classes, maxClasses, full } = liveGatewayCapacity({ excludeSessionId: sessionId });
+  return res.json({ success: true, data: { classes, maxClasses, full } });
 });

@@ -269,3 +269,5 @@
 .live-signal-pill { padding: 0.25rem 0.6rem; border-radius: 99px; font-size: 0.75rem; font-weight: 750; }
 .live-signal-pill.stuck { background: #fdeaea; color: #a12d2a; }
 .live-signal-pill.fast { background: #fff5cf; color: #644b08; }
+
+.live-capacity-warning { display: grid; gap: 0.2rem; margin: 0.6rem 0; padding: 0.7rem 0.85rem; border: 1px solid #e7c36a; border-radius: 12px; background: #fff6dc; color: #5a4512; font-size: 0.88rem; }

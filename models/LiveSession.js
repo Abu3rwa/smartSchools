@@ -54,6 +54,10 @@ const liveSessionSchema = new Schema(
 );
 
 liveSessionSchema.index({ school: 1, teacherId: 1, createdAt: -1 });
+// "Last time" for a lesson, and a lesson's session history.
+liveSessionSchema.index({ school: 1, lessonId: 1, status: 1, endedAt: -1 });
+// A class's live and recent sessions: the student join list and the class reports.
+liveSessionSchema.index({ school: 1, classId: 1, status: 1, startedAt: -1 });
 liveSessionSchema.plugin(tenantIsolationPlugin);
 
 export default mongoose.models.LiveSession || mongoose.model("LiveSession", liveSessionSchema);

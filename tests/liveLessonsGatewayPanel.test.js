@@ -24,6 +24,14 @@ const chain = (value) => {
   return query;
 };
 
+const deepFreeze = (value) => {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    Object.values(value).forEach(deepFreeze);
+  }
+  return value;
+};
+
 const makeSession = () => {
   const revealed = [];
   revealed.addToSet = (value) => {
@@ -41,7 +49,8 @@ const makeSession = () => {
     allowAnswerChange: true,
     questionTimer: { slideId: "", endsAt: null },
     revealedSlideIds: revealed,
-    lessonSnapshot: {
+    // Frozen like the shared cached copy: any code path that edits the lesson copy fails here.
+    lessonSnapshot: deepFreeze({
       slides: [{
         _id: "slide-q",
         type: "content",
@@ -53,12 +62,17 @@ const makeSession = () => {
           correctOptionId: "b",
         },
       }, { _id: "slide-2", title: "Since and for" }],
-    },
+    }),
     rosterCapturedAt: new Date(),
     rosterSnapshot: [{ studentId: "student-1", name: "Adam" }, { studentId: "student-2", name: "Lina" }],
     startedAt: new Date(),
     createdAt: new Date(),
     save: async () => undefined,
+    // Mongoose document methods the gateway uses to attach the cached lesson copy.
+    set(path, value) {
+      this[path] = value;
+    },
+    unmarkModified: () => undefined,
   };
 };
 
@@ -68,7 +82,7 @@ const setup = async (t) => {
   const originals = {
     userFind: User.findById, studentExists: Student.exists, studentFind: Student.find,
     sessionFind: LiveSession.findOne, sessionUpdate: LiveSession.findOneAndUpdate,
-    eventCreate: LiveSessionEvent.create, eventFind: LiveSessionEvent.findOne,
+    eventCreate: LiveSessionEvent.create, eventFind: LiveSessionEvent.findOne, eventInsert: LiveSessionEvent.insertMany,
     responseCreate: LiveResponse.create, responseUpdate: LiveResponse.findOneAndUpdate, responseFind: LiveResponse.find,
   };
   const events = [];
@@ -80,6 +94,10 @@ const setup = async (t) => {
   LiveSessionEvent.create = async (event) => {
     events.push(event);
     return event;
+  };
+  LiveSessionEvent.insertMany = async (rows) => {
+    events.push(...rows);
+    return rows;
   };
   LiveSessionEvent.findOne = () => chain(null);
   LiveResponse.create = async (doc) => {
@@ -105,6 +123,7 @@ const setup = async (t) => {
     LiveSession.findOneAndUpdate = originals.sessionUpdate;
     LiveSessionEvent.create = originals.eventCreate;
     LiveSessionEvent.findOne = originals.eventFind;
+    LiveSessionEvent.insertMany = originals.eventInsert;
     LiveResponse.create = originals.responseCreate;
     LiveResponse.findOneAndUpdate = originals.responseUpdate;
     LiveResponse.find = originals.responseFind;
@@ -193,6 +212,8 @@ test("the teacher sees answers arrive, and a student can change an answer until 
   const later = await teacher.next((message) => message.type === "answers:update" && message.data.changed === 1, 4000);
   assert.equal(later.data.options.find((option) => option.id === "b").count, 1);
   assert.equal(later.data.options.find((option) => option.id === "a").count, 0);
+  // Answer events are written in a batch a moment later.
+  await new Promise((resolve) => setTimeout(resolve, 400));
   assert.ok(events.some((event) => event.type === "answer:changed"));
 
   const lockedOff = await teacher.act("settings:update", { allowAnswerChange: false });
@@ -271,4 +292,39 @@ test("students can signal stuck or too fast, the teacher sees who, and a new sli
   await teacher.act("slide:change", { index: 1 });
   const cleared = await teacher.next((message) => message.type === "signals:update" && message.data.stuck.length === 0);
   assert.deepEqual(cleared.data, { stuck: [], tooFast: [] });
+});
+
+test("the lesson copy is read once and then served from memory", async () => {
+  const { default: LiveSession } = await import("../models/LiveSession.js");
+  const { loadLiveSessionDoc, liveSnapshotCacheStats } = await import("../realtime/liveLessonsGateway.js");
+  const original = LiveSession.findOne;
+  const id = "64b0000000000000000000aa";
+  const snapshot = Object.freeze({ slides: Object.freeze([Object.freeze({ _id: "s1", title: "Hi" })]) });
+  const selects = [];
+  LiveSession.findOne = () => {
+    const query = {
+      select(fields) {
+        selects.push(fields);
+        return query;
+      },
+      lean: () => query,
+    };
+    query.then = (resolve, reject) => Promise.resolve(
+      selects.at(-1) === "lessonSnapshot"
+        ? { _id: id, lessonSnapshot: snapshot }
+        : { _id: id, status: "live", set(path, value) { this[path] = value; }, unmarkModified: () => undefined },
+    ).then(resolve, reject);
+    return query;
+  };
+  try {
+    const before = liveSnapshotCacheStats().entries;
+    const first = await loadLiveSessionDoc(id, "school-1");
+    const second = await loadLiveSessionDoc(id, "school-1");
+    assert.equal(first.lessonSnapshot, snapshot);
+    assert.equal(second.lessonSnapshot, snapshot);
+    assert.deepEqual(selects, ["-lessonSnapshot", "lessonSnapshot", "-lessonSnapshot"]);
+    assert.equal(liveSnapshotCacheStats().entries, before + 1);
+  } finally {
+    LiveSession.findOne = original;
+  }
 });

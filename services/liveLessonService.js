@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import { clearTimeout, setTimeout } from "node:timers";
+import logger from "../utils/logger.js";
 
 import LiveGroup from "../models/LiveGroup.js";
 import LiveResponse from "../models/LiveResponse.js";
@@ -100,6 +102,15 @@ export const resolveLiveSessionSubjectId = (lesson, classSubjects = []) => {
   return matchingSubjectIds.size === 1 ? [...matchingSubjectIds][0] : null;
 };
 
+// When each question last opened, kept in memory so grading an answer's speed doesn't need an
+// event read per answer. A miss (another process, a restart) falls back to the event log.
+const QUESTION_OPENED_MAX = 5000;
+const questionOpenedAt = new Map();
+const questionOpenedKey = (sessionId, slideId) => `${sessionId}:${slideId}`;
+
+export const recentQuestionOpenedAt = (sessionId, slideId) =>
+  questionOpenedAt.get(questionOpenedKey(sessionId, slideId)) || null;
+
 export const appendLiveEvent = async (session, type, actor, payload = {}, at = new Date()) => {
   const updated = await LiveSession.findOneAndUpdate(
     { _id: session._id, school: session.school },
@@ -108,6 +119,16 @@ export const appendLiveEvent = async (session, type, actor, payload = {}, at = n
   );
   if (!updated) throw new Error("Live session disappeared while recording an event.");
   session.eventSeq = updated.eventSeq;
+  // The database counter is the only source of event numbers. Without this, a later save of this
+  // document writes its older number back over answers counted meanwhile, and the next event
+  // collides with an existing one.
+  if (typeof session.unmarkModified === "function") session.unmarkModified("eventSeq");
+  if (type === "question:opened" && payload?.slideId) {
+    const key = questionOpenedKey(session._id, payload.slideId);
+    questionOpenedAt.delete(key);
+    questionOpenedAt.set(key, at);
+    if (questionOpenedAt.size > QUESTION_OPENED_MAX) questionOpenedAt.delete(questionOpenedAt.keys().next().value);
+  }
   const offsetMs = Math.max(0, at.getTime() - (session.startedAt || session.createdAt).getTime());
   return LiveSessionEvent.create({
     school: session.school,
@@ -120,6 +141,62 @@ export const appendLiveEvent = async (session, type, actor, payload = {}, at = n
     payload,
   });
 };
+
+// Answers arrive in bursts (a class answering at once), so their log entries are written together:
+// one counter update and one insert for every batch instead of two round trips per answer.
+const EVENT_BATCH_MS = 250;
+const EVENT_BATCH_MAX = 100;
+const eventBatches = new Map();
+
+const flushLiveEventBatch = async (key) => {
+  const batch = eventBatches.get(key);
+  if (!batch) return;
+  eventBatches.delete(key);
+  clearTimeout(batch.timer);
+  const { session, events } = batch;
+  try {
+    const updated = await LiveSession.findOneAndUpdate(
+      { _id: session._id, school: session.school },
+      { $inc: { eventSeq: events.length } },
+      { new: true, projection: { eventSeq: 1 } },
+    );
+    if (!updated) return;
+    const first = updated.eventSeq - events.length + 1;
+    const start = (session.startedAt || session.createdAt).getTime();
+    await LiveSessionEvent.insertMany(events.map((event, index) => ({
+      school: session.school,
+      sessionId: session._id,
+      seq: first + index,
+      type: event.type,
+      at: event.at,
+      offsetMs: Math.max(0, event.at.getTime() - start),
+      actor: { role: liveEventActorRole(event.actor.role), userId: event.actor.userId },
+      payload: event.payload,
+    })), { ordered: false });
+  } catch (error) {
+    logger.error("live_event_batch_failed", { sessionId: key, count: events.length, error: error?.message || String(error) });
+  }
+};
+
+/** Logs an event without waiting for it; used for answers, whose order inside a burst is kept. */
+export const queueLiveEvent = (session, type, actor, payload = {}, at = new Date()) => {
+  const key = String(session._id);
+  let batch = eventBatches.get(key);
+  if (!batch) {
+    batch = {
+      session: { _id: session._id, school: session.school, startedAt: session.startedAt, createdAt: session.createdAt },
+      events: [],
+      timer: setTimeout(() => void flushLiveEventBatch(key), EVENT_BATCH_MS),
+    };
+    batch.timer.unref?.();
+    eventBatches.set(key, batch);
+  }
+  batch.events.push({ type, actor, payload, at });
+  if (batch.events.length >= EVENT_BATCH_MAX) void flushLiveEventBatch(key);
+};
+
+/** Writes any queued events for a session now, before something that reads the log. */
+export const flushLiveEvents = (sessionId) => flushLiveEventBatch(String(sessionId));
 
 // Any field that carries the answer key, whatever kind the question is.
 const TEACHER_ONLY_SLIDE_FIELDS = [

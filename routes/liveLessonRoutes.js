@@ -4,6 +4,7 @@ import {
   createReteachDraft,
   deleteQuestionBankItem,
   duplicateLiveLesson,
+  getLiveCapacity,
   getLastLiveSessionCard,
   listQuestionBank,
   saveToQuestionBank,
@@ -123,6 +124,7 @@ router.post("/lessons/:id/move-year", authorize("teacher", "admin", "department_
 
 router.post("/lessons/:id/duplicate", authorize("teacher", "admin", "department_principal"), duplicateLiveLesson);
 router.get("/lessons/:id/last-session", authorize("teacher", "admin", "department_principal"), getLastLiveSessionCard);
+router.get("/capacity", authorize("teacher", "admin", "department_principal"), getLiveCapacity);
 router.get("/question-bank", authorize("teacher", "admin", "department_principal"), listQuestionBank);
 router.post("/question-bank", authorize("teacher", "admin", "department_principal"), saveToQuestionBank);
 router.delete("/question-bank/:itemId", authorize("teacher", "admin", "department_principal"), deleteQuestionBankItem);

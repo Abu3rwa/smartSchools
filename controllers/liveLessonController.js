@@ -22,6 +22,7 @@ import { isTeacherOnlySender } from "../services/senderPolicy.js";
 import { assertLiveLessonHtmlSafe } from "../services/liveLessonHtmlSafety.js";
 import { generateChargesForSession } from "../services/sessionBillingService.js";
 import {
+  flushLiveEvents,
   appendLiveEvent,
   formatRoster,
   getSessionStudents,
@@ -1624,6 +1625,7 @@ export const endLiveSession = asyncHandler(async (req, res) => {
   if (!isOwner && !canEndOthersSession) {
     return res.status(403).json({ success: false, message: "Only the session owner can end this live lesson." });
   }
+  await flushLiveEvents(session._id);
   if (session.status !== "live") {
     return res.status(409).json({ success: false, message: "Only a live session can be ended." });
   }

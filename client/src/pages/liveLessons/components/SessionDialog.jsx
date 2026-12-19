@@ -1,4 +1,6 @@
 import LastSessionCard from "./LastSessionCard";
+import LiveCapacityWarning from "../../../components/liveLessons/LiveCapacityWarning";
+import "../../../components/liveLessons/LiveConsole.css";
 import { localDateTimeValue } from "../utils/liveLessonPageUtils";
 
 const SessionDialog = ({
@@ -139,6 +141,7 @@ const SessionDialog = ({
             will notify you at zero but will not end the session.
           </span>
         </label>
+        {!sessionDraft.scheduled && <LiveCapacityWarning />}
         <footer>
           <button
             className="live-secondary-button"

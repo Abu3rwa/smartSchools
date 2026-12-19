@@ -18,6 +18,7 @@ import { useSelector } from "react-redux";
 import LiveLessonSlide from "../../components/liveLessons/LiveLessonSlide";
 import LiveStudentAnswer from "../../components/liveLessons/LiveStudentAnswer";
 import LiveStudentResult from "../../components/liveLessons/LiveStudentResult";
+import LiveCapacityWarning from "../../components/liveLessons/LiveCapacityWarning";
 import LiveAnswersPanel from "../../components/liveLessons/LiveAnswersPanel";
 import LiveSlideStrip from "../../components/liveLessons/LiveSlideStrip";
 import LiveConsoleSettings from "../../components/liveLessons/LiveConsoleSettings";
@@ -1048,6 +1049,7 @@ const LiveLessonSessionPage = () => {
                   />
                 </div>
               </div>
+              <LiveCapacityWarning sessionId={sessionId} />
               <button
                 className="live-session-primary"
                 disabled={connection !== "connected"}
