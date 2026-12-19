@@ -50,6 +50,7 @@ import {
   runLivenessRound,
   upgradePathname,
 } from "./socketSafety.js";
+import { buildLiveAnswerSummary } from "../services/liveAnswerSummaryService.js";
 
 const AUTH_TIMEOUT_MS = 10000;
 // Answers are at most 4,000 characters and voice offers at most 32 KB, so 64 KB covers
@@ -76,6 +77,14 @@ const studentStatuses = new Map();
 const cursorSpotlights = new Map();
 // Teacher actions for one session run one at a time (see createKeyedQueue).
 const sessionActionQueue = createKeyedQueue();
+// The teacher's live answer panel is refreshed at most this often per session, however many
+// students answer at once.
+const ANSWER_SUMMARY_INTERVAL_MS = 1000;
+const answerSummaryTimers = new Map();
+// Question countdowns that release the results when they end, by session.
+const questionTimers = new Map();
+const QUESTION_TIMER_MIN_SECONDS = 5;
+const QUESTION_TIMER_MAX_SECONDS = 900;
 // Fields every presence path needs; the lesson copy (all slides) is left in the database.
 const PRESENCE_SESSION_FIELDS = "-lessonSnapshot";
 
@@ -354,11 +363,136 @@ const broadcastState = async (session, { only = null } = {}) => {
   const staffState = applyStaffExtras(
     buildSharedState(session),
     formatRoster(await getSessionStudents(session), getPresenceMap(session._id)),
+    await loadAnswerSummary(session),
   );
   for (const socket of staffSockets) {
     socket.__liveSessionCache = { id: String(session._id), at: Date.now(), session };
     send(socket, { type: "teacher:state", data: staffState });
   }
+};
+
+
+// Everything the teacher's live answer panel needs for the slide on screen.
+const loadAnswerSummary = async (session) => {
+  const slide = (session.lessonSnapshot?.slides || [])[session.currentSlideIndex] || null;
+  if (!slide?.question) return null;
+  const [responses, roster] = await Promise.all([
+    LiveResponse.find({ sessionId: session._id, slideId: String(slide._id) })
+      .select("studentId selectedOptionId response text isCorrect score grade changeCount")
+      .lean(),
+    getSessionStudents(session),
+  ]);
+  const groups = slide.variants?.length
+    ? await groupIdsByStudent(session, roster.map((student) => student.studentId))
+    : null;
+  return buildLiveAnswerSummary({
+    slide,
+    responses,
+    roster,
+    questionFor: groups
+      ? (studentId) => resolveLiveQuestionForStudent(slide, groups.get(String(studentId)) || null)
+      : null,
+  });
+};
+
+const sendAnswerSummary = async (sessionId, schoolId) => {
+  const staff = [...(sessionSockets.get(sessionKey(sessionId)) || [])]
+    .filter((socket) => socket.__liveRole !== "student");
+  if (!staff.length) return;
+  const session = await LiveSession.findOne({ _id: sessionId, school: schoolId });
+  if (!session || session.status === "ended") return;
+  const summary = await loadAnswerSummary(session);
+  for (const socket of staff) send(socket, { type: "answers:update", data: summary });
+};
+
+// Sends at once, then at most once a second while answers keep arriving, so thirty students
+// answering together cost the teacher a couple of messages, not thirty.
+const scheduleAnswerSummary = (sessionId, schoolId) => {
+  const key = sessionKey(sessionId);
+  const current = answerSummaryTimers.get(key);
+  if (current) {
+    current.dirty = true;
+    return;
+  }
+  const entry = { dirty: false, timer: null };
+  answerSummaryTimers.set(key, entry);
+  const run = () => sendAnswerSummary(sessionId, schoolId).catch((error) => {
+    logger.error("live_lesson_answer_summary_failed", { error: error?.message || String(error), sessionId: key });
+  });
+  void run();
+  entry.timer = setTimeout(() => {
+    answerSummaryTimers.delete(key);
+    if (entry.dirty) scheduleAnswerSummary(sessionId, schoolId);
+  }, ANSWER_SUMMARY_INTERVAL_MS);
+  entry.timer.unref?.();
+};
+
+const clearQuestionTimer = (session) => {
+  const key = sessionKey(session._id);
+  const timer = questionTimers.get(key);
+  if (timer) clearTimeout(timer);
+  questionTimers.delete(key);
+  if (session.questionTimer?.endsAt) session.questionTimer = { slideId: "", endsAt: null };
+};
+
+/** Closes the open question on screen and records the release. The caller saves nothing more. */
+const revealCurrentQuestion = async (session, actor) => {
+  const slide = session.lessonSnapshot.slides[session.currentSlideIndex];
+  session.revealedSlideIds.addToSet(String(slide._id));
+  if (session.questionOpen) {
+    await appendLiveEvent(session, "question:closed", actor, { slideId: String(slide._id) });
+  }
+  session.questionOpen = false;
+  clearQuestionTimer(session);
+  await session.save();
+  await appendLiveEvent(session, "results:revealed", actor, { slideId: String(slide._id) });
+};
+
+const sendRevealedResults = async (session) => {
+  const slide = session.lessonSnapshot.slides[session.currentSlideIndex];
+  const responses = await LiveResponse.find({ sessionId: session._id, slideId: String(slide._id) })
+    .select("studentId isCorrect score")
+    .lean();
+  for (const client of sessionSockets.get(sessionKey(session._id)) || []) {
+    if (client.__liveRole !== "student") continue;
+    const result = responses.find((response) => String(response.studentId) === String(client.__liveUserId));
+    send(client, {
+      type: "results:revealed",
+      data: {
+        slideId: String(slide._id),
+        // A written answer has no verdict yet: null keeps the popup honest that the teacher
+        // still has to mark it.
+        myIsCorrect: result?.isCorrect ?? null,
+        ...(result?.score === null || result?.score === undefined ? {} : { myScore: result.score }),
+      },
+    });
+  }
+};
+
+// When a question countdown ends, the server releases the results itself, in the session's
+// action order, so it never races a teacher click.
+const armQuestionTimer = (sessionId, schoolId, slideId, endsAt) => {
+  const key = sessionKey(sessionId);
+  const existing = questionTimers.get(key);
+  if (existing) clearTimeout(existing);
+  const delay = Math.max(0, new Date(endsAt).getTime() - Date.now());
+  const timer = setTimeout(() => {
+    questionTimers.delete(key);
+    void sessionActionQueue.run(key, async () => {
+      const session = await LiveSession.findOne({ _id: sessionId, school: schoolId });
+      if (!session || session.status !== "live" || session.paused || !session.questionOpen) return;
+      const slide = session.lessonSnapshot.slides[session.currentSlideIndex];
+      if (!slide?.question || String(slide._id) !== String(slideId)) return;
+      if (String(session.questionTimer?.slideId) !== String(slideId)) return;
+      await revealCurrentQuestion(session, { role: "system" });
+      await sendRevealedResults(session);
+      await broadcastState(session);
+    }).catch((error) => {
+      logger.error("live_lesson_question_timer_failed", { error: error?.message || String(error), sessionId: key });
+    });
+  }, delay);
+  timer.unref?.();
+  questionTimers.set(key, timer);
 };
 
 const fail = (socket, requestId, code, message) =>
@@ -487,7 +621,7 @@ const handleAction = async (socket, message) => {
       type: "question:opened",
       "payload.slideId": String(slide._id),
     }).sort({ seq: -1 }).lean();
-    const response = await LiveResponse.create({
+    let response = await LiveResponse.create({
       school: session.school,
       sessionId: session._id,
       studentId: socket.__liveUserId,
@@ -509,10 +643,38 @@ const handleAction = async (socket, message) => {
       if (error?.code === 11000) return null;
       throw error;
     });
+    let changed = false;
+    if (!response && session.allowAnswerChange !== false) {
+      // The question is still open and the teacher lets students change their mind: the stored
+      // answer is replaced, so the one in place at release is the one that counts.
+      response = await LiveResponse.findOneAndUpdate(
+        { sessionId: session._id, studentId: socket.__liveUserId, slideId: String(slide._id) },
+        {
+          $set: {
+            selectedOptionId: answer.selectedOptionId || "",
+            response: "response" in answer ? answer.response : null,
+            text: "text" in answer ? answer.text : "",
+            isCorrect: graded.isCorrect,
+            score: graded.score,
+            grade: {
+              status: graded.status,
+              source: isLiveWrittenKind(kind) ? "teacher" : "objective",
+              released: false,
+              feedback: graded.feedback,
+            },
+            submittedAt,
+            latencyMs: openedEvent ? Math.max(0, submittedAt.getTime() - new Date(openedEvent.at).getTime()) : 0,
+          },
+          $inc: { changeCount: 1 },
+        },
+        { new: true },
+      );
+      changed = Boolean(response);
+    }
     if (!response) return fail(socket, requestId, "ALREADY_ANSWERED", "Your answer has already been submitted.");
     await appendLiveEvent(
       session,
-      "answer:submitted",
+      changed ? "answer:changed" : "answer:submitted",
       { role: "student", userId: socket.__liveUserId },
       {
         studentId: userId,
@@ -526,7 +688,13 @@ const handleAction = async (socket, message) => {
       },
       submittedAt,
     );
-    send(socket, { type: "ack", requestId, ok: true, data: { locked: true } });
+    send(socket, {
+      type: "ack",
+      requestId,
+      ok: true,
+      data: { locked: session.allowAnswerChange === false, changed },
+    });
+    scheduleAnswerSummary(session._id, session.school);
     return;
   }
 
@@ -579,6 +747,7 @@ const handleAction = async (socket, message) => {
     if (paused) {
       session.paused = true;
       session.pausedAt = new Date();
+      clearQuestionTimer(session);
       if (session.questionOpen) {
         session.questionOpen = false;
         await appendLiveEvent(
@@ -619,6 +788,7 @@ const handleAction = async (socket, message) => {
       session.questionOpen = false;
       await appendLiveEvent(session, "question:closed", { role: "teacher", userId: socket.__liveUserId }, { slideId: String(current._id) });
     }
+    clearQuestionTimer(session);
     session.currentSlideIndex = index;
     session.slideHidden = false;
     const slide = session.lessonSnapshot.slides[index];
@@ -662,18 +832,41 @@ const handleAction = async (socket, message) => {
     if (session.status !== "live" || !slide?.question) {
       return fail(socket, requestId, "BAD_STATE", "The current slide is not a live question.");
     }
-    session.revealedSlideIds.addToSet(String(slide._id));
-    if (session.questionOpen) {
-      await appendLiveEvent(
-        session,
-        "question:closed",
-        { role: "teacher", userId: socket.__liveUserId },
-        { slideId: String(slide._id) },
-      );
+    await revealCurrentQuestion(session, { role: "teacher", userId: socket.__liveUserId });
+  } else if (action === "question:timer") {
+    const slide = session.lessonSnapshot.slides[session.currentSlideIndex];
+    const seconds = Number(data.seconds);
+    if (session.status !== "live" || !slide?.question || !session.questionOpen) {
+      return fail(socket, requestId, "BAD_STATE", "Open a live question before starting its timer.");
     }
-    session.questionOpen = false;
+    if (!Number.isInteger(seconds) || (seconds !== 0 && (seconds < QUESTION_TIMER_MIN_SECONDS || seconds > QUESTION_TIMER_MAX_SECONDS))) {
+      return fail(socket, requestId, "VALIDATION", `A question timer runs ${QUESTION_TIMER_MIN_SECONDS} to ${QUESTION_TIMER_MAX_SECONDS} seconds, or 0 to stop it.`);
+    }
+    clearQuestionTimer(session);
+    if (seconds > 0) {
+      const endsAt = new Date(Date.now() + seconds * 1000);
+      session.questionTimer = { slideId: String(slide._id), endsAt };
+      armQuestionTimer(session._id, session.school, String(slide._id), endsAt);
+    }
     await session.save();
-    await appendLiveEvent(session, "results:revealed", { role: "teacher", userId: socket.__liveUserId }, { slideId: String(slide._id) });
+    await appendLiveEvent(
+      session,
+      seconds > 0 ? "question:timer-started" : "question:timer-stopped",
+      { role: "teacher", userId: socket.__liveUserId },
+      { slideId: String(slide._id), ...(seconds > 0 ? { seconds } : {}) },
+    );
+  } else if (action === "settings:update") {
+    if (typeof data.allowAnswerChange !== "boolean") {
+      return fail(socket, requestId, "VALIDATION", "Send a live lesson setting to change.");
+    }
+    session.allowAnswerChange = data.allowAnswerChange;
+    await session.save();
+    await appendLiveEvent(
+      session,
+      "settings:changed",
+      { role: "teacher", userId: socket.__liveUserId },
+      { allowAnswerChange: data.allowAnswerChange },
+    );
   } else if (action === "session:end") {
     if (session.status === "waiting") return fail(socket, requestId, "BAD_STATE", "Start the session before ending it.");
     // The REST end button can run at the same moment. Only the first to flip the status
@@ -691,6 +884,7 @@ const handleAction = async (socket, message) => {
     resumeLiveSessionPause(session, session.endedAt);
     session.questionOpen = false;
     session.studentsFullscreen = false;
+    clearQuestionTimer(session);
     await session.save();
     for (const client of sessionSockets.get(sessionKey(session._id)) || []) {
       client.__liveSessionEnded = true;
@@ -709,26 +903,7 @@ const handleAction = async (socket, message) => {
   }
 
   send(socket, { type: "ack", requestId, ok: true });
-  if (action === "results:reveal") {
-    const slide = session.lessonSnapshot.slides[session.currentSlideIndex];
-    const responses = await LiveResponse.find({ sessionId: session._id, slideId: String(slide._id) })
-      .select("studentId isCorrect score")
-      .lean();
-    for (const client of sessionSockets.get(sessionKey(session._id)) || []) {
-      if (client.__liveRole !== "student") continue;
-      const result = responses.find((response) => String(response.studentId) === String(client.__liveUserId));
-      send(client, {
-        type: "results:revealed",
-        data: {
-          slideId: String(slide._id),
-          // A written answer has no verdict yet: null keeps the popup honest that the teacher
-          // still has to mark it.
-          myIsCorrect: result?.isCorrect ?? null,
-          ...(result?.score === null || result?.score === undefined ? {} : { myScore: result.score }),
-        },
-      });
-    }
-  }
+  if (action === "results:reveal") await sendRevealedResults(session);
   await broadcastState(session);
 }
 
@@ -1024,8 +1199,19 @@ export const initLiveLessonsGateway = (httpServer) => {
   return wss;
 };
 
+const forgetSessionTimers = (sessionId) => {
+  const key = sessionKey(sessionId);
+  const timer = questionTimers.get(key);
+  if (timer) clearTimeout(timer);
+  questionTimers.delete(key);
+  const summary = answerSummaryTimers.get(key);
+  if (summary?.timer) clearTimeout(summary.timer);
+  answerSummaryTimers.delete(key);
+};
+
 export const closeLiveSessionConnections = (sessionId) => {
   const key = sessionKey(sessionId);
+  forgetSessionTimers(sessionId);
   resetCursorSpotlight(sessionId);
   voice.closeSession(sessionId);
   const sockets = sessionSockets.get(key);
@@ -1041,6 +1227,7 @@ export const closeLiveSessionConnections = (sessionId) => {
 
 export const broadcastLiveSessionState = async (session) => {
   if (session.status === "ended") {
+    forgetSessionTimers(session._id);
     for (const socket of sessionSockets.get(sessionKey(session._id)) || []) {
       socket.__liveSessionEnded = true;
     }

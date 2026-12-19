@@ -29,6 +29,13 @@ const liveSessionSchema = new Schema(
     studentsFullscreen: { type: Boolean, default: false },
     questionOpen: { type: Boolean, default: false },
     revealedSlideIds: { type: [String], default: [] },
+    // Students may change an answer until results are released (teacher setting, per session).
+    allowAnswerChange: { type: Boolean, default: true },
+    // An optional countdown on the open question; when it ends the server releases the results.
+    questionTimer: {
+      slideId: { type: String, default: "" },
+      endsAt: { type: Date, default: null },
+    },
     // What one question of this session is worth. Written answers have no key, so the teacher marks
     // them against this allocation; questions left off here fall back to the default the mark sheet
     // offers.

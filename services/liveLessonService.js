@@ -13,6 +13,7 @@ import {
   buildLiveTeacherAnswer,
   resolveLiveQuestionForStudent,
 } from "./liveLessonQuestionService.js";
+import { buildSlideOutline } from "./liveAnswerSummaryService.js";
 
 export const studentEnrollmentFilter = (classId, userId) => ({
   user: userId,
@@ -206,6 +207,8 @@ export const buildSharedState = (session, viewer = null) => {
     slide,
     question,
     questionRevealed,
+    // The teacher's slide strip; students never get the outline of slides still to come.
+    outline: viewer ? null : buildSlideOutline(slides),
     state: {
       sessionId: String(session._id),
       status: session.status,
@@ -219,6 +222,12 @@ export const buildSharedState = (session, viewer = null) => {
       slideHidden: session.slideHidden,
       studentsFullscreen: Boolean(session.studentsFullscreen),
       questionOpen: session.questionOpen,
+      // Students may change an answer until the teacher releases the results.
+      allowAnswerChange: session.allowAnswerChange !== false,
+      questionEndsAt: session.questionOpen && session.questionTimer?.endsAt
+        && String(session.questionTimer.slideId) === String(slide?._id)
+        ? session.questionTimer.endsAt
+        : null,
       // Read-only source chip data; the lesson text never travels with it.
       sourceMeta: session.lessonSnapshot?.sourceMeta || null,
       slide: safeSlide(viewSlide),
@@ -252,9 +261,13 @@ export const applyStudentAnswer = (shared, answer) => ({
     : {}),
 });
 
-export const applyStaffExtras = (shared, roster) => ({
+export const applyStaffExtras = (shared, roster, answerSummary = undefined) => ({
   ...shared.state,
   teacherAnswer: buildLiveTeacherAnswer(shared.question),
+  // Notes are stripped from every student payload by safeSlide; staff read them here.
+  speakerNotes: String(shared.slide?.speakerNotes || "").slice(0, 4000),
+  slideOutline: shared.outline || [],
+  ...(answerSummary !== undefined ? { answerSummary } : {}),
   // The teacher runs one lesson but marks several levels, so each level's key travels with it.
   ...(shared.slide?.variants?.length
     ? {

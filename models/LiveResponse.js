@@ -34,6 +34,8 @@ const liveResponseSchema = new Schema(
     grade: { type: gradeSchema, default: undefined },
     submittedAt: { type: Date, required: true, default: Date.now },
     latencyMs: { type: Number, min: 0 },
+    // How many times the student changed this answer before the results were released.
+    changeCount: { type: Number, min: 0, default: 0 },
   },
   { timestamps: false },
 );
