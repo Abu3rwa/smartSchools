@@ -40,6 +40,7 @@ import {
   sanitizeLiveAnswer,
 } from "../services/liveLessonQuestionService.js";
 import {
+  LIVE_SOCKET_DEFLATE,
   LIVENESS_INTERVAL_MS,
   createKeyedQueue,
   isSessionIdShape,
@@ -296,8 +297,13 @@ const emitRoster = async (session) => {
   }, true);
 };
 
-const broadcastState = async (session) => {
-  const sockets = [...(sessionSockets.get(sessionKey(session._id)) || [])];
+// `only` sends the state to one socket instead of the whole room. A join uses it: the room
+// already has the state, so re-sending the slide to everyone on every join only costs data
+// (30 students joining meant about 450 slide messages).
+const broadcastState = async (session, { only = null } = {}) => {
+  const sockets = only
+    ? [only].filter((socket) => socket.readyState === OPEN)
+    : [...(sessionSockets.get(sessionKey(session._id)) || [])];
   if (!sockets.length) return;
   const slide = (session.lessonSnapshot?.slides || [])[session.currentSlideIndex] || null;
   const leveled = Boolean(slide?.variants?.length);
@@ -755,7 +761,11 @@ const canObserveSession = async (user, session) => {
 };
 
 export const initLiveLessonsGateway = (httpServer) => {
-  const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
+  const wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: MAX_MESSAGE_BYTES,
+    perMessageDeflate: { ...LIVE_SOCKET_DEFLATE },
+  });
   httpServer.on("upgrade", (request, socket, head) => {
     // An unreadable address returns null here instead of throwing; the server's last
     // upgrade listener closes it.
@@ -858,7 +868,7 @@ export const initLiveLessonsGateway = (httpServer) => {
           }
           studentStatuses.set(sessionKey(session._id), statuses);
           send(socket, { type: "joined", data: { sessionId: String(session._id) } });
-          await broadcastState(session);
+          await broadcastState(session, { only: socket });
           await emitRoster(session);
           send(socket, {
             type: "cursor:spotlight",

@@ -82,6 +82,19 @@ export const outgoingDecision = (bufferedAmount, { droppable = false } = {}) => 
 export const LIVENESS_INTERVAL_MS = 20000;
 
 /**
+ * WebSocket compression (permessage-deflate) for the live lesson socket. HTML slides shrink to
+ * about a third. Small messages (acks, heartbeats, cursor moves) skip it, and no compression
+ * state is kept between messages, so each of hundreds of open phones costs no extra memory.
+ */
+export const LIVE_SOCKET_DEFLATE = Object.freeze({
+  threshold: 1024,
+  serverNoContextTakeover: true,
+  clientNoContextTakeover: true,
+  zlibDeflateOptions: { level: 6, memLevel: 7 },
+  concurrencyLimit: 10,
+});
+
+/**
  * One liveness round: a socket that never answered the last ping is ended, every other
  * socket is marked unconfirmed and pinged. A pong marks it alive again.
  */
