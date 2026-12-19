@@ -1,3 +1,4 @@
+import LastSessionCard from "./LastSessionCard";
 import { localDateTimeValue } from "../utils/liveLessonPageUtils";
 
 const SessionDialog = ({
@@ -39,6 +40,7 @@ const SessionDialog = ({
             ×
           </button>
         </header>
+        <LastSessionCard lessonId={sessionDraft.lesson._id} />
         <label className="live-edit-field">
           Class for this session
           <select

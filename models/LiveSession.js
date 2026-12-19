@@ -18,6 +18,8 @@ const liveSessionSchema = new Schema(
     joinCode: { type: String, required: true, unique: true, uppercase: true, minlength: 6, maxlength: 6 },
     status: { type: String, enum: ["waiting", "live", "ended"], default: "waiting", index: true },
     replayAvailable: { type: Boolean, default: false },
+    // The teacher's own note after the lesson ("slide 6 needed reteach"), shown before the next start.
+    teacherNote: { type: String, maxlength: 1000, default: "" },
     scheduledAt: { type: Date },
     meetingUrl: { type: String, trim: true, maxlength: 2048, default: "" },
     timerDurationMinutes: { type: Number, min: 0, max: 240, default: 0 },

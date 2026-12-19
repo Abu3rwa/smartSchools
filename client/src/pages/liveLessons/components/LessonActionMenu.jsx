@@ -3,6 +3,7 @@ import {
   HiOutlineArrowDownTray,
   HiOutlineCalendarDays,
   HiOutlineCheck,
+  HiOutlineDocumentDuplicate,
   HiOutlineFolder,
   HiOutlinePencilSquare,
   HiOutlineShare,
@@ -21,6 +22,7 @@ const LessonActionMenu = ({
   onOrganize,
   onRemoveShortcut,
   onExport,
+  onDuplicate,
   onShare,
   onToggleDone,
   onMove,
@@ -58,6 +60,15 @@ const LessonActionMenu = ({
       >
         <HiOutlineFolder /> Move / add shortcut
       </button>
+      {onDuplicate && (
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => run((item) => onDuplicate(item))}
+        >
+          <HiOutlineDocumentDuplicate /> Duplicate
+        </button>
+      )}
       {inFolder && (
         <button
           type="button"

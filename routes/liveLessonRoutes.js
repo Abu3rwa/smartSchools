@@ -1,5 +1,14 @@
 import express from "express";
 import aiTokenBudgetGuard from "../middleware/aiTokenBudgetGuard.js";
+import {
+  createReteachDraft,
+  deleteQuestionBankItem,
+  duplicateLiveLesson,
+  getLastLiveSessionCard,
+  listQuestionBank,
+  saveToQuestionBank,
+  updateLiveSessionNote,
+} from "../controllers/liveLessonPrepController.js";
 import { authorize, protect } from "../middleware/auth.js";
 import { requireSchoolContext } from "../middleware/tenantIsolation.js";
 import {
@@ -112,11 +121,19 @@ router.patch("/lessons/:id/done", authorize("teacher", "admin", "department_prin
 router.get("/lessons/:id/move-targets", authorize("teacher", "admin", "department_principal"), listLiveLessonMoveTargets);
 router.post("/lessons/:id/move-year", authorize("teacher", "admin", "department_principal"), moveLiveLessonYear);
 
+router.post("/lessons/:id/duplicate", authorize("teacher", "admin", "department_principal"), duplicateLiveLesson);
+router.get("/lessons/:id/last-session", authorize("teacher", "admin", "department_principal"), getLastLiveSessionCard);
+router.get("/question-bank", authorize("teacher", "admin", "department_principal"), listQuestionBank);
+router.post("/question-bank", authorize("teacher", "admin", "department_principal"), saveToQuestionBank);
+router.delete("/question-bank/:itemId", authorize("teacher", "admin", "department_principal"), deleteQuestionBankItem);
+
 router.post("/sessions", authorize("teacher", "admin", "department_principal"), createLiveSession);
 router.get("/sessions", authorize("teacher", "admin", "department_principal"), listLiveSessions);
 router.get("/sessions/performance", authorize("teacher", "admin", "department_principal"), getLiveLessonPerformanceReport);
 router.get("/sessions/performance/print", authorize("teacher", "admin", "department_principal"), printLiveLessonPerformanceReport);
 router.post("/sessions/:id/end", authorize("teacher", "admin", "department_principal"), endLiveSession);
+router.post("/sessions/:id/reteach-draft", authorize("teacher", "admin", "department_principal"), createReteachDraft);
+router.patch("/sessions/:id/note", authorize("teacher", "admin", "department_principal"), updateLiveSessionNote);
 router.patch("/sessions/:id/replay-availability", authorize("teacher", "admin", "department_principal"), setLiveSessionReplayAvailability);
 router.get("/sessions/available", authorize("student"), listAvailableLiveSessions);
 router.post("/sessions/:id/join", authorize("student"), joinLiveSessionById);

@@ -83,7 +83,7 @@ import { paletteSettings } from "../config/liveLessonPalettes.js";
 import { isModelPriced } from "../config/aiPricing.js";
 import logger from "../utils/logger.js";
 
-const findOwnedSession = async (req, res) => {
+export const findOwnedSession = async (req, res) => {
   if (!validId(req.params.id)) {
     res.status(400).json({ success: false, message: "Invalid session ID." });
     return null;
@@ -2224,6 +2224,7 @@ const buildLiveSessionReportData = async (req, session, { studentIds = [] } = {}
       status: session.status,
       replayAvailable: session.replayAvailable === true,
       isOwner: String(session.teacherId) === String(req.user._id),
+      teacherNote: session.teacherNote || "",
       class: classDoc,
       subject: session.lessonSnapshot.subject || "",
       subjectId: session.lessonSnapshot.subjectId || null,

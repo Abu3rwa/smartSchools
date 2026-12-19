@@ -2997,3 +2997,24 @@
     width: auto;
   }
 }
+
+/* "Last time" card in the start-class dialog. */
+.live-last-session { margin: 0 0 0.9rem; padding: 0.7rem 0.85rem; border-radius: 12px; background: #fff7e1; color: #5a4512; font-size: 0.88rem; }
+.live-last-session p { margin: 0.3rem 0 0; }
+.live-last-session ul { margin: 0.35rem 0 0; padding-inline-start: 1.1rem; }
+
+/* Question bank in the lesson editor. */
+.live-bank { display: grid; gap: 0.5rem; margin: 0.4rem 0 0.8rem; }
+.live-bank-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.live-bank-message { margin: 0; color: #1b6b45; font-size: 0.85rem; }
+.live-bank-error { margin: 0; color: #a12d2a; font-size: 0.85rem; }
+.live-bank-list { display: grid; gap: 0.5rem; max-height: 320px; overflow: auto; padding: 0.6rem; border: 1px solid #dce6e5; border-radius: 12px; }
+.live-bank-search { display: flex; align-items: center; gap: 0.4rem; }
+.live-bank-search input { flex: 1; min-height: 38px; padding: 0.3rem 0.6rem; border: 1px solid #d5e0df; border-radius: 9px; font: inherit; }
+.live-bank-list ul { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.live-bank-list li { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.55rem; border-radius: 10px; background: #f4f7f7; }
+.live-bank-list li > div { display: grid; flex: 1; min-width: 0; }
+.live-bank-list li strong { overflow: hidden; font-size: 0.88rem; text-overflow: ellipsis; white-space: nowrap; }
+.live-bank-list li small { color: #66777f; font-size: 0.75rem; }
+.live-bank-delete { display: grid; width: 34px; height: 34px; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #a12d2a; cursor: pointer; }
+.live-bank-empty { margin: 0; color: #66777f; font-size: 0.85rem; }
