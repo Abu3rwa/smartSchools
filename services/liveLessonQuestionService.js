@@ -413,8 +413,8 @@ export const gradeLiveAnswer = (question, answer) => {
 /**
  * What a student sees under a matching question once the teacher reveals the results: every
  * statement in the order it was written, with the match they chose and whether it was right.
- * Only the student's own choices travel, never the correct matches, so the review can be shown
- * without handing the key to the class. Returns null for every other kind of question.
+ * A wrong or empty row also carries the correct match, so the student can learn from it; this
+ * only runs once the teacher has revealed the results. Returns null for every other kind.
  */
 export const buildLiveStudentReview = (question, answer) => {
   if (!question || !answer || liveQuestionKind(question) !== "matching") return null;
@@ -429,6 +429,7 @@ export const buildLiveStudentReview = (question, answer) => {
       statement: text(pair.left),
       chosen: text(pair.chosen),
       matched: Boolean(pair.matched),
+      ...(pair.matched ? {} : { correct: text(pair.expected) }),
     })),
   };
 };

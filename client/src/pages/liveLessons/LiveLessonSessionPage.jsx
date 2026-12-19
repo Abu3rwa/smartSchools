@@ -1100,6 +1100,11 @@ const LiveLessonSessionPage = () => {
                                 <span className="live-matching-review-mark">
                                   {row.matched ? "Correct" : "Not correct"}
                                 </span>
+                                {!row.matched && row.correct && (
+                                  <span className="live-matching-review-answer" dir="auto">
+                                    Correct match: <strong>{row.correct}</strong>
+                                  </span>
+                                )}
                               </li>
                             ))}
                           </ul>

@@ -192,7 +192,7 @@ test("the teacher payload carries the key for the class question and for every l
   assert.equal("levelAnswers" in student, false);
 });
 
-test("a revealed matching answer shows each statement with the student's own match, colour data only", () => {
+test("a revealed matching answer shows each statement, the student's match and the right match when wrong", () => {
   const question = {
     kind: "matching",
     prompt: "Match the animal to its sound",
@@ -212,12 +212,10 @@ test("a revealed matching answer shows each statement with the student's own mat
     type: "matching",
     rows: [
       { statement: "Cat", chosen: "Meow", matched: true },
-      { statement: "Dog", chosen: "Moo", matched: false },
-      { statement: "Cow", chosen: "", matched: false },
+      { statement: "Dog", chosen: "Moo", matched: false, correct: "Woof" },
+      { statement: "Cow", chosen: "", matched: false, correct: "Moo" },
     ],
   });
-  // The correct matches for wrong rows never travel to the student.
-  assert.equal(JSON.stringify(revealed.myReview).includes("Woof"), false);
 
   const beforeReveal = applyStudentAnswer({ question, questionRevealed: false, state: {} }, answer);
   assert.equal(beforeReveal.myReview, undefined);
