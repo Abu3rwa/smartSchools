@@ -255,3 +255,20 @@ test("a client that keeps slides gets each slide once, and students hear when th
   const offline = await student.next((message) => message.type === "teacher:presence" && message.data.online === false);
   assert.equal(offline.data.online, false);
 });
+
+test("students can signal stuck or too fast, the teacher sees who, and a new slide clears it", async (t) => {
+  const { connect } = await setup(t);
+  const teacher = await connect("teacher-1");
+  const student = await connect("student-1");
+  const bad = await student.act("signal:set", { kind: "bored" });
+  assert.equal(bad.ok, false);
+  const stuck = await student.act("signal:set", { kind: "stuck" });
+  assert.equal(stuck.ok, true);
+  const update = await teacher.next((message) => message.type === "signals:update" && message.data.stuck.length === 1);
+  assert.deepEqual(update.data, { stuck: ["student-1"], tooFast: [] });
+  const teacherOnly = student.inbox.some((message) => message.type === "signals:update");
+  assert.equal(teacherOnly, false, "students never see other students' signals");
+  await teacher.act("slide:change", { index: 1 });
+  const cleared = await teacher.next((message) => message.type === "signals:update" && message.data.stuck.length === 0);
+  assert.deepEqual(cleared.data, { stuck: [], tooFast: [] });
+});

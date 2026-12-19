@@ -17,6 +17,8 @@ const RECONNECT_MAX_MS = 15000;
 // up: a phone on a weak connection can be offline for minutes in the middle of a lesson.
 const QUIET_RECONNECT_AFTER = 12;
 
+const EMPTY_SIGNALS = { stuck: [], tooFast: [] };
+
 export default function useLiveLessonSocket(sessionId, role) {
   const socketRef = useRef(null);
   const pendingRef = useRef(new Map());
@@ -31,6 +33,7 @@ export default function useLiveLessonSocket(sessionId, role) {
   const [roster, setRoster] = useState([]);
   // The teacher's live answer panel: who answered the slide on screen and what they chose.
   const [answerSummary, setAnswerSummary] = useState(null);
+  const [signals, setSignals] = useState(EMPTY_SIGNALS);
   const currentSlideIdRef = useRef(null);
   // Slide content by key: the server sends each slide once and then only its key.
   const slideCacheRef = useRef(new Map());
@@ -169,8 +172,13 @@ export default function useLiveLessonSocket(sessionId, role) {
           setState(data);
           setRoster(message.data.roster || []);
           currentSlideIdRef.current = message.data?.slide?._id ? String(message.data.slide._id) : null;
-          if (message.type === "teacher:state") setAnswerSummary(message.data.answerSummary ?? null);
+          if (message.type === "teacher:state") {
+            setAnswerSummary(message.data.answerSummary ?? null);
+            if (message.data.signals) setSignals(message.data.signals);
+          }
           setError("");
+        } else if (message.type === "signals:update") {
+          setSignals(message.data || EMPTY_SIGNALS);
         } else if (message.type === "teacher:presence") {
           setTeacherOnline(message.data?.online !== false);
         } else if (message.type === "answers:update") {
@@ -397,6 +405,7 @@ export default function useLiveLessonSocket(sessionId, role) {
     state,
     roster,
     answerSummary,
+    signals,
     teacherOnline,
     connection,
     error,

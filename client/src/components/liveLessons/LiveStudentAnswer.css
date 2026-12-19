@@ -78,3 +78,59 @@
     justify-self: stretch;
   }
 }
+
+/* Released results, shown in place. */
+.live-answer-choices { display: grid; gap: 0.6rem; }
+.live-answer-option-text { flex: 1; text-align: start; }
+.live-answer-option.review-right,
+.live-answer-option.review-key { border: 2px solid #2f9e6a !important; background: #e3f5ea !important; opacity: 1 !important; }
+.live-answer-option.review-key .live-answer-option-text { text-decoration: underline; text-decoration-color: #2f9e6a; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.live-answer-option.review-wrong { border: 2px solid #d64541 !important; background: #fdeaea !important; opacity: 1 !important; animation: live-answer-shake 0.45s ease 2; }
+.live-answer-option.review-faded { opacity: 0.55; }
+.live-answer-option.review-right > span:first-child,
+.live-answer-option.review-key > span:first-child { color: #fff; background: #2f9e6a; }
+.live-answer-option.review-wrong > span:first-child { color: #fff; background: #d64541; }
+.live-answer-review-tag { flex: 0 0 auto; padding: 0.15rem 0.5rem; border-radius: 99px; background: #fff; font-size: 0.68rem; font-style: normal; font-weight: 800; }
+.live-answer-review-tag.right,
+.live-answer-review-tag.key { color: #1b6b45; }
+.live-answer-review-tag.wrong { color: #a12d2a; }
+.live-answer-review { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.live-answer-review-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.65rem 0.8rem; border-radius: 12px; }
+.live-answer-review-row.right { border: 2px solid #2f9e6a; background: #e3f5ea; }
+.live-answer-review-row.wrong { border: 2px solid #d64541; background: #fdeaea; animation: live-answer-shake 0.45s ease 2; }
+.live-answer-review-mark { display: grid; width: 26px; height: 26px; place-items: center; border-radius: 8px; color: #fff; font-weight: 800; }
+.live-answer-review-row.right .live-answer-review-mark { background: #2f9e6a; }
+.live-answer-review-row.wrong .live-answer-review-mark { background: #d64541; }
+.live-answer-review-lead { color: #4b6070; font-weight: 700; }
+.live-answer-review-text { flex: 1; min-width: 0; font-weight: 600; }
+.live-answer-review-fix { flex: 1 1 100%; padding-inline-start: 2.2rem; color: #1b6b45; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.live-answer-review-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0; }
+.live-answer-review-value { padding: 0.3rem 0.7rem; border-radius: 8px; font-weight: 700; }
+.live-answer-review-value.right { border: 2px solid #2f9e6a; background: #e3f5ea; color: #1b6b45; }
+.live-answer-review-value.wrong { border: 2px solid #d64541; background: #fdeaea; color: #a12d2a; text-decoration: line-through; animation: live-answer-shake 0.45s ease 2; }
+.live-answer-review-inline .live-answer-review-fix { flex: 0 1 auto; padding: 0; }
+.sr-only-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.live-result-box { margin-top: 0.75rem; padding: 0.8rem 0.9rem; border-radius: 12px; background: #f2f5f6; }
+.live-result-box.correct { background: #edf8f0; }
+.live-result-box.wrong { background: #fff2ef; }
+.live-result-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; font-weight: 800; }
+.live-result-box.correct .live-result-head { color: #1b6b45; }
+.live-result-box.wrong .live-result-head { color: #9a3b23; }
+.live-result-marks { padding: 0.15rem 0.6rem; border-radius: 99px; background: #fff; font-size: 0.78rem; }
+.live-result-explanation { margin: 0.5rem 0 0; color: #33495a; font-size: 0.9rem; line-height: 1.5; }
+.live-signals { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.75rem; }
+.live-signals > span { color: #66777f; font-size: 0.75rem; }
+.live-signal { min-height: 44px; padding: 0.4rem 0.8rem; border: 1px solid #dce6e5; border-radius: 11px; background: #fff; color: #405461; font: inherit; font-size: 0.82rem; font-weight: 750; cursor: pointer; }
+.live-signal[aria-pressed="true"] { border-color: #d7aa36; background: #fff5cf; color: #644b08; }
+@keyframes live-answer-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-answer-option.review-wrong,
+  .live-answer-review-row.wrong,
+  .live-answer-review-value.wrong { animation: none; }
+}

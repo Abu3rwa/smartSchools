@@ -17,6 +17,7 @@ import { selectUser } from "../../store/slices/authSlice";
 import { useSelector } from "react-redux";
 import LiveLessonSlide from "../../components/liveLessons/LiveLessonSlide";
 import LiveStudentAnswer from "../../components/liveLessons/LiveStudentAnswer";
+import LiveStudentResult from "../../components/liveLessons/LiveStudentResult";
 import LiveAnswersPanel from "../../components/liveLessons/LiveAnswersPanel";
 import LiveSlideStrip from "../../components/liveLessons/LiveSlideStrip";
 import LiveConsoleSettings from "../../components/liveLessons/LiveConsoleSettings";
@@ -148,6 +149,7 @@ const LiveLessonSessionPage = () => {
         : "observer";
   const { t: tBuilder, i18n } = useFeatureNamespaces("liveLessonBuilder");
   const { t: tVoice } = useFeatureNamespaces("liveLessonVoice");
+  const { t: tStudent } = useFeatureNamespaces("liveLessonStudent");
   const locale = i18n.language || "en";
   const [session, setSession] = useState(null);
   const socketRole = session?.isOwner ? "teacher" : role;
@@ -156,6 +158,7 @@ const LiveLessonSessionPage = () => {
     roster,
     answerSummary,
     teacherOnline,
+    signals,
     connection,
     error: socketError,
     sendAction,
@@ -190,6 +193,8 @@ const LiveLessonSessionPage = () => {
   const [settingsBusy, setSettingsBusy] = useState(false);
   const [notesOpen, setNotesOpen] = useState(true);
   const [changingAnswer, setChangingAnswer] = useState(false);
+  const [mySignal, setMySignal] = useState(null);
+  const [signalBusy, setSignalBusy] = useState(false);
   const [questionNow, setQuestionNow] = useState(Date.now());
   const appliedSettingsRef = useRef("");
   const presentationRef = useRef(null);
@@ -661,6 +666,8 @@ const LiveLessonSessionPage = () => {
   useEffect(() => {
     setLocalAnswer(null);
     setChangingAnswer(false);
+    // The server clears every signal when the slide changes, so the buttons start fresh too.
+    setMySignal(null);
   }, [slide?._id]);
 
   useEffect(() => {
@@ -878,6 +885,19 @@ const LiveLessonSessionPage = () => {
     totalSlides,
   ]);
 
+  const toggleSignal = async (kind) => {
+    const next = mySignal === kind ? null : kind;
+    setSignalBusy(true);
+    try {
+      await sendAction("signal:set", { kind: next });
+      setMySignal(next);
+    } catch (requestError) {
+      setActionError(requestError.message);
+    } finally {
+      setSignalBusy(false);
+    }
+  };
+
   const submitAnswer = async (payload) => {
     if (submitting || (submittedAnswer && !changingAnswer) || !slide?._id || isPaused) return;
     setSubmitting(true);
@@ -1082,17 +1102,17 @@ const LiveLessonSessionPage = () => {
                             : isObserver
                               ? "LIVE QUESTION · OBSERVING"
                               : slide.question.kind === "tf"
-                                ? "TRUE OR FALSE"
-                                : "YOUR ANSWER"}
+                                ? tStudent("status.trueFalse")
+                                : tStudent("status.yourAnswer")}
                         </span>
                         <span>
                           {state?.questionOpen
                             ? questionSeconds !== null
-                              ? `Answers open · ${formatSeconds(questionSeconds)} left`
-                              : "Answers open"
+                              ? tStudent("status.openTimer", { time: formatSeconds(questionSeconds) })
+                              : tStudent("status.open")
                             : revealed
-                              ? "Results revealed"
-                              : "Waiting for teacher"}
+                              ? tStudent("status.revealed")
+                              : tStudent("status.waiting")}
                         </span>
                       </div>
                       <h2>
@@ -1116,12 +1136,14 @@ const LiveLessonSessionPage = () => {
                         }
                         submitting={submitting}
                         onSubmit={submitAnswer}
+                        review={role === "student" ? state?.myReview : null}
+                        revealed={revealed && role === "student"}
                       />
                       {submittedAnswer && !changingAnswer && !revealed && role === "student" && (
                         <div className="live-answer-locked">
                           {allowAnswerChange && state?.questionOpen
-                            ? "Answer sent. You can change it until your teacher releases the answers."
-                            : "Answer submitted. It is locked until your teacher reveals the results."}
+                            ? tStudent("answer.sentCanChange")
+                            : tStudent("answer.sentLocked")}
                         </div>
                       )}
                       {submittedAnswer &&
@@ -1136,54 +1158,38 @@ const LiveLessonSessionPage = () => {
                             className="live-session-secondary live-change-answer"
                             onClick={() => setChangingAnswer(true)}
                           >
-                            Change answer
+                            {tStudent("answer.change")}
                           </button>
                         )}
-                      {revealed &&
-                        role === "student" &&
-                        state?.myAnswer &&
-                        state?.myIsCorrect !== null &&
-                        state?.myIsCorrect !== undefined && (
-                          <div
-                            className={`live-student-result ${state.myIsCorrect ? "correct" : "incorrect"}`}
-                          >
-                            {state.myIsCorrect
-                              ? "Your answer was correct."
-                              : "Your answer was not correct."}
-                          </div>
-                        )}
-                      {revealed &&
-                        role === "student" &&
-                        state?.myReview?.type === "matching" &&
-                        Array.isArray(state.myReview.rows) &&
-                        state.myReview.rows.length > 0 && (
-                          <ul
-                            className="live-matching-review"
-                            aria-label="Your matches"
-                          >
-                            {state.myReview.rows.map((row, index) => (
-                              <li
-                                key={`${row.statement}-${index}`}
-                                className={`live-matching-review-row ${row.matched ? "correct" : "incorrect"}`}
-                              >
-                                <span className="live-matching-review-statement" dir="auto">
-                                  {row.statement}
-                                </span>
-                                <span className="live-matching-review-choice" dir="auto">
-                                  {row.chosen || "No answer"}
-                                </span>
-                                <span className="live-matching-review-mark">
-                                  {row.matched ? "Correct" : "Not correct"}
-                                </span>
-                                {!row.matched && row.correct && (
-                                  <span className="live-matching-review-answer" dir="auto">
-                                    Correct match: <strong>{row.correct}</strong>
-                                  </span>
-                                )}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
+                      {revealed && role === "student" && (
+                        <LiveStudentResult
+                          answered={Boolean(state?.myAnswer)}
+                          isCorrect={state?.myIsCorrect}
+                          marks={state?.myMarks}
+                          explanation={state?.myExplanation}
+                        />
+                      )}
+                      {role === "student" && sessionStatus === "live" && !revealed && (
+                        <div className="live-signals" role="group" aria-label={tStudent("signals.title")}>
+                          <span>{tStudent("signals.title")}</span>
+                          {[
+                            ["stuck", tStudent("signals.stuck")],
+                            ["too_fast", tStudent("signals.tooFast")],
+                          ].map(([kind, label]) => (
+                            <button
+                              key={kind}
+                              type="button"
+                              className="live-signal"
+                              aria-pressed={mySignal === kind}
+                              disabled={signalBusy || connection !== "connected"}
+                              title={tStudent("signals.help")}
+                              onClick={() => toggleSignal(kind)}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </section>
                   )}
                   {(isTeacher || role === "student") &&
@@ -1203,14 +1209,14 @@ const LiveLessonSessionPage = () => {
               </div>
               {role === "student" && sessionStatus === "live" && !teacherOnline && (
                 <div className="live-paused-banner" role="status">
-                  <strong>Your teacher is reconnecting</strong>
-                  <span>Stay on this page. The lesson carries on as soon as they are back.</span>
+                  <strong>{tStudent("banner.teacherAway")}</strong>
+                  <span>{tStudent("banner.teacherAwayHelp")}</span>
                 </div>
               )}
               {!isTeacher && isPaused && (
                 <div className="live-paused-banner" role="status">
-                  <strong>Lesson paused</strong>
-                  <span>Your teacher will resume the lesson shortly.</span>
+                  <strong>{tStudent("banner.paused")}</strong>
+                  <span>{tStudent("banner.pausedHelp")}</span>
                 </div>
               )}
               {((isTeacher && teacherVideoTiles.length > 0) ||
@@ -1440,6 +1446,7 @@ const LiveLessonSessionPage = () => {
                 questionOpen={Boolean(state?.questionOpen)}
                 revealed={revealed}
                 hasQuestion={Boolean(slide?.question)}
+                signals={signals}
               />
             )}
             {isTeacher && sessionStatus !== "ended" && (

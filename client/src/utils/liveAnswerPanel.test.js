@@ -62,3 +62,14 @@ test('console settings default on and survive a round trip', () => {
   assert.deepEqual(readConsoleSettings(storage), { showNames: false, allowAnswerChange: true });
   assert.deepEqual(readConsoleSettings({ getItem: () => '{bad json' }), { showNames: true, allowAnswerChange: true });
 });
+
+test("signal list turns ids into sorted names", async () => {
+  const { buildSignalList } = await import("./liveAnswerPanel.js");
+  const list = buildSignalList({ stuck: ["b", "a"], tooFast: [] }, [
+    { studentId: "a", name: "Amal" },
+    { studentId: "b", name: "Badr" },
+  ]);
+  assert.deepEqual(list.stuck, ["Amal", "Badr"]);
+  assert.equal(list.any, true);
+  assert.equal(buildSignalList(null, []).any, false);
+});

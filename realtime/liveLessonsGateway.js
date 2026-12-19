@@ -86,6 +86,33 @@ const answerSummaryTimers = new Map();
 const questionTimers = new Map();
 const QUESTION_TIMER_MIN_SECONDS = 5;
 const QUESTION_TIMER_MAX_SECONDS = 900;
+// "I'm stuck" and "Too fast" from students, by session, for the slide on screen. They live in
+// memory only: a signal is about this moment of the lesson, not a record.
+const studentSignals = new Map();
+const SIGNAL_KINDS = ["stuck", "too_fast"];
+
+const signalSummary = (sessionId) => {
+  const signals = studentSignals.get(sessionKey(sessionId)) || new Map();
+  const summary = { stuck: [], tooFast: [] };
+  for (const [studentId, kind] of signals) {
+    if (kind === "stuck") summary.stuck.push(studentId);
+    if (kind === "too_fast") summary.tooFast.push(studentId);
+  }
+  return summary;
+};
+
+const sendSignals = (sessionId) => {
+  const data = signalSummary(sessionId);
+  for (const socket of sessionSockets.get(sessionKey(sessionId)) || []) {
+    if (socket.__liveRole !== "student") send(socket, { type: "signals:update", data });
+  }
+};
+
+const clearSignals = (sessionId) => {
+  if (!studentSignals.get(sessionKey(sessionId))?.size) return;
+  studentSignals.delete(sessionKey(sessionId));
+  sendSignals(sessionId);
+};
 // Fields every presence path needs; the lesson copy (all slides) is left in the database.
 const PRESENCE_SESSION_FIELDS = "-lessonSnapshot";
 
@@ -392,6 +419,7 @@ const broadcastState = async (session, { only = null } = {}) => {
     formatRoster(await getSessionStudents(session), getPresenceMap(session._id)),
     await loadAnswerSummary(session),
   );
+  staffState.signals = signalSummary(session._id);
   for (const socket of staffSockets) {
     socket.__liveSessionCache = { id: String(session._id), at: Date.now(), session };
     send(socket, { type: "teacher:state", data: withSlideCache(socket, staffState, "staff") });
@@ -625,6 +653,21 @@ const handleAction = async (socket, message) => {
     await persistPresence(session, socket, action.endsWith("away") ? "away" : "back", data.reason);
     return send(socket, { type: "ack", requestId, ok: true });
   }
+  if (!isTeacher && action === "signal:set") {
+    if (session.status !== "live") return fail(socket, requestId, "BAD_STATE", "The lesson is not live.");
+    const kind = data.kind === null ? null : String(data.kind || "");
+    if (kind !== null && !SIGNAL_KINDS.includes(kind)) {
+      return fail(socket, requestId, "VALIDATION", "Unknown signal.");
+    }
+    const key = sessionKey(session._id);
+    const signals = studentSignals.get(key) || new Map();
+    if (kind) signals.set(userId, kind);
+    else signals.delete(userId);
+    studentSignals.set(key, signals);
+    send(socket, { type: "ack", requestId, ok: true, data: { kind } });
+    sendSignals(session._id);
+    return;
+  }
   if (!isTeacher) {
     if (action !== "answer:submit") {
       return fail(socket, requestId, "FORBIDDEN", "Students cannot control the lesson.");
@@ -842,6 +885,7 @@ const handleAction = async (socket, message) => {
     await session.save();
     await appendLiveEvent(session, "slide:changed", { role: "teacher", userId: socket.__liveUserId }, { index, slideId: String(slide._id) });
     hideCursorSpotlight(session._id);
+    clearSignals(session._id);
     if (session.questionOpen) {
       await appendLiveEvent(
         session,
@@ -1251,6 +1295,7 @@ export const initLiveLessonsGateway = (httpServer) => {
 
 const forgetSessionTimers = (sessionId) => {
   const key = sessionKey(sessionId);
+  studentSignals.delete(key);
   const timer = questionTimers.get(key);
   if (timer) clearTimeout(timer);
   questionTimers.delete(key);

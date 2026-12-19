@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { buildAnswerPanel } from "../../utils/liveAnswerPanel.js";
+import { buildAnswerPanel, buildSignalList } from "../../utils/liveAnswerPanel.js";
 import "./LiveConsole.css";
 
 const STATUS_TEXT = { correct: "Correct", wrong: "Not correct", pending: "To mark" };
@@ -8,12 +8,13 @@ const STATUS_TEXT = { correct: "Correct", wrong: "Not correct", pending: "To mar
  * The teacher's live answer panel: how many answered, a bar per option with who chose it,
  * and who still has to answer. Names can be hidden before the screen is projected.
  */
-export default function LiveAnswersPanel({ summary, roster, showNames, questionOpen, revealed, hasQuestion }) {
+export default function LiveAnswersPanel({ summary, roster, showNames, questionOpen, revealed, hasQuestion, signals }) {
   const [showAnswers, setShowAnswers] = useState(false);
   const panel = buildAnswerPanel(summary, roster);
   const status = !hasQuestion ? "No question" : revealed ? "Released" : questionOpen ? "Answers open" : "Closed";
   const statusTone = !hasQuestion ? "muted" : revealed ? "closed" : questionOpen ? "open" : "muted";
   const keyVisible = revealed || showNames;
+  const signalList = buildSignalList(signals, roster);
 
   return (
     <section className="live-control-card live-answers-card" aria-label="Live answers">
@@ -21,6 +22,20 @@ export default function LiveAnswersPanel({ summary, roster, showNames, questionO
         <h2>Live answers</h2>
         <span className={`live-answers-status ${statusTone}`}>{status}</span>
       </div>
+      {signalList.any && (
+        <div className="live-signals-strip" role="status" aria-label="Student signals">
+          {signalList.stuck.length > 0 && (
+            <span className="live-signal-pill stuck" title={showNames ? signalList.stuck.join(", ") : undefined}>
+              {signalList.stuck.length} stuck{showNames ? `: ${signalList.stuck.join(", ")}` : ""}
+            </span>
+          )}
+          {signalList.tooFast.length > 0 && (
+            <span className="live-signal-pill fast" title={showNames ? signalList.tooFast.join(", ") : undefined}>
+              {signalList.tooFast.length} say too fast{showNames ? `: ${signalList.tooFast.join(", ")}` : ""}
+            </span>
+          )}
+        </div>
+      )}
       {!hasQuestion || !panel ? (
         <p className="live-answers-empty">
           No question on this slide. Answers show here as soon as you reach a question.

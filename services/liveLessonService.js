@@ -209,6 +209,8 @@ export const buildSharedState = (session, viewer = null) => {
     questionRevealed,
     // The teacher's slide strip; students never get the outline of slides still to come.
     outline: viewer ? null : buildSlideOutline(slides),
+    // What the question on screen is worth, for the score a student sees after release.
+    maxMarks: Number((session.questionMarks || []).find((row) => String(row.slideId) === String(slide?._id))?.maxMarks) || 1,
     state: {
       sessionId: String(session._id),
       status: session.status,
@@ -246,6 +248,13 @@ export const applyStudentAnswer = (shared, answer) => ({
       ...(answer.text ? { text: answer.text } : {}),
     }
     : null,
+  // After release every student sees the teacher's explanation, answered or not.
+  ...(shared.questionRevealed && shared.question?.explanation
+    ? { myExplanation: String(shared.question.explanation).slice(0, 2000) }
+    : {}),
+  ...(shared.questionRevealed && answer && answer.score !== null && answer.score !== undefined
+    ? { myMarks: { earned: Math.round(Number(answer.score) * (shared.maxMarks || 1) * 100) / 100, max: shared.maxMarks || 1 } }
+    : {}),
   ...(shared.questionRevealed && answer
     ? {
       myIsCorrect: answer.isCorrect ?? null,

@@ -85,3 +85,14 @@ export const saveConsoleSettings = (settings, storage = globalThis.localStorage)
     // Private browsing can refuse storage; the setting still applies for this lesson.
   }
 };
+
+/** Who pressed "I'm stuck" or "Too fast", as names, for the signals strip on the teacher panel. */
+export const buildSignalList = (signals, roster = []) => {
+  const byId = new Map(roster.map((student) => [String(student.studentId), student]));
+  const names = (ids) => (Array.isArray(ids) ? ids : [])
+    .map((studentId) => byId.get(String(studentId))?.name || "Student")
+    .sort((a, b) => a.localeCompare(b));
+  const stuck = names(signals?.stuck);
+  const tooFast = names(signals?.tooFast);
+  return { stuck, tooFast, any: stuck.length + tooFast.length > 0 };
+};

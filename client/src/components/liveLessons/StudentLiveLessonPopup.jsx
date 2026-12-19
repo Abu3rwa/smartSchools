@@ -10,6 +10,7 @@ import {
 } from "@mui/material";
 import { HiOutlineSignal } from "react-icons/hi2";
 import { selectUser } from "../../store/slices/authSlice";
+import { useFeatureNamespaces } from "../../i18n/useFeatureNamespaces";
 import api from "../../config/api";
 import { buildMessagesRealtimeUrl } from "../../api/messagesApi";
 import { MessagesRealtimeService } from "../../services/messagesRealtimeService";
@@ -18,6 +19,7 @@ import "./StudentLiveLessonPopup.css";
 const LIVE_LESSON_CHECK_MS = 60000;
 
 const StudentLiveLessonPopup = () => {
+  const { t } = useFeatureNamespaces("liveLessonStudent");
   const user = useSelector(selectUser);
   const location = useLocation();
   const navigate = useNavigate();
@@ -108,7 +110,7 @@ const StudentLiveLessonPopup = () => {
     } catch (requestError) {
       setJoinError(
         requestError.response?.data?.message ||
-          "Could not join this live lesson. Please try again.",
+          t("popup.joinFailed"),
       );
       await loadSessions();
     } finally {
@@ -163,7 +165,7 @@ const StudentLiveLessonPopup = () => {
               disabled={Boolean(joiningSessionId)}
               startIcon={<HiOutlineSignal />}
             >
-              {joiningSessionId ? "Joining…" : "Join lesson"}
+              {joiningSessionId ? t("popup.joining") : t("popup.join")}
             </Button>
           </DialogActions>
         </>

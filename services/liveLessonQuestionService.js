@@ -411,27 +411,71 @@ export const gradeLiveAnswer = (question, answer) => {
 };
 
 /**
- * What a student sees under a matching question once the teacher reveals the results: every
- * statement in the order it was written, with the match they chose and whether it was right.
- * A wrong or empty row also carries the correct match, so the student can learn from it; this
- * only runs once the teacher has revealed the results. Returns null for every other kind.
+ * What a student sees in place once the teacher reveals the results, for every objective kind:
+ * which of their choices were right, the correct ones they missed, and the fix for each wrong
+ * part (the correct match, the right position, the accepted word, the expected number). It only
+ * runs after the reveal, so the key reaches a student only for a question that is closed.
+ * Returns null for a written answer, which the teacher marks.
  */
 export const buildLiveStudentReview = (question, answer) => {
-  if (!question || !answer || liveQuestionKind(question) !== "matching") return null;
+  if (!question || !answer) return null;
+  const kind = liveQuestionKind(question);
+  if (isLiveWrittenKind(kind)) return null;
+
+  if (kind === "mcq" || kind === "tf" || kind === "multi_select") {
+    const correctOptionIds = kind === "multi_select"
+      ? toKeyList(question.correctOptionIds)
+      : toKeyList(question.correctOptionId);
+    const chosen = kind === "multi_select" ? toKeyList(answer.response) : toKeyList(answer.selectedOptionId);
+    if (!chosen.length || !correctOptionIds.length) return null;
+    return { type: "choice", correctOptionIds, chosen };
+  }
+
   const graded = gradeLiveAnswer(question, answer);
-  const pairs = graded?.detail?.type === "matching" && Array.isArray(graded.detail.pairs)
-    ? graded.detail.pairs
-    : [];
-  if (!pairs.length) return null;
-  return {
-    type: "matching",
-    rows: pairs.map((pair) => ({
-      statement: text(pair.left),
-      chosen: text(pair.chosen),
-      matched: Boolean(pair.matched),
-      ...(pair.matched ? {} : { correct: text(pair.expected) }),
-    })),
-  };
+  const detail = graded?.detail;
+  if (!detail) return null;
+  if (detail.type === "matching" && Array.isArray(detail.pairs) && detail.pairs.length) {
+    return {
+      type: "matching",
+      rows: detail.pairs.map((pair) => ({
+        statement: text(pair.left),
+        chosen: text(pair.chosen),
+        matched: Boolean(pair.matched),
+        ...(pair.matched ? {} : { correct: text(pair.expected) }),
+      })),
+    };
+  }
+  if (detail.type === "ordering" && Array.isArray(detail.order)) {
+    return {
+      type: "ordering",
+      rows: detail.order.map((row) => ({
+        text: text(row.text),
+        position: row.position,
+        inPlace: row.position === row.expectedPosition,
+        ...(row.position === row.expectedPosition ? {} : { correctPosition: row.expectedPosition }),
+      })),
+    };
+  }
+  if (detail.type === "fill_in_blank" && Array.isArray(detail.blanks)) {
+    return {
+      type: "blanks",
+      rows: detail.blanks.map((blank) => ({
+        id: text(blank.id),
+        given: text(blank.given),
+        matched: Boolean(blank.matched),
+        ...(blank.matched ? {} : { correct: text((blank.accepts || [])[0]) }),
+      })),
+    };
+  }
+  if (detail.type === "numeric") {
+    return {
+      type: "numeric",
+      given: text(answer.response ?? answer.text),
+      matched: graded.isCorrect === true,
+      ...(graded.isCorrect === true ? {} : { correct: text(detail.display) }),
+    };
+  }
+  return null;
 };
 
 /** The answer key in the words the class would recognise, for the teacher's live view. */

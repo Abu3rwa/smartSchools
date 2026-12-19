@@ -264,3 +264,8 @@
   .live-answers-bar span,
   .live-setting-switch span { transition: none; }
 }
+
+.live-signals-strip { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.25rem 0 0.6rem; }
+.live-signal-pill { padding: 0.25rem 0.6rem; border-radius: 99px; font-size: 0.75rem; font-weight: 750; }
+.live-signal-pill.stuck { background: #fdeaea; color: #a12d2a; }
+.live-signal-pill.fast { background: #fff5cf; color: #644b08; }
