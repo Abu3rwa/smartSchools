@@ -23,6 +23,7 @@ import { resolveAcademicYearForRequest } from '../helpers/academicYearScope.js';
 import { decorateGradesWithScale, getActiveGradingScale } from '../services/gradingScaleEngine.js';
 import { resolveSemesterForDate, getCategoryMaxMarks } from '../services/gradebookConfigService.js';
 import logger from '../utils/logger.js';
+import { describeInvalidMarks } from '../utils/gradeMarks.js';
 import { logGradeAudit, logGradeAuditBulk } from '../services/gradeAuditService.js';
 import { buildStudentGradebookDocx } from '../services/studentGradebookDocxService.js';
 import {
@@ -1831,6 +1832,19 @@ export const updateGrade = asyncHandler(async (req, res) => {
         updatePayload.liveSessionMarksAdjusted = true;
     }
 
+    if (marks !== undefined || maxMarks !== undefined) {
+        const current = existingGrade && existingGrade.marks !== undefined
+            ? existingGrade
+            : await Grade.findById(req.params.id).select('marks maxMarks').lean();
+        const invalidMarks = describeInvalidMarks(
+            marks !== undefined ? marks : current?.marks,
+            maxMarks !== undefined ? maxMarks : current?.maxMarks
+        );
+        if (invalidMarks) {
+            return res.status(400).json({ success: false, message: invalidMarks });
+        }
+    }
+
     const grade = await gradeService.updateGrade(req.params.id, updatePayload);
 
     if (!grade) {
@@ -2415,6 +2429,30 @@ export const batchSaveGrades = asyncHandler(async (req, res) => {
         return res.status(403).json({ success: false, message: teacherDenied });
     }
 
+    // Reject impossible scores before anything is written.
+    for (const [index, entry] of entries.entries()) {
+        if (entry.marks == null || entry.marks === '') continue;
+        const existing = entry._id ? existingGradesById.get(String(entry._id)) : null;
+        const column = columnMap.get(String(entry.columnId));
+        const effectiveMax = entry.maxMarks ?? existing?.maxMarks ?? column?.maxMarks ?? 100;
+        const invalidMarks = describeInvalidMarks(entry.marks, effectiveMax);
+        if (invalidMarks) {
+            return res.status(400).json({ success: false, message: invalidMarks, entryIndex: index });
+        }
+    }
+
+    // One semester rule for every save path: the school's gradebook settings,
+    // with the month rule only as their fallback. Looked up once per day.
+    const semesterByDay = new Map();
+    const semesterForDate = async (date) => {
+        const dayKey = date.toISOString().slice(0, 10);
+        if (!semesterByDay.has(dayKey)) {
+            semesterByDay.set(dayKey, await resolveSemesterForDate(req.schoolId, date));
+        }
+        return semesterByDay.get(dayKey);
+    };
+    const auditEntries = [];
+
     for (const entry of entries) {
         const resolvedStudentId = entry.studentId || entry.student;
         const resolvedColumnId = entry.columnId;
@@ -2424,6 +2462,7 @@ export const batchSaveGrades = asyncHandler(async (req, res) => {
         }
 
         if (entry._id) {
+            const existingGrade = existingGradesById.get(String(entry._id));
             if (entry.marks == null || entry.marks === '') {
                 bulkOps.push({
                     deleteOne: {
@@ -2433,11 +2472,21 @@ export const batchSaveGrades = asyncHandler(async (req, res) => {
                         }
                     }
                 });
+                if (existingGrade) {
+                    auditEntries.push({
+                        opIndex: bulkOps.length - 1,
+                        gradeId: existingGrade._id,
+                        studentId: resolvedStudentId,
+                        classId: existingGrade.class,
+                        subjectId: existingGrade.subject,
+                        action: 'delete',
+                        previousValues: { marks: existingGrade.marks, maxMarks: existingGrade.maxMarks }
+                    });
+                }
                 continue;
             }
 
             // Update existing grade
-            const existingGrade = existingGradesById.get(String(entry._id));
             const sessionGradeAdjusted = existingGrade?.liveSession && (
                 Number(entry.marks) !== Number(existingGrade.marks) ||
                 (entry.maxMarks !== undefined && Number(entry.maxMarks) !== Number(existingGrade.maxMarks))
@@ -2456,11 +2505,23 @@ export const batchSaveGrades = asyncHandler(async (req, res) => {
                     }
                 }
             });
+            if (existingGrade) {
+                auditEntries.push({
+                    opIndex: bulkOps.length - 1,
+                    gradeId: existingGrade._id,
+                    studentId: resolvedStudentId,
+                    classId: existingGrade.class,
+                    subjectId: existingGrade.subject,
+                    action: 'update',
+                    previousValues: { marks: existingGrade.marks, maxMarks: existingGrade.maxMarks },
+                    newValues: { marks: Number(entry.marks), maxMarks: entry.maxMarks ?? existingGrade.maxMarks }
+                });
+            }
         } else {
             const column = columnMap.get(String(resolvedColumnId));
             const effectiveDate = entry.date ? new Date(entry.date) : (column?.date ? new Date(column.date) : new Date());
             const month = effectiveDate.getMonth() + 1;
-            const derivedSemester = requestedSemester || ((month >= 8 && month <= 12) ? 1 : 2);
+            const derivedSemester = requestedSemester || await semesterForDate(effectiveDate);
 
             if (entry.marks == null || entry.marks === '') {
                 bulkOps.push({
@@ -2474,6 +2535,14 @@ export const batchSaveGrades = asyncHandler(async (req, res) => {
                             columnId: resolvedColumnId
                         }
                     }
+                });
+                auditEntries.push({
+                    opIndex: bulkOps.length - 1,
+                    studentId: resolvedStudentId,
+                    classId: entry.class || resolvedClassId,
+                    subjectId: entry.subject || resolvedSubjectId,
+                    action: 'delete',
+                    countOnly: true
                 });
                 continue;
             }
@@ -2515,6 +2584,14 @@ export const batchSaveGrades = asyncHandler(async (req, res) => {
                     upsert: true
                 }
             });
+            auditEntries.push({
+                opIndex: bulkOps.length - 1,
+                studentId: resolvedStudentId,
+                classId: entry.class || resolvedClassId,
+                subjectId: entry.subject || resolvedSubjectId,
+                action: 'upsert',
+                newValues: { marks: Number(entry.marks), maxMarks: entry.maxMarks || column?.maxMarks || 100 }
+            });
         }
     }
 
@@ -2526,6 +2603,27 @@ export const batchSaveGrades = asyncHandler(async (req, res) => {
     const created = result.upsertedCount || 0;
     const updated = result.modifiedCount || 0;
     const deleted = result.deletedCount || 0;
+
+    // Record who changed which grade. Deletes by student and column are
+    // recorded only when something was actually deleted.
+    const upsertedIds = result.upsertedIds || {};
+    logGradeAuditBulk(auditEntries
+        .filter((item) => !(item.countOnly && deleted === 0))
+        .map((item) => {
+            const createdId = upsertedIds[item.opIndex];
+            return {
+                schoolId: req.schoolId,
+                gradeId: item.gradeId || createdId || undefined,
+                studentId: item.studentId,
+                subjectId: item.subjectId,
+                classId: item.classId,
+                action: item.action === 'upsert' ? (createdId ? 'create' : 'update') : item.action,
+                changedBy: req.user._id,
+                previousValues: item.previousValues,
+                newValues: item.newValues,
+                reason: 'spreadsheet_save'
+            };
+        }));
 
     res.json({ success: true, data: { updated, created, deleted } });
 });
@@ -2590,6 +2688,10 @@ export const autoFillColumn = asyncHandler(async (req, res) => {
     const effectiveCategory = column?.category || category || 'classwork';
     const categoryMaxMarks = await getCategoryMaxMarks(req.schoolId, year);
     const effectiveMaxMarks = maxMarks ?? column?.maxMarks ?? resolveCategoryMaxMarks(effectiveCategory, categoryMaxMarks);
+    const invalidMarks = describeInvalidMarks(value, effectiveMaxMarks);
+    if (invalidMarks) {
+        return res.status(400).json({ success: false, message: invalidMarks });
+    }
 
     if (onlyEmpty && columnId) {
         // Find students who already have a grade in this column
@@ -2662,6 +2764,18 @@ export const autoFillColumn = asyncHandler(async (req, res) => {
         }));
         await Grade.insertMany(toCreate, { ordered: false });
         filled = toCreate.length;
+    }
+
+    if (filled > 0) {
+        logGradeAudit({
+            schoolId: req.schoolId,
+            classId,
+            subjectId: resolvedSubjectId,
+            action: 'update',
+            changedBy: req.user._id,
+            newValues: { marks: Number(value), maxMarks: effectiveMaxMarks, columnId, studentsFilled: filled },
+            reason: 'auto_fill'
+        });
     }
 
     res.json({ success: true, data: { filled, skipped } });
@@ -2910,6 +3024,12 @@ export const importGrades = asyncHandler(async (req, res) => {
             results.errors.push({ row: i + 1, message: 'Missing studentIdentifier, columnName, or invalid marks' });
             continue;
         }
+        const invalidMarks = describeInvalidMarks(marks, maxMarks);
+        if (invalidMarks) {
+            results.skipped++;
+            results.errors.push({ row: i + 1, message: invalidMarks });
+            continue;
+        }
 
         // Match student
         const student = studentByNumber.get(identifier.toLowerCase()) || studentByName.get(identifier.toLowerCase());
@@ -2958,8 +3078,19 @@ export const importGrades = asyncHandler(async (req, res) => {
     }
 
     if (gradesToCreate.length > 0) {
-        await Grade.insertMany(gradesToCreate, { ordered: false });
+        const inserted = await Grade.insertMany(gradesToCreate, { ordered: false });
         results.imported = gradesToCreate.length;
+        logGradeAuditBulk((inserted || []).map((grade) => ({
+            schoolId: req.schoolId,
+            gradeId: grade._id,
+            studentId: grade.student,
+            subjectId: grade.subject,
+            classId: grade.class,
+            action: 'create',
+            changedBy: req.user._id,
+            newValues: { marks: grade.marks, maxMarks: grade.maxMarks },
+            reason: 'import'
+        })));
     }
 
     res.json({ success: true, data: results });

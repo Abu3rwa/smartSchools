@@ -1956,10 +1956,27 @@ export const submitAnswer = asyncHandler(async (req, res) => {
   attempt.feedback = evaluation.feedback;
   attempt.feedbackParts = feedbackParts || undefined;
   attempt.answeredAt = new Date();
-  attempt.timeSpentSeconds = timeSpentSeconds || 0;
-  attempt.hintsUsed = hintsUsed != null ? Math.max(0, Number(hintsUsed)) : 0;
+  const safeTimeSpent = Number(timeSpentSeconds);
+  attempt.timeSpentSeconds = Number.isFinite(safeTimeSpent) && safeTimeSpent > 0
+    ? Math.min(Math.round(safeTimeSpent), 24 * 60 * 60)
+    : 0;
+  const safeHints = Number(hintsUsed);
+  attempt.hintsUsed = Number.isFinite(safeHints) && safeHints > 0 ? Math.min(Math.floor(safeHints), 100) : 0;
   attempt.status = requiresTeacherReview ? "pending_review" : "answered";
-  await attempt.save();
+  // Save only if the attempt is still pending, so two quick taps (or two tabs)
+  // can never grade the same question twice or count it twice.
+  attempt.$where = { status: "pending" };
+  try {
+    await attempt.save();
+  } catch (error) {
+    if (error?.name === "DocumentNotFoundError") {
+      return res.status(409).json({
+        success: false,
+        message: "This question has already been answered.",
+      });
+    }
+    throw error;
+  }
 
   // Recalculate mastery and persist (sticky mastery, lifetime stats)
   const mastery = await PracticeAttempt.calculateMastery(
@@ -1988,11 +2005,24 @@ export const submitAnswer = asyncHandler(async (req, res) => {
   const newlyMastered = mastery.isMastered && !recordBefore?.isMastered;
 
   if (session && session.status === "active") {
-    session.questionsAnswered = (session.questionsAnswered || 0) + 1;
-    if (evaluation.isCorrect)
-      session.correctCount = (session.correctCount || 0) + 1;
-    session.lastActivityAt = new Date();
+    // Count the answer atomically so answers that arrive together are all
+    // counted, then decide below whether the session is now finished.
+    const counted = await PracticeSession.findOneAndUpdate(
+      { _id: session._id, status: "active" },
+      {
+        $inc: {
+          questionsAnswered: 1,
+          correctCount: evaluation.isCorrect ? 1 : 0,
+        },
+        $set: { lastActivityAt: new Date() },
+      },
+      { new: true },
+    );
+    // If the session closed in the meantime, work from its stored state.
+    session = counted || (await PracticeSession.findById(session._id));
+  }
 
+  if (session && session.status === "active") {
     const timeRemaining = calculateTimeRemaining(session);
     if (session.timeLimitSeconds && timeRemaining === 0) {
       session.status = "expired";

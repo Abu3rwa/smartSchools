@@ -6,6 +6,7 @@ import Grade from '../models/Grade.js';
 import Class from '../models/Class.js';
 import Student from '../models/Student.js';
 import GradebookColumn from '../models/GradebookColumn.js';
+import GradebookConfig from '../models/GradebookConfig.js';
 import {
     batchSaveGrades,
     getStudentGradeReport,
@@ -69,6 +70,7 @@ const stubGradeWrites = (t, existingGrades = []) => {
         return query([]);
     });
     t.mock.method(GradebookColumn, 'find', () => query([]));
+    t.mock.method(GradebookConfig, 'findOne', () => ({ sort() { return this; }, lean: async () => null }));
     t.mock.method(Student, 'find', (filter) => {
         const wanted = (filter?._id?.$in || []).map(String);
         const inClass = String(filter?.currentClass) === OWN_CLASS
