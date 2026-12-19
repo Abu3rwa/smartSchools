@@ -120,7 +120,7 @@ const setup = async (t) => {
   });
   const url = `ws://127.0.0.1:${server.address().port}${LIVE_LESSONS_UPGRADE_PATH}`;
 
-  const connect = async (userId) => {
+  const connect = async (userId, { caps } = {}) => {
     const client = new WebSocket(url, { origin: ORIGIN });
     const inbox = [];
     const waiters = [];
@@ -149,7 +149,7 @@ const setup = async (t) => {
     await new Promise((resolve) => client.once("open", resolve));
     client.send(JSON.stringify({ type: "auth", token: jwt.sign({ id: userId }, process.env.JWT_SECRET) }));
     await next((message) => message.type === "authenticated");
-    client.send(JSON.stringify({ type: "join", sessionId: SESSION_ID }));
+    client.send(JSON.stringify({ type: "join", sessionId: SESSION_ID, ...(caps ? { caps } : {}) }));
     await next((message) => message.type === "joined");
     let seq = 0;
     const act = (action, data = {}) => {
@@ -222,4 +222,36 @@ test("a question timer releases the results when it ends", async (t) => {
   assert.equal(session.questionOpen, false);
   assert.deepEqual([...session.revealedSlideIds], ["slide-q"]);
   assert.equal(session.questionTimer.endsAt, null);
+});
+
+test("a client that keeps slides gets each slide once, and students hear when the teacher drops out", async (t) => {
+  const { connect } = await setup(t);
+  const student = await connect("student-1", { caps: ["slideCache"] });
+  const first = await student.next((message) => message.type === "session:state");
+  assert.ok(first.data.slide, "the first state carries the slide");
+  assert.equal(first.data.slideKey, "class:slide-q");
+  assert.equal(first.data.teacherOnline, false);
+
+  const teacher = await connect("teacher-1");
+  const online = await student.next((message) => message.type === "teacher:presence");
+  assert.equal(online.data.online, true);
+
+  await teacher.act("slide:hide", { hidden: true });
+  const again = await student.next((message) => message.type === "session:state" && message.data.slideHidden === true);
+  assert.equal(again.data.slide, null, "the same slide is not sent twice");
+  assert.equal(again.data.slideKey, "class:slide-q");
+
+  const resync = await student.act("state:resync");
+  assert.equal(resync.ok, true);
+  const full = await student.next((message) => message.type === "session:state" && message.data.slide);
+  assert.equal(full.data.slide._id, "slide-q");
+
+  const plain = await connect("student-2");
+  const plainState = await plain.next((message) => message.type === "session:state");
+  assert.ok(plainState.data.slide, "a client without the cache always gets the slide");
+  assert.equal(plainState.data.slideKey, undefined);
+
+  teacher.client.close();
+  const offline = await student.next((message) => message.type === "teacher:presence" && message.data.online === false);
+  assert.equal(offline.data.online, false);
 });

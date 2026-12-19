@@ -11,7 +11,11 @@ import {
 import { HiOutlineSignal } from "react-icons/hi2";
 import { selectUser } from "../../store/slices/authSlice";
 import api from "../../config/api";
+import { buildMessagesRealtimeUrl } from "../../api/messagesApi";
+import { MessagesRealtimeService } from "../../services/messagesRealtimeService";
 import "./StudentLiveLessonPopup.css";
+
+const LIVE_LESSON_CHECK_MS = 60000;
 
 const StudentLiveLessonPopup = () => {
   const user = useSelector(selectUser);
@@ -46,7 +50,31 @@ const StudentLiveLessonPopup = () => {
     }
 
     loadSessions();
-    return undefined;
+    // The server announces a started lesson on the app's realtime socket; a slow check while
+    // the page is visible covers a dropped socket, and coming back to the tab or back online
+    // checks at once.
+    const realtime = new MessagesRealtimeService({
+      eventPrefix: "live-lesson.",
+      onEvent: () => {
+        void loadSessions();
+      },
+    });
+    const realtimeUrl = buildMessagesRealtimeUrl();
+    if (realtimeUrl) realtime.connect(realtimeUrl);
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadSessions();
+    }, LIVE_LESSON_CHECK_MS);
+    const checkNow = () => {
+      if (document.visibilityState === "visible") void loadSessions();
+    };
+    document.addEventListener("visibilitychange", checkNow);
+    window.addEventListener("online", checkNow);
+    return () => {
+      realtime.dispose();
+      window.clearInterval(poll);
+      document.removeEventListener("visibilitychange", checkNow);
+      window.removeEventListener("online", checkNow);
+    };
   }, [isStudent, loadSessions]);
 
   const activeSession = sessions.find(

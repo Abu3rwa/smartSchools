@@ -155,6 +155,7 @@ const LiveLessonSessionPage = () => {
     state: socketState,
     roster,
     answerSummary,
+    teacherOnline,
     connection,
     error: socketError,
     sendAction,
@@ -1200,6 +1201,12 @@ const LiveLessonSessionPage = () => {
                     )}
                 </LiveLessonSlide>
               </div>
+              {role === "student" && sessionStatus === "live" && !teacherOnline && (
+                <div className="live-paused-banner" role="status">
+                  <strong>Your teacher is reconnecting</strong>
+                  <span>Stay on this page. The lesson carries on as soon as they are back.</span>
+                </div>
+              )}
               {!isTeacher && isPaused && (
                 <div className="live-paused-banner" role="status">
                   <strong>Lesson paused</strong>

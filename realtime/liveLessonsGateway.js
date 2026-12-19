@@ -51,6 +51,7 @@ import {
   upgradePathname,
 } from "./socketSafety.js";
 import { buildLiveAnswerSummary } from "../services/liveAnswerSummaryService.js";
+import { emitRealtimeEventToUsers } from "./realtimeGateway.js";
 
 const AUTH_TIMEOUT_MS = 10000;
 // Answers are at most 4,000 characters and voice offers at most 32 KB, so 64 KB covers
@@ -306,6 +307,28 @@ const emitRoster = async (session) => {
   }, true);
 };
 
+const teacherOnline = (sessionId) => [...(sessionSockets.get(sessionKey(sessionId)) || [])]
+  .some((socket) => socket.__liveIsOwner && socket.readyState === OPEN);
+
+const broadcastTeacherPresence = (sessionId) => {
+  const online = teacherOnline(sessionId);
+  for (const socket of sessionSockets.get(sessionKey(sessionId)) || []) {
+    if (socket.__liveRole === "student") send(socket, { type: "teacher:presence", data: { online } });
+  }
+};
+
+// A client that says it keeps slides (join caps "slideCache") gets each slide's content once;
+// later state messages for the same slide carry only its key. A pause, a hide or a release no
+// longer re-sends a 100 KB HTML slide to every phone.
+const withSlideCache = (socket, state, cacheKey) => {
+  if (!socket.__slideCache || !state?.slide?._id) return state;
+  const slideKey = `${cacheKey}:${String(state.slide._id)}`;
+  if (socket.__sentSlides?.has(slideKey)) return { ...state, slide: null, slideKey };
+  if (!socket.__sentSlides) socket.__sentSlides = new Set();
+  socket.__sentSlides.add(slideKey);
+  return { ...state, slideKey };
+};
+
 // `only` sends the state to one socket instead of the whole room. A join uses it: the room
 // already has the state, so re-sending the slide to everyone on every join only costs data
 // (30 students joining meant about 450 slide messages).
@@ -353,9 +376,13 @@ const broadcastState = async (session, { only = null } = {}) => {
       continue;
     }
     const groupId = groupByStudent?.get(String(socket.__liveUserId)) || null;
+    const studentState = {
+      ...applyStudentAnswer(sharedForLevel(groupId), answerByStudent.get(String(socket.__liveUserId)) || null),
+      teacherOnline: teacherOnline(session._id),
+    };
     send(socket, {
       type: "session:state",
-      data: applyStudentAnswer(sharedForLevel(groupId), answerByStudent.get(String(socket.__liveUserId)) || null),
+      data: withSlideCache(socket, studentState, groupId || "class"),
     });
   }
 
@@ -367,7 +394,7 @@ const broadcastState = async (session, { only = null } = {}) => {
   );
   for (const socket of staffSockets) {
     socket.__liveSessionCache = { id: String(session._id), at: Date.now(), session };
-    send(socket, { type: "teacher:state", data: staffState });
+    send(socket, { type: "teacher:state", data: withSlideCache(socket, staffState, "staff") });
   }
 };
 
@@ -555,6 +582,13 @@ const handleAction = async (socket, message) => {
   if (session.status === "ended" && action !== "session:state") {
     return fail(socket, requestId, "SESSION_ENDED", "This session has ended.");
   }
+  if (action === "state:resync") {
+    // The client lost a cached slide (a new tab, a cleared memory): send everything again.
+    socket.__sentSlides = new Set();
+    send(socket, { type: "ack", requestId, ok: true });
+    await broadcastState(session, { only: socket });
+    return;
+  }
   const isTeacher = socket.__liveRole !== "student";
   const userId = String(socket.__liveUserId);
   // Enrollment is proved at join and re-checked for every socket on every state
@@ -727,6 +761,16 @@ const handleAction = async (socket, message) => {
     );
     await session.save();
     await appendLiveEvent(session, "session:started", { role: "teacher", userId: socket.__liveUserId });
+    // Students with the app open hear about the lesson at once instead of on their next check.
+    try {
+      emitRealtimeEventToUsers({
+        userIds: [...(await listEnrolledUserIds(session.classId))],
+        event: "live-lesson.started",
+        data: { sessionId: String(session._id) },
+      });
+    } catch (error) {
+      logger.warn("live_lesson_start_notice_failed", { error: error?.message || String(error) });
+    }
     if (session.questionOpen) {
       await appendLiveEvent(
         session,
@@ -1024,6 +1068,8 @@ export const initLiveLessonsGateway = (httpServer) => {
           socket.__liveSessionId = String(session._id);
           socket.__liveSessionCache = { id: String(session._id), at: Date.now(), session };
           socket.__liveIsOwner = String(session.teacherId) === socket.__liveUserId;
+          socket.__slideCache = Array.isArray(message.caps) && message.caps.includes("slideCache");
+          socket.__sentSlides = new Set();
           socket.__liveSessionEnded = false;
           const sockets = sessionSockets.get(sessionKey(session._id)) || new Set();
           sockets.add(socket);
@@ -1044,6 +1090,7 @@ export const initLiveLessonsGateway = (httpServer) => {
           studentStatuses.set(sessionKey(session._id), statuses);
           send(socket, { type: "joined", data: { sessionId: String(session._id) } });
           await broadcastState(session, { only: socket });
+          if (socket.__liveIsOwner) broadcastTeacherPresence(session._id);
           await emitRoster(session);
           send(socket, {
             type: "cursor:spotlight",
@@ -1100,7 +1147,10 @@ export const initLiveLessonsGateway = (httpServer) => {
       if (socket.__liveIsOwner && sessionId) {
         const remainingOwner = [...(sessionSockets.get(sessionKey(sessionId)) || [])]
           .some((candidate) => candidate.__liveIsOwner);
-        if (!remainingOwner) resetCursorSpotlight(sessionId);
+        if (!remainingOwner) {
+          resetCursorSpotlight(sessionId);
+          broadcastTeacherPresence(sessionId);
+        }
       }
       if (sessionId && wasStudent && !studentPresence.has(socketKey(sessionId, userId))) {
         const key = sessionKey(sessionId);
