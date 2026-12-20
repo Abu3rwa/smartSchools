@@ -303,3 +303,39 @@ export const estimateMinutesRemaining = (balance, hourlyRate) => {
 export const isAdjustmentCredit = (entry = {}) => (
     entry.kind === 'adjustment' && entry.direction !== 'debit'
 );
+
+/**
+ * Re-price a lesson charge after staff correct its minutes, for example a live
+ * lesson that was left open for hours. Minutes the lesson drew from a prepaid
+ * package stay drawn up to the new length; any minutes freed go back to the
+ * package (packageMinutesToRestore). New minutes beyond the old package share
+ * are billed at the normal rate, so an edit never draws more package time on
+ * its own. A typed amount replaces the calculated one.
+ */
+export const repriceChargeEdit = ({
+    minutes,
+    previousCoveredMinutes = 0,
+    normalRate = 0,
+    packageRate = 0,
+    amount
+} = {}) => {
+    const billed = Math.max(0, Number(minutes) || 0);
+    const covered = Math.min(billed, Math.max(0, Number(previousCoveredMinutes) || 0));
+    const paidMinutes = billed - covered;
+    const calculated = Math.round((
+        amountFromMinutes(covered, packageRate) + amountFromMinutes(paidMinutes, normalRate)
+    ) * 100) / 100;
+    const typed = Number(amount);
+    const overridden = amount !== undefined && amount !== null && amount !== '' && Number.isFinite(typed);
+    const finalAmount = overridden ? Math.round(Math.max(0, typed) * 100) / 100 : calculated;
+    return {
+        minutes: billed,
+        packageCoveredMinutes: covered,
+        packageMinutesToRestore: Math.max(0, (Number(previousCoveredMinutes) || 0) - covered),
+        calculatedAmount: calculated,
+        amount: finalAmount,
+        amountOverridden: overridden && finalAmount !== calculated,
+        grossAmount: amountFromMinutes(billed, normalRate),
+        hourlyRate: billed > 0 ? Math.round((finalAmount / billed) * 60 * 100) / 100 : 0
+    };
+};

@@ -11,7 +11,8 @@ import {
     Skeleton,
     Spinner
 } from './ui';
-import { money, niceDate, relativeTime } from './utils';
+import { downloadFile, money, niceDate, relativeTime } from './utils';
+import { EditChargeModal, VoidChargeModal } from './ChargeActions';
 
 const STATUS_CHIPS = [
     { value: '', label: 'All accounts' },
@@ -47,6 +48,7 @@ const AccountDrawer = ({
     onPrintStatement,
     onSellPackage,
     onOpenLessons,
+    onChanged,
     refreshKey
 }) => {
     const [account, setAccount] = useState(null);
@@ -55,6 +57,32 @@ const AccountDrawer = ({
     const [pane, setPane] = useState('ledger');
     const [note, setNote] = useState('');
     const [savingNote, setSavingNote] = useState(false);
+    const [editTarget, setEditTarget] = useState(null);
+    const [voidTarget, setVoidTarget] = useState(null);
+    const [exporting, setExporting] = useState(false);
+
+    const exportStatement = async () => {
+        if (!account) return;
+        setExporting(true);
+        try {
+            await downloadFile(
+                `/finance/billing/students/${account.student.id}/export`,
+                {},
+                `statement-${account.student.id}.csv`
+            );
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Could not export this statement.');
+        } finally {
+            setExporting(false);
+        }
+    };
+
+    const afterChargeChange = () => {
+        setEditTarget(null);
+        setVoidTarget(null);
+        load();
+        onChanged?.();
+    };
 
     const load = useCallback(async () => {
         if (!studentId) return;
@@ -107,6 +135,7 @@ const AccountDrawer = ({
     const balance = account?.totals?.balance || 0;
 
     return (
+        <>
         <Drawer
             open={open}
             title={account?.student?.name || 'Student account'}
@@ -117,6 +146,9 @@ const AccountDrawer = ({
                 <div className="sb-drawer-actions">
                     <button className="btn-secondary" onClick={() => onPrintStatement(account.student.id)}>
                         <Icon name="print" size={15} /> Print
+                    </button>
+                    <button className="btn-secondary" onClick={exportStatement} disabled={exporting}>
+                        {exporting ? <Spinner /> : <Icon name="down" size={15} />} Export CSV
                     </button>
                     <button className="btn-secondary" onClick={() => onEmailStatement({ studentId: account.student.id, name: account.student.name })}>
                         <Icon name="mail" size={15} /> Email statement
@@ -226,8 +258,27 @@ const AccountDrawer = ({
                                                 {entry.minutes ? ` · ${Math.round(entry.minutes)} min` : ''}
                                                 {entry.hourlyRate ? ` · ${money(entry.hourlyRate, currency)}/hr` : ''}
                                                 {entry.createdByName ? ` · ${entry.createdByName}` : ''}
+                                                {entry.edits?.length > 0 && entry.status !== 'void'
+                                                    ? <span className="sb-ledger-edited"> · Edited</span>
+                                                    : null}
                                             </small>
                                         </div>
+                                        {entry.kind === 'charge' && entry.status === 'active' && (
+                                            <div className="sb-ledger-actions">
+                                                <button
+                                                    className="btn-secondary btn-sm"
+                                                    onClick={() => setEditTarget({ ...entry, studentName: account.student.name })}
+                                                >
+                                                    Edit
+                                                </button>
+                                                <button
+                                                    className="btn-secondary btn-sm"
+                                                    onClick={() => setVoidTarget({ ...entry, studentName: account.student.name })}
+                                                >
+                                                    Void
+                                                </button>
+                                            </div>
+                                        )}
                                         <div className="sb-ledger-money">
                                             <em>{signedAmount(entry, currency)}</em>
                                             <small>{money(entry.balanceAfter, currency)}</small>
@@ -316,6 +367,19 @@ const AccountDrawer = ({
                 </div>
             )}
         </Drawer>
+        <EditChargeModal
+            charge={editTarget}
+            currency={currency}
+            onClose={() => setEditTarget(null)}
+            onSaved={afterChargeChange}
+        />
+        <VoidChargeModal
+            charge={voidTarget}
+            currency={currency}
+            onClose={() => setVoidTarget(null)}
+            onSaved={afterChargeChange}
+        />
+        </>
     );
 };
 
@@ -330,9 +394,11 @@ const StudentsTab = ({
     onOpenLessons,
     openStudentId,
     onOpenStudent,
-    onCloseStudent
+    onCloseStudent,
+    onChanged
 }) => {
     const [data, setData] = useState(null);
+    const [exporting, setExporting] = useState(false);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [status, setStatus] = useState(filters.status || '');
@@ -356,6 +422,21 @@ const StudentsTab = ({
 
     const currency = data?.currency || data?.settings?.currency || 'USD';
     const students = data?.students || [];
+
+    const exportAccounts = async () => {
+        setExporting(true);
+        try {
+            await downloadFile(
+                '/finance/billing/export/students',
+                { from: range.from, to: range.to, ...(filters.classId ? { classId: filters.classId } : {}) },
+                `session-billing-${range.from}-to-${range.to}.csv`
+            );
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Could not export the accounts.');
+        } finally {
+            setExporting(false);
+        }
+    };
 
     return (
         <div className="sb-tab">
@@ -382,6 +463,9 @@ const StudentsTab = ({
                             <span>{money(students.reduce((sum, row) => sum + (row.balance < 0 ? -row.balance : 0), 0), currency)} owed</span>
                         </>
                     )}
+                    <button className="btn-secondary btn-sm" onClick={exportAccounts} disabled={exporting}>
+                        {exporting ? <Spinner /> : <Icon name="down" size={14} />} Export CSV
+                    </button>
                 </div>
             </div>
 
@@ -460,6 +544,7 @@ const StudentsTab = ({
                 onPrintStatement={onPrintStatement}
                 onSellPackage={onSellPackage}
                 onOpenLessons={onOpenLessons}
+                onChanged={() => { load(); onChanged?.(); }}
             />
         </div>
     );

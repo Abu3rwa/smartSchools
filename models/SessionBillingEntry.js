@@ -14,6 +14,26 @@ const ruleSnapshotSchema = new mongoose.Schema({
     packageName: { type: String, default: '' }
 }, { _id: false });
 
+// One correction to a charge after it was billed: who changed it, when, why,
+// and the values before and after. The list is append-only.
+const chargeEditSchema = new mongoose.Schema({
+    at: { type: Date, default: Date.now },
+    by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    byName: { type: String, trim: true, maxlength: 160 },
+    reason: { type: String, trim: true, maxlength: 300 },
+    before: {
+        minutes: { type: Number, min: 0 },
+        amount: { type: Number, min: 0 },
+        packageCoveredMinutes: { type: Number, min: 0 }
+    },
+    after: {
+        minutes: { type: Number, min: 0 },
+        amount: { type: Number, min: 0 },
+        packageCoveredMinutes: { type: Number, min: 0 }
+    },
+    amountOverridden: { type: Boolean, default: false }
+}, { _id: false });
+
 const sessionBillingEntrySchema = new mongoose.Schema({
     school: {
         type: mongoose.Schema.Types.ObjectId,
@@ -169,6 +189,18 @@ const sessionBillingEntrySchema = new mongoose.Schema({
         type: String,
         trim: true,
         maxlength: 300
+    },
+    // Corrections made to a charge after billing, oldest first.
+    edits: {
+        type: [chargeEditSchema],
+        default: undefined
+    },
+    editedAt: {
+        type: Date
+    },
+    editedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User'
     }
 }, {
     timestamps: true

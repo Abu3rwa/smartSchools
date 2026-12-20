@@ -4,6 +4,7 @@ import {
     cancelPackagePurchase,
     addStudentNote,
     deleteStudentNote,
+    editLessonCharge,
     generateChargesForSession,
     getBillingSettings,
     getFamilyStatement,
@@ -24,6 +25,7 @@ import {
     saveBillingSettings,
     savePackage,
     voidBillingEntry,
+    voidLessonCharge,
     voidManualCharge
 } from '../services/sessionBillingService.js';
 import {
@@ -288,6 +290,22 @@ export const createSessionBillingManualEntry = asyncHandler(async (req, res) => 
 
 export const voidSessionBillingManualEntry = asyncHandler(async (req, res) => {
     const entry = await voidManualCharge(req.schoolId, req.user, req.params.id, {
+        reason: req.body?.reason
+    });
+    res.json({ success: true, data: { entry } });
+});
+
+export const updateSessionBillingLesson = asyncHandler(async (req, res) => {
+    const entry = await editLessonCharge(req.schoolId, req.user, req.params.id, {
+        minutes: req.body?.minutes,
+        amount: req.body?.amount,
+        reason: req.body?.reason
+    });
+    res.json({ success: true, data: { entry } });
+});
+
+export const voidSessionBillingLesson = asyncHandler(async (req, res) => {
+    const entry = await voidLessonCharge(req.schoolId, req.user, req.params.id, {
         reason: req.body?.reason
     });
     res.json({ success: true, data: { entry } });

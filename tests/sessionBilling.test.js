@@ -10,6 +10,7 @@ import {
     getPresenceSegments,
     getSessionWindow,
     minutesFromMs,
+    repriceChargeEdit,
     resolveHourlyRate,
     roundBillableMinutes,
     summarizeEntries
@@ -145,4 +146,57 @@ test('remaining minutes come from the balance at the current rate', () => {
     assert.equal(estimateMinutesRemaining(70, 40), 105);
     assert.equal(estimateMinutesRemaining(-5, 40), 0);
     assert.equal(estimateMinutesRemaining(70, 0), 0);
+});
+
+test('correcting a lesson that was left open re-prices it at the charged rate', () => {
+    // A lesson left open overnight billed 1020 minutes at 40/hr; it really ran 120.
+    const priced = repriceChargeEdit({ minutes: 120, previousCoveredMinutes: 0, normalRate: 40 });
+    assert.equal(priced.minutes, 120);
+    assert.equal(priced.amount, 80);
+    assert.equal(priced.grossAmount, 80);
+    assert.equal(priced.hourlyRate, 40);
+    assert.equal(priced.packageCoveredMinutes, 0);
+    assert.equal(priced.packageMinutesToRestore, 0);
+    assert.equal(priced.amountOverridden, false);
+});
+
+test('a shorter lesson gives unused package minutes back', () => {
+    // 300 minutes came from a package at 30/hr; the lesson really ran 90.
+    const priced = repriceChargeEdit({ minutes: 90, previousCoveredMinutes: 300, normalRate: 40, packageRate: 30 });
+    assert.equal(priced.packageCoveredMinutes, 90);
+    assert.equal(priced.packageMinutesToRestore, 210);
+    assert.equal(priced.amount, 45);
+    assert.equal(priced.grossAmount, 60);
+});
+
+test('a longer lesson bills the extra minutes at the normal rate, not the package', () => {
+    const priced = repriceChargeEdit({ minutes: 90, previousCoveredMinutes: 60, normalRate: 40, packageRate: 30 });
+    assert.equal(priced.packageCoveredMinutes, 60);
+    assert.equal(priced.packageMinutesToRestore, 0);
+    assert.equal(priced.amount, 50);
+});
+
+test('a typed charge replaces the calculated one and is marked as overridden', () => {
+    const priced = repriceChargeEdit({ minutes: 120, normalRate: 40, amount: '70' });
+    assert.equal(priced.calculatedAmount, 80);
+    assert.equal(priced.amount, 70);
+    assert.equal(priced.amountOverridden, true);
+    assert.equal(priced.hourlyRate, 35);
+    const blank = repriceChargeEdit({ minutes: 120, normalRate: 40, amount: '' });
+    assert.equal(blank.amount, 80);
+    assert.equal(blank.amountOverridden, false);
+});
+
+test('a corrected charge moves the balance by its new amount', () => {
+    const before = summarizeEntries([
+        { kind: 'charge', amount: 680, minutes: 1020, status: 'active' },
+        { kind: 'payment', amount: 100, status: 'active' }
+    ]);
+    const after = summarizeEntries([
+        { kind: 'charge', amount: 80, minutes: 120, status: 'active' },
+        { kind: 'payment', amount: 100, status: 'active' }
+    ]);
+    assert.equal(before.balance, -580);
+    assert.equal(after.balance, 20);
+    assert.equal(after.minutes, 120);
 });

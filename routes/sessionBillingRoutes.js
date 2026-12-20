@@ -52,8 +52,10 @@ import {
     sendSessionBillingReceipt,
     sendSessionBillingReminder,
     sendSessionBillingStatementEmail,
+    updateSessionBillingLesson,
     updateSessionBillingSettings,
     voidSessionBillingEntry,
+    voidSessionBillingLesson,
     voidSessionBillingManualEntry
 } from '../controllers/sessionBillingController.js';
 
@@ -99,6 +101,10 @@ router.get('/lessons', view, getSessionBillingLessons);
 router.get('/issues', view, listSessionBillingIssues);
 router.post('/issues/:id/resolve', manageRates, resolveSessionBillingIssue);
 router.post('/sessions/:sessionId/generate', manageRates, generateSessionBillingCharges);
+/* Correct or void a lesson charge. Admins can change any lesson; teachers only
+   lessons they taught or logged (checked in the service). */
+router.patch('/lessons/:id', logMinutes, updateSessionBillingLesson);
+router.post('/lessons/:id/void', logMinutes, voidSessionBillingLesson);
 
 /* Payments, refunds and adjustments */
 router.get('/payments', view, getSessionBillingPayments);

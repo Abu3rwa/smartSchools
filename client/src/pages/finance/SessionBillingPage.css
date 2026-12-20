@@ -2073,3 +2073,14 @@
   .sb-family-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sb-family-balance { text-align: start; }
 }
+
+/* Correcting and voiding lesson charges */
+.sb-charge-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.sb-edit-history { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--sb-line); }
+.sb-edit-history ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sb-edit-history li strong { display: block; font-size: 0.8rem; }
+.sb-edit-history li small { display: block; font-size: 0.72rem; color: var(--sb-muted); }
+.sb-edit-history li p { margin: 3px 0 0; font-size: 0.76rem; color: var(--sb-muted); }
+.sb-ledger-actions { display: flex; gap: 4px; align-items: center; }
+.sb-ledger-actions button { font-size: 0.72rem; padding: 3px 8px; }
+.sb-ledger-edited { color: #b45309; font-weight: 600; }

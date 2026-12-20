@@ -11,6 +11,7 @@ import {
     Skeleton
 } from './ui';
 import { money, niceDate } from './utils';
+import { ChargeEditHistory, EditChargeModal, VoidChargeModal } from './ChargeActions';
 
 const STATUSES = [
     { value: '', label: 'All lessons' },
@@ -38,7 +39,7 @@ const sourceLabel = (entry) => {
 
 const fmtMinutes = (value) => `${Math.round(Number(value) || 0)} min`;
 
-const CalculationPanel = ({ entry, currency }) => {
+const CalculationPanel = ({ entry, currency, onEdit, onVoid }) => {
     const rule = entry.ruleSnapshot || {};
     const steps = [
         ['Session time', rule.rawMinutes !== undefined ? fmtMinutes(rule.rawMinutes) : '—'],
@@ -84,11 +85,34 @@ const CalculationPanel = ({ entry, currency }) => {
                     Rate source: {entry.rateSource === 'student' ? 'student override' : entry.rateSource === 'class' ? 'class rate' : entry.rateSource === 'package' ? 'package rate' : 'school default'}.
                 </p>
             )}
+            {entry.edits?.length > 0 && (
+                <p className="sb-calc-note">
+                    The steps above show how the lesson was first billed. It was corrected afterwards; see below.
+                </p>
+            )}
+            <ChargeEditHistory edits={entry.edits || []} currency={currency} />
+            {entry.status === 'void' && entry.voidReason && (
+                <p className="sb-calc-note">Voided: {entry.voidReason}</p>
+            )}
+            {entry.status === 'active' && (onEdit || onVoid) && (
+                <div className="sb-charge-actions">
+                    {onEdit && (
+                        <button className="btn-secondary btn-sm" onClick={() => onEdit(entry)}>
+                            Edit minutes or charge
+                        </button>
+                    )}
+                    {onVoid && (
+                        <button className="btn-danger btn-sm" onClick={() => onVoid(entry)}>
+                            Void lesson
+                        </button>
+                    )}
+                </div>
+            )}
         </div>
     );
 };
 
-const LessonsTab = ({ range, filters, refreshKey, onAction, onRecordPayment }) => {
+const LessonsTab = ({ range, filters, refreshKey, onAction, onRecordPayment, onChanged }) => {
     const navigate = useNavigate();
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -101,6 +125,15 @@ const LessonsTab = ({ range, filters, refreshKey, onAction, onRecordPayment }) =
     const [resolveNote, setResolveNote] = useState('');
     const [resolving, setResolving] = useState(false);
     const [generating, setGenerating] = useState('');
+    const [editTarget, setEditTarget] = useState(null);
+    const [voidTarget, setVoidTarget] = useState(null);
+
+    const afterChargeChange = () => {
+        setEditTarget(null);
+        setVoidTarget(null);
+        load();
+        onChanged?.();
+    };
 
     const params = useMemo(() => ({
         ...range,
@@ -227,6 +260,7 @@ const LessonsTab = ({ range, filters, refreshKey, onAction, onRecordPayment }) =
                                                 <Badge tone={entry.source === 'manual' ? 'neutral' : 'teal'}>{sourceLabel(entry)}</Badge>
                                                 {entry.packageCoveredMinutes > 0 && <Badge tone="violet">Package</Badge>}
                                                 {entry.status === 'void' && <Badge tone="danger">Voided</Badge>}
+                                                {entry.edits?.length > 0 && entry.status !== 'void' && <Badge tone="warning">Edited</Badge>}
                                             </span>
                                             <span className="sb-lesson-time">
                                                 <strong>{fmtMinutes(entry.minutes)}</strong>
@@ -239,7 +273,12 @@ const LessonsTab = ({ range, filters, refreshKey, onAction, onRecordPayment }) =
                                             <Icon name="chevron" size={16} className={expanded === entry.id ? 'is-open' : ''} />
                                         </button>
                                         {expanded === entry.id && (
-                                            <CalculationPanel entry={entry} currency={currency} />
+                                            <CalculationPanel
+                                                entry={entry}
+                                                currency={currency}
+                                                onEdit={setEditTarget}
+                                                onVoid={setVoidTarget}
+                                            />
                                         )}
                                     </div>
                                 ))}
@@ -311,6 +350,19 @@ const LessonsTab = ({ range, filters, refreshKey, onAction, onRecordPayment }) =
                     </div>
                 </div>
             )}
+
+            <EditChargeModal
+                charge={editTarget}
+                currency={currency}
+                onClose={() => setEditTarget(null)}
+                onSaved={afterChargeChange}
+            />
+            <VoidChargeModal
+                charge={voidTarget}
+                currency={currency}
+                onClose={() => setVoidTarget(null)}
+                onSaved={afterChargeChange}
+            />
 
             <Modal
                 open={Boolean(resolveTarget)}

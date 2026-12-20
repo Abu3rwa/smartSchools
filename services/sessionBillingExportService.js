@@ -65,8 +65,28 @@ const statementDetail = (entry) => {
         const label = method ? `Payment (${method})` : 'Payment';
         return reference ? `${label} — ${reference}` : label;
     }
+    if (entry.kind === 'refund') return 'Refund';
+    if (entry.kind === 'adjustment') return entry.direction === 'debit' ? 'Debit adjustment' : 'Credit adjustment';
     return String(entry.sessionTitle || '').trim() || 'Lesson';
 };
+
+const statementType = (entry) => {
+    if (entry.kind === 'payment') return 'Payment';
+    if (entry.kind === 'refund') return 'Refund';
+    if (entry.kind === 'adjustment') return 'Adjustment';
+    return entry.source === 'manual' ? 'Manual lesson' : 'Lesson';
+};
+
+// A short trail of corrections so an exported statement shows that a charge
+// was changed after billing, and from what.
+const editTrail = (entry) => (entry.edits || []).map((edit) => {
+    const from = `${csvNumberCell(edit.before?.minutes, 0)} min / ${csvNumberCell(edit.before?.amount, 2)}`;
+    const to = `${csvNumberCell(edit.after?.minutes, 0)} min / ${csvNumberCell(edit.after?.amount, 2)}`;
+    const who = edit.byName ? ` by ${edit.byName}` : '';
+    const when = isoDay(edit.at) ? ` on ${isoDay(edit.at)}` : '';
+    const why = edit.reason ? ` (${edit.reason})` : '';
+    return `Corrected${who}${when}: ${from} to ${to}${why}`;
+}).join(' · ');
 
 export const buildStatementCsv = (statement = {}) => {
     const currency = statement.currency || 'USD';
@@ -74,16 +94,16 @@ export const buildStatementCsv = (statement = {}) => {
     const lines = [header.map(csvCell).join(',')];
 
     for (const entry of statement.entries || []) {
-        const isPayment = entry.kind === 'payment';
-        const note = [entry.note, entry.voidReason ? `Void reason: ${entry.voidReason}` : '']
+        const isLesson = entry.kind === 'charge';
+        const note = [entry.note, editTrail(entry), entry.voidReason ? `Void reason: ${entry.voidReason}` : '']
             .filter((part) => String(part || '').trim())
             .join(' · ');
         lines.push([
             csvCell(isoDay(entry.occurredAt)),
-            csvCell(isPayment ? 'Payment' : (entry.source === 'manual' ? 'Manual lesson' : 'Lesson')),
+            csvCell(statementType(entry)),
             csvTextCell(statementDetail(entry)),
-            isPayment ? '' : csvNumberCell(entry.minutes, 0),
-            isPayment ? '' : money(entry.hourlyRate),
+            isLesson ? csvNumberCell(entry.minutes, 0) : '',
+            isLesson ? money(entry.hourlyRate) : '',
             money(entry.amount),
             csvCell(currency),
             money(entry.balanceAfter),

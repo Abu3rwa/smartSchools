@@ -8,6 +8,7 @@ import SessionBillingAudit from '../models/SessionBillingAudit.js';
 import SessionBillingPackagePurchase from '../models/SessionBillingPackagePurchase.js';
 import SessionBillingEmailDelivery from '../models/SessionBillingEmailDelivery.js';
 import {
+    chargeEditsView,
     getBillingSettings,
     getOptedOutEmailSet,
     getStudentContacts,
@@ -777,8 +778,12 @@ export const getLessons = async (schoolId, query = {}) => {
     const classById = new Map(classes.map((klass) => [String(klass._id), klass]));
 
     const sourceFilter = String(query.source || '');
+    const search = String(query.search || '').trim().toLowerCase();
     const mapped = entries
         .filter((entry) => {
+            if (search && !studentName(studentById.get(String(entry.student))).toLowerCase().includes(search)) {
+                return false;
+            }
             if (!sourceFilter) return true;
             if (sourceFilter === 'platform') return entry.source === 'auto';
             if (sourceFilter === 'manual') return entry.source === 'manual';
@@ -807,7 +812,9 @@ export const getLessons = async (schoolId, query = {}) => {
             status: entry.status,
             voidReason: entry.voidReason || '',
             note: entry.note || '',
-            ruleSnapshot: entry.ruleSnapshot || null
+            ruleSnapshot: entry.ruleSnapshot || null,
+            editedAt: entry.editedAt || null,
+            edits: chargeEditsView(entry)
         }));
 
     const totals = mapped.reduce((acc, entry) => {

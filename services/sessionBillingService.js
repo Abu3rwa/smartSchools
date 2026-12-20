@@ -26,6 +26,7 @@ import {
     getSessionWindow,
     minutesFromMs,
     packageHourlyRate,
+    repriceChargeEdit,
     resolveHourlyRate,
     roundBillableMinutes,
     summarizeEntries
@@ -1830,6 +1831,190 @@ export const voidManualCharge = async (schoolId, user, entryId, { reason } = {})
 };
 
 /* ------------------------------------------------------------------ */
+/* Correcting and voiding lesson charges                               */
+/* ------------------------------------------------------------------ */
+
+const MAX_EDITED_MINUTES = 600;
+const STAFF_WIDE_ROLES = ['admin', 'super_admin'];
+
+// Admins can correct any lesson. Other staff can correct only lessons they
+// taught or logged themselves.
+export const canManageCharge = (user, entry) => {
+    if (!user || !entry) return false;
+    const roles = [user.role, ...(user.roles || [])];
+    if (roles.some((role) => STAFF_WIDE_ROLES.includes(role))) return true;
+    const userId = String(user._id || '');
+    if (!userId) return false;
+    return String(entry.teacherId || '') === userId || String(entry.createdBy || '') === userId;
+};
+
+const loadManageableCharge = async (schoolId, user, entryId) => {
+    if (!mongoose.Types.ObjectId.isValid(String(entryId))) throw notFound('Lesson charge not found.');
+    const entry = await SessionBillingEntry.findOne({ _id: entryId, school: schoolId, kind: 'charge' });
+    if (!entry) throw notFound('Lesson charge not found.');
+    if (!canManageCharge(user, entry)) {
+        throw forbidden('You can only change lessons you taught or logged yourself.');
+    }
+    return entry;
+};
+
+/**
+ * Correct the minutes (and optionally the amount) of a charge that was already
+ * billed, such as a live lesson that was left open by mistake. The balance is
+ * worked out from the ledger, so it updates as soon as the charge does. Every
+ * edit is kept on the entry and in the audit log.
+ */
+export const editLessonCharge = async (schoolId, user, entryId, payload = {}) => {
+    const entry = await loadManageableCharge(schoolId, user, entryId);
+    if (entry.status !== 'active') throw badRequest('A voided lesson cannot be edited.');
+
+    const reason = String(payload.reason || '').trim();
+    if (!reason) throw badRequest('Say why this lesson is being corrected.');
+
+    const minutes = toNumber(payload.minutes, NaN);
+    if (!Number.isFinite(minutes) || minutes <= 0) {
+        throw badRequest('Enter the minutes the lesson really lasted. To remove the lesson, void it instead.');
+    }
+    if (minutes > MAX_EDITED_MINUTES) {
+        throw badRequest(`A lesson cannot be longer than ${MAX_EDITED_MINUTES} minutes.`);
+    }
+    const hasAmount = payload.amount !== undefined && payload.amount !== null && payload.amount !== '';
+    const typedAmount = hasAmount ? toNumber(payload.amount, NaN) : undefined;
+    if (hasAmount && (!Number.isFinite(typedAmount) || typedAmount <= 0)) {
+        throw badRequest('Enter a charge greater than zero, or leave it empty to work it out from the minutes.');
+    }
+    if (hasAmount && typedAmount > 1000000) throw badRequest('The charge is too large.');
+
+    const settings = await getBillingSettings(schoolId);
+    const resolved = resolveHourlyRate(settings, {
+        classId: entry.classId,
+        studentId: entry.student,
+        at: entry.occurredAt
+    });
+    // The rate the lesson was charged at stays the rate for the correction.
+    const chargedRate = entry.rateSource !== 'package' && Number(entry.hourlyRate) > 0
+        ? Number(entry.hourlyRate)
+        : 0;
+    const grossRate = Number(entry.minutes) > 0 && Number(entry.grossAmount) > 0
+        ? (Number(entry.grossAmount) / Number(entry.minutes)) * 60
+        : 0;
+    const normalRate = chargedRate || resolved.rate || grossRate;
+
+    let packageRate = 0;
+    const previousCovered = Number(entry.packageCoveredMinutes) || 0;
+    if (previousCovered > 0) {
+        const purchase = entry.packagePurchase
+            ? await SessionBillingPackagePurchase.findById(entry.packagePurchase).lean()
+            : null;
+        packageRate = purchase ? packageHourlyRate(purchase) : 0;
+        if (!packageRate) {
+            const paidPart = amountFromMinutes(Math.max(0, Number(entry.minutes) - previousCovered), normalRate);
+            packageRate = Math.max(0, ((Number(entry.amount) - paidPart) / previousCovered) * 60);
+        }
+    }
+
+    const priced = repriceChargeEdit({
+        minutes,
+        previousCoveredMinutes: previousCovered,
+        normalRate,
+        packageRate,
+        amount: typedAmount
+    });
+    if (priced.amount <= 0) {
+        throw badRequest('This correction would not produce a charge. Enter the charge yourself or void the lesson.');
+    }
+
+    const before = {
+        minutes: Number(entry.minutes) || 0,
+        amount: round2(entry.amount),
+        packageCoveredMinutes: previousCovered
+    };
+    const after = {
+        minutes: priced.minutes,
+        amount: priced.amount,
+        packageCoveredMinutes: priced.packageCoveredMinutes
+    };
+    if (before.minutes === after.minutes && before.amount === after.amount) {
+        throw badRequest('Nothing changed. Enter new minutes or a new charge.');
+    }
+
+    const now = new Date();
+    const actorId = user?._id || undefined;
+    const updated = await SessionBillingEntry.findOneAndUpdate(
+        {
+            _id: entry._id,
+            school: schoolId,
+            status: 'active',
+            // Matches only if nobody changed the lesson since it was loaded.
+            minutes: entry.minutes ?? null,
+            amount: entry.amount
+        },
+        {
+            $set: {
+                minutes: priced.minutes,
+                amount: priced.amount,
+                grossAmount: priced.grossAmount,
+                hourlyRate: priced.hourlyRate,
+                packageCoveredMinutes: priced.packageCoveredMinutes,
+                editedAt: now,
+                editedBy: actorId
+            },
+            $push: {
+                edits: {
+                    at: now,
+                    by: actorId,
+                    byName: userName(user).slice(0, 160),
+                    reason: reason.slice(0, 300),
+                    before,
+                    after,
+                    amountOverridden: priced.amountOverridden
+                }
+            }
+        },
+        { new: true }
+    );
+    if (!updated) {
+        throw Object.assign(
+            new Error('This lesson changed while you were editing it. Reload and try again.'),
+            { statusCode: 409 }
+        );
+    }
+
+    if (priced.packageMinutesToRestore > 0 && entry.packagePurchase) {
+        await restorePackage(entry.packagePurchase, priced.packageMinutesToRestore);
+    }
+
+    const currency = updated.currency || existingCurrency(settings);
+    await logBillingAudit({
+        school: schoolId,
+        actor: user,
+        action: 'charge.edited',
+        entityType: 'entry',
+        entityId: updated._id,
+        student: updated.student,
+        summary: `Lesson corrected from ${Math.round(before.minutes)} min · ${before.amount} ${currency} to ${Math.round(after.minutes)} min · ${after.amount} ${currency}`,
+        meta: {
+            reason,
+            entryId: String(updated._id),
+            sessionId: updated.session ? String(updated.session) : '',
+            before,
+            after,
+            amountOverridden: priced.amountOverridden,
+            packageMinutesRestored: priced.packageMinutesToRestore
+        }
+    });
+
+    return updated.toObject();
+};
+
+/** Void any lesson charge, live or manual, so it no longer counts. */
+export const voidLessonCharge = async (schoolId, user, entryId, { reason } = {}) => {
+    const entry = await loadManageableCharge(schoolId, user, entryId);
+    if (entry.status !== 'active') throw notFound('This lesson is already void.');
+    return voidEntry(entry, { reason, actor: user });
+};
+
+/* ------------------------------------------------------------------ */
 /* Statements and accounts                                             */
 /* ------------------------------------------------------------------ */
 
@@ -1864,6 +2049,21 @@ export const getStudentContacts = async (student, schoolId) => {
     }));
 };
 
+export const chargeEditsView = (entry = {}) => (entry.edits || []).map((edit) => ({
+    at: edit.at,
+    byName: edit.byName || '',
+    reason: edit.reason || '',
+    before: {
+        minutes: Number(edit.before?.minutes) || 0,
+        amount: round2(edit.before?.amount)
+    },
+    after: {
+        minutes: Number(edit.after?.minutes) || 0,
+        amount: round2(edit.after?.amount)
+    },
+    amountOverridden: Boolean(edit.amountOverridden)
+}));
+
 const entryView = (entry, running) => ({
     id: String(entry._id),
     kind: entry.kind,
@@ -1884,6 +2084,9 @@ const entryView = (entry, running) => ({
     voidReason: entry.voidReason || '',
     packageCoveredMinutes: entry.packageCoveredMinutes || 0,
     ruleSnapshot: entry.ruleSnapshot || null,
+    sessionId: entry.session ? String(entry.session) : '',
+    editedAt: entry.editedAt || null,
+    edits: chargeEditsView(entry),
     balanceAfter: round2(running)
 });
 
