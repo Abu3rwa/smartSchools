@@ -9,6 +9,7 @@ import {
     getPauseWindows,
     getPresenceSegments,
     getSessionWindow,
+    isClassBilled,
     minutesFromMs,
     repriceChargeEdit,
     resolveHourlyRate,
@@ -199,4 +200,24 @@ test('a corrected charge moves the balance by its new amount', () => {
     assert.equal(before.balance, -580);
     assert.equal(after.balance, 20);
     assert.equal(after.minutes, 120);
+});
+
+test('the school switch turns every class off', () => {
+    assert.equal(isClassBilled({ billingEnabled: false, classSwitches: [{ classId: 'c1', enabled: true }] }, 'c1'), false);
+});
+
+test('a class switch beats the school default for classes', () => {
+    const settings = {
+        billingEnabled: true,
+        billNewClasses: false,
+        classSwitches: [{ classId: 'c1', enabled: true }, { classId: 'c2', enabled: false }]
+    };
+    assert.equal(isClassBilled(settings, 'c1'), true);
+    assert.equal(isClassBilled(settings, 'c2'), false);
+    assert.equal(isClassBilled(settings, 'c3'), false);
+    assert.equal(isClassBilled({ ...settings, billNewClasses: true }, 'c3'), true);
+});
+
+test('schools saved before the switches existed keep billing every class', () => {
+    assert.equal(isClassBilled({ classRates: [] }, 'c9'), true);
 });

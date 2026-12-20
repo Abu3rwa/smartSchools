@@ -70,7 +70,11 @@ const SessionBillingPage = () => {
     const [openStudentId, setOpenStudentId] = useState('');
     const [refreshing, setRefreshing] = useState(false);
     const [classes, setClasses] = useState([]);
-    const [settingsSection, setSettingsSection] = useState('rates');
+    const [settingsSection, setSettingsSection] = useState('switches');
+    // A status chosen from another tab (for example "Owing" on the overview)
+    // opens the next tab on that chip once; it is not a lasting filter.
+    const [initialStatus, setInitialStatus] = useState('');
+    const [lessonStudent, setLessonStudent] = useState(null);
 
     const searchTimer = useRef(null);
 
@@ -119,12 +123,9 @@ const SessionBillingPage = () => {
             return;
         }
         if (action.tab) setTab(action.tab === 'messages' ? 'reports' : action.tab);
-        if (action.status || action.classId) {
-            setFilters((current) => ({
-                ...current,
-                ...(action.status ? { status: action.status } : {}),
-                ...(action.classId ? { classId: action.classId } : {})
-            }));
+        setInitialStatus(action.status || '');
+        if (action.classId) {
+            setFilters((current) => ({ ...current, classId: action.classId }));
         }
         if (action.section) setSettingsSection(action.section);
     }, []);
@@ -146,6 +147,13 @@ const SessionBillingPage = () => {
         }
         refresh();
     }, [refresh]);
+
+    const openLessonsFor = useCallback((studentId, name) => {
+        setOpenStudentId('');
+        setLessonStudent(studentId ? { id: String(studentId), name: name || '' } : null);
+        setInitialStatus('');
+        setTab('lessons');
+    }, []);
 
     const openPayment = useCallback((studentId) => {
         setModal({ type: 'payment', ...(studentId ? { studentId: String(studentId) } : {}) });
@@ -170,9 +178,10 @@ const SessionBillingPage = () => {
             kind: 'statement',
             studentId,
             language: 'en',
+            params: { from: range.from, to: range.to },
             title: name ? `Statement — ${name}` : 'Student statement'
         });
-    }, []);
+    }, [range.from, range.to]);
 
     const openReceipt = useCallback((payment) => {
         if (!payment?.id) return;
@@ -183,8 +192,10 @@ const SessionBillingPage = () => {
         <button
             key={entry.key}
             className={`sb-tab-link ${tab === entry.key ? 'is-active' : ''}`}
-            onClick={() => setTab(entry.key)}
+            onClick={() => { setTab(entry.key); setInitialStatus(''); }}
             type="button"
+            role="tab"
+            aria-selected={tab === entry.key}
         >
             <Icon name={entry.icon} size={16} />
             <span>{entry.label}</span>
@@ -200,7 +211,7 @@ const SessionBillingPage = () => {
                     <p>Charge lesson minutes, take payments, and keep every family statement straight.</p>
                 </div>
                 <div className="sb-workspace-actions">
-                    <button className="btn-secondary btn-sm" onClick={refresh} disabled={refreshing}>
+                    <button className="btn-secondary btn-sm sb-action-refresh" onClick={refresh} disabled={refreshing}>
                         {refreshing ? <Spinner /> : <Icon name="refresh" size={14} />} Refresh
                     </button>
                     <button className="btn-secondary btn-sm" onClick={() => openModal({ type: 'log-time' })}>
@@ -209,7 +220,7 @@ const SessionBillingPage = () => {
                     <button className="btn-secondary btn-sm" onClick={() => openModal({ type: 'bulk-statements' })}>
                         <Icon name="mail" size={14} /> Email statements
                     </button>
-                    <button className="btn-primary btn-sm" onClick={() => openPayment()}>
+                    <button className="btn-primary btn-sm sb-action-main" onClick={() => openPayment()}>
                         <Icon name="plus" size={14} /> Record payment
                     </button>
                 </div>
@@ -282,7 +293,7 @@ const SessionBillingPage = () => {
                 </button>
             </nav>
 
-            <main className="sb-workspace-body">
+            <section className="sb-workspace-body">
                 {tab === 'overview' && (
                     <OverviewTab
                         range={range}
@@ -295,15 +306,15 @@ const SessionBillingPage = () => {
                 )}
                 {tab === 'students' && (
                     <StudentsTab
-                        key={`students-${filters.status || ''}-${filters.search}`}
+                        key={`students-${initialStatus}`}
                         range={range}
-                        filters={filters}
+                        filters={{ ...filters, status: initialStatus }}
                         refreshKey={refreshKey}
                         onRecordPayment={openPayment}
                         onEmailStatement={openStatement}
                         onPrintStatement={printStatement}
                         onSellPackage={(studentId) => openModal({ type: 'sell-package', studentId })}
-                        onOpenLessons={() => setTab('lessons')}
+                        onOpenLessons={openLessonsFor}
                         openStudentId={openStudentId}
                         onOpenStudent={handleOpenStudent}
                         onCloseStudent={() => setOpenStudentId('')}
@@ -311,9 +322,15 @@ const SessionBillingPage = () => {
                 )}
                 {tab === 'lessons' && (
                     <LessonsTab
-                        key={`lessons-${filters.status || ''}-${filters.search}`}
+                        key={`lessons-${initialStatus}`}
                         range={range}
-                        filters={filters}
+                        filters={{
+                            ...filters,
+                            status: initialStatus,
+                            ...(lessonStudent ? { studentId: lessonStudent.id } : {})
+                        }}
+                        studentFilter={lessonStudent}
+                        onClearStudent={() => setLessonStudent(null)}
                         refreshKey={refreshKey}
                         onAction={handleAction}
                         onRecordPayment={openPayment}
@@ -358,7 +375,7 @@ const SessionBillingPage = () => {
                         onMutated={refresh}
                     />
                 )}
-            </main>
+            </section>
 
             <BillingModals
                 modal={modal}

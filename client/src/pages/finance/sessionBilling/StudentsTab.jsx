@@ -102,8 +102,11 @@ const AccountDrawer = ({
         if (open) {
             setPane('ledger');
             setNote('');
-            load();
         }
+    }, [open, studentId]);
+
+    useEffect(() => {
+        if (open) load();
     }, [open, load, refreshKey]);
 
     const saveNote = async () => {
@@ -280,7 +283,7 @@ const AccountDrawer = ({
                                             </div>
                                         )}
                                         <div className="sb-ledger-money">
-                                            <em>{signedAmount(entry, currency)}</em>
+                                            <strong>{signedAmount(entry, currency)}</strong>
                                             <small>{money(entry.balanceAfter, currency)}</small>
                                         </div>
                                     </div>
@@ -359,7 +362,7 @@ const AccountDrawer = ({
                     )}
 
                     <div className="sb-drawer-links">
-                        <button className="sb-link" onClick={() => onOpenLessons(account.student.id)}>
+                        <button className="sb-link" onClick={() => onOpenLessons(account.student.id, account.student.name)}>
                             See all recorded lessons <Icon name="chevron" size={13} />
                         </button>
                         <span>Last statement: {account.lastStatementAt ? niceDate(account.lastStatementAt) : 'never'}</span>
@@ -476,7 +479,7 @@ const StudentsTab = ({
                     <EmptyState icon="students" title="No accounts match" body="Try another status or clear the filters in the header." />
                 ) : (
                     <div className="sb-table-wrap">
-                        <table className="sb-table">
+                        <table className="sb-table sb-table-cards">
                             <thead>
                                 <tr>
                                     <th>Student</th>
@@ -493,22 +496,22 @@ const StudentsTab = ({
                             <tbody>
                                 {students.map((student) => (
                                     <tr key={student.studentId} className={student.needsReview ? 'has-review' : ''}>
-                                        <td>
+                                        <td className="sb-cell-primary">
                                             <button className="sb-person-cell" onClick={() => onOpenStudent(student.studentId)}>
                                                 <PersonAvatar name={student.name} />
                                                 <span>
                                                     <strong>{student.name}</strong>
-                                                    <small>{student.lastAt ? `Active ${relativeTime(student.lastAt)}` : 'No activity'}</small>
+                                                    <small>{student.lastAt ? `Last entry ${relativeTime(student.lastAt)}` : 'No lessons yet'}</small>
                                                 </span>
                                             </button>
                                         </td>
-                                        <td className="sb-muted">{student.classes.join(' · ') || '—'}</td>
-                                        <td className="num">{student.rangeSessions}</td>
-                                        <td className="num">{Math.round(student.rangeMinutes)}</td>
-                                        <td className="num">{money(student.rangeCharged, currency)}</td>
-                                        <td className="num positive">{money(student.rangePaid, currency)}</td>
-                                        <td><BalancePill balance={student.balance} currency={currency} /></td>
-                                        <td>
+                                        <td data-label="Class" className="sb-muted">{student.classes.join(' · ') || '—'}</td>
+                                        <td data-label="Lessons" className="num">{student.rangeSessions}</td>
+                                        <td data-label="Minutes" className="num">{Math.round(student.rangeMinutes)}</td>
+                                        <td data-label="Charged" className="num">{money(student.rangeCharged, currency)}</td>
+                                        <td data-label="Paid" className="num positive">{money(student.rangePaid, currency)}</td>
+                                        <td data-label="Balance" className="sb-cell-balance"><BalancePill balance={student.balance} currency={currency} /></td>
+                                        <td data-label="Contact">
                                             {student.hasContact ? (
                                                 <Badge tone="good">{student.availableContactCount} email{student.availableContactCount === 1 ? '' : 's'}</Badge>
                                             ) : (

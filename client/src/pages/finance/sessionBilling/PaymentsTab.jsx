@@ -20,6 +20,9 @@ const methodLabel = (method) => ({
     other: 'Other'
 }[method] || method || '—');
 
+// Money leaving the family's account: refunds and debit adjustments.
+const outgoing = (entry) => entry?.kind === 'refund' || (entry?.kind === 'adjustment' && entry?.direction === 'debit');
+
 const PaymentsTab = ({
     range,
     filters,
@@ -123,7 +126,7 @@ const PaymentsTab = ({
                     <header className="sb-card-head">
                         <div>
                             <span className="sb-eyebrow">Ledger</span>
-                            <h2>Payments and refunds</h2>
+                            <h2>Payments, refunds and adjustments</h2>
                         </div>
                         {data && <Badge tone="neutral">{payments.length}</Badge>}
                     </header>
@@ -131,7 +134,7 @@ const PaymentsTab = ({
                         <EmptyState icon="money" title="No payments in this period" body="Record a payment to see it here and on the student's account." />
                     ) : (
                         <div className="sb-table-wrap">
-                            <table className="sb-table">
+                            <table className="sb-table sb-table-cards">
                                 <thead>
                                     <tr>
                                         <th>Student</th>
@@ -146,7 +149,7 @@ const PaymentsTab = ({
                                 <tbody>
                                     {payments.map((payment) => (
                                         <tr key={payment.id} className={payment.kind === 'refund' ? 'is-refund' : ''}>
-                                            <td>
+                                            <td className="sb-cell-primary">
                                                 <div className="sb-person-cell sb-person-static">
                                                     <PersonAvatar name={payment.studentName} size={30} />
                                                     <span>
@@ -155,13 +158,21 @@ const PaymentsTab = ({
                                                     </span>
                                                 </div>
                                             </td>
-                                            <td>{payment.kind === 'refund' ? <Badge tone="warning">Refund</Badge> : methodLabel(payment.method)}</td>
-                                            <td className={payment.reference ? '' : 'sb-muted'}>{payment.reference || 'No reference'}</td>
-                                            <td>{niceDate(payment.occurredAt)}</td>
-                                            <td className={`num ${payment.kind === 'refund' ? 'negative' : 'positive'}`}>
-                                                {payment.kind === 'refund' ? '−' : '+'} {money(payment.amount, currency)}
+                                            <td data-label="Method">
+                                                {payment.kind === 'refund'
+                                                    ? <Badge tone="warning">Refund</Badge>
+                                                    : payment.kind === 'adjustment'
+                                                        ? <Badge tone="neutral">{payment.direction === 'debit' ? 'Debit adjustment' : 'Credit adjustment'}</Badge>
+                                                        : methodLabel(payment.method)}
                                             </td>
-                                            <td>
+                                            <td data-label="Reference" className={payment.reference || payment.note ? '' : 'sb-muted'}>
+                                                {payment.kind === 'adjustment' ? (payment.note || '—') : (payment.reference || 'No reference')}
+                                            </td>
+                                            <td data-label="Date">{niceDate(payment.occurredAt)}</td>
+                                            <td data-label="Amount" className={`num ${outgoing(payment) ? 'negative' : 'positive'}`}>
+                                                {outgoing(payment) ? '−' : '+'} {money(payment.amount, currency)}
+                                            </td>
+                                            <td data-label="Receipt">
                                                 {payment.kind === 'payment' && (
                                                     payment.receiptStatus === 'sent'
                                                         ? <Badge tone="good">Sent {niceDate(payment.receiptSentAt)}</Badge>
@@ -251,7 +262,7 @@ const PaymentsTab = ({
                         </p>
                         <div className="sb-void-summary">
                             <span>{voidTarget.studentName}</span>
-                            <strong>{voidTarget.kind === 'refund' ? '−' : '+'} {money(voidTarget.amount, currency)}</strong>
+                            <strong>{outgoing(voidTarget) ? '−' : '+'} {money(voidTarget.amount, currency)}</strong>
                             <small>{niceDate(voidTarget.occurredAt)} · {methodLabel(voidTarget.method)}</small>
                         </div>
                         <label className="sb-field">

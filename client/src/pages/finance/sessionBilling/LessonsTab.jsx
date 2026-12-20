@@ -112,7 +112,7 @@ const CalculationPanel = ({ entry, currency, onEdit, onVoid }) => {
     );
 };
 
-const LessonsTab = ({ range, filters, refreshKey, onAction, onRecordPayment, onChanged }) => {
+const LessonsTab = ({ range, filters, refreshKey, onAction, onRecordPayment, onChanged, studentFilter, onClearStudent }) => {
     const navigate = useNavigate();
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -215,11 +215,18 @@ const LessonsTab = ({ range, filters, refreshKey, onAction, onRecordPayment, onC
                     <select value={source} onChange={(event) => setSource(event.target.value)} aria-label="Lesson source">
                         {SOURCES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                     </select>
-                    <button className="btn-secondary btn-sm" onClick={() => onAction({ tab: 'settings' })}>
+                    <button className="btn-secondary btn-sm" onClick={() => onAction({ tab: 'settings', section: 'rates' })}>
                         <Icon name="settings" size={14} /> Rate rules
                     </button>
                 </div>
             </div>
+
+            {studentFilter && (
+                <div className="sb-filter-note">
+                    <span>Showing lessons for <strong>{studentFilter.name || 'one student'}</strong></span>
+                    <button className="btn-secondary btn-sm" onClick={onClearStudent}>Show all students</button>
+                </div>
+            )}
 
             {error && <div className="finance-error">{error}</div>}
 
@@ -268,7 +275,9 @@ const LessonsTab = ({ range, filters, refreshKey, onAction, onRecordPayment, onC
                                             </span>
                                             <span className="sb-lesson-amount">
                                                 <strong>{money(entry.amount, currency)}</strong>
-                                                <small>{money(entry.grossAmount, currency)} before package</small>
+                                                {entry.grossAmount !== entry.amount && (
+                                                    <small>{money(entry.grossAmount, currency)} before package</small>
+                                                )}
                                             </span>
                                             <Icon name="chevron" size={16} className={expanded === entry.id ? 'is-open' : ''} />
                                         </button>
@@ -313,7 +322,7 @@ const LessonsTab = ({ range, filters, refreshKey, onAction, onRecordPayment, onC
                                                 {issue.detail && <p>{issue.detail}</p>}
                                             </div>
                                             <div className="sb-issue-actions">
-                                                {issue.sessionId && (
+                                                {issue.sessionId && !['long-session', 'duplicate-manual', 'review-hold'].includes(issue.reason) && (
                                                     <button className="btn-secondary btn-sm" onClick={() => regenerate(issue)} disabled={generating === issue.id}>
                                                         {generating === issue.id ? 'Billing…' : 'Bill session'}
                                                     </button>

@@ -3,6 +3,9 @@ import api from '../../config/api';
 import toast from 'react-hot-toast';
 import '../finance/Finance.css';
 import './LogLessonTimePage.css';
+import './SessionBillingPage.css';
+import BillingSwitches from './sessionBilling/BillingSwitches';
+import { ChargeEditHistory, EditChargeModal, VoidChargeModal } from './sessionBilling/ChargeActions';
 
 const todayInput = () => {
     const now = new Date();
@@ -47,6 +50,36 @@ const LogLessonTimePage = () => {
     const [voidTarget, setVoidTarget] = useState(null);
     const [voidReason, setVoidReason] = useState('');
     const [voiding, setVoiding] = useState(false);
+
+    const [view, setView] = useState('log');
+    const [myLessons, setMyLessons] = useState(null);
+    const [myLoading, setMyLoading] = useState(false);
+    const [editCharge, setEditCharge] = useState(null);
+    const [voidCharge, setVoidCharge] = useState(null);
+    const [openCharge, setOpenCharge] = useState('');
+
+    const loadMyLessons = useCallback(async () => {
+        setMyLoading(true);
+        try {
+            const response = await api.get('/finance/billing/manual/my-lessons', { params: { limit: 100 } });
+            setMyLessons(response.data?.data || null);
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Could not load your lessons.');
+        } finally {
+            setMyLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (view === 'lessons') loadMyLessons();
+    }, [view, loadMyLessons]);
+
+    const afterChargeChange = () => {
+        setEditCharge(null);
+        setVoidCharge(null);
+        loadMyLessons();
+        loadEntries();
+    };
 
     const loadEntries = useCallback(async () => {
         try {
@@ -93,6 +126,8 @@ const LogLessonTimePage = () => {
     );
     const students = selectedClass?.students || [];
     const noRate = Boolean(selectedClass) && !(Number(selectedClass.hourlyRate) > 0);
+    const schoolOff = options?.billingEnabled === false;
+    const classOff = Boolean(selectedClass) && selectedClass.billingOn === false;
 
     const chooseClass = (classId) => {
         setForm((prev) => ({ ...prev, classId, studentId: '' }));
@@ -152,7 +187,105 @@ const LogLessonTimePage = () => {
 
             {error && <div className="finance-error">{error}</div>}
 
-            {loading ? (
+            <div className="sb-segmented log-time-views" role="tablist">
+                {[
+                    ['log', 'Log a lesson'],
+                    ['lessons', 'My lessons'],
+                    ['switches', 'Billing on or off']
+                ].map(([value, label]) => (
+                    <button
+                        key={value}
+                        type="button"
+                        role="tab"
+                        aria-selected={view === value}
+                        className={view === value ? 'is-active' : ''}
+                        onClick={() => setView(value)}
+                    >
+                        {label}
+                    </button>
+                ))}
+            </div>
+
+            {view === 'switches' && (
+                <div className="log-time-switches">
+                    <BillingSwitches compact onChanged={load} />
+                </div>
+            )}
+
+            {view === 'lessons' && (
+                <div className="finance-card log-time-my">
+                    <h2>Lessons you taught or logged</h2>
+                    <p className="log-time-sub">
+                        Correct the minutes of a lesson that was left open, or void a lesson that should not be charged.
+                        The family&apos;s balance updates straight away.
+                    </p>
+                    {myLoading && !myLessons ? (
+                        <div className="finance-loading">Loading…</div>
+                    ) : !(myLessons?.entries || []).length ? (
+                        <p className="log-time-empty">No billed lessons yet.</p>
+                    ) : (
+                        <ul className="log-time-lessons">
+                            {myLessons.entries.map((entry) => (
+                                <li key={entry.id} className={entry.status === 'void' ? 'log-time-voided' : ''}>
+                                    <button
+                                        type="button"
+                                        className="log-time-lesson-row"
+                                        onClick={() => setOpenCharge(openCharge === entry.id ? '' : entry.id)}
+                                        aria-expanded={openCharge === entry.id}
+                                    >
+                                        <span className="log-time-lesson-who">
+                                            <strong>{entry.studentName}</strong>
+                                            <small>
+                                                {entry.sessionTitle || entry.className} · {formatDate(entry.occurredAt)}
+                                                {entry.source === 'manual' ? ' · logged' : ' · live lesson'}
+                                            </small>
+                                        </span>
+                                        <span className="log-time-lesson-money">
+                                            <strong>{Math.round(entry.minutes)} min</strong>
+                                            <small>{money(entry.amount, myLessons.currency)}</small>
+                                        </span>
+                                        {entry.status === 'void' && <span className="log-time-tag">Voided</span>}
+                                        {entry.status !== 'void' && entry.edits?.length > 0 && <span className="log-time-tag is-edited">Edited</span>}
+                                    </button>
+                                    {openCharge === entry.id && (
+                                        <div className="log-time-lesson-detail">
+                                            <ChargeEditHistory edits={entry.edits || []} currency={myLessons.currency} />
+                                            {entry.status === 'void' && entry.voidReason && (
+                                                <p className="log-time-note-reason">Voided: {entry.voidReason}</p>
+                                            )}
+                                            {entry.canManage && (
+                                                <div className="sb-charge-actions">
+                                                    <button className="btn-secondary btn-sm" onClick={() => setEditCharge(entry)}>
+                                                        Edit minutes or charge
+                                                    </button>
+                                                    <button className="btn-danger btn-sm" onClick={() => setVoidCharge(entry)}>
+                                                        Void lesson
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            )}
+
+            <EditChargeModal
+                charge={editCharge}
+                currency={myLessons?.currency || currency}
+                onClose={() => setEditCharge(null)}
+                onSaved={afterChargeChange}
+            />
+            <VoidChargeModal
+                charge={voidCharge}
+                currency={myLessons?.currency || currency}
+                onClose={() => setVoidCharge(null)}
+                onSaved={afterChargeChange}
+            />
+
+            {view !== 'log' ? null : loading ? (
                 <div className="finance-loading">Loading…</div>
             ) : classes.length === 0 ? (
                 <div className="finance-empty">
@@ -232,7 +365,15 @@ const LogLessonTimePage = () => {
                                 />
                             </div>
 
-                            {selectedClass && (
+                            {(schoolOff || classOff) && (
+                                <p className="log-time-warning">
+                                    {schoolOff
+                                        ? 'Session billing is turned off for the school, so lesson time cannot be logged.'
+                                        : `Billing is turned off for ${selectedClass.name}. Turn it on under "Billing on or off" to log time for this class.`}
+                                </p>
+                            )}
+
+                            {selectedClass && !schoolOff && !classOff && (
                                 noRate ? (
                                     <p className="log-time-warning">
                                         No hourly rate is set for {selectedClass.name}. Ask the school admin to add one before logging this lesson.
@@ -249,7 +390,7 @@ const LogLessonTimePage = () => {
                             <button
                                 className="btn-primary"
                                 type="submit"
-                                disabled={saving || noRate || !form.studentId || !(Number(form.minutes) > 0)}
+                                disabled={saving || noRate || schoolOff || classOff || !form.studentId || !(Number(form.minutes) > 0)}
                             >
                                 {saving ? 'Saving…' : 'Log lesson'}
                             </button>
@@ -262,7 +403,7 @@ const LogLessonTimePage = () => {
                             <p className="log-time-empty">Nothing logged yet. Lessons you add here will appear in this list.</p>
                         ) : (
                             <div className="log-time-table-wrap">
-                                <table className="finance-table">
+                                <table className="finance-table sb-table-cards">
                                     <thead>
                                         <tr>
                                             <th>Date</th>
@@ -280,23 +421,23 @@ const LogLessonTimePage = () => {
                                                 key={entry.id}
                                                 className={entry.status === 'void' ? 'log-time-voided' : ''}
                                             >
-                                                <td>{formatDate(entry.occurredAt)}</td>
-                                                <td>{entry.studentName}</td>
-                                                <td>{entry.className}</td>
-                                                <td className="numeric">{Math.round(entry.minutes)}</td>
-                                                <td className="numeric">
+                                                <td data-label="Date">{formatDate(entry.occurredAt)}</td>
+                                                <td data-label="Student">{entry.studentName}</td>
+                                                <td data-label="Class">{entry.className}</td>
+                                                <td data-label="Minutes" className="numeric">{Math.round(entry.minutes)}</td>
+                                                <td data-label="Charge" className="numeric">
                                                     {money(entry.amount, entry.currency)}
                                                     {entry.status === 'void' && (
                                                         <span className="log-time-tag">Voided</span>
                                                     )}
                                                 </td>
-                                                <td className="log-time-note" title={entry.note || ''}>
+                                                <td data-label="Note" className="log-time-note sb-cell-primary" title={entry.note || ''}>
                                                     {entry.note || '—'}
                                                     {entry.status === 'void' && entry.voidReason ? (
                                                         <span className="log-time-note-reason">{entry.voidReason}</span>
                                                     ) : null}
                                                 </td>
-                                                <td className="log-time-actions">
+                                                <td className="log-time-actions sb-row-actions">
                                                     {entry.canVoid && (
                                                         <button
                                                             className="btn-sm btn-danger"

@@ -105,6 +105,33 @@ const reminderSchema = new mongoose.Schema({
     }
 }, { _id: false });
 
+// A teacher or admin turning billing on or off for one class.
+const classSwitchSchema = new mongoose.Schema({
+    classId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Class',
+        required: true
+    },
+    enabled: {
+        type: Boolean,
+        required: true
+    },
+    updatedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User'
+    },
+    updatedByName: {
+        type: String,
+        trim: true,
+        maxlength: 160,
+        default: ''
+    },
+    updatedAt: {
+        type: Date,
+        default: Date.now
+    }
+}, { _id: false });
+
 const sessionBillingSettingsSchema = new mongoose.Schema({
     school: {
         type: mongoose.Schema.Types.ObjectId,
@@ -178,6 +205,30 @@ const sessionBillingSettingsSchema = new mongoose.Schema({
         type: [String],
         enum: ['cash', 'bank-transfer', 'cheque', 'online', 'other'],
         default: ['cash', 'bank-transfer', 'cheque', 'online', 'other']
+    },
+    // School-wide switch. When off, ended lessons are not charged and no
+    // lesson time can be logged; history, payments and statements still work.
+    billingEnabled: {
+        type: Boolean,
+        default: true
+    },
+    // Whether a class with no switch of its own is billed.
+    billNewClasses: {
+        type: Boolean,
+        default: true
+    },
+    classSwitches: {
+        type: [classSwitchSchema],
+        default: []
+    },
+    // A live lesson longer than this bills this many minutes and goes to the
+    // review queue, so a lesson left open by mistake is not charged in full.
+    // 0 means no limit.
+    maxBillableMinutes: {
+        type: Number,
+        min: 0,
+        max: 600,
+        default: 180
     },
     packagesEnabled: {
         type: Boolean,

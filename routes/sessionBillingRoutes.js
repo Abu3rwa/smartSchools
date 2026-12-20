@@ -39,6 +39,10 @@ import {
     getSessionBillingStatementEmailPreview,
     getSessionBillingStatementEmailRoster,
     getSessionBillingStudents,
+    getSessionBillingSwitches,
+    listMySessionBillingLessons,
+    updateSessionBillingClassSwitch,
+    updateSessionBillingSchoolSwitch,
     listSessionBillingIssues,
     listSessionBillingManualEntries,
     listSessionBillingPackagePurchases,
@@ -76,6 +80,12 @@ const logMinutes = requirePermission(PERMISSIONS.LOG_SESSION_MINUTES);
 /* Family self-service: the signed-in student or parent sees their own account. */
 router.get('/family/statement', getSessionBillingFamilyStatement);
 router.get('/family/statement/:studentId/print', printSessionBillingFamilyStatement);
+
+/* On and off switches: the school switch is for admins (manage rates); a
+   class switch is for its teachers and admins (checked in the service). */
+router.get('/switches', logMinutes, getSessionBillingSwitches);
+router.put('/switches/school', manageRates, updateSessionBillingSchoolSwitch);
+router.put('/switches/classes/:classId', logMinutes, updateSessionBillingClassSwitch);
 
 /* Settings */
 router.get('/settings', view, getSessionBillingSettings);
@@ -152,5 +162,6 @@ router.get('/manual/options', logMinutes, getSessionBillingManualOptions);
 router.get('/manual/entries', logMinutes, listSessionBillingManualEntries);
 router.post('/manual/entries', logMinutes, createSessionBillingManualEntry);
 router.post('/manual/entries/:id/void', logMinutes, voidSessionBillingManualEntry);
+router.get('/manual/my-lessons', logMinutes, listMySessionBillingLessons);
 
 export default router;

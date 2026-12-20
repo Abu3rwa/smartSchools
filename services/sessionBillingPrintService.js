@@ -226,6 +226,9 @@ export const renderStatementDocument = async (schoolId, studentId, query = {}) =
         if (entry.kind === 'payment') paid += Number(entry.amount) || 0;
         else if (entry.kind === 'charge') charged += Number(entry.amount) || 0;
         else if (entry.kind === 'refund') paid -= Number(entry.amount) || 0;
+        // Adjustments move the balance too, so they count in the totals.
+        else if (entry.kind === 'adjustment' && entry.direction === 'debit') charged += Number(entry.amount) || 0;
+        else if (entry.kind === 'adjustment') paid += Number(entry.amount) || 0;
     }
 
     const body = `

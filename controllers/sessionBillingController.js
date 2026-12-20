@@ -7,7 +7,9 @@ import {
     editLessonCharge,
     generateChargesForSession,
     getBillingSettings,
+    getBillingSwitches,
     getFamilyStatement,
+    getMyLessonCharges,
     getManualCharges,
     getManualEntryOptions,
     getStudentAccount,
@@ -24,6 +26,8 @@ import {
     resolveIssue,
     saveBillingSettings,
     savePackage,
+    setClassBillingSwitch,
+    setSchoolBillingSwitch,
     voidBillingEntry,
     voidLessonCharge,
     voidManualCharge
@@ -293,6 +297,26 @@ export const voidSessionBillingManualEntry = asyncHandler(async (req, res) => {
         reason: req.body?.reason
     });
     res.json({ success: true, data: { entry } });
+});
+
+export const getSessionBillingSwitches = asyncHandler(async (req, res) => {
+    const switches = await getBillingSwitches(req.schoolId, req.user);
+    res.json({ success: true, data: switches });
+});
+
+export const updateSessionBillingSchoolSwitch = asyncHandler(async (req, res) => {
+    const switches = await setSchoolBillingSwitch(req.schoolId, req.user, req.body || {});
+    res.json({ success: true, data: switches });
+});
+
+export const updateSessionBillingClassSwitch = asyncHandler(async (req, res) => {
+    const switches = await setClassBillingSwitch(req.schoolId, req.user, req.params.classId, req.body || {});
+    res.json({ success: true, data: switches });
+});
+
+export const listMySessionBillingLessons = asyncHandler(async (req, res) => {
+    const result = await getMyLessonCharges(req.schoolId, req.user, req.query || {});
+    res.json({ success: true, data: result });
 });
 
 export const updateSessionBillingLesson = asyncHandler(async (req, res) => {

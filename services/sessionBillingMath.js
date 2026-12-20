@@ -339,3 +339,11 @@ export const repriceChargeEdit = ({
         hourlyRate: billed > 0 ? Math.round((finalAmount / billed) * 60 * 100) / 100 : 0
     };
 };
+
+/** Whether lessons in this class are billed, given the school's switches. */
+export const isClassBilled = (settings, classId) => {
+    if (!settings || settings.billingEnabled === false) return false;
+    const own = (settings.classSwitches || []).find((row) => String(row.classId) === String(classId || ''));
+    if (own) return own.enabled !== false;
+    return settings.billNewClasses !== false;
+};

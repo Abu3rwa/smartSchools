@@ -963,6 +963,15 @@ const Sidebar = () => {
       section: "tutoring",
     },
     {
+      path: "/portal/log-lesson-time",
+      icon: NavClock,
+      labelKey: "logLessonTime",
+      roles: ["teacher"],
+      permissions: [PERMISSIONS.LOG_SESSION_MINUTES],
+      feature: "liveSessionBilling",
+      section: "tutoring",
+    },
+    {
       path: "/portal/lesson-account",
       icon: NavCash,
       labelKey: "lessonAccount",

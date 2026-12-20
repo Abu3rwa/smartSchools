@@ -32,6 +32,7 @@ const sessionBillingIssueSchema = new mongoose.Schema({
             'no-attendance',
             'zero-amount',
             'session-incomplete',
+            'long-session',
             'duplicate-manual',
             'review-hold',
             'statement-failed'

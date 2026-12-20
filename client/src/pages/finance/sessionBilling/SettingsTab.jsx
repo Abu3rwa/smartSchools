@@ -11,6 +11,7 @@ import {
     Toggle
 } from './ui';
 import { field, money, niceDate, relativeTime } from './utils';
+import BillingSwitches from './BillingSwitches';
 
 const ROUNDING_OPTIONS = [1, 5, 10, 15];
 const PAYMENT_METHODS = [
@@ -26,6 +27,7 @@ const LANGUAGES = [
     { value: 'both', label: 'English and Arabic' }
 ];
 const SECTIONS = [
+    { key: 'switches', label: 'On and off', icon: 'check', hint: 'School and class switches' },
     { key: 'rates', label: 'Rates', icon: 'money', hint: 'Default, class and student rates' },
     { key: 'rules', label: 'Time rules', icon: 'lessons', hint: 'Rounding, minimums and no-shows' },
     { key: 'packages', label: 'Packages', icon: 'check', hint: 'Prepaid lesson bundles' },
@@ -80,7 +82,7 @@ const actionLabel = (action) => {
     return labels[action] || action.replace(/\./g, ' ');
 };
 
-const SettingsTab = ({ range, filters, refreshKey, initialSection = 'rates', onMutated }) => {
+const SettingsTab = ({ range, filters, refreshKey, initialSection = 'switches', onMutated }) => {
     const [settings, setSettings] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -294,7 +296,7 @@ const SettingsTab = ({ range, filters, refreshKey, initialSection = 'rates', onM
                             <span className="sb-eyebrow">Session billing</span>
                             <h2>{SECTIONS.find((item) => item.key === section)?.label}</h2>
                         </div>
-                        <div className="sb-settings-actions">
+                        <div className="sb-settings-actions" hidden={section === 'switches'}>
                             {dirty && <Badge tone="warning" dot>Unsaved changes</Badge>}
                             <button className="btn-secondary btn-sm" onClick={load} disabled={saving}>
                                 <Icon name="refresh" size={14} /> Reload
@@ -304,6 +306,12 @@ const SettingsTab = ({ range, filters, refreshKey, initialSection = 'rates', onM
                             </button>
                         </div>
                     </header>
+
+                    {section === 'switches' && (
+                        <div className="sb-settings-stack">
+                            <BillingSwitches onChanged={onMutated} />
+                        </div>
+                    )}
 
                     {section === 'rates' && (
                         <div className="sb-settings-stack">
@@ -477,6 +485,14 @@ const SettingsTab = ({ range, filters, refreshKey, initialSection = 'rates', onM
                                             onChange={(event) => patch({ graceMinutes: event.target.value })}
                                         />,
                                         'Late joiners are not billed for this opening window.'
+                                    )}
+                                    {field('Longest billable live lesson (minutes)',
+                                        <input
+                                            type="number" min="0" max="600"
+                                            value={settings.maxBillableMinutes ?? 180}
+                                            onChange={(event) => patch({ maxBillableMinutes: event.target.value })}
+                                        />,
+                                        'A live lesson left open longer than this is charged this many minutes and goes to the review queue. 0 means no limit.'
                                     )}
                                 </div>
                             </section>

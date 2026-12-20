@@ -747,7 +747,7 @@ export const getLessons = async (schoolId, query = {}) => {
         issueFilter.student = query.studentId;
     }
     if (query.status === 'review') {
-        issueFilter.reason = { $in: ['duplicate-manual', 'review-hold'] };
+        issueFilter.reason = { $in: ['duplicate-manual', 'review-hold', 'long-session'] };
     }
 
     const [entries, issues] = await Promise.all([
@@ -869,7 +869,7 @@ export const getPayments = async (schoolId, query = {}) => {
     const settings = await getBillingSettings(schoolId);
     const filter = {
         school: schoolId,
-        kind: { $in: ['payment', 'refund'] },
+        kind: { $in: ['payment', 'refund', 'adjustment'] },
         occurredAt: { $gte: range.start, $lte: range.end }
     };
     if (query.studentId && mongoose.Types.ObjectId.isValid(String(query.studentId))) {
@@ -900,6 +900,13 @@ export const getPayments = async (schoolId, query = {}) => {
         ? await Student.find({ school: schoolId, _id: { $in: studentIds } }).select('firstName lastName').lean()
         : [];
     const studentById = new Map(students.map((student) => [String(student._id), student]));
+    const search = String(query.search || '').trim().toLowerCase();
+    if (search) {
+        for (let index = entries.length - 1; index >= 0; index -= 1) {
+            const name = studentName(studentById.get(String(entries[index].student))).toLowerCase();
+            if (!name.includes(search)) entries.splice(index, 1);
+        }
+    }
 
     const receiptKeys = entries
         .filter((entry) => entry.kind === 'payment')
@@ -922,7 +929,7 @@ export const getPayments = async (schoolId, query = {}) => {
     };
     const byMethod = new Map();
     for (const entry of entries) {
-        if (entry.status !== 'active') continue;
+        if (entry.status !== 'active' || entry.kind === 'adjustment') continue;
         const method = entry.method || 'other';
         if (!byMethod.has(method)) byMethod.set(method, { method, received: 0, refunded: 0, count: 0 });
         const bucket = byMethod.get(method);
@@ -949,7 +956,7 @@ export const getPayments = async (schoolId, query = {}) => {
             creditHeld: round2(creditHeld),
             packagesSold: round2(totals.packagesSold),
             unreferenced: totals.unreferenced,
-            count: entries.filter((entry) => entry.status === 'active').length
+            count: entries.filter((entry) => entry.status === 'active' && entry.kind !== 'adjustment').length
         },
         methods: [...byMethod.values()].map((row) => ({
             ...row,
@@ -961,6 +968,7 @@ export const getPayments = async (schoolId, query = {}) => {
             return {
                 id: String(entry._id),
                 kind: entry.kind,
+                direction: entry.direction || '',
                 studentId: String(entry.student),
                 studentName: studentName(studentById.get(String(entry.student))),
                 amount: round2(entry.amount),

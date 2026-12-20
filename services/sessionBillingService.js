@@ -24,6 +24,7 @@ import {
     getPauseWindows,
     getPresenceSegments,
     getSessionWindow,
+    isClassBilled,
     minutesFromMs,
     packageHourlyRate,
     repriceChargeEdit,
@@ -57,6 +58,10 @@ export const DEFAULT_BILLING_SETTINGS = {
     studentRates: [],
     enabledPaymentMethods: PAYMENT_METHODS,
     packagesEnabled: true,
+    billingEnabled: true,
+    billNewClasses: true,
+    classSwitches: [],
+    maxBillableMinutes: 180,
     statement: {
         defaultLanguage: 'en',
         emailSubject: '',
@@ -92,6 +97,9 @@ const userName = (user) => {
     if (user.name) return String(user.name);
     return `${user.firstName || ''} ${user.lastName || ''}`.trim();
 };
+
+const STAFF_WIDE_ROLES = ['admin', 'super_admin'];
+const isStaffWide = (user) => [user?.role, ...(user?.roles || [])].some((role) => STAFF_WIDE_ROLES.includes(role));
 
 const studentName = (student) => `${student?.firstName || ''} ${student?.lastName || ''}`.trim() || 'Student';
 
@@ -384,6 +392,11 @@ export const saveBillingSettings = async (schoolId, payload = {}, actor) => {
         throw badRequest('Grace time must be between 0 and 60 minutes.');
     }
 
+    const maxBillableMinutes = toNumber(payload.maxBillableMinutes, existing.maxBillableMinutes ?? 180);
+    if (maxBillableMinutes !== 0 && (maxBillableMinutes < 30 || maxBillableMinutes > 600)) {
+        throw badRequest('The longest billable lesson must be between 30 and 600 minutes, or 0 for no limit.');
+    }
+
     const billingBasis = String(payload.billingBasis ?? existing.billingBasis);
     if (!['individual', 'session'].includes(billingBasis)) {
         throw badRequest('Choose individual attendance or whole-session billing.');
@@ -445,6 +458,7 @@ export const saveBillingSettings = async (schoolId, payload = {}, actor) => {
         noShowMinutes,
         lateCancellationMinutes,
         graceMinutes,
+        maxBillableMinutes,
         billingBasis,
         excludePauseTime: payload.excludePauseTime === undefined
             ? existing.excludePauseTime !== false
@@ -509,6 +523,7 @@ const ISSUE_LABELS = {
     'no-attendance': 'No attendance and no no-show rule',
     'zero-amount': 'Lesson produced a zero charge',
     'session-incomplete': 'Session time is incomplete',
+    'long-session': 'Lesson ran longer than the limit',
     'duplicate-manual': 'Possible duplicate lesson',
     'review-hold': 'Held for review',
     'statement-failed': 'Statement delivery failed'
@@ -817,18 +832,27 @@ const consumePackage = async (purchase, minutes) => {
     return consumed;
 };
 
+// One atomic update, so a restore never overwrites minutes another lesson is
+// drawing at the same moment. Never goes above the minutes the package had.
 const restorePackage = async (purchaseId, minutes) => {
-    if (!purchaseId || !(minutes > 0)) return;
-    const purchase = await SessionBillingPackagePurchase.findById(purchaseId);
-    if (!purchase) return;
-    purchase.minutesRemaining = Math.min(
-        purchase.minutesIncluded,
-        (Number(purchase.minutesRemaining) || 0) + (Number(minutes) || 0)
+    const add = Number(minutes) || 0;
+    if (!purchaseId || !(add > 0)) return;
+    const restored = { $min: ['$minutesIncluded', { $add: [{ $ifNull: ['$minutesRemaining', 0] }, add] }] };
+    await SessionBillingPackagePurchase.updateOne(
+        { _id: purchaseId },
+        [{
+            $set: {
+                minutesRemaining: restored,
+                status: {
+                    $cond: [
+                        { $and: [{ $eq: ['$status', 'exhausted'] }, { $gt: [restored, 0] }] },
+                        'active',
+                        '$status'
+                    ]
+                }
+            }
+        }]
     );
-    if (purchase.status === 'exhausted' && purchase.minutesRemaining > 0) {
-        purchase.status = 'active';
-    }
-    await purchase.save();
 };
 
 export const recordPackagePurchase = async (schoolId, payload = {}, actor) => {
@@ -1018,8 +1042,12 @@ export const generateChargesForSession = async (sessionId, schoolId) => {
     if (!(await isSessionBillingEnabled(schoolId))) return { created: 0, skipped: 'disabled' };
 
     const settings = await getBillingSettings(schoolId);
+    if (settings.billingEnabled === false) return { created: 0, skipped: 'billing-off' };
+    if (!isClassBilled(settings, session.classId)) return { created: 0, skipped: 'class-billing-off' };
     const window = getSessionWindow(session);
     if (!window) return { created: 0, skipped: 'no-session-time' };
+    const maxMinutes = Math.max(0, Number(settings.maxBillableMinutes) || 0);
+    const sessionLengthMinutes = minutesFromMs(window.end - window.start);
 
     const roster = (session.rosterSnapshot || []).filter((entry) => entry?.studentId);
     if (!roster.length) return { created: 0, skipped: 'empty-roster' };
@@ -1032,6 +1060,15 @@ export const generateChargesForSession = async (sessionId, schoolId) => {
     ]);
 
     const studentByUser = new Map(students.map((student) => [String(student.user), student]));
+    // A charge staff voided for this lesson stays voided; billing the lesson
+    // again must not bring it back.
+    const voidedForSession = new Set((await SessionBillingEntry.find({
+        school: schoolId,
+        session: session._id,
+        kind: 'charge',
+        status: 'void'
+    }).select('student').lean()).map((entry) => String(entry.student)));
+    let skippedVoided = 0;
     const studentIds = students.map((student) => student._id);
     const activePurchases = studentIds.length
         ? await SessionBillingPackagePurchase.find({
@@ -1079,6 +1116,11 @@ export const generateChargesForSession = async (sessionId, schoolId) => {
             continue;
         }
 
+        if (voidedForSession.has(String(student._id))) {
+            skippedVoided += 1;
+            continue;
+        }
+
         const segments = presence.get(String(entry.studentId)) || [];
         const attendedMs = billableMsFromSegments(segments, []);
         const billableMs = settings.billingBasis === 'session'
@@ -1098,7 +1140,12 @@ export const generateChargesForSession = async (sessionId, schoolId) => {
             : settings.billingBasis === 'session'
                 ? minutesFromMs(billableMsFromSegments([[window.start, window.end]], pauses))
                 : minutesFromMs(Math.max(0, attendedMs - billableMs));
-        const minutes = roundBillableMinutes(rawMinutes, settings);
+        let minutes = roundBillableMinutes(rawMinutes, settings);
+        let capped = false;
+        if (maxMinutes > 0 && minutes > maxMinutes) {
+            capped = true;
+            minutes = maxMinutes;
+        }
         if (minutes <= 0) {
             issueCount += 1;
             await openIssue({
@@ -1121,7 +1168,7 @@ export const generateChargesForSession = async (sessionId, schoolId) => {
             at: session.endedAt
         });
         const purchase = rosterStudentIds.has(String(student._id))
-            ? findActivePackageForStudent(
+            ? await findActivePackageForStudent(
                 schoolId,
                 student._id,
                 session.endedAt,
@@ -1221,6 +1268,21 @@ export const generateChargesForSession = async (sessionId, schoolId) => {
             }
         };
         operations.push(operation);
+        if (capped) {
+            issueCount += 1;
+            await openIssue({
+                school: session.school,
+                session: session._id,
+                student: student._id,
+                classId: session.classId,
+                reason: 'long-session',
+                detail: `${studentName(student)} was in the lesson for ${Math.round(rawMinutes)} minutes (the lesson was open ${Math.round(sessionLengthMinutes)} minutes). Only ${maxMinutes} minutes were charged. Edit the lesson if the real time was different.`,
+                minutes,
+                studentName: studentName(student),
+                sessionTitle: title,
+                occurredAt: session.endedAt
+            });
+        }
         packagePlans.push({
             purchase,
             coveredMinutes,
@@ -1257,7 +1319,9 @@ export const generateChargesForSession = async (sessionId, schoolId) => {
         }
     }
 
-    if (!operations.length) return { created: 0, skipped: 'nothing-to-bill', issues: issueCount };
+    if (!operations.length) {
+        return { created: 0, skipped: 'nothing-to-bill', issues: issueCount, skippedVoided };
+    }
 
     let result;
     try {
@@ -1278,7 +1342,7 @@ export const generateChargesForSession = async (sessionId, schoolId) => {
     for (const plan of packagePlans) {
         if (!upserted.has(plan.operationIndex)) continue;
         const consumed = await consumePackage(plan.purchase, plan.coveredMinutes);
-        if (consumed !== null && consumed !== plan.coveredMinutes) {
+        if (plan.coveredMinutes > 0 && consumed !== plan.coveredMinutes) {
             // Availability changed between planning and writing; leave the
             // charge as recorded and flag it for review.
             await SessionBillingIssue.updateOne(
@@ -1306,6 +1370,23 @@ export const generateChargesForSession = async (sessionId, schoolId) => {
         }
     }
 
+    // Issues that kept these students unbilled are settled now that they are billed.
+    const billedStudents = packagePlans
+        .filter((plan) => upserted.has(plan.operationIndex))
+        .map((plan) => plan.student);
+    if (billedStudents.length) {
+        await SessionBillingIssue.updateMany(
+            {
+                school: schoolId,
+                session: session._id,
+                student: { $in: billedStudents },
+                status: 'open',
+                reason: { $in: ['missing-rate', 'no-attendance', 'zero-amount', 'session-incomplete'] }
+            },
+            { $set: { status: 'resolved', resolvedAt: new Date(), resolutionNote: 'Billed when the lesson was billed again.' } }
+        ).catch(() => {});
+    }
+
     const created = result?.upsertedCount || 0;
     if (created > 0) {
         await logBillingAudit({
@@ -1319,7 +1400,7 @@ export const generateChargesForSession = async (sessionId, schoolId) => {
         });
     }
 
-    return { created, candidates: operations.length, issues: issueCount };
+    return { created, candidates: operations.length, issues: issueCount, skippedVoided };
 };
 
 /* ------------------------------------------------------------------ */
@@ -1483,14 +1564,24 @@ export const recordBillingAdjustment = async (schoolId, payload = {}, actor) => 
     return entry.toObject();
 };
 
-const voidEntry = async (entry, { reason, actor }) => {
+const voidEntry = async (loaded, { reason, actor }) => {
     const trimmedReason = String(reason || '').trim();
     if (!trimmedReason) throw badRequest('Say why this entry is being voided.');
-    entry.status = 'void';
-    entry.voidedAt = new Date();
-    entry.voidedBy = actor?._id || actor;
-    entry.voidReason = trimmedReason.slice(0, 300);
-    await entry.save();
+    // Only the request that flips the entry from active to void goes on, so a
+    // double tap cannot give package minutes back twice.
+    const entry = await SessionBillingEntry.findOneAndUpdate(
+        { _id: loaded._id, school: loaded.school, status: 'active' },
+        {
+            $set: {
+                status: 'void',
+                voidedAt: new Date(),
+                voidedBy: actor?._id || actor,
+                voidReason: trimmedReason.slice(0, 300)
+            }
+        },
+        { new: true }
+    );
+    if (!entry) throw notFound('This entry is already void or does not exist.');
     if (entry.kind === 'charge' && entry.packagePurchase && entry.packageCoveredMinutes > 0) {
         await restorePackage(entry.packagePurchase, entry.packageCoveredMinutes);
     }
@@ -1528,6 +1619,7 @@ export const getManualEntryOptions = async (schoolId, user) => {
         graceMinutes: settings.graceMinutes,
         paymentMethods: paymentMethodChoices(settings),
         lessonSources: LESSON_SOURCES,
+        billingEnabled: settings.billingEnabled !== false,
         classes: []
     };
 
@@ -1591,6 +1683,7 @@ export const getManualEntryOptions = async (schoolId, user) => {
                 name: klass.name,
                 hourlyRate: rate,
                 rateSource: source,
+                billingOn: isClassBilled(settings, klass._id),
                 students: (studentsByClass.get(String(klass._id)) || [])
                     .sort((a, b) => a.name.localeCompare(b.name))
             };
@@ -1636,6 +1729,12 @@ export const recordManualCharge = async (schoolId, user, payload = {}) => {
     }
 
     const settings = await getBillingSettings(schoolId);
+    if (settings.billingEnabled === false) {
+        throw badRequest('Session billing is turned off for the school. An admin can turn it on in billing settings.');
+    }
+    if (!isClassBilled(settings, classId)) {
+        throw badRequest(`Billing is turned off for ${klass.name}. Turn it on for this class to log lesson time.`);
+    }
     const charge = buildLessonCharge(
         basis === 'attended' ? enteredMinutes : 0,
         settings,
@@ -1651,7 +1750,7 @@ export const recordManualCharge = async (schoolId, user, payload = {}) => {
         status: 'active',
         minutesRemaining: { $gt: 0 }
     }).sort({ purchasedAt: 1 }).lean();
-    const purchase = findActivePackageForStudent(
+    const purchase = await findActivePackageForStudent(
         schoolId,
         student._id,
         occurredAt,
@@ -1764,7 +1863,7 @@ export const recordManualCharge = async (schoolId, user, payload = {}) => {
 
 export const getManualCharges = async (schoolId, user, { limit = 25 } = {}) => {
     const filter = { school: schoolId, kind: 'charge', source: 'manual' };
-    if (user?.role !== 'admin') filter.createdBy = user?._id;
+    if (!isStaffWide(user)) filter.createdBy = user?._id;
 
     const cappedLimit = Math.min(Math.max(toNumber(limit, 25), 1), 100);
     const [entries, settings] = await Promise.all([
@@ -1810,7 +1909,7 @@ export const getManualCharges = async (schoolId, user, { limit = 25 } = {}) => {
             status: entry.status,
             voidReason: entry.voidReason || '',
             canVoid: entry.status === 'active'
-                && (user?.role === 'admin' || String(entry.createdBy || '') === String(user?._id))
+                && (isStaffWide(user) || String(entry.createdBy || '') === String(user?._id))
         }))
     };
 };
@@ -1824,10 +1923,172 @@ export const voidManualCharge = async (schoolId, user, entryId, { reason } = {})
         status: 'active'
     });
     if (!entry) throw notFound('This lesson is already void or does not exist.');
-    if (user?.role !== 'admin' && String(entry.createdBy || '') !== String(user?._id)) {
+    if (!isStaffWide(user) && String(entry.createdBy || '') !== String(user?._id)) {
         throw forbidden('You can only void a lesson you logged yourself.');
     }
     return voidEntry(entry, { reason, actor: user });
+};
+
+/* ------------------------------------------------------------------ */
+/* Turning billing on and off                                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The school switch plus one switch per class the user can see: every class
+ * for admins, their own classes for teachers.
+ */
+export const getBillingSwitches = async (schoolId, user) => {
+    const settings = await getBillingSettings(schoolId);
+    const classFilter = await staffClassesListQuery(user, schoolId);
+    const classes = classFilter
+        ? await Class.find(classFilter).select('name grade section').sort({ grade: 1, section: 1, name: 1 }).lean()
+        : [];
+    const switchByClass = new Map((settings.classSwitches || []).map((row) => [String(row.classId), row]));
+    return {
+        billingEnabled: settings.billingEnabled !== false,
+        billNewClasses: settings.billNewClasses !== false,
+        maxBillableMinutes: Number(settings.maxBillableMinutes) || 0,
+        canManageSchool: isStaffWide(user),
+        classes: classes.map((klass) => {
+            const own = switchByClass.get(String(klass._id));
+            return {
+                id: String(klass._id),
+                name: klass.name,
+                billingOn: isClassBilled(settings, klass._id),
+                classSetting: own ? (own.enabled !== false ? 'on' : 'off') : 'default',
+                updatedByName: own?.updatedByName || '',
+                updatedAt: own?.updatedAt || null
+            };
+        })
+    };
+};
+
+/** Admins only: the school-wide switch and the default for classes. */
+export const setSchoolBillingSwitch = async (schoolId, user, payload = {}) => {
+    const set = {};
+    if (payload.billingEnabled !== undefined) set.billingEnabled = payload.billingEnabled === true;
+    if (payload.billNewClasses !== undefined) set.billNewClasses = payload.billNewClasses === true;
+    if (!Object.keys(set).length) throw badRequest('Nothing to change.');
+    const before = await getBillingSettings(schoolId);
+    await SessionBillingSettings.findOneAndUpdate(
+        { school: schoolId },
+        { $set: { ...set, updatedBy: user?._id }, $setOnInsert: { school: schoolId } },
+        { upsert: true, new: true }
+    );
+    const parts = [];
+    if (set.billingEnabled !== undefined && set.billingEnabled !== (before.billingEnabled !== false)) {
+        parts.push(`Session billing turned ${set.billingEnabled ? 'on' : 'off'} for the school`);
+    }
+    if (set.billNewClasses !== undefined && set.billNewClasses !== (before.billNewClasses !== false)) {
+        parts.push(set.billNewClasses ? 'Classes are billed unless turned off' : 'Classes are not billed unless turned on');
+    }
+    await logBillingAudit({
+        school: schoolId,
+        actor: user,
+        action: 'billing.switched',
+        entityType: 'settings',
+        summary: parts.join('. ') || 'Billing switches saved',
+        meta: set
+    });
+    return getBillingSwitches(schoolId, user);
+};
+
+/** Teachers for their own classes, admins for any: bill this class or not. */
+export const setClassBillingSwitch = async (schoolId, user, classId, payload = {}) => {
+    const id = toObjectId(classId);
+    if (!id) throw badRequest('Choose a class.');
+    const access = await staffClassQuery(user, schoolId, id);
+    if (!access) throw forbidden('You can only turn billing on or off for your own classes.');
+    const klass = await Class.findOne(access.query).select('name').lean();
+    if (!klass) throw notFound('Class not found.');
+
+    const choice = String(payload.setting ?? (payload.enabled === undefined ? '' : (payload.enabled ? 'on' : 'off')));
+    if (!['on', 'off', 'default'].includes(choice)) throw badRequest('Choose on, off or the school default.');
+
+    await SessionBillingSettings.updateOne(
+        { school: schoolId },
+        { $pull: { classSwitches: { classId: id } }, $setOnInsert: { school: schoolId } },
+        { upsert: true }
+    );
+    if (choice !== 'default') {
+        await SessionBillingSettings.updateOne(
+            { school: schoolId },
+            {
+                $push: {
+                    classSwitches: {
+                        classId: id,
+                        enabled: choice === 'on',
+                        updatedBy: user?._id,
+                        updatedByName: userName(user).slice(0, 160),
+                        updatedAt: new Date()
+                    }
+                }
+            }
+        );
+    }
+    await logBillingAudit({
+        school: schoolId,
+        actor: user,
+        action: 'billing.class-switched',
+        entityType: 'class',
+        entityId: id,
+        summary: choice === 'default'
+            ? `${klass.name} now follows the school default`
+            : `Billing turned ${choice} for ${klass.name}`,
+        meta: { classId: String(id), setting: choice }
+    });
+    return getBillingSwitches(schoolId, user);
+};
+
+/** Lesson charges a teacher taught or logged (admins: all), newest first. */
+export const getMyLessonCharges = async (schoolId, user, { limit = 50, from, to } = {}) => {
+    const filter = { school: schoolId, kind: 'charge' };
+    if (!isStaffWide(user)) {
+        filter.$or = [{ teacherId: user?._id }, { createdBy: user?._id }];
+    }
+    const start = parseOptionalDate(from);
+    const end = parseOptionalDate(to, true);
+    if (start || end) {
+        filter.occurredAt = { ...(start ? { $gte: start } : {}), ...(end ? { $lte: end } : {}) };
+    }
+    const cappedLimit = Math.min(Math.max(toNumber(limit, 50), 1), 200);
+    const [entries, settings] = await Promise.all([
+        SessionBillingEntry.find(filter).sort({ occurredAt: -1, createdAt: -1 }).limit(cappedLimit).lean(),
+        getBillingSettings(schoolId)
+    ]);
+    const studentIds = [...new Set(entries.map((entry) => String(entry.student)))];
+    const classIds = [...new Set(entries.map((entry) => String(entry.classId || '')).filter(Boolean))];
+    const [students, classes] = await Promise.all([
+        studentIds.length ? Student.find({ school: schoolId, _id: { $in: studentIds } }).select('firstName lastName').lean() : [],
+        classIds.length ? Class.find({ school: schoolId, _id: { $in: classIds } }).select('name').lean() : []
+    ]);
+    const studentById = new Map(students.map((student) => [String(student._id), student]));
+    const classById = new Map(classes.map((klass) => [String(klass._id), klass]));
+    return {
+        currency: existingCurrency(settings),
+        entries: entries.map((entry) => ({
+            id: String(entry._id),
+            studentId: String(entry.student),
+            studentName: studentName(studentById.get(String(entry.student))),
+            classId: entry.classId ? String(entry.classId) : '',
+            className: classById.get(String(entry.classId))?.name || 'Removed class',
+            sessionTitle: entry.sessionTitle || '',
+            occurredAt: entry.occurredAt,
+            source: entry.source || 'auto',
+            lessonSource: entry.lessonSource || '',
+            minutes: entry.minutes || 0,
+            hourlyRate: entry.hourlyRate || 0,
+            rateSource: entry.rateSource || '',
+            grossAmount: entry.grossAmount !== undefined ? round2(entry.grossAmount) : round2(entry.amount),
+            amount: round2(entry.amount),
+            packageCoveredMinutes: entry.packageCoveredMinutes || 0,
+            status: entry.status,
+            voidReason: entry.voidReason || '',
+            note: entry.note || '',
+            edits: chargeEditsView(entry),
+            canManage: entry.status === 'active' && canManageCharge(user, entry)
+        }))
+    };
 };
 
 /* ------------------------------------------------------------------ */
@@ -1835,14 +2096,12 @@ export const voidManualCharge = async (schoolId, user, entryId, { reason } = {})
 /* ------------------------------------------------------------------ */
 
 const MAX_EDITED_MINUTES = 600;
-const STAFF_WIDE_ROLES = ['admin', 'super_admin'];
 
 // Admins can correct any lesson. Other staff can correct only lessons they
 // taught or logged themselves.
 export const canManageCharge = (user, entry) => {
     if (!user || !entry) return false;
-    const roles = [user.role, ...(user.roles || [])];
-    if (roles.some((role) => STAFF_WIDE_ROLES.includes(role))) return true;
+    if (isStaffWide(user)) return true;
     const userId = String(user._id || '');
     if (!userId) return false;
     return String(entry.teacherId || '') === userId || String(entry.createdBy || '') === userId;
@@ -2371,6 +2630,22 @@ export const getFamilyStatement = async (schoolId, user) => {
         }).sort({ deliveredAt: -1 }).limit(3).lean();
         statements.push({
             ...statement,
+            // Families see what was charged and paid, not staff notes, void
+            // reasons, correction history or payment references.
+            entries: statement.entries.map((entry) => ({
+                id: entry.id,
+                kind: entry.kind,
+                direction: entry.direction,
+                amount: entry.amount,
+                minutes: entry.minutes,
+                hourlyRate: entry.hourlyRate,
+                sessionTitle: entry.sessionTitle,
+                occurredAt: entry.occurredAt,
+                method: entry.method,
+                status: entry.status,
+                packageCoveredMinutes: entry.packageCoveredMinutes,
+                balanceAfter: entry.balanceAfter
+            })),
             lastStatementAt: deliveries[0]?.deliveredAt || null,
             paymentInstructions: settings.statement.paymentInstructions || ''
         });
@@ -2383,4 +2658,5 @@ export const getFamilyStatement = async (schoolId, user) => {
 };
 
 export const getOptedOutEmailSet = loadOptedOutEmails;
+export { isClassBilled };
 export { packageHourlyRate };

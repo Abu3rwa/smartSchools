@@ -736,6 +736,7 @@ const EmailStatementModal = ({ studentId, studentName, activeRange, onClose, onD
                     <button className="btn-secondary" onClick={() => onPrint?.({
                         kind: 'statement',
                         studentId,
+                        params: { from: activeRange.from, to: activeRange.to },
                         language: language === 'both' ? 'en' : language,
                         title: 'Statement'
                     })}>
@@ -1466,7 +1467,7 @@ const PrintModal = ({ request, onClose }) => {
                     : `/finance/billing/students/${request.studentId}/print`;
         const params = request.kind === 'report'
             ? request.params
-            : { language: request.language || 'en' };
+            : { ...(request.params || {}), language: request.language || 'en' };
         api.get(url, { params, responseType: 'text' })
             .then((response) => {
                 if (active) setHtml(typeof response.data === 'string' ? response.data : String(response.data || ''));

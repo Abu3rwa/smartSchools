@@ -15,25 +15,24 @@ const SessionBillingSettingsPage = () => {
                 <div className="sb-workspace-title">
                     <span className="sb-eyebrow">Tutoring · Live lessons</span>
                     <h1>Session billing settings</h1>
-                    <p>Rates, billing rules, packages and the statement wording that families receive.</p>
+                    <p>Turn billing on or off, and set rates, rules, packages and the statement wording families receive.</p>
                 </div>
                 <div className="sb-workspace-actions">
                     <button className="btn-secondary btn-sm" onClick={() => navigate('/portal/finance/session-billing')}>
-                        <Icon name="chevron" size={14} /> Back to billing
+                        <Icon name="chevron" size={14} className="sb-icon-back" /> Back to billing
                     </button>
                 </div>
             </header>
 
-            <main className="sb-workspace-body">
+            <section className="sb-workspace-body">
                 <SettingsTab
-                    key={`settings-page-${refreshKey}`}
                     range={{}}
                     filters={{}}
                     refreshKey={refreshKey}
-                    initialSection="rates"
+                    initialSection="switches"
                     onMutated={() => setRefreshKey((key) => key + 1)}
                 />
-            </main>
+            </section>
         </div>
     );
 };

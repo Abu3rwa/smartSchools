@@ -122,8 +122,28 @@ export const useCountUp = (value, duration = 700) => {
     return display;
 };
 
+// With responseType 'blob' an error body arrives as a Blob, so its message is
+// read out here and put back where the screens look for it.
+const readBlobError = async (error) => {
+    const data = error?.response?.data;
+    if (typeof Blob !== 'undefined' && data instanceof Blob) {
+        try {
+            const parsed = JSON.parse(await data.text());
+            error.response.data = parsed;
+        } catch {
+            error.response.data = { message: '' };
+        }
+    }
+    return error;
+};
+
 export const downloadFile = async (url, params, fallbackName) => {
-    const response = await api.get(url, { params, responseType: 'blob' });
+    let response;
+    try {
+        response = await api.get(url, { params, responseType: 'blob' });
+    } catch (error) {
+        throw await readBlobError(error);
+    }
     const blob = response.data instanceof Blob
         ? response.data
         : new Blob([response.data], { type: 'text/csv' });
@@ -136,7 +156,8 @@ export const downloadFile = async (url, params, fallbackName) => {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(objectUrl);
+    // Revoking at once can cancel the download on phones.
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 4000);
 };
 
 export const field = (label, children, hint) => (
