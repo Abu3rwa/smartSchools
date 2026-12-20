@@ -1,3 +1,4 @@
+import { currentBillingTimeZone } from './sessionBillingTime.js';
 import mongoose from 'mongoose';
 import School from '../models/School.js';
 import Student from '../models/Student.js';
@@ -86,7 +87,7 @@ const formatDate = (value, language) => {
             day: '2-digit',
             month: 'short',
             year: 'numeric',
-            timeZone: 'UTC'
+            timeZone: currentBillingTimeZone()
         }).format(date);
     } catch {
         return date.toISOString().slice(0, 10);

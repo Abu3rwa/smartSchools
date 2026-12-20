@@ -1,3 +1,4 @@
+import { isoDayInZone } from './sessionBillingTime.js';
 import mongoose from 'mongoose';
 import School from '../models/School.js';
 import Student from '../models/Student.js';
@@ -20,11 +21,8 @@ import logger from '../utils/logger.js';
 const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400 });
 const notFound = (message) => Object.assign(new Error(message), { statusCode: 404 });
 
-const isoDay = (value) => {
-    const date = value instanceof Date ? value : new Date(value);
-    if (!Number.isFinite(date.getTime())) return '';
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-};
+// The day on the user's clock (see sessionBillingTime.js).
+const isoDay = (value) => isoDayInZone(value);
 
 /**
  * Parent accounts can switch school email off altogether; that switch is

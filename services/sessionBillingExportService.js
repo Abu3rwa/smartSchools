@@ -1,3 +1,4 @@
+import { isoDayInZone } from './sessionBillingTime.js';
 import { getStudentStatement } from './sessionBillingService.js';
 import { getBillingOverview, getBillingReport } from './sessionBillingReportService.js';
 
@@ -21,12 +22,8 @@ export const csvNumberCell = (value, digits = 2) => {
     return digits === 0 ? String(Math.round(number)) : number.toFixed(digits);
 };
 
-const isoDay = (value) => {
-    if (value === null || value === undefined || value === '') return '';
-    const date = value instanceof Date ? value : new Date(value);
-    if (!Number.isFinite(date.getTime())) return '';
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-};
+// The day on the user's clock (see sessionBillingTime.js).
+const isoDay = (value) => isoDayInZone(value);
 
 const METHOD_LABELS = {
     cash: 'cash',

@@ -1,3 +1,4 @@
+import { formatInZone, isoDayInZone, startOfMonthInZone, startOfNextMonthInZone } from './sessionBillingTime.js';
 import mongoose from 'mongoose';
 import Student from '../models/Student.js';
 import Class from '../models/Class.js';
@@ -24,12 +25,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;
 const round1 = (value) => Math.round((Number(value) || 0) * 10) / 10;
 
-const isoDay = (value) => {
-    if (!value) return '';
-    const date = value instanceof Date ? value : new Date(value);
-    if (!Number.isFinite(date.getTime())) return '';
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-};
+// The day on the user's clock (see sessionBillingTime.js).
+const isoDay = (value) => isoDayInZone(value);
 
 const studentName = (student) => `${student?.firstName || ''} ${student?.lastName || ''}`.trim() || 'Student';
 
@@ -90,10 +87,10 @@ const buildBuckets = (range) => {
             cursor = new Date(end.getTime() + 1);
         }
     } else {
-        let cursor = new Date(range.start.getFullYear(), range.start.getMonth(), 1);
+        let cursor = startOfMonthInZone(range.start);
         while (cursor <= range.end) {
             const start = new Date(Math.max(cursor.getTime(), range.start.getTime()));
-            const nextMonth = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+            const nextMonth = startOfNextMonthInZone(cursor);
             const end = new Date(Math.min(nextMonth.getTime() - 1, range.end.getTime()));
             buckets.push({ start, end, charged: 0, paid: 0, minutes: 0, lessons: 0 });
             cursor = nextMonth;
@@ -111,7 +108,7 @@ const bucketFor = (buckets, at) => {
 const trendView = (buckets) => buckets.map((bucket) => ({
     from: bucket.start,
     to: bucket.end,
-    label: bucket.start.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+    label: formatInZone(bucket.start, 'en-GB', { day: 'numeric', month: 'short' }),
     charged: round2(bucket.charged),
     paid: round2(bucket.paid),
     minutes: round1(bucket.minutes),

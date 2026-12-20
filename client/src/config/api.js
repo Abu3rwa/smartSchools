@@ -104,6 +104,16 @@ api.interceptors.request.use(
     // The server localizes domain errors from this header; the app's chosen
     // language wins over the browser locale.
     config.headers["Accept-Language"] = i18n.language || "en";
+    // Session billing cuts days and months on the user's own clock. Sent as a
+    // query value, not a header, so no CORS change is needed.
+    if (String(config.url || "").startsWith("/finance/billing")) {
+      try {
+        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (zone) config.params = { ...(config.params || {}), tz: zone };
+      } catch {
+        // Older browsers: the server falls back to the school's zone.
+      }
+    }
     return config;
   },
   (error) => {

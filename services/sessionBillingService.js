@@ -3,6 +3,7 @@ import LiveSession from '../models/LiveSession.js';
 import LiveSessionEvent from '../models/LiveSessionEvent.js';
 import Student from '../models/Student.js';
 import Class from '../models/Class.js';
+import School from '../models/School.js';
 import User from '../models/User.js';
 import ParentSetting from '../models/ParentSetting.js';
 import SessionBillingEntry from '../models/SessionBillingEntry.js';
@@ -15,6 +16,16 @@ import SessionBillingPackagePurchase from '../models/SessionBillingPackagePurcha
 import SessionBillingEmailDelivery from '../models/SessionBillingEmailDelivery.js';
 import { resolveSchoolFeatureContext } from '../middleware/featureGate.js';
 import { staffClassQuery, staffClassesListQuery } from '../helpers/liveLessonAccess.js';
+import {
+    endOfDayInZone,
+    hasBillingTimeZone,
+    isValidTimeZone,
+    isoDayInZone,
+    parseDayInZone,
+    runWithBillingTimeZone,
+    startOfDayInZone,
+    startOfMonthInZone
+} from './sessionBillingTime.js';
 import {
     amountFromMinutes,
     balanceDelta,
@@ -103,34 +114,16 @@ const isStaffWide = (user) => [user?.role, ...(user?.roles || [])].some((role) =
 
 const studentName = (student) => `${student?.firstName || ''} ${student?.lastName || ''}`.trim() || 'Student';
 
-const isoDay = (value) => {
-    if (value === null || value === undefined || value === '') return '';
-    const date = value instanceof Date ? value : new Date(value);
-    if (!Number.isFinite(date.getTime())) return '';
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-};
+// Days, months and "today" follow the user's clock (see sessionBillingTime.js).
+const isoDay = (value, zone) => isoDayInZone(value, zone);
 
 const addDays = (date, days) => new Date(date.getTime() + days * DAY_MS);
 
-const startOfDay = (value) => {
-    const date = value instanceof Date ? value : new Date(value);
-    if (!Number.isFinite(date.getTime())) return null;
-    return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0);
-};
+const startOfDay = (value, zone) => startOfDayInZone(value, zone);
 
-const parseLocalDate = (value, endOfDay = false) => {
-    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
-        const [year, month, day] = value.trim().split('-').map(Number);
-        return endOfDay
-            ? new Date(year, month - 1, day, 23, 59, 59, 999)
-            : new Date(year, month - 1, day, 0, 0, 0, 0);
-    }
-    const parsed = new Date(value);
-    if (Number.isNaN(parsed.getTime())) return null;
-    return endOfDay
-        ? new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate(), 23, 59, 59, 999)
-        : parsed;
-};
+const endOfDay = (value, zone) => endOfDayInZone(value, zone);
+
+const parseLocalDate = (value, atEndOfDay = false, zone) => parseDayInZone(value, atEndOfDay, zone);
 
 const parseOptionalDate = (value, endOfDay = false) => {
     if (value === null || value === undefined || value === '') return null;
@@ -139,7 +132,7 @@ const parseOptionalDate = (value, endOfDay = false) => {
 
 const parseRange = ({ from, to } = {}) => {
     const now = new Date();
-    const defaultFrom = new Date(now.getFullYear(), now.getMonth(), 1);
+    const defaultFrom = startOfMonthInZone(now);
     const start = from ? parseLocalDate(from) : defaultFrom;
     const end = to ? parseLocalDate(to, true) : now;
     if (!start || !end) throw badRequest('The report dates are not valid.');
@@ -1035,7 +1028,26 @@ export const cancelPackagePurchase = async (schoolId, purchaseId, { reason } = {
 /* Session charging                                                    */
 /* ------------------------------------------------------------------ */
 
+/**
+ * The zone billing uses for a request: the browser's zone when it sent a valid
+ * one, otherwise the school's, otherwise UTC.
+ */
+export const resolveBillingTimeZone = async (schoolId, requested) => {
+    if (requested && isValidTimeZone(requested)) return String(requested).trim();
+    if (!schoolId) return 'UTC';
+    const school = await School.findById(schoolId).select('timezone').lean().catch(() => null);
+    return school?.timezone && isValidTimeZone(school.timezone) ? school.timezone : 'UTC';
+};
+
+// Billing a lesson when it ends happens outside a request, so it uses the
+// school's zone for its day checks.
 export const generateChargesForSession = async (sessionId, schoolId) => {
+    if (hasBillingTimeZone()) return generateChargesForSessionInZone(sessionId, schoolId);
+    const zone = await resolveBillingTimeZone(schoolId);
+    return runWithBillingTimeZone(zone, () => generateChargesForSessionInZone(sessionId, schoolId));
+};
+
+const generateChargesForSessionInZone = async (sessionId, schoolId) => {
     const session = await LiveSession.findOne({ _id: sessionId, school: schoolId }).lean();
     if (!session) return { created: 0, skipped: 'session-not-found' };
     if (!session.endedAt) return { created: 0, skipped: 'session-not-ended' };
@@ -1299,7 +1311,7 @@ export const generateChargesForSession = async (sessionId, schoolId) => {
             status: 'active',
             occurredAt: {
                 $gte: startOfDay(session.endedAt),
-                $lte: new Date(startOfDay(session.endedAt).getTime() + DAY_MS - 1)
+                $lte: endOfDay(session.endedAt)
             }
         });
         if (manualDuplicate) {
@@ -1786,7 +1798,7 @@ export const recordManualCharge = async (schoolId, user, payload = {}) => {
         status: 'active',
         occurredAt: {
             $gte: startOfDay(occurredAt),
-            $lte: new Date(startOfDay(occurredAt).getTime() + DAY_MS - 1)
+            $lte: endOfDay(occurredAt)
         }
     }).select('_id source occurredAt').lean();
     if (sameDay) {

@@ -1,3 +1,4 @@
+import { currentBillingTimeZone } from './sessionBillingTime.js';
 import {
     EMAIL_COLORS,
     emailDetailRows,
@@ -135,7 +136,7 @@ const formatDate = (value, language) => {
             day: 'numeric',
             month: 'long',
             year: 'numeric',
-            timeZone: 'UTC'
+            timeZone: currentBillingTimeZone()
         }).format(date);
     } catch {
         return '';

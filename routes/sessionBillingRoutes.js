@@ -3,6 +3,8 @@ import { protect, requirePermission } from '../middleware/auth.js';
 import { requireSchoolContext } from '../middleware/tenantIsolation.js';
 import { requireFeature } from '../middleware/featureGate.js';
 import { PERMISSIONS } from '../config/permissions.js';
+import { runWithBillingTimeZone } from '../services/sessionBillingTime.js';
+import { resolveBillingTimeZone } from '../services/sessionBillingService.js';
 import {
     addSessionBillingNote,
     analyseSessionBilling,
@@ -68,6 +70,18 @@ const router = express.Router();
 router.use(protect);
 router.use(requireSchoolContext);
 router.use(requireFeature('liveSessionBilling'));
+
+/* Dates follow the user's clock: the app sends its zone as ?tz=; without it
+   the school's zone is used, then UTC. */
+router.use(async (req, res, next) => {
+    try {
+        const requested = typeof req.query?.tz === 'string' ? req.query.tz : req.get('x-timezone');
+        const zone = await resolveBillingTimeZone(req.schoolId, requested);
+        runWithBillingTimeZone(zone, next);
+    } catch (error) {
+        next(error);
+    }
+});
 
 const view = requirePermission(PERMISSIONS.VIEW_FINANCE_REPORTS);
 const exportData = requirePermission(PERMISSIONS.EXPORT_FINANCE_DATA);
