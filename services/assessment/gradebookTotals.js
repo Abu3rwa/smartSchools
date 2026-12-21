@@ -1,6 +1,7 @@
 import PracticeAttempt from "../../models/PracticeAttempt.js";
 import StandardsGradebookEntry from "../../models/StandardsGradebookEntry.js";
 import { syncGeneralTestGrade } from "../generalTestGradebookService.js";
+import { ATTEMPT_SCORE_FIELDS, summarizeAttemptScores } from "./attemptScore.js";
 
 export const DEFAULT_ASSESSMENT_CONFIG = {
   maxMarks: 100,
@@ -66,35 +67,10 @@ export const countAssessmentAttempts = async ({
     status: { $in: ["answered", "pending_review"] },
     ...(sessionId ? { session: sessionId } : {}),
   })
-    .select("isCorrect teacherOverride status gradingMode score rubricReview")
+    .select(ATTEMPT_SCORE_FIELDS)
     .lean();
 
-  const answered = attempts.filter((attempt) => attempt.status === "answered");
-  const totalAnswered = answered.length;
-  const correctCount = answered.filter(
-    (attempt) =>
-      (attempt.teacherOverride?.isCorrect != null
-        ? attempt.teacherOverride.isCorrect
-        : attempt.isCorrect) === true,
-  ).length;
-  const rubricAttempts = answered.filter((attempt) => attempt.gradingMode === "rubric");
-  const earnedScore = rubricAttempts.length > 0
-    ? correctCount - rubricAttempts.filter((attempt) => (
-        attempt.teacherOverride?.isCorrect != null
-          ? attempt.teacherOverride.isCorrect
-          : attempt.isCorrect
-      ) === true).length
-      + rubricAttempts.reduce((sum, attempt) => {
-          const approved = attempt.rubricReview?.approvedScore;
-          return sum + (Number.isFinite(Number(approved)) ? Number(approved) : 0);
-        }, 0)
-    : null;
-  return {
-    totalAnswered,
-    correctCount,
-    earnedScore,
-    pendingReviewCount: attempts.length - totalAnswered,
-  };
+  return summarizeAttemptScores(attempts);
 };
 
 // Reviewing a pending short answer turns it into an answered attempt, so the gradebook row has

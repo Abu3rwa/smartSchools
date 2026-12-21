@@ -93,6 +93,33 @@ const attempt = (overrides = {}) => ({
     ...overrides
 });
 
+test('an approved partial short-answer score counts as earned points, and a waiting one is left out', async () => {
+    const { models } = build({
+        assignments: [generalTest()],
+        standards: [{ _id: 'std-main', category: 'other' }],
+        pools: [pool([question('q1', 'std-1'), question('q2', 'std-1'), question('q3', 'std-1')])],
+        attempts: [
+            attempt({ questionId: 'q1', isCorrect: true, gradingMode: 'exact_match' }),
+            attempt({
+                questionId: 'q2',
+                isCorrect: false,
+                questionType: 'short_answer',
+                gradingMode: 'normalized_match',
+                rubricReview: { approvedScore: 0.5, reviewedAt: '2026-11-07T09:00:00.000Z' }
+            }),
+            attempt({ questionId: 'q3', isCorrect: null, status: 'pending_review', questionType: 'short_answer' })
+        ]
+    });
+    const source = createInAppQuizEvidenceSource({ models });
+
+    const result = await source.collect(scope);
+
+    const row = result.rows.find((entry) => entry.standardId === 'std-1');
+    assert.equal(row.earned, 1.5);
+    assert.equal(row.possible, 2);
+    assert.equal(row.percent, 75);
+});
+
 test('tagged questions become one question-precision row per standard and quiz', async () => {
     const { calls, models } = build({
         assignments: [generalTest()],

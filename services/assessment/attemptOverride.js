@@ -26,7 +26,7 @@ export const applyAttemptOverride = (
   if (attempt.status === "pending_review") {
     attempt.isCorrect = verdict;
     attempt.status = "answered";
-    if (attempt.gradingMode === "rubric") {
+    if (attempt.gradingMode === "rubric" || attempt.questionType === "short_answer") {
       const currentReview = typeof attempt.rubricReview?.toObject === "function"
         ? attempt.rubricReview.toObject()
         : attempt.rubricReview;

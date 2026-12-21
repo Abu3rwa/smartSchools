@@ -61,6 +61,20 @@ const REVIEW_RESULT = {
   feedback: 'Your answer has been submitted for teacher review.',
 };
 
+/**
+ * True when a typed answer equals one of the accepted answers after case,
+ * spacing, punctuation and articles are normalised. Equality only: an answer
+ * that merely contains an accepted answer ("it is not and") never matches.
+ */
+export const matchesAnswerKey = (studentAnswer, acceptableAnswers = []) => {
+  const studentValue = normalizeForComparison(studentAnswer);
+  if (!studentValue) return false;
+  return (Array.isArray(acceptableAnswers) ? acceptableAnswers : [])
+    .map(normalizeForComparison)
+    .filter(Boolean)
+    .some((answer) => answer === studentValue);
+};
+
 export const gradePracticeAnswer = ({
   questionType,
   studentAnswer,
@@ -72,6 +86,9 @@ export const gradePracticeAnswer = ({
   orderingItems = [],
   blanks = [],
   numericRule = null,
+  // In-app quizzes: every typed answer waits for the teacher, who sees an
+  // instant suggestion when the answer equals the key.
+  reviewShortAnswers = false,
 }) => {
   // These types carry their own authored definition and never need a teacher or a model to judge them.
   const objective = gradeObjectiveAnswer({
@@ -122,6 +139,9 @@ export const gradePracticeAnswer = ({
   }
 
   if (questionType === 'short_answer') {
+    if (reviewShortAnswers) {
+      return { ...REVIEW_RESULT, answerKeyMatch: matchesAnswerKey(studentAnswer, acceptableAnswers) };
+    }
     if (gradingMode === 'rubric') return REVIEW_RESULT;
     const accepted = acceptableAnswers
       .map(normalizeForComparison)
@@ -133,10 +153,7 @@ export const gradePracticeAnswer = ({
       return REVIEW_RESULT;
     }
 
-    const isCorrect = accepted.some((answer) => (
-      studentValue === answer
-      || (gradingMode !== 'exact_match' && studentValue.includes(answer))
-    ));
+    const isCorrect = matchesAnswerKey(studentAnswer, acceptableAnswers);
     return {
       isCorrect,
       requiresTeacherReview: false,

@@ -13,12 +13,13 @@ const studentId = "507f1f77bcf86cd799439031";
 const actorId = "507f1f77bcf86cd799439041";
 const attemptId = "507f1f77bcf86cd799439051";
 
-const makeAttempt = () => ({
+const makeAttempt = ({ suggested = true } = {}) => ({
   _id: attemptId,
   school: schoolId,
   assignment: assignmentId,
   student: studentId,
   gradingMode: "rubric",
+  questionType: "short_answer",
   questionText: "Why do gases spread?",
   modelAnswer: "Particles move quickly.",
   rubric: "One point for movement.",
@@ -26,7 +27,9 @@ const makeAttempt = () => ({
   status: "pending_review",
   score: null,
   isCorrect: null,
-  rubricReview: { suggestedScore: 0.5, suggestedFeedback: "You identified movement." },
+  rubricReview: suggested
+    ? { suggestedScore: 0.5, suggestedFeedback: "You identified movement." }
+    : {},
   save: async () => {},
 });
 
@@ -117,7 +120,7 @@ test("an invalid approval score cannot partially save a student's review", async
 
 test("AI suggestions stay unapproved and the prompt contains no student identity", async (t) => {
   withOpenAiEnv(t);
-  const attempt = makeAttempt();
+  const attempt = makeAttempt({ suggested: false });
   attempt.studentAnswer = "Ahmed told Mary that particles move. Contact ahmed@example.test.";
   const prompts = [];
   t.mock.method(PracticeAttempt, "find", () => ({
@@ -160,7 +163,7 @@ test("AI suggestions stay unapproved and the prompt contains no student identity
 
 test("empty rubric answers receive a deterministic zero without an AI call", async (t) => {
   withOpenAiEnv(t);
-  const attempt = makeAttempt();
+  const attempt = makeAttempt({ suggested: false });
   attempt.studentAnswer = "   ";
   let fetches = 0;
   t.mock.method(PracticeAttempt, "find", () => ({
@@ -188,7 +191,7 @@ test("empty rubric answers receive a deterministic zero without an AI call", asy
 
 test("malformed AI JSON is retried before an error is stored", async (t) => {
   withOpenAiEnv(t);
-  const attempt = makeAttempt();
+  const attempt = makeAttempt({ suggested: false });
   const prompts = [];
   t.mock.method(PracticeAttempt, "find", () => ({
     sort: () => ({ then: (resolve) => resolve([attempt]) }),

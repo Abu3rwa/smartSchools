@@ -62,6 +62,19 @@ test('rubric short answers require a model answer and rubric', () => {
     assert.equal(getInAppQuizError([{ ...question, rubric: '' }]).key, 'needRubric');
 });
 
+test('a typed answer needs an accepted answer or a model answer, and the model answer and rubric stay optional', () => {
+    const base = { questionType: 'short_answer', questionText: 'Why do gases spread?' };
+    assert.equal(getInAppQuizError([{ ...base, acceptableAnswers: ['they move'] }]), null);
+    assert.equal(getInAppQuizError([{ ...base, acceptableAnswers: [], modelAnswer: 'Particles move.' }]), null);
+    assert.equal(getInAppQuizError([{ ...base, acceptableAnswers: [] }]).key, 'needShortAnswer');
+    const saved = normalizeInAppQuestion({ ...base, gradingMode: 'normalized_match', acceptableAnswers: ['they move'], modelAnswer: 'Particles move.', rubric: 'One mark.' });
+    assert.equal(saved.gradingMode, 'normalized_match');
+    assert.equal(saved.modelAnswer, 'Particles move.');
+    assert.equal(saved.rubric, 'One mark.');
+    assert.deepEqual(saved.acceptableAnswers, ['they move']);
+    assert.equal(normalizeInAppQuestion({ ...base, modelAnswer: 'Particles move.' }).correctAnswer, 'Particles move.');
+});
+
 test('a complete six-type set validates', () => {
     const questions = [
         {

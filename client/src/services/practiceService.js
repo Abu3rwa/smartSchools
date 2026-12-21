@@ -37,13 +37,32 @@ const practiceService = {
         return response.data;
     },
 
-    gradeInAppQuizReview: async (assignmentId, studentId) => {
-        const response = await api.post(`/practice/assessment/${assignmentId}/rubric-grade`, { studentId });
+    gradeInAppQuizReview: async (assignmentId, studentId, options = {}) => {
+        const response = await api.post(`/practice/assessment/${assignmentId}/rubric-grade`, {
+            studentId,
+            ...(options.regrade ? { regrade: true } : {})
+        });
+        return response.data;
+    },
+
+    gradeAllInAppQuizReviews: async (assignmentId) => {
+        const response = await api.post(`/practice/assessment/${assignmentId}/rubric-grade-all`);
         return response.data;
     },
 
     approveInAppQuizReview: async (assignmentId, payload) => {
         const response = await api.post(`/practice/assessment/${assignmentId}/rubric-approve`, payload);
+        return response.data;
+    },
+
+    approveSuggestedInAppQuizReviews: async (assignmentId) => {
+        const response = await api.post(`/practice/assessment/${assignmentId}/rubric-approve-suggested`);
+        return response.data;
+    },
+
+    // Teacher/Admin: flip one objective answer right or wrong; totals recompute on the server.
+    overrideAttemptGrading: async (attemptId, { isCorrect, reason = '' }) => {
+        const response = await api.put(`/practice/attempts/${attemptId}/override`, { isCorrect, reason });
         return response.data;
     },
 

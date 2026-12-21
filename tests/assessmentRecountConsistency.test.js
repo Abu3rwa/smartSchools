@@ -7,6 +7,9 @@ import Grade from "../models/Grade.js";
 import GradebookConfig from "../models/GradebookConfig.js";
 import {
   approveInAppQuizReview,
+  approveSuggestedInAppQuizReviews,
+  getInAppQuizReviews,
+  gradeAllInAppQuizReviews,
   overrideAttemptGrading,
 } from "../controllers/standardsPracticeController.js";
 
@@ -240,4 +243,37 @@ test("approving the last rubric answer releases and syncs an immediate general t
   assert.equal(savedGrade.marks, 5);
   assert.equal(savedGrade.category, "homework");
   assert.equal(savedGrade.gradingSource, "standard_test");
+});
+
+test("another school's quiz is a 404 on every review endpoint, before any attempt is read", async (t) => {
+  t.mock.method(StandardAssignment, "findById", () => leanChain({
+    _id: assignmentId,
+    school: "other-school",
+    class: { _id: "class-1", academicYear: "2026-2027" },
+    subject: "subject-1",
+    standard: standardId,
+    practiceConfig: { sessionType: "assessment" },
+  }));
+  let attemptReads = 0;
+  t.mock.method(PracticeAttempt, "find", () => { attemptReads += 1; return leanChain([]); });
+
+  for (const handler of [getInAppQuizReviews, gradeAllInAppQuizReviews, approveSuggestedInAppQuizReviews]) {
+    const response = { statusCode: 200, body: null };
+    let done;
+    const finished = new Promise((resolve) => { done = resolve; });
+    response.status = function setStatus(code) { this.statusCode = code; return this; };
+    response.json = function sendJson(payload) { this.body = payload; done(); return this; };
+    handler({
+      params: { assignmentId },
+      query: {},
+      body: {},
+      schoolId: "school-1",
+      academicYear: "2026-2027",
+      user: { _id: "user-1", role: "admin" },
+    }, response, (error) => { throw error; });
+    await finished;
+    assert.equal(response.statusCode, 404);
+    assert.equal(response.body.success, false);
+  }
+  assert.equal(attemptReads, 0);
 });

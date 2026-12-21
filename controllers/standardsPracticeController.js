@@ -39,6 +39,11 @@ import {
   refreshAssessmentGradebookTotals,
 } from "../services/assessment/gradebookTotals.js";
 import { applyAttemptOverride, attemptOverrideVerdict } from "../services/assessment/attemptOverride.js";
+import {
+  ATTEMPT_SCORE_FIELDS,
+  attemptEarnedScore,
+  summarizeAttemptScores,
+} from "../services/assessment/attemptScore.js";
 import { isAssessmentResultVisible } from "../services/assessment/resultVisibility.js";
 import { syncGeneralTestGrade } from "../services/generalTestGradebookService.js";
 import {
@@ -47,6 +52,8 @@ import {
 } from "../services/curriculumLoop/supportRecheckLock.js";
 import {
   approveInAppQuizStudent,
+  approveSuggestedInAppQuizStudents,
+  gradeAllInAppQuizStudents,
   gradeInAppQuizStudent,
   listInAppQuizReviews,
 } from "../services/inAppQuizGradingService.js";
@@ -1843,7 +1850,7 @@ export const submitAnswer = asyncHandler(async (req, res) => {
   const attempt = await PracticeAttempt.findById(attemptId)
     .populate(
       "standard",
-      "code name description gradeLevel masteryThreshold masteryMinQuestions",
+      "code name description gradeLevel masteryThreshold masteryMinQuestions category",
     )
     .populate({
       path: "assignment",
@@ -1914,6 +1921,12 @@ export const submitAnswer = asyncHandler(async (req, res) => {
     }
   }
 
+  // In-app quizzes (general tests) send every typed answer to the teacher; an
+  // answer that equals the key arrives with an instant full-mark suggestion.
+  const reviewShortAnswers =
+    attempt.sessionType === "assessment" &&
+    deriveAssessmentKind(attempt.assignment, attempt.standard) ===
+      ASSESSMENT_KIND.GENERAL_TEST;
   const evaluation = gradePracticeAnswer({
     questionType: attempt.questionType,
     studentAnswer: answer,
@@ -1925,6 +1938,7 @@ export const submitAnswer = asyncHandler(async (req, res) => {
     orderingItems: attempt.orderingItems || [],
     blanks: attempt.blanks || [],
     numericRule: attempt.numericRule || null,
+    reviewShortAnswers,
   });
   const requiresTeacherReview = evaluation.requiresTeacherReview;
 
@@ -1963,6 +1977,17 @@ export const submitAnswer = asyncHandler(async (req, res) => {
   const safeHints = Number(hintsUsed);
   attempt.hintsUsed = Number.isFinite(safeHints) && safeHints > 0 ? Math.min(Math.floor(safeHints), 100) : 0;
   attempt.status = requiresTeacherReview ? "pending_review" : "answered";
+  if (requiresTeacherReview && evaluation.answerKeyMatch === true) {
+    // A suggestion only: nothing counts until the teacher approves it.
+    attempt.rubricReview = {
+      suggestedScore: 1,
+      suggestedFeedback: "",
+      suggestedSource: "answer_key",
+      suggestedAt: new Date(),
+      suggestedFor: String(attempt.studentAnswer ?? "").trim(),
+      error: "",
+    };
+  }
   // Save only if the attempt is still pending, so two quick taps (or two tabs)
   // can never grade the same question twice or count it twice.
   attempt.$where = { status: "pending" };
@@ -3444,33 +3469,18 @@ export const getAssessmentGradebook = asyncHandler(async (req, res) => {
           student: { $in: students.map((student) => student._id) },
           status: { $in: ["answered", "pending_review"] },
         })
-          .select("student isCorrect teacherOverride status gradingMode score rubricReview")
+          .select(`student ${ATTEMPT_SCORE_FIELDS}`)
           .lean()
       : [];
   const attemptsByStudent = new Map();
+  const attemptListByStudent = new Map();
   attempts.forEach((attempt) => {
     const studentId = attempt.student.toString();
-    const totals = attemptsByStudent.get(studentId) || {
-      totalAnswered: 0,
-      correctCount: 0,
-      pendingReviewCount: 0,
-      earnedScore: 0,
-    };
-    if (attempt.status === "pending_review") {
-      totals.pendingReviewCount += 1;
-      attemptsByStudent.set(studentId, totals);
-      return;
-    }
-    totals.totalAnswered += 1;
-    const isCorrect =
-      attempt.teacherOverride?.isCorrect != null
-        ? attempt.teacherOverride.isCorrect
-        : attempt.isCorrect;
-    if (isCorrect === true) totals.correctCount += 1;
-    totals.earnedScore += attempt.gradingMode === "rubric"
-      ? Math.max(0, Math.min(1, Number(attempt.rubricReview?.approvedScore) || 0))
-      : isCorrect === true ? 1 : 0;
-    attemptsByStudent.set(studentId, totals);
+    if (!attemptListByStudent.has(studentId)) attemptListByStudent.set(studentId, []);
+    attemptListByStudent.get(studentId).push(attempt);
+  });
+  attemptListByStudent.forEach((list, studentId) => {
+    attemptsByStudent.set(studentId, summarizeAttemptScores(list));
   });
 
   let entryByStudent = new Map();
@@ -4611,6 +4621,9 @@ const loadRubricReviewAssignment = async (req) => {
   if (!assignment || !isClassInAcademicYear(assignment.class, resolveAcademicYearForRequest(req))) {
     return { error: [404, "Assignment not found"] };
   }
+  if (assignment.school && String(assignment.school) !== String(req.schoolId)) {
+    return { error: [404, "Assignment not found"] };
+  }
   if (!(await ensureTeacherCanAccessAssignment(req, assignment))) {
     return { error: [403, "Not authorized"] };
   }
@@ -4623,13 +4636,33 @@ const loadRubricReviewAssignment = async (req) => {
 export const getInAppQuizReviews = asyncHandler(async (req, res) => {
   const { assignment, error } = await loadRubricReviewAssignment(req);
   if (error) return res.status(error[0]).json({ success: false, message: error[1] });
-  const rows = await listInAppQuizReviews({
+  const data = await listInAppQuizReviews({
     schoolId: req.schoolId,
-    assignmentId: assignment._id,
+    assignment,
     studentId: req.query.studentId || null,
   });
-  res.json({ success: true, data: { items: rows } });
+  res.json({ success: true, data });
 });
+
+const sendReviewError = (res, err) => res
+  .status(err.statusCode || 500)
+  .json({ success: false, message: err.message, code: err.code });
+
+// After scores change: recount the gradebook row, and release the result at
+// once when nothing is waiting and the quiz releases immediately.
+const finalizeReviewedStudent = async ({ schoolId, assignment, studentId }) => {
+  const entry = await refreshAssessmentGradebookTotals({ schoolId, assignment, studentId });
+  if (entry && entry.metadata?.pendingReviewCount === 0
+    && getAssessmentConfig(assignment).resultsVisibility === "immediate") {
+    const releasedEntry = await StandardsGradebookEntry.findByIdAndUpdate(
+      entry._id,
+      { $set: { status: "released", releasedAt: entry.submittedAt || new Date() } },
+      { new: true },
+    );
+    await syncGeneralTestGrade({ schoolId, assignment, entry: releasedEntry });
+  }
+  return entry;
+};
 
 export const gradeInAppQuizReview = asyncHandler(async (req, res) => {
   const { assignment, error } = await loadRubricReviewAssignment(req);
@@ -4639,10 +4672,26 @@ export const gradeInAppQuizReview = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, message: "Choose a student." });
   }
   try {
-    const result = await gradeInAppQuizStudent({ schoolId: req.schoolId, assignment, studentId });
+    const result = await gradeInAppQuizStudent({
+      schoolId: req.schoolId,
+      assignment,
+      studentId,
+      regrade: req.body?.regrade === true,
+    });
     res.json({ success: true, data: result });
   } catch (err) {
-    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+    sendReviewError(res, err);
+  }
+});
+
+export const gradeAllInAppQuizReviews = asyncHandler(async (req, res) => {
+  const { assignment, error } = await loadRubricReviewAssignment(req);
+  if (error) return res.status(error[0]).json({ success: false, message: error[1] });
+  try {
+    const result = await gradeAllInAppQuizStudents({ schoolId: req.schoolId, assignment });
+    res.json({ success: true, data: result });
+  } catch (err) {
+    sendReviewError(res, err);
   }
 });
 
@@ -4661,23 +4710,31 @@ export const approveInAppQuizReview = asyncHandler(async (req, res) => {
       actorId: req.user._id,
       questions: req.body?.questions,
     });
-    const entry = await refreshAssessmentGradebookTotals({
-      schoolId: req.schoolId,
-      assignment,
-      studentId,
-    });
-    if (entry && entry.metadata?.pendingReviewCount === 0
-      && getAssessmentConfig(assignment).resultsVisibility === "immediate") {
-      const releasedEntry = await StandardsGradebookEntry.findByIdAndUpdate(
-        entry._id,
-        { $set: { status: "released", releasedAt: entry.submittedAt || new Date() } },
-        { new: true },
-      );
-      await syncGeneralTestGrade({ schoolId: req.schoolId, assignment, entry: releasedEntry });
-    }
+    await finalizeReviewedStudent({ schoolId: req.schoolId, assignment, studentId });
     res.json({ success: true, data: result });
   } catch (err) {
-    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+    sendReviewError(res, err);
+  }
+});
+
+export const approveSuggestedInAppQuizReviews = asyncHandler(async (req, res) => {
+  const { assignment, error } = await loadRubricReviewAssignment(req);
+  if (error) return res.status(error[0]).json({ success: false, message: error[1] });
+  try {
+    const result = await approveSuggestedInAppQuizStudents({
+      schoolId: req.schoolId,
+      assignment,
+      actorId: req.user._id,
+    });
+    for (const studentId of result.studentIds) {
+      await finalizeReviewedStudent({ schoolId: req.schoolId, assignment, studentId });
+    }
+    res.json({
+      success: true,
+      data: { approved: result.approved, answers: result.answers, skipped: result.skipped },
+    });
+  } catch (err) {
+    sendReviewError(res, err);
   }
 });
 
@@ -5449,15 +5506,10 @@ export const getStudentResultReport = asyncHandler(async (req, res) => {
       totalQuestions = Math.max(totalQuestions, questionLimit);
     }
   }
-  const earnedScore = gradedAttempts.reduce((sum, attempt) => {
-    if (attempt.gradingMode !== "rubric") {
-      return sum + ((attempt.teacherOverride?.isCorrect != null
-        ? attempt.teacherOverride.isCorrect
-        : attempt.isCorrect) === true ? 1 : 0);
-    }
-    const approved = Number(attempt.rubricReview?.approvedScore);
-    return sum + (Number.isFinite(approved) ? Math.max(0, Math.min(1, approved)) : 0);
-  }, 0);
+  const earnedScore = gradedAttempts.reduce(
+    (sum, attempt) => sum + (attemptEarnedScore(attempt) ?? 0),
+    0,
+  );
   const percentage =
     totalQuestions > 0
       ? Number(((earnedScore / totalQuestions) * 100).toFixed(2))

@@ -64,7 +64,7 @@ const AssignmentsPage = () => {
   const [resultCardStudentId, setResultCardStudentId] = useState(null);
   const [googleFormResults, setGoogleFormResults] = useState(null);
   const [quizReviewAssignment, setQuizReviewAssignment] = useState(null);
-  const [quizReviewItems, setQuizReviewItems] = useState([]);
+  const [quizReviewData, setQuizReviewData] = useState(null);
   const [quizReviewLoading, setQuizReviewLoading] = useState(false);
   const [quizResultsAssignment, setQuizResultsAssignment] = useState(null);
   const [quizResultsState, setQuizResultsState] = useState({
@@ -899,11 +899,11 @@ const AssignmentsPage = () => {
 
   const loadQuizReviews = async (assignment) => {
     setQuizReviewAssignment(assignment);
-    setQuizReviewItems([]);
+    setQuizReviewData(null);
     setQuizReviewLoading(true);
     try {
       const res = await practiceService.getInAppQuizReviews(assignment.inAppQuiz.standardAssignmentId);
-      setQuizReviewItems(res?.data?.items || []);
+      setQuizReviewData(res?.data || null);
     } catch (error) {
       toast.error(error.response?.data?.message || t("assignments:inAppQuiz.reviewFailed"));
       setQuizReviewAssignment(null);
@@ -912,10 +912,76 @@ const AssignmentsPage = () => {
     }
   };
 
-  const onQuizReviewAction = async (action, payload) => {
-    const result = await action(payload);
-    if (quizReviewAssignment) await loadQuizReviews(quizReviewAssignment);
-    return result;
+  // Re-reads the quiz after a change without blanking the panel, so unsaved
+  // edits on other students stay on screen.
+  const reloadQuizReviews = async () => {
+    const quizId = quizReviewAssignment?.inAppQuiz?.standardAssignmentId;
+    if (!quizId) return;
+    const res = await practiceService.getInAppQuizReviews(quizId);
+    setQuizReviewData(res?.data || null);
+  };
+
+  // Runs one review action, reports a failure as an error (never as success)
+  // and tells the panel whether it worked.
+  const runQuizReviewAction = async (action, fallbackKey) => {
+    try {
+      const result = await action();
+      await reloadQuizReviews();
+      return result ?? true;
+    } catch (error) {
+      toast.error(error.response?.data?.message || t(fallbackKey));
+      try { await reloadQuizReviews(); } catch { /* the error toast above already explains */ }
+      return false;
+    }
+  };
+
+  const quizReviewActions = (assignment) => {
+    const quizId = assignment?.inAppQuiz?.standardAssignmentId;
+    return {
+      onGradeStudent: (student, options) => runQuizReviewAction(async () => {
+        const res = await practiceService.gradeInAppQuizReview(quizId, student.id, options);
+        const summary = res?.data || {};
+        toast.success(summary.skipped
+          ? t("assignments:googleForms.grading.skipped")
+          : t("assignments:googleForms.grading.graded", { graded: summary.graded || 0 }));
+      }, "assignments:googleForms.errors.grade"),
+      onGradeAll: () => runQuizReviewAction(async () => {
+        const res = await practiceService.gradeAllInAppQuizReviews(quizId);
+        const summary = res?.data || {};
+        toast.success(t("assignments:googleForms.grading.bulkSummary", {
+          graded: summary.graded || 0,
+          skipped: summary.skipped || 0,
+        }));
+        if (summary.failed > 0) {
+          toast.error(t("assignments:googleForms.grading.bulkFailed", { failed: summary.failed }));
+        }
+      }, "assignments:googleForms.errors.gradeAll"),
+      onApprove: (student, questions) => runQuizReviewAction(async () => {
+        await practiceService.approveInAppQuizReview(quizId, { studentId: student.id, questions });
+        toast.success(t("assignments:quizResponses.approvedOne"));
+      }, "assignments:googleForms.errors.approve"),
+      onApproveSuggested: () => runQuizReviewAction(async () => {
+        const res = await practiceService.approveSuggestedInAppQuizReviews(quizId);
+        const summary = res?.data || {};
+        toast.success(t("assignments:quizResponses.approveAllDone", { approved: summary.approved || 0 }));
+        if ((summary.skipped || []).length > 0) {
+          toast.error(t("assignments:quizResponses.approveAllSkipped", { n: summary.skipped.length }));
+        }
+      }, "assignments:googleForms.errors.approve"),
+      onOverride: (student, answer, isCorrect) => runQuizReviewAction(async () => {
+        await practiceService.overrideAttemptGrading(answer.id, { isCorrect });
+        toast.success(t("assignments:quizResponses.overrideSaved"));
+      }, "assignments:quizResponses.overrideFailed"),
+      release: assignment?.inAppQuiz?.resultsVisibility === "manual_release"
+        ? {
+          pending: (quizReviewData?.items || []).filter((item) => item.needsReview).length,
+          onRelease: async () => {
+            await onReleaseInAppQuiz(assignment);
+            try { await reloadQuizReviews(); } catch { /* the release toast already reported the outcome */ }
+          },
+        }
+        : null,
+    };
   };
 
   const onBulkPublish = async (selectedAssignments) => {
@@ -1131,26 +1197,32 @@ const AssignmentsPage = () => {
     }
   };
 
-  const approveGoogleFormResponse = async (assignment, item, questions) => {
+  const approveGoogleFormResponse = async (assignment, item, questions, { quiet = false, refresh = true } = {}) => {
     try {
       const result = await googleFormsService.approveResponse(assignment.id, {
         submissionId: item.id,
         questions,
       });
       const summary = result?.data || {};
-      toast.success(
-        t("assignments:googleForms.grading.approved", {
-          marks: summary.marks,
-          maxMarks: summary.maxMarks,
-        }),
-      );
-      const response = await googleFormsService.getResponses(assignment.id);
-      setGoogleFormResults({ assignment, items: response?.data?.items || [] });
+      if (!quiet) {
+        toast.success(
+          t("assignments:googleForms.grading.approved", {
+            marks: summary.marks,
+            maxMarks: summary.maxMarks,
+          }),
+        );
+      }
+      if (refresh) {
+        const response = await googleFormsService.getResponses(assignment.id);
+        setGoogleFormResults({ assignment, items: response?.data?.items || [] });
+      }
+      return true;
     } catch (error) {
       toast.error(
         error.response?.data?.message ||
           t("assignments:googleForms.errors.approve"),
       );
+      return false;
     }
   };
 
@@ -1516,17 +1588,10 @@ const AssignmentsPage = () => {
         {quizReviewAssignment && (
           <InAppQuizReviewPanel
             assignment={quizReviewAssignment}
-            items={quizReviewItems}
+            data={quizReviewData}
             loading={quizReviewLoading}
-            onClose={() => setQuizReviewAssignment(null)}
-            onGrade={(quizId, studentId) => onQuizReviewAction(
-              (payload) => practiceService.gradeInAppQuizReview(quizId, payload),
-              studentId,
-            )}
-            onApprove={(quizId, payload) => onQuizReviewAction(
-              (body) => practiceService.approveInAppQuizReview(quizId, body),
-              payload,
-            )}
+            actions={quizReviewActions(quizReviewAssignment)}
+            onClose={() => { setQuizReviewAssignment(null); setQuizReviewData(null); }}
           />
         )}
 

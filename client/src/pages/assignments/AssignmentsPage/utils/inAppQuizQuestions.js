@@ -147,8 +147,8 @@ export const normalizeInAppQuestion = (question = {}) => {
         return {
             questionType,
             questionText: text(question.questionText),
-            correctAnswer: rubricMode ? text(question.modelAnswer) : answers[0] || '',
-            acceptableAnswers: rubricMode ? [] : answers,
+            correctAnswer: rubricMode ? text(question.modelAnswer) : answers[0] || text(question.modelAnswer),
+            acceptableAnswers: answers,
             gradingMode: rubricMode ? 'rubric' : 'normalized_match',
             modelAnswer: text(question.modelAnswer),
             rubric: text(question.rubric),
@@ -254,7 +254,7 @@ export const getInAppQuizError = (questions = []) => {
                 if (!text(question.rubric)) return { key: 'needRubric', number };
             } else {
                 const answers = (question.acceptableAnswers || []).map(text).filter(Boolean);
-                if (answers.length === 0) return { key: 'needShortAnswer', number };
+                if (answers.length === 0 && !text(question.modelAnswer)) return { key: 'needShortAnswer', number };
             }
         } else if (type === 'fill_in_blank') {
             const tokens = getBlankTokenIds(question.questionText);

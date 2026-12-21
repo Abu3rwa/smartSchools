@@ -5,6 +5,7 @@ import StandardAssignment from '../../../models/StandardAssignment.js';
 import StandardQuestionPool from '../../../models/StandardQuestionPool.js';
 import PracticeAttempt from '../../../models/PracticeAttempt.js';
 import Standard from '../../../models/Standard.js';
+import { ATTEMPT_SCORE_FIELDS, attemptEarnedScore } from '../../assessment/attemptScore.js';
 
 const EVIDENCE_STATUSES = ['answered', 'pending_review'];
 
@@ -157,7 +158,7 @@ export const createInAppQuizEvidenceSource = ({
             student: { $in: [...studentIdSet] },
             status: { $in: EVIDENCE_STATUSES }
         })
-            .select('assignment student questionId questionText questionType options blanks studentAnswer correctAnswer isCorrect teacherOverride answeredAt createdAt')
+            .select(`assignment student questionId questionText questionType options blanks studentAnswer correctAnswer teacherOverride answeredAt createdAt ${ATTEMPT_SCORE_FIELDS}`)
             .lean();
 
         // Latest answered attempt per pool question wins. Buckets are kept per
@@ -195,6 +196,7 @@ export const createInAppQuizEvidenceSource = ({
                     assignmentId,
                     questionKey: questionId || `text:${text(attempt.questionText)}`,
                     isCorrect,
+                    earned: attemptEarnedScore(attempt) ?? (isCorrect ? 1 : 0),
                     chosenOption: chosenOption(attempt),
                     questionText: details.questionText || text(attempt.questionText),
                     questionType: details.questionType || text(attempt.questionType),
@@ -230,7 +232,7 @@ export const createInAppQuizEvidenceSource = ({
                 options: entry.options,
                 blanks: entry.blanks,
                 correctAnswer: entry.correctAnswer,
-                earned: entry.isCorrect ? 1 : 0,
+                earned: entry.earned,
                 possible: 1
             });
             if (entry.when > bucket.when) bucket.when = entry.when;
@@ -245,7 +247,7 @@ export const createInAppQuizEvidenceSource = ({
             if (!assignment || !flags) continue;
 
             const date = bucket.when ? new Date(bucket.when) : new Date();
-            const correct = bucket.questions.filter((question) => question.isCorrect).length;
+            const earnedPoints = bucket.questions.reduce((sum, question) => sum + Number(question.earned || 0), 0);
 
             rows.push(createEvidenceRow({
                 studentId: bucket.studentId,
@@ -254,7 +256,7 @@ export const createInAppQuizEvidenceSource = ({
                 sourceId: bucket.assignmentId,
                 sourceTitle: String(assignment.title || ''),
                 date,
-                earned: correct,
+                earned: earnedPoints,
                 possible: bucket.questions.length,
                 precision: 'question',
                 category: assignment.gradebookCategory,

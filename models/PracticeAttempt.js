@@ -150,6 +150,11 @@ const practiceAttemptSchema = new mongoose.Schema(
     rubricReview: {
       suggestedScore: { type: Number, default: null, min: 0, max: 1 },
       suggestedFeedback: { type: String, default: "" },
+      // Where the suggestion came from, when it was made, and the answer it was
+      // made for. A later change to the answer makes the suggestion stale.
+      suggestedSource: { type: String, enum: ["", "ai", "answer_key"], default: "" },
+      suggestedAt: { type: Date, default: null },
+      suggestedFor: { type: String, default: "" },
       approvedScore: { type: Number, default: null, min: 0, max: 1 },
       approvedFeedback: { type: String, default: "" },
       reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },

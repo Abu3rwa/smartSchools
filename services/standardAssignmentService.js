@@ -158,7 +158,9 @@ export const sanitizeImportedQuestions = (input) => {
                     explanation,
                     difficulty,
                     gradingMode: 'rubric',
-                    acceptableAnswers: [],
+                    acceptableAnswers: (Array.isArray(item.acceptableAnswers) ? item.acceptableAnswers : [])
+                        .map((answer) => str(answer, 500))
+                        .filter(Boolean),
                     modelAnswer,
                     rubric,
                     ...passageFields,
@@ -179,9 +181,12 @@ export const sanitizeImportedQuestions = (input) => {
                 seenAnswers.add(key);
                 uniqueAnswers.push(answer);
             });
+            if (uniqueAnswers.length === 0 && modelAnswer) uniqueAnswers.push(modelAnswer);
             if (uniqueAnswers.length === 0) {
                 return { questions: [], error: `${label}: expected answer is required` };
             }
+            // Model answer and rubric are optional here: they sharpen the AI's
+            // suggestion but never decide how the answer is reviewed.
             questions.push({
                 questionText,
                 questionType,
@@ -191,6 +196,8 @@ export const sanitizeImportedQuestions = (input) => {
                 difficulty,
                 gradingMode: 'normalized_match',
                 acceptableAnswers: uniqueAnswers,
+                ...(modelAnswer ? { modelAnswer } : {}),
+                ...(rubric ? { rubric } : {}),
                 ...passageFields,
             });
         } else if (isObjectivePracticeQuestionType(questionType)) {
