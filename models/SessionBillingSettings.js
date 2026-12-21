@@ -212,6 +212,13 @@ const sessionBillingSettingsSchema = new mongoose.Schema({
         type: Boolean,
         default: true
     },
+    // Whether a live lesson is charged automatically when it ends. When off,
+    // only lesson time staff log by hand (and the "Bill this session" action)
+    // is charged. Only matters while billingEnabled is on.
+    autoChargeLiveLessons: {
+        type: Boolean,
+        default: true
+    },
     // Whether a class with no switch of its own is billed.
     billNewClasses: {
         type: Boolean,

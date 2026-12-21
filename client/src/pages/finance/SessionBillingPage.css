@@ -2357,3 +2357,7 @@ button.sb-person-cell:hover strong { color: var(--sb-teal); }
   .log-time-page .sb-table-cards td.log-time-note { max-width: none; white-space: normal; }
   .log-time-table-wrap { overflow: visible; }
 }
+
+/* A switch that cannot be used yet (for example while billing is off). */
+.sb-toggle-row.is-disabled { opacity: 0.6; }
+.sb-toggle-row.is-disabled .sb-toggle { cursor: not-allowed; }

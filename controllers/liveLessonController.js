@@ -20,7 +20,7 @@ import { resolveQuestionStandards } from "../services/questionStandardResolver.j
 import { parseStandardCodesFromNotes } from "../utils/standardCodeNotes.js";
 import { isTeacherOnlySender } from "../services/senderPolicy.js";
 import { assertLiveLessonHtmlSafe } from "../services/liveLessonHtmlSafety.js";
-import { generateChargesForSession } from "../services/sessionBillingService.js";
+import { chargeEndedLiveLesson } from "../services/sessionBillingService.js";
 import {
   flushLiveEvents,
   appendLiveEvent,
@@ -1657,7 +1657,7 @@ export const endLiveSession = asyncHandler(async (req, res) => {
     role: req.user.role,
     userId: req.user._id,
   });
-  void generateChargesForSession(endedSession._id, req.schoolId).catch((error) => {
+  void chargeEndedLiveLesson(endedSession._id, req.schoolId).catch((error) => {
     logger.error("live_session_billing_failed", {
       error: error?.message || String(error),
       sessionId: String(endedSession._id),

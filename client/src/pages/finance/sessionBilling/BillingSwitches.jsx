@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import api from '../../../config/api';
 import { Badge, Skeleton, Toggle } from './ui';
 import { niceDate } from './utils';
+import { switchCardState } from './switchState';
 
 const CLASS_CHOICES = [
     { value: 'on', label: 'On' },
@@ -42,6 +43,10 @@ const BillingSwitches = ({ onChanged, compact = false }) => {
             setData(response.data?.data || data);
             if (patch.billingEnabled !== undefined) {
                 toast.success(patch.billingEnabled ? 'Session billing is on for the school.' : 'Session billing is off for the school.');
+            } else if (patch.autoChargeLiveLessons !== undefined) {
+                toast.success(patch.autoChargeLiveLessons
+                    ? 'Live lessons are charged automatically when they end.'
+                    : 'Live lessons are no longer charged automatically. Logged lesson time is still charged.');
             } else {
                 toast.success('Saved.');
             }
@@ -74,7 +79,8 @@ const BillingSwitches = ({ onChanged, compact = false }) => {
     if (error) return <div className="finance-error">{error}</div>;
     if (!data) return null;
 
-    const schoolOff = !data.billingEnabled;
+    const card = switchCardState(data);
+    const schoolOff = !card.billingOn;
 
     return (
         <div className={`sb-switches ${compact ? 'is-compact' : ''}`}>
@@ -90,9 +96,16 @@ const BillingSwitches = ({ onChanged, compact = false }) => {
                     <div className="sb-toggle-stack">
                         <Toggle
                             label="Charge for live lessons"
-                            hint="When off, ended lessons are not charged and no lesson time can be logged. Past charges, payments and statements stay as they are."
+                            hint="The main switch. When off, nothing is charged: ended live lessons are not charged and teachers cannot log lesson time by hand. Past charges, payments and statements stay as they are."
                             checked={!schoolOff}
                             onChange={(value) => busy ? null : setSchool({ billingEnabled: value }, 'school')}
+                        />
+                        <Toggle
+                            label="Charge automatically when a live lesson ends"
+                            hint={card.autoToggleHint}
+                            checked={card.autoOn}
+                            disabled={card.autoToggleDisabled || Boolean(busy)}
+                            onChange={(value) => setSchool({ autoChargeLiveLessons: value }, 'auto')}
                         />
                         <Toggle
                             label="Bill classes unless a teacher turns them off"
@@ -108,11 +121,9 @@ const BillingSwitches = ({ onChanged, compact = false }) => {
                         </p>
                     )}
                 </section>
-            ) : schoolOff && (
-                <p className="sb-switch-banner">
-                    Session billing is turned off for the school. Only a school admin can turn it back on.
-                </p>
-            )}
+            ) : (card.schoolOffNote || card.teacherNote) ? (
+                <p className="sb-switch-banner" role="note">{card.schoolOffNote || card.teacherNote}</p>
+            ) : null}
 
             <section className="sb-card">
                 <header className="sb-card-head">

@@ -12,6 +12,7 @@ import {
 } from './ui';
 import { money, niceDate } from './utils';
 import { ChargeEditHistory, EditChargeModal, VoidChargeModal } from './ChargeActions';
+import { lessonsBanner } from './switchState';
 
 const STATUSES = [
     { value: '', label: 'All lessons' },
@@ -220,6 +221,15 @@ const LessonsTab = ({ range, filters, refreshKey, onAction, onRecordPayment, onC
                     </button>
                 </div>
             </div>
+
+            {lessonsBanner(data) && (
+                <div className="sb-filter-note" role="note">
+                    <span>{lessonsBanner(data)}</span>
+                    <button className="btn-secondary btn-sm" onClick={() => onAction({ tab: 'settings', section: 'switches' })}>
+                        Change this
+                    </button>
+                </div>
+            )}
 
             {studentFilter && (
                 <div className="sb-filter-note">

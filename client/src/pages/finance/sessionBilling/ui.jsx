@@ -49,8 +49,8 @@ export const Skeleton = ({ rows = 4 }) => (
 
 export const Spinner = () => <span className="sb-spinner" aria-label="Loading" />;
 
-export const Toggle = ({ checked, onChange, label, hint }) => (
-    <label className="sb-toggle-row">
+export const Toggle = ({ checked, onChange, label, hint, disabled = false }) => (
+    <label className={`sb-toggle-row ${disabled ? 'is-disabled' : ''}`}>
         <span>
             <strong>{label}</strong>
             {hint && <small>{hint}</small>}
@@ -59,8 +59,10 @@ export const Toggle = ({ checked, onChange, label, hint }) => (
             type="button"
             role="switch"
             aria-checked={checked}
+            aria-disabled={disabled}
+            disabled={disabled}
             className={`sb-toggle ${checked ? 'is-on' : ''}`}
-            onClick={() => onChange(!checked)}
+            onClick={() => { if (!disabled) onChange(!checked); }}
         >
             <span />
         </button>

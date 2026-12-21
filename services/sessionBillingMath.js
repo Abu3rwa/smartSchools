@@ -340,6 +340,12 @@ export const repriceChargeEdit = ({
     };
 };
 
+/**
+ * Whether an ended live lesson is charged on its own. Schools that never saved
+ * the setting keep charging automatically.
+ */
+export const autoChargeAllowed = (settings) => Boolean(settings) && settings.autoChargeLiveLessons !== false;
+
 /** Whether lessons in this class are billed, given the school's switches. */
 export const isClassBilled = (settings, classId) => {
     if (!settings || settings.billingEnabled === false) return false;

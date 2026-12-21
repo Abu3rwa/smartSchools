@@ -825,6 +825,8 @@ export const getLessons = async (schoolId, query = {}) => {
     return {
         range: { from: range.start, to: range.end },
         currency: settings.currency,
+        billingEnabled: settings.billingEnabled !== false,
+        autoChargeLiveLessons: settings.autoChargeLiveLessons !== false,
         entries: mapped,
         issues: issues.map((issue) => ({
             id: String(issue._id),

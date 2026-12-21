@@ -28,6 +28,7 @@ import {
 } from './sessionBillingTime.js';
 import {
     amountFromMinutes,
+    autoChargeAllowed,
     balanceDelta,
     billableMsFromSegments,
     buildLessonCharge,
@@ -70,6 +71,7 @@ export const DEFAULT_BILLING_SETTINGS = {
     enabledPaymentMethods: PAYMENT_METHODS,
     packagesEnabled: true,
     billingEnabled: true,
+    autoChargeLiveLessons: true,
     billNewClasses: true,
     classSwitches: [],
     maxBillableMinutes: 180,
@@ -1047,6 +1049,18 @@ export const generateChargesForSession = async (sessionId, schoolId) => {
     return runWithBillingTimeZone(zone, () => generateChargesForSessionInZone(sessionId, schoolId));
 };
 
+/**
+ * Called when a live lesson ends. Charges it only while the school charges
+ * live lessons automatically; the billing rules themselves stay in
+ * generateChargesForSession. The staff "Bill this session" action calls
+ * generateChargesForSession directly, so it still charges when this is off.
+ */
+export const chargeEndedLiveLesson = async (sessionId, schoolId) => {
+    const settings = await getBillingSettings(schoolId);
+    if (!autoChargeAllowed(settings)) return { created: 0, skipped: 'auto-charge-off' };
+    return generateChargesForSession(sessionId, schoolId);
+};
+
 const generateChargesForSessionInZone = async (sessionId, schoolId) => {
     const session = await LiveSession.findOne({ _id: sessionId, school: schoolId }).lean();
     if (!session) return { created: 0, skipped: 'session-not-found' };
@@ -1958,6 +1972,7 @@ export const getBillingSwitches = async (schoolId, user) => {
     const switchByClass = new Map((settings.classSwitches || []).map((row) => [String(row.classId), row]));
     return {
         billingEnabled: settings.billingEnabled !== false,
+        autoChargeLiveLessons: autoChargeAllowed(settings),
         billNewClasses: settings.billNewClasses !== false,
         maxBillableMinutes: Number(settings.maxBillableMinutes) || 0,
         canManageSchool: isStaffWide(user),
@@ -1976,10 +1991,16 @@ export const getBillingSwitches = async (schoolId, user) => {
 };
 
 /** Admins only: the school-wide switch and the default for classes. */
+const SCHOOL_SWITCH_FIELDS = ['billingEnabled', 'autoChargeLiveLessons', 'billNewClasses'];
+
 export const setSchoolBillingSwitch = async (schoolId, user, payload = {}) => {
+    if (!isStaffWide(user)) throw forbidden('Only a school admin can change the school billing switches.');
     const set = {};
-    if (payload.billingEnabled !== undefined) set.billingEnabled = payload.billingEnabled === true;
-    if (payload.billNewClasses !== undefined) set.billNewClasses = payload.billNewClasses === true;
+    for (const field of SCHOOL_SWITCH_FIELDS) {
+        if (payload[field] === undefined) continue;
+        if (typeof payload[field] !== 'boolean') throw badRequest(`${field} must be true or false.`);
+        set[field] = payload[field];
+    }
     if (!Object.keys(set).length) throw badRequest('Nothing to change.');
     const before = await getBillingSettings(schoolId);
     await SessionBillingSettings.findOneAndUpdate(
@@ -1990,6 +2011,9 @@ export const setSchoolBillingSwitch = async (schoolId, user, payload = {}) => {
     const parts = [];
     if (set.billingEnabled !== undefined && set.billingEnabled !== (before.billingEnabled !== false)) {
         parts.push(`Session billing turned ${set.billingEnabled ? 'on' : 'off'} for the school`);
+    }
+    if (set.autoChargeLiveLessons !== undefined && set.autoChargeLiveLessons !== autoChargeAllowed(before)) {
+        parts.push(`Automatic live-lesson charges turned ${set.autoChargeLiveLessons ? 'on' : 'off'} for the school`);
     }
     if (set.billNewClasses !== undefined && set.billNewClasses !== (before.billNewClasses !== false)) {
         parts.push(set.billNewClasses ? 'Classes are billed unless turned off' : 'Classes are not billed unless turned on');
