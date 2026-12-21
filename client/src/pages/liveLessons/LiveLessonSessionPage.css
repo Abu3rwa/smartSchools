@@ -522,7 +522,7 @@
   border-color: #4d9a94;
   background: #f0faf6;
 }
-.live-answer-option > span {
+.live-answer-option > span:first-child {
   display: grid;
   width: 28px;
   height: 28px;
@@ -1155,7 +1155,7 @@
   background: #edf8f4;
   box-shadow: 0 0 0 2px rgba(56, 138, 134, 0.1);
 }
-.live-answer-option > span {
+.live-answer-option > span:first-child {
   width: 31px;
   height: 31px;
   flex-basis: 31px;
