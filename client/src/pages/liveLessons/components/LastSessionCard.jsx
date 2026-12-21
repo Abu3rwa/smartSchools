@@ -11,7 +11,6 @@ export default function LastSessionCard({ lessonId }) {
   useEffect(() => {
     if (!lessonId) return undefined;
     let cancelled = false;
-    setCard(null);
     api.get(`/live/lessons/${lessonId}/last-session`)
       .then((response) => {
         if (!cancelled) setCard(response.data?.data?.card || null);
