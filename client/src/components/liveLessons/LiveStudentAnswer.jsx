@@ -28,7 +28,7 @@ const vibrate = () => {
 };
 
 /** True when the released review shows any mistake: a wrong pick, a missed choice or a wrong part. */
-export const reviewHasMistake = (review) => {
+const reviewHasMistake = (review) => {
   if (!review) return false;
   if (review.type === "choice") {
     const chosen = new Set(review.chosen || []);

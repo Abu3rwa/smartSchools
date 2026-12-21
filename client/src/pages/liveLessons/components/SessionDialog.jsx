@@ -42,7 +42,7 @@ const SessionDialog = ({
             ×
           </button>
         </header>
-        <LastSessionCard lessonId={sessionDraft.lesson._id} />
+        <LastSessionCard key={sessionDraft.lesson._id} lessonId={sessionDraft.lesson._id} />
         <label className="live-edit-field">
           Class for this session
           <select
