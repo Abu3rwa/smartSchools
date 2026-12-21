@@ -150,6 +150,20 @@ const LiveLessonsPage = () => {
   const [foldersLoaded, setFoldersLoaded] = useState(false);
   const preferencesKey = `liveLessonLists:${user?.school?._id || user?.schoolId || "school"}:${user?._id || user?.id || "user"}`;
 
+  const duplicateLesson = async (lesson) => {
+    setError("");
+    setNotice("");
+    try {
+      const response = await api.post(`/live/lessons/${lesson._id}/duplicate`);
+      const copy = response.data?.data?.lesson;
+      setNotice(`Made a copy: “${copy?.title || `${lesson.title} (copy)`}”.`);
+      await loadLessons();
+      if (copy?._id) openLessonEditor(copy._id);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Could not duplicate this lesson.");
+    }
+  };
+
   const exportLesson = async (lesson) => {
     setExportingLessonId(String(lesson._id));
     setError("");
@@ -926,6 +940,28 @@ const LiveLessonsPage = () => {
       slides: [...previous.slides, nextSlide],
     }));
     setSelectedSlideIndex(form.slides.length);
+  };
+
+  // A saved question becomes a new question slide right after the open one.
+  const insertBankQuestion = (item) => {
+    const question = { ...item.question };
+    delete question.standardId;
+    const nextSlide = {
+      type: "question",
+      title: item.title || "Question",
+      body: "",
+      examples: [],
+      imageUrl: "",
+      speakerNotes: "",
+      question,
+      variants: [],
+    };
+    const at = Math.min(selectedSlideIndex + 1, form.slides.length);
+    setForm((previous) => ({
+      ...previous,
+      slides: [...previous.slides.slice(0, at), nextSlide, ...previous.slides.slice(at)],
+    }));
+    setSelectedSlideIndex(at);
   };
 
   const deleteSelectedSlide = () => {
@@ -2247,6 +2283,7 @@ const LiveLessonsPage = () => {
                     onOpenOrganizeDialog={openOrganizeDialog}
                     onRemoveShortcut={removeLessonShortcut}
                     onExportLesson={(lesson) => void exportLesson(lesson)}
+                    onDuplicateLesson={(lesson) => void duplicateLesson(lesson)}
                     onShareLesson={(lesson) => {
                       setShareLessons([lesson]);
                       setShareRecipient("");
@@ -2389,6 +2426,8 @@ const LiveLessonsPage = () => {
         onDeleteSelectedSlide={deleteSelectedSlide}
         onChangeSlideType={changeSlideType}
         onUpdateSlide={updateSlide}
+        onInsertBankQuestion={insertBankQuestion}
+        editingLessonId={editingLessonId}
         onSave={saveImportedLesson}
       />
     </div>

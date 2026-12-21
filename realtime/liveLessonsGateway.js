@@ -2,6 +2,7 @@ import jwt from "jsonwebtoken";
 import { isIssuedBeforeSessionsEnded, isRefreshTokenPayload } from "../utils/accessTokenPolicy.js";
 import process from "node:process";
 import { clearInterval, clearTimeout, setInterval, setTimeout } from "node:timers";
+import { monitorEventLoopDelay } from "node:perf_hooks";
 import { WebSocketServer } from "ws";
 import Class from "../models/Class.js";
 import User from "../models/User.js";
@@ -30,7 +31,10 @@ import {
   listClassStudents,
   listEnrolledUserIds,
   getSessionStudents,
+  flushLiveEvents,
   isStudentEnrolled,
+  queueLiveEvent,
+  recentQuestionOpenedAt,
 } from "../services/liveLessonService.js";
 import { isLiveWrittenKind, liveQuestionKind } from "../constants/liveLessonQuestionKinds.js";
 import {
@@ -51,6 +55,7 @@ import {
   upgradePathname,
 } from "./socketSafety.js";
 import { buildLiveAnswerSummary } from "../services/liveAnswerSummaryService.js";
+import { emitRealtimeEventToUsers } from "./realtimeGateway.js";
 
 const AUTH_TIMEOUT_MS = 10000;
 // Answers are at most 4,000 characters and voice offers at most 32 KB, so 64 KB covers
@@ -72,6 +77,37 @@ const RATE_LIMITS = {
 const OPEN = 1;
 const connections = new Set();
 const sessionSockets = new Map();
+
+// What one server can carry. The defaults come from the load test in
+// scripts/loadtest/liveLessonsGatewayLoad.mjs and can be changed per deploy without a code change.
+const positiveInt = (value, fallback) => {
+  const number = Math.trunc(Number(value));
+  return Number.isFinite(number) && number > 0 ? number : fallback;
+};
+export const LIVE_MAX_CLASSES = positiveInt(process.env.LIVE_MAX_CLASSES, 20);
+export const LIVE_MAX_SOCKETS = positiveInt(process.env.LIVE_MAX_SOCKETS, 600);
+const LOAD_LOG_INTERVAL_MS = 60_000;
+let messagesSinceLog = 0;
+let loopDelay = null;
+
+/** Classes and connections open on this server now, against the limit a teacher is warned at. */
+export const liveGatewayCapacity = ({ excludeSessionId = "" } = {}) => {
+  let classes = 0;
+  let sockets = 0;
+  const excluded = excludeSessionId ? String(excludeSessionId) : "";
+  for (const [key, set] of sessionSockets) {
+    if (!set?.size || key === excluded) continue;
+    classes += 1;
+    sockets += set.size;
+  }
+  return {
+    classes,
+    sockets,
+    maxClasses: LIVE_MAX_CLASSES,
+    maxSockets: LIVE_MAX_SOCKETS,
+    full: classes >= LIVE_MAX_CLASSES || sockets >= LIVE_MAX_SOCKETS,
+  };
+};
 const studentPresence = new Map();
 const studentStatuses = new Map();
 const cursorSpotlights = new Map();
@@ -85,8 +121,98 @@ const answerSummaryTimers = new Map();
 const questionTimers = new Map();
 const QUESTION_TIMER_MIN_SECONDS = 5;
 const QUESTION_TIMER_MAX_SECONDS = 900;
+// "I'm stuck" and "Too fast" from students, by session, for the slide on screen. They live in
+// memory only: a signal is about this moment of the lesson, not a record.
+const studentSignals = new Map();
+const SIGNAL_KINDS = ["stuck", "too_fast"];
+
+const signalSummary = (sessionId) => {
+  const signals = studentSignals.get(sessionKey(sessionId)) || new Map();
+  const summary = { stuck: [], tooFast: [] };
+  for (const [studentId, kind] of signals) {
+    if (kind === "stuck") summary.stuck.push(studentId);
+    if (kind === "too_fast") summary.tooFast.push(studentId);
+  }
+  return summary;
+};
+
+const sendSignals = (sessionId) => {
+  const data = signalSummary(sessionId);
+  for (const socket of sessionSockets.get(sessionKey(sessionId)) || []) {
+    if (socket.__liveRole !== "student") send(socket, { type: "signals:update", data });
+  }
+};
+
+const clearSignals = (sessionId) => {
+  if (!studentSignals.get(sessionKey(sessionId))?.size) return;
+  studentSignals.delete(sessionKey(sessionId));
+  sendSignals(sessionId);
+};
 // Fields every presence path needs; the lesson copy (all slides) is left in the database.
 const PRESENCE_SESSION_FIELDS = "-lessonSnapshot";
+const ENROLLMENT_CHECK_TTL_MS = 60 * 1000;
+
+// The lesson copy is written once when a session is created and never changes after, yet it is
+// most of a session's size (HTML slides run to 100 KB each). Actions read the small session row
+// and take the lesson copy from this cache, so a class of 25 answering a question no longer pulls
+// the whole lesson from the database 25 times. Oldest entries go first past the byte budget.
+const SNAPSHOT_CACHE_MAX_BYTES = 64 * 1024 * 1024;
+const SNAPSHOT_CACHE_MAX_ENTRIES = 200;
+const snapshotCache = new Map();
+let snapshotCacheBytes = 0;
+
+const forgetSnapshot = (sessionId) => {
+  const key = sessionKey(sessionId);
+  const entry = snapshotCache.get(key);
+  if (!entry) return;
+  snapshotCacheBytes -= entry.bytes;
+  snapshotCache.delete(key);
+};
+
+const rememberSnapshot = (sessionId, snapshot) => {
+  const key = sessionKey(sessionId);
+  forgetSnapshot(key);
+  let bytes = 0;
+  try {
+    bytes = Buffer.byteLength(JSON.stringify(snapshot));
+  } catch {
+    return;
+  }
+  if (bytes > SNAPSHOT_CACHE_MAX_BYTES / 4) return;
+  snapshotCache.set(key, { snapshot, bytes });
+  snapshotCacheBytes += bytes;
+  for (const [oldKey, entry] of snapshotCache) {
+    if (snapshotCacheBytes <= SNAPSHOT_CACHE_MAX_BYTES && snapshotCache.size <= SNAPSHOT_CACHE_MAX_ENTRIES) break;
+    snapshotCacheBytes -= entry.bytes;
+    snapshotCache.delete(oldKey);
+  }
+};
+
+/**
+ * A full session document, as LiveSession.findOne would return it, with the lesson copy taken from
+ * the cache. The lesson copy is attached unmarked, so saving the session never writes it back.
+ */
+export const loadLiveSessionDoc = async (sessionId, schoolId) => {
+  const session = await LiveSession.findOne({ _id: sessionId, school: schoolId }).select(PRESENCE_SESSION_FIELDS);
+  if (!session) return null;
+  const key = sessionKey(session._id);
+  let entry = snapshotCache.get(key);
+  if (entry) {
+    // Most recently used goes to the back of the eviction queue.
+    snapshotCache.delete(key);
+    snapshotCache.set(key, entry);
+  } else {
+    const row = await LiveSession.findOne({ _id: session._id, school: schoolId }).select("lessonSnapshot").lean();
+    if (!row?.lessonSnapshot) return null;
+    rememberSnapshot(session._id, row.lessonSnapshot);
+    entry = { snapshot: row.lessonSnapshot };
+  }
+  session.set("lessonSnapshot", entry.snapshot);
+  session.unmarkModified("lessonSnapshot");
+  return session;
+};
+
+export const liveSnapshotCacheStats = () => ({ entries: snapshotCache.size, bytes: snapshotCacheBytes });
 
 const socketKey = (sessionId, studentId) => `${sessionId}:${studentId}`;
 const sessionKey = (sessionId) => String(sessionId);
@@ -306,6 +432,28 @@ const emitRoster = async (session) => {
   }, true);
 };
 
+const teacherOnline = (sessionId) => [...(sessionSockets.get(sessionKey(sessionId)) || [])]
+  .some((socket) => socket.__liveIsOwner && socket.readyState === OPEN);
+
+const broadcastTeacherPresence = (sessionId) => {
+  const online = teacherOnline(sessionId);
+  for (const socket of sessionSockets.get(sessionKey(sessionId)) || []) {
+    if (socket.__liveRole === "student") send(socket, { type: "teacher:presence", data: { online } });
+  }
+};
+
+// A client that says it keeps slides (join caps "slideCache") gets each slide's content once;
+// later state messages for the same slide carry only its key. A pause, a hide or a release no
+// longer re-sends a 100 KB HTML slide to every phone.
+const withSlideCache = (socket, state, cacheKey) => {
+  if (!socket.__slideCache || !state?.slide?._id) return state;
+  const slideKey = `${cacheKey}:${String(state.slide._id)}`;
+  if (socket.__sentSlides?.has(slideKey)) return { ...state, slide: null, slideKey };
+  if (!socket.__sentSlides) socket.__sentSlides = new Set();
+  socket.__sentSlides.add(slideKey);
+  return { ...state, slideKey };
+};
+
 // `only` sends the state to one socket instead of the whole room. A join uses it: the room
 // already has the state, so re-sending the slide to everyone on every join only costs data
 // (30 students joining meant about 450 slide messages).
@@ -353,9 +501,13 @@ const broadcastState = async (session, { only = null } = {}) => {
       continue;
     }
     const groupId = groupByStudent?.get(String(socket.__liveUserId)) || null;
+    const studentState = {
+      ...applyStudentAnswer(sharedForLevel(groupId), answerByStudent.get(String(socket.__liveUserId)) || null),
+      teacherOnline: teacherOnline(session._id),
+    };
     send(socket, {
       type: "session:state",
-      data: applyStudentAnswer(sharedForLevel(groupId), answerByStudent.get(String(socket.__liveUserId)) || null),
+      data: withSlideCache(socket, studentState, groupId || "class"),
     });
   }
 
@@ -365,9 +517,10 @@ const broadcastState = async (session, { only = null } = {}) => {
     formatRoster(await getSessionStudents(session), getPresenceMap(session._id)),
     await loadAnswerSummary(session),
   );
+  staffState.signals = signalSummary(session._id);
   for (const socket of staffSockets) {
     socket.__liveSessionCache = { id: String(session._id), at: Date.now(), session };
-    send(socket, { type: "teacher:state", data: staffState });
+    send(socket, { type: "teacher:state", data: withSlideCache(socket, staffState, "staff") });
   }
 };
 
@@ -399,7 +552,7 @@ const sendAnswerSummary = async (sessionId, schoolId) => {
   const staff = [...(sessionSockets.get(sessionKey(sessionId)) || [])]
     .filter((socket) => socket.__liveRole !== "student");
   if (!staff.length) return;
-  const session = await LiveSession.findOne({ _id: sessionId, school: schoolId });
+  const session = await loadLiveSessionDoc(sessionId, schoolId);
   if (!session || session.status === "ended") return;
   const summary = await loadAnswerSummary(session);
   for (const socket of staff) send(socket, { type: "answers:update", data: summary });
@@ -479,7 +632,7 @@ const armQuestionTimer = (sessionId, schoolId, slideId, endsAt) => {
   const timer = setTimeout(() => {
     questionTimers.delete(key);
     void sessionActionQueue.run(key, async () => {
-      const session = await LiveSession.findOne({ _id: sessionId, school: schoolId });
+      const session = await loadLiveSessionDoc(sessionId, schoolId);
       if (!session || session.status !== "live" || session.paused || !session.questionOpen) return;
       const slide = session.lessonSnapshot.slides[session.currentSlideIndex];
       if (!slide?.question || String(slide._id) !== String(slideId)) return;
@@ -540,13 +693,12 @@ const handleAction = async (socket, message) => {
     ? cached.session
     : null;
   if (!session) {
-    const query = LiveSession.findOne({
-      _id: socket.__liveSessionId,
-      school: socket.__liveSchoolId,
-    });
     // Presence only writes an event and refreshes the roster, so it leaves every slide of the
     // lesson copy in the database. A partial document is never cached for other actions.
-    session = presenceOnly ? await query.select(PRESENCE_SESSION_FIELDS) : await query;
+    session = presenceOnly
+      ? await LiveSession.findOne({ _id: socket.__liveSessionId, school: socket.__liveSchoolId })
+        .select(PRESENCE_SESSION_FIELDS)
+      : await loadLiveSessionDoc(socket.__liveSessionId, socket.__liveSchoolId);
     if (session && !presenceOnly) {
       socket.__liveSessionCache = { id: String(session._id), at: Date.now(), session };
     }
@@ -555,13 +707,25 @@ const handleAction = async (socket, message) => {
   if (session.status === "ended" && action !== "session:state") {
     return fail(socket, requestId, "SESSION_ENDED", "This session has ended.");
   }
+  if (action === "state:resync") {
+    // The client lost a cached slide (a new tab, a cleared memory): send everything again.
+    socket.__sentSlides = new Set();
+    send(socket, { type: "ack", requestId, ok: true });
+    await broadcastState(session, { only: socket });
+    return;
+  }
   const isTeacher = socket.__liveRole !== "student";
   const userId = String(socket.__liveUserId);
   // Enrollment is proved at join and re-checked for every socket on every state
   // broadcast, so a heartbeat-only frame does not need its own read; the moment a
   // student stops being enrolled the next broadcast closes their socket.
-  if (!isTeacher && action !== "presence:ping" && !(await isStudentEnrolled(session.classId, userId))) {
-    return fail(socket, requestId, "FORBIDDEN", "You are no longer enrolled in this class.");
+  // A passed check is trusted for a minute, so a class answering at once doesn't add one
+  // enrollment read per answer; the broadcast check above still closes a removed student.
+  if (!isTeacher && action !== "presence:ping" && Date.now() - (socket.__enrollmentCheckedAt || 0) > ENROLLMENT_CHECK_TTL_MS) {
+    if (!(await isStudentEnrolled(session.classId, userId))) {
+      return fail(socket, requestId, "FORBIDDEN", "You are no longer enrolled in this class.");
+    }
+    socket.__enrollmentCheckedAt = Date.now();
   }
 
   if (action === "presence:ping") {
@@ -591,6 +755,21 @@ const handleAction = async (socket, message) => {
     await persistPresence(session, socket, action.endsWith("away") ? "away" : "back", data.reason);
     return send(socket, { type: "ack", requestId, ok: true });
   }
+  if (!isTeacher && action === "signal:set") {
+    if (session.status !== "live") return fail(socket, requestId, "BAD_STATE", "The lesson is not live.");
+    const kind = data.kind === null ? null : String(data.kind || "");
+    if (kind !== null && !SIGNAL_KINDS.includes(kind)) {
+      return fail(socket, requestId, "VALIDATION", "Unknown signal.");
+    }
+    const key = sessionKey(session._id);
+    const signals = studentSignals.get(key) || new Map();
+    if (kind) signals.set(userId, kind);
+    else signals.delete(userId);
+    studentSignals.set(key, signals);
+    send(socket, { type: "ack", requestId, ok: true, data: { kind } });
+    sendSignals(session._id);
+    return;
+  }
   if (!isTeacher) {
     if (action !== "answer:submit") {
       return fail(socket, requestId, "FORBIDDEN", "Students cannot control the lesson.");
@@ -616,7 +795,8 @@ const handleAction = async (socket, message) => {
       return fail(socket, requestId, "VALIDATION", "Answer the question before submitting it.");
     }
     const graded = gradeLiveAnswer(question, answer);
-    const openedEvent = await LiveSessionEvent.findOne({
+    const openedAt = recentQuestionOpenedAt(session._id, String(slide._id));
+    const openedEvent = openedAt ? { at: openedAt } : await LiveSessionEvent.findOne({
       sessionId: session._id,
       type: "question:opened",
       "payload.slideId": String(slide._id),
@@ -672,7 +852,7 @@ const handleAction = async (socket, message) => {
       changed = Boolean(response);
     }
     if (!response) return fail(socket, requestId, "ALREADY_ANSWERED", "Your answer has already been submitted.");
-    await appendLiveEvent(
+    queueLiveEvent(
       session,
       changed ? "answer:changed" : "answer:submitted",
       { role: "student", userId: socket.__liveUserId },
@@ -707,6 +887,9 @@ const handleAction = async (socket, message) => {
   ) {
     return fail(socket, requestId, "SESSION_PAUSED", "Resume the lesson before controlling it.");
   }
+  // Answers logged in the last moment are written before the teacher's action, so the event log
+  // keeps "answered, then released" in that order.
+  await flushLiveEvents(session._id);
   if (action === "session:start") {
     if (session.status !== "waiting") return fail(socket, requestId, "BAD_STATE", "Only a waiting session can start.");
     if (session.scheduledAt) {
@@ -727,6 +910,16 @@ const handleAction = async (socket, message) => {
     );
     await session.save();
     await appendLiveEvent(session, "session:started", { role: "teacher", userId: socket.__liveUserId });
+    // Students with the app open hear about the lesson at once instead of on their next check.
+    try {
+      emitRealtimeEventToUsers({
+        userIds: [...(await listEnrolledUserIds(session.classId))],
+        event: "live-lesson.started",
+        data: { sessionId: String(session._id) },
+      });
+    } catch (error) {
+      logger.warn("live_lesson_start_notice_failed", { error: error?.message || String(error) });
+    }
     if (session.questionOpen) {
       await appendLiveEvent(
         session,
@@ -798,6 +991,7 @@ const handleAction = async (socket, message) => {
     await session.save();
     await appendLiveEvent(session, "slide:changed", { role: "teacher", userId: socket.__liveUserId }, { index, slideId: String(slide._id) });
     hideCursorSpotlight(session._id);
+    clearSignals(session._id);
     if (session.questionOpen) {
       await appendLiveEvent(
         session,
@@ -965,6 +1159,7 @@ export const initLiveLessonsGateway = (httpServer) => {
     }, AUTH_TIMEOUT_MS);
 
     socket.on("message", (raw) => {
+      messagesSinceLog += 1;
       void (async () => {
         let message;
         try {
@@ -1001,16 +1196,14 @@ export const initLiveLessonsGateway = (httpServer) => {
           if (!isSessionIdShape(message.sessionId)) {
             return fail(socket, message.requestId, "NOT_FOUND", "Live session not found.");
           }
-          const session = await LiveSession.findOne({
-            _id: message.sessionId,
-            school: socket.__liveSchoolId,
-          });
+          const session = await loadLiveSessionDoc(message.sessionId, socket.__liveSchoolId);
           if (!session) return fail(socket, message.requestId, "NOT_FOUND", "Live session not found.");
           if (session.status === "ended") return fail(socket, message.requestId, "SESSION_ENDED", "This lesson has ended.");
           if (socket.__liveRole === "student") {
             if (!(await isStudentEnrolled(session.classId, socket.__liveUserId))) {
               return fail(socket, message.requestId, "FORBIDDEN", "You are not enrolled in this class.");
             }
+            socket.__enrollmentCheckedAt = Date.now();
           } else if (
             String(session.teacherId) !== socket.__liveUserId &&
             !(await canObserveSession(socket.__liveUser, session))
@@ -1024,6 +1217,8 @@ export const initLiveLessonsGateway = (httpServer) => {
           socket.__liveSessionId = String(session._id);
           socket.__liveSessionCache = { id: String(session._id), at: Date.now(), session };
           socket.__liveIsOwner = String(session.teacherId) === socket.__liveUserId;
+          socket.__slideCache = Array.isArray(message.caps) && message.caps.includes("slideCache");
+          socket.__sentSlides = new Set();
           socket.__liveSessionEnded = false;
           const sockets = sessionSockets.get(sessionKey(session._id)) || new Set();
           sockets.add(socket);
@@ -1044,6 +1239,7 @@ export const initLiveLessonsGateway = (httpServer) => {
           studentStatuses.set(sessionKey(session._id), statuses);
           send(socket, { type: "joined", data: { sessionId: String(session._id) } });
           await broadcastState(session, { only: socket });
+          if (socket.__liveIsOwner) broadcastTeacherPresence(session._id);
           await emitRoster(session);
           send(socket, {
             type: "cursor:spotlight",
@@ -1100,7 +1296,10 @@ export const initLiveLessonsGateway = (httpServer) => {
       if (socket.__liveIsOwner && sessionId) {
         const remainingOwner = [...(sessionSockets.get(sessionKey(sessionId)) || [])]
           .some((candidate) => candidate.__liveIsOwner);
-        if (!remainingOwner) resetCursorSpotlight(sessionId);
+        if (!remainingOwner) {
+          resetCursorSpotlight(sessionId);
+          broadcastTeacherPresence(sessionId);
+        }
       }
       if (sessionId && wasStudent && !studentPresence.has(socketKey(sessionId, userId))) {
         const key = sessionKey(sessionId);
@@ -1191,9 +1390,31 @@ export const initLiveLessonsGateway = (httpServer) => {
     if (ended) logger.info("live_lesson_dead_sockets_closed", { count: ended });
   }, LIVENESS_INTERVAL_MS);
   livenessTimer.unref?.();
+  // One log line a minute while lessons run, so the Render logs show how close the server is to
+  // its limit: open classes, connections, messages a second and event loop delay.
+  if (!loopDelay) {
+    loopDelay = monitorEventLoopDelay({ resolution: 20 });
+    loopDelay.enable();
+  }
+  const loadTimer = setInterval(() => {
+    const capacity = liveGatewayCapacity();
+    if (capacity.sockets) {
+      logger.info("live_gateway_load", {
+        ...capacity,
+        messagesPerSecond: Math.round((messagesSinceLog / (LOAD_LOG_INTERVAL_MS / 1000)) * 10) / 10,
+        loopDelayP99Ms: Math.round(loopDelay.percentile(99) / 1e6),
+        heapMb: Math.round(process.memoryUsage().heapUsed / 1048576),
+        snapshotCache: liveSnapshotCacheStats(),
+      });
+    }
+    messagesSinceLog = 0;
+    loopDelay.reset();
+  }, LOAD_LOG_INTERVAL_MS);
+  loadTimer.unref?.();
   wss.on("close", () => {
     clearInterval(sweepTimer);
     clearInterval(livenessTimer);
+    clearInterval(loadTimer);
   });
   logger.info("live_lessons_websocket_started", { path: "/ws/live-lessons" });
   return wss;
@@ -1201,6 +1422,8 @@ export const initLiveLessonsGateway = (httpServer) => {
 
 const forgetSessionTimers = (sessionId) => {
   const key = sessionKey(sessionId);
+  forgetSnapshot(key);
+  studentSignals.delete(key);
   const timer = questionTimers.get(key);
   if (timer) clearTimeout(timer);
   questionTimers.delete(key);

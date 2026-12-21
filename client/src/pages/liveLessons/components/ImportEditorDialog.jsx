@@ -10,6 +10,7 @@ import LiveLessonSlide from "../../../components/liveLessons/LiveLessonSlide";
 import LiveQuestionEditor from "../../../components/liveLessons/LiveQuestionEditor";
 import QuestionTypeGuide from "../../../components/assessment/QuestionTypeGuide";
 import { downloadTemplate } from "../utils/liveLessonPageUtils";
+import QuestionBankPanel from "./QuestionBankPanel";
 
 const ImportEditorDialog = ({
   open,
@@ -33,6 +34,8 @@ const ImportEditorDialog = ({
   onDeleteSelectedSlide,
   onChangeSlideType,
   onUpdateSlide,
+  onInsertBankQuestion,
+  editingLessonId = "",
   onSave,
 }) => {
   if (!open) return null;
@@ -392,6 +395,15 @@ const ImportEditorDialog = ({
                         />
                       </label>
                     </>
+                  )}
+                  {onInsertBankQuestion && (
+                    <QuestionBankPanel
+                      lessonId={editorMode === "edit" ? editingLessonId : ""}
+                      activeSlide={activeSlide}
+                      subject={form.subject}
+                      grade={form.grade}
+                      onInsert={onInsertBankQuestion}
+                    />
                   )}
                   {activeSlide.question && (
                     <LiveQuestionEditor

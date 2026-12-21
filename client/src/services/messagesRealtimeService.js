@@ -14,9 +14,9 @@ const safeParseJson = (rawValue) => {
     }
 };
 
-const normalizeRealtimeEvent = (payload) => {
+const normalizeRealtimeEvent = (payload, eventPrefix = MESSAGE_EVENT_PREFIX) => {
     const eventName = (payload?.event || '').toString().trim();
-    if (!eventName.startsWith(MESSAGE_EVENT_PREFIX)) return null;
+    if (!eventName.startsWith(eventPrefix)) return null;
     const data = payload?.data && typeof payload.data === 'object' ? payload.data : {};
     return {
         name: eventName,
@@ -25,7 +25,10 @@ const normalizeRealtimeEvent = (payload) => {
 };
 
 export class MessagesRealtimeService {
-    constructor({ onEvent, onConnectionChange, reconnectDelayMs = DEFAULT_RECONNECT_DELAY_MS } = {}) {
+    // eventPrefix picks which server events reach onEvent; messages are the default, and the
+    // live lesson popup listens for "live-lesson." on the same socket.
+    constructor({ onEvent, onConnectionChange, reconnectDelayMs = DEFAULT_RECONNECT_DELAY_MS, eventPrefix = MESSAGE_EVENT_PREFIX } = {}) {
+        this._eventPrefix = eventPrefix;
         this._onEvent = typeof onEvent === 'function' ? onEvent : () => {};
         this._onConnectionChange = typeof onConnectionChange === 'function' ? onConnectionChange : () => {};
         this._reconnectDelayMs = Number.isFinite(reconnectDelayMs) && reconnectDelayMs > 0
@@ -111,7 +114,7 @@ export class MessagesRealtimeService {
             this._lastInboundAt = Date.now();
             const parsedPayload = safeParseJson(event?.data);
             if (!parsedPayload) return;
-            const realtimeEvent = normalizeRealtimeEvent(parsedPayload);
+            const realtimeEvent = normalizeRealtimeEvent(parsedPayload, this._eventPrefix);
             if (!realtimeEvent) return;
             this._onEvent(realtimeEvent);
         };

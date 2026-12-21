@@ -13,7 +13,11 @@ const socketUrl = () => {
 // into a thundering herd and a permanently dead token retried forever.
 const RECONNECT_BASE_MS = 500;
 const RECONNECT_MAX_MS = 15000;
-const MAX_RECONNECT_ATTEMPTS = 12;
+// After this many quick tries the hook keeps trying every RECONNECT_MAX_MS instead of giving
+// up: a phone on a weak connection can be offline for minutes in the middle of a lesson.
+const QUIET_RECONNECT_AFTER = 12;
+
+const EMPTY_SIGNALS = { stuck: [], tooFast: [] };
 
 export default function useLiveLessonSocket(sessionId, role) {
   const socketRef = useRef(null);
@@ -27,6 +31,13 @@ export default function useLiveLessonSocket(sessionId, role) {
   const [state, setState] = useState(null);
   const [error, setError] = useState("");
   const [roster, setRoster] = useState([]);
+  // The teacher's live answer panel: who answered the slide on screen and what they chose.
+  const [answerSummary, setAnswerSummary] = useState(null);
+  const [signals, setSignals] = useState(EMPTY_SIGNALS);
+  const currentSlideIdRef = useRef(null);
+  // Slide content by key: the server sends each slide once and then only its key.
+  const slideCacheRef = useRef(new Map());
+  const [teacherOnline, setTeacherOnline] = useState(true);
   const [sessionJoined, setSessionJoined] = useState(false);
   const [cursorSpotlight, setCursorSpotlight] = useState({
     enabled: false,
@@ -56,12 +67,8 @@ export default function useLiveLessonSocket(sessionId, role) {
       if (disposed) return;
       window.clearTimeout(reconnectTimer);
       reconnectAttempt += 1;
-      if (reconnectAttempt > MAX_RECONNECT_ATTEMPTS) {
-        setConnection("closed");
-        setError(
-          "The lesson connection kept dropping. Reload the page to join the lesson again.",
-        );
-        return;
+      if (reconnectAttempt > QUIET_RECONNECT_AFTER) {
+        setError("The lesson connection dropped. Still trying to reconnect…");
       }
       const backoff = fixedDelayMs
         ?? Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** (reconnectAttempt - 1));
@@ -99,7 +106,7 @@ export default function useLiveLessonSocket(sessionId, role) {
         if (message.type === "authenticated") {
           reconnectAttempt = 0;
           setConnection("connected");
-          currentSocket.send(JSON.stringify({ type: "join", sessionId }));
+          currentSocket.send(JSON.stringify({ type: "join", sessionId, caps: ["slideCache"] }));
           currentSocket.__reportedAway = false;
           if (role === "student" && document.visibilityState === "hidden") {
             window.setTimeout(() => emitPresence(true), 0);
@@ -145,9 +152,40 @@ export default function useLiveLessonSocket(sessionId, role) {
             }
           }
         } else if (message.type === "session:state" || message.type === "teacher:state") {
-          setState(message.data);
+          const data = message.data || {};
+          if (data.slideKey) {
+            if (data.slide) {
+              slideCacheRef.current.set(data.slideKey, data.slide);
+            } else if (slideCacheRef.current.has(data.slideKey)) {
+              data.slide = slideCacheRef.current.get(data.slideKey);
+            } else {
+              // A key we never stored: ask for the full state once instead of showing nothing.
+              currentSocket.send(JSON.stringify({
+                type: "action",
+                action: "state:resync",
+                requestId: `resync-${Date.now()}`,
+              }));
+              return;
+            }
+          }
+          if (typeof data.teacherOnline === "boolean") setTeacherOnline(data.teacherOnline);
+          setState(data);
           setRoster(message.data.roster || []);
+          currentSlideIdRef.current = message.data?.slide?._id ? String(message.data.slide._id) : null;
+          if (message.type === "teacher:state") {
+            setAnswerSummary(message.data.answerSummary ?? null);
+            if (message.data.signals) setSignals(message.data.signals);
+          }
           setError("");
+        } else if (message.type === "signals:update") {
+          setSignals(message.data || EMPTY_SIGNALS);
+        } else if (message.type === "teacher:presence") {
+          setTeacherOnline(message.data?.online !== false);
+        } else if (message.type === "answers:update") {
+          // A late update for a slide the teacher already left must not replace the new one.
+          if (message.data && String(message.data.slideId) === currentSlideIdRef.current) {
+            setAnswerSummary(message.data);
+          }
         } else if (message.type === "roster:update") {
           setRoster(message.data?.roster || []);
         } else if (message.type === "results:revealed") {
@@ -241,8 +279,22 @@ export default function useLiveLessonSocket(sessionId, role) {
         requestId,
       }));
     };
-    const onVisibility = () => emitPresence(document.visibilityState === "hidden");
+    // A phone that comes back online or back to the lesson tab reconnects at once instead of
+    // waiting out the backoff.
+    const reconnectNow = () => {
+      if (disposed) return;
+      const current = socketRef.current;
+      if (current && (current.readyState === WebSocket.OPEN || current.readyState === WebSocket.CONNECTING)) return;
+      window.clearTimeout(reconnectTimer);
+      reconnectAttempt = 0;
+      connect();
+    };
+    const onVisibility = () => {
+      emitPresence(document.visibilityState === "hidden");
+      if (document.visibilityState === "visible") reconnectNow();
+    };
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("online", reconnectNow);
 
     return () => {
       disposed = true;
@@ -256,6 +308,7 @@ export default function useLiveLessonSocket(sessionId, role) {
         y: null,
       });
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("online", reconnectNow);
       socket?.close();
       for (const pending of pendingRequests.values()) {
         window.clearTimeout(pending.timeout);
@@ -351,6 +404,9 @@ export default function useLiveLessonSocket(sessionId, role) {
   return {
     state,
     roster,
+    answerSummary,
+    signals,
+    teacherOnline,
     connection,
     error,
     sendAction,

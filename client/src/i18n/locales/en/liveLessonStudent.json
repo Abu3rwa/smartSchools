@@ -1,0 +1,69 @@
+{
+  "answer": {
+    "submit": "Submit answer",
+    "submitting": "Submitting…",
+    "writeHere": "Write your answer here.",
+    "wordCount": "Words: {{count}}",
+    "atLeast": " · write at least {{count}}",
+    "atMost": " · no more than {{count}}",
+    "notOpen": "This question is not open for answers yet.",
+    "writtenLater": "Your teacher reads written answers after the lesson.",
+    "sentCanChange": "Answer sent. You can change it until your teacher releases the answers.",
+    "sentLocked": "Answer submitted. It is locked until your teacher reveals the results.",
+    "change": "Change answer",
+    "chooseThenSubmit": "Tap an answer to choose it, then submit."
+  },
+  "review": {
+    "yourAnswer": "Your answer",
+    "yourAnswerCorrect": "Your answer · Correct",
+    "correctAnswer": "Correct answer",
+    "missed": "Missed",
+    "notCorrect": "Not correct",
+    "correctMatch": "Correct match: {{text}}",
+    "goesAt": "Goes at position {{position}}",
+    "correctWord": "Correct: {{text}}",
+    "correctNumber": "Correct: {{text}}",
+    "noAnswer": "No answer",
+    "listLabel": "Your answers, marked"
+  },
+  "result": {
+    "correct": "Your answer was correct",
+    "wrong": "Your answer was not correct",
+    "partly": "Partly correct",
+    "pending": "Your teacher will mark this answer",
+    "notAnswered": "You did not answer",
+    "marks": "{{earned}} of {{max}} marks",
+    "explanation": "Explanation"
+  },
+  "status": {
+    "yourAnswer": "YOUR ANSWER",
+    "trueFalse": "TRUE OR FALSE",
+    "open": "Answers open",
+    "openTimer": "Answers open · {{time}} left",
+    "revealed": "Results revealed",
+    "waiting": "Waiting for teacher"
+  },
+  "signals": {
+    "title": "Tell your teacher",
+    "stuck": "I'm stuck",
+    "tooFast": "Too fast",
+    "help": "Only your teacher sees this. Tap again to clear it."
+  },
+  "banner": {
+    "teacherAway": "Your teacher is reconnecting",
+    "teacherAwayHelp": "Stay on this page. The lesson carries on as soon as they are back.",
+    "paused": "Lesson paused",
+    "pausedHelp": "Your teacher will resume the lesson shortly.",
+    "ended": "This live lesson has ended. Your teacher can now review the session.",
+    "meetingTitle": "Your class has an online meeting",
+    "meetingHelp": "Keep the Live Lesson open while you join the meeting.",
+    "meetingJoin": "Join meeting",
+    "waitingTitle": "Waiting for your teacher",
+    "waitingHelp": "Your lesson will appear here as soon as the teacher starts."
+  },
+  "popup": {
+    "join": "Join lesson",
+    "joining": "Joining…",
+    "joinFailed": "Could not join this live lesson. Please try again."
+  }
+}

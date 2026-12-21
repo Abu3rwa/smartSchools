@@ -79,16 +79,22 @@ test("an unrevealed question never exposes the result to the student", async (t)
   assert.deepEqual(state.myAnswer, { selectedOptionId: "b" });
 });
 
-test("no viewer payload carries speaker notes, the key or the explanation", async (t) => {
+test("no viewer payload carries speaker notes or the key, and the explanation waits for release", async (t) => {
   t.mock.method(LiveResponse, "findOne", () => ({
     select: () => ({ lean: async () => null }),
   }));
 
-  const serialized = JSON.stringify(
-    await getStateForUser(sessionFixture(), { role: "student", _id: "student-1" }),
+  const open = JSON.stringify(
+    await getStateForUser(sessionFixture({ revealed: false }), { role: "student", _id: "student-1" }),
   );
-  assert.equal(serialized.includes("Ask a child"), false);
-  assert.equal(serialized.includes("Counting on from two"), false);
+  assert.equal(open.includes("Ask a child"), false);
+  assert.equal(open.includes("Counting on from two"), false, "no explanation while the question is open");
+  assert.equal(open.includes("correctOptionId"), false);
+
+  // After release the student sees the teacher's explanation (Abdu's decision, 19 Dec 2026).
+  const released = await getStateForUser(sessionFixture(), { role: "student", _id: "student-1" });
+  assert.equal(JSON.stringify(released).includes("Ask a child"), false);
+  assert.equal(released.myExplanation, "Counting on from two gives four.");
 
   const shared = buildSharedState(sessionFixture());
   const staff = applyStaffExtras(
@@ -225,4 +231,20 @@ test("a revealed matching answer shows each statement, the student's match and t
     { selectedOptionId: "a", isCorrect: true, score: 1 },
   );
   assert.equal(mcq.myReview, undefined);
+});
+
+test("after release a student gets marks and an in-place review for each answer kind", async () => {
+  const session = sessionFixture();
+  session.questionMarks = [{ slideId, maxMarks: 2 }];
+  const wrong = applyStudentAnswer(buildSharedState(session, { groupId: null }), { selectedOptionId: "b", isCorrect: false, score: 0 });
+  assert.deepEqual(wrong.myMarks, { earned: 0, max: 2 });
+  assert.deepEqual(wrong.myReview, { type: "choice", correctOptionIds: ["a"], chosen: ["b"] });
+
+  const right = applyStudentAnswer(buildSharedState(session, { groupId: null }), { selectedOptionId: "a", isCorrect: true, score: 1 });
+  assert.deepEqual(right.myMarks, { earned: 2, max: 2 });
+
+  const open = applyStudentAnswer(buildSharedState(sessionFixture({ revealed: false }), { groupId: null }), { selectedOptionId: "b", isCorrect: false, score: 0 });
+  assert.equal("myReview" in open, false);
+  assert.equal("myMarks" in open, false);
+  assert.equal("myExplanation" in open, false);
 });

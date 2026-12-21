@@ -18,6 +18,8 @@ const liveSessionSchema = new Schema(
     joinCode: { type: String, required: true, unique: true, uppercase: true, minlength: 6, maxlength: 6 },
     status: { type: String, enum: ["waiting", "live", "ended"], default: "waiting", index: true },
     replayAvailable: { type: Boolean, default: false },
+    // The teacher's own note after the lesson ("slide 6 needed reteach"), shown before the next start.
+    teacherNote: { type: String, maxlength: 1000, default: "" },
     scheduledAt: { type: Date },
     meetingUrl: { type: String, trim: true, maxlength: 2048, default: "" },
     timerDurationMinutes: { type: Number, min: 0, max: 240, default: 0 },
@@ -52,6 +54,10 @@ const liveSessionSchema = new Schema(
 );
 
 liveSessionSchema.index({ school: 1, teacherId: 1, createdAt: -1 });
+// "Last time" for a lesson, and a lesson's session history.
+liveSessionSchema.index({ school: 1, lessonId: 1, status: 1, endedAt: -1 });
+// A class's live and recent sessions: the student join list and the class reports.
+liveSessionSchema.index({ school: 1, classId: 1, status: 1, startedAt: -1 });
 liveSessionSchema.plugin(tenantIsolationPlugin);
 
 export default mongoose.models.LiveSession || mongoose.model("LiveSession", liveSessionSchema);

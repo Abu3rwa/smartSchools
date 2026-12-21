@@ -67,6 +67,10 @@ test("a student joining gets the lesson state without it being re-sent to the re
     rosterSnapshot: [{ studentId: "student-1", name: "A" }, { studentId: "student-2", name: "B" }],
     startedAt: new Date(),
     createdAt: new Date(),
+    set(path, value) {
+      this[path] = value;
+    },
+    unmarkModified: () => undefined,
   };
   const chain = (value) => {
     const query = { select: () => query, setOptions: () => query, lean: () => query, sort: () => query };

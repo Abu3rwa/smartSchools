@@ -11,6 +11,7 @@ import {
 } from "react-icons/hi2";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import api from "../../config/api";
+import ReportNextSteps from "./components/ReportNextSteps";
 import { selectUser } from "../../store/slices/authSlice";
 import LiveLessonSlide from "../../components/liveLessons/LiveLessonSlide";
 import LiveSessionMarkSheet from "../../components/liveLessons/LiveSessionMarkSheet";
@@ -547,6 +548,9 @@ const LiveLessonReviewPage = ({ mode }) => {
             ))}
           </nav>
           <div className="live-report-panel" role="region" aria-label="Overview" hidden={reportTab !== "overview"}>
+            {report.session.status === "ended" && report.session.isOwner && (
+              <ReportNextSteps sessionId={sessionId} initialNote={report.session.teacherNote || ""} />
+            )}
             <section className="live-review-card live-report-overview">
               <div className="live-report-section-heading">
                 <div><h2>Lesson at a glance</h2><p>Participation and marking status for this session.</p></div>

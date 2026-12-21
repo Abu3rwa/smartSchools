@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useFeatureNamespaces } from "../../i18n/useFeatureNamespaces";
+import LiveAnswerReview from "./LiveAnswerReview.jsx";
 import { isLiveWrittenKind } from "../../constants/liveLessonQuestionKinds.js";
 import FillInBlankAnswerInput from "../assessment/FillInBlankAnswerInput.jsx";
 import MatchingAnswerInput from "../assessment/MatchingAnswerInput.jsx";
@@ -15,13 +17,55 @@ import {
 } from "../../utils/liveLessonStudentAnswer.js";
 import "./LiveStudentAnswer.css";
 
+const vibrate = () => {
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate([120, 60, 120]);
+    }
+  } catch {
+    // Some browsers refuse vibration without a recent tap; the colours still show the mistake.
+  }
+};
+
+/** True when the released review shows any mistake: a wrong pick, a missed choice or a wrong part. */
+export const reviewHasMistake = (review) => {
+  if (!review) return false;
+  if (review.type === "choice") {
+    const chosen = new Set(review.chosen || []);
+    const correct = new Set(review.correctOptionIds || []);
+    return [...chosen].some((id) => !correct.has(id)) || [...correct].some((id) => !chosen.has(id));
+  }
+  if (review.type === "numeric") return !review.matched;
+  return (review.rows || []).some((row) => !(row.matched ?? row.inPlace));
+};
+
+/** How one option reads once the answers are released. */
+const choiceState = (review, optionId) => {
+  if (!review || review.type !== "choice") return "";
+  const chosen = (review.chosen || []).includes(optionId);
+  const correct = (review.correctOptionIds || []).includes(optionId);
+  if (chosen && correct) return "right";
+  if (chosen) return "wrong";
+  if (correct) return "key";
+  return "faded";
+};
+
 /**
- * One card, one input per answer kind. The choices keep the live lesson's own tap-to-answer buttons,
- * because a single click is the whole answer there; every other kind builds up a response and hands
- * it over deliberately. Once the answer is in, the student reads back what they gave, since the
- * session locks it until the teacher reveals the results.
+ * One card, one input per answer kind. Choices are tapped to choose and then submitted, so a
+ * mis-tap never sends an answer. Once the teacher releases the answers the card shows the result
+ * in place: the student's choice green or red (with a shake and a short vibration when wrong) and
+ * the correct answer green and underlined, so the mistake is visible at a glance.
  */
-const LiveStudentAnswer = ({ question, answer = null, canAnswer = false, submitting = false, onSubmit }) => {
+const LiveStudentAnswer = ({
+  question,
+  answer = null,
+  canAnswer = false,
+  submitting = false,
+  onSubmit,
+  review = null,
+  revealed = false,
+}) => {
+  const { t } = useFeatureNamespaces("liveLessonStudent");
   const [draft, setDraft] = useState(() => liveAnswerDraft(question, answer));
   const presented = liveAnswerQuestion(question);
   // The presented question carries the resolved kind, so a lesson written before kinds existed
@@ -31,33 +75,73 @@ const LiveStudentAnswer = ({ question, answer = null, canAnswer = false, submitt
   const locked = !canAnswer || submitting;
   const sent = answered ? describeLiveStudentAnswer(question, answer) : "";
   const words = countLiveAnswerWords(draft);
+  const showReview = revealed && Boolean(review);
+  const mistake = showReview && reviewHasMistake(review);
+  const vibratedRef = useRef(false);
+
+  useEffect(() => {
+    if (mistake && !vibratedRef.current) {
+      vibratedRef.current = true;
+      vibrate();
+    }
+  }, [mistake]);
 
   const submit = () => {
     if (!isLiveAnswerReady(question, draft)) return;
     onSubmit(buildLiveAnswerPayload(question, draft));
   };
 
-  if (kind === "mcq" || kind === "tf") {
+  const reviewTag = (state) => ({
+    right: t("review.yourAnswerCorrect"),
+    wrong: t("review.yourAnswer"),
+    key: kind === "multi_select" ? t("review.missed") : t("review.correctAnswer"),
+  }[state] || "");
+
+  if ((kind === "mcq" || kind === "tf") || (kind === "multi_select" && showReview)) {
     const chosen = answered ? liveAnswerDraft(question, answer) : draft;
+    const single = kind !== "multi_select";
     return (
-      <div className="live-answer-options">
-        {presented.options.map((option) => (
+      <div className="live-answer-choices">
+        <div className="live-answer-options" role={showReview ? "list" : undefined} aria-label={showReview ? t("review.listLabel") : undefined}>
+          {presented.options.map((option) => {
+            const state = showReview ? choiceState(review, option.id) : "";
+            const selected = !showReview && single && option.id === chosen;
+            return (
+              <button
+                type="button"
+                key={option.id}
+                role={showReview ? "listitem" : undefined}
+                className={`live-answer-option ${selected ? "selected" : ""} ${state ? `review-${state}` : ""}`}
+                aria-pressed={showReview ? undefined : selected}
+                disabled={showReview || !canAnswer || submitting}
+                onClick={() => setDraft(option.id)}
+              >
+                <span>{state === "right" || state === "key" ? "✓" : state === "wrong" ? "✕" : option.label}</span>
+                <span className="live-answer-option-text" dir="auto">{option.text}</span>
+                {reviewTag(state) && <em className={`live-answer-review-tag ${state}`}>{reviewTag(state)}</em>}
+              </button>
+            );
+          })}
+        </div>
+        {single && !showReview && canAnswer && (
           <button
             type="button"
-            key={option.id}
-            className={`live-answer-option ${option.id === chosen ? "selected" : ""}`}
-            disabled={!canAnswer || submitting}
-            onClick={() => {
-              setDraft(option.id);
-              onSubmit({ selectedOptionId: option.id });
-            }}
+            className="live-answer-submit"
+            disabled={submitting || !draft || (answered && draft === liveAnswerDraft(question, answer))}
+            onClick={() => onSubmit({ selectedOptionId: draft })}
           >
-            <span>{option.label}</span>
-            {option.text}
+            {submitting ? t("answer.submitting") : t("answer.submit")}
           </button>
-        ))}
+        )}
+        {single && !showReview && canAnswer && !draft && (
+          <p className="live-answer-count">{t("answer.chooseThenSubmit")}</p>
+        )}
       </div>
     );
+  }
+
+  if (showReview && ["matching", "ordering", "blanks", "numeric"].includes(review.type)) {
+    return <LiveAnswerReview review={review} />;
   }
 
   const input = {
@@ -86,7 +170,7 @@ const LiveStudentAnswer = ({ question, answer = null, canAnswer = false, submitt
           <p className="live-answer-given">{sent}</p>
           {isLiveWrittenKind(kind) && (
             <p className="live-answer-count">
-              Your teacher reads written answers after the lesson.
+              {t("answer.writtenLater")}
             </p>
           )}
         </>
@@ -100,13 +184,13 @@ const LiveStudentAnswer = ({ question, answer = null, canAnswer = false, submitt
                 rows={5}
                 maxLength={4000}
                 value={draft}
-                placeholder="Write your answer here."
+                placeholder={t("answer.writeHere")}
                 onChange={(event) => setDraft(event.target.value)}
               />
               <p className="live-answer-count">
-                {words} {words === 1 ? "word" : "words"}
-                {question.minWords ? ` · write at least ${question.minWords}` : ""}
-                {question.maxWords ? ` · no more than ${question.maxWords}` : ""}
+                {t("answer.wordCount", { count: words })}
+                {question.minWords ? t("answer.atLeast", { count: question.minWords }) : ""}
+                {question.maxWords ? t("answer.atMost", { count: question.maxWords }) : ""}
               </p>
             </fieldset>
           ) : (
@@ -115,7 +199,7 @@ const LiveStudentAnswer = ({ question, answer = null, canAnswer = false, submitt
             <fieldset className="live-answer-body" disabled={locked}>
               {input || (
                 <p className="live-answer-given">
-                  This question is not open for answers yet.
+                  {t("answer.notOpen")}
                 </p>
               )}
             </fieldset>
@@ -126,7 +210,7 @@ const LiveStudentAnswer = ({ question, answer = null, canAnswer = false, submitt
             disabled={!canAnswer || submitting || !isLiveAnswerReady(question, draft)}
             onClick={submit}
           >
-            {submitting ? "Submitting…" : "Submit answer"}
+            {submitting ? t("answer.submitting") : t("answer.submit")}
           </button>
         </>
       )}

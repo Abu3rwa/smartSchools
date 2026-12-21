@@ -43,6 +43,7 @@ const LessonsListView = ({
   onOpenOrganizeDialog,
   onRemoveShortcut,
   onExportLesson,
+  onDuplicateLesson,
   onShareLesson,
   onToggleLessonDone,
   onOpenMoveDialog,
@@ -299,6 +300,7 @@ const LessonsListView = ({
       onOrganize={onOpenOrganizeDialog}
       onRemoveShortcut={onRemoveShortcut}
       onExport={onExportLesson}
+      onDuplicate={onDuplicateLesson}
       onShare={onShareLesson}
       onToggleDone={onToggleLessonDone}
       onMove={onOpenMoveDialog}

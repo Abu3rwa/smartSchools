@@ -22,6 +22,7 @@ import { isTeacherOnlySender } from "../services/senderPolicy.js";
 import { assertLiveLessonHtmlSafe } from "../services/liveLessonHtmlSafety.js";
 import { generateChargesForSession } from "../services/sessionBillingService.js";
 import {
+  flushLiveEvents,
   appendLiveEvent,
   formatRoster,
   getSessionStudents,
@@ -83,7 +84,7 @@ import { paletteSettings } from "../config/liveLessonPalettes.js";
 import { isModelPriced } from "../config/aiPricing.js";
 import logger from "../utils/logger.js";
 
-const findOwnedSession = async (req, res) => {
+export const findOwnedSession = async (req, res) => {
   if (!validId(req.params.id)) {
     res.status(400).json({ success: false, message: "Invalid session ID." });
     return null;
@@ -1624,6 +1625,7 @@ export const endLiveSession = asyncHandler(async (req, res) => {
   if (!isOwner && !canEndOthersSession) {
     return res.status(403).json({ success: false, message: "Only the session owner can end this live lesson." });
   }
+  await flushLiveEvents(session._id);
   if (session.status !== "live") {
     return res.status(409).json({ success: false, message: "Only a live session can be ended." });
   }
@@ -2224,6 +2226,7 @@ const buildLiveSessionReportData = async (req, session, { studentIds = [] } = {}
       status: session.status,
       replayAvailable: session.replayAvailable === true,
       isOwner: String(session.teacherId) === String(req.user._id),
+      teacherNote: session.teacherNote || "",
       class: classDoc,
       subject: session.lessonSnapshot.subject || "",
       subjectId: session.lessonSnapshot.subjectId || null,

@@ -51,9 +51,13 @@ export default function LiveLessonSlide({
   allowScripts = false,
   hideHtmlHeader = false,
 }) {
+  // Built from the slide's HTML only: a new state message carries a new slide object
+  // for the same slide, and rebuilding the document would restart its animations and activities.
+  const slideType = slide?.type;
+  const slideHtml = slide?.html;
   const htmlDocument = useMemo(
-    () => slide?.type === "html" ? makeSlideDocument(slide.html, language, allowScripts) : "",
-    [allowScripts, language, slide],
+    () => slideType === "html" ? makeSlideDocument(slideHtml, language, allowScripts) : "",
+    [allowScripts, language, slideType, slideHtml],
   );
 
   if (!slide)
