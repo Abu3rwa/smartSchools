@@ -81,7 +81,7 @@
 
 /* Released results, shown in place. */
 .live-answer-choices { display: grid; gap: 0.6rem; }
-.live-answer-option-text { flex: 1; text-align: start; }
+.live-answer-option-text { flex: 1 1 auto; min-width: 0; text-align: start; overflow-wrap: break-word; }
 .live-answer-option.review-right,
 .live-answer-option.review-key { border: 2px solid #2f9e6a !important; background: #e3f5ea !important; opacity: 1 !important; }
 .live-answer-option.review-key .live-answer-option-text { text-decoration: underline; text-decoration-color: #2f9e6a; text-decoration-thickness: 2px; text-underline-offset: 4px; }
