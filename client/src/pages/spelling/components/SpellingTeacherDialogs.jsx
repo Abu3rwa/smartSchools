@@ -79,24 +79,28 @@ export const StudentSessionsDialog = ({ student, sessions, loading = false, erro
     );
 };
 
-export const ConfirmDialog = ({ dialog, onClose }) => (
-    <Dialog open={dialog.open} onClose={onClose} maxWidth="xs" fullWidth>
-        <DialogTitle>{dialog.title}</DialogTitle>
-        <DialogContent><Typography>{dialog.description}</Typography></DialogContent>
-        <DialogActions>
-            <Button onClick={onClose}>Cancel</Button>
-            <Button
-                color="error"
-                variant="contained"
-                onClick={() => { dialog.onConfirm?.(); onClose(); }}
-            >
-                Confirm
-            </Button>
-        </DialogActions>
-    </Dialog>
-);
+export const ConfirmDialog = ({ dialog, onClose }) => {
+    const { t } = useTranslation('spelling');
+    return (
+        <Dialog open={dialog.open} onClose={onClose} maxWidth="xs" fullWidth>
+            <DialogTitle>{dialog.title}</DialogTitle>
+            <DialogContent><Typography>{dialog.description}</Typography></DialogContent>
+            <DialogActions>
+                <Button onClick={onClose}>{t('cancel')}</Button>
+                <Button
+                    color={dialog.confirmColor || 'error'}
+                    variant="contained"
+                    onClick={() => { dialog.onConfirm?.(); onClose(); }}
+                >
+                    {dialog.confirmLabel || t('confirmAction')}
+                </Button>
+            </DialogActions>
+        </Dialog>
+    );
+};
 
 export const EndSessionPassageReviewDialog = ({ review, rowActionLoadingId, onClose, onEnd }) => {
+    const { t } = useTranslation('spelling');
     const studentId = review?.student?._id;
     const isEnding = Boolean(studentId && rowActionLoadingId === studentId);
 
@@ -109,24 +113,24 @@ export const EndSessionPassageReviewDialog = ({ review, rowActionLoadingId, onCl
             maxWidth="md"
             fullWidth
         >
-            <DialogTitle>Previously sent practice passage</DialogTitle>
+            <DialogTitle>{t('sentPassageTitle')}</DialogTitle>
             <DialogContent dividers>
                 {review && <Stack spacing={1.5}>
                     <Typography variant="subtitle2">
                         {review.student.firstName} {review.student.lastName}
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
-                        This passage was already sent to the selected student/guardians. It cannot be edited or recalled, but a new passage can be generated later for additional practice.
+                        {t('sentPassageExplanation')}
                     </Typography>
                     <Box sx={{ maxHeight: 360, overflowY: 'auto', p: 2, bgcolor: 'action.hover', borderRadius: 1, whiteSpace: 'pre-wrap' }}>
-                        <Typography component="div">{review.passage.content}</Typography>
+                        <Typography component="div" dir="auto">{review.passage.content}</Typography>
                     </Box>
                 </Stack>}
             </DialogContent>
             <DialogActions>
-                <Button onClick={onClose} disabled={isEnding}>Cancel</Button>
+                <Button onClick={onClose} disabled={isEnding}>{t('cancel')}</Button>
                 <Button color="error" variant="contained" disabled={isEnding} onClick={onEnd}>
-                    {isEnding ? 'Ending...' : 'End active session'}
+                    {isEnding ? t('endingSession') : t('endActiveSession')}
                 </Button>
             </DialogActions>
         </Dialog>

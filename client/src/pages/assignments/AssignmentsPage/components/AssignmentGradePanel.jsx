@@ -1,11 +1,33 @@
+import { useRef } from "react";
 import { HiOutlineCheckCircle, HiOutlineDownload } from "react-icons/hi";
 import { useTranslation } from "react-i18next";
+import useFocusTrap from "../../../../hooks/useFocusTrap";
+import {
+  getMarkState,
+  getRowMaxMarks,
+  isMarkError,
+  summarizeGradeEntry,
+} from "../utils/gradeEntry";
 import { canBuildQuizResultCard } from "../utils/quizResultCard";
 
-const AssignmentGradePanel = ({
+const MARK_ERROR_KEYS = {
+  notNumber: "assignments:gradePanel.markNotNumber",
+  negative: "assignments:gradePanel.markNegative",
+  aboveMax: "assignments:gradePanel.markAboveMax",
+};
+
+const isBlank = (value) =>
+  value === "" || value === null || value === undefined;
+
+const GradeDialog = ({
   gradingAssignment,
   gradeStudents,
+  shownStudents,
   gradeRows,
+  savedGradeRows,
+  ungradedOnly,
+  onShowOnly,
+  isBehaviorOpen,
   onGradeChange,
   onToggleExcuse,
   excuseBusyStudentId,
@@ -19,7 +41,47 @@ const AssignmentGradePanel = ({
   resultCardStudentId = null,
 }) => {
   const { t } = useTranslation(["assignments"]);
-  if (!gradingAssignment) return null;
+  const dialogRef = useRef(null);
+  // Scoring behavior opens a second dialog; focus comes back to its button.
+  const behaviorButtonRef = useRef(null);
+  useFocusTrap({
+    active: !isBehaviorOpen,
+    containerRef: dialogRef,
+    initialFocusRef: behaviorButtonRef,
+    onEscape: onClose,
+  });
+
+  const summary = summarizeGradeEntry(
+    gradeStudents,
+    gradeRows,
+    gradingAssignment,
+  );
+  const isLoaded = savedGradeRows !== null;
+  const invalidCount = readOnly ? 0 : summary.invalidIds.length;
+
+  const markInputs = () =>
+    Array.from(
+      dialogRef.current.querySelectorAll("input[data-mark-for]:not(:disabled)"),
+    );
+
+  const onMarkKeyDown = (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    const inputs = markInputs();
+    const next = inputs[inputs.indexOf(event.currentTarget) + 1];
+    next?.focus();
+    next?.select();
+  };
+
+  const onSave = () => {
+    if (invalidCount > 0) {
+      markInputs()
+        .find((input) => input.dataset.markFor === summary.invalidIds[0])
+        ?.focus();
+      return;
+    }
+    onSubmitGrades();
+  };
 
   // A quiz's marks come from the quiz; only its remarks can be written here.
   const canEditRemarks = (row) =>
@@ -30,10 +92,11 @@ const AssignmentGradePanel = ({
       canEditRemarks(gradeRows[student.id] || {}),
     );
 
-  // Quiz remarks send no notifications, so they get the plain saving label.
-  const savingLabel = readOnly
-    ? t("assignments:gradePanel.saving")
-    : t("assignments:gradePanel.savingProgress");
+  // Quiz remarks never send notifications.
+  const willNotify = !readOnly && gradingAssignment.notifyOnGrade !== false;
+  const savingLabel = willNotify
+    ? t("assignments:gradePanel.savingProgress")
+    : t("assignments:gradePanel.saving");
 
   const linkedLessons = Array.isArray(gradingAssignment.lessonPlans)
     ? gradingAssignment.lessonPlans
@@ -49,6 +112,7 @@ const AssignmentGradePanel = ({
         aria-hidden="true"
       />
       <div
+        ref={dialogRef}
         className="grade-panel card"
         role="dialog"
         aria-modal="true"
@@ -64,6 +128,7 @@ const AssignmentGradePanel = ({
             type="button"
             className="btn btn-outline btn-sm"
             onClick={onClose}
+            disabled={submitting}
           >
             {t("assignments:common.close")}
           </button>
@@ -77,6 +142,30 @@ const AssignmentGradePanel = ({
               })}
             </strong>{" "}
             {linkedLessons.map((lesson) => lesson.title || lesson.id).join(", ")}
+          </div>
+        )}
+
+        {!readOnly && isLoaded && (
+          <div className="grade-panel__summary">
+            <span role="status">
+              {t("assignments:gradePanel.gradedCount", {
+                graded: summary.graded,
+                total: summary.total,
+              })}
+            </span>
+            <label className="grade-panel__filter">
+              <input
+                type="checkbox"
+                checked={ungradedOnly}
+                disabled={!ungradedOnly && summary.ungradedIds.length === 0}
+                onChange={(event) =>
+                  onShowOnly(
+                    event.target.checked ? new Set(summary.ungradedIds) : null,
+                  )
+                }
+              />
+              {t("assignments:gradePanel.ungradedOnly")}
+            </label>
           </div>
         )}
 
@@ -94,14 +183,35 @@ const AssignmentGradePanel = ({
               </tr>
             </thead>
             <tbody>
-              {gradeStudents.map((student) => {
+              {shownStudents.map((student) => {
                 const row = gradeRows[student.id] || {};
                 const isExcused = row.excused === true;
                 const isBusy = excuseBusyStudentId === student.id;
-                const hasMarks =
-                  row.marks !== "" &&
-                  row.marks !== null &&
-                  row.marks !== undefined;
+                const maxMarks = getRowMaxMarks(row, gradingAssignment);
+                const markState = getMarkState(row, maxMarks);
+                const hasMarkError =
+                  !readOnly && !isExcused && isMarkError(markState);
+                const savedMarks = savedGradeRows?.[student.id]?.marks;
+                const needsMarkNote =
+                  !readOnly && !isExcused && markState === "blank";
+                let markNote = "";
+                if (hasMarkError) {
+                  markNote = t(MARK_ERROR_KEYS[markState], { max: maxMarks });
+                } else if (needsMarkNote && !isBlank(savedMarks)) {
+                  markNote = t("assignments:gradePanel.savedMarkStays", {
+                    marks: savedMarks,
+                  });
+                } else if (needsMarkNote && String(row.remarks || "").trim()) {
+                  markNote = t("assignments:gradePanel.remarkNeedsMark");
+                }
+                const markNoteId = `grade-mark-note-${student.id}`;
+                const onMarkInput = (event) =>
+                  onGradeChange(
+                    student.id,
+                    "marks",
+                    event.target.value,
+                    event.target.validity.badInput,
+                  );
                 const studentName =
                   student.fullName ||
                   `${student.firstName} ${student.lastName}`;
@@ -118,18 +228,42 @@ const AssignmentGradePanel = ({
                       {studentName}
                     </td>
                     <td data-label={t("assignments:gradePanel.columns.marks")}>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        min={0}
-                        max={gradingAssignment.maxMarks}
-                        value={row.marks ?? ""}
-                        onChange={(event) =>
-                          onGradeChange(student.id, "marks", event.target.value)
-                        }
-                        disabled={readOnly || isExcused}
-                        aria-label={`${t("assignments:gradePanel.columns.marks")}: ${studentName}`}
-                      />
+                      <div className="grade-panel__mark">
+                        {/* onInput also fires for text the field can't read. */}
+                        <input
+                          type="number"
+                          dir="ltr"
+                          inputMode="decimal"
+                          min={0}
+                          max={maxMarks}
+                          step="any"
+                          data-mark-for={student.id}
+                          value={row.marks ?? ""}
+                          onInput={onMarkInput}
+                          onChange={onMarkInput}
+                          onKeyDown={onMarkKeyDown}
+                          disabled={readOnly || isExcused}
+                          aria-label={t("assignments:gradePanel.marksOutOf", {
+                            max: maxMarks,
+                            name: studentName,
+                          })}
+                          aria-invalid={hasMarkError || undefined}
+                          aria-describedby={markNote ? markNoteId : undefined}
+                        />
+                        <span className="grade-panel__max" aria-hidden="true">
+                          {t("assignments:gradePanel.maxMarks", {
+                            max: maxMarks,
+                          })}
+                        </span>
+                      </div>
+                      {markNote && (
+                        <p
+                          id={markNoteId}
+                          className={`grade-panel__note${hasMarkError ? " grade-panel__note--error" : ""}`}
+                        >
+                          {markNote}
+                        </p>
+                      )}
                     </td>
                     <td data-label={t("assignments:gradePanel.columns.remarks")}>
                       <input
@@ -150,7 +284,10 @@ const AssignmentGradePanel = ({
                         <button
                           type="button"
                           className="btn btn-outline btn-sm grade-panel__behavior"
-                          onClick={() => onOpenBehavior(student)}
+                          onClick={(event) => {
+                            behaviorButtonRef.current = event.currentTarget;
+                            onOpenBehavior(student);
+                          }}
                           disabled={isExcused}
                         >
                           {t("assignments:gradePanel.scoreBehavior")}
@@ -203,7 +340,7 @@ const AssignmentGradePanel = ({
                             </button>
                           )}
                         </div>
-                      ) : hasMarks ? (
+                      ) : markState === "valid" ? (
                         <HiOutlineCheckCircle className="status-icon success" />
                       ) : onToggleExcuse ? (
                         <button
@@ -261,7 +398,7 @@ const AssignmentGradePanel = ({
             <button
               type="button"
               className="btn btn-primary"
-              onClick={onSubmitGrades}
+              onClick={onSave}
               disabled={submitting}
             >
               {submitting
@@ -270,11 +407,29 @@ const AssignmentGradePanel = ({
                   ? t("assignments:gradePanel.saveRemarks")
                   : t("assignments:gradePanel.save")}
             </button>
+            {!readOnly && (
+              <div className="grade-panel__save-notes">
+                <p className="grade-panel__fix" role="status">
+                  {invalidCount > 0 &&
+                    t("assignments:gradePanel.fixMarks", {
+                      count: invalidCount,
+                    })}
+                </p>
+                {willNotify && (
+                  <p>{t("assignments:gradePanel.notifyHint")}</p>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
     </>
   );
 };
+
+const AssignmentGradePanel = (props) =>
+  props.gradingAssignment ? (
+    <GradeDialog key={props.gradingAssignment.id} {...props} />
+  ) : null;
 
 export default AssignmentGradePanel;

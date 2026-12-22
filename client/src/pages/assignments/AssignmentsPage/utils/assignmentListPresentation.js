@@ -53,6 +53,10 @@ export const getUngradedCount = (assignment) =>
           Number(assignment?.progress?.gradedCount || 0),
       );
 
+/** Open work that still has students without a mark. */
+export const isAwaitingGrading = (assignment) =>
+  OPEN_STATUSES.has(assignment?.status) && getUngradedCount(assignment) > 0;
+
 export const getAssignmentMetrics = (assignments = [], now = new Date()) => {
   const statusCounts = getStatusCounts(assignments);
   const today = startOfDay(now);
@@ -78,10 +82,9 @@ export const getAssignmentMetrics = (assignments = [], now = new Date()) => {
       )
         overdue += 1;
     }
-    if (OPEN_STATUSES.has(assignment.status)) {
-      const remaining = getUngradedCount(assignment);
-      awaitingGrading += remaining;
-      if (remaining > 0) assignmentsAwaitingGrading += 1;
+    if (isAwaitingGrading(assignment)) {
+      awaitingGrading += getUngradedCount(assignment);
+      assignmentsAwaitingGrading += 1;
     }
   }
 
@@ -109,6 +112,7 @@ export const filterAndSortAssignments = ({
   search = "",
   sortKey = "dueDate",
   month = null,
+  awaitingOnly = false,
   language = "en",
 } = {}) => {
   const query = String(search || "")
@@ -119,6 +123,7 @@ export const filterAndSortAssignments = ({
     Number.isInteger(monthNumber) && monthNumber >= 1 && monthNumber <= 12;
   const filtered = assignments.filter((assignment) => {
     if (status !== "all" && assignment.status !== status) return false;
+    if (awaitingOnly && !isAwaitingGrading(assignment)) return false;
     if (hasMonthFilter) {
       const monthDate = getAssignmentMonthDate(assignment);
       if (!monthDate || monthDate.getMonth() + 1 !== monthNumber) return false;
@@ -210,9 +215,11 @@ export const getAssignmentDuePresentation = (assignment, { language, t }) => {
     getUngradedCount(assignment) > 0
   ) {
     return {
-      main: t("assignments:due.overdueByDays", {
+      main: `${t("assignments:due.dueDaysAgo", {
         count: Math.abs(daysUntilDue),
-      }),
+      })} · ${t("assignments:due.toGrade", {
+        count: getUngradedCount(assignment),
+      })}`,
       sub: t("assignments:due.wasDue", { date: fullDate }),
       tone: "overdue",
     };

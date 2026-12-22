@@ -25,7 +25,7 @@ test("completed published assignment is not presented as overdue", () => {
   const due = getAssignmentDuePresentation(assignment, { language: "en", t });
 
   assert.notEqual(due.tone, "overdue");
-  assert.notEqual(due.main, "assignments:due.overdueByDays:4");
+  assert.doesNotMatch(due.main, /dueDaysAgo|toGrade/);
 });
 
 test("published assignment with pending students remains overdue", () => {
@@ -37,7 +37,10 @@ test("published assignment with pending students remains overdue", () => {
 
   const due = getAssignmentDuePresentation(assignment, { language: "en", t });
 
-  assert.equal(due.main, "assignments:due.overdueByDays:4");
+  assert.equal(
+    due.main,
+    "assignments:due.dueDaysAgo:4 · assignments:due.toGrade:1",
+  );
   assert.equal(due.tone, "overdue");
 });
 
@@ -56,6 +59,32 @@ test("overdue summary excludes completed assignments", () => {
   ]).overdue;
 
   assert.equal(overdue, 1);
+});
+
+test("awaiting grading lists exactly the assignments its number counts", () => {
+  const row = (id, status, gradedCount, extra = {}) => ({
+    id,
+    status,
+    dueDate: new Date(2026, Number(id) - 1, 5),
+    progress: { studentCount: 3, gradedCount },
+    ...extra,
+  });
+  const assignments = [
+    row("1", "published", 1),
+    row("5", "closed", 0),
+    row("6", "published", 3),
+    row("7", "draft", 0),
+    row("8", "archived", 0),
+    row("9", "published", 0, { isGraded: false }),
+  ];
+
+  const listed = filterAndSortAssignments({ assignments, awaitingOnly: true });
+
+  assert.deepEqual(listed.map((assignment) => assignment.id), ["1", "5"]);
+  assert.equal(
+    getAssignmentMetrics(assignments).assignmentsAwaitingGrading,
+    listed.length,
+  );
 });
 
 const monthRows = [

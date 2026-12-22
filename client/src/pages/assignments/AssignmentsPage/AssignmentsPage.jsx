@@ -31,11 +31,16 @@ import ClassworkBehaviorModal from "../../../components/grades/ClassworkBehavior
 import useAssignmentsPageState from "./hooks/useAssignmentsPageState";
 import useGoogleClassroom from "./hooks/useGoogleClassroom";
 import googleFormsService from "../../../services/googleFormsService";
+import { buildPublishConfirmation } from "./utils/publishConfirmation";
+import { getChangedStudentIds, getRowMaxMarks } from "./utils/gradeEntry";
 import { googleConnectionNotice } from "./utils/googleConnectionNotice";
+import useFocusTrap from "../../../hooks/useFocusTrap";
 import { isClassworkAssignment } from "../../../components/grades/classworkBehaviorUtils";
 import {
   filterAndSortAssignments,
   getAssignmentMetrics,
+  getStatusCounts,
+  isAwaitingGrading,
 } from "./utils/assignmentListPresentation";
 import {
   normalizeGradeStudentsFromClassStudents,
@@ -60,6 +65,13 @@ const AssignmentsPage = () => {
   const myClasses = useSelector(selectMyClasses);
   const academicYear = useSelector(selectCurrentAcademicYear);
   const user = useSelector(selectUser);
+  const openGradingId = useRef(null);
+  const behaviorDialogRef = useRef(null);
+  // Rows as last loaded; null until they load, or if loading fails.
+  const [savedGradeRows, setSavedGradeRows] = useState(null);
+  // Students shown by "Ungraded only", fixed when it is switched on so a row
+  // stays put while its mark is being typed.
+  const [ungradedFilterIds, setUngradedFilterIds] = useState(null);
   const [behaviorStudent, setBehaviorStudent] = useState(null);
   const [resultCardStudentId, setResultCardStudentId] = useState(null);
   const [googleFormResults, setGoogleFormResults] = useState(null);
@@ -83,6 +95,10 @@ const AssignmentsPage = () => {
   const [selectedMonth, setSelectedMonth] = useState(
     () => new Date().getMonth() + 1,
   );
+  // The view to go back to while only work awaiting grading is listed.
+  const [viewBeforeAwaiting, setViewBeforeAwaiting] = useState(null);
+  const awaitingOnly = viewBeforeAwaiting !== null;
+  const awaitingPillRef = useRef(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [bulkBusy, setBulkBusy] = useState("");
@@ -176,16 +192,26 @@ const AssignmentsPage = () => {
         search: searchTerm,
         sortKey,
         month: selectedMonth,
+        awaitingOnly,
         language: i18n.language,
       }),
     [
       assignments,
+      awaitingOnly,
       i18n.language,
       searchTerm,
       selectedMonth,
       selectedStatus,
       sortKey,
     ],
+  );
+
+  const statusCounts = useMemo(
+    () =>
+      awaitingOnly
+        ? getStatusCounts(assignments.filter(isAwaitingGrading))
+        : metrics.statusCounts,
+    [assignments, awaitingOnly, metrics.statusCounts],
   );
 
   const pageCount = Math.max(
@@ -311,6 +337,7 @@ const AssignmentsPage = () => {
     selectedClass,
     selectedSubject,
     selectedMonth,
+    awaitingOnly,
   ]);
 
   useEffect(() => {
@@ -350,10 +377,42 @@ const AssignmentsPage = () => {
     setSelectedMonth(value ? Number(value) : "");
   };
 
+  const clearAwaitingFilter = () => {
+    if (!viewBeforeAwaiting) return;
+    setSelectedStatus(viewBeforeAwaiting.status);
+    setSelectedMonth(viewBeforeAwaiting.month);
+    setSortKey(viewBeforeAwaiting.sortKey);
+    setViewBeforeAwaiting(null);
+  };
+
+  const toggleAwaitingFilter = () => {
+    if (awaitingOnly && activeTab === "assignments") {
+      clearAwaitingFilter();
+      return;
+    }
+    setActiveTab("assignments");
+    if (!awaitingOnly) {
+      setViewBeforeAwaiting({
+        status: selectedStatus,
+        month: selectedMonth,
+        sortKey,
+      });
+    }
+    setSelectedStatus("all");
+    setSelectedMonth("");
+    setSearchTerm("");
+    setSortKey("needsGrading");
+  };
+
   const openCreateDrawer = () => {
     setActiveTab("assignments");
     setEditingAssignment(null);
     resetForm();
+    // The type list shows its first option, so the form must hold it too.
+    setForm((prev) => ({
+      ...prev,
+      assignmentTypeId: assignmentTypes[0]?.id || "",
+    }));
     setCreateFormOpen(true);
   };
 
@@ -533,15 +592,19 @@ const AssignmentsPage = () => {
       pendingDriveFiles.length > 0 &&
       publishNow &&
       (!editingAssignment?.id || editingAssignment.status !== "published");
-    if (postToClassroom) {
-      const confirmed = window.confirm(
-        t("assignments:classroom.confirmPost", {
-          course: classroom.mapping?.courseName || "",
-          email: classroom.connection.email || "",
-        }),
-      );
-      if (!confirmed) return;
-    }
+    const confirmation = buildPublishConfirmation({
+      t,
+      publishing: publishNow && editingAssignment?.status !== "published",
+      notifyOnAssign: form.notifyOnAssign,
+      notifyAudience: form.notifyAudience,
+      classroomPost: postToClassroom
+        ? {
+            course: classroom.mapping?.courseName || "",
+            email: classroom.connection.email || "",
+          }
+        : null,
+    });
+    if (confirmation && !window.confirm(confirmation)) return;
 
     setSubmitting(true);
     try {
@@ -1268,8 +1331,11 @@ const AssignmentsPage = () => {
   };
 
   const openGradePanel = async (assignment) => {
+    openGradingId.current = assignment.id;
     setGradingAssignment(assignment);
     setGradeRows({});
+    setSavedGradeRows(null);
+    setUngradedFilterIds(null);
     setGradeStudents([]);
 
     dispatch(fetchStudentsByClass(assignment.class?.id || selectedClass));
@@ -1278,6 +1344,7 @@ const AssignmentsPage = () => {
       const response = await assignmentService.getAssignmentGradebook(
         assignment.id,
       );
+      if (openGradingId.current !== assignment.id) return;
       const rows = response?.data?.rows || [];
       const nextRows = {};
       const nextStudents = [];
@@ -1297,8 +1364,10 @@ const AssignmentsPage = () => {
       });
 
       setGradeRows(nextRows);
+      setSavedGradeRows(nextRows);
       setGradeStudents(sortGradeStudentsByName(nextStudents));
     } catch (error) {
+      if (openGradingId.current !== assignment.id) return;
       toast.error(
         error.response?.data?.message ||
           t("assignments:toasts.loadGradesFailed"),
@@ -1306,14 +1375,33 @@ const AssignmentsPage = () => {
     }
   };
 
-  const onGradeChange = (studentId, field, value) => {
+  const onGradeChange = (studentId, field, value, unreadable = false) => {
     setGradeRows((prev) => ({
       ...prev,
       [studentId]: {
         ...prev[studentId],
         [field]: value,
+        ...(field === "marks" ? { marksUnreadable: unreadable } : {}),
       },
     }));
+  };
+
+  const closeGradePanel = () => {
+    openGradingId.current = null;
+    setGradingAssignment(null);
+  };
+
+  const requestCloseGradePanel = () => {
+    if (submittingGrades) return;
+    const changed = getChangedStudentIds(gradeRows, savedGradeRows).length;
+    if (
+      changed > 0 &&
+      !window.confirm(
+        t("assignments:gradePanel.unsavedConfirm", { count: changed }),
+      )
+    )
+      return;
+    closeGradePanel();
   };
 
   const onToggleExcuse = async (student) => {
@@ -1373,7 +1461,7 @@ const AssignmentsPage = () => {
       .map(([studentId, row]) => ({
         studentId,
         marks: Number(row.marks),
-        maxMarks: Number(row.maxMarks || gradingAssignment.maxMarks || 10),
+        maxMarks: getRowMaxMarks(row, gradingAssignment),
         remarks: String(row.remarks || "").trim(),
       }));
 
@@ -1389,7 +1477,7 @@ const AssignmentsPage = () => {
         sendNotifications: true,
       });
       toast.success(t("assignments:toasts.gradesSaved"));
-      setGradingAssignment(null);
+      closeGradePanel();
       await fetchAssignments();
     } catch (error) {
       toast.error(
@@ -1416,7 +1504,7 @@ const AssignmentsPage = () => {
     try {
       await assignmentService.saveQuizRemarks(gradingAssignment.id, rows);
       toast.success(t("assignments:toasts.remarksSaved"));
-      setGradingAssignment(null);
+      closeGradePanel();
     } catch (error) {
       toast.error(
         error.response?.data?.message ||
@@ -1450,6 +1538,16 @@ const AssignmentsPage = () => {
     }
   };
 
+  const shownGradeStudents = ungradedFilterIds
+    ? gradeStudents.filter((student) => ungradedFilterIds.has(student.id))
+    : gradeStudents;
+
+  useFocusTrap({
+    active: Boolean(behaviorStudent),
+    containerRef: behaviorDialogRef,
+    onEscape: () => setBehaviorStudent(null),
+  });
+
   const applyBehaviorScore = (student, result) => {
     onGradeChange(student.id, "marks", result.marks);
     onGradeChange(student.id, "remarks", result.remarks);
@@ -1458,10 +1556,10 @@ const AssignmentsPage = () => {
   const applyBehaviorAndNext = (result) => {
     if (!behaviorStudent) return;
     applyBehaviorScore(behaviorStudent, result);
-    const currentIndex = gradeStudents.findIndex(
+    const currentIndex = shownGradeStudents.findIndex(
       (student) => student.id === behaviorStudent.id,
     );
-    setBehaviorStudent(gradeStudents[currentIndex + 1] || null);
+    setBehaviorStudent(shownGradeStudents[currentIndex + 1] || null);
   };
 
   useEffect(() => {
@@ -1518,11 +1616,9 @@ const AssignmentsPage = () => {
             tab === "integrations" ? "assignments" : "integrations",
           )
         }
-        onSortNeedsGrading={() => {
-          setActiveTab("assignments");
-          setSelectedStatus("all");
-          setSortKey("needsGrading");
-        }}
+        awaitingOnly={awaitingOnly}
+        onToggleAwaiting={toggleAwaitingFilter}
+        awaitingPillRef={awaitingPillRef}
         onSortDueDate={() => {
           setActiveTab("assignments");
           setSortKey("dueDate");
@@ -1538,7 +1634,12 @@ const AssignmentsPage = () => {
           assignments={assignments}
           rows={pagedAssignments}
           loading={loading}
-          statusCounts={metrics.statusCounts}
+          statusCounts={statusCounts}
+          awaitingOnly={awaitingOnly}
+          onClearAwaiting={() => {
+            clearAwaitingFilter();
+            awaitingPillRef.current?.focus();
+          }}
           selectedStatus={selectedStatus}
           onStatusChange={setSelectedStatus}
           sortKey={sortKey}
@@ -1587,6 +1688,10 @@ const AssignmentsPage = () => {
           onSubjectChange={handleSubjectChange}
           isEditing={Boolean(editingAssignment)}
           editingAssignmentId={editingAssignment?.id || null}
+          publishesOnSave={
+            !editingAssignment ||
+            (form.publishNow && editingAssignment.status !== "published")
+          }
           onCancelEdit={onCancelEdit}
           onClose={onCancelEdit}
           onSubmit={onCreateAssignment}
@@ -1629,11 +1734,16 @@ const AssignmentsPage = () => {
         <AssignmentGradePanel
           gradingAssignment={gradingAssignment}
           gradeStudents={gradeStudents}
+          shownStudents={shownGradeStudents}
           gradeRows={gradeRows}
+          savedGradeRows={savedGradeRows}
+          ungradedOnly={ungradedFilterIds !== null}
+          onShowOnly={setUngradedFilterIds}
+          isBehaviorOpen={Boolean(behaviorStudent)}
           onGradeChange={onGradeChange}
           onToggleExcuse={onToggleExcuse}
           excuseBusyStudentId={excuseBusyStudentId}
-          onClose={() => setGradingAssignment(null)}
+          onClose={requestCloseGradePanel}
           onSubmitGrades={
             gradingAssignment?.inAppQuiz?.standardAssignmentId
               ? onSubmitQuizRemarks
@@ -1676,25 +1786,27 @@ const AssignmentsPage = () => {
       )}
 
       {behaviorStudent && isClassworkAssignment(gradingAssignment) && (
-        <ClassworkBehaviorModal
-          key={behaviorStudent.id}
-          student={behaviorStudent}
-          currentRow={gradeRows[behaviorStudent.id]}
-          maxMarks={gradingAssignment.maxMarks}
-          userId={user?.id || user?._id}
-          onClose={() => setBehaviorStudent(null)}
-          onApply={(result) => {
-            applyBehaviorScore(behaviorStudent, result);
-            setBehaviorStudent(null);
-          }}
-          onApplyNext={applyBehaviorAndNext}
-          hasNext={
-            gradeStudents.findIndex(
-              (student) => student.id === behaviorStudent.id,
-            ) <
-            gradeStudents.length - 1
-          }
-        />
+        <div ref={behaviorDialogRef}>
+          <ClassworkBehaviorModal
+            key={behaviorStudent.id}
+            student={behaviorStudent}
+            currentRow={gradeRows[behaviorStudent.id]}
+            maxMarks={gradingAssignment.maxMarks}
+            userId={user?.id || user?._id}
+            onClose={() => setBehaviorStudent(null)}
+            onApply={(result) => {
+              applyBehaviorScore(behaviorStudent, result);
+              setBehaviorStudent(null);
+            }}
+            onApplyNext={applyBehaviorAndNext}
+            hasNext={
+              shownGradeStudents.findIndex(
+                (student) => student.id === behaviorStudent.id,
+              ) <
+              shownGradeStudents.length - 1
+            }
+          />
+        </div>
       )}
     </div>
   );

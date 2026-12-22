@@ -15,6 +15,7 @@ import SpellingSettingsTab from './components/SpellingSettingsTab';
 import RaisedHandsPopup from './components/RaisedHandsPopup';
 import { ConfirmDialog, EndSessionPassageReviewDialog, PassageDeliveryDialog, StudentSessionsDialog } from './components/SpellingTeacherDialogs';
 import { PASSAGE_STATUS_COLOR, isSkippedSpellingAttempt } from './components/spellingTeacherConstants';
+import { resumeWeekForGrade } from './utils/rosterRows';
 import { fetchClass, fetchClasses, selectClassStudents, selectClasses, selectClassesLoading, selectCurrentClass } from '../../store/slices/classSlice';
 import {
     fetchSpellingCurrentItem,
@@ -97,7 +98,7 @@ const SpellingTeacherPage = () => {
         setMessageSeverity(severity);
     }, []);
 
-    const requestConfirm = (title, description, onConfirm) => setConfirmDialog({ open: true, title, description, onConfirm });
+    const requestConfirm = (title, description, onConfirm, options = {}) => setConfirmDialog({ open: true, title, description, onConfirm, ...options });
     const closeConfirm = () => setConfirmDialog({ open: false, title: '', description: '', onConfirm: null });
 
     const selectedStudent = useMemo(
@@ -171,13 +172,13 @@ const SpellingTeacherPage = () => {
             setActiveSessionMap(map);
         } catch (error) {
             if (showLoading) {
-                notify(error.response?.data?.message || 'Unable to load active spelling sessions.', 'error');
+                notify(error.response?.data?.message || t('activeSessionsLoadError'), 'error');
             }
         } finally {
             activeSessionRequestRef.current = false;
             if (showLoading) setOverviewLoading(false);
         }
-    }, [classStudents, notify]);
+    }, [classStudents, notify, t]);
 
     useEffect(() => {
         if (!classId || !classStudents.length) {
@@ -207,24 +208,42 @@ const SpellingTeacherPage = () => {
         }
     };
 
-    const updateRowLevel = async (student, field, value) => {
-        const currentLevel = rowLevels[student._id] || { grade: '', week: '' };
-        const nextLevel = { ...currentLevel, [field]: value };
-        if (field === 'grade') {
-            const savedProgress = student.spelling?.progressByGrade?.find((progress) => progress.grade === value);
-            nextLevel.week = savedProgress?.week || 1;
-        }
-        if (!nextLevel.grade || !nextLevel.week) return;
+    const saveStudentGrade = async (student, grade, expectedWeek) => {
         setSavingRowId(student._id);
         try {
-            await api.patch(`/spelling/students/${student._id}/placement`, { grade: nextLevel.grade });
-            setRowLevels((current) => ({ ...current, [student._id]: nextLevel }));
+            const response = await api.patch(`/spelling/students/${student._id}/placement`, { grade });
+            const saved = response.data?.data?.spelling;
+            setRowLevels((current) => ({
+                ...current,
+                [student._id]: { grade, week: saved?.currentWeek || expectedWeek, progressByGrade: saved?.progressByGrade }
+            }));
             notify(t('studentLevelSaved'), 'success');
         } catch (error) {
             notify(error.response?.data?.message || t('studentLevelSaveError'), 'error');
         } finally {
             setSavingRowId(null);
         }
+    };
+
+    const confirmGradeChange = (student, grade, currentWeek) => {
+        if (!grade) return;
+        const level = rowLevels[student._id] || { grade: '' };
+        const newWeek = resumeWeekForGrade(student, grade, level.progressByGrade);
+        const descriptionKey = !level.grade
+            ? 'gradeChangeFirstDescription'
+            : currentWeek ? 'gradeChangeDescription' : 'gradeChangeNoWeekDescription';
+        requestConfirm(
+            t('gradeChangeTitle'),
+            t(descriptionKey, {
+                name: `${student.firstName} ${student.lastName}`,
+                oldGrade: level.grade,
+                oldWeek: currentWeek,
+                newGrade: grade,
+                newWeek
+            }),
+            () => saveStudentGrade(student, grade, newWeek),
+            { confirmLabel: t('changeGrade'), confirmColor: 'primary' }
+        );
     };
 
     useEffect(() => {
@@ -332,7 +351,7 @@ const SpellingTeacherPage = () => {
             await loadActiveSessions({ showLoading: false });
             return false;
         } catch (error) {
-            notify(error.response?.data?.message || 'Unable to start the session.', 'error');
+            notify(error.response?.data?.message || t('sessionError'), 'error');
             return false;
         } finally {
             setRowActionLoadingId(null);
@@ -391,11 +410,11 @@ const SpellingTeacherPage = () => {
                 const response = await api.get(`/spelling/sessions/${rowActiveSession._id}/passage`);
                 const sentPassage = response.data?.data;
                 if (sentPassage?.status !== 'sent' || !String(sentPassage.content || '').trim()) {
-                    throw new Error('Sent passage text is unavailable. The active session was not ended.');
+                    throw new Error(t('sentPassageUnavailable'));
                 }
                 setEndSessionPassageReview({ student, session: rowActiveSession, passage: sentPassage });
             } catch (error) {
-                notify(error.response?.data?.message || error.message || 'Unable to load the sent passage. The active session was not ended.', 'error');
+                notify(error.response?.data?.message || error.message || t('sentPassageLoadError'), 'error');
             } finally {
                 setRowActionLoadingId(null);
             }
@@ -403,8 +422,8 @@ const SpellingTeacherPage = () => {
         }
 
         requestConfirm(
-            'End active session?',
-            `This will end ${student.firstName || 'this student'}'s in-progress spelling session. This cannot be undone.`,
+            t('endActiveSessionTitle'),
+            t('endActiveSessionDescription', { name: student.firstName || t('student') }),
             () => performEndRowActiveSession(student, rowActiveSession)
         );
     };
@@ -492,8 +511,8 @@ const SpellingTeacherPage = () => {
     const handleEndSessionExplicitly = () => {
         if (!activeSession) return;
         requestConfirm(
-            'End this session?',
-            'The student has not finished. Ending this session will complete it now and it cannot be resumed.',
+            t('endSessionTitle'),
+            t('endSessionDescription'),
             async () => {
                 if (activeSession.status === 'in-progress') {
                     await dispatch(endSpellingSession({ sessionId: activeSession._id, reason: 'teacher-ended' }));
@@ -881,7 +900,7 @@ const SpellingTeacherPage = () => {
                     rowActionLoadingId={rowActionLoadingId}
                     savingRowId={savingRowId}
                     exportingRowId={exportingRowId}
-                    onUpdateRowLevel={updateRowLevel}
+                    onUpdateRowLevel={confirmGradeChange}
                     onOpenSessionReview={openSessionReview}
                     onViewStudentSessions={loadStudentHistory}
                     onEndActiveSession={endRowActiveSession}

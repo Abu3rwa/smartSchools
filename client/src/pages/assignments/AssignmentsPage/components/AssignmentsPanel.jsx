@@ -1,4 +1,4 @@
-import { HiOutlineChevronLeft, HiOutlineChevronRight } from 'react-icons/hi';
+import { HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineX } from 'react-icons/hi';
 import { useTranslation } from 'react-i18next';
 import AssignmentsTable from './AssignmentsTable';
 import AssignmentsToolbar from './AssignmentsToolbar';
@@ -11,6 +11,8 @@ const AssignmentsPanel = ({
     rows,
     loading,
     statusCounts,
+    awaitingOnly = false,
+    onClearAwaiting,
     selectedStatus,
     onStatusChange,
     sortKey,
@@ -53,59 +55,136 @@ const AssignmentsPanel = ({
     const tabs = STATUS_TABS.filter((status) => status !== 'archived' || statusCounts.archived > 0);
 
     return (
-        <section className="assignments-panel" aria-label={t('assignments:table.title')}>
-            <div className="assignments-panel__head">
-                <div
-                    className="assignments-status-tabs"
-                    role="group"
-                    aria-label={t('assignments:toolbar.filterByStatus')}
-                >
-                    {tabs.map((status) => (
-                        <button
-                            key={status}
-                            type="button"
-                            className={`assignments-status-tab${selectedStatus === status ? ' is-active' : ''}`}
-                            aria-pressed={selectedStatus === status}
-                            onClick={() => onStatusChange(status)}
-                        >
-                            {t(`assignments:status.${status}`)}
-                            <span className="assignments-status-tab__count">
-                                {statusCounts[status] || 0}
-                            </span>
-                        </button>
-                    ))}
+        <>
+            <section className="assignments-panel" aria-label={t('assignments:table.title')}>
+                <div className="assignments-panel__head">
+                    <div
+                        className="assignments-status-tabs"
+                        role="group"
+                        aria-label={t('assignments:toolbar.filterByStatus')}
+                    >
+                        {tabs.map((status) => (
+                            <button
+                                key={status}
+                                type="button"
+                                className={`assignments-status-tab${selectedStatus === status ? ' is-active' : ''}`}
+                                aria-pressed={selectedStatus === status}
+                                onClick={() => onStatusChange(status)}
+                            >
+                                {t(`assignments:status.${status}`)}
+                                <span className="assignments-status-tab__count">
+                                    {statusCounts[status] || 0}
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+
+                    <div className="assignments-panel__filters">
+                        <AssignmentsToolbar
+                            searchTerm={searchTerm}
+                            onSearchChange={onSearchChange}
+                            selectedClass={selectedClass}
+                            onClassChange={onClassChange}
+                            availableClasses={availableClasses}
+                            selectedSubject={selectedSubject}
+                            onSubjectChange={onSubjectChange}
+                            availableSubjects={availableSubjects}
+                            selectedMonth={selectedMonth}
+                            onMonthChange={onMonthChange}
+                        />
+
+                        <label className="assignments-sort">
+                            <select
+                                value={sortKey}
+                                onChange={(event) => onSortChange(event.target.value)}
+                                aria-label={t('assignments:toolbar.sortBy')}
+                            >
+                                <option value="dueDate">{t('assignments:toolbar.sortDueDate')}</option>
+                                <option value="created">{t('assignments:toolbar.sortCreated')}</option>
+                                <option value="title">{t('assignments:toolbar.sortTitle')}</option>
+                                <option value="needsGrading">{t('assignments:toolbar.sortNeedsGrading')}</option>
+                            </select>
+                        </label>
+                    </div>
                 </div>
 
-                <AssignmentsToolbar
-                    searchTerm={searchTerm}
-                    onSearchChange={onSearchChange}
-                    selectedClass={selectedClass}
-                    onClassChange={onClassChange}
-                    availableClasses={availableClasses}
-                    selectedSubject={selectedSubject}
-                    onSubjectChange={onSubjectChange}
-                    availableSubjects={availableSubjects}
-                    selectedMonth={selectedMonth}
-                    onMonthChange={onMonthChange}
+                {awaitingOnly && (
+                    <div className="assignments-active-filter" role="status">
+                        <span>{t('assignments:toolbar.awaitingFilter')}</span>
+                        <button type="button" onClick={onClearAwaiting}>
+                            <HiOutlineX aria-hidden="true" />
+                            {t('assignments:toolbar.clearFilter')}
+                        </button>
+                    </div>
+                )}
+
+                <AssignmentsTable
+                    loading={loading}
+                    rows={rows}
+                    canCreateAssignments={canCreateAssignments}
+                    selectedIds={selectedIds}
+                    onToggleSelected={onToggleSelected}
+                    onToggleSelectAll={onToggleSelectAll}
+                    allVisibleSelected={allVisibleSelected}
+                    someVisibleSelected={someVisibleSelected}
+                    awaitingOnly={awaitingOnly}
+                    onStartCreate={onStartCreate}
+                    actions={actions}
                 />
 
-                <label className="assignments-sort">
-                    <select
-                        value={sortKey}
-                        onChange={(event) => onSortChange(event.target.value)}
-                        aria-label={t('assignments:toolbar.sortBy')}
-                    >
-                        <option value="dueDate">{t('assignments:toolbar.sortDueDate')}</option>
-                        <option value="created">{t('assignments:toolbar.sortCreated')}</option>
-                        <option value="title">{t('assignments:toolbar.sortTitle')}</option>
-                        <option value="needsGrading">{t('assignments:toolbar.sortNeedsGrading')}</option>
-                    </select>
-                </label>
-            </div>
+                {!loading && filteredCount > 0 && (
+                    <div className="assignments-panel__foot">
+                        <span>
+                            {t('assignments:pagination.showing', { from, to, total: filteredCount })}
+                        </span>
+                        {pageCount > 1 && (
+                            <nav className="assignments-pager" aria-label={t('assignments:pagination.label')}>
+                                <button
+                                    type="button"
+                                    onClick={() => onPageChange(page - 1)}
+                                    disabled={page <= 1}
+                                    aria-label={t('assignments:pagination.previous')}
+                                >
+                                    <HiOutlineChevronLeft aria-hidden="true" />
+                                </button>
+                                {getPageNumbers(page, pageCount).map((pageNumber, index) => (
+                                    typeof pageNumber === 'number' ? (
+                                        <button
+                                            key={pageNumber}
+                                            type="button"
+                                            className={pageNumber === page ? 'is-current' : ''}
+                                            aria-current={pageNumber === page ? 'page' : undefined}
+                                            onClick={() => onPageChange(pageNumber)}
+                                        >
+                                            {pageNumber}
+                                        </button>
+                                    ) : (
+                                        <span className="assignments-pager__ellipsis" key={`${pageNumber}-${index}`}>
+                                            …
+                                        </span>
+                                    )
+                                ))}
+                                <button
+                                    type="button"
+                                    onClick={() => onPageChange(page + 1)}
+                                    disabled={page >= pageCount}
+                                    aria-label={t('assignments:pagination.next')}
+                                >
+                                    <HiOutlineChevronRight aria-hidden="true" />
+                                </button>
+                            </nav>
+                        )}
+                    </div>
+                )}
+            </section>
 
             {selectedIds.size > 0 && (
-                <div className="assignments-bulkbar">
-                    <strong>
+                <div
+                    className="assignments-bulkbar"
+                    role="group"
+                    aria-label={t('assignments:toolbar.bulkActions')}
+                >
+                    <strong role="status">
                         {t('assignments:toolbar.selected', { count: selectedIds.size })}
                     </strong>
                     {selectedDraftCount > 0 && (
@@ -150,65 +229,7 @@ const AssignmentsPanel = ({
                     </button>
                 </div>
             )}
-
-            <AssignmentsTable
-                loading={loading}
-                rows={rows}
-                canCreateAssignments={canCreateAssignments}
-                selectedIds={selectedIds}
-                onToggleSelected={onToggleSelected}
-                onToggleSelectAll={onToggleSelectAll}
-                allVisibleSelected={allVisibleSelected}
-                someVisibleSelected={someVisibleSelected}
-                onStartCreate={onStartCreate}
-                actions={actions}
-            />
-
-            {!loading && filteredCount > 0 && (
-                <div className="assignments-panel__foot">
-                    <span>
-                        {t('assignments:pagination.showing', { from, to, total: filteredCount })}
-                    </span>
-                    {pageCount > 1 && (
-                        <nav className="assignments-pager" aria-label={t('assignments:pagination.label')}>
-                            <button
-                                type="button"
-                                onClick={() => onPageChange(page - 1)}
-                                disabled={page <= 1}
-                                aria-label={t('assignments:pagination.previous')}
-                            >
-                                <HiOutlineChevronLeft aria-hidden="true" />
-                            </button>
-                            {getPageNumbers(page, pageCount).map((pageNumber, index) => (
-                                typeof pageNumber === 'number' ? (
-                                    <button
-                                        key={pageNumber}
-                                        type="button"
-                                        className={pageNumber === page ? 'is-current' : ''}
-                                        aria-current={pageNumber === page ? 'page' : undefined}
-                                        onClick={() => onPageChange(pageNumber)}
-                                    >
-                                        {pageNumber}
-                                    </button>
-                                ) : (
-                                    <span className="assignments-pager__ellipsis" key={`${pageNumber}-${index}`}>
-                                        …
-                                    </span>
-                                )
-                            ))}
-                            <button
-                                type="button"
-                                onClick={() => onPageChange(page + 1)}
-                                disabled={page >= pageCount}
-                                aria-label={t('assignments:pagination.next')}
-                            >
-                                <HiOutlineChevronRight aria-hidden="true" />
-                            </button>
-                        </nav>
-                    )}
-                </div>
-            )}
-        </section>
+        </>
     );
 };
 

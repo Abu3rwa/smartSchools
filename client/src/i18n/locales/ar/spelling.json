@@ -41,7 +41,6 @@
   "importCounts": "تم حفظ الاستيراد. الكلمات المضافة: {{added}}، المحدّثة: {{changed}}، المؤرشفة: {{removed}}.",
   "creating": "جارٍ الإنشاء...",
   "studentId": "معرّف الطالب: {{id}}",
-  "startStudentSession": "بدء اختبار الطالب",
   "launchFormalTestNow": "بدء اختبار الإملاء الرسمي الآن",
   "scheduleFormalTest": "جدولة اختبار الإملاء الرسمي",
   "scheduleFormalTestDescription": "اختر موعد إتاحة اختبار الإملاء المُقيّم الذاتي لـ {{name}}.",
@@ -113,6 +112,7 @@
   "previewError": "تعذرت معاينة قائمة الكلمات.",
   "importError": "تعذر استيراد قائمة الكلمات.",
   "sessionError": "تعذر بدء الاختبار.",
+  "sessionStarted": "بدأت جلسة الإملاء لـ {{name}}.",
   "attemptError": "تعذر تسجيل المحاولة.",
   "classCreated": "تم إنشاء اختبارات لـ {{count}} طلاب في {{className}}.",
   "classStopped": "تم إنشاء {{count}} اختبارات قبل توقف عملية الفصل."
@@ -182,7 +182,6 @@
   ,"replaceExistingWarning": "ستتم إزالة جميع الكلمات الحالية لهذه الصفوف واستبدالها بهذا الملف. يتم الاحتفاظ بسجل إنجاز الطلاب والتقارير، ولا تُطرح الكلمات الموجودة في القائمتين مرة أخرى. أنهِ الجلسات النشطة لهذه الصفوف أولاً."
   ,"replaceList": "استبدال قائمة الكلمات"
   ,"replacedWords": "تم استبدال قائمة الكلمات: {{inserted}} جديدة، {{kept}} محتفظ بها، {{removed}} قديمة محذوفة."
-  ,"activeSessionOtherGrade": "الجلسة النشطة في {{grade}}"
   ,"studentCurrentWeek": "الأسبوع {{week}}"
   ,"exportPdfPrint": "تصدير PDF / طباعة"
   ,"preparingPrint": "جارٍ تجهيز التقرير..."
@@ -218,7 +217,51 @@
   ,"removeCurriculumWordTitle": "إزالة كلمة من المنهج؟"
   ,"removeCurriculumWordMessage": "هل تريد إزالة «{{word}}» من {{grade}}، الأسبوع {{week}}، {{category}}؟ سيؤثر ذلك في المنهج المشترك للجميع."
   ,"cancel": "إلغاء"
-  ,"removingWord": "جارٍ إزالة الكلمة..."
+  ,"actions": "الإجراءات"
+  ,"mistakes": "الأخطاء"
+  ,"sessionStatus": "حالة الجلسة"
+  ,"gradeAndWeek": "صف الإملاء والأسبوع"
+  ,"showCurrentWords": "إظهار الكلمات الحالية"
+  ,"loadingSessions": "جارٍ تحميل الجلسات..."
+  ,"noStudentsInClass": "لا يوجد طلاب في هذا الفصل بعد."
+  ,"noActiveSession": "لا توجد جلسة"
+  ,"startSession": "بدء الجلسة"
+  ,"openSession": "فتح الجلسة"
+  ,"openGradeSession": "فتح جلسة {{grade}}"
+  ,"modeSelfServe": "ذاتي"
+  ,"assignedLiveGrade": "المحدد: {{assigned}} · المباشر: {{live}}"
+  ,"assignedScheduledGrade": "المحدد: {{assigned}} · المجدول: {{live}}"
+  ,"moreStudentActions": "إجراءات أخرى للطالب"
+  ,"moreActionsFor": "إجراءات أخرى لـ {{name}}"
+  ,"spellingGradeFor": "صف الإملاء لـ {{name}}"
+  ,"mistakesValue_zero": "لا أخطاء"
+  ,"mistakesValue_one": "خطأ واحد"
+  ,"mistakesValue_two": "خطآن"
+  ,"mistakesValue_few": "{{count}} أخطاء"
+  ,"mistakesValue_many": "{{count}} خطأً"
+  ,"mistakesValue_other": "{{count}} خطأ"
+  ,"sortBy": "ترتيب حسب"
+  ,"sortClassOrder": "ترتيب الفصل"
+  ,"sortNameAsc": "الاسم (أ–ي)"
+  ,"sortNameDesc": "الاسم (ي–أ)"
+  ,"sortMostMistakes": "الأكثر أخطاءً"
+  ,"sortFewestMistakes": "الأقل أخطاءً"
+  ,"gradeChangeTitle": "تغيير صف الإملاء؟"
+  ,"gradeChangeDescription": "هل تريد نقل {{name}} من {{oldGrade}} (الأسبوع {{oldWeek}}) إلى {{newGrade}}؟ سيتابع من الأسبوع {{newWeek}} في {{newGrade}}."
+  ,"gradeChangeNoWeekDescription": "هل تريد نقل {{name}} من {{oldGrade}} إلى {{newGrade}}؟ سيتابع من الأسبوع {{newWeek}} في {{newGrade}}."
+  ,"gradeChangeFirstDescription": "هل تريد تحديد {{newGrade}} صفًا لإملاء {{name}}؟ سيبدأ من الأسبوع {{newWeek}} في {{newGrade}}."
+  ,"changeGrade": "تغيير الصف"
+  ,"confirmAction": "تأكيد"
+  ,"activeSessionsLoadError": "تعذّر تحميل جلسات الإملاء النشطة."
+  ,"sentPassageUnavailable": "نص القطعة المرسلة غير متاح. لم تُنهَ الجلسة النشطة."
+  ,"sentPassageLoadError": "تعذّر تحميل القطعة المرسلة. لم تُنهَ الجلسة النشطة."
+  ,"endActiveSessionTitle": "إنهاء الجلسة النشطة؟"
+  ,"endActiveSessionDescription": "سيؤدي هذا إلى إنهاء جلسة الإملاء الجارية لـ {{name}}. لا يمكن التراجع."
+  ,"endSessionTitle": "إنهاء هذه الجلسة؟"
+  ,"endSessionDescription": "لم ينتهِ الطالب بعد. سيؤدي إنهاء الجلسة إلى إكمالها الآن ولا يمكن استئنافها."
+  ,"sentPassageTitle": "قطعة التدريب المرسلة سابقًا"
+  ,"sentPassageExplanation": "أُرسلت هذه القطعة بالفعل إلى الطالب/أولياء الأمور. لا يمكن تعديلها أو سحبها، لكن يمكن إنشاء قطعة جديدة لاحقًا لمزيد من التدريب."
+  ,"endingSession": "جارٍ الإنهاء..."
   ,"removeWord": "إزالة الكلمة"
   ,"chooseCsvFile": "اختيار ملف CSV"
   ,"dropCsvHere": "اسحب ملف CSV وأفلته هنا، أو اختر ملفًا."

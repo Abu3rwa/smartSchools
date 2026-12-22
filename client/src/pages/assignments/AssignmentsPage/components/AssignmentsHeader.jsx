@@ -12,7 +12,9 @@ const AssignmentsHeader = ({
     integrationsOpen,
     onCreateAssignment,
     onToggleIntegrations,
-    onSortNeedsGrading,
+    awaitingOnly = false,
+    onToggleAwaiting,
+    awaitingPillRef,
     onSortDueDate,
 }) => {
     const { t } = useTranslation(['assignments']);
@@ -20,11 +22,13 @@ const AssignmentsHeader = ({
     const pills = [
         {
             key: 'grading',
-            value: metrics?.awaitingGrading ?? 0,
+            value: metrics?.assignmentsAwaitingGrading ?? 0,
             label: t('assignments:overview.awaitingGrading'),
             icon: HiOutlinePencilAlt,
             tone: 'rose',
-            onClick: onSortNeedsGrading,
+            pressed: awaitingOnly,
+            ref: awaitingPillRef,
+            onClick: onToggleAwaiting,
         },
         {
             key: 'due',
@@ -46,8 +50,10 @@ const AssignmentsHeader = ({
                     return (
                         <button
                             key={pill.key}
+                            ref={pill.ref}
                             type="button"
-                            className={`assignments-pill${hot ? ` assignments-pill--${pill.tone}` : ''}`}
+                            className={`assignments-pill${hot ? ` assignments-pill--${pill.tone}` : ''}${pill.pressed ? ' is-pressed' : ''}`}
+                            aria-pressed={pill.pressed}
                             onClick={pill.onClick}
                         >
                             <Icon aria-hidden="true" />

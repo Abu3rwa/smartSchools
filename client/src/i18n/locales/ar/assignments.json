@@ -159,6 +159,9 @@
     "12": "ديسمبر"
   },
   "toolbar": {
+    "awaitingFilter": "تظهر فقط الواجبات التي بقي فيها طلاب دون تصحيح.",
+    "clearFilter": "إلغاء التصفية",
+    "bulkActions": "إجراءات الواجبات المحددة",
     "searchPlaceholder": "ابحث في الواجبات",
     "filterByStatus": "تصفية الواجبات حسب الحالة",
     "sortBy": "ترتيب حسب",
@@ -174,6 +177,8 @@
     "selectAssignment": "تحديد {{title}}"
   },
   "table": {
+    "awaitingEmptyTitle": "لم يبقَ ما يحتاج إلى تصحيح هنا",
+    "awaitingEmptyDescription": "لا يوجد في هذا العرض واجب ينتظر طلابه درجة. ألغِ التصفية لعرض كل الواجبات.",
     "title": "الواجبات",
     "loading": "جارٍ تحميل الواجبات...",
     "empty": "لا توجد واجبات مطابقة للفلاتر الحالية.",
@@ -191,10 +196,21 @@
     }
   },
   "due": {
+    "dueDaysAgo_zero": "استحق اليوم",
+    "dueDaysAgo_one": "استحق قبل يوم واحد",
+    "dueDaysAgo_two": "استحق قبل يومين",
+    "dueDaysAgo_few": "استحق قبل {{count}} أيام",
+    "dueDaysAgo_many": "استحق قبل {{count}} يومًا",
+    "dueDaysAgo_other": "استحق قبل {{count}} يوم",
+    "toGrade_zero": "لا أحد بانتظار التصحيح",
+    "toGrade_one": "طالب واحد بانتظار التصحيح",
+    "toGrade_two": "طالبان بانتظار التصحيح",
+    "toGrade_few": "{{count}} طلاب بانتظار التصحيح",
+    "toGrade_many": "{{count}} طالبًا بانتظار التصحيح",
+    "toGrade_other": "{{count}} طالب بانتظار التصحيح",
     "noDueDate": "لا يوجد تاريخ استحقاق",
     "savedOn": "حُفظ في {{date}}",
     "closed": "مغلق",
-    "overdueByDays": "متأخر عن الموعد: {{count}} يوم",
     "wasDue": "كان مستحقًا في {{date}}",
     "today": "مستحق اليوم",
     "tomorrow": "مستحق غدًا",
@@ -222,6 +238,7 @@
     "gradesAndRemarks": "الدرجات والملاحظات"
   },
   "actions": {
+    "gradeRemaining": "تصحيح (بقي {{remaining}})",
     "publish": "نشر",
     "publishing": "جارٍ النشر...",
     "publishBoth": "نشر + إشعار الطلاب وأولياء الأمور",
@@ -322,7 +339,18 @@
     "title": "التكاملات الاختيارية",
     "help": "إعدادات واتصالات Google Classroom وGoogle Forms."
   },
+  "publishConfirm": {
+    "both": "هل تريد نشر هذا الواجب الآن؟\n\nسيصل إشعار إلى الطلاب المكلفين وأولياء أمورهم.",
+    "students": "هل تريد نشر هذا الواجب الآن؟\n\nسيصل إشعار إلى الطلاب المكلفين.",
+    "parents": "هل تريد نشر هذا الواجب الآن؟\n\nسيصل إشعار إلى أولياء أمور الطلاب المكلفين.",
+    "classroom": "سيُنشر أيضًا في Google Classroom حيث يمكن لطلاب المقرر رؤيته.\nالمقرر: {{course}}\nحساب Google: {{email}}"
+  },
   "drawer": {
+    "publishNotify": {
+      "both": "نشر وإشعار الطلاب وأولياء الأمور",
+      "students": "نشر وإشعار الطلاب",
+      "parents": "نشر وإشعار أولياء الأمور"
+    },
     "editEyebrow": "تعديل الواجب",
     "newEyebrow": "واجب جديد",
     "close": "إغلاق",
@@ -524,7 +552,29 @@
     "excuseHint": "يُستثنى الطلاب المعفون من عدد غير المصححين والمتأخرين.",
     "confirmExcuse": "هل تريد إعفاء هذا الطالب؟ ستُمسح أي درجات مكتوبة له.",
     "quizRemarksHint": "درجات الاختبار تأتي من الاختبار نفسه. يمكنك إضافة ملاحظات بعد وصول درجة الطالب إلى سجل الدرجات.",
-    "saveRemarks": "حفظ الملاحظات"
+    "saveRemarks": "حفظ الملاحظات",
+    "maxMarks": "/ {{max}}",
+    "marksOutOf": "الدرجة من {{max}}: {{name}}",
+    "gradedCount": "تم تصحيح {{graded}} من {{total}}",
+    "ungradedOnly": "غير المصححين فقط",
+    "notifyHint": "عند الحفظ سيصل إشعار إلى الأسر والطلاب بالدرجات الجديدة أو المعدلة.",
+    "markNegative": "لا يمكن أن تكون الدرجة أقل من 0.",
+    "markAboveMax": "أعلى درجة هي {{max}}.",
+    "markNotNumber": "أدخل رقمًا.",
+    "remarkNeedsMark": "أضف درجة لحفظ هذه الملاحظة.",
+    "savedMarkStays": "تبقى الدرجة المحفوظة ({{marks}}) حتى تدخل درجة جديدة.",
+    "fixMarks_zero": "لا توجد درجات تحتاج إلى تصحيح.",
+    "fixMarks_one": "صحّح درجة واحدة قبل الحفظ.",
+    "fixMarks_two": "صحّح درجتين قبل الحفظ.",
+    "fixMarks_few": "صحّح {{count}} درجات قبل الحفظ.",
+    "fixMarks_many": "صحّح {{count}} درجة قبل الحفظ.",
+    "fixMarks_other": "صحّح {{count}} درجة قبل الحفظ.",
+    "unsavedConfirm_zero": "لا توجد تغييرات غير محفوظة. هل تريد الإغلاق؟",
+    "unsavedConfirm_one": "لديك تغييرات غير محفوظة لطالب واحد. هل تريد الإغلاق دون حفظ؟",
+    "unsavedConfirm_two": "لديك تغييرات غير محفوظة لطالبين. هل تريد الإغلاق دون حفظ؟",
+    "unsavedConfirm_few": "لديك تغييرات غير محفوظة لـ {{count}} طلاب. هل تريد الإغلاق دون حفظ؟",
+    "unsavedConfirm_many": "لديك تغييرات غير محفوظة لـ {{count}} طالبًا. هل تريد الإغلاق دون حفظ؟",
+    "unsavedConfirm_other": "لديك تغييرات غير محفوظة لـ {{count}} طالب. هل تريد الإغلاق دون حفظ؟"
   },
   "classroom": {
     "badge": "Google Classroom: {{state}}",
@@ -866,7 +916,7 @@
     "connected": "تم ربط Google Drive للمرفقات.",
     "connectFailed": "فشل ربط Google Drive. حاول مجددًا.",
     "connectedAs": "متصل باسم {{email}}",
-    "anyoneWithLink": "هذا هو الرفع الوحيد في الواجب: الملفات المشتركة تظهر في صفحة الطالب ورسائل العائلات وClassroom. الملفات المخصصة للذكاء الاصطناعي تبقى خاصة في حساب Drive.",
+    "anyoneWithLink": "تصل الملفات المشتركة إلى الطلاب ورسائل العائلات وClassroom. أما ملفات «للذكاء الاصطناعي فقط» فتبقى خاصة في حساب Drive.",
     "testConnection": "اختبار الاتصال",
     "reconnect": "إعادة ربط Google Drive",
     "testExpired": "انتهت صلاحية اتصال Google Drive. أعد ربطه ثم حاول مجددًا.",

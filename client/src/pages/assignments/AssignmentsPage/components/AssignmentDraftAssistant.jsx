@@ -1,6 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import toast from "react-hot-toast";
-import { HiOutlineLightningBolt } from "react-icons/hi";
+import {
+  HiOutlineChevronDown,
+  HiOutlineChevronUp,
+  HiOutlineLightningBolt,
+} from "react-icons/hi";
 import { useTranslation } from "react-i18next";
 import assignmentService from "../../../../services/assignmentService";
 import {
@@ -50,6 +54,8 @@ const AssignmentDraftAssistant = ({
   onQuestionsDrafted,
 }) => {
   const { t } = useTranslation(["assignments"]);
+  const panelId = useId();
+  const [open, setOpen] = useState(false);
   const [sourceValue, setSourceValue] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -147,69 +153,85 @@ const AssignmentDraftAssistant = ({
 
       toast.success(t("assignments:draftAssistant.done"));
       if (questionError) {
+        setOpen(true);
         setNotice(
           t("assignments:draftAssistant.partial", { message: questionError }),
         );
       }
     } catch (requestError) {
       setError(errorMessageFor(requestError));
+      setOpen(true);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="question-drafter">
-      <div className="question-drafter__head">
-        <span className="question-drafter__icon" aria-hidden="true">
-          <HiOutlineLightningBolt />
-        </span>
-        <div>
-          <h4>{t("assignments:draftAssistant.title")}</h4>
-          <p>{t("assignments:draftAssistant.help")}</p>
-        </div>
-      </div>
-
-      <AssignmentSourceSelect
-        options={sourceOptions}
-        value={sourceValue}
-        onChange={setSourceValue}
-        disabled={disabled || loading}
-        onRequestSource={onRequestSource}
-      />
-
-      {formMode && (
-        <p className="question-drafter__hint">
-          {t("assignments:draftAssistant.alsoFormQuestions")}
-        </p>
-      )}
-
-      {error && (
-        <p className="question-drafter__error" role="alert">
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p className="question-drafter__hint" role="status">
-          {notice}
-        </p>
-      )}
-
-      <div className="question-drafter__actions">
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          onClick={handleGenerate}
-          disabled={!canGenerate}
-        >
-          <HiOutlineLightningBolt />
-          {loading
-            ? t("assignments:draftAssistant.generating")
-            : t("assignments:draftAssistant.generate")}
-        </button>
-        {disabledReason && !error && (
-          <span className="question-drafter__hint">{disabledReason}</span>
+    <div className="draft-assistant">
+      <button
+        type="button"
+        className="btn btn-outline btn-sm draft-assistant__toggle"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((previous) => !previous)}
+      >
+        <HiOutlineLightningBolt aria-hidden="true" />
+        {loading
+          ? t("assignments:draftAssistant.generating")
+          : t("assignments:draftAssistant.title")}
+        {open ? (
+          <HiOutlineChevronUp aria-hidden="true" />
+        ) : (
+          <HiOutlineChevronDown aria-hidden="true" />
         )}
+      </button>
+
+      <div id={panelId} className="question-drafter" hidden={!open}>
+        <p className="question-drafter__hint">
+          {t("assignments:draftAssistant.help")}
+        </p>
+
+        <AssignmentSourceSelect
+          options={sourceOptions}
+          value={sourceValue}
+          onChange={setSourceValue}
+          disabled={disabled || loading}
+          onRequestSource={onRequestSource}
+        />
+
+        {formMode && (
+          <p className="question-drafter__hint">
+            {t("assignments:draftAssistant.alsoFormQuestions")}
+          </p>
+        )}
+
+        {error && (
+          <p className="question-drafter__error" role="alert">
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p className="question-drafter__hint" role="status">
+            {notice}
+          </p>
+        )}
+
+        <div className="question-drafter__actions">
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={handleGenerate}
+            disabled={!canGenerate}
+          >
+            <HiOutlineLightningBolt />
+            {loading
+              ? t("assignments:draftAssistant.generating")
+              : t("assignments:draftAssistant.generate")}
+          </button>
+          {disabledReason && !error && (
+            <span className="question-drafter__hint">{disabledReason}</span>
+          )}
+        </div>
       </div>
     </div>
   );

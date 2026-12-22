@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { HiOutlineClipboardList, HiOutlinePlus } from 'react-icons/hi';
 import { useTranslation } from 'react-i18next';
 import AssignmentRowActions from './AssignmentRowActions';
+import ClassroomBadge from './ClassroomBadge';
 import {
     getAssignmentDuePresentation,
     getAssignmentProgressPresentation
@@ -45,6 +46,7 @@ const AssignmentsTable = ({
     onToggleSelectAll,
     allVisibleSelected,
     someVisibleSelected,
+    awaitingOnly = false,
     onStartCreate,
     actions
 }) => {
@@ -65,7 +67,7 @@ const AssignmentsTable = ({
                         <thead>
                             <tr>
                                 {canCreateAssignments && <th className="assignments-check-cell" />}
-                                <th>{t('assignments:table.columns.assignment')}</th>
+                                <th className="assignments-title-cell">{t('assignments:table.columns.assignment')}</th>
                                 <th>{t('assignments:table.columns.status')}</th>
                                 <th>{t('assignments:table.columns.due')}</th>
                                 <th>{t('assignments:table.columns.progress')}</th>
@@ -88,9 +90,17 @@ const AssignmentsTable = ({
                 <span className="assignments-empty__icon" aria-hidden="true">
                     <HiOutlineClipboardList />
                 </span>
-                <h3>{t('assignments:table.emptyTitle')}</h3>
-                <p>{t('assignments:table.emptyDescription')}</p>
-                {canCreateAssignments && (
+                <h3>
+                    {awaitingOnly
+                        ? t('assignments:table.awaitingEmptyTitle')
+                        : t('assignments:table.emptyTitle')}
+                </h3>
+                <p>
+                    {awaitingOnly
+                        ? t('assignments:table.awaitingEmptyDescription')
+                        : t('assignments:table.emptyDescription')}
+                </p>
+                {canCreateAssignments && !awaitingOnly && (
                     <button type="button" className="btn btn-primary" onClick={onStartCreate}>
                         <HiOutlinePlus />
                         {t('assignments:actions.createAssignment')}
@@ -101,9 +111,6 @@ const AssignmentsTable = ({
     }
 
     const getStatusLabel = (status) => t(`assignments:status.${status}`, { defaultValue: status });
-    const getClassroomState = (link) => t(`assignments:classroom.states.${link.syncState}`, {
-        defaultValue: link.syncState
-    });
 
     return (
         <div className="assignments-table-block">
@@ -123,7 +130,7 @@ const AssignmentsTable = ({
                                     />
                                 </th>
                             )}
-                            <th>{t('assignments:table.columns.assignment')}</th>
+                            <th className="assignments-title-cell">{t('assignments:table.columns.assignment')}</th>
                             <th>{t('assignments:table.columns.status')}</th>
                             <th>{t('assignments:table.columns.due')}</th>
                             <th className="assignments-progress-cell">
@@ -187,16 +194,7 @@ const AssignmentsTable = ({
                                             <span className="assignments-status__dot" aria-hidden="true" />
                                             {getStatusLabel(assignment.status)}
                                         </span>
-                                        {classroomLink && (
-                                            <span
-                                                className={`assignments-classroom-badge assignments-classroom-badge--${classroomLink.syncState}`}
-                                                title={classroomLink.lastError || undefined}
-                                            >
-                                                {t('assignments:classroom.badge', {
-                                                    state: getClassroomState(classroomLink)
-                                                })}
-                                            </span>
-                                        )}
+                                        <ClassroomBadge link={classroomLink} />
                                     </td>
                                     <td>
                                         <div className={`assignments-due${due.tone ? ` assignments-due--${due.tone}` : ''}`}>
@@ -288,16 +286,7 @@ const AssignmentsTable = ({
                                         <span className="assignments-status__dot" aria-hidden="true" />
                                         {getStatusLabel(assignment.status)}
                                     </span>
-                                    {classroomLink && (
-                                        <span
-                                            className={`assignments-classroom-badge assignments-classroom-badge--${classroomLink.syncState}`}
-                                            title={classroomLink.lastError || undefined}
-                                        >
-                                            {t('assignments:classroom.badge', {
-                                                state: getClassroomState(classroomLink)
-                                            })}
-                                        </span>
-                                    )}
+                                    <ClassroomBadge link={classroomLink} />
                                 </div>
                             </div>
 

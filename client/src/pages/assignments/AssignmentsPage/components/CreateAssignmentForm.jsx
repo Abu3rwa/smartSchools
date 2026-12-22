@@ -20,6 +20,7 @@ import {
   buildSourceOptions,
 } from "../utils/assignmentDrafting";
 import { resolveInAppCategory } from "../utils/assignmentCategory";
+import { getPublishLabelKey } from "../utils/publishConfirmation";
 
 const uniqueById = (items = []) =>
   Array.from(
@@ -45,6 +46,7 @@ const CreateAssignmentForm = ({
   onSubjectChange,
   isEditing,
   editingAssignmentId = null,
+  publishesOnSave = false,
   onCancelEdit,
   onClose,
   onSubmit,
@@ -276,6 +278,50 @@ const CreateAssignmentForm = ({
           </nav>
 
           <div className="assignments-drawer__body" ref={bodyRef}>
+            <div className="assignments-form-grid">
+              <div className="assignments-field assignments-form-grid__full">
+                <label htmlFor="assignment-title">
+                  {t("assignments:form.title")}
+                </label>
+                <input
+                  id="assignment-title"
+                  ref={titleInputRef}
+                  type="text"
+                  value={form.title}
+                  onChange={(event) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      title: event.target.value,
+                    }))
+                  }
+                  placeholder={t("assignments:form.titlePlaceholder")}
+                  disabled={submitting}
+                />
+              </div>
+              <div className="assignments-field assignments-form-grid__full">
+                <AssignmentDraftAssistant
+                  disabled={submitting}
+                  classId={selectedClass}
+                  subjectId={selectedSubject}
+                  assignmentTypeId={form.assignmentTypeId}
+                  assignmentId={editingAssignmentId}
+                  sourceOptions={sourceOptions}
+                  isGoogleForm={isGoogleForm}
+                  googleFormPublished={googleFormPublished}
+                  googleFormQuestions={form.googleFormQuestions || []}
+                  hasExistingQuestions={
+                    (form.googleFormQuestions || []).length > 0
+                  }
+                  onRequestSource={() => scrollToSection(resourcesRef)}
+                  onDrafted={(draft) =>
+                    setForm((prev) => applyDraftFields(prev, draft))
+                  }
+                  onQuestionsDrafted={(googleFormQuestions) =>
+                    setForm((prev) => ({ ...prev, googleFormQuestions }))
+                  }
+                />
+              </div>
+            </div>
             <div className="assignments-drawer__grid">
               <label className="assignments-field">
                 <span>{t("assignments:drawer.class")}</span>
@@ -406,45 +452,6 @@ const CreateAssignmentForm = ({
                   />
                 </div>
               )}
-              <div className="assignments-field assignments-form-grid__full">
-                <AssignmentDraftAssistant
-                  disabled={submitting}
-                  classId={selectedClass}
-                  subjectId={selectedSubject}
-                  assignmentTypeId={form.assignmentTypeId}
-                  assignmentId={editingAssignmentId}
-                  sourceOptions={sourceOptions}
-                  isGoogleForm={isGoogleForm}
-                  googleFormPublished={googleFormPublished}
-                  googleFormQuestions={form.googleFormQuestions || []}
-                  hasExistingQuestions={
-                    (form.googleFormQuestions || []).length > 0
-                  }
-                  onRequestSource={() => scrollToSection(resourcesRef)}
-                  onDrafted={(draft) =>
-                    setForm((prev) => applyDraftFields(prev, draft))
-                  }
-                  onQuestionsDrafted={(googleFormQuestions) =>
-                    setForm((prev) => ({ ...prev, googleFormQuestions }))
-                  }
-                />
-              </div>
-              <div className="assignments-field assignments-form-grid__full">
-                <label>{t("assignments:form.title")}</label>
-                <input
-                  ref={titleInputRef}
-                  type="text"
-                  value={form.title}
-                  onChange={(event) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      title: event.target.value,
-                    }))
-                  }
-                  placeholder={t("assignments:form.titlePlaceholder")}
-                  disabled={submitting}
-                />
-              </div>
               <div className="assignments-field assignments-form-grid__full">
                 <label>{t("assignments:form.summary")}</label>
                 <textarea
@@ -945,9 +952,9 @@ const CreateAssignmentForm = ({
                   <HiOutlineUpload />
                   {submitting
                     ? t("assignments:common.saving")
-                    : isEditing
-                      ? t("assignments:actions.saveChanges")
-                      : t("assignments:drawer.publishAssignment")}
+                    : publishesOnSave
+                      ? t(getPublishLabelKey(form))
+                      : t("assignments:actions.saveChanges")}
                 </button>
               </div>
             </div>

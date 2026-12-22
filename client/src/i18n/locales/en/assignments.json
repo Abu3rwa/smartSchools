@@ -159,6 +159,9 @@
     "12": "December"
   },
   "toolbar": {
+    "awaitingFilter": "Showing only assignments with students left to grade.",
+    "clearFilter": "Clear filter",
+    "bulkActions": "Actions for selected assignments",
     "searchPlaceholder": "Search assignments",
     "filterByStatus": "Filter assignments by status",
     "sortBy": "Sort by",
@@ -174,6 +177,8 @@
     "selectAssignment": "Select {{title}}"
   },
   "table": {
+    "awaitingEmptyTitle": "Nothing left to grade here",
+    "awaitingEmptyDescription": "No assignment in this view has students waiting for a mark. Clear the filter to see all assignments.",
     "title": "Assignments",
     "loading": "Loading assignments...",
     "empty": "No assignments found for current filters.",
@@ -191,10 +196,21 @@
     }
   },
   "due": {
+    "dueDaysAgo_zero": "Due {{count}} days ago",
+    "dueDaysAgo_one": "Due {{count}} day ago",
+    "dueDaysAgo_two": "Due {{count}} days ago",
+    "dueDaysAgo_few": "Due {{count}} days ago",
+    "dueDaysAgo_many": "Due {{count}} days ago",
+    "dueDaysAgo_other": "Due {{count}} days ago",
+    "toGrade_zero": "{{count}} to grade",
+    "toGrade_one": "{{count}} to grade",
+    "toGrade_two": "{{count}} to grade",
+    "toGrade_few": "{{count}} to grade",
+    "toGrade_many": "{{count}} to grade",
+    "toGrade_other": "{{count}} to grade",
     "noDueDate": "No due date",
     "savedOn": "Saved {{date}}",
     "closed": "Closed",
-    "overdueByDays": "Days overdue: {{count}}",
     "wasDue": "Was due {{date}}",
     "today": "Due today",
     "tomorrow": "Due tomorrow",
@@ -222,6 +238,7 @@
     "gradesAndRemarks": "Grades and remarks"
   },
   "actions": {
+    "gradeRemaining": "Grade ({{remaining}} left)",
     "publish": "Publish",
     "publishing": "Publishing...",
     "publishBoth": "Publish + Notify Students & Parents",
@@ -322,7 +339,18 @@
     "title": "Optional integrations",
     "help": "Google Classroom and Google Forms connections and settings."
   },
+  "publishConfirm": {
+    "both": "Publish this assignment now?\n\nThe assigned students and their parents will be notified.",
+    "students": "Publish this assignment now?\n\nThe assigned students will be notified.",
+    "parents": "Publish this assignment now?\n\nThe parents of the assigned students will be notified.",
+    "classroom": "It will also be posted to Google Classroom, where students in the course can see it.\nCourse: {{course}}\nGoogle account: {{email}}"
+  },
   "drawer": {
+    "publishNotify": {
+      "both": "Publish & notify students and parents",
+      "students": "Publish & notify students",
+      "parents": "Publish & notify parents"
+    },
     "editEyebrow": "Edit assignment",
     "newEyebrow": "New assignment",
     "close": "Close",
@@ -524,7 +552,29 @@
     "excuseHint": "Excused students are excluded from ungraded and overdue counts.",
     "confirmExcuse": "Excuse this student? Any marks typed for them will be cleared.",
     "quizRemarksHint": "Quiz marks come from the quiz. You can add remarks once a student's score is in the gradebook.",
-    "saveRemarks": "Save remarks"
+    "saveRemarks": "Save remarks",
+    "maxMarks": "/ {{max}}",
+    "marksOutOf": "Marks out of {{max}}: {{name}}",
+    "gradedCount": "{{graded}} of {{total}} graded",
+    "ungradedOnly": "Ungraded only",
+    "notifyHint": "Saving will notify families and students about new or changed marks.",
+    "markNegative": "The mark can't be below 0.",
+    "markAboveMax": "The highest mark is {{max}}.",
+    "markNotNumber": "Enter a number.",
+    "remarkNeedsMark": "Add a mark to save this remark.",
+    "savedMarkStays": "The saved mark ({{marks}}) stays until you enter a new one.",
+    "fixMarks_one": "Fix {{count}} mark before saving.",
+    "fixMarks_zero": "Fix {{count}} marks before saving.",
+    "fixMarks_two": "Fix {{count}} marks before saving.",
+    "fixMarks_few": "Fix {{count}} marks before saving.",
+    "fixMarks_many": "Fix {{count}} marks before saving.",
+    "fixMarks_other": "Fix {{count}} marks before saving.",
+    "unsavedConfirm_one": "You have unsaved changes for {{count}} student. Close without saving?",
+    "unsavedConfirm_zero": "You have unsaved changes for {{count}} students. Close without saving?",
+    "unsavedConfirm_two": "You have unsaved changes for {{count}} students. Close without saving?",
+    "unsavedConfirm_few": "You have unsaved changes for {{count}} students. Close without saving?",
+    "unsavedConfirm_many": "You have unsaved changes for {{count}} students. Close without saving?",
+    "unsavedConfirm_other": "You have unsaved changes for {{count}} students. Close without saving?"
   },
   "classroom": {
     "badge": "Google Classroom: {{state}}",
@@ -866,7 +916,7 @@
     "connected": "Google Drive connected for attachments.",
     "connectFailed": "Google Drive connection failed. Try again.",
     "connectedAs": "Connected as {{email}}",
-    "anyoneWithLink": "This is the only upload in the assignment: shared files appear on the student page, in family emails and in Classroom. AI-only files stay private in your Drive.",
+    "anyoneWithLink": "Shared files reach students, family emails and Classroom. \"AI only\" files stay private in your Drive.",
     "testConnection": "Test connection",
     "reconnect": "Reconnect Google Drive",
     "testExpired": "Your Google Drive connection has expired. Reconnect it, then try again.",

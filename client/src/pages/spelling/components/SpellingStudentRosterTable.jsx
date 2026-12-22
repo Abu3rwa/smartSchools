@@ -1,10 +1,28 @@
 import { useState } from 'react';
-import { Box, Button, Card, CardContent, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, FormControlLabel, IconButton, InputLabel, Menu, MenuItem, Select, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography } from '@mui/material';
+import { Box, Button, Card, CardContent, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControl, FormControlLabel, InputLabel, Menu, MenuItem, Select, Stack, Switch, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel, TextField, Typography, useMediaQuery } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { HiOutlineArrowPath, HiOutlineEllipsisVertical } from 'react-icons/hi2';
+import { HiOutlineArrowPath } from 'react-icons/hi2';
 import api from '../../../config/api';
 import { isSkippedSpellingAttempt } from './spellingTeacherConstants';
+import { RosterActions, RosterGrade, RosterMistakes, RosterStatus, RosterStudent } from './SpellingRosterCells';
+import { getRosterRow, sortRosterRows } from '../utils/rosterRows';
+
+const SORT_OPTIONS = [
+    { value: 'default', labelKey: 'sortClassOrder', sort: { key: null, direction: 'asc' } },
+    { value: 'name-asc', labelKey: 'sortNameAsc', sort: { key: 'name', direction: 'asc' } },
+    { value: 'name-desc', labelKey: 'sortNameDesc', sort: { key: 'name', direction: 'desc' } },
+    { value: 'mistakes-desc', labelKey: 'sortMostMistakes', sort: { key: 'mistakes', direction: 'desc' } },
+    { value: 'mistakes-asc', labelKey: 'sortFewestMistakes', sort: { key: 'mistakes', direction: 'asc' } }
+];
+
+const CardField = ({ label, children }) => (
+    <Box>
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.25 }}>{label}</Typography>
+        {children}
+    </Box>
+);
 
 const SpellingStudentRosterTable = ({
     selectedClass,
@@ -17,7 +35,7 @@ const SpellingStudentRosterTable = ({
     rowActionLoadingId,
     savingRowId,
     exportingRowId,
-    onUpdateRowLevel,
+    onUpdateRowLevel: onChangeGrade,
     onOpenSessionReview,
     onViewStudentSessions,
     onEndActiveSession,
@@ -27,9 +45,12 @@ const SpellingStudentRosterTable = ({
     onExportStudentReport
 }) => {
     const navigate = useNavigate();
-    const { t } = useTranslation('spelling');
-    const [actionsAnchor, setActionsAnchor] = useState(null);
-    const [actionsStudent, setActionsStudent] = useState(null);
+    const { t, i18n } = useTranslation('spelling');
+    const theme = useTheme();
+    const showCards = useMediaQuery(theme.breakpoints.down('md'));
+    const [showCurrentWords, setShowCurrentWords] = useState(false);
+    const [sort, setSort] = useState(SORT_OPTIONS[0].sort);
+    const [menu, setMenu] = useState({ open: false, anchor: null, studentId: null });
     const [scheduleStudent, setScheduleStudent] = useState(null);
     const [scheduleDate, setScheduleDate] = useState('');
     const [emailFormalTestWordList, setEmailFormalTestWordList] = useState(false);
@@ -48,8 +69,6 @@ const SpellingStudentRosterTable = ({
         setFormalTestEmailAudience('student-and-parents');
         setPrepCheck({ studentId: student._id, count: null });
         setScheduleStudent(student);
-        setActionsAnchor(null);
-        setActionsStudent(null);
         api.get('/spelling/prep-test-readiness', { params: { studentId: student._id } })
             .then((response) => {
                 const count = Number(response.data?.data?.wordCount);
@@ -82,211 +101,186 @@ const SpellingStudentRosterTable = ({
         }
     };
 
+    const rows = sortRosterRows(classStudents.map((student) => {
+        const skippedSession = (studentHistoryMap[student._id] || []).find((session) =>
+            session.mode === 'self-serve' && session.attempts?.some(isSkippedSpellingAttempt)
+        );
+        return {
+            ...getRosterRow({ student, level: rowLevels[student._id] || { grade: '' }, session: activeSessionMap[student._id] || null }),
+            skippedSession,
+            skippedCount: skippedSession?.attempts?.filter(isSkippedSpellingAttempt).length || 0,
+            busy: rowActionLoadingId === student._id
+        };
+    }), sort, i18n.language);
+
+    const toggleSort = (key) => setSort((current) => {
+        if (current.key === key) return { key, direction: current.direction === 'asc' ? 'desc' : 'asc' };
+        return { key, direction: key === 'mistakes' ? 'desc' : 'asc' };
+    });
+
+    const sortValue = sort.key ? `${sort.key}-${sort.direction}` : 'default';
+
+    const sortLabel = (key, label) => (
+        <TableSortLabel
+            active={sort.key === key}
+            direction={sort.key === key ? sort.direction : (key === 'mistakes' ? 'desc' : 'asc')}
+            onClick={() => toggleSort(key)}
+        >
+            {label}
+        </TableSortLabel>
+    );
+
+    const openMenu = (anchor, studentId) => setMenu({ open: true, anchor, studentId });
+    const closeMenu = () => setMenu((current) => ({ ...current, open: false }));
+    const menuRow = rows.find((row) => row.student._id === menu.studentId);
+    const runMenuAction = (action) => () => {
+        closeMenu();
+        action();
+    };
+
+    const rowActions = (row, justifyContent) => (
+        <RosterActions
+            row={row}
+            justifyContent={justifyContent}
+            onStartSession={onStartStudentSession}
+            onOpenSession={onOpenSessionReview}
+            onViewDetails={onViewStudentSessions}
+            onOpenMenu={openMenu}
+        />
+    );
+
+    const rowGrade = (row) => (
+        <RosterGrade row={row} saving={savingRowId === row.student._id} onChangeGrade={onChangeGrade} />
+    );
+
     return (
         <>
         <Card sx={{ mb: 3 }}>
             <CardContent>
-                <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2} sx={{ mb: 1 }}>
+                <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" useFlexGap spacing={2} sx={{ mb: 1 }}>
                     <Typography variant="h6">{selectedClass?.name || t('allStudentsOverview')}</Typography>
-                    <Button
-                        type="button"
-                        variant="outlined"
-                        size="small"
-                        startIcon={<HiOutlineArrowPath />}
-                        onClick={onRefreshActiveSessions}
-                        disabled={overviewLoading}
-                    >
-                        {overviewLoading ? t('refreshingSessions') : t('refreshSessions')}
-                    </Button>
+                    <Stack direction="row" alignItems="center" flexWrap="wrap" useFlexGap spacing={2}>
+                        <FormControlLabel
+                            control={<Switch size="small" checked={showCurrentWords} onChange={(event) => setShowCurrentWords(event.target.checked)} />}
+                            label={<Typography variant="body2">{t('showCurrentWords')}</Typography>}
+                            sx={{ m: 0, gap: 0.5 }}
+                        />
+                        <Button
+                            type="button"
+                            variant="outlined"
+                            size="small"
+                            startIcon={<HiOutlineArrowPath />}
+                            onClick={onRefreshActiveSessions}
+                            disabled={overviewLoading}
+                        >
+                            {overviewLoading ? t('refreshingSessions') : t('refreshSessions')}
+                        </Button>
+                    </Stack>
                 </Stack>
-                {overviewLoading && <Typography color="text.secondary">{t('loadingWords')}</Typography>}
-                {!classStudents.length ? <Typography color="text.secondary">{t('noWords')}</Typography> : <TableContainer><Table size="small">
-                    <TableHead><TableRow>
-                        <TableCell>{t('student')}</TableCell>
-                        <TableCell>{t('spellingGrade')}</TableCell>
-                        <TableCell align="right">{t('viewDetails')}</TableCell>
-                    </TableRow></TableHead>
-                    <TableBody>
-                        {classStudents.map((student) => {
-                            const level = rowLevels[student._id] || { grade: '' };
-                            const studentSessions = studentHistoryMap[student._id] || [];
-                            const rowActiveSession = activeSessionMap[student._id] || null;
-                            const skippedSession = studentSessions.find((session) =>
-                                session.mode === 'self-serve' && session.attempts?.some(isSkippedSpellingAttempt)
-                            );
-                            const skippedCount = skippedSession?.attempts?.filter(isSkippedSpellingAttempt).length || 0;
-                            const sessionGradeMismatch = Boolean(rowActiveSession?.curriculumGrade && level.grade && rowActiveSession.curriculumGrade !== level.grade);
-                            const currentWord = sessionGradeMismatch ? null : rowActiveSession?.currentWord;
-                            const currentWordNumber = rowActiveSession?.nextSequence
-                                || (rowActiveSession?.attempts?.length || 0) + 1;
-                            const rowBusy = rowActionLoadingId === student._id;
-                            const selectedGrade = level.grade || student.spelling?.currentGrade;
-                            const gradeProgress = student.spelling?.progressByGrade?.find((entry) => entry.grade === selectedGrade);
-                            const canUseLegacyProgress = !student.spelling?.progressByGrade?.length;
-                            const legacyWeek = student.spelling?.currentGrade === selectedGrade
-                                && canUseLegacyProgress
-                                && student.spelling.currentWeek <= (selectedGrade === 'KG' ? 40 : 36)
-                                ? student.spelling.currentWeek
-                                : null;
-                            const currentWeek = rowActiveSession?.curriculumGrade === selectedGrade && rowActiveSession?.curriculumWeek
-                                ? rowActiveSession.curriculumWeek
-                                : (level.week || gradeProgress?.week || legacyWeek || null);
-
-                            return (
-                                <TableRow key={student._id}>
-                                    <TableCell>
-                                        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-                                            <Typography variant="body2" sx={{ fontWeight: rowActiveSession ? 600 : 400 }}>
-                                                {student.firstName} {student.lastName}
-                                            </Typography>
-                                            {currentWord && (
-                                                <Chip
-                                                    size="small"
-                                                    label={currentWord}
-                                                    color="warning"
-                                                    sx={{
-                                                        fontWeight: 700,
-                                                        backgroundColor: 'warning.light',
-                                                        color: 'warning.contrastText',
-                                                        border: '1px solid',
-                                                        borderColor: 'warning.main'
-                                                    }}
-                                                />
-                                            )}
-                                            {currentWord && rowActiveSession?.currentWordIsRetest && (
-                                                <Chip
-                                                    size="small"
-                                                    color="warning"
-                                                    variant="outlined"
-                                                    label={t('retestFromGradeWeek', {
-                                                        grade: rowActiveSession.currentWordGrade,
-                                                        week: rowActiveSession.currentWordWeek
-                                                    })}
-                                                />
-                                            )}
-                                        </Stack>
-                                        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" sx={{ mt: 0.25 }}>
-                                            <Typography variant="caption" color="text.secondary">{t('studentId', { id: student.studentId })}</Typography>
-                                            {rowActiveSession && sessionGradeMismatch && (
-                                                <Typography variant="caption" color="warning.main">
-                                                    {t('activeSessionOtherGrade', { grade: rowActiveSession.curriculumGrade })}
-                                                </Typography>
-                                            )}
-                                            {rowActiveSession && !sessionGradeMismatch && (
-                                                <>
-                                                    <Chip
-                                                        size="small"
-                                                        label={`${t('wordNumber', { count: currentWordNumber })} · ${rowActiveSession.mode === 'self-serve' ? 'Self-serve' : 'Teacher-led'}`}
-                                                        color="primary"
-                                                        variant="outlined"
-                                                        sx={{ height: 20, fontSize: '0.72rem', fontWeight: 600 }}
-                                                    />
-                                                    <Chip
-                                                        size="small"
-                                                        label={`${rowActiveSession.mistakeCount || 0} mistakes`}
-                                                        color={rowActiveSession.mistakeCount > 0 ? 'error' : 'default'}
-                                                        variant="outlined"
-                                                        sx={{ height: 20, fontSize: '0.72rem' }}
-                                                    />
-                                                </>
-                                            )}
-                                        </Stack>
-                                    </TableCell>
-                                    <TableCell>
-                                        <FormControl size="small" sx={{ minWidth: 110 }}>
-                                            <Select displayEmpty value={level.grade} onChange={(event) => onUpdateRowLevel(student, 'grade', event.target.value)} disabled={savingRowId === student._id}>
-                                                <MenuItem value="">{t('selectGrade')}</MenuItem>
-                                                {['KG', 'G1', 'G2', 'G3', 'G4', 'G5'].map((grade) => <MenuItem key={grade} value={grade}>{grade}</MenuItem>)}
-                                            </Select>
-                                        </FormControl>
-                                        {currentWeek && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                                            {t('studentCurrentWeek', { week: currentWeek })}
-                                        </Typography>}
-                                    </TableCell>
-                                    <TableCell align="right">
-                                        <Stack direction="row" spacing={1} justifyContent="flex-end" flexWrap="wrap" useFlexGap>
-                                            {rowActiveSession
-                                                ? <>
-                                                    {rowActiveSession.status === 'scheduled' ? (
-                                                        <>
-                                                            <Chip
-                                                                size="small"
-                                                                color="info"
-                                                                label={t('scheduledFor', { date: new Date(rowActiveSession.scheduledAt).toLocaleString() })}
-                                                            />
-                                                            <Button
-                                                                size="small"
-                                                                variant="contained"
-                                                                onClick={() => onStartStudentSession(student)}
-                                                                disabled={rowBusy || !level.grade}
-                                                            >
-                                                                {t('startStudentSession')}
-                                                            </Button>
-                                                            <Button size="small" color="error" variant="outlined" onClick={() => onEndActiveSession(student)} disabled={rowBusy}>{t('cancelScheduledTest')}</Button>
-                                                        </>
-                                                    ) : <>
-                                                        <Button size="small" variant="contained" onClick={() => onOpenSessionReview(student, rowActiveSession)} disabled={rowBusy}>Open session</Button>
-                                                        <Button size="small" color="error" variant="outlined" onClick={() => onEndActiveSession(student)} disabled={rowBusy}>{t('endActiveSession')}</Button>
-                                                    </>}
-                                                </>
-                                                : <Button size="small" variant="contained" onClick={() => onStartStudentSession(student)} disabled={rowBusy || !level.grade}>{t('startStudentSession')}</Button>}
-                                            <Button size="small" variant="contained" onClick={() => onViewStudentSessions(student)} disabled={rowBusy}>
-                                                View details
-                                            </Button>
-                                            <Tooltip title="More student actions">
-                                                <IconButton
-                                                    size="small"
-                                                    aria-label={`More actions for ${student.firstName} ${student.lastName}`}
-                                                    onClick={(event) => { setActionsAnchor(event.currentTarget); setActionsStudent(student); }}
-                                                    disabled={rowBusy}
-                                                >
-                                                    <HiOutlineEllipsisVertical />
-                                                </IconButton>
-                                            </Tooltip>
-                                            <Menu
-                                                anchorEl={actionsAnchor}
-                                                open={Boolean(actionsAnchor) && actionsStudent?._id === student._id}
-                                                onClose={() => { setActionsAnchor(null); setActionsStudent(null); }}
-                                            >
-                                                {!rowActiveSession && [
-                                                    <MenuItem
-                                                        key="launch-formal-test"
-                                                        onClick={() => {
-                                                            setActionsAnchor(null);
-                                                            setActionsStudent(null);
-                                                            onStartFormalTest(student);
-                                                        }}
-                                                        disabled={rowBusy || !level.grade}
-                                                    >
-                                                        {t('launchFormalTestNow')}
-                                                    </MenuItem>,
-                                                    <MenuItem
-                                                        key="schedule-formal-test"
-                                                        onClick={() => openScheduleDialog(student)}
-                                                        disabled={rowBusy || !level.grade}
-                                                    >
-                                                        {t('scheduleFormalTest')}
-                                                    </MenuItem>
-                                                ]}
-                                                {skippedSession && skippedCount > 0 && (
-                                                    <MenuItem onClick={() => { onOpenSessionReview(student, skippedSession); setActionsAnchor(null); setActionsStudent(null); }}>
-                                                        {t('reviewSkippedWords', { count: skippedCount })}
-                                                    </MenuItem>
-                                                )}
-                                                <MenuItem onClick={() => { onExportStudentReport(student); setActionsAnchor(null); setActionsStudent(null); }} disabled={exportingRowId === student._id}>
-                                                    {exportingRowId === student._id ? t('exporting') : t('exportWord')}
-                                                </MenuItem>
-                                                <MenuItem onClick={() => navigate(`/portal/students/${student._id}/spelling`)}>{t('viewDetailsCharts')}</MenuItem>
-                                            </Menu>
-                                        </Stack>
-                                    </TableCell>
+                {overviewLoading && <Typography color="text.secondary">{t('loadingSessions')}</Typography>}
+                {!rows.length && <Typography color="text.secondary">{t('noStudentsInClass')}</Typography>}
+                {rows.length > 0 && showCards && (
+                    <Stack spacing={1.5} sx={{ mt: 1.5 }}>
+                        <FormControl size="small" fullWidth>
+                            <InputLabel id="spelling-roster-sort-label">{t('sortBy')}</InputLabel>
+                            <Select
+                                labelId="spelling-roster-sort-label"
+                                label={t('sortBy')}
+                                value={sortValue}
+                                onChange={(event) => setSort(SORT_OPTIONS.find((option) => option.value === event.target.value).sort)}
+                            >
+                                {SORT_OPTIONS.map((option) => <MenuItem key={option.value} value={option.value}>{t(option.labelKey)}</MenuItem>)}
+                            </Select>
+                        </FormControl>
+                        {rows.map((row) => (
+                            <Box key={row.student._id} component="article" sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
+                                <Stack spacing={1.5}>
+                                    <RosterStudent row={row} />
+                                    <CardField label={t('gradeAndWeek')}>{rowGrade(row)}</CardField>
+                                    <CardField label={t('sessionStatus')}><RosterStatus row={row} showCurrentWords={showCurrentWords} /></CardField>
+                                    {row.mistakes !== null && <CardField label={t('mistakes')}><RosterMistakes row={row} /></CardField>}
+                                    {rowActions(row, 'flex-start')}
+                                </Stack>
+                            </Box>
+                        ))}
+                    </Stack>
+                )}
+                {rows.length > 0 && !showCards && (
+                    <TableContainer>
+                        <Table size="small">
+                            <TableHead>
+                                <TableRow>
+                                    <TableCell sortDirection={sort.key === 'name' ? sort.direction : false}>{sortLabel('name', t('student'))}</TableCell>
+                                    <TableCell>{t('gradeAndWeek')}</TableCell>
+                                    <TableCell>{t('sessionStatus')}</TableCell>
+                                    <TableCell sortDirection={sort.key === 'mistakes' ? sort.direction : false}>{sortLabel('mistakes', t('mistakes'))}</TableCell>
+                                    <TableCell align="right">{t('actions')}</TableCell>
                                 </TableRow>
-                            );
-                        })}
-                    </TableBody>
-                </Table></TableContainer>}
+                            </TableHead>
+                            <TableBody>
+                                {rows.map((row) => (
+                                    <TableRow key={row.student._id}>
+                                        <TableCell><RosterStudent row={row} /></TableCell>
+                                        <TableCell>{rowGrade(row)}</TableCell>
+                                        <TableCell><RosterStatus row={row} showCurrentWords={showCurrentWords} /></TableCell>
+                                        <TableCell><RosterMistakes row={row} /></TableCell>
+                                        <TableCell align="right">{rowActions(row, 'flex-end')}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </TableContainer>
+                )}
             </CardContent>
         </Card>
+        <Menu anchorEl={menu.anchor} open={menu.open && Boolean(menuRow)} onClose={closeMenu}>
+            {menuRow && [
+                !menuRow.session && (
+                    <MenuItem
+                        key="launch-formal-test"
+                        onClick={runMenuAction(() => onStartFormalTest(menuRow.student))}
+                        disabled={menuRow.busy || !menuRow.level.grade}
+                    >
+                        {t('launchFormalTestNow')}
+                    </MenuItem>
+                ),
+                !menuRow.session && (
+                    <MenuItem
+                        key="schedule-formal-test"
+                        onClick={runMenuAction(() => openScheduleDialog(menuRow.student))}
+                        disabled={menuRow.busy || !menuRow.level.grade}
+                    >
+                        {t('scheduleFormalTest')}
+                    </MenuItem>
+                ),
+                menuRow.skippedCount > 0 && (
+                    <MenuItem key="skipped" onClick={runMenuAction(() => onOpenSessionReview(menuRow.student, menuRow.skippedSession))}>
+                        {t('reviewSkippedWords', { count: menuRow.skippedCount })}
+                    </MenuItem>
+                ),
+                <MenuItem
+                    key="export"
+                    onClick={runMenuAction(() => onExportStudentReport(menuRow.student))}
+                    disabled={exportingRowId === menuRow.student._id}
+                >
+                    {exportingRowId === menuRow.student._id ? t('exporting') : t('exportWord')}
+                </MenuItem>,
+                <MenuItem key="charts" onClick={runMenuAction(() => navigate(`/portal/students/${menuRow.student._id}/spelling`))}>
+                    {t('viewDetailsCharts')}
+                </MenuItem>,
+                menuRow.session && <Divider key="end-divider" />,
+                menuRow.session && (
+                    <MenuItem
+                        key="end-session"
+                        sx={{ color: 'error.main' }}
+                        onClick={runMenuAction(() => onEndActiveSession(menuRow.student))}
+                        disabled={menuRow.busy}
+                    >
+                        {menuRow.isScheduled ? t('cancelScheduledTest') : t('endActiveSession')}
+                    </MenuItem>
+                )
+            ]}
+        </Menu>
         <Dialog
             open={Boolean(scheduleStudent)}
             onClose={() => {

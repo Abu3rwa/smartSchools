@@ -11,6 +11,7 @@ import {
     HiOutlineDotsVertical
 } from 'react-icons/hi';
 import { useTranslation } from 'react-i18next';
+import { getUngradedCount } from '../utils/assignmentListPresentation';
 
 const AssignmentRowActions = ({
     assignment,
@@ -150,10 +151,14 @@ const AssignmentRowActions = ({
             disabled: false
         };
     } else if (canManageAssignment && canGrade) {
+        const remaining = getUngradedCount(assignment);
+        const doneLabel = assignment.status === 'closed'
+            ? t('assignments:rowActions.viewResults')
+            : t('assignments:actions.grade');
         primaryAction = {
-            label: assignment.status === 'closed'
-                ? t('assignments:rowActions.viewResults')
-                : t('assignments:actions.grade'),
+            label: remaining > 0
+                ? t('assignments:actions.gradeRemaining', { remaining })
+                : doneLabel,
             onClick: () => onOpenGradePanel(assignment),
             disabled: false
         };

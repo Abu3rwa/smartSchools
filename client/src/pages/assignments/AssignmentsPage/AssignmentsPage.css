@@ -87,6 +87,12 @@
   border-color: rgba(248, 113, 113, 0.45);
 }
 
+.assignments-pill--rose.is-pressed,
+.assignments-pill--rose.is-pressed:hover {
+  border-color: var(--status-error);
+  box-shadow: inset 0 0 0 1px var(--status-error);
+}
+
 .assignments-pill--amber {
   background: var(--stat-warning-bg);
   border-color: rgba(245, 158, 11, 0.3);
@@ -170,17 +176,29 @@
 .assignments-panel__head {
   display: flex;
   align-items: center;
-  gap: 8px 12px;
+  gap: 0 12px;
   flex-wrap: wrap;
   padding: 0 16px;
   border-bottom: 1px solid var(--border-color);
+}
+
+/* Search, filters and sort share one row; the tabs keep their own. */
+.assignments-panel__filters {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  padding-bottom: 8px;
 }
 
 .assignments-status-tabs {
   display: flex;
   align-items: center;
   gap: 2px;
-  flex: none;
+  flex: 1 1 100%;
+  min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -251,6 +269,7 @@
 
 .assignments-sort select {
   flex-shrink: 0;
+  width: auto;
   height: 34px;
   border: 1px solid var(--border-color);
   border-radius: 8px;
@@ -272,8 +291,8 @@
 /* ── Filters (inside the panel head) ────────────────────────── */
 .assignments-search {
   position: relative;
-  flex: 1 1 150px;
-  max-width: 240px;
+  flex: 1 1 180px;
+  max-width: 320px;
   min-width: 130px;
 }
 
@@ -316,9 +335,9 @@
 
 .assignments-select {
   height: 34px;
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 160px;
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 100%;
   border: 1px solid var(--border-color);
   border-radius: 9px;
   background-color: var(--bg-primary);
@@ -347,15 +366,57 @@
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
+/* Shown while only work awaiting grading is listed. */
+.assignments-active-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 8px 20px;
+  background: var(--status-error-bg);
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.assignments-active-filter button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border-color-hover);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.assignments-active-filter button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 /* ── Bulk bar ───────────────────────────────────────────────── */
+/* Follows the panel in the page and sticks to the bottom of the screen, so it
+   never moves the table and comes to rest below the pagination. */
 .assignments-bulkbar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 20;
   display: flex;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
   padding: 10px 20px;
-  background: var(--stat-primary-bg);
-  border-bottom: 1px solid rgba(var(--accent-primary-rgb), 0.25);
+  background: linear-gradient(var(--stat-primary-bg), var(--stat-primary-bg))
+    var(--bg-secondary);
+  border: 1px solid rgba(var(--accent-primary-rgb), 0.35);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
 }
 
 .assignments-bulkbar strong {
@@ -386,6 +447,7 @@
 }
 
 .assignments-bulkbar__select {
+  width: auto;
   height: 32px;
   border: 1px solid rgba(var(--accent-primary-rgb), 0.35);
   border-radius: 7px;
@@ -456,6 +518,10 @@
 
 .assignments-table tbody tr:hover {
   background: var(--surface-muted);
+}
+
+.assignments-title-cell {
+  min-width: 240px;
 }
 
 .assignments-check-cell {
@@ -550,16 +616,46 @@
   color: var(--text-muted);
 }
 
+.assignments-classroom {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.assignments-classroom__error {
+  max-width: 200px;
+  color: var(--status-error);
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
 .assignments-classroom-badge {
   display: inline-flex;
+  align-items: center;
+  gap: 5px;
   margin-top: 6px;
-  padding: 2px 7px;
+  padding: 3px 7px;
   border-radius: 6px;
   font-size: 10px;
   font-weight: 600;
   background: var(--surface-muted);
   color: var(--text-muted);
   white-space: nowrap;
+}
+
+.assignments-classroom-badge svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.assignments-classroom-badge.is-compact {
+  margin-inline-start: 6px;
+  margin-top: 0;
+  padding: 4px;
+  vertical-align: middle;
 }
 
 .assignments-classroom-badge--published {
@@ -594,6 +690,35 @@
 .assignments-due__sub {
   font-size: 11px;
   color: var(--text-muted);
+}
+
+.assignments-table .assignments-due {
+  min-width: 180px;
+  white-space: normal;
+}
+
+@media (min-width: 901px) and (max-width: 1320px) {
+  .assignments-table th,
+  .assignments-table td {
+    padding-inline: 9px;
+  }
+
+  .assignments-title-cell {
+    min-width: 200px;
+  }
+
+  .assignments-table .assignments-due {
+    min-width: 112px;
+  }
+
+  .assignments-progress-cell,
+  .assignments-table .assignments-progress {
+    min-width: 116px;
+  }
+
+  .assignments-table .assignments-classroom__error {
+    max-width: 140px;
+  }
 }
 
 .assignments-due--today .assignments-due__main {
@@ -1044,6 +1169,10 @@
 
 .assignments-mobile-card__meta .assignments-progress {
   flex: 1 1 150px;
+}
+
+.assignments-mobile-card .assignments-due {
+  white-space: normal;
 }
 
 .assignments-mobile-card > .assignments-row-actions {
@@ -3363,7 +3492,11 @@
 }
 
 .assignments-page .grade-panel .card-footer {
+  display: flex;
   flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
   margin-top: 12px;
 }
 
@@ -3396,7 +3529,7 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px 10px;
-    padding: 10px 0;
+    padding: 10px;
     border-bottom: 1px solid var(--border-color);
   }
 
@@ -3446,6 +3579,81 @@
   .assignments-page .grade-panel {
     animation: none;
   }
+}
+
+.assignments-page .grade-panel__summary {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.assignments-page .grade-panel__filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin: 0;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.assignments-page .grade-panel__filter input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.assignments-page .grade-panel__mark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.assignments-page .grade-panel__mark input {
+  flex: 1;
+  min-width: 64px;
+}
+
+[dir="rtl"] .assignments-page .grade-panel__mark input {
+  text-align: right;
+}
+
+.assignments-page .grade-panel__mark input[aria-invalid="true"] {
+  border-color: var(--status-error);
+}
+
+.assignments-page .grade-panel__max {
+  flex: none;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.assignments-page .grade-panel__note {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.assignments-page .grade-panel__note--error,
+.assignments-page .grade-panel__fix {
+  color: var(--error-text);
+  font-weight: 600;
+}
+
+.assignments-page .grade-panel__save-notes {
+  flex: 1 1 220px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.assignments-page .grade-panel__save-notes p {
+  margin: 0;
 }
 
 .assignments-page .grade-panel .grade-panel__quiz-status {
@@ -3938,6 +4146,10 @@
     padding: 6px 12px 12px;
   }
 
+  .assignments-panel__filters {
+    display: contents;
+  }
+
   .assignments-status-tabs {
     grid-column: 1 / -1;
     margin-inline: -12px;
@@ -4109,6 +4321,8 @@
 
   .assignments-drawer__buttons-right .btn {
     width: 100%;
+    min-width: 0;
+    white-space: normal;
   }
 
   .assignments-page .quiz-builder {
@@ -4139,6 +4353,20 @@
 }
 
 /* AI question drafter */
+.assignments-page .draft-assistant__toggle {
+  align-self: flex-start;
+}
+
+.assignments-page .question-drafter[hidden] {
+  display: none;
+}
+
+.assignments-page .draft-assistant {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .assignments-page .question-drafter {
   display: flex;
   flex-direction: column;
