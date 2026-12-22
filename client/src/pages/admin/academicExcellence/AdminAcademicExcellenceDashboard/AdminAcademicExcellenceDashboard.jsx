@@ -1,14 +1,14 @@
 import { useCallback, useState } from "react";
 import { useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
+import ConfirmDialog from "../../../../components/common/ConfirmDialog";
 import { PERMISSIONS } from "../../../../constants/permissions";
 import { selectUser } from "../../../../store/slices/authSlice";
 import { selectHasFeature } from "../../../../store/slices/schoolFeaturesSlice";
 import useAcademicExcellenceSettings from "./hooks/useAcademicExcellenceSettings";
-import AssessmentPolicySettings from "./AssessmentPolicySettings";
-import TeachingStatusSettings from "./TeachingStatusSettings";
+import AcademicExcellenceSettings from "./settings/AcademicExcellenceSettings";
+import useLeaveGuard from "./settings/useLeaveGuard";
 import AdminStandardsSummary from "./AdminStandardsSummary";
-import { teachingStatusBandsProblem } from "./teachingStatusChecks";
 import "./AdminAcademicExcellenceDashboard.css";
 
 const TABS = [
@@ -16,16 +16,19 @@ const TABS = [
   { key: "settings", labelKey: "adminSummary.tabs.settings" },
 ];
 
+const SETTINGS_HASH = "#ae-settings-";
+
 const AdminAcademicExcellenceDashboard = () => {
   const user = useSelector(selectUser);
   const hasCurriculumLoop = useSelector((state) => selectHasFeature(state, "curriculumLoop"));
   const { t } = useTranslation("curriculumLoop");
-  const [activeTab, setActiveTab] = useState("analytics");
+  const [activeTab, setActiveTab] = useState(
+    () => (window.location.hash.startsWith(SETTINGS_HASH) ? "settings" : "analytics"),
+  );
+  const [settingsDirty, setSettingsDirty] = useState(false);
+  const leaveGuard = useLeaveGuard(settingsDirty);
 
-  const [localSettings, setLocalSettings] = useState(null);
-
-  const { aeSettings, savingSettings, saveSettings } = useAcademicExcellenceSettings();
-  const settings = localSettings ?? aeSettings;
+  const { aeSettings, loadError, loadSettings, saveSettings } = useAcademicExcellenceSettings();
 
   const hasPermission = useCallback(
     (perm) => {
@@ -36,49 +39,61 @@ const AdminAcademicExcellenceDashboard = () => {
     [user],
   );
 
-  const updateSettingField = (path, value) => {
-    setLocalSettings((prev) => {
-      const base = prev ?? aeSettings;
-      if (!base) return prev;
-      const next = JSON.parse(JSON.stringify(base));
-      const keys = path.split(".");
-      let obj = next;
-      for (let i = 0; i < keys.length - 1; i++) {
-        if (!obj[keys[i]]) obj[keys[i]] = {};
-        obj = obj[keys[i]];
-      }
-      obj[keys[keys.length - 1]] = value;
-      return next;
-    });
-  };
+  const canOpenSettings = hasPermission(PERMISSIONS.MANAGE_ACADEMIC_EXCELLENCE_SETTINGS);
+  // The server accepts saves only from an account acting as an admin.
+  const canEditSettings = user?.role === "admin" || user?.role === "super_admin";
+  const onSettings = activeTab === "settings";
 
-  const handleSaveSettings = async () => {
-    if (!settings) return;
-    try {
-      await saveSettings(localSettings ?? settings);
-    } catch {
-      /* toast */
+  const renderSettings = () => {
+    if (!canOpenSettings || loadError === "denied") {
+      return (
+        <div className="admin-ae-empty" role="alert">
+          <h2>{t("settings.noPermission.title")}</h2>
+          <p>{t("settings.noPermission.body")}</p>
+        </div>
+      );
     }
+    if (loadError) {
+      return (
+        <div className="admin-ae-error" role="alert">
+          <p>{t("settings.loadFailed")}</p>
+          <button type="button" className="admin-ae-btn" onClick={loadSettings}>{t("settings.retry")}</button>
+        </div>
+      );
+    }
+    if (!aeSettings) return <div className="admin-ae-loading" role="status">{t("settings.loading")}</div>;
+    return (
+      <AcademicExcellenceSettings
+        saved={aeSettings}
+        readOnly={!canEditSettings}
+        userId={user?._id || user?.id}
+        onSave={saveSettings}
+        onDirtyChange={setSettingsDirty}
+      />
+    );
   };
 
   return (
     <div className="admin-academic-excellence-dashboard">
       <header className="admin-ae-header">
         <div>
-          <h1>{t("adminSummary.title")}</h1>
-          <p>{t("adminSummary.pageSubtitle")}</p>
+          <h1>{onSettings ? t("settings.title") : t("adminSummary.title")}</h1>
+          <p>{onSettings ? t("settings.subtitle") : t("adminSummary.pageSubtitle")}</p>
         </div>
       </header>
 
       <nav className="admin-ae-tabs">
         {TABS.map((tab) => {
-          if (tab.key === "settings" && !hasPermission(PERMISSIONS.MANAGE_ACADEMIC_EXCELLENCE_SETTINGS)) return null;
+          if (tab.key === "settings" && !canOpenSettings) return null;
           return (
             <button
               key={tab.key}
               type="button"
               className={`admin-ae-tab${activeTab === tab.key ? " active" : ""}`}
-              onClick={() => setActiveTab(tab.key)}
+              aria-current={activeTab === tab.key ? "page" : undefined}
+              onClick={() => {
+                if (tab.key !== activeTab) leaveGuard.guard(() => setActiveTab(tab.key));
+              }}
             >
               {t(tab.labelKey)}
             </button>
@@ -90,29 +105,20 @@ const AdminAcademicExcellenceDashboard = () => {
         hasCurriculumLoop ? <AdminStandardsSummary /> : <div className="admin-ae-empty">{t("adminSummary.loopOff")}</div>
       )}
 
-      {activeTab === "settings" && hasPermission(PERMISSIONS.MANAGE_ACADEMIC_EXCELLENCE_SETTINGS) && (
-        <section className="admin-ae-panel">
-          <h2>{t("adminSummary.settingsHeading")}</h2>
-          {settings ? (
-            <div className="admin-ae-settings-grid">
-              <AssessmentPolicySettings settings={settings} updateSettingField={updateSettingField} />
-              <TeachingStatusSettings settings={settings} updateSettingField={updateSettingField} />
+      {onSettings && renderSettings()}
 
-              <button
-                type="button"
-                className="admin-ae-btn-primary"
-                style={{ marginTop: "0.75rem", justifySelf: "start" }}
-                disabled={savingSettings || Boolean(teachingStatusBandsProblem(settings?.teachingStatus))}
-                onClick={handleSaveSettings}
-              >
-                {savingSettings ? t("adminSummary.saving") : t("adminSummary.save")}
-              </button>
-            </div>
-          ) : (
-            <div className="admin-ae-empty">{t("adminSummary.settingsLoading")}</div>
-          )}
-        </section>
-      )}
+      <div className="ae-set-dialog">
+        <ConfirmDialog
+          open={leaveGuard.asking}
+          title={t("settings.leave.title")}
+          message={t("settings.leave.body")}
+          confirmLabel={t("settings.leave.confirm")}
+          cancelLabel={t("settings.leave.back")}
+          closeLabel={t("settings.review.close")}
+          onConfirm={leaveGuard.leave}
+          onCancel={leaveGuard.stay}
+        />
+      </div>
     </div>
   );
 };

@@ -8,15 +8,18 @@ const useAcademicExcellenceSettings = () => {
   const schoolId = user?.school?._id || user?.school || "";
 
   const [aeSettings, setAeSettings] = useState(null);
-  const [savingSettings, setSavingSettings] = useState(false);
+  // null, "failed" or "denied"
+  const [loadError, setLoadError] = useState(null);
 
   const loadSettings = useCallback(async () => {
     if (!schoolId) return;
+    setLoadError(null);
     try {
       const res = await api.get(`/schools/${schoolId}/academic-excellence/settings`);
-      setAeSettings(res.data?.data || null);
-    } catch {
-      /* non-critical: the panel shows its loading/empty state */
+      if (!res.data?.data) throw new Error("The settings response was empty");
+      setAeSettings(res.data.data);
+    } catch (error) {
+      setLoadError(error?.response?.status === 403 ? "denied" : "failed");
     }
   }, [schoolId]);
 
@@ -24,18 +27,14 @@ const useAcademicExcellenceSettings = () => {
     loadSettings();
   }, [loadSettings]);
 
-  const saveSettings = useCallback(async (settings) => {
-    if (!schoolId) return;
-    setSavingSettings(true);
-    try {
-      await api.patch(`/schools/${schoolId}/academic-excellence/settings`, settings);
-      await loadSettings();
-    } finally {
-      setSavingSettings(false);
-    }
-  }, [schoolId, loadSettings]);
+  // The server answers a save with the settings it now holds.
+  const saveSettings = useCallback(async (update) => {
+    const res = await api.patch(`/schools/${schoolId}/academic-excellence/settings`, update);
+    if (!res.data?.data) throw new Error("The save response was empty");
+    setAeSettings(res.data.data);
+  }, [schoolId]);
 
-  return { schoolId, aeSettings, savingSettings, saveSettings };
+  return { aeSettings, loadError, loadSettings, saveSettings };
 };
 
 export default useAcademicExcellenceSettings;

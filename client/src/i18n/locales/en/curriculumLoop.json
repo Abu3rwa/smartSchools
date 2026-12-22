@@ -1001,172 +1001,387 @@
     "pasteError": "The pasted text could not be read as a question CSV."
   },
   "settings": {
-    "evidence": {
-      "heading": "What counts as evidence",
-      "intro": "Choose which assessed work can show whether a student has met a standard. This never changes gradebook marks or report cards.",
-      "typesHeading": "Assessment types that count",
-      "types": {
-        "quiz": "Quiz",
-        "test": "Test",
-        "homework": "Homework",
-        "classwork": "Classwork",
-        "project": "Project"
-      },
-      "modes": {
-        "yearLevel": "Year level",
-        "teachingOnly": "Teaching status only",
-        "off": "Not used"
-      },
-      "liveLessons": "Live lesson answers",
-      "liveModes": {
-        "off": "Not counted",
-        "teaching_only": "Teaching status only",
-        "full": "Counts fully"
-      },
-      "gradebookMarks": "Marks entered without a standard",
-      "hints": {
-        "assignmentTypes": "Year level counts for the reported level. Teaching status only shows in the current picture.",
-        "liveLessons": "Teaching status shows in the current picture but never sets the reported level.",
-        "gradebookMarks": "Only works for quizzes whose questions are tagged with standards."
-      }
+    "title": "Academic Excellence settings",
+    "subtitle": "Decide what work counts and how student levels are set.",
+    "loading": "Loading settings…",
+    "loadFailed": "The settings could not be loaded. Nothing has been changed.",
+    "retry": "Try again",
+    "noPermission": {
+      "title": "You can't open these settings",
+      "body": "Ask a school admin to change them for you."
     },
-    "policy": {
-      "heading": "Assessment & mastery policy",
-      "intro": "These defaults decide when a standard counts as mastered and which reported level a student receives. Changes are recorded in the history below.",
-      "sufficiencyHeading": "Evidence rule",
-      "sufficiencyRule": "Any scored answer gives Met or Not yet right away. One year-level assessment sets the reported level.",
-      "reassessmentHeading": "Reassessment",
-      "historyHeading": "Recent changes",
-      "historyEmpty": "No policy changes recorded yet.",
-      "fields": {
-        "levelCount": "Reported level scale",
-        "meetsPercent": "Meets cut-off",
-        "developingPercent": "Developing cut-off",
-        "instructionalMinPoints": "Minimum points to teach on",
-        "reportedMinPoints": "Minimum points to report a level",
-        "reportedMinOccasions": "Minimum assessment occasions",
-        "aggregation": "Score aggregation",
-        "latestWeight": "Weight of latest score",
-        "consistencyLevelJump": "Level jump that needs confirmation",
-        "reassessmentMax": "Reassessments per standard",
-        "reassessmentScoring": "Reassessment scoring",
-        "correctiveRequired": "Require corrective action before re-check"
-      },
-      "hints": {
-        "levelCount": "3, 4, or 5 levels. Meets is level 3 (or 4 on a five-level scale).",
-        "meetsPercent": "Accuracy at or above this is Meets (70–90%).",
-        "developingPercent": "Accuracy at or above this, but below Meets, is Developing (40–60%).",
-        "aggregation": "How scores from different days combine into one.",
-        "latestWeight": "Used by the decaying average (0.5–0.8).",
-        "consistencyLevelJump": "A swing this many levels between scores is flagged for confirmation.",
-        "reassessmentMax": "0 means no limit.",
-        "reassessmentScoring": "Which score counts after a reassessment. Used only with Latest score.",
-        "correctiveRequired": "A reteach or practice action must be recorded before a re-check."
-      },
-      "aggregations": {
-        "latest": "Latest score",
-        "decaying_average": "Decaying average (recent scores weigh more)",
-        "median_last_3": "Median of last three"
-      },
-      "reassessmentScorings": {
-        "latest": "Latest score",
-        "highest_of_last_two": "Highest of the last two"
-      }
+    "readOnly": "You can look at these settings. Only a school admin can change them.",
+    "on": "On",
+    "off": "Off",
+    "badges": {
+      "both": "Both",
+      "current": "Current scoring",
+      "new": "New scoring",
+      "unused": "Not in use yet"
     },
-    "teachingStatus": {
-      "heading": "Teaching status (new scoring)",
-      "intro": "How each student's score on a standard is worked out from their most recent work. These settings are saved now and take effect when the new scoring is switched on.",
-      "notActive": "The new scoring is off. Turn on the switch above and save to try it on the teacher grid.",
-      "basicHeading": "Basic",
-      "advancedHeading": "Advanced",
-      "advancedSummary": "Show advanced settings",
-      "sourcesHeading": "Sources counted for teaching status",
-      "reportSourcesHeading": "Sources counted for the report level",
-      "weightsHeading": "Source weights",
-      "flagHeading": "Students who stay at Not yet",
-      "reportHeading": "Report level",
-      "sources": {
-        "live_lesson": "Live lessons",
-        "in_app": "In-app assessments",
-        "google_form": "Google Forms",
-        "homework": "Homework",
-        "classwork": "Classwork",
-        "quiz": "Quizzes"
+    "badgeHelp": {
+      "both": "Applies with current and new scoring",
+      "current": "Applies while new scoring is off",
+      "new": "Applies when new scoring is on",
+      "unused": "Saved, but it does not change anything yet"
+    },
+    "nav": {
+      "label": "Settings sections",
+      "jump": "Section",
+      "edited": "Edited",
+      "error": "Fix"
+    },
+    "summary": {
+      "heading": "Your settings at a glance",
+      "unsaved": "Includes unsaved changes",
+      "counts": {
+        "question": "What work counts?",
+        "report": "{{list}} count for the report level.",
+        "reportNone": "Only standards tests set the report level.",
+        "teachingOnly": "{{list}} count for teaching only.",
+        "off": "Not used: {{list}}."
       },
-      "fields": {
-        "evidenceRule": "Evidence rule",
-        "minQuestions": "Minimum questions",
-        "minSources": "Minimum sources",
-        "teacherViewDropdown": "Teacher view: sources counted",
-        "teacherViewDefault": "Default sources shown",
-        "staleWeeks": "Fade a score after (weeks)",
-        "scoreDisplay": "Score display",
-        "absentFromLive": "Absent from the live lesson",
-        "reportPeriod": "Report period",
-        "meetsPercent": "Meets mark",
-        "standardsPeriod": "Standards period",
-        "notYetPercent": "Not yet below",
-        "exceedsPercent": "Exceeds from",
-        "weightQuestionTypes": "Multiple choice counts less",
-        "requireProducedAnswer": "Require one written or worked answer",
-        "preChecks": "Pre-checks",
-        "untaggedWarning": "Warn about questions without a standard",
-        "manualOverride": "Teacher can override a status (with a note)",
-        "roundCloseRule": "Close a support round when",
-        "roundCloseSharePercent": "Share of students who meet",
-        "roundsBeforeFlag": "Support rounds before the teacher is flagged",
-        "flagReminderDays": "Remind about an open flag after (days)",
-        "escalateToCoordinator": "Send open flags to a coordinator",
-        "escalateAfterDays": "Send to the coordinator after (days)",
-        "aiPracticeReviewRequired": "Teacher reviews AI practice before students see it",
-        "reportMissingWork": "Missing work in the report",
-        "reportNewerQuizzesWeighMore": "Newer quizzes count more in the report",
-        "useNewScoring": "Show the new scoring on the teacher grid",
-        "coverageMinPercent": "Class share needed for On track"
-      },
-      "hints": {
-        "minQuestions": "A score needs at least this many recent questions on the standard. Below it the cell shows an early read.",
-        "minSources": "A score uses at least this many recent assessments. Support rounds and alerts use this number.",
-        "teacherViewDropdown": "Lets teachers choose how many recent sources the grid shows (1 to 5). It changes only what they see.",
-        "staleWeeks": "Older scores are faded, never removed.",
-        "meetsPercent": "Shared by teaching status and the report level.",
-        "bands": "Not yet below the first cut-off, Approaching up to Meets, Exceeds from the last cut-off.",
-        "weights": "1 means normal weight. 0 leaves a source out of the score.",
-        "useNewScoring": "Teachers see the 0–4 score, its age and the sources dropdown. Class counts, suggested responses and support rounds follow the four statuses.",
-        "coverageMinPercent": "A standard shows On track only when this share of the class has a score. Individual students always show their own status."
-      },
-      "options": {
-        "evidenceRule": {
-          "live_plus_assignment": "Last live lesson + last assignment",
-          "last_n_questions": "Last questions, any source"
-        },
-        "scoreDisplay": {
-          "scale_0_4": "0 to 4 with two decimals",
-          "percent": "Percentage"
-        },
-        "absentFromLive": {
-          "last_two_assignments": "Use the last 2 assignments",
-          "early_read": "Show an early read"
-        },
-        "period": {
-          "semester": "Semester",
-          "full_year": "Full year"
-        },
-        "preChecks": {
-          "ignore": "Ignored",
-          "count": "Counted"
-        },
-        "roundCloseRule": {
-          "everyone_meets": "Everyone meets",
-          "share": "A share of students meet"
-        },
-        "reportMissingWork": {
-          "left_out": "Left out",
-          "zero": "Counts as 0"
+      "level": {
+        "question": "How is a level decided?",
+        "teachingCurrent": "Teaching status: the latest scored work decides Met or Not yet.",
+        "teachingLive": "Teaching status: the last live lesson and last assignment. Meets from {{meets}}%.",
+        "teachingQuestions": "Teaching status: the last {{count}} questions or more, from any source. Meets from {{meets}}%.",
+        "report": {
+          "latest": "Report level: the latest score. Meets from {{meets}}%.",
+          "decaying_average": "Report level: an average where recent scores count more. Meets from {{meets}}%.",
+          "median_last_3": "Report level: the middle of the last three scores. Meets from {{meets}}%."
         }
       },
-      "bandsOrderError": "The cut-offs must go up: Not yet ({{notYet}}%) below Meets ({{meets}}%), and Meets below Exceeds ({{exceeds}}%). Fix them before saving.",
-      "bandsOrderErrorOverride": "Override {{n}} has cut-offs out of order: Not yet {{notYet}}%, Meets {{meets}}%, Exceeds {{exceeds}}%. Fix them before saving."
+      "version": {
+        "question": "Is new scoring on?",
+        "on": "On. Teachers see the 0–4 score and four statuses.",
+        "off": "Off. Teachers see Met or Not yet."
+      },
+      "last": {
+        "question": "What changed last?",
+        "none": "No changes recorded yet.",
+        "more": "and {{count}} more"
+      }
+    },
+    "tryScore": {
+      "label": "Try a score",
+      "hint": "See what a student with this score would get.",
+      "report": "Report level",
+      "teaching": "Teaching status",
+      "teachingOff": "Teaching status (new scoring)"
+    },
+    "sections": {
+      "overview": {
+        "title": "Overview"
+      },
+      "version": {
+        "title": "Scoring version",
+        "intro": "Choose which scoring teachers see in class."
+      },
+      "counts": {
+        "title": "What counts",
+        "intro": "Choose which work shows whether a student has met a standard. Gradebook marks never change."
+      },
+      "teaching": {
+        "title": "Teaching status",
+        "intro": "The day-to-day picture teachers use to decide who needs help."
+      },
+      "report": {
+        "title": "Report level",
+        "intro": "The level a student gets for each standard."
+      },
+      "support": {
+        "title": "Reassessment and support",
+        "intro": "What happens when a student needs another try."
+      },
+      "advanced": {
+        "title": "Advanced",
+        "intro": "Most schools can leave these as they are."
+      },
+      "history": {
+        "title": "Change history",
+        "intro": "Every saved change to these settings."
+      }
+    },
+    "version": {
+      "seeHeading": "When new scoring is on, teachers see:",
+      "see": {
+        "score": "A 0–4 score with its age",
+        "statuses": "Four statuses: Not yet, Approaching, Meets, Exceeds",
+        "early": "An “early read” until there is enough work",
+        "classes": "Class counts and suggested responses based on those statuses"
+      },
+      "reportSame": "Report levels stay the same."
+    },
+    "counts": {
+      "typesHeading": "Kind of work",
+      "typesHelp": "This decides if the work is used at all.",
+      "testsNote": "Standards tests always count for both.",
+      "sourcesHeading": "Where the work comes from",
+      "sourcesHelp": "This decides which of that work goes into the new teaching status score.",
+      "columns": {
+        "source": "Source"
+      },
+      "more": "Show advanced options",
+      "less": "Hide advanced options",
+      "notes": {
+        "inApp": "Includes quizzes, tests, homework and classwork done in the app.",
+        "homework": "No effect yet: homework done in the app counts under In-app assessments.",
+        "classwork": "Covers teachers' quick scores only. Classwork done in the app counts under In-app assessments.",
+        "quiz": "Covers gradebook quiz marks only.",
+        "quizOff": "No effect now: gradebook quiz marks are switched off above.",
+        "liveOff": "No effect now: live lesson answers are not used above."
+      }
+    },
+    "teaching": {
+      "currentHeading": "How it works now",
+      "currentBody": "The latest scored work decides Met or Not yet, even with one question. Each standard has its own pass mark, usually 80%.",
+      "currentNone": "There is nothing to set here.",
+      "newOff": "New scoring is off. You can prepare these settings now; teachers see them once it is on.",
+      "workHeading": "Which work makes the score",
+      "marksHeading": "Marks for each status",
+      "viewHeading": "What teachers see"
+    },
+    "report": {
+      "marksHeading": "Marks for each level",
+      "combineHeading": "How scores become a level",
+      "exceedsNote": "Exceeds needs a top rubric score, so it has no percentage.",
+      "oneIsEnough": "One assessment is enough to set a level."
+    },
+    "mismatch": {
+      "report": "Meets starts at {{teaching}}% in the new teaching status but {{report}}% in the report. A student with {{example}}% would be Meets in class and Developing in the report.",
+      "teaching": "Meets starts at {{teaching}}% in the new teaching status but {{report}}% in the report. A student with {{example}}% would be Approaching in class and Meets in the report."
+    },
+    "advanced": {
+      "scoreHeading": "Fine-tune the score",
+      "unusedHeading": "Saved for later",
+      "unusedIntro": "You can set these now, but they do not change anything yet.",
+      "unusedCount": "{{count}} settings",
+      "overridesOne": "{{count}} grade or subject has its own settings. They stay as saved and can't be edited here.",
+      "overridesMany": "{{count}} grades or subjects have their own settings. They stay as saved and can't be edited here."
+    },
+    "types": {
+      "quiz": "Quiz",
+      "test": "Test",
+      "homework": "Homework",
+      "classwork": "Classwork",
+      "project": "Project"
+    },
+    "sources": {
+      "live_lesson": "Live lessons",
+      "in_app": "In-app assessments",
+      "google_form": "Google Forms",
+      "homework": "Homework",
+      "classwork": "Classwork",
+      "quiz": "Quizzes"
+    },
+    "bands": {
+      "below": "below {{to}}%",
+      "between": "{{from}}% to below {{to}}%",
+      "from": "{{from}}% and up",
+      "barLabel": "{{name}}: {{range}}"
+    },
+    "fields": {
+      "useNewScoring": "Use new scoring",
+      "liveLessons": "Live lesson answers",
+      "gradebookMarks": "Gradebook quiz marks",
+      "sources": "Teaching status",
+      "reportSources": "Report level",
+      "sourceWeights": "Weight",
+      "evidenceRule": "Work used for the score",
+      "minQuestions": "Questions needed",
+      "minSources": "Pieces of work needed",
+      "absentFromLive": "If a student missed the live lesson",
+      "teachingNotYet": "Not yet: below",
+      "teachingMeets": "Meets: from",
+      "teachingExceeds": "Exceeds: from",
+      "coverageMinPercent": "Students scored before “On track” shows",
+      "scoreDisplay": "Show scores as",
+      "staleWeeks": "Fade old scores after",
+      "teacherViewDropdown": "Let teachers choose how much work to view",
+      "teacherViewDefault": "Pieces of work shown at first",
+      "levelCount": "Number of levels",
+      "reportDeveloping": "Developing: from",
+      "reportMeets": "Meets: from",
+      "aggregation": "How scores combine",
+      "latestWeight": "How much the latest score counts",
+      "consistencyLevelJump": "Ask teachers to check a jump of",
+      "reassessmentMax": "Retakes allowed per standard",
+      "reassessmentScoring": "Score used after a retake",
+      "correctiveRequired": "Reteach or practise before a retake",
+      "weightQuestionTypes": "Multiple choice counts half",
+      "preChecks": "Pre-checks",
+      "standardsPeriod": "Standards period",
+      "reportPeriod": "Report period",
+      "reportMissingWork": "Missing work in the report",
+      "reportNewerQuizzesWeighMore": "Newer quizzes count more in the report",
+      "requireProducedAnswer": "Need one written or worked answer",
+      "untaggedWarning": "Warn about questions without a standard",
+      "manualOverride": "Teachers can change a status, with a note",
+      "aiPracticeReviewRequired": "Teachers review AI practice first",
+      "roundCloseRule": "End a support round when",
+      "roundCloseSharePercent": "Share of students who must meet",
+      "roundsBeforeFlag": "Support rounds before a flag",
+      "flagReminderDays": "Remind about an open flag after",
+      "escalateToCoordinator": "Send open flags to a coordinator",
+      "escalateAfterDays": "Send to the coordinator after"
+    },
+    "fullFields": {
+      "teachingNotYet": "Teaching status, Not yet below",
+      "teachingMeets": "Teaching status, Meets from",
+      "teachingExceeds": "Teaching status, Exceeds from",
+      "reportDeveloping": "Report level, Developing from",
+      "reportMeets": "Report level, Meets from"
+    },
+    "hints": {
+      "useNewScoring": "Changes what teachers see in class, not report levels.",
+      "liveLessons": "Answers students give during a live lesson.",
+      "gradebookMarks": "Quiz marks typed into the gradebook, if the quiz is linked to standards.",
+      "evidenceRule": "The app starts with the most recent work.",
+      "minQuestions": "With fewer questions, teachers see an early read instead of a status.",
+      "minSources": "With less work, teachers see an early read instead of a status.",
+      "coverageMinPercent": "A standard shows On track only when this share of the class has a score.",
+      "staleWeeks": "Old scores look lighter but are never removed.",
+      "teacherViewDropdown": "Changes only what a teacher sees, not the student's status.",
+      "levelCount": "Meets is level 3, or level 4 when there are five levels.",
+      "aggregation": "Used when a student has scores from different days.",
+      "latestWeight": "The rest comes from earlier scores.",
+      "consistencyLevelJump": "A big change between two scores is marked for the teacher to check.",
+      "reassessmentMax": "0 means no limit.",
+      "reassessmentScoring": "Which score sets the report level.",
+      "correctiveRequired": "The teacher must record some help before the retake.",
+      "weightQuestionTypes": "Also applies to true or false, because these are easier to guess.",
+      "preChecks": "Short checks given before teaching starts."
+    },
+    "disabled": {
+      "latestWeight": "Only used with “Recent scores count more”.",
+      "reassessmentScoring": "Only used with “Latest score”.",
+      "minSources": "Not used when any recent questions count.",
+      "teacherViewDefault": "Turn on the setting above to use this.",
+      "roundCloseSharePercent": "Only used when a share of students must meet.",
+      "escalateAfterDays": "Turn on the coordinator setting to use this.",
+      "sourceWeights": "Turn this source on to set its weight."
+    },
+    "options": {
+      "countMode": {
+        "year_level": "Report + teaching",
+        "full": "Report + teaching",
+        "teaching_only": "Teaching only",
+        "off": "Not used"
+      },
+      "evidenceRule": {
+        "live_plus_assignment": "Last live lesson + last assignment",
+        "last_n_questions": "Most recent questions, any source"
+      },
+      "absentFromLive": {
+        "last_two_assignments": "Use the last two assignments",
+        "early_read": "Show an early read"
+      },
+      "scoreDisplay": {
+        "scale_0_4": "0 to 4",
+        "percent": "Percentage"
+      },
+      "levelCount": {
+        "3": "3 levels",
+        "4": "4 levels",
+        "5": "5 levels"
+      },
+      "aggregation": {
+        "latest": "Latest score",
+        "decaying_average": "Recent scores count more",
+        "median_last_3": "Middle of the last three"
+      },
+      "reassessmentScoring": {
+        "latest": "Latest score",
+        "highest_of_last_two": "Better of the last two"
+      },
+      "preChecks": {
+        "ignore": "Not counted",
+        "count": "Counted"
+      },
+      "period": {
+        "semester": "Semester",
+        "full_year": "Full year"
+      },
+      "reportMissingWork": {
+        "left_out": "Left out",
+        "zero": "Counts as 0"
+      },
+      "roundCloseRule": {
+        "everyone_meets": "Everyone meets",
+        "share": "A share of students meet"
+      }
+    },
+    "units": {
+      "percent": "%",
+      "questions": "questions",
+      "pieces": "pieces",
+      "weeks": "weeks",
+      "levels": "levels",
+      "times": "retakes",
+      "rounds": "rounds",
+      "days": "days"
+    },
+    "range": "{{min}} to {{max}}",
+    "errors": {
+      "required": "Enter a number.",
+      "range": "Enter a number from {{min}} to {{max}}.",
+      "whole": "Enter a whole number.",
+      "belowMeets": "This must be below the Meets mark ({{meets}}%).",
+      "aboveMeets": "This must be above the Meets mark ({{meets}}%).",
+      "overrideOrder": "Grade or subject exception {{n}} would be out of order: Not yet {{notYet}}%, Meets {{meets}}%, Exceeds {{exceeds}}%."
+    },
+    "save": {
+      "countOne": "{{count}} unsaved change",
+      "countMany": "{{count}} unsaved changes",
+      "review": "Review",
+      "discard": "Discard",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved. Your changes are live.",
+      "failed": "Not saved. Your changes are still here.",
+      "denied": "Not saved. Only a school admin can change these settings.",
+      "retry": "Retry",
+      "fixOne": "Fix {{count}} setting before saving",
+      "fixMany": "Fix {{count}} settings before saving",
+      "show": "Show me",
+      "region": "Unsaved changes"
+    },
+    "review": {
+      "title": "Review your changes",
+      "confirmTitle": "Save these changes?",
+      "confirm": "Save changes",
+      "back": "Keep editing",
+      "close": "Close",
+      "from": "Before",
+      "to": "After",
+      "effects": {
+        "newScoringOn": "Teachers will see the new scores and statuses straight away.",
+        "newScoringOff": "Teachers will go back to Met and Not yet straight away.",
+        "reportLevels": "Some students' report levels may change straight away."
+      }
+    },
+    "discard": {
+      "title": "Discard your changes?",
+      "body": "The settings go back to how they were last saved.",
+      "confirm": "Discard changes",
+      "back": "Keep editing"
+    },
+    "leave": {
+      "title": "Leave without saving?",
+      "body": "Your unsaved changes will be lost.",
+      "confirm": "Leave",
+      "back": "Stay"
+    },
+    "history": {
+      "empty": "No changes yet. Saved changes will show here.",
+      "you": "You",
+      "showAll": "Show all ({{count}})",
+      "showLess": "Show fewer",
+      "change": "{{from}} → {{to}}",
+      "overrides": "Grade or subject exceptions",
+      "updated": "Updated",
+      "older": "Older setting"
     }
   },
   "guide": {
@@ -1273,10 +1488,6 @@
       "analytics": "Analytics",
       "settings": "Settings"
     },
-    "settingsHeading": "Academic Excellence settings",
-    "settingsLoading": "Loading settings…",
-    "save": "Save settings",
-    "saving": "Saving…",
     "totals": {
       "classes": "Classes: {{value}}",
       "classSubjects": "Class and subject pairs: {{value}}",
