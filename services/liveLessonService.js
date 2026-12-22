@@ -34,6 +34,44 @@ export const listEnrolledUserIds = async (classId) => {
   return new Set(students.map((student) => String(student.user)));
 };
 
+const participantsOf = (session) =>
+  (session?.participantIds?.length ? new Set(Array.from(session.participantIds, String)) : null);
+
+export const isForChosenStudents = (session) => participantsOf(session) !== null;
+
+/** Sessions this student may see: the whole class's, and those they were chosen for. */
+export const openToStudentFilter = (userId) => ({
+  $or: [{ "participantIds.0": { $exists: false } }, { participantIds: userId }],
+});
+
+/**
+ * May this student join? The one rule behind the pop-up, the code, the link, the live
+ * connection and replays: in the class, and chosen when the session is only for some students.
+ */
+export const mayStudentJoin = async (session, userId) => {
+  const participants = participantsOf(session);
+  if (participants && !participants.has(String(userId))) return false;
+  return isStudentEnrolled(session.classId, userId);
+};
+
+/** Everyone who may join, as User ids. */
+export const listAllowedUserIds = async (session) => {
+  const enrolled = await listEnrolledUserIds(session.classId);
+  const participants = participantsOf(session);
+  return participants ? new Set([...enrolled].filter((userId) => participants.has(userId))) : enrolled;
+};
+
+/** The student list saved on a session: reports and billing count exactly these students. */
+export const buildSessionRoster = async (session) => {
+  const participants = participantsOf(session);
+  return (await listClassStudents(session.classId))
+    .map((student) => ({
+      studentId: String(student.user?._id || ""),
+      name: `${student.firstName} ${student.lastName}`.trim(),
+    }))
+    .filter((student) => student.studentId && (!participants || participants.has(student.studentId)));
+};
+
 export const listClassStudents = async (classId) =>
   Student.find({
     $or: [{ currentClass: classId }, { enrolledClasses: classId }],
@@ -49,10 +87,7 @@ export const getSessionStudents = async (session) => {
       name: student.name || "Student",
     }));
   }
-  return (await listClassStudents(session.classId)).map((student) => ({
-    studentId: String(student.user?._id || ""),
-    name: `${student.firstName} ${student.lastName}`.trim(),
-  }));
+  return buildSessionRoster(session);
 };
 
 export const liveEventActorRole = (role) =>
@@ -495,6 +530,7 @@ export const listReviewLessons = async ({ schoolId, user }) => {
     classId: { $in: enrolled },
     status: "ended",
     replayAvailable: true,
+    ...openToStudentFilter(user._id),
   })
     .sort({ endedAt: -1, _id: -1 })
     .limit(50)
@@ -523,10 +559,10 @@ export const getReviewLesson = async ({ schoolId, user, sessionId }) => {
     status: "ended",
     replayAvailable: true,
   })
-    .select("lessonSnapshot classId endedAt")
+    .select("lessonSnapshot classId participantIds endedAt")
     .lean();
   if (!session) throw reviewLessonError();
-  if (!(await isStudentEnrolled(session.classId, user._id))) throw reviewLessonError();
+  if (!(await mayStudentJoin(session, user._id))) throw reviewLessonError();
   return {
     origin: String(session._id),
     classId: session.classId,

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import LoadingState from './LoadingState';
 import ErrorState from './ErrorState';
 import QuestionPoolImportPanel from './QuestionPoolImportPanel';
-import QuestionPoolDefinitionFields from './QuestionPoolDefinitionFields';
+import QuestionPoolDefinitionFields from '../../../../components/assessment/QuestionPoolDefinitionFields';
 import { PRACTICE_QUESTION_TYPES } from '../../../../constants/practiceQuestionTypes';
 import {
     buildObjectivePayload,
@@ -11,7 +11,7 @@ import {
     createObjectiveFields,
     getObjectiveDraftErrorKey,
     isObjectiveDraft
-} from '../utils/questionPoolDefinitions';
+} from '../../../../utils/questionPoolDefinitions';
 
 const MC_LABELS = ['A', 'B', 'C', 'D'];
 const QUESTION_TYPES = PRACTICE_QUESTION_TYPES;

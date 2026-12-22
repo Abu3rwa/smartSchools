@@ -204,7 +204,7 @@
       },
       "doNext": {
         "title": "Do next",
-        "subtitle": "Students not there yet, most urgent first",
+        "subtitle": "Most students who need help first",
         "all": "Academic Excellence",
         "empty": "Nothing is waiting for a decision. Well done!",
         "notYet_zero": "{{count}} students not there yet",
@@ -224,7 +224,18 @@
           "whole_class": "Plan reteach",
           "small_group": "Support the group",
           "individual": "Support students"
-        }
+        },
+        "respond": {
+          "practice": "Give practice",
+          "teach": "Teach again"
+        },
+        "planSaved": "Plan saved: {{plan}}",
+        "again_zero": "{{count}} still not there after practice",
+        "again_one": "{{count}} still not there after practice",
+        "again_two": "{{count}} still not there after practice",
+        "again_few": "{{count}} still not there after practice",
+        "again_many": "{{count}} still not there after practice",
+        "again_other": "{{count}} still not there after practice"
       },
       "checkIn": {
         "title": "Check in with",
@@ -245,7 +256,7 @@
         "actions": {
           "support": "Support",
           "remind": "Remind",
-          "recheck": "Re-check",
+          "recheck": "Quick check",
           "praise": "Well done"
         },
         "sending": "Sending…"
@@ -264,7 +275,32 @@
           "recheck_sent": "Re-check sent",
           "practising": "Practising",
           "started": "Started",
-          "unknown": "Open to see"
+          "unknown": "Open to see",
+          "closed": "Closed"
+        },
+        "uncovered_zero": "{{count}} more students need this",
+        "uncovered_one": "{{count}} more student needs this",
+        "uncovered_two": "{{count}} more students need this",
+        "uncovered_few": "{{count}} more students need this",
+        "uncovered_many": "{{count}} more students need this",
+        "uncovered_other": "{{count}} more students need this",
+        "addThem": "Add them",
+        "adding": "Adding…",
+        "addFailed": "Could not add them. Please try again.",
+        "added_zero": "{{count}} students added",
+        "added_one": "{{count}} student added",
+        "added_two": "{{count}} students added",
+        "added_few": "{{count}} students added",
+        "added_many": "{{count}} students added",
+        "added_other": "{{count}} students added",
+        "allText": "Help you gave in the current units, newest first. Open one to see each student.",
+        "close": "Close",
+        "details": "See details",
+        "outcomes": {
+          "met_after_support": "has met it now",
+          "still_not_yet": "still not there",
+          "no_new_evidence": "no new results yet",
+          "practice_not_done": "practice not finished"
         }
       },
       "classLevels": {

@@ -593,6 +593,11 @@
   min-height: 44px;
 }
 
+.unit-results-actionbar-btn.teacher-ae-btn-primary,
+.unit-results-card-primary.teacher-ae-btn-primary {
+  color: #fff;
+}
+
 .unit-results-actionbar-btn:focus-visible,
 .unit-results-actionbar-accept:focus-visible,
 .unit-results-actionbar-pick:focus-visible,
@@ -985,4 +990,27 @@
   font-family: inherit;
   font-size: 0.78rem;
   resize: vertical;
+}
+.unit-results-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.unit-results-plan > summary {
+  min-height: 36px;
+  padding: 0.4rem 0;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.unit-results-plan > summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.unit-results-plan > * + * {
+  margin-top: 0.5rem;
 }

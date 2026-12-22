@@ -3742,3 +3742,64 @@ body.ae-focus-mode .teacher-academic-excellence-page {
   font-size: 0.78rem;
   color: var(--text-secondary);
 }
+/* Text buttons: a student's name in the grid, and the show/hide line above it. */
+.ae-text-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: var(--border-color);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* Names read as names, whether or not they open a window. */
+tbody .ae-student-col {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+:is(.ae-student-name, .ae-student-card-name).ae-text-btn {
+  color: var(--text-primary);
+}
+
+.ae-student-card-name.ae-text-btn {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.ae-text-btn:hover {
+  text-decoration-color: currentColor;
+}
+
+.ae-text-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.ae-empty-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.ae-empty-note .ae-text-btn {
+  min-height: 32px;
+  color: var(--text-accent);
+}
+
+@media (max-width: 768px) {
+  .ae-empty-note .ae-text-btn,
+  .ae-student-card-name.ae-text-btn {
+    min-height: 44px;
+  }
+}

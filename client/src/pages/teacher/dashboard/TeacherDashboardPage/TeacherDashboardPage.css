@@ -28,7 +28,9 @@
     --td-tone-mix: #ffffff;
     --td-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 26px -16px rgba(0, 0, 0, .8);
     --td-shadow-h: 0 2px 8px rgba(0, 0, 0, .5), 0 20px 40px -18px rgba(0, 0, 0, .9);
-    --td-hero: linear-gradient(118deg, #101c33 0%, #0e3b40 48%, var(--primary-700) 100%);
+    /* One calm hue, so amber stays reserved for what the teacher can act on. It
+       runs straight down and therefore reads the same in both directions. */
+    --td-hero: linear-gradient(180deg, #1c2a44 0%, #162238 100%);
 
     width: 100%;
     max-width: var(--content-max-width);
@@ -54,18 +56,7 @@
     --td-tone-mix: #000000;
     --td-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 8px 24px -14px rgba(15, 23, 42, .28);
     --td-shadow-h: 0 2px 6px rgba(15, 23, 42, .07), 0 18px 38px -18px rgba(15, 23, 42, .35);
-    --td-hero: linear-gradient(118deg, #0b1220 0%, #123a3f 46%, var(--primary-600) 100%);
-}
-
-/* The hero glows are placed with logical insets, so the base gradient has to
-   mirror too — otherwise RTL text starts on the bright end and loses contrast. */
-[dir="rtl"] .tdash {
-    --td-hero: linear-gradient(242deg, #101c33 0%, #0e3b40 48%, var(--primary-700) 100%);
-}
-
-[dir="rtl"][data-theme="light"] .tdash,
-[data-theme="light"] [dir="rtl"] .tdash {
-    --td-hero: linear-gradient(242deg, #0b1220 0%, #123a3f 46%, var(--primary-600) 100%);
+    --td-hero: linear-gradient(180deg, #22324f 0%, #18243b 100%);
 }
 
 .tdash *,
@@ -109,7 +100,7 @@
     width: 300px;
     height: 300px;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(252, 211, 77, .28), transparent 66%);
+    background: radial-gradient(circle, rgba(148, 178, 224, .16), transparent 66%);
     pointer-events: none;
     animation: tdFloat 14s ease-in-out infinite;
 }
@@ -122,7 +113,7 @@
     width: 340px;
     height: 260px;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(45, 212, 191, .3), transparent 68%);
+    background: radial-gradient(circle, rgba(148, 178, 224, .1), transparent 68%);
     pointer-events: none;
 }
 
@@ -181,10 +172,8 @@
     gap: 6px;
     font-size: 11.5px;
     font-weight: 600;
-    color: #eafffb;
-    /* Dark glass, not a white wash: a chip can land anywhere along the hero
-       gradient depending on how many classes the teacher has. */
-    background: rgba(4, 18, 26, .32);
+    color: #e8eefa;
+    background: rgba(255, 255, 255, .07);
     border: 1px solid rgba(255, 255, 255, .2);
     border-radius: var(--radius-full);
     padding: 4px 11px;
@@ -211,18 +200,18 @@
     font-size: 11.5px;
     font-weight: 700;
     color: #231a02;
-    background: linear-gradient(140deg, #fcd34d, #f59e0b);
+    background: var(--primary-400);
     border: 0;
     border-radius: var(--radius-full);
     padding: 5px 13px;
     cursor: pointer;
-    box-shadow: 0 8px 18px -10px rgba(245, 158, 11, .95);
+    box-shadow: 0 6px 14px -10px rgba(0, 0, 0, .6);
     transition: transform .16s ease, box-shadow .16s ease;
 }
 
 .td-inbox:hover {
     transform: translateY(-1px);
-    box-shadow: 0 12px 22px -10px rgba(245, 158, 11, 1);
+    box-shadow: 0 10px 18px -10px rgba(0, 0, 0, .7);
 }
 
 .td-next {
@@ -233,11 +222,8 @@
     max-width: 100%;
     border-radius: var(--radius-lg);
     padding: 13px 16px;
-    /* A dark scrim, not a white wash: the card sits over the bright end of the
-       hero gradient, where a white wash drops white text below 4.5:1. */
-    background: rgba(4, 18, 26, .46);
-    border: 1px solid rgba(255, 255, 255, .22);
-    backdrop-filter: blur(6px);
+    background: rgba(255, 255, 255, .07);
+    border: 1px solid rgba(255, 255, 255, .12);
 }
 
 .td-next-label {

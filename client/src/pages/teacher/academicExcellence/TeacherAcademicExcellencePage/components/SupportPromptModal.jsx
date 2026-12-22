@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import useFocusTrap from '../../../../../hooks/useFocusTrap';
 import curriculumLoopService from '../../../../../services/curriculumLoopService';
-import { MAX_IMPORT_ROWS, parseQuestionImport } from '../../../../standards/StandardAssignPage/utils/questionImportCsv';
+import { MAX_IMPORT_ROWS, parseQuestionImport } from '../../../../../utils/questionImportCsv';
 
 /**
  * Copy AI prompt (D3). Builds a ready-to-paste prompt from the cycle's visible

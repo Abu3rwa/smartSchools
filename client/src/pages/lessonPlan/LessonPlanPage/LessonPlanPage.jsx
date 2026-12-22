@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { HiOutlinePlus, HiOutlineUpload, HiOutlineDownload, HiOutlineClipboardCopy } from 'react-icons/hi';
 import { buildLessonPlanCsvPrompt } from '../../../utils/lessonPlanCsvPrompt.js';
 import { readReteachLessonParams } from '../../../utils/reteachPrefill.js';
@@ -44,6 +44,7 @@ import './LessonPlanPage.css';
 const LessonPlanPage = () => {
   const { t } = useTranslation(['lessonPlan']);
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const evaluationLoadingByLessonId = useSelector(selectEvaluationLoadingByLessonId);
   const evaluationHistoryLoadingByLessonId = useSelector(selectEvaluationHistoryLoadingByLessonId);
   const evaluationErrorByLessonId = useSelector(selectEvaluationErrorByLessonId);
@@ -89,7 +90,7 @@ const LessonPlanPage = () => {
   const [initialNewLesson] = useState(() => readNewLessonParams(searchParams));
   const hasPrefill = initialReteachPlan.active || initialNewLesson.active;
   const pendingReteachRef = useRef(
-    initialReteachPlan.active ? initialReteachPlan.cycleId : null
+    initialReteachPlan.active ? initialReteachPlan : null
   );
 
   const [showModal, setShowModal] = useState(hasPrefill);
@@ -275,13 +276,14 @@ const LessonPlanPage = () => {
       if (createLesson.fulfilled.match(result)) {
         toast.success(t('lessonPlan:toasts.saved'));
         clearDraft(); // Clear persistence on success
-        const cycleId = pendingReteachRef.current;
+        const reteach = pendingReteachRef.current;
         pendingReteachRef.current = null;
         const createdLessonId = result.payload?.lesson?._id;
-        if (cycleId && createdLessonId) {
+        if (reteach && createdLessonId) {
           try {
-            await curriculumLoopService.attachReteachAction({
-              cycleId,
+            await curriculumLoopService.recordRoundAction({
+              cycleId: reteach.cycleId,
+              plannedRound: reteach.plannedRound,
               type: 'reteach_lesson',
               refId: createdLessonId,
               refModel: 'LessonPlan'
@@ -291,6 +293,7 @@ const LessonPlanPage = () => {
           }
         }
         closeModal();
+        if (reteach?.returnTo) navigate(reteach.returnTo);
       } else {
         toast.error(result.payload || t('lessonPlan:toasts.saveFailed'));
       }

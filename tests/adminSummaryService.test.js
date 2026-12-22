@@ -144,6 +144,7 @@ test('summarizes met standards, current unit and open cycles per class + subject
     assert.equal(queries.class.academicYear, '2026-2027');
     assert.equal(queries.map.academicYear, '2026-2027');
     assert.equal(queries.cycle.status, 'open');
+    assert.deepEqual(queries.cycle['actions.0'], { $exists: true }, 'a plan with nothing sent is not an open round');
 });
 
 test('a class with no subject rows is listed and counted as no evidence', async () => {

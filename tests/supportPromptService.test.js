@@ -9,7 +9,7 @@ import {
   SUPPORT_PROMPT_CSV_HEADERS,
   SUPPORT_PROMPT_MAX_QUESTIONS,
 } from "../services/curriculumLoop/supportPromptService.js";
-import { CSV_HEADERS } from "../client/src/pages/standards/StandardAssignPage/utils/questionImportCsv.js";
+import { CSV_HEADERS } from "../client/src/utils/questionImportCsv.js";
 
 const ids = {
   cycle: "507f1f77bcf86cd799439001",

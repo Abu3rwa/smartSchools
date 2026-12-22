@@ -28,7 +28,6 @@ import {
   reportedLevelPresentation,
   reportedLevelValue,
   resolveUnitSelection,
-  selectStartHere,
   sourceDisplayTitle,
   sourceKey,
   sourceLinkPayload,
@@ -221,39 +220,6 @@ test('explicit response decisions pass through and extend has its own sentence',
   assert.equal(choiceToDecision('extend', 0), 'extend');
   assert.equal(decisionPresentation('extend').labelKey, 'unitResults.decision.extend');
   assert.equal(decisionPresentation('extend').tone, 'extend');
-});
-
-test('Start here keeps actionable summaries in order, up to three', () => {
-  const standards = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
-  const summaries = [
-    { standardId: 'a', decision: 'small_group', met: 1, notYet: 3 },   // assessed 4 → keep
-    { standardId: 'b', decision: 'none', met: 5, notYet: 0 },          // none → skip
-    { standardId: 'c', decision: 'individual', met: 0, notYet: 0 },    // nobody assessed → skip
-    { standardId: 'd', decision: 'whole_class', met: 2, notYet: 3 }    // assessed 5 → keep
-  ];
-  const items = selectStartHere(standards, summaries);
-  assert.deepEqual(items.map((item) => item.standard.id), ['a', 'd']);
-  assert.equal(items[0].assessed, 4);
-});
-
-test('Start here needs only one assessed student and respects the cap', () => {
-  const standards = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
-  const summaries = standards.map((standard) => ({
-    standardId: standard.id,
-    decision: 'individual',
-    met: 0,
-    notYet: 1
-  }));
-  assert.deepEqual(
-    selectStartHere(standards, summaries, { max: 2 }).map((item) => item.standard.id),
-    ['a', 'b']
-  );
-});
-
-test('Start here tolerates missing summaries and missing arrays', () => {
-  assert.deepEqual(selectStartHere(), []);
-  assert.deepEqual(selectStartHere([{ id: 'a' }], []), []);
-  assert.deepEqual(selectStartHere([{ id: 'a' }], [{ standardId: 'x', decision: 'individual', notYet: 5 }]), []);
 });
 
 test('Start here chips carry the short code, ratio and decision', () => {

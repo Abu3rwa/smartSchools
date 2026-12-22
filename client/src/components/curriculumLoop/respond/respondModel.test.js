@@ -1,0 +1,144 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+    addChoice,
+    answerView,
+    buildMistakePrompt,
+    createDraft,
+    decisionFor,
+    defaultDueDate,
+    defaultLanguage,
+    draftFromQuestion,
+    draftProblem,
+    missingCount,
+    questionFromDraft,
+    readQuestions,
+    removeChoice,
+    sendProblem,
+    shareOut,
+    splitReady,
+    toEntries,
+    toQuestions,
+    toStudentChoices
+} from './respondModel.js';
+import { buildTemplateCsv } from '../../../utils/questionImportCsv.js';
+
+const choiceQuestion = (text = 'Which one?') => ({
+    questionText: text,
+    questionType: 'multiple_choice',
+    options: ['one', 'two', 'three'].map((option, index) => ({ label: 'ABC'[index], text: option })),
+    correctAnswer: 'B',
+    explanation: 'Because.'
+});
+const many = (count) => Array.from({ length: count }, (_, index) => choiceQuestion(`Q${index + 1}`));
+const texts = (entries) => toQuestions(entries).map((question) => question.questionText);
+
+test('ready questions fill the practice first, then the quick check', () => {
+    const { practice, check } = splitReady({ questions: many(8), practiceTarget: 6, checkTarget: 4 });
+    assert.deepEqual([practice.length, check.length], [6, 2]);
+    assert.equal(missingCount({ practice, check, practiceTarget: 6, checkTarget: 4 }), 2);
+});
+
+test('new questions are shared out, and extra ones become practice', () => {
+    const shared = shareOut({
+        added: toEntries(many(6), 'csv'), practice: toEntries(many(3), 'ready'), check: [], practiceTarget: 5, checkTarget: 2
+    });
+    assert.equal(shared.practice.length, 7);
+    assert.deepEqual(texts(shared.check), ['Q3', 'Q4']);
+});
+
+test('the reason stays beside a question and is never sent with it', () => {
+    const [entry] = toEntries([{ ...choiceQuestion(), reason: { kind: 'choice', count: 2 } }], 'ai');
+    assert.equal(entry.reason.count, 2);
+    assert.equal('reason' in entry.question, false);
+});
+
+test('removing a choice keeps the right answer on its own text', () => {
+    const draft = draftFromQuestion(choiceQuestion());
+    assert.equal(removeChoice(draft, 0).correctAnswer, 'A');
+    assert.equal(removeChoice(draft, 2).correctAnswer, 'B');
+    assert.equal(removeChoice(draft, 1).correctAnswer, '');
+    assert.deepEqual(addChoice(draft).options.map((option) => option.label), ['A', 'B', 'C', 'D']);
+});
+
+test('a question cannot be saved until it can be marked', () => {
+    const draft = createDraft('multiple_choice');
+    assert.equal(draftProblem(draft), 'textMissing');
+    assert.equal(draftProblem({ ...draft, questionText: 'x' }), 'choiceEmpty');
+    const filled = draftFromQuestion(choiceQuestion());
+    assert.equal(draftProblem({ ...filled, correctAnswer: '' }), 'rightMissing');
+    assert.equal(draftProblem({ ...filled, options: filled.options.map((option) => ({ ...option, text: 'same' })) }), 'choicesSame');
+    assert.equal(draftProblem({ ...createDraft('true_false'), questionText: 'x' }), 'trueFalseMissing');
+    assert.equal(draftProblem({ ...createDraft('short_answer'), questionText: 'x', answersText: ' ~ ' }), 'answerMissing');
+    assert.equal(draftProblem(filled), '');
+});
+
+test('editing keeps what the form does not show', () => {
+    const saved = questionFromDraft({ ...draftFromQuestion(choiceQuestion()), questionText: ' New ' }, choiceQuestion());
+    assert.equal(saved.questionText, 'New');
+    assert.equal(saved.explanation, 'Because.');
+    const short = { questionText: 'x', questionType: 'short_answer', correctAnswer: 'Nile', acceptableAnswers: ['Nile', 'the Nile'] };
+    assert.deepEqual(questionFromDraft(draftFromQuestion(short), short).acceptableAnswers, ['Nile', 'the Nile']);
+});
+
+test('every imported question type can be read, shown and edited without losing its answer', () => {
+    const { ready, problems } = readQuestions(buildTemplateCsv());
+    assert.equal(problems.length, 0);
+    for (const { question } of ready) {
+        const draft = draftFromQuestion(question);
+        assert.equal(draftProblem(draft), '', question.questionType);
+        const saved = questionFromDraft(draft, question);
+        const before = answerView(question);
+        assert.ok(before.choices.some((choice) => choice.right) || before.answers.length > 0, question.questionType);
+        assert.deepEqual(answerView(saved), before, question.questionType);
+    }
+});
+
+test('a pasted answer may be wrapped in a code block with words around it', () => {
+    const csv = buildTemplateCsv();
+    const plain = readQuestions(csv).ready.length;
+    assert.equal(readQuestions(`Here you go:\n\`\`\`csv\n${csv}\n\`\`\`\nGood luck!`).ready.length, plain);
+    assert.equal(readQuestions('nothing useful').fatal, 'missingHeaders');
+    assert.equal(readQuestions('  ').fatal, 'empty');
+});
+
+test('the prompt carries the mistakes without a standard code', () => {
+    const prompt = buildMistakePrompt({
+        count: 10,
+        language: 'ar',
+        context: {
+            subject: 'ELA', grade: '5', standard: { name: 'Use commas' }, studentLines: ['Student 1: level 1 of 4'],
+            mistakes: [{ question: 'Q?', correctAnswer: 'yes', choices: [{ text: 'no', count: 2 }], typedWrong: 0 }]
+        }
+    });
+    assert.match(prompt, /Student 1: level 1 of 4/);
+    assert.match(prompt, /Wrong answer chosen by 2: no/);
+    assert.match(prompt, /Arabic/);
+});
+
+test('students who still have this practice start unticked; students who left the class are dropped', () => {
+    const choices = toStudentChoices({
+        students: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }],
+        preview: { students: [{ id: 'a', hasAccount: true, openPracticeSince: null }, { id: 'b', hasAccount: false, openPracticeSince: '2026-12-20' }] }
+    });
+    assert.deepEqual(choices.map((student) => [student.id, student.ticked]), [['a', true], ['b', false]]);
+});
+
+test('Send says what is missing', () => {
+    const ready = { tickedCount: 1, practice: [1], check: [1], wantsCheck: true, blocked: '', checkBlocked: '' };
+    assert.equal(sendProblem(ready), '');
+    assert.equal(sendProblem({ ...ready, tickedCount: 0 }), 'chooseStudent');
+    assert.equal(sendProblem({ ...ready, blocked: 'editing' }), 'editing');
+    assert.equal(sendProblem({ ...ready, practice: [] }), 'addQuestions');
+    assert.equal(sendProblem({ ...ready, check: [] }), 'addCheckQuestions');
+    assert.equal(sendProblem({ ...ready, check: [], wantsCheck: false, checkBlocked: 'editing' }), '');
+    assert.equal(sendProblem({ ...ready, practice: Array(21).fill(1) }), 'tooMany');
+});
+
+test('defaults: next week, the language of the subject, and one student means individual', () => {
+    assert.equal(defaultDueDate(new Date(2026, 11, 28)), '2027-01-04');
+    assert.deepEqual([defaultLanguage('Arabic'), defaultLanguage('English')], ['ar', 'en']);
+    assert.equal(decisionFor({ suggested: 'whole_class', studentCount: 1 }), 'individual');
+    assert.equal(decisionFor({ suggested: 'whole_class', studentCount: 9 }), 'whole_class');
+});

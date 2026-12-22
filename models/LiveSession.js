@@ -14,6 +14,8 @@ const liveSessionSchema = new Schema(
     },
     rosterCapturedAt: { type: Date },
     classId: { type: Schema.Types.ObjectId, ref: "Class", required: true, index: true },
+    // The only students this session is for (User ids). Missing or empty means the whole class.
+    participantIds: { type: [{ type: Schema.Types.ObjectId, ref: "User" }], default: undefined },
     teacherId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     joinCode: { type: String, required: true, unique: true, uppercase: true, minlength: 6, maxlength: 6 },
     status: { type: String, enum: ["waiting", "live", "ended"], default: "waiting", index: true },

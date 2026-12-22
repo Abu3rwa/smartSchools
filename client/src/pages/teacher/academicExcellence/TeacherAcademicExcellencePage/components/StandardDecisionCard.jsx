@@ -15,7 +15,6 @@ import {
   sourceTypeLabelKey
 } from '../utils/unitResultsPresentation';
 import {
-  PRIMARY_ACTION_LABEL_KEYS,
   RESPONSE_ACTION_LABEL_KEYS,
   primaryActionFor,
   responseActionsFor,
@@ -66,15 +65,17 @@ const StandardDecisionCard = ({
   aiExplainOn = false,
   aiExplainBusy = false,
   onToggleAiExplain,
-  onMakeGroup,
-  onAssignPractice,
+  onGivePractice,
+  onTeachAgain,
+  onQuickCheck,
+  onCopyPrompt,
+  lastResultAt = null,
   onCopyStandardPrompt,
   onAcceptAnswer,
   onOpenStudent,
   onFlagQuestion,
   onUnflagQuestion,
-  questionFlagBusyKey = '',
-  reteach
+  questionFlagBusyKey = ''
 }) => {
   const [supportOpen, setSupportOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -138,22 +139,16 @@ const StandardDecisionCard = ({
   };
 
   const canRespond = !readOnly && assessed > 0;
-  // A re-check already happened and students are still not yet: another pack of
-  // the same kind is the weakest suggestion, so the card offers a teacher-led
-  // live group first. The pack stays available under More; the teacher decides.
   const afterRecheckNotYet = cycle?.status === 'open' ? stillNotYetAfterRecheck(cycle).length : 0;
   const recheckExhausted = Boolean(recheckUse?.exhausted);
-  const suggestDifferentHelp = !readOnly
-    && lane === 'support_running'
-    && afterRecheckNotYet > 0
-    && Boolean(onMakeGroup);
   const primary = readOnly
     ? null
-    : (suggestDifferentHelp ? 'make_group' : primaryActionFor({ lane, decision: summary?.decision }));
-  const bottomPrimary = ['build_pack', 'close_cycle', 'make_group'].includes(primary) ? primary : null;
+    : primaryActionFor({ lane, decision: summary?.decision, againCount: afterRecheckNotYet });
   const actionBar = responseActionsFor({ summary, cycle });
-  const showActionBar = canRespond
-    && Boolean(actionBar.accept || actionBar.alternatives.length > 0 || notYetStudents.length > 0);
+  // Moving on is one of the three main buttons, so it is not offered twice.
+  const plans = [actionBar.accept, ...actionBar.alternatives].filter((plan) => plan && plan !== 'move_on');
+  const hasStudentsToHelp = notYetStudents.length > 0;
+  const mainButton = (action) => `${primary === action ? 'teacher-ae-btn-primary' : 'teacher-ae-btn'} unit-results-actionbar-btn`;
 
   const idsForDecision = (decision) => {
     if (decision === 'move_on' || decision === 'extend') return [];
@@ -170,36 +165,24 @@ const StandardDecisionCard = ({
     }
   };
 
-  const runPrimary = () => {
-    if (bottomPrimary === 'close_cycle') { onCloseCycle?.(cycle); return; }
-    if (bottomPrimary === 'build_pack') { reteach?.onBuildPack?.(); return; }
-    if (bottomPrimary === 'make_group') { onMakeGroup?.(); }
-  };
-
-  // Everything the card can do beyond the response bar, minus whatever became
-  // the main button.
-  const moreActions = [];
-  if (reteach) {
-    if (primary !== 'build_pack') {
-      moreActions.push({ key: 'pack', labelKey: 'supportPack.build', titleKey: 'unitResults.next.buildPack', onClick: reteach.onBuildPack });
-    }
-    moreActions.push({ key: 'prompt', labelKey: 'prompt.menuButton', titleKey: 'unitResults.next.copyPrompt', onClick: reteach.onCopyPrompt });
-    moreActions.push({ key: 'lesson', labelKey: 'reteach.planLesson', titleKey: 'unitResults.next.planLesson', onClick: reteach.onPlanLesson });
-    moreActions.push({ key: 'practice', labelKey: 'reteach.assignPractice', titleKey: 'unitResults.next.assignPractice', onClick: reteach.onAssignPractice });
-    moreActions.push({
+  const moreActions = [
+    onQuickCheck && {
       key: 'recheck',
-      labelKey: 'reteach.scheduleRecheck',
-      titleKey: 'unitResults.next.scheduleRecheck',
-      onClick: reteach.onScheduleRecheck,
+      labelKey: 'responses.verbs.quickCheck',
+      onClick: onQuickCheck,
       disabled: recheckExhausted,
       disabledTitleKey: 'responses.afterRecheck.limitTitle'
-    });
-  }
-  if (onMakeGroup && notYetStudents.length > 0 && primary !== 'make_group') {
-    moreActions.push({ key: 'group', labelKey: 'liveGroup.button', onClick: onMakeGroup });
-  }
+    },
+    onCopyPrompt && hasStudentsToHelp && {
+      key: 'prompt',
+      labelKey: 'prompt.menuButton',
+      titleKey: 'unitResults.next.copyPrompt',
+      onClick: onCopyPrompt
+    }
+  ].filter(Boolean);
   const hasMore = moreActions.length > 0;
-  const showActions = !readOnly && Boolean(bottomPrimary || hasMore);
+  const canClose = primary === 'close_cycle';
+  const showActions = !readOnly && (canClose || hasMore);
   const showUndo = !readOnly && Boolean(cycle?.id) && Boolean(onUndo);
 
   return (
@@ -273,37 +256,48 @@ const StandardDecisionCard = ({
         </div>
       )}
 
-      {showActionBar && (
+      {canRespond && (
         <div
           className="unit-results-actionbar"
           role="group"
           aria-label={t('responses.actions.groupLabel')}
         >
           <div className="unit-results-actionbar-buttons">
-            {actionBar.accept && (
-              <button
-                type="button"
-                className="teacher-ae-btn primary unit-results-actionbar-accept"
-                disabled={busy || (actionBar.accept !== 'move_on' && actionBar.accept !== 'extend' && notYet === 0)}
-                onClick={() => runDecision(actionBar.accept)}
-              >
-                {t('responses.actions.accept', {
-                  label: t(RESPONSE_ACTION_LABEL_KEYS[actionBar.accept])
-                })}
+            {hasStudentsToHelp && onGivePractice && (
+              <button type="button" className={mainButton('practice')} disabled={busy} onClick={() => onGivePractice()}>
+                {t('responses.verbs.practice')}
               </button>
             )}
-            {actionBar.alternatives.map((decision) => (
+            {hasStudentsToHelp && onTeachAgain && (
+              <button type="button" className={mainButton('teach')} disabled={busy} onClick={onTeachAgain}>
+                {t('responses.verbs.teach')}
+              </button>
+            )}
+            <button type="button" className={mainButton('move_on')} disabled={busy} onClick={() => runDecision('move_on')}>
+              {t('unitResults.decisions.moveOn')}
+            </button>
+          </div>
+        </div>
+      )}
+      </div>
+
+      {canRespond && plans.length > 0 && (
+        <details className="unit-results-plan">
+          <summary>{t('responses.verbs.planOnly')}</summary>
+          <p className="unit-results-students-hint">{t('unitResults.decisions.hint')}</p>
+          <div className="unit-results-actionbar-buttons">
+            {plans.map((plan) => (
               <button
-                key={decision}
+                key={plan}
                 type="button"
                 className="teacher-ae-btn unit-results-actionbar-btn"
-                disabled={busy || (decision !== 'move_on' && decision !== 'extend' && notYet === 0)}
-                onClick={() => runDecision(decision)}
+                disabled={busy || (plan !== 'extend' && notYet === 0)}
+                onClick={() => runDecision(plan)}
               >
-                {t(RESPONSE_ACTION_LABEL_KEYS[decision])}
+                {t(RESPONSE_ACTION_LABEL_KEYS[plan])}
               </button>
             ))}
-            {notYetStudents.length > 0 && !supportOpen && (
+            {hasStudentsToHelp && !supportOpen && (
               <button
                 type="button"
                 className="unit-results-actionbar-pick"
@@ -314,12 +308,43 @@ const StandardDecisionCard = ({
               </button>
             )}
           </div>
-        </div>
-      )}
-      </div>
-
-      {showActionBar && (
-        <div className="unit-results-actionbar unit-results-actionbar-extra">
+          {supportOpen && (
+            <div className="unit-results-support">
+              <p className="unit-results-support-hint">{t('unitResults.decisions.supportHint')}</p>
+              <ul className="unit-results-support-list">
+                {notYetStudents.map((student) => (
+                  <li key={student.id}>
+                    <label className="unit-results-support-item">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(student.id)}
+                        onChange={() => toggleStudent(student.id)}
+                      />
+                      <span>{student.name}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <div className="unit-results-support-actions">
+                <button
+                  type="button"
+                  className="teacher-ae-btn"
+                  onClick={recordSupport}
+                  disabled={busy || selectedIds.length === 0}
+                >
+                  {t('unitResults.decisions.recordSupport')}
+                </button>
+                <button
+                  type="button"
+                  className="teacher-ae-btn"
+                  onClick={() => setSupportOpen(false)}
+                  disabled={busy}
+                >
+                  {t('unitResults.decisions.cancel')}
+                </button>
+              </div>
+            </div>
+          )}
           <div className="unit-results-actionbar-fields">
             <label className="unit-results-actionbar-field">
               <span>{t('responses.followUp.label')}</span>
@@ -344,7 +369,13 @@ const StandardDecisionCard = ({
               />
             </label>
           </div>
-        </div>
+        </details>
+      )}
+
+      {lastResultAt && (
+        <p className="unit-results-students-hint">
+          {t('responses.lastResult', { date: formatFollowUpDate(lastResultAt, language) })}
+        </p>
       )}
 
       {contributingSources.length > 0 && (
@@ -377,36 +408,11 @@ const StandardDecisionCard = ({
                   <li key={student.id} className="unit-results-chip not_yet">{student.name}</li>
                 ))}
               </ul>
-              {!readOnly && (onMakeGroup || onAssignPractice) && (
-                <div className="unit-results-students-actions">
-                  {onMakeGroup && (
-                    <button
-                      type="button"
-                      className="teacher-ae-btn"
-                      disabled={busy}
-                      onClick={() => onMakeGroup()}
-                      title={t('liveGroup.title')}
-                    >
-                      {t('responses.students.createGroup')}
-                    </button>
-                  )}
-                  {onAssignPractice && (
-                    <button
-                      type="button"
-                      className="teacher-ae-btn"
-                      disabled={busy}
-                      onClick={() => onAssignPractice()}
-                    >
-                      {t('responses.students.assignPractice')}
-                    </button>
-                  )}
-                </div>
-              )}
               {onCopyStandardPrompt && (
                 <div className="unit-results-students-actions">
                   <button
                     type="button"
-                    className="teacher-ae-btn primary"
+                    className="teacher-ae-btn"
                     onClick={() => onCopyStandardPrompt('not_yet', notYetStudents.length)}
                     title={t('standardPrompt.buttonHint')}
                   >
@@ -427,6 +433,19 @@ const StandardDecisionCard = ({
                 ))}
               </ul>
               <p className="unit-results-students-hint">{t('responses.students.approachingHint')}</p>
+              {!readOnly && onGivePractice && (
+                <div className="unit-results-students-actions">
+                  <button
+                    type="button"
+                    className="teacher-ae-btn"
+                    disabled={busy}
+                    aria-label={`${t('responses.verbs.practice')}: ${t('responses.students.approachingTitle', { n: approachingStudents.length })}`}
+                    onClick={() => onGivePractice(approachingStudents.map((student) => student.id))}
+                  >
+                    {t('responses.verbs.practice')}
+                  </button>
+                </div>
+              )}
               {onCopyStandardPrompt && (
                 <div className="unit-results-students-actions">
                   <button
@@ -614,54 +633,16 @@ const StandardDecisionCard = ({
         <p className="unit-results-muted">{t('unitResults.all.recordHint')}</p>
       ) : null}
 
-      {supportOpen && !readOnly && (
-        <div className="unit-results-support">
-          <p className="unit-results-support-hint">{t('unitResults.decisions.supportHint')}</p>
-          <ul className="unit-results-support-list">
-            {notYetStudents.map((student) => (
-              <li key={student.id}>
-                <label className="unit-results-support-item">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.includes(student.id)}
-                    onChange={() => toggleStudent(student.id)}
-                  />
-                  <span>{student.name}</span>
-                </label>
-              </li>
-            ))}
-          </ul>
-          <div className="unit-results-support-actions">
-            <button
-              type="button"
-              className="teacher-ae-btn"
-              onClick={recordSupport}
-              disabled={busy || selectedIds.length === 0}
-            >
-              {t('unitResults.decisions.recordSupport')}
-            </button>
-            <button
-              type="button"
-              className="teacher-ae-btn"
-              onClick={() => setSupportOpen(false)}
-              disabled={busy}
-            >
-              {t('unitResults.decisions.cancel')}
-            </button>
-          </div>
-        </div>
-      )}
-
       {showActions && (
         <div className="unit-results-card-actions">
-          {bottomPrimary && (
+          {canClose && (
             <button
               type="button"
-              className="teacher-ae-btn primary unit-results-card-primary"
-              onClick={runPrimary}
+              className="teacher-ae-btn-primary unit-results-card-primary"
+              onClick={() => onCloseCycle?.(cycle)}
               disabled={busy}
             >
-              {t(PRIMARY_ACTION_LABEL_KEYS[bottomPrimary] || 'unitResults.decisions.moveOn')}
+              {t('unitResults.cycle.close')}
             </button>
           )}
           {hasMore && (
@@ -691,9 +672,6 @@ const StandardDecisionCard = ({
         </div>
       )}
 
-      {!readOnly && assessed > 0 && (
-        <p className="unit-results-choices-hint">{t('unitResults.decisions.hint')}</p>
-      )}
     </article>
   );
 };

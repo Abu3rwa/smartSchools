@@ -10,29 +10,6 @@ const arPractice = require('../../../../../i18n/locales/ar/studentPractice.json'
 
 const isFilled = (value) => typeof value === 'string' && value.trim().length > 0;
 
-const SUPPORT_PACK_KEYS = [
-  'build', 'title', 'close', 'intro', 'loading', 'loadFailed', 'students', 'available',
-  'missedNote', 'practiceCount', 'recheckCount', 'sessionType', 'sessionClasswork',
-  'sessionHomework', 'questionSource', 'reuseOnly', 'draftRest', 'alreadySent', 'capReached',
-  'partial', 'noStudents', 'notEnough', 'draftFailed', 'failed', 'send', 'sending', 'sent',
-  'sentPendingApproval', 'retry', 'cancel'
-];
-
-test('the support pack has every string in both languages', () => {
-  assert.ok(en.supportPack && ar.supportPack, 'supportPack block is missing');
-  for (const key of SUPPORT_PACK_KEYS) {
-    assert.ok(isFilled(en.supportPack[key]), `en supportPack.${key} is missing`);
-    assert.ok(isFilled(ar.supportPack[key]), `ar supportPack.${key} is missing`);
-  }
-});
-
-test('the support pack is translated without stray English in Arabic', () => {
-  const shared = ['title', 'students', 'send', 'cancel', 'close'];
-  shared.forEach((key) => {
-    assert.notEqual(ar.supportPack[key], en.supportPack[key], `ar supportPack.${key} is still English`);
-  });
-});
-
 test('the student practice lock label exists in both languages', () => {
   assert.ok(isFilled(enPractice.dashboard.actions.supportLocked), 'en supportLocked is missing');
   assert.ok(isFilled(arPractice.dashboard.actions.supportLocked), 'ar supportLocked is missing');

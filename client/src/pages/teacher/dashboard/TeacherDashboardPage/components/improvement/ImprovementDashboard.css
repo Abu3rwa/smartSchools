@@ -234,8 +234,8 @@
 }
 
 .ti-btn.glass {
-    border-color: rgba(255, 255, 255, .34);
-    background: rgba(4, 18, 26, .36);
+    border-color: rgba(255, 255, 255, .28);
+    background: rgba(255, 255, 255, .06);
     color: #fff;
 }
 
@@ -249,6 +249,7 @@
 .ti-hero {
     min-width: 0;
     padding: 22px 24px;
+    border: 1px solid rgba(148, 178, 224, .16);
     border-radius: 22px;
     background: var(--td-hero);
     box-shadow: var(--td-shadow);
@@ -291,11 +292,12 @@
 .ti-count {
     flex: 0 0 auto;
     padding: 7px 14px;
+    border: 1px solid rgba(252, 211, 77, .38);
     border-radius: var(--radius-full);
-    background: #fcd34d;
+    background: rgba(252, 211, 77, .12);
     font-size: 13px;
     font-weight: 700;
-    color: #231a02;
+    color: #fde68a;
 }
 
 .ti-preps {
@@ -316,9 +318,9 @@
     gap: 7px;
     min-width: 0;
     padding: 13px 15px;
-    border: 1px solid rgba(255, 255, 255, .2);
+    border: 1px solid rgba(255, 255, 255, .1);
     border-radius: 14px;
-    background: rgba(4, 18, 26, .4);
+    background: rgba(255, 255, 255, .06);
 }
 
 .ti-prep-label,
@@ -368,11 +370,11 @@
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    background: #fcd34d;
+    background: rgba(255, 255, 255, .16);
     font-size: 12px;
     font-style: normal;
     font-weight: 700;
-    color: #231a02;
+    color: #fff;
 }
 
 .ti-hero-note {
@@ -458,6 +460,17 @@
     color: var(--tone);
 }
 
+.ti-next-actions {
+    display: grid;
+    gap: 8px;
+}
+
+.ti-next-note {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--td-tx2);
+}
+
 .ti-reason {
     display: flex;
     align-items: flex-start;
@@ -505,6 +518,39 @@
 }
 
 .ti-person span {
+    font-size: 13px;
+    color: var(--td-tx2);
+}
+
+.ti-name {
+    justify-self: start;
+    min-height: 28px;
+    padding: 2px 0;
+    border: 0;
+    background: none;
+    color: var(--td-tx);
+    font: inherit;
+    font-size: 14.5px;
+    font-weight: 600;
+    text-align: start;
+    text-decoration: underline;
+    text-decoration-color: var(--td-line-2);
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.ti-name:hover {
+    text-decoration-color: currentColor;
+}
+
+.ti-uncovered {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    margin: 0;
+    padding-bottom: 10px;
     font-size: 13px;
     color: var(--td-tx2);
 }

@@ -5,7 +5,9 @@ import {
   buildCsv,
   buildGridRows,
   buildStrands,
+  latestResultDates,
   levelOrder,
+  standardIdsWithResults,
   strandOf
 } from './gridView.js';
 
@@ -158,4 +160,29 @@ test('each row counts the standards the student was assessed on, and each column
   assert.equal(theme.assessed, 2);
   assert.equal(theme.total, 3);
   assert.equal(theme.percent, 33);
+});
+
+test('standards nobody has a result for can be left out of the grid', () => {
+  const shown = buildGridRows({ students, standards, cells, hideEmpty: true });
+  assert.deepEqual(shown.visibleStandards.map((standard) => standard.id), ['s1', 's2']);
+  assert.deepEqual(shown.visibleStrands.map((strand) => strand.key), ['RL']);
+  assert.equal(shown.allStrands.length, 3);
+  assert.equal(shown.rows[0].cells.length, 2);
+  assert.equal(buildGridRows({ students, standards, cells }).visibleStandards.length, 4);
+});
+
+test('a report level alone keeps a standard on screen', () => {
+  const reported = [{ studentId: 'st1', standardId: 's3', level: 'no_evidence', reported: { level: 2 } }];
+  assert.deepEqual([...standardIdsWithResults(reported)], ['s3']);
+  assert.equal(standardIdsWithResults([{ standardId: 's4', level: 'no_evidence', reported: { level: null } }]).size, 0);
+});
+
+test('the newest result date is found per standard', () => {
+  const dates = latestResultDates([
+    { standardId: 's1', latest: { date: '2026-11-02' } },
+    { standardId: 's1', latest: { date: '2026-12-17' } },
+    { standardId: 's2', latest: null }
+  ]);
+  assert.equal(new Date(dates.get('s1')).toISOString().slice(0, 10), '2026-12-17');
+  assert.equal(dates.has('s2'), false);
 });

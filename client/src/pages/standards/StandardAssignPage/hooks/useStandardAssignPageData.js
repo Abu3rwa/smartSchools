@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
@@ -34,6 +34,7 @@ import {
 } from '../constants';
 import {
     buildAssignmentEditForm,
+    canUseAutomaticTitle,
     getEntityId,
     getMasteryColor,
     getProgressStatusDisplay as getProgressStatusDisplayBase,
@@ -48,6 +49,7 @@ import useStandardAssignDraft from './useStandardAssignDraft';
 const useStandardAssignPageData = (options = {}) => {
     const { grammarOnly = false } = options;
     const dispatch = useDispatch();
+    const navigate = useNavigate();
     const { t } = useTranslation(['standardAssign']);
     const standards = useSelector(selectStandards);
     const assignments = useSelector(selectAssignments);
@@ -105,10 +107,13 @@ const useStandardAssignPageData = (options = {}) => {
     const [searchParams, setSearchParams] = useSearchParams();
     const reteachPrefillAppliedRef = useRef(false);
     const pendingReteachRef = useRef(null);
+    // A form opened for one standard keeps its own draft, so it never meets an
+    // unfinished assignment about something else.
+    const [prefilledScope, setPrefilledScope] = useState('');
 
     const draft = useStandardAssignDraft({
         userId: user?._id || user?.id || '',
-        scope: grammarOnly ? 'grammar' : 'standard',
+        scope: prefilledScope || (grammarOnly ? 'grammar' : 'standard'),
         open: showAssignModal,
         enabled: showAssignModal && !editingAssignmentId,
         formData
@@ -314,7 +319,8 @@ const useStandardAssignPageData = (options = {}) => {
         if (!plan.active) return;
 
         reteachPrefillAppliedRef.current = true;
-        pendingReteachRef.current = { cycleId: plan.cycleId, actionType: plan.actionType };
+        pendingReteachRef.current = plan;
+        setPrefilledScope(`reteach:${plan.formData.standardId}:${plan.actionType}`);
         setEditingAssignmentId(null);
         setFormData((previous) => ({
             ...previous,
@@ -336,6 +342,7 @@ const useStandardAssignPageData = (options = {}) => {
 
     const resetAssignModalState = () => {
         pendingReteachRef.current = null;
+        setPrefilledScope('');
         const base = createInitialFormData(selectedSemester);
         const nextFormData = grammarOnly
             ? {
@@ -546,7 +553,7 @@ const useStandardAssignPageData = (options = {}) => {
             return;
         }
 
-        if (!title) {
+        if (!title && (editingAssignmentId || !canUseAutomaticTitle({ formData, grammarOnly }))) {
             toast.error(t('standardAssign:toasts.assignmentNameRequired'));
             setSubmitting(false);
             return;
@@ -716,13 +723,23 @@ const useStandardAssignPageData = (options = {}) => {
                                 : t('standardAssign:toasts.standardAssigned'))
                 );
 
+                const created = result.payload?.assignment;
+                if (
+                    !editingAssignmentId
+                    && created?.practiceConfig?.sessionType !== 'assessment'
+                    && created?.questionWorkflow?.status === 'draft'
+                ) {
+                    toast(t('standardAssign:toasts.checkThenOpen'), { duration: 8000 });
+                }
+
                 const pendingReteach = pendingReteachRef.current;
                 pendingReteachRef.current = null;
                 const createdAssignmentId = result.payload?.assignment?._id;
                 if (!editingAssignmentId && pendingReteach && createdAssignmentId) {
                     try {
-                        await curriculumLoopService.attachReteachAction({
+                        await curriculumLoopService.recordRoundAction({
                             cycleId: pendingReteach.cycleId,
+                            plannedRound: pendingReteach.plannedRound,
                             type: pendingReteach.actionType,
                             refId: createdAssignmentId,
                             refModel: 'StandardAssignment'
@@ -734,6 +751,10 @@ const useStandardAssignPageData = (options = {}) => {
 
                 setShowAssignModal(false);
                 resetAssignModalState();
+                if (pendingReteach?.returnTo) {
+                    navigate(pendingReteach.returnTo);
+                    return;
+                }
                 dispatch(fetchAssignments({ academicYear, semester: selectedSemester }));
             } else {
                 toast.error(

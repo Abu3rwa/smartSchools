@@ -298,11 +298,10 @@ export const normalizeQuestionPoolDefinitions = (questions = []) => (
 );
 
 export const buildDefaultAssignmentTitle = ({ standard, classDoc, sessionType }) => {
-    const standardCode = standard?.code ? `${standard.code} ` : '';
     const standardName = standard?.name || 'Standard';
     const classLabel = classDoc?.name || `Grade ${classDoc?.grade || ''}`;
     const typeLabel = sessionType ? ` (${sessionType})` : '';
-    return `${standardCode}${standardName} - ${classLabel}${typeLabel}`.trim();
+    return `${standardName} - ${classLabel}${typeLabel}`.trim();
 };
 
 export const buildQuestionPool = async ({

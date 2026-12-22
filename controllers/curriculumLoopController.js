@@ -9,7 +9,10 @@ import { formQuestionTagsService } from '../services/curriculumLoop/formQuestion
 import { assessmentStandardsService } from '../services/curriculumLoop/assessmentStandardsService.js';
 import { unitResultsService } from '../services/curriculumLoop/unitResultsService.js';
 import { misconceptionSummaryService } from '../services/curriculumLoop/misconceptionSummaryService.js';
+import { loadResultsWithRounds } from '../services/curriculumLoop/resultsWithRounds.js';
 import { reteachCycleService } from '../services/curriculumLoop/reteachCycleService.js';
+import { respondService } from '../services/curriculumLoop/respondService.js';
+import { mistakeQuestionService } from '../services/curriculumLoop/mistakeQuestionService.js';
 import { supportPackService } from '../services/curriculumLoop/supportPackService.js';
 import { supportPromptService } from '../services/curriculumLoop/supportPromptService.js';
 import { standardPromptService } from '../services/curriculumLoop/standardPromptService.js';
@@ -38,6 +41,12 @@ const unitScope = (req) => ({
     classId: req.query.classId,
     subjectId: req.query.subjectId,
     academicYear: req.query.academicYear
+});
+
+const respondScope = (req) => ({
+    ...unitScope(req),
+    unitKey: req.query.unitKey,
+    standardId: req.query.standardId
 });
 
 const narrativeScope = (req) => ({
@@ -73,6 +82,8 @@ export const createCurriculumLoopController = ({
     resultsService = unitResultsService,
     misconceptionService = misconceptionSummaryService,
     reteachService = reteachCycleService,
+    responses = respondService,
+    mistakeQuestions = mistakeQuestionService,
     packService = supportPackService,
     promptService = supportPromptService,
     standardPrompts = standardPromptService,
@@ -131,13 +142,20 @@ export const createCurriculumLoopController = ({
         unitKey: req.params.unitKey,
         resourceId: req.params.resourceId
     })),
-    getUnitResultsController: createJsonHandler(200, ({ req }) => resultsService.getUnitResults({
-        req,
-        ...unitScope(req),
-        unitKey: req.params.unitKey,
-        viewSources: req.query.sources,
-        viewPeriod: req.query.period
-    })),
+    getUnitResultsController: createJsonHandler(200, async ({ req }) => {
+        const scope = {
+            req,
+            ...unitScope(req),
+            unitKey: req.params.unitKey,
+            viewSources: req.query.sources,
+            viewPeriod: req.query.period
+        };
+        if (req.query.rounds !== 'true') return resultsService.getUnitResults(scope);
+        // The grid still opens when its rounds cannot be read; the page then asks for them itself.
+        const listCycles = (options) => reteachService.listCycles(options).catch(() => ({ cycles: null }));
+        const { unitResults, cycles } = await loadResultsWithRounds({ results: resultsService, cycles: { listCycles }, scope });
+        return { ...unitResults, cycles };
+    }),
     getClassResultsController: createJsonHandler(200, ({ req }) => resultsService.getClassResults({
         req,
         ...unitScope(req),
@@ -193,6 +211,35 @@ export const createCurriculumLoopController = ({
         status: req.body.status,
         note: req.body.note,
         followUpDate: req.body.followUpDate
+    })),
+    getRespondPreviewController: createJsonHandler(200, ({ req }) => responses.getPreview({
+        req, ...respondScope(req), studentIds: req.query.studentIds
+    })),
+    getMistakesController: createJsonHandler(200, ({ req }) => mistakeQuestions.getMistakes({
+        req, ...respondScope(req), studentIds: req.query.studentIds
+    })),
+    writeQuestionsController: createJsonHandler(200, ({ req }) => mistakeQuestions.writeQuestions({
+        req,
+        ...respondScope(req),
+        studentIds: req.body.studentIds,
+        count: req.body.count,
+        language: req.body.language,
+        avoid: req.body.avoid
+    })),
+    sendPracticeController: createJsonHandler(201, ({ req }) => responses.send({
+        req, ...respondScope(req), body: req.body
+    })),
+    saveSupportLessonController: createJsonHandler(201, ({ req }) => responses.saveLesson({
+        req, ...respondScope(req), body: req.body
+    })),
+    addQuickCheckController: createJsonHandler(200, ({ req }) => responses.addQuickCheck({
+        req, id: req.params.id, questions: req.body.questions, title: req.body.title
+    })),
+    withdrawPracticeController: createJsonHandler(200, ({ req }) => responses.withdraw({
+        req, id: req.params.id, closeForOthers: req.body.closeForOthers
+    })),
+    addRoundStudentsController: createJsonHandler(200, ({ req }) => responses.addStudents({
+        req, id: req.params.id, studentIds: req.body.studentIds
     })),
     getSupportPackController: createJsonHandler(200, ({ req }) => packService.getPreview({
         req,
@@ -398,6 +445,14 @@ export const {
     listReteachCyclesController: listReteachCycles,
     getReteachCycleController: getReteachCycle,
     updateReteachCycleController: updateReteachCycle,
+    getRespondPreviewController: getRespondPreview,
+    getMistakesController: getMistakes,
+    writeQuestionsController: writeQuestions,
+    sendPracticeController: sendPractice,
+    saveSupportLessonController: saveSupportLesson,
+    addQuickCheckController: addQuickCheck,
+    withdrawPracticeController: withdrawPractice,
+    addRoundStudentsController: addRoundStudents,
     getSupportPackController: getSupportPack,
     createSupportPackController: createSupportPack,
     getSupportPromptController: getSupportPrompt,

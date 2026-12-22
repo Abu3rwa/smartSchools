@@ -11,7 +11,6 @@ import {
   isBulkMoveOnEligible,
   laneCounts,
   laneForStandard,
-  normalizePackChoice,
   notYetPercent,
   notYetSeverity,
   primaryActionFor,
@@ -19,11 +18,15 @@ import {
   RESPONSE_ACTION_LABEL_KEYS,
   responseActionsFor,
   selectBulkMoveOnCandidates,
+  selectStartHere,
   sortQueueCards,
   stillNotYetAfterRecheck,
   suggestionDecisionFor,
   summaryCounts,
-  whyForStandard
+  whyForStandard,
+  hasStarted,
+  savedPlanFor,
+  studentsNeedingHelp
 } from './decisionQueue.js';
 
 const summary = (overrides = {}) => ({
@@ -40,6 +43,7 @@ const openCycle = (overrides = {}) => ({
   status: 'open',
   decision: 'small_group',
   studentIds: ['s1', 's2'],
+  actions: [{ type: 'practice' }],
   outcomes: null,
   ...overrides
 });
@@ -90,12 +94,13 @@ test('a closed move-on cycle stays on track even if old numbers would say otherw
 });
 
 test('the main button follows the engine suggestion, never invents one', () => {
-  assert.equal(primaryActionFor({ lane: 'needs_decision', decision: 'whole_class' }), 'reteach');
-  assert.equal(primaryActionFor({ lane: 'needs_decision', decision: 'small_group' }), 'support');
-  assert.equal(primaryActionFor({ lane: 'needs_decision', decision: 'individual' }), 'support');
+  assert.equal(primaryActionFor({ lane: 'needs_decision', decision: 'whole_class' }), 'teach');
+  assert.equal(primaryActionFor({ lane: 'needs_decision', decision: 'small_group' }), 'practice');
+  assert.equal(primaryActionFor({ lane: 'needs_decision', decision: 'individual' }), 'practice');
   assert.equal(primaryActionFor({ lane: 'needs_decision', decision: 'move_on' }), 'move_on');
   assert.equal(primaryActionFor({ lane: 'needs_decision', decision: 'none' }), null);
-  assert.equal(primaryActionFor({ lane: 'support_running' }), 'build_pack');
+  assert.equal(primaryActionFor({ lane: 'support_running' }), null);
+  assert.equal(primaryActionFor({ lane: 'needs_decision', decision: 'small_group', againCount: 2 }), 'teach');
   assert.equal(primaryActionFor({ lane: 'ready_to_close' }), 'close_cycle');
   assert.equal(primaryActionFor({ lane: 'on_track', decision: 'move_on' }), null);
   assert.equal(primaryActionFor({ lane: 'not_enough' }), null);
@@ -289,26 +294,27 @@ test('not-yet share drives the percent text and severity band', () => {
   assert.equal(notYetSeverity(summary({ met: 0, notYet: 0 })), 'low');
 });
 
-test('needs-a-decision cards sort by highest not-yet share first by default', () => {
+test('needs-a-decision cards put the most students first, then the highest share, then the name', () => {
   const cards = [
     { standard: { id: 'low' }, lane: 'needs_decision', summary: summary({ met: 9, notYet: 1 }) },
     { standard: { id: 'high' }, lane: 'needs_decision', summary: summary({ met: 2, notYet: 8 }) },
     { standard: { id: 'mid' }, lane: 'needs_decision', summary: summary({ met: 6, notYet: 4 }) },
-    { standard: { id: 'tieFirst' }, lane: 'needs_decision', summary: summary({ met: 3, notYet: 3 }) },
-    { standard: { id: 'tieSecond' }, lane: 'needs_decision', summary: summary({ met: 3, notYet: 3 }) }
+    { standard: { id: 'tieSecond', name: 'Verbs' }, lane: 'needs_decision', summary: summary({ met: 3, notYet: 3 }) },
+    { standard: { id: 'tieFirst', name: 'Nouns' }, lane: 'needs_decision', summary: summary({ met: 3, notYet: 3 }) },
+    { standard: { id: 'smallShare' }, lane: 'needs_decision', summary: summary({ met: 6, notYet: 3 }) }
   ];
   assert.deepEqual(
     sortQueueCards(cards).map((card) => card.standard.id),
-    ['high', 'tieFirst', 'tieSecond', 'mid', 'low']
+    ['high', 'mid', 'tieFirst', 'tieSecond', 'smallShare', 'low']
   );
   assert.deepEqual(
     sortQueueCards(cards, 'standard').map((card) => card.standard.id),
-    ['low', 'high', 'mid', 'tieFirst', 'tieSecond']
+    ['low', 'high', 'mid', 'tieSecond', 'tieFirst', 'smallShare']
   );
   const needs = groupByLane(cards).find((group) => group.lane === 'needs_decision');
   assert.deepEqual(
     needs.cards.map((card) => card.standard.id),
-    ['high', 'tieFirst', 'tieSecond', 'mid', 'low']
+    ['high', 'mid', 'tieFirst', 'tieSecond', 'smallShare', 'low']
   );
   assert.equal(DEFAULT_QUEUE_SORT, 'not_yet');
 });
@@ -322,23 +328,21 @@ test('sorting needs-a-decision leaves the other lanes in standards order', () =>
   assert.deepEqual(onTrack.cards.map((card) => card.standard.id), ['a', 'b']);
 });
 
-test('remembered pack choices clamp to 1–20 whole numbers and known session types', () => {
-  assert.deepEqual(normalizePackChoice({ practiceCount: 8, recheckCount: 3, sessionType: 'homework' }), {
-    practiceCount: 8,
-    recheckCount: 3,
-    sessionType: 'homework'
-  });
-  assert.deepEqual(normalizePackChoice({ practiceCount: 0, recheckCount: 99, sessionType: 'both' }), {
-    practiceCount: 1,
-    recheckCount: 20,
-    sessionType: 'classwork'
-  });
-  assert.deepEqual(normalizePackChoice(null), {
-    practiceCount: 6,
-    recheckCount: 4,
-    sessionType: 'classwork'
-  });
-  assert.equal(normalizePackChoice({ practiceCount: 7.6 }).practiceCount, 8);
+test('Start here lists the same standards, in the same order, as Do next', () => {
+  const standards = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, name: id }));
+  const summaries = [
+    summary({ standardId: 'a', decision: 'individual', met: 4, notYet: 1 }),
+    summary({ standardId: 'b', decision: 'move_on', met: 5, notYet: 0 }),
+    summary({ standardId: 'c', decision: 'none', met: 0, notYet: 0 }),
+    summary({ standardId: 'd', decision: 'whole_class', met: 1, notYet: 6 }),
+    summary({ standardId: 'e', decision: 'small_group', met: 3, notYet: 3 })
+  ];
+  const cards = buildQueueCards({ standards, summaries, cyclesByStandard: new Map() });
+  const items = selectStartHere(cards);
+  assert.deepEqual(items.map((item) => item.standard.id), ['d', 'e', 'a']);
+  assert.equal(items[0].assessed, 7);
+  assert.deepEqual(selectStartHere(cards, { max: 1 }).map((item) => item.standard.id), ['d']);
+  assert.deepEqual(selectStartHere(), []);
 });
 
 test('re-check use counts every scheduled re-check for the standard across loaded cycles', () => {
@@ -381,6 +385,7 @@ test('queue cards carry the re-check use the card needs to stay inside the cap',
       status: 'open',
       decision: 'small_group',
       studentIds: ['s1'],
+      actions: [{ type: 'recheck' }],
       outcomes: null
     }]]),
     recheckUsageByStandard: usage
@@ -502,4 +507,43 @@ test('an open round speaks for its standard, then the newest record', () => {
   assert.equal(pick(cycle('named', { decision: 'move_on', studentIds: ['s1'] })), undefined);
   assert.equal(pick(cycle('whole', { decision: 'move_on', studentIds: [] })), 'whole');
   assert.equal(indexCyclesByStandard(null).size, 0);
+});
+
+// ---- A round counts only once help was really given ----
+
+test('a saved plan with nothing sent still needs a response', () => {
+  const plan = openCycle({ actions: [] });
+  assert.equal(hasStarted(plan), false);
+  assert.equal(hasStarted({ actionTypes: ['practice'] }), true);
+  assert.equal(laneForStandard({ summary: summary({ met: 2, notYet: 2 }), cycle: plan }), 'needs_decision');
+  assert.equal(savedPlanFor(plan), 'small_group');
+  assert.equal(savedPlanFor(openCycle()), '');
+});
+
+test('a round with real help speaks for the standard before a newer empty plan', () => {
+  const byStandard = indexCyclesByStandard([
+    openCycle({ id: 'plan', actions: [], createdAt: '2026-12-22' }),
+    openCycle({ id: 'running', createdAt: '2026-12-01' })
+  ]);
+  assert.equal(byStandard.get('std1').id, 'running');
+});
+
+test('a failed re-check brings the standard back for those students only', () => {
+  const running = openCycle({
+    outcomes: {
+      readyToClose: false,
+      students: [
+        { studentId: 's1', outcome: 'still_not_yet', recheckSubmitted: true },
+        { studentId: 's2', outcome: 'practice_not_done', recheckSubmitted: false }
+      ]
+    }
+  });
+  const numbers = summary({ met: 2, notYet: 3, notYetStudentIds: ['s1', 's2', 's4'] });
+  assert.equal(laneForStandard({ summary: numbers, cycle: running }), 'needs_decision');
+  const need = studentsNeedingHelp({ summary: numbers, cycles: [running], standardId: 'std1' });
+  assert.deepEqual(need, { again: ['s1'], uncovered: ['s4'], supported: true });
+  assert.deepEqual(
+    studentsNeedingHelp({ summary: numbers, cycles: [], standardId: 'std1' }),
+    { again: [], uncovered: ['s1', 's2', 's4'], supported: false }
+  );
 });

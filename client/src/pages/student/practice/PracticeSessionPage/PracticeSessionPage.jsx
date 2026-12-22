@@ -1,4 +1,6 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { PRACTICE_WITHDRAWN } from '../../../../store/slices/practiceSlice';
 import usePracticeSessionData from './hooks/usePracticeSessionData';
 import PracticeSessionHeader from './components/PracticeSessionHeader';
 import StudentGuidanceCard from './components/StudentGuidanceCard';
@@ -59,6 +61,8 @@ const PracticeSessionPage = () => {
         currentSessionStep,
         activeQuestionGuidance,
     } = usePracticeSessionData();
+    const { t } = useTranslation('studentPractice');
+    const isWithdrawn = practiceError === PRACTICE_WITHDRAWN;
 
     return (
         <div className="practice-session">
@@ -76,9 +80,9 @@ const PracticeSessionPage = () => {
 
             {practiceError && !generating && (
                 <PracticeErrorState
-                    error={practiceError}
+                    error={isWithdrawn ? t('session.errors.withdrawn') : practiceError}
                     onRetry={handleGenerate}
-                    showRetry={!currentQuestion}
+                    showRetry={!currentQuestion && !isWithdrawn}
                 />
             )}
 

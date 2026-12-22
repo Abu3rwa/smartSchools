@@ -1,3 +1,5 @@
+import { canUseAutomaticTitle } from '../../utils/standardAssignPagePresentation';
+
 const StandardAssignStepCoreSetup = ({
     t,
     formData,
@@ -22,8 +24,10 @@ const StandardAssignStepCoreSetup = ({
     selectedStandardLabel,
     isArabicOrIslamicSubjectName,
     grammarOnly = false,
+    isEditing = false,
     errors = {}
 }) => {
+    const automaticTitle = !isEditing && canUseAutomaticTitle({ formData, grammarOnly });
     const renderError = (key) => (
         errors[key] ? <p className="assign-field-error" role="alert">{errors[key]}</p> : null
     );
@@ -235,17 +239,23 @@ const StandardAssignStepCoreSetup = ({
         )}
 
         <div className="form-group">
-            <label>{t('standardAssign:form.labels.assignmentNameRequired')}</label>
+            <label>
+                {t(automaticTitle
+                    ? 'standardAssign:form.labels.assignmentNameOptional'
+                    : 'standardAssign:form.labels.assignmentNameRequired')}
+            </label>
             <input
                 type="text"
                 value={formData.title}
                 onChange={(event) =>
                     setFormData({ ...formData, title: event.target.value })
                 }
-                placeholder={t('standardAssign:form.placeholders.assignmentName')}
+                placeholder={t(automaticTitle
+                    ? 'standardAssign:form.placeholders.automaticName'
+                    : 'standardAssign:form.placeholders.assignmentName')}
                 data-field="title"
                 aria-invalid={Boolean(errors.title)}
-                required
+                required={!automaticTitle}
             />
             {renderError('title')}
         </div>

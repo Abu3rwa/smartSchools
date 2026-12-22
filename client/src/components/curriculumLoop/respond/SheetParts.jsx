@@ -1,0 +1,35 @@
+import { useTranslation } from 'react-i18next';
+
+export const SkillLine = ({ target, onSeeDetails = null, need = '' }) => {
+    const { t } = useTranslation('respond');
+    return (
+        <>
+            <p><b><bdi>{target.title}</bdi></b></p>
+            <p>
+                <bdi>{target.className}</bdi>{' · '}
+                {need || t('practice.need', { count: target.students.length, total: target.classSize })}
+            </p>
+            {onSeeDetails && <button type="button" className="rs-link" onClick={onSeeDetails}>{t('seeDetails')}</button>}
+        </>
+    );
+};
+
+export const SheetLoading = () => {
+    const { t } = useTranslation('respond');
+    return (
+        <div role="status" className="rs-loading">
+            <span className="rs-sr">{t('loading')}</span>
+            {[1, 2, 3, 4].map((line) => <i key={line} aria-hidden="true" />)}
+        </div>
+    );
+};
+
+export const SheetLoadError = ({ onRetry }) => {
+    const { t } = useTranslation('respond');
+    return (
+        <div className="rs-box error" role="alert">
+            <b>{t('loadFailed')}</b>
+            <button type="button" className="rs-btn small" onClick={onRetry}>{t('retry')}</button>
+        </div>
+    );
+};

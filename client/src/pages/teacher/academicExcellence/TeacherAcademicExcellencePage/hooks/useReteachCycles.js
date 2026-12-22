@@ -14,8 +14,11 @@ const dateOnly = (value) => {
  * Reteach cycles for the unit on screen. Starting an action reuses an open
  * cycle for the same standard and student set, and opens a new one otherwise,
  * so repeat clicks and multiple actions share one before/after record.
+ *
+ * The first list arrives with the unit's results (`loaded`). It is asked for
+ * here when it did not, and after every change.
  */
-const useReteachCycles = ({ classId, subjectId, academicYear, unitKey }) => {
+const useReteachCycles = ({ classId, subjectId, academicYear, unitKey, loaded = null, loading = false }) => {
   const scopeReady = Boolean(classId && subjectId && unitKey);
   const scopeKey = scopeReady ? [classId, subjectId, academicYear || '', unitKey].join(':') : '';
 
@@ -27,6 +30,12 @@ const useReteachCycles = ({ classId, subjectId, academicYear, unitKey }) => {
   useEffect(() => {
     if (!scopeReady) {
       setCycles([]);
+      setCyclesError('');
+      return undefined;
+    }
+    if (refreshToken === 0 && loading) return undefined;
+    if (refreshToken === 0 && loaded) {
+      setCycles(loaded);
       setCyclesError('');
       return undefined;
     }
@@ -48,7 +57,7 @@ const useReteachCycles = ({ classId, subjectId, academicYear, unitKey }) => {
     return () => {
       cancelled = true;
     };
-  }, [scopeKey, refreshToken, scopeReady, classId, subjectId, academicYear, unitKey]);
+  }, [scopeKey, refreshToken, scopeReady, classId, subjectId, academicYear, unitKey, loaded, loading]);
 
   const refresh = useCallback(() => setRefreshToken((token) => token + 1), []);
 

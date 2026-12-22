@@ -11,6 +11,7 @@ import { getEffectiveAssessmentPolicy } from '../academicExcellenceSettingsServi
 import ReteachCycle from '../../models/ReteachCycle.js';
 import StandardAssignment from '../../models/StandardAssignment.js';
 import LessonPlan from '../../models/LessonPlan.js';
+import LiveLesson from '../../models/LiveLesson.js';
 import PracticeSession from '../../models/PracticeSession.js';
 import StandardsGradebookEntry from '../../models/StandardsGradebookEntry.js';
 
@@ -27,11 +28,12 @@ const normalizeFollowUpDate = (value) => {
 
 const REF_MODEL_BY_ACTION = {
     reteach_lesson: 'LessonPlan',
+    live_lesson: 'LiveLesson',
     practice: 'StandardAssignment',
     recheck: 'StandardAssignment'
 };
 
-const CORRECTIVE_ACTION_TYPES = ['reteach_lesson', 'practice'];
+const CORRECTIVE_ACTION_TYPES = ['reteach_lesson', 'live_lesson', 'practice'];
 
 // Completion records for the practice and re-check items a cycle points at,
 // keyed "assignmentId:studentId" so a shared assignment cannot leak between
@@ -122,6 +124,8 @@ const serializeCycle = (cycle = {}) => ({
     status: cycle.status,
     // Teaching status (new scoring): drafted questions waiting for review.
     hasDraft: Boolean(cycle.draftPack && Array.isArray(cycle.draftPack.practice)),
+    // Sent from the Give practice window, so it can be taken back there.
+    canUndo: cycle.status === 'open' && Boolean(cycle.sendResult),
     createdAt: cycle.createdAt || null
 });
 
@@ -139,6 +143,7 @@ export const createReteachCycleService = ({
         ReteachCycle,
         StandardAssignment,
         LessonPlan,
+        LiveLesson,
         PracticeSession,
         StandardsGradebookEntry
     },
@@ -182,7 +187,7 @@ export const createReteachCycleService = ({
     // Outcome counts are enrichment for the card. One results read per unit
     // covers every open cycle in it; if the extra reads fail, the cycles still
     // list and the card falls back to its recorded counts.
-    const loadOutcomesForCycles = async ({ req, cycles }) => {
+    const loadOutcomesForCycles = async ({ req, cycles, unitResults = null }) => {
         const outcomesById = new Map();
         const open = (Array.isArray(cycles) ? cycles : []).filter((cycle) => cycle.status === 'open');
         if (open.length === 0) return outcomesById;
@@ -202,9 +207,10 @@ export const createReteachCycleService = ({
         try {
             const { completedSessions, submittedEntries } = await loadProgress({ req, cycles: open });
 
+            const shared = await unitResults;
             for (const group of groupsByUnit.values()) {
                 const sample = group[0];
-                const results = await outcomeResultsLoader({
+                const results = shared?.evidence ? shared : await outcomeResultsLoader({
                     req,
                     classId: toId(sample.class),
                     subjectId: toId(sample.subject),
@@ -238,7 +244,10 @@ export const createReteachCycleService = ({
     // leave any other open round for the standard; a round is closed only
     // when it has no students left. A standard-wide decision with no
     // students (move on / extend for the whole class) closes every open round.
-    const releaseFromOpenCycles = async ({ req, classId, subjectId, academicYear, unitKey, standardId, studentIds = [] }) => {
+    // Returns what was taken over, so an undone round can give it back.
+    const releaseFromOpenCycles = async ({
+        req, classId, subjectId, academicYear, unitKey, standardId, studentIds = [], exceptId = null
+    }) => {
         const openCycles = await models.ReteachCycle.find({
             school: req.schoolId,
             class: classId,
@@ -249,7 +258,9 @@ export const createReteachCycleService = ({
             status: 'open'
         }).lean();
         const taken = new Set((Array.isArray(studentIds) ? studentIds : []).map(toId).filter(Boolean));
+        const takenOver = [];
         for (const row of openCycles) {
+            if (exceptId && toId(row._id) === toId(exceptId)) continue;
             const cycle = await models.ReteachCycle.findOne({ _id: row._id, school: req.schoolId });
             if (!cycle || cycle.status !== 'open') continue;
             if (taken.size === 0) {
@@ -263,7 +274,13 @@ export const createReteachCycleService = ({
             cycle.students = remaining;
             if (remaining.length === 0) cycle.status = 'closed';
             await cycle.save();
+            takenOver.push({
+                cycle: cycle._id,
+                students: current.filter((studentId) => taken.has(toId(studentId))),
+                wasClosed: remaining.length === 0
+            });
         }
+        return takenOver;
     };
 
     const createCycle = async ({
@@ -277,7 +294,8 @@ export const createReteachCycleService = ({
         note,
         followUpDate,
         studentIds,
-        requireSupport = false
+        requireSupport = false,
+        sendKey = null
     }) => {
         await authorize({ req, classId, subjectId });
 
@@ -358,18 +376,22 @@ export const createReteachCycleService = ({
 
         const parsedFollowUpDate = normalizeFollowUpDate(followUpDate);
 
-        // A new response for the same standard takes over its students from
-        // any open round; the earlier round keeps running for the others and
-        // stays as history once it has nobody left.
-        await releaseFromOpenCycles({
+        const release = (exceptId) => releaseFromOpenCycles({
             req,
             classId,
             subjectId,
             academicYear: year,
             unitKey,
             standardId,
-            studentIds: targetIds
+            studentIds: targetIds,
+            exceptId
         });
+
+        // A new response for the same standard takes over its students from
+        // any open round; the earlier round keeps running for the others and
+        // stays as history once it has nobody left. A sent practice is saved
+        // first: if its key was already used, nobody may be moved.
+        if (!sendKey) await release();
 
         const cycle = await models.ReteachCycle.create({
             school: req.schoolId,
@@ -397,13 +419,23 @@ export const createReteachCycleService = ({
                 })
             },
             status: autoClosed ? 'closed' : 'open',
+            ...(sendKey ? { sendKey } : {}),
             createdBy: req.user?._id || null
         });
+
+        if (sendKey) {
+            const takenOver = await release(cycle._id);
+            if (takenOver.length > 0) {
+                cycle.takenOver = takenOver;
+                await cycle.save();
+            }
+        }
 
         return serializeCycle(cycle);
     };
 
-    const listCycles = async ({ req, classId, subjectId, academicYear, unitKey, standardId }) => {
+    /** `unitResults` may carry this same unit's results, already calculated with their evidence. */
+    const listCycles = async ({ req, classId, subjectId, academicYear, unitKey, standardId, unitResults = null }) => {
         await authorize({ req, classId, subjectId });
 
         const query = { school: req.schoolId, class: classId, subject: subjectId };
@@ -416,7 +448,7 @@ export const createReteachCycleService = ({
             .limit(50)
             .lean();
 
-        const outcomesById = await loadOutcomesForCycles({ req, cycles });
+        const outcomesById = await loadOutcomesForCycles({ req, cycles, unitResults });
 
         return {
             cycles: cycles.map((cycle) => ({
@@ -484,6 +516,12 @@ export const createReteachCycleService = ({
         };
     };
 
+    const findActionItem = async (refModel, refId) => {
+        if (refModel !== 'LiveLesson') return models[refModel].findById(refId).select('school class subject').lean();
+        const lesson = await models.LiveLesson.findById(refId).select('school classId subjectId').lean();
+        return lesson && { school: lesson.school, class: lesson.classId, subject: lesson.subjectId };
+    };
+
     const attachAction = async ({ req, id, action = {} }) => {
         const cycle = await loadCycle({ req, id });
         assertCondition(cycle.status === 'open', 409, 'This reteach cycle is closed', {
@@ -502,10 +540,7 @@ export const createReteachCycleService = ({
         });
 
         const refId = toId(action.refId);
-        const refQuery = expectedModel === 'LessonPlan'
-            ? models.LessonPlan.findById(refId).select('school class subject').lean()
-            : models.StandardAssignment.findById(refId).select('school class subject').lean();
-        const ref = await refQuery;
+        const ref = await findActionItem(expectedModel, refId);
         assertCondition(
             ref
             && String(ref.school) === String(req.schoolId)
@@ -682,11 +717,26 @@ export const createReteachCycleService = ({
         return serializeCycle(cycle);
     };
 
+    // Undo: students this round took over go back to the round they came from.
+    const giveBackStudents = async ({ req, cycle, studentIds }) => {
+        const leaving = new Set((studentIds || []).map(toId));
+        for (const entry of Array.isArray(cycle.takenOver) ? cycle.takenOver : []) {
+            const returning = (entry.students || []).filter((studentId) => leaving.has(toId(studentId)));
+            if (returning.length === 0) continue;
+            const earlier = await models.ReteachCycle.findOne({ _id: entry.cycle, school: req.schoolId });
+            if (!earlier || earlier.status === 'undone' || (earlier.status === 'closed' && !entry.wasClosed)) continue;
+            const present = new Set((earlier.students || []).map(toId));
+            earlier.students = [...(earlier.students || []), ...returning.filter((id) => !present.has(toId(id)))];
+            earlier.status = 'open';
+            await earlier.save();
+        }
+    };
+
     // The round as the caller may see it: access is checked like every other
     // read. Used to look up the class before a teaching status check.
     const findCycle = ({ req, id }) => loadCycle({ req, id, lean: true });
 
-    return { createCycle, listCycles, getCycle, attachAction, closeCycle, updateCycle, addStudents, findCycle };
+    return { createCycle, listCycles, getCycle, attachAction, closeCycle, updateCycle, addStudents, findCycle, giveBackStudents };
 };
 
 export const reteachCycleService = createReteachCycleService();

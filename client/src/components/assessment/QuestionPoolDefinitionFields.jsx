@@ -2,14 +2,14 @@ import {
     OPTION_LABELS,
     NUMERIC_MODES,
     getBlankRows
-} from '../utils/questionPoolDefinitions';
+} from '../../utils/questionPoolDefinitions';
 import {
     PRACTICE_MAX_OPTIONS,
     PRACTICE_MIN_OPTIONS,
     PRACTICE_MIN_PAIRS,
     PRACTICE_MIN_ORDER_ITEMS,
     PRACTICE_MAX_ORDER_ITEMS
-} from '../../../../constants/practiceQuestionTypes';
+} from '../../constants/practiceQuestionTypes';
 
 const relabel = (rows) => rows.map((row, index) => ({ ...row, label: OPTION_LABELS[index] }));
 

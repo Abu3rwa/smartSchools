@@ -35,7 +35,8 @@
     "printReport": "Print Report",
     "printStudentResult": "Print Student Result",
     "submitReview": "Submit Review",
-    "viewProgress": "View Progress"
+    "viewProgress": "View Progress",
+    "openForStudents": "Open for students"
   },
   "assessmentGradebook": {
     "title": "Assessment Gradebook",
@@ -161,7 +162,8 @@
       "standardRequired": "Standard *",
       "startTimeOptional": "Start Time (Optional)",
       "subjectRequired": "Subject *",
-      "timeLimit": "Time Limit (minutes)"
+      "timeLimit": "Time Limit (minutes)",
+      "assignmentNameOptional": "Assignment name (optional)"
     },
     "options": {
       "gradedAssessmentSb": "Graded Assessment (SB Gradebook)",
@@ -185,7 +187,8 @@
       "instructions": "Optional instructions for students",
       "preGeneratedQuestions": "e.g., 10",
       "questionsLimit": "e.g., 20",
-      "timeLimit": "e.g., 45"
+      "timeLimit": "e.g., 45",
+      "automaticName": "Leave empty to use the skill and class name"
     },
     "steps": {
       "audienceDetails": "Audience & Details",
@@ -281,7 +284,8 @@
     "questionsHeader": "Questions",
     "semester": "Semester",
     "workflow": "Workflow:",
-    "kindHeader": "Kind"
+    "kindHeader": "Kind",
+    "notOpenYet": "Not open yet"
   },
   "modal": {
     "assignStandardTitle": "Assign Standard",
@@ -544,7 +548,8 @@
     "resultsAlreadyVisibleImmediately": "Results are already visible immediately for this assessment.",
     "selectSubjectBeforeAssigning": "Select a subject before assigning.",
     "standardAssigned": "Standard assigned successfully!",
-    "subjectNotAvailableForClass": "Selected subject is not available for this class."
+    "subjectNotAvailableForClass": "Selected subject is not available for this class.",
+    "checkThenOpen": "Students cannot see it yet. Check the questions, then choose \"Open for students\"."
   },
   "workflowStatus": {
     "approved": "Approved",

@@ -74,6 +74,8 @@ export async function collectClassWeekFacts({ classId, subjectIds = [], periodSt
         LiveSession.find({
             classId,
             status: "ended",
+            // The class newsletter leaves out lessons held for only some students.
+            "participantIds.0": { $exists: false },
             $or: [{ startedAt: range }, { scheduledAt: range }],
         })
             .select("lessonId lessonSnapshot startedAt scheduledAt")

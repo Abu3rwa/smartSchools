@@ -6,7 +6,7 @@ import {
     buildAiPrompt,
     buildTemplateCsv,
     parseQuestionImport
-} from '../utils/questionImportCsv';
+} from '../../../../utils/questionImportCsv';
 
 const LANGUAGE_NAMES = { en: 'English', ar: 'Arabic' };
 const TYPE_LABEL_KEYS = {

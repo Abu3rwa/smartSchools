@@ -35,6 +35,7 @@ import {
   getLiveSessionGradebookPreview,
   getLiveLessonSettings,
   importLiveLessonCsv,
+  addLiveSessionParticipant,
   joinLiveSessionById,
   joinLiveSession,
   listAvailableLiveSessions,
@@ -139,6 +140,7 @@ router.patch("/sessions/:id/note", authorize("teacher", "admin", "department_pri
 router.patch("/sessions/:id/replay-availability", authorize("teacher", "admin", "department_principal"), setLiveSessionReplayAvailability);
 router.get("/sessions/available", authorize("student"), listAvailableLiveSessions);
 router.post("/sessions/:id/join", authorize("student"), joinLiveSessionById);
+router.post("/sessions/:id/participants", authorize("teacher", "admin", "department_principal"), addLiveSessionParticipant);
 router.post("/sessions/join", authorize("student"), joinLiveSession);
 router.delete("/sessions/finished", authorize("teacher", "admin", "department_principal"), deleteFinishedLiveSessions);
 router.delete("/sessions/:id", authorize("teacher", "admin", "department_principal"), deleteLiveSession);

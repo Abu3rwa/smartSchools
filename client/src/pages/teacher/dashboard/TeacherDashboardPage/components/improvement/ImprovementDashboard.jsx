@@ -1,9 +1,12 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { selectUser } from '../../../../../../store/slices/authSlice';
 import { fetchSubPendingCountThunk, selectPendingCount } from '../../../../../../store/slices/substitutionsSlice';
 import { selectCurrentAcademicYear } from '../../../../../../store/slices/uiSlice';
+import useRespond from '../../../../../../components/curriculumLoop/respond/useRespond';
+import useAddStudents from '../../hooks/useAddStudents';
 import useInboxAttention from '../../hooks/useInboxAttention';
 import useLessonPlanShortcut from '../../hooks/useLessonPlanShortcut';
 import useNowMinutes from '../../hooks/useNowMinutes';
@@ -11,11 +14,16 @@ import useStudentMessages from '../../hooks/useStudentMessages';
 import useTeacherSummary from '../../hooks/useTeacherSummary';
 import useTimetable from '../../hooks/useTimetable';
 import {
+    academicExcellenceLink,
+    checkTarget,
     filterByClass,
     listClassFilters,
     prepareNextClass,
+    respondTarget,
     selectCheckIns,
     selectDoNext,
+    selectRounds,
+    studentTarget,
     summarizeSupport
 } from '../../utils/improvementModel';
 import { getNextClass, getTodayLabel } from '../../utils/teacherDashboardPresentation';
@@ -32,6 +40,9 @@ import SupportCard from './SupportCard';
 import './ImprovementDashboard.css';
 
 const LiveGroupDialog = lazy(() => import('./LiveGroupDialog'));
+const RoundsDialog = lazy(() => import('./RoundsDialog'));
+
+const TARGETS = { practice: respondTarget, teach: respondTarget, student: studentTarget, check: checkTarget };
 
 const NO_CLASSES = [];
 
@@ -68,6 +79,10 @@ const ImprovementDashboard = () => {
     const { openLessonPlan, opening } = useLessonPlanShortcut();
     const [classId, setClassId] = useState('');
     const [groupTarget, setGroupTarget] = useState(null);
+    const [showsRounds, setShowsRounds] = useState(false);
+    const navigate = useNavigate();
+    const { openRespond, respondUi } = useRespond({ onChanged: summary.reload });
+    const { addStudents, addingId } = useAddStudents({ onAdded: summary.reload });
 
     useEffect(() => {
         dispatch(fetchSubPendingCountThunk());
@@ -88,9 +103,14 @@ const ImprovementDashboard = () => {
             hasScores: classes.some((entry) => entry.status === 'ready'),
             doNext: selectDoNext(classes),
             checkIns: selectCheckIns(classes),
-            support: summarizeSupport(classes)
+            support: summarizeSupport(classes),
+            rounds: selectRounds(classes)
         };
     }, [allClasses, classId]);
+
+    const respond = (kind, item) => openRespond(kind, TARGETS[kind](item, academicYear), {
+        onSeeDetails: () => navigate(academicExcellenceLink(item))
+    });
 
     const allFailed = view.classes.length > 0 && view.failed.length === view.classes.length;
     const canShowResults = !summary.loading && !summary.error && !allFailed;
@@ -154,10 +174,16 @@ const ImprovementDashboard = () => {
                 {canShowResults && !view.hasScores && <FirstQuizCard />}
                 {canShowResults && view.hasScores && (
                     <>
-                        <DoNextCard items={view.doNext} />
-                        <CheckInCard items={view.checkIns} sendingKey={sendingKey} onSend={send} />
+                        <DoNextCard items={view.doNext} onRespond={respond} />
+                        <CheckInCard items={view.checkIns} sendingKey={sendingKey} onSend={send} onRespond={respond} />
                         <div className="ti-pair">
-                            <SupportCard support={view.support} />
+                            <SupportCard
+                                support={view.support}
+                                hasRounds={view.rounds.length > 0}
+                                addingId={addingId}
+                                onAddStudents={addStudents}
+                                onShowRounds={() => setShowsRounds(true)}
+                            />
                             <ClassLevelsCard classes={view.classes} />
                         </div>
                     </>
@@ -166,6 +192,19 @@ const ImprovementDashboard = () => {
 
             <QuickLinks />
 
+            {respondUi}
+            {showsRounds && (
+                <Suspense fallback={null}>
+                    <RoundsDialog
+                        rounds={view.rounds}
+                        locale={locale}
+                        addingId={addingId}
+                        onAddStudents={addStudents}
+                        onChanged={summary.reload}
+                        onClose={() => setShowsRounds(false)}
+                    />
+                </Suspense>
+            )}
             {groupTarget && (
                 <Suspense fallback={null}>
                     <LiveGroupDialog target={groupTarget} onClose={() => setGroupTarget(null)} />

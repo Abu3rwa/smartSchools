@@ -93,6 +93,37 @@ test('buildReteachAssignQuery round-trips through the reader', () => {
     assert.equal(result.formData.practiceConfig.sessionType, 'assessment');
 });
 
+test('a hand-off without a round carries what is needed to open one after saving', () => {
+    const round = {
+        classId: CLASS,
+        subjectId: SUBJECT,
+        standardId: STANDARD,
+        unitKey: 'unit-1',
+        decision: 'small_group',
+        studentIds: [S1, S2]
+    };
+    const returnTo = `/portal/teacher-academic-excellence?classId=${CLASS}`;
+    const assign = readReteachAssignParams(params(buildReteachAssignQuery({
+        ...round, actionType: 'practice', mode: 'practice', returnTo
+    })));
+    assert.equal(assign.active, true);
+    assert.equal(assign.cycleId, '');
+    assert.deepEqual(assign.plannedRound, round);
+    assert.equal(assign.returnTo, returnTo);
+
+    const lesson = readReteachLessonParams(params(buildReteachLessonQuery({ ...round, title: 'Reteach' })));
+    assert.equal(lesson.active, true);
+    assert.deepEqual(lesson.plannedRound, round);
+    assert.equal(lesson.returnTo, '');
+});
+
+test('a hand-off never returns to another site', () => {
+    const read = (returnTo) => readReteachAssignParams(params({ returnTo })).returnTo;
+    assert.equal(read('https://example.com/portal/x'), '');
+    assert.equal(read('//example.com'), '');
+    assert.equal(read('/portal/teacher-dashboard'), '/portal/teacher-dashboard');
+});
+
 test('buildReteachLessonQuery round-trips through the reader', () => {
     const query = buildReteachLessonQuery({
         cycleId: CYCLE,

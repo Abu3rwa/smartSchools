@@ -40,6 +40,7 @@ import LiveCameraPermissionCard from "./voice/LiveCameraPermissionCard";
 import LiveVideoBox from "./voice/LiveVideoBox";
 import LiveVideoTile from "./voice/LiveVideoTile";
 import { studentVoiceStatus } from "./voice/liveLessonVoiceChip.js";
+import LetStudentIn from "./components/LetStudentIn";
 import { useFeatureNamespaces } from "../../i18n/useFeatureNamespaces";
 import { sourceChips } from "./liveLessonSourceChip.js";
 import "./LiveLessonSessionPage.css";
@@ -1668,6 +1669,13 @@ const LiveLessonSessionPage = () => {
                   <p className="live-sidebar-empty">No class roster found.</p>
                 )}
               </div>
+              {session?.forChosenStudents && sessionStatus !== "ended" && (
+                <LetStudentIn
+                  sessionId={sessionId}
+                  classId={session.classId}
+                  roster={currentRoster}
+                />
+              )}
               {voiceRosterError && (
                 <p className="live-voice-card-error" role="alert">
                   {voiceRosterError}

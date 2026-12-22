@@ -142,6 +142,28 @@ const reteachCycleSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.Mixed,
         default: null
     },
+    // One key per press of Send, so a double click or a retry after a lost
+    // connection can never send the same practice twice.
+    sendKey: {
+        type: String,
+        trim: true,
+        maxlength: 64
+    },
+    // What Send answered; empty while it is still working.
+    sendResult: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null
+    },
+    // Students this round took over from earlier rounds, so Undo can put them
+    // back where they were.
+    takenOver: {
+        type: [new mongoose.Schema({
+            cycle: { type: mongoose.Schema.Types.ObjectId, ref: 'ReteachCycle', required: true },
+            students: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Student' }],
+            wasClosed: { type: Boolean, default: false }
+        }, { _id: false })],
+        default: undefined
+    },
     createdBy: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
@@ -151,6 +173,10 @@ const reteachCycleSchema = new mongoose.Schema({
 
 reteachCycleSchema.index({ school: 1, class: 1, subject: 1, academicYear: 1, unitKey: 1, createdAt: -1 });
 reteachCycleSchema.index({ school: 1, standard: 1, status: 1 });
+reteachCycleSchema.index(
+    { school: 1, sendKey: 1 },
+    { unique: true, partialFilterExpression: { sendKey: { $type: 'string' } } }
+);
 
 reteachCycleSchema.plugin(tenantIsolationPlugin);
 

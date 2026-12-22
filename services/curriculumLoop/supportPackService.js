@@ -440,7 +440,8 @@ export const createSupportPackService = ({
             practiceCount,
             recheckCount,
             questionSource
-        });        const baseCreate = {
+        });
+        const baseCreate = {
             schoolId: req.schoolId,
             actorUserId: req.user?._id || null,
             standard: context.standard,
@@ -637,7 +638,17 @@ export const createSupportPackService = ({
         return { discarded: true };
     };
 
-    return { getPreview, createPack, draftPack, discardDraft };
+    return {
+        getPreview,
+        createPack,
+        draftPack,
+        discardDraft,
+        isCapReached,
+        loadMissedTexts,
+        loadReusableQuestions,
+        loadStandardContext,
+        resolvePackTeacher
+    };
 };
 
 export const supportPackService = createSupportPackService();

@@ -1,6 +1,7 @@
 import LastSessionCard from "./LastSessionCard";
 import LiveCapacityWarning from "../../../components/liveLessons/LiveCapacityWarning";
 import "../../../components/liveLessons/LiveConsole.css";
+import SessionAudience from "./SessionAudience";
 import { localDateTimeValue } from "../utils/liveLessonPageUtils";
 
 const SessionDialog = ({
@@ -51,6 +52,8 @@ const SessionDialog = ({
               setSessionDraft((current) => ({
                 ...current,
                 classId: event.target.value,
+                // The chosen students belong to the class they were chosen from.
+                participantIds: current.participantIds && [],
               }))
             }
           >
@@ -65,6 +68,13 @@ const SessionDialog = ({
             your classes for this session.
           </span>
         </label>
+        <SessionAudience
+          classId={sessionDraft.classId}
+          participantIds={sessionDraft.participantIds}
+          onChange={(participantIds) =>
+            setSessionDraft((current) => ({ ...current, participantIds }))
+          }
+        />
         {sessionDraft.scheduled && (
           <label className="live-edit-field">
             Scheduled date and time
@@ -156,6 +166,7 @@ const SessionDialog = ({
             disabled={
               creatingSession ||
               !sessionDraft.classId ||
+              sessionDraft.participantIds?.length === 0 ||
               !/^\d+$/.test(String(sessionDraft.timerDurationMinutes)) ||
               Number(sessionDraft.timerDurationMinutes) > 240
             }

@@ -196,6 +196,67 @@ export const levelOverrideBodySchema = z.object({
     reason: z.string().trim().min(3, 'A reason is required').max(500)
 }).passthrough();
 
+const respondQuestion = z.object({
+    questionText: z.string().trim().min(1).max(2000),
+    questionType: z.string().trim().min(1).max(40)
+}).passthrough();
+
+const respondQuestions = z.array(respondQuestion).max(20);
+
+const studentIdList = z.string().max(6000).default('')
+    .transform((value) => value.split(',').map((id) => id.trim()).filter(Boolean))
+    .pipe(z.array(objectIdString).max(200));
+
+export const respondScopeSchema = curriculumUnitsQuerySchema.extend({
+    unitKey: z.string().trim().min(1).max(64),
+    standardId: objectIdString
+});
+
+export const respondPreviewQuerySchema = respondScopeSchema.extend({ studentIds: studentIdList });
+
+export const respondBodySchema = z.object({
+    sendKey: z.string().trim().min(8).max(64),
+    studentIds: z.array(objectIdString).min(1, 'Choose at least one student').max(200),
+    decision: z.enum(['individual', 'small_group', 'whole_class']).optional(),
+    practice: respondQuestions.min(1, 'Add at least one question'),
+    check: respondQuestions.optional(),
+    sessionType: z.enum(['classwork', 'homework']).optional(),
+    dueDate: z.union([z.null(), z.coerce.date()]).optional(),
+    title: z.string().trim().max(200).optional(),
+    checkTitle: z.string().trim().max(200).optional(),
+    notifyStudents: z.boolean().optional()
+}).passthrough();
+
+export const respondLessonBodySchema = z.object({
+    sendKey: z.string().trim().min(8).max(64),
+    studentIds: z.array(objectIdString).min(1, 'Choose at least one student').max(200),
+    onlyChosen: z.boolean(),
+    decision: z.enum(['individual', 'small_group', 'whole_class']).optional(),
+    questions: respondQuestions.min(1, 'Add at least one question'),
+    title: z.string().trim().max(200).optional(),
+    language: z.enum(['en', 'ar']).optional()
+}).passthrough();
+
+export const respondQuestionsBodySchema = z.object({
+    studentIds: z.array(objectIdString).min(1, 'Choose at least one student').max(200),
+    count: z.number().int().min(1).max(20),
+    language: z.enum(['en', 'ar']).optional(),
+    avoid: z.array(z.string().trim().max(2000)).max(60).optional()
+}).passthrough();
+
+export const respondCheckBodySchema = z.object({
+    questions: respondQuestions.min(1, 'Add at least one question'),
+    title: z.string().trim().max(200).optional()
+}).passthrough();
+
+export const withdrawBodySchema = z.object({
+    closeForOthers: z.boolean().optional()
+}).passthrough();
+
+export const roundStudentsBodySchema = z.object({
+    studentIds: z.array(objectIdString).min(1, 'Choose at least one student').max(200)
+}).passthrough();
+
 const reteachActionSchema = z.object({
     type: z.enum(RETEACH_ACTION_TYPES),
     refId: objectIdString,

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HiChevronLeft, HiChevronRight } from 'react-icons/hi';
 import StatusCell from './StatusCell';
 import { currentLevelOf, isAlmostThere } from '../utils/unitResultsPresentation';
+import { formatDrawerDate } from '../utils/cellDrawerPresentation';
 
 const COLUMN_MOVES = {
   ArrowRight: [0, 1],
@@ -22,7 +23,10 @@ const MasteryGrid = ({
   t,
   onOpenCell,
   onToggleStrand,
-  onOpenStandard
+  onOpenStandard,
+  onOpenStudent,
+  lastResultDates,
+  language = 'en'
 }) => {
   const wrapRef = useRef(null);
   const dragRef = useRef(null);
@@ -300,7 +304,11 @@ const MasteryGrid = ({
             <tr role="row" aria-rowindex={2}>
               {visibleStandards.map((standard, column) => {
                 const code = standard.code || standard.name;
-                const fullName = [standard.code, standard.name].filter(Boolean).join(' — ');
+                const lastResultAt = lastResultDates?.get(String(standard.id));
+                const fullName = [
+                  [standard.code, standard.name].filter(Boolean).join(' — '),
+                  lastResultAt ? t('responses.lastResult', { date: formatDrawerDate(lastResultAt, language) }) : ''
+                ].filter(Boolean).join('\n');
                 const label = (
                   <>
                     {standard.isPriority && <span className="ae-star" aria-hidden="true">★</span>}
@@ -346,9 +354,20 @@ const MasteryGrid = ({
             {rows.map((row, rowIndex) => (
               <tr key={row.student.id} role="row" aria-rowindex={rowIndex + 3}>
                 <th scope="row" className="ae-student-col" role="rowheader">
-                  <span className="ae-student-name" title={row.student.name || row.student.id}>
-                    {row.student.name || row.student.id}
-                  </span>
+                  {onOpenStudent && row.notYet > 0 ? (
+                    <button
+                      type="button"
+                      className="ae-student-name ae-text-btn"
+                      title={t('unitResults.grid.openStudent', { name: row.student.name })}
+                      onClick={() => onOpenStudent(String(row.student.id))}
+                    >
+                      {row.student.name}
+                    </button>
+                  ) : (
+                    <span className="ae-student-name" title={row.student.name || row.student.id}>
+                      {row.student.name || row.student.id}
+                    </span>
+                  )}
                   <span className="ae-flags">
                     {row.student.flags?.absences > 0 && (
                       <span className="ae-flag" title={t('unitResults.flags.absences')}>

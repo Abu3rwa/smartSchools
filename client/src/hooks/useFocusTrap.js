@@ -12,6 +12,10 @@ const FOCUSABLE = [
 const visible = (node) =>
   node.offsetWidth > 0 || node.offsetHeight > 0 || node.getClientRects().length > 0;
 
+// Open traps, oldest first. Only the newest answers the keyboard, so Escape in a
+// window opened from another one closes just that window.
+const openTraps = [];
+
 /**
  * Keeps the keyboard inside an open dialog: focus moves to the first control
  * (or `initialFocusRef`), Tab and Shift+Tab wrap at the edges, Escape asks the
@@ -42,7 +46,9 @@ export default function useFocusTrap({
     const first = initialFocusRef?.current || nodes()[0] || container;
     first.focus?.();
 
+    openTraps.push(container);
     const onKeyDown = (event) => {
+      if (openTraps[openTraps.length - 1] !== container) return;
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
@@ -76,6 +82,7 @@ export default function useFocusTrap({
     document.addEventListener("keydown", onKeyDown, true);
     return () => {
       document.removeEventListener("keydown", onKeyDown, true);
+      openTraps.splice(openTraps.lastIndexOf(container), 1);
       if (previous && typeof previous.focus === "function") previous.focus();
     };
   }, [active, containerRef, initialFocusRef]);

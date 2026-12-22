@@ -328,7 +328,8 @@
       "metPercentCell": "{{met}} of {{total}} students met · {{assessed}} assessed",
       "metCountHint": "Standards met out of the standards this student has been assessed on.",
       "metOfAssessed": "{{met}} of {{assessed}} met",
-      "metOfAssessedLong": "{{met}} met of {{assessed}} assessed ({{total}} standards shown)"
+      "metOfAssessedLong": "{{met}} met of {{assessed}} assessed ({{total}} standards shown)",
+      "openStudent": "See everything {{name}} needs"
     },
     "tools": {
       "filters": "Filters",
@@ -450,7 +451,7 @@
     "decisions": {
       "groupLabel": "Response for {{code}}",
       "title": "What to do",
-      "hint": "Saves your choice. Nothing is assigned yet.",
+      "hint": "This only saves your plan. The standard stays in the list until you give practice or teach it again.",
       "hintLine": "Click a standard's code to choose a response: move on, support, or reteach.",
       "hintNarrow": "Open Responses to choose a response for each standard.",
       "openFor": "Choose a response for {{code}}",
@@ -467,11 +468,7 @@
       "title": "Next steps",
       "hint": "Pick an action. This standard and the chosen students are filled in already.",
       "groupLabel": "Next steps for this standard",
-      "buildPack": "A short practice, then a re-check that opens when the practice is finished.",
-      "copyPrompt": "Copy a ready prompt to use with an AI tool you trust.",
-      "planLesson": "Open the lesson planner with this standard filled in.",
-      "assignPractice": "Open a practice assignment for the chosen students.",
-      "scheduleRecheck": "Open an assessment for the chosen students."
+      "copyPrompt": "Copy a ready prompt to use with an AI tool you trust."
     },
     "itemAnalysis": {
       "title": "Item analysis",
@@ -739,6 +736,22 @@
         "beyond_sources": "Newer work already gave enough sources",
         "no_points": "No scored questions"
       }
+    },
+    "emptyStandards": {
+      "hidden_zero": "{{count}} standards with no results are hidden.",
+      "hidden_one": "{{count}} standard with no results is hidden.",
+      "hidden_two": "{{count}} standards with no results are hidden.",
+      "hidden_few": "{{count}} standards with no results are hidden.",
+      "hidden_many": "{{count}} standards with no results are hidden.",
+      "hidden_other": "{{count}} standards with no results are hidden.",
+      "shown_zero": "Showing {{count}} standards with no results.",
+      "shown_one": "Showing {{count}} standard with no results.",
+      "shown_two": "Showing {{count}} standards with no results.",
+      "shown_few": "Showing {{count}} standards with no results.",
+      "shown_many": "Showing {{count}} standards with no results.",
+      "shown_other": "Showing {{count}} standards with no results.",
+      "show": "Show them",
+      "hide": "Hide them"
     }
   },
   "responses": {
@@ -771,7 +784,6 @@
     },
     "actions": {
       "groupLabel": "Choose a response",
-      "accept": "Accept: {{label}}",
       "chooseStudents": "Choose students…",
       "undo": "Undo response",
       "undone": "Response undone.",
@@ -789,8 +801,6 @@
       "notYetTitle": "Not yet ({{n}})",
       "needsAssessmentTitle": "Needs assessment ({{n}})",
       "needsAssessmentHint": "No evidence yet. Assess these students to see where they stand.",
-      "createGroup": "Create group",
-      "assignPractice": "Assign practice",
       "approachingTitle": "Approaching ({{n}})",
       "approachingHint": "Extra practice on this standard. The next assessment picks them up."
     },
@@ -812,7 +822,7 @@
       "emptyHint": "The numbers may have moved since. Show all standards to see the full queue."
     },
     "afterRecheck": {
-      "line": "Students still not yet after the re-check: {{n}}. Try a different kind of help, such as a teacher-led live group, instead of another practice pack.",
+      "line": "Students still not there after the quick check: {{n}}. Try teaching it again in a different way before more practice.",
       "limit": "The re-check limit for this standard is reached ({{used}} of {{max}}). Plan a teacher-led step instead.",
       "limitTitle": "The re-check limit for this standard is reached."
     },
@@ -876,7 +886,13 @@
         "notSecure": "Not secure means the latest result is below this standard's mastery bar ({{masteryThreshold}}%, or below 3 on a 4-point rubric)."
       },
       "assessMore": "{{scored}} of {{total}} students have a score. Assess {{needed}} more students first: On track needs {{minPercent}}% of the class.",
-      "onTrackPractice": "{{met}} of {{assessed}} scored students meet the standard. {{approaching}} are approaching: give them extra practice, and the next assessment picks them up."
+      "onTrackPractice": "{{met}} of {{assessed}} scored students meet the standard. {{approaching}} are approaching: give them extra practice, and the next assessment picks them up.",
+      "stillAfterPractice_zero": "{{count}} students are still not there after practice.",
+      "stillAfterPractice_one": "{{count}} student is still not there after practice.",
+      "stillAfterPractice_two": "{{count}} students are still not there after practice.",
+      "stillAfterPractice_few": "{{count}} students are still not there after practice.",
+      "stillAfterPractice_many": "{{count}} students are still not there after practice.",
+      "stillAfterPractice_other": "{{count}} students are still not there after practice."
     },
     "bulkMoveOn": {
       "hint": "{{n}} standards have no student not yet secure.",
@@ -890,7 +906,14 @@
       "count": "{{missed}} of {{answered}} missed",
       "question": "Question {{number}}",
       "hint": "Shown to help you plan. It doesn't change who gets support."
-    }
+    },
+    "verbs": {
+      "practice": "Give practice",
+      "teach": "Teach again",
+      "quickCheck": "Quick check",
+      "planOnly": "Save a plan without sending anything"
+    },
+    "lastResult": "Newest result: {{date}}"
   },
   "reteach": {
     "menuLabel": "Reteach actions",
@@ -930,38 +953,6 @@
     "making": "Making…",
     "made": "Group made. Choose it when you start a live lesson.",
     "saveFailed": "The group could not be made. Try again.",
-    "cancel": "Cancel"
-  },
-  "supportPack": {
-    "build": "Build support pack",
-    "title": "Support pack",
-    "close": "Close",
-    "intro": "Book a short practice and a re-check that opens only after the practice is finished.",
-    "loading": "Loading ready questions…",
-    "loadFailed": "The support pack could not be prepared. Try again.",
-    "students": "Students",
-    "available": "{{total}} ready questions found",
-    "missedNote": "{{total}} questions these students missed will not be reused",
-    "practiceCount": "Practice questions",
-    "recheckCount": "Re-check questions",
-    "sessionType": "Practice is",
-    "sessionClasswork": "Classwork",
-    "sessionHomework": "Homework",
-    "questionSource": "Question source",
-    "reuseOnly": "Reuse ready questions",
-    "draftRest": "Reuse what exists, draft the rest",
-    "alreadySent": "This cycle already has a support pack.",
-    "capReached": "The reassessment limit for this standard is reached.",
-    "partial": "The practice was sent, but the re-check could not be booked. Try again to finish it.",
-    "noStudents": "Choose at least one student.",
-    "notEnough": "There are not enough ready questions for this pack. Draft the rest or lower the count.",
-    "draftFailed": "The AI could not draft the missing questions. Nothing was sent.",
-    "failed": "The support pack was not sent. Nothing was sent.",
-    "send": "Send support pack",
-    "sending": "Sending…",
-    "sent": "Support pack sent. The re-check opens after the practice.",
-    "sentPendingApproval": "Support pack sent. The re-check is waiting for review before students see it.",
-    "retry": "Finish the re-check",
     "cancel": "Cancel"
   },
   "prompt": {

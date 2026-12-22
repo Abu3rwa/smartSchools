@@ -46,11 +46,10 @@ const TeachingDrawerContent = ({
   historyLoading = false,
   historyError = '',
   onRecord,
-  onSupportPack,
   onCopyStandardPrompt,
-  onAddToGroup,
-  onAssignPractice,
-  onScheduleRecheck,
+  onGivePractice,
+  onTeachAgain,
+  onQuickCheck,
   onOverride,
   onSetAside,
   onUndoSetAside,
@@ -69,7 +68,6 @@ const TeachingDrawerContent = ({
   const stale = state !== 'none' && view?.stale === true;
   const bands = useMemo(() => bandsOf(teachingSettings), [teachingSettings]);
   const staleWeeks = Number(teachingSettings?.staleWeeks) || 4;
-  const minQuestions = Number(teachingSettings?.minQuestions) || 0;
 
   const [checkOpen, setCheckOpen] = useState(false);
 
@@ -107,32 +105,24 @@ const TeachingDrawerContent = ({
     }
     : null;
 
-  const supportPack = onSupportPack && {
-    key: 'pack',
-    label: t('supportPack.build'),
-    primary: true,
-    disabled: !canAct,
-    onClick: () => onSupportPack(student.id)
-  };
-  const addToGroup = (primary) => onAddToGroup && {
-    key: 'group',
-    label: t('unitResults.drawer.addToGroup'),
-    primary,
-    disabled: !canDecide || busy,
-    onClick: () => onAddToGroup(student.id)
-  };
-  const recheck = onScheduleRecheck && {
-    key: 'recheck',
-    label: t('unitResults.drawer.markRecheck'),
-    disabled: !canDecide || busy,
-    onClick: () => onScheduleRecheck(student.id)
-  };
-  const practice = (primary = false) => onAssignPractice && {
+  const practice = (primary = false) => onGivePractice && {
     key: 'practice',
-    label: t('reteach.assignPractice'),
+    label: t('responses.verbs.practice'),
     primary,
     disabled: !canDecide || busy,
-    onClick: () => onAssignPractice(student.id)
+    onClick: () => onGivePractice(student.id)
+  };
+  const teach = onTeachAgain && {
+    key: 'teach',
+    label: t('responses.verbs.teach'),
+    disabled: !canDecide || busy,
+    onClick: () => onTeachAgain(student.id)
+  };
+  const quickCheck = onQuickCheck && {
+    key: 'recheck',
+    label: t('responses.verbs.quickCheck'),
+    disabled: !canDecide || busy,
+    onClick: onQuickCheck
   };
   const teacherCheck = openCheck && {
     key: 'check',
@@ -145,35 +135,21 @@ const TeachingDrawerContent = ({
   const set = actionSetFor(state);
   let actions = [];
   let moreActions = [];
-  let lockedAction = null;
   let withPrompt = false;
   if (set === 'support') {
-    actions = [supportPack, addToGroup(false), recheck];
+    actions = [practice(true), teach, quickCheck];
     withPrompt = true;
     moreActions = canDecide
-      ? [
-        { key: 'move_on', label: t('unitResults.decisions.moveOn'), disabled: !canAct, onClick: () => onRecord('move_on') },
-        { key: 'support', label: t('unitResults.drawer.supportStudent'), disabled: !canAct, onClick: () => onRecord('support') }
-      ]
+      ? [{ key: 'move_on', label: t('unitResults.decisions.moveOn'), disabled: !canAct, onClick: () => onRecord('move_on') }]
       : [];
   } else if (set === 'group') {
-    actions = [addToGroup(true), recheck];
+    actions = [practice(true), teach, quickCheck];
     withPrompt = true;
   } else if (set === 'practice') {
     actions = [practice(false)];
     withPrompt = true;
   } else if (set === 'early') {
     actions = [practice(false)];
-    if (onSupportPack) {
-      const needed = Number(view?.questionsNeeded) || 0;
-      lockedAction = {
-        label: t('supportPack.build'),
-        caption: [
-          t('unitResults.teaching.earlyReadHint', { count: minQuestions || (Number(view?.questionsUsed) || 0) + needed }),
-          needed > 0 ? t('unitResults.teaching.questionsNeeded', { count: needed }) : ''
-        ].filter(Boolean).join(' ')
-      };
-    }
   } else {
     actions = [teacherCheck, practice(false)];
   }
@@ -227,7 +203,6 @@ const TeachingDrawerContent = ({
         t={t}
         text={t(studentNextStepKey(cell), { n: Number(view?.questionsNeeded) || 0 })}
         actions={actions}
-        lockedAction={lockedAction}
         onCopyPrompt={copyPrompt}
         promptDisabled={busy}
         moreActions={moreActions}

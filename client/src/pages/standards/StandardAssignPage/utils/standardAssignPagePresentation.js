@@ -105,6 +105,12 @@ const normalizeAiLanguages = (value) => {
     return deduped.length > 0 ? deduped : ['en'];
 };
 
+// The server names an assignment after its skill and class when the teacher
+// leaves the name empty, so only forms without a skill need one typed.
+export const canUseAutomaticTitle = ({ formData, grammarOnly = false }) => (
+    !grammarOnly && !formData.generalTest && Boolean(formData.standardId)
+);
+
 export const buildAssignmentEditForm = (assignment, selectedSemester) => {
     const savedGrammarLevels = Array.isArray(assignment?.practiceConfig?.grammarLevels)
         ? assignment.practiceConfig.grammarLevels

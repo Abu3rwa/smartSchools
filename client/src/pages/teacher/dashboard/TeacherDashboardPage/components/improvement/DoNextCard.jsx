@@ -7,6 +7,7 @@ import { toneVar } from '../../constants';
 import { academicExcellenceLink } from '../../utils/improvementModel';
 import { EmptyNote } from './StatusBlocks';
 
+const TEACH_FIRST = 'whole_class';
 const DECISION_TONES = { whole_class: 'red', small_group: 'amber', individual: 'purple' };
 
 const reasonText = (question, t) => {
@@ -15,7 +16,35 @@ const reasonText = (question, t) => {
     return t('missedQuestion', { question: question.text });
 };
 
-const DoNextItem = ({ item, isFirst, t }) => {
+const ResponseButtons = ({ item, isFirst, onRespond, t }) => {
+    const main = `ti-btn ${isFirst ? 'primary' : 'outline'}`;
+    // Practice belongs to a unit, so a class without one still opens its results.
+    if (!item.entry.unitKey) {
+        return (
+            <Link className={main} to={academicExcellenceLink({ entry: item.entry, standardId: item.standardId })}>
+                {t(`actions.${item.decision}`)}
+            </Link>
+        );
+    }
+    const kinds = item.decision === TEACH_FIRST ? ['teach', 'practice'] : ['practice', 'teach'];
+    return (
+        <div className="ti-next-actions">
+            {kinds.map((kind, index) => (
+                <button
+                    key={kind}
+                    type="button"
+                    className={index === 0 ? main : 'ti-btn outline'}
+                    aria-label={`${t(`respond.${kind}`)}: ${item.title}, ${item.entry.className}`}
+                    onClick={() => onRespond(kind, item)}
+                >
+                    {t(`respond.${kind}`)}
+                </button>
+            ))}
+        </div>
+    );
+};
+
+const DoNextItem = ({ item, isFirst, onRespond, t }) => {
     const reason = reasonText(item.question, t);
     return (
         <li className="ti-next" style={{ '--tone': toneVar(DECISION_TONES[item.decision]) }}>
@@ -33,6 +62,8 @@ const DoNextItem = ({ item, isFirst, t }) => {
                     <b>{t(`decisions.${item.decision}`)}</b>
                 </span>
                 <strong><bdi>{item.title}</bdi></strong>
+                {item.again && <span className="ti-next-note">{t('again', { count: item.notYet })}</span>}
+                {item.plan && <span className="ti-next-note">{t('planSaved', { plan: t(`decisions.${item.plan}`) })}</span>}
                 {reason && (
                     <span className="ti-reason">
                         <HiOutlineLightBulb size={15} aria-hidden="true" />
@@ -40,17 +71,12 @@ const DoNextItem = ({ item, isFirst, t }) => {
                     </span>
                 )}
             </div>
-            <Link
-                className={`ti-btn ${isFirst ? 'primary' : 'outline'}`}
-                to={academicExcellenceLink({ entry: item.entry, standardId: item.standardId })}
-            >
-                {t(`actions.${item.decision}`)}
-            </Link>
+            <ResponseButtons item={item} isFirst={isFirst} onRespond={onRespond} t={t} />
         </li>
     );
 };
 
-const DoNextCard = ({ items }) => {
+const DoNextCard = ({ items, onRespond }) => {
     const { t } = useTranslation('dashboard', { keyPrefix: 'teacherDashboard.improvement.doNext' });
 
     return (
@@ -64,7 +90,7 @@ const DoNextCard = ({ items }) => {
             {items.length === 0 ? <EmptyNote icon={HiOutlineCheckCircle}>{t('empty')}</EmptyNote> : (
                 <ol className="ti-list">
                     {items.map((item, index) => (
-                        <DoNextItem key={item.key} item={item} isFirst={index === 0} t={t} />
+                        <DoNextItem key={item.key} item={item} isFirst={index === 0} onRespond={onRespond} t={t} />
                     ))}
                 </ol>
             )}

@@ -1,0 +1,41 @@
+import { useTranslation } from 'react-i18next';
+
+const StudentPicker = ({ students, onTick, onTickAll, locale, forLesson = false }) => {
+    const { t } = useTranslation('respond');
+    const anyTicked = students.some((student) => student.ticked);
+    const waiting = forLesson ? [] : students.filter((student) => student.openPracticeSince);
+    const noAccount = students.filter((student) => student.ticked && student.hasAccount === false);
+    const day = (value) => new Date(value).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+
+    return (
+        <section className="rs-section" aria-label={t('students.title')}>
+            <h3>
+                <span>{t('students.title')}</span>
+                <button type="button" className="rs-link" onClick={() => onTickAll(!anyTicked)}>
+                    {anyTicked ? t('students.untickAll') : t('students.tickAll')}
+                </button>
+            </h3>
+            <div className="rs-chips">
+                {students.map((student) => (
+                    <label className="rs-chip" key={student.id}>
+                        <input type="checkbox" checked={student.ticked} onChange={(event) => onTick(student.id, event.target.checked)} />
+                        <span>
+                            <bdi>{student.name}</bdi>
+                            {student.openPracticeSince && <small>{t('students.hasPractice', { date: day(student.openPracticeSince) })}</small>}
+                        </span>
+                    </label>
+                ))}
+            </div>
+            {!forLesson && (
+                <p className="rs-hint">
+                    {waiting.length > 0 ? t('students.someWaiting', { count: waiting.length }) : t('students.allTicked')}
+                </p>
+            )}
+            {noAccount.length > 0 && (
+                <p className="rs-note">{t(forLesson ? 'students.noAccountLesson' : 'students.noAccount', { count: noAccount.length, names: noAccount.map((student) => student.name).join(', ') })}</p>
+            )}
+        </section>
+    );
+};
+
+export default StudentPicker;

@@ -43,6 +43,6 @@ router.post('/:id/question-pool/regenerate', authorize('admin', 'teacher'), vali
 
 router.post('/:id/question-pool/review', authorize('admin', 'teacher'), validationRules.mongoId, validate, reviewAssignmentQuestionPool);
 router.post('/:id/question-pool/approve', authorize('admin', 'department_principal', 'staff'), validationRules.mongoId, validate, approveAssignmentQuestionPool);
-router.post('/:id/question-pool/publish', authorize('admin', 'department_principal', 'staff'), validationRules.mongoId, validate, publishAssignmentQuestionPool);
+router.post('/:id/question-pool/publish', authorize('admin', 'teacher', 'department_principal', 'staff'), validationRules.mongoId, validate, publishAssignmentQuestionPool);
 
 export default router;

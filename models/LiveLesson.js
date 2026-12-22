@@ -149,6 +149,8 @@ const liveLessonSchema = new Schema(
     // field existed, or lessons never linked to a class.
     academicYear: { type: String, trim: true, default: null },
     subjectId: { type: Schema.Types.ObjectId, ref: "Subject", default: null },
+    // Who a session of this lesson is for unless the teacher chooses otherwise at the start.
+    participantIds: { type: [{ type: Schema.Types.ObjectId, ref: "User" }], default: undefined },
     title: { type: String, required: true, trim: true, maxlength: 200 },
     description: { type: String, trim: true, maxlength: 1000, default: "" },
     subject: { type: String, trim: true, maxlength: 120, default: "" },

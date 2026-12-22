@@ -109,8 +109,9 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
+    /** The unit's results, with its support rounds as `cycles`. */
     async getUnitResults({ classId, subjectId, academicYear, unitKey, sources = null, period = '' }) {
-        const params = scopeParams({ classId, subjectId, academicYear });
+        const params = { ...scopeParams({ classId, subjectId, academicYear }), rounds: true };
         if (sources) params.sources = sources;
         if (period) params.period = period;
         const response = await api.get(`/curriculum-loop/units/${encodeURIComponent(unitKey)}/results`, {
@@ -205,6 +206,77 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
+    /** What the Give practice window shows before Send. */
+    async getRespondPreview({ scope, studentIds }) {
+        const response = await api.get('/curriculum-loop/respond/preview', {
+            params: { ...scope, studentIds: studentIds.join(',') },
+            skipErrorToast: true
+        });
+        return toData(response);
+    },
+
+    async getMistakes({ scope, studentIds }) {
+        const response = await api.get('/curriculum-loop/respond/mistakes', {
+            params: { ...scope, studentIds: studentIds.join(',') },
+            skipErrorToast: true
+        });
+        return toData(response);
+    },
+
+    async writeQuestions({ scope, studentIds, count, language, avoid }) {
+        const response = await api.post(
+            '/curriculum-loop/respond/questions',
+            { studentIds, count, language, avoid },
+            { params: scope, skipErrorToast: true, timeout: 120000 }
+        );
+        return toData(response);
+    },
+
+    async sendPractice({ scope, payload }) {
+        const response = await api.post('/curriculum-loop/respond', payload, {
+            params: scope,
+            skipErrorToast: true,
+            timeout: 60000
+        });
+        return toData(response);
+    },
+
+    async saveSupportLesson({ scope, payload }) {
+        const response = await api.post('/curriculum-loop/respond/live-lesson', payload, {
+            params: scope,
+            skipErrorToast: true,
+            timeout: 60000
+        });
+        return toData(response);
+    },
+
+    async addQuickCheck({ roundId, questions, title }) {
+        const response = await api.post(
+            `/curriculum-loop/reteach-cycles/${encodeURIComponent(roundId)}/quick-check`,
+            { questions, title },
+            { skipErrorToast: true }
+        );
+        return toData(response);
+    },
+
+    async withdrawPractice({ roundId, closeForOthers = false }) {
+        const response = await api.post(
+            `/curriculum-loop/reteach-cycles/${encodeURIComponent(roundId)}/withdraw`,
+            { closeForOthers },
+            { skipErrorToast: true }
+        );
+        return toData(response);
+    },
+
+    async addRoundStudents({ roundId, studentIds }) {
+        const response = await api.post(
+            `/curriculum-loop/reteach-cycles/${encodeURIComponent(roundId)}/students`,
+            { studentIds },
+            { skipErrorToast: true }
+        );
+        return toData(response);
+    },
+
     async listReteachCycles({ classId, subjectId, academicYear, unitKey, standardId }) {
         const params = scopeParams({ classId, subjectId, academicYear });
         if (unitKey) params.unitKey = unitKey;
@@ -226,6 +298,20 @@ export const curriculumLoopService = {
             { action }
         );
         return toData(response);
+    },
+
+    /**
+     * Records a saved practice, re-check or lesson on its support round, and
+     * opens the round first when the teacher started without one.
+     */
+    async recordRoundAction({ cycleId, plannedRound, type, refId, refModel }) {
+        let id = cycleId;
+        if (!id) {
+            const { classId, subjectId, ...payload } = plannedRound;
+            const round = await this.createReteachCycle({ classId, subjectId, payload });
+            id = round.id;
+        }
+        return this.attachReteachAction({ cycleId: id, type, refId, refModel });
     },
 
     async closeReteachCycle({ cycleId }) {
@@ -335,21 +421,6 @@ export const curriculumLoopService = {
             `/curriculum-loop/narrative/students/${encodeURIComponent(studentId)}/sheet`,
             { params }
         );
-    },
-
-    async getSupportPack({ cycleId }) {
-        const response = await api.get(
-            `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}/support-pack`
-        );
-        return toData(response);
-    },
-
-    async createSupportPack({ cycleId, payload }) {
-        const response = await api.post(
-            `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}/support-pack`,
-            payload
-        );
-        return toData(response);
     },
 
     async getSupportPrompt({ cycleId, kind = 'questions', lang = 'en', count = 6 }) {

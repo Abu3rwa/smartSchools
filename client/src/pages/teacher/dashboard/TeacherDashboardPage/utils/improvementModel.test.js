@@ -9,6 +9,8 @@ import {
     prepareNextClass,
     selectCheckIns,
     selectDoNext,
+    selectRounds,
+    studentNeeds,
     summarizeSupport
 } from './improvementModel.js';
 
@@ -71,7 +73,7 @@ const classEntry = (overrides = {}) => ({
 
 const failedEntry = { classId: 'c9', className: '9-X', subjectId: 'eng', status: 'failed' };
 
-test('do next ranks standards by share of students not yet there, across classes', () => {
+test('do next puts the most students first, across classes', () => {
     const other = classEntry({ classId: 'c2', className: '5-B', standardSummaries: [summary('a', ['s1', 's2', 's3', 's4'])] });
     const items = selectDoNext([classEntry(), other, failedEntry]);
     assert.deepEqual(items.map((item) => [item.entry.className, item.title, item.notYet]), [
@@ -82,6 +84,59 @@ test('do next ranks standards by share of students not yet there, across classes
 test('do next leaves out standards already in support or decided', () => {
     const running = classEntry({ cycles: [cycle(), cycle({ id: 'r2', standardId: 'b', status: 'closed', decision: 'move_on', studentIds: [] })] });
     assert.deepEqual(selectDoNext([running]), []);
+});
+
+test('do next keeps a standard whose plan was saved but never sent', () => {
+    const planned = classEntry({ cycles: [cycle({ actionTypes: [], decision: 'small_group' })] });
+    const [item] = selectDoNext([planned]);
+    assert.deepEqual([item.title, item.plan, item.studentIds], ['Main idea', 'small_group', ['s1', 's2']]);
+    assert.deepEqual(summarizeSupport([planned]).rounds, []);
+    assert.equal(selectCheckIns([planned])[0].kind, 'support');
+});
+
+test('do next brings a standard back for the students the re-check did not help', () => {
+    const outcomes = {
+        ...cycle().outcomes,
+        students: [
+            { studentId: 's1', outcome: 'still_not_yet', level: 'not_yet', recheckSubmitted: true },
+            { studentId: 's2', outcome: 'practice_not_done', level: 'not_yet', recheckSubmitted: false }
+        ]
+    };
+    const [item] = selectDoNext([classEntry({
+        standardSummaries: [summary('a', ['s1', 's2'])],
+        cycles: [cycle({ outcomes, studentIds: ['s1', 's2'], actionTypes: ['practice', 'recheck'] })]
+    })]);
+    assert.deepEqual([item.title, item.again, item.studentIds, item.notYet], ['Main idea', true, ['s1'], 1]);
+});
+
+test('a running round names the students who joined the not-yet group later', () => {
+    const entry = classEntry({ standardSummaries: [summary('a', ['s1', 's2', 's4'])], cycles: [cycle()] });
+    assert.deepEqual(summarizeSupport([entry]).rounds[0].uncovered, ['s4']);
+});
+
+test('the rounds list shows each student before and now, and finished rounds after open ones', () => {
+    const entry = classEntry({
+        cycles: [
+            cycle({ id: 'done', status: 'closed', outcomes: null, createdAt: '2026-12-21' }),
+            cycle(),
+            cycle({ id: 'plan', actionTypes: [] }),
+            cycle({ id: 'undone', status: 'undone' })
+        ]
+    });
+    const rounds = selectRounds([entry, failedEntry]);
+    assert.deepEqual(rounds.map((round) => round.id), ['round-1', 'done']);
+    assert.deepEqual(rounds[0].students.map((row) => [row.name, row.outcome]), [
+        ['Student s1', 'practice_not_done'], ['Student s2', 'no_new_evidence'], ['Student s3', 'met_after_support']
+    ]);
+    assert.deepEqual(rounds[1].students.map((row) => row.outcome), ['', '', '']);
+});
+
+test('one student shows every not-yet standard in the class, and which already have help', () => {
+    const entry = classEntry({ cycles: [cycle({ studentIds: ['s1'] })] });
+    assert.deepEqual(studentNeeds(entry, 's1').map((row) => [row.title, row.inSupport]), [
+        ['Verb tenses', false], ['Main idea', true]
+    ]);
+    assert.deepEqual(studentNeeds(entry, 's3'), []);
 });
 
 test('do next explains the missed question with the usual wrong answer in words', () => {

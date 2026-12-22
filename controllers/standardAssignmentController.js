@@ -50,6 +50,12 @@ import {
   resolveOrCreateGeneralStandard,
   resolveOrCreateGrammarStandard,
 } from "../services/hiddenStandardService.js";
+import {
+  canOpenOwnPractice,
+  notifiesWhenCreated,
+  opensWhenCreated,
+  staysOpenAfterEdit,
+} from "../services/standardAssignmentAccess.js";
 import standardsPracticeAIService from "../services/standardsPracticeAiService.js";
 import {
   generateGrammarQuestion,
@@ -103,6 +109,16 @@ const getAssignmentScopedMasteryMinQuestions = (assignment) => {
   }
 
   return 5;
+};
+
+const UNPUBLISHED_WORKFLOW = {
+  status: "draft",
+  reviewedBy: null,
+  reviewedAt: null,
+  approvedBy: null,
+  approvedAt: null,
+  publishedBy: null,
+  publishedAt: null,
 };
 
 const SUPPORTED_REGEN_QUESTION_TYPES = PRACTICE_QUESTION_TYPES;
@@ -602,12 +618,11 @@ export const createAssignment = asyncHandler(async (req, res) => {
   const resolvedPracticeConfig = generalTestEnabled
     ? { ...(parsedConfig || {}), sessionType: "assessment" }
     : parsedConfig;
-  // Imported questions are already teacher-authored and skip AI generation, so
-  // a general test can go live without the review cycle.
-  const autoPublishImportedPool =
-    generalTestEnabled &&
-    Array.isArray(sanitizedImportedQuestions) &&
-    sanitizedImportedQuestions.length > 0;
+  const autoPublishImportedPool = opensWhenCreated({
+    sessionType: resolvedSessionType,
+    generalTest: generalTestEnabled,
+    hasTeacherQuestions: sanitizedImportedQuestions?.length > 0,
+  });
 
   const resolvedTitle =
     normalizeTitle(req.body?.title) ||
@@ -667,7 +682,11 @@ export const createAssignment = asyncHandler(async (req, res) => {
     .populate("students", "firstName lastName studentId");
 
   // Send notifications (fire-and-forget)
-  if (notifyParents || notifyStudents) {
+  const notifyNow = notifiesWhenCreated({
+    sessionType: resolvedSessionType,
+    opens: autoPublishImportedPool,
+  });
+  if (notifyNow && (notifyParents || notifyStudents)) {
     const targetStudentIds =
       studentIds.length > 0
         ? studentIds
@@ -1261,6 +1280,7 @@ export const updateAssignmentQuestionPool = asyncHandler(async (req, res) => {
     assignment: assignment._id,
     isActive: true,
   });
+  let keepOpen = false;
 
   if (!pool) {
     pool = await StandardQuestionPool.create({
@@ -1284,16 +1304,11 @@ export const updateAssignmentQuestionPool = asyncHandler(async (req, res) => {
     });
   } else {
     const nextVersion = Number(pool.currentVersion || 1) + 1;
+    keepOpen = staysOpenAfterEdit({ assignment, pool });
     pool.questions = poolQuestions;
     pool.generatedQuestionCount = questions.length;
     pool.currentVersion = nextVersion;
-    pool.status = "draft";
-    pool.reviewedBy = null;
-    pool.reviewedAt = null;
-    pool.approvedBy = null;
-    pool.approvedAt = null;
-    pool.publishedBy = null;
-    pool.publishedAt = null;
+    if (!keepOpen) Object.assign(pool, UNPUBLISHED_WORKFLOW);
     pool.editHistory.push({
       version: nextVersion,
       editedBy: req.user._id,
@@ -1308,14 +1323,8 @@ export const updateAssignmentQuestionPool = asyncHandler(async (req, res) => {
       assignment.questionWorkflow ||
       {}),
     preGeneratedQuestionCount: questions.length,
-    status: "draft",
     currentPoolVersion: pool.currentVersion,
-    reviewedBy: null,
-    reviewedAt: null,
-    approvedBy: null,
-    approvedAt: null,
-    publishedBy: null,
-    publishedAt: null,
+    ...(keepOpen ? {} : UNPUBLISHED_WORKFLOW),
   };
   await assignment.save();
 
@@ -1513,14 +1522,9 @@ export const regenerateAssignmentQuestionPoolQuestion = asyncHandler(
     pool.questions[questionIndex] = regeneratedQuestion;
 
     const nextVersion = Number(pool.currentVersion || 1) + 1;
+    const keepOpen = staysOpenAfterEdit({ assignment, pool });
     pool.currentVersion = nextVersion;
-    pool.status = "draft";
-    pool.reviewedBy = null;
-    pool.reviewedAt = null;
-    pool.approvedBy = null;
-    pool.approvedAt = null;
-    pool.publishedBy = null;
-    pool.publishedAt = null;
+    if (!keepOpen) Object.assign(pool, UNPUBLISHED_WORKFLOW);
     pool.editHistory.push({
       version: nextVersion,
       editedBy: req.user._id,
@@ -1533,14 +1537,8 @@ export const regenerateAssignmentQuestionPoolQuestion = asyncHandler(
       ...(assignment.questionWorkflow?.toObject?.() ||
         assignment.questionWorkflow ||
         {}),
-      status: "draft",
       currentPoolVersion: pool.currentVersion,
-      reviewedBy: null,
-      reviewedAt: null,
-      approvedBy: null,
-      approvedAt: null,
-      publishedBy: null,
-      publishedAt: null,
+      ...(keepOpen ? {} : UNPUBLISHED_WORKFLOW),
     };
     await assignment.save();
 
@@ -1695,23 +1693,30 @@ export const approveAssignmentQuestionPool = asyncHandler(async (req, res) => {
 /**
  * @desc    Publish approved question pool
  * @route   POST /api/standard-assignments/:id/question-pool/publish
- * @access  Private (Admin/Department Principal/Permissioned Reviewer)
+ * @access  Private (Admin/Department Principal/Permissioned Reviewer, or the teacher for their own practice)
  */
 export const publishAssignmentQuestionPool = asyncHandler(async (req, res) => {
-  if (!canApproveQuestionPool(req.user)) {
+  const assignment = await StandardAssignment.findById(req.params.id);
+  if (!assignment || !assignment.isActive) {
+    return res
+      .status(404)
+      .json({ success: false, message: "Assignment not found" });
+  }
+
+  const mayPublish =
+    canApproveQuestionPool(req.user) ||
+    canOpenOwnPractice({
+      user: req.user,
+      assignment,
+      ownsAssignment: await ensureTeacherOwnsAssignment(req, assignment),
+    });
+  if (!mayPublish) {
     return res
       .status(403)
       .json({
         success: false,
         message: "Not authorized to publish question pool",
       });
-  }
-
-  const assignment = await StandardAssignment.findById(req.params.id);
-  if (!assignment || !assignment.isActive) {
-    return res
-      .status(404)
-      .json({ success: false, message: "Assignment not found" });
   }
 
   const pool = await StandardQuestionPool.findOne({

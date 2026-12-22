@@ -54,13 +54,12 @@ const CellDrawerBody = ({
   standardOrder = [],
   onNavigate,
   onRecord,
-  onSupportPack,
   onCopyPrompt,
   onCopyStandardPrompt,
   teachingSettings = null,
-  onAddToGroup,
-  onAssignPractice,
-  onScheduleRecheck,
+  onGivePractice,
+  onTeachAgain,
+  onQuickCheck,
   onOverride,
   onSetAside,
   onUndoSetAside,
@@ -148,31 +147,29 @@ const CellDrawerBody = ({
 
   const gapNeedsWorkTitle = t('unitResults.drawer.actionNeedsWork');
   const studentActions = [
-    onAddToGroup && {
-      key: 'group',
-      label: t('unitResults.drawer.addToGroup'),
+    onGivePractice && {
+      key: 'practice',
+      label: t('responses.verbs.practice'),
       primary: needsWork,
       disabled: !canDecide || busy || !needsWork,
       disabledTitle: gapNeedsWorkTitle,
-      onClick: () => onAddToGroup(student.id)
+      onClick: () => onGivePractice(student.id)
     },
-    onAssignPractice && {
-      key: 'practice',
-      label: t('reteach.assignPractice'),
+    onTeachAgain && {
+      key: 'teach',
+      label: t('responses.verbs.teach'),
       disabled: !canDecide || busy || !needsWork,
       disabledTitle: gapNeedsWorkTitle,
-      onClick: () => onAssignPractice(student.id)
+      onClick: () => onTeachAgain(student.id)
     },
-    onScheduleRecheck && {
+    onQuickCheck && {
       key: 'recheck',
-      label: t('unitResults.drawer.markRecheck'),
-      disabled: !canDecide || busy || !needsWork,
-      disabledTitle: gapNeedsWorkTitle,
-      onClick: () => onScheduleRecheck(student.id)
+      label: t('responses.verbs.quickCheck'),
+      disabled: !canDecide || busy,
+      onClick: onQuickCheck
     }
   ].filter(Boolean);
 
-  const supportOnlyNotYet = t('unitResults.drawer.supportOnlyNotYet');
   const moreActions = canDecide
     ? [
       {
@@ -181,25 +178,11 @@ const CellDrawerBody = ({
         disabled: !canAct,
         onClick: () => onRecord('move_on')
       },
-      {
-        key: 'support',
-        label: t('unitResults.drawer.supportStudent'),
-        disabled: !canAct || level !== 'not_yet',
-        disabledTitle: supportOnlyNotYet,
-        onClick: () => onRecord('support')
-      },
-      onSupportPack && {
-        key: 'pack',
-        label: t('supportPack.build'),
-        disabled: !canAct || level !== 'not_yet',
-        disabledTitle: supportOnlyNotYet,
-        onClick: () => onSupportPack(student.id)
-      },
       onCopyPrompt && {
         key: 'prompt',
         label: t('prompt.menuButton'),
         disabled: !canAct || !(Number(summary?.notYet) > 0),
-        onClick: () => onCopyPrompt(student.id)
+        onClick: onCopyPrompt
       }
     ].filter(Boolean)
     : [];
@@ -279,11 +262,10 @@ const CellDrawerBody = ({
           historyLoading={historyLoading}
           historyError={historyError}
           onRecord={onRecord}
-          onSupportPack={onSupportPack}
           onCopyStandardPrompt={onCopyStandardPrompt}
-          onAddToGroup={onAddToGroup}
-          onAssignPractice={onAssignPractice}
-          onScheduleRecheck={onScheduleRecheck}
+          onGivePractice={onGivePractice}
+          onTeachAgain={onTeachAgain}
+          onQuickCheck={onQuickCheck}
           onOverride={onOverride}
           onSetAside={onSetAside}
           onUndoSetAside={onUndoSetAside}

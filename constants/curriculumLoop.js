@@ -24,7 +24,7 @@ export const RETEACH_DECISIONS = ['none', 'individual', 'small_group', 'whole_cl
 
 export const RETEACH_CYCLE_DECISIONS = ['individual', 'small_group', 'whole_class', 'move_on', 'extend'];
 
-export const RETEACH_ACTION_TYPES = ['reteach_lesson', 'practice', 'recheck'];
+export const RETEACH_ACTION_TYPES = ['reteach_lesson', 'live_lesson', 'practice', 'recheck'];
 
 export const RETEACH_CYCLE_STATUSES = ['open', 'closed', 'undone'];
 

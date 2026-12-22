@@ -1,7 +1,11 @@
 import {
     buildQueueCards,
+    compareByNeed,
+    hasStarted,
     indexCyclesByStandard,
-    notYetPercent
+    notYetPercent,
+    savedPlanFor,
+    studentsNeedingHelp
 } from '../../../academicExcellence/TeacherAcademicExcellencePage/utils/decisionQueue.js';
 import { resolveAnswerOption } from '../../../academicExcellence/TeacherAcademicExcellencePage/utils/itemAnalysisView.js';
 
@@ -14,7 +18,7 @@ const MANY_STANDARDS = 2;
 
 const hasResults = (entry) => entry.status === 'ready';
 
-const openCycles = (entry) => entry.cycles.filter((cycle) => cycle.status === 'open');
+const runningRounds = (entry) => entry.cycles.filter((cycle) => cycle.status === 'open' && hasStarted(cycle));
 
 const studentsWithOutcome = (cycle, outcome) => (cycle.outcomes?.students || [])
     .filter((student) => student.outcome === outcome)
@@ -48,34 +52,37 @@ export const presentMissedQuestion = (question) => {
     };
 };
 
-const decisionCards = (entry) => buildQueueCards({
+const allCards = (entry) => buildQueueCards({
     standards: entry.standards,
     summaries: entry.standardSummaries,
     cyclesByStandard: indexCyclesByStandard(entry.cycles)
-}).filter((card) => card.lane === 'needs_decision');
-
-const byUrgency = (a, b) => (
-    notYetPercent(b.summary) - notYetPercent(a.summary)
-    || b.summary.notYet - a.summary.notYet
-    || Number(b.standard.isPriority) - Number(a.standard.isPriority)
-);
-
-const toDoNextItem = ({ entry, standard, summary }) => ({
-    key: `${entry.classId}:${entry.subjectId}:${standard.id}`,
-    entry,
-    standardId: standard.id,
-    title: standardLabel(standard),
-    decision: summary.decision,
-    notYet: summary.notYet,
-    percent: notYetPercent(summary),
-    question: presentMissedQuestion(summary.missedQuestion)
 });
+
+const decisionCards = (entry) => allCards(entry).filter((card) => card.lane === 'needs_decision');
+
+const toDoNextItem = ({ entry, standard, summary, cycle }) => {
+    const need = studentsNeedingHelp({ summary, cycles: entry.cycles, standardId: standard.id });
+    const studentIds = [...need.again, ...need.uncovered];
+    return {
+        key: `${entry.classId}:${entry.subjectId}:${standard.id}`,
+        entry,
+        standardId: standard.id,
+        title: standardLabel(standard),
+        decision: summary.decision,
+        plan: savedPlanFor(cycle),
+        again: need.again.length > 0,
+        studentIds,
+        notYet: studentIds.length,
+        percent: notYetPercent(summary),
+        question: presentMissedQuestion(summary.missedQuestion)
+    };
+};
 
 /** The standards that most need a response, across the given classes. */
 export const selectDoNext = (classes, limit = DO_NEXT_LIMIT) => classes
     .filter(hasResults)
-    .flatMap((entry) => decisionCards(entry).map(({ standard, summary }) => ({ entry, standard, summary })))
-    .sort(byUrgency)
+    .flatMap((entry) => decisionCards(entry).map((card) => ({ ...card, entry })))
+    .sort(compareByNeed)
     .slice(0, limit)
     .map(toDoNextItem);
 
@@ -95,7 +102,7 @@ const rankNotYetStudents = (entry, summaries = entry.standardSummaries) => {
 };
 
 const studentsToSupport = (entry) => {
-    const supported = new Set(openCycles(entry).flatMap((cycle) => cycle.studentIds));
+    const supported = new Set(runningRounds(entry).flatMap((cycle) => cycle.studentIds));
     return rankNotYetStudents(entry)
         .filter((student) => student.standardIds.length >= MANY_STANDARDS && !supported.has(student.studentId))
         .map((student) => ({
@@ -107,7 +114,7 @@ const studentsToSupport = (entry) => {
         }));
 };
 
-const studentsInRounds = (entry, kind, pickStudentIds) => openCycles(entry).flatMap((cycle) => (
+const studentsInRounds = (entry, kind, pickStudentIds) => runningRounds(entry).flatMap((cycle) => (
     pickStudentIds(cycle).map((studentId) => ({
         kind, entry, studentId, standardId: cycle.standardId, cycleId: cycle.id
     }))
@@ -170,9 +177,16 @@ const roundStatus = (cycle) => {
     return cycle.outcomes.counts.practiceNotDone > 0 ? 'practising' : 'recheck_next';
 };
 
+/** Students who need this standard now but are in no round for it. */
+const uncoveredBy = (entry, cycle) => studentsNeedingHelp({
+    summary: entry.standardSummaries.find((summary) => summary.standardId === cycle.standardId),
+    cycles: entry.cycles,
+    standardId: cycle.standardId
+}).uncovered;
+
 /** Open support rounds with their before and now, plus the total that met the standard. */
 export const summarizeSupport = (classes) => {
-    const rounds = classes.filter(hasResults).flatMap((entry) => openCycles(entry).map((cycle) => ({
+    const rounds = classes.filter(hasResults).flatMap((entry) => runningRounds(entry).map((cycle) => ({
         id: cycle.id,
         entry,
         standardId: cycle.standardId,
@@ -182,10 +196,97 @@ export const summarizeSupport = (classes) => {
             ? cycle.outcomes.students.filter((student) => student.level === 'not_yet').length
             : null,
         status: roundStatus(cycle),
-        counts: cycle.outcomes?.counts
+        counts: cycle.outcomes?.counts,
+        uncovered: uncoveredBy(entry, cycle)
     })));
     const total = (key) => rounds.reduce((sum, round) => sum + (round.counts?.[key] || 0), 0);
     return { rounds, supported: total('supported'), met: total('metAfterSupport') };
+};
+
+/** Every round where help was given, open ones first, with where each student is now. */
+export const selectRounds = (classes) => classes.filter(hasResults)
+    .flatMap((entry) => entry.cycles
+        .filter((cycle) => cycle.status !== 'undone' && hasStarted(cycle))
+        .map((cycle) => {
+            const outcomes = new Map((cycle.outcomes?.students || []).map((student) => [student.studentId, student]));
+            return {
+                id: cycle.id,
+                entry,
+                standardId: cycle.standardId,
+                title: standardLabel(entry.standards.find((standard) => standard.id === cycle.standardId)),
+                open: cycle.status === 'open',
+                canUndo: Boolean(cycle.canUndo),
+                before: cycle.baselineNotYet,
+                now: cycle.outcomes
+                    ? cycle.outcomes.students.filter((student) => student.level === 'not_yet').length
+                    : null,
+                status: cycle.status === 'open' ? roundStatus(cycle) : 'closed',
+                createdAt: cycle.createdAt,
+                uncovered: cycle.status === 'open' ? uncoveredBy(entry, cycle) : [],
+                students: cycle.studentIds.map((studentId) => ({
+                    studentId,
+                    name: entry.students.find((student) => student.id === studentId)?.name || '',
+                    outcome: outcomes.get(studentId)?.outcome || ''
+                }))
+            };
+        }))
+    .sort((a, b) => Number(b.open) - Number(a.open) || String(b.createdAt).localeCompare(String(a.createdAt)));
+
+/** Everything one student is not yet there on in this class; standards without help first. */
+export const studentNeeds = (entry, studentId) => allCards(entry)
+    .filter(({ summary }) => summary.notYetStudentIds.includes(studentId))
+    .sort(compareByNeed)
+    .map(({ standard, summary }) => {
+        const need = studentsNeedingHelp({ summary, cycles: entry.cycles, standardId: standard.id });
+        return {
+            standardId: standard.id,
+            title: standardLabel(standard),
+            again: need.again.includes(studentId),
+            inSupport: !need.again.includes(studentId) && !need.uncovered.includes(studentId)
+        };
+    })
+    .sort((a, b) => Number(a.inSupport) - Number(b.inSupport));
+
+const DASHBOARD_PATH = '/portal';
+
+const targetFor = ({ entry, academicYear, standardId = '', title = '', studentIds }) => ({
+    scope: {
+        classId: entry.classId,
+        subjectId: entry.subjectId,
+        unitKey: entry.unitKey,
+        academicYear,
+        ...(standardId ? { standardId } : {})
+    },
+    title,
+    className: entry.className,
+    subjectName: entry.subjectName,
+    classSize: entry.students.length,
+    returnTo: DASHBOARD_PATH,
+    students: entry.students.filter((student) => studentIds.includes(student.id))
+});
+
+/** What the response windows need to know about a "Do next" standard. */
+export const respondTarget = (item, academicYear) => ({
+    ...targetFor({ ...item, academicYear }),
+    decision: item.decision
+});
+
+/** The one-student window: every standard this student is not there yet on. */
+export const studentTarget = ({ entry, studentId }, academicYear) => {
+    const target = targetFor({ entry, academicYear, studentIds: [studentId] });
+    return { ...target, student: target.students[0], needs: studentNeeds(entry, studentId) };
+};
+
+/** The quick check for a round whose students finished their practice. */
+export const checkTarget = ({ entry, cycleId }, academicYear) => {
+    const cycle = entry.cycles.find((candidate) => candidate.id === cycleId);
+    const standard = entry.standards.find((candidate) => candidate.id === cycle.standardId);
+    return {
+        ...targetFor({
+            entry, academicYear, standardId: cycle.standardId, title: standardLabel(standard), studentIds: cycle.studentIds
+        }),
+        roundId: cycle.id
+    };
 };
 
 /** How the scores of a class are spread over the levels, for the standards in its unit. */
@@ -213,8 +314,8 @@ export const prepareNextClass = (classes, row) => {
 
     const ranked = rankNotYetStudents(entry);
     const several = ranked.filter((student) => student.standardIds.length >= MANY_STANDARDS);
-    const [topCard] = decisionCards(entry).sort(byUrgency);
-    const practiceRounds = openCycles(entry).filter((cycle) => (
+    const [topCard] = decisionCards(entry).sort(compareByNeed);
+    const practiceRounds = runningRounds(entry).filter((cycle) => (
         cycle.outcomes && cycle.actionTypes.includes('practice')
     ));
 

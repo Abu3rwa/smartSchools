@@ -195,7 +195,9 @@ const StandardAssignList = ({
                                         <div className="assign-table__stack">
                                             <span className="assign-table__count">{assignment.questionWorkflow?.preGeneratedQuestionCount || 0}</span>
                                             <span className={`assign-chip assign-chip--workflow-${workflowStatus || 'none'}`}>
-                                                {getWorkflowStatusLabel(workflowStatus || 'none')}
+                                                {!isAssessment && workflowStatus === 'draft'
+                                                    ? t('standardAssign:list.notOpenYet')
+                                                    : getWorkflowStatusLabel(workflowStatus || 'none')}
                                             </span>
                                         </div>
                                     </td>
@@ -309,7 +311,7 @@ const StandardAssignList = ({
                                                                 : t('standardAssign:actions.approvePool')}
                                                         </button>
                                                     )}
-                                                    {canApproveQuestionPool &&
+                                                    {(canApproveQuestionPool || (isTeacher && isOwner && !isAssessment)) &&
                                                         ['draft', 'reviewed', 'approved'].includes(workflowStatus) && (
                                                         <button
                                                             className="assign-row-menu__btn"
@@ -320,7 +322,9 @@ const StandardAssignList = ({
                                                             <HiOutlineEye size={16} />
                                                             {poolActionLoadingId === assignment._id
                                                                 ? t('standardAssign:actions.publishing')
-                                                                : t('standardAssign:actions.publishPool')}
+                                                                : t(isAssessment
+                                                                    ? 'standardAssign:actions.publishPool'
+                                                                    : 'standardAssign:actions.openForStudents')}
                                                         </button>
                                                     )}
                                                     {isOwner && (

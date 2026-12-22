@@ -43,6 +43,7 @@ import {
   toStoredSlide,
   unlinkedLevelMessage,
 } from "./utils/liveLessonPageUtils";
+import { lessonParticipants } from "./utils/lessonParticipants";
 import "./LiveLessonsPage.css";
 
 const LiveLessonsPage = () => {
@@ -1267,6 +1268,7 @@ const LiveLessonsPage = () => {
     setSessionDraft({
       lesson,
       classId: String(classId),
+      participantIds: lessonParticipants(lesson, classId),
       scheduled,
       scheduledAt: scheduled
         ? localDateTimeValue(new Date(Date.now() + 60 * 60 * 1000))
@@ -1296,6 +1298,7 @@ const LiveLessonsPage = () => {
       const response = await api.post("/live/sessions", {
         lessonId: sessionDraft.lesson._id,
         classId: sessionDraft.classId,
+        participantIds: sessionDraft.participantIds || [],
         timerDurationMinutes: Number(sessionDraft.timerDurationMinutes),
         meetingUrl: sessionDraft.meetingUrl.trim(),
         sendInvitationEmail: sessionDraft.sendInvitationEmail,

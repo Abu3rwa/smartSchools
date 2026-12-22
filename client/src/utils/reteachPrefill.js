@@ -23,6 +23,38 @@ export const parseStudentIds = (value) => {
 };
 
 const SESSION_MODES = ['practice', 'assessment'];
+const ROUND_DECISIONS = ['individual', 'small_group', 'whole_class'];
+
+const PORTAL_PATH = /^\/portal(\/[\w\-/]*)?(\?[\w\-=&%.:+]*)?$/;
+
+/** Where to go back to after saving; only pages of this portal are accepted. */
+const readReturnTo = (get) => {
+    const path = String(get('returnTo') || '');
+    return PORTAL_PATH.test(path) ? path : '';
+};
+
+/**
+ * The support round to open once the practice or lesson is really saved. Until
+ * then nothing exists, so leaving the form never looks like help was given.
+ */
+const readPlannedRound = (get) => {
+    const round = {
+        classId: toId(get('classId')),
+        subjectId: toId(get('subjectId')),
+        standardId: toId(get('standardId')),
+        unitKey: String(get('unitKey') || '').trim().slice(0, 64),
+        decision: get('roundDecision'),
+        studentIds: parseStudentIds(get('studentIds'))
+    };
+    const complete = round.classId && round.subjectId && round.standardId && round.unitKey
+        && ROUND_DECISIONS.includes(round.decision) && round.studentIds.length > 0;
+    return complete ? round : null;
+};
+
+const roundQuery = ({ cycleId, decision, returnTo }) => ({
+    ...(cycleId ? { reteachCycleId: String(cycleId) } : { roundDecision: String(decision || '') }),
+    ...(returnTo ? { returnTo } : {})
+});
 
 /**
  * Reads the reteach hand-off from the standards assign page URL. The page
@@ -38,10 +70,13 @@ export const readReteachAssignParams = (searchParams) => {
     const studentIds = parseStudentIds(get('studentIds'));
     const mode = SESSION_MODES.includes(get('mode')) ? get('mode') : 'practice';
     const actionType = get('reteachAction') === 'recheck' ? 'recheck' : 'practice';
+    const plannedRound = cycleId ? null : readPlannedRound(get);
 
     return {
-        active: Boolean(cycleId && standardId),
+        active: Boolean((cycleId || plannedRound) && standardId),
         cycleId,
+        plannedRound,
+        returnTo: readReturnTo(get),
         actionType,
         formData: {
             classId,
@@ -75,10 +110,13 @@ export const readReteachLessonParams = (searchParams) => {
     };
     if (standardId) formData.standardIds = [standardId];
     if (unitKey) formData.curriculumLink = { unitKey, itemKey: null, lessonKey: null };
+    const plannedRound = cycleId ? null : readPlannedRound(get);
 
     return {
-        active: Boolean(cycleId && standardId && classId && subjectId),
+        active: Boolean((cycleId || plannedRound) && standardId && classId && subjectId),
         cycleId,
+        plannedRound,
+        returnTo: readReturnTo(get),
         formData
     };
 };
@@ -90,16 +128,20 @@ export const buildReteachAssignQuery = ({
     subjectId,
     standardId,
     studentIds,
-    mode
+    mode,
+    unitKey,
+    decision,
+    returnTo
 }) => {
     const query = {
-        reteachCycleId: String(cycleId || ''),
+        ...roundQuery({ cycleId, decision, returnTo }),
         reteachAction: actionType === 'recheck' ? 'recheck' : 'practice',
         classId: String(classId || ''),
         subjectId: String(subjectId || ''),
         standardId: String(standardId || ''),
         mode: mode === 'assessment' ? 'assessment' : 'practice'
     };
+    if (unitKey) query.unitKey = String(unitKey);
     const ids = parseStudentIds(studentIds);
     if (ids.length > 0) query.studentIds = ids.join(',');
     return query;
@@ -111,9 +153,13 @@ export const buildReteachLessonQuery = ({
     subjectId,
     standardId,
     unitKey,
-    title
+    title,
+    decision,
+    studentIds,
+    returnTo
 }) => ({
-    reteachCycleId: String(cycleId || ''),
+    ...roundQuery({ cycleId, decision, returnTo }),
+    studentIds: parseStudentIds(studentIds).join(','),
     classId: String(classId || ''),
     subjectId: String(subjectId || ''),
     standardId: String(standardId || ''),

@@ -11,6 +11,7 @@ import StandardAssignKindPicker from './standardAssignForm/StandardAssignKindPic
 import StandardAssignStepCoreSetup from './standardAssignForm/StandardAssignStepCoreSetup';
 import StandardAssignStepAudience from './standardAssignForm/StandardAssignStepAudience';
 import StandardAssignStepRules from './standardAssignForm/StandardAssignStepRules';
+import { canUseAutomaticTitle } from '../utils/standardAssignPagePresentation';
 import { isFreshlySaved } from '../utils/standardAssignDraft';
 import { formatRelativeTime } from '../../../../utils/relativeTime';
 
@@ -309,7 +310,7 @@ const StandardAssignForm = ({
             nextErrors.standardId = t('standardAssign:form.validation.standardRequired');
         }
 
-        if (!String(formData.title || '').trim()) {
+        if (!String(formData.title || '').trim() && (isEditing || !canUseAutomaticTitle({ formData, grammarOnly }))) {
             nextErrors.title = t('standardAssign:form.validation.titleRequired');
         }
 
@@ -453,6 +454,7 @@ const StandardAssignForm = ({
 
                 <StandardAssignStepCoreSetup
                     t={t}
+                    isEditing={isEditing}
                     formData={formData}
                     setFormData={setFormData}
                     selectedClass={selectedClass}
@@ -561,7 +563,7 @@ const StandardAssignForm = ({
                                     count: customSettingsCount
                                 })
                                 : t('standardAssign:form.more.defaultLine', {
-                                    count: formData.preGeneratedQuestionCount || 10
+                                    questions: formData.preGeneratedQuestionCount || 10
                                 })}
                         </span>
                         <span className="assign-more-toggle__icon" aria-hidden="true">

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { questionGuideRows } from '../../../../components/assessment/questionTypeGuideData.js';
+import { questionGuideRows } from '../components/assessment/questionTypeGuideData.js';
 import { buildAiPrompt, buildTemplateCsv, parseCsv, parseQuestionImport } from './questionImportCsv.js';
 
 const HEADER =

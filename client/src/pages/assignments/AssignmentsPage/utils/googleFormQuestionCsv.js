@@ -1,4 +1,4 @@
-import { parseCsv } from '../../../standards/StandardAssignPage/utils/questionImportCsv.js';
+import { parseCsv } from '../../../../utils/questionImportCsv.js';
 
 const MAX_IMPORT_ROWS = 100;
 const MAX_IMPORT_FILE_BYTES = 1024 * 1024;

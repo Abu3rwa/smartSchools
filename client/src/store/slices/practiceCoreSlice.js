@@ -17,6 +17,9 @@ export const fetchMyAssignments = createAsyncThunk(
     }
 );
 
+/** The error value when the teacher took the practice back; the page explains it. */
+export const PRACTICE_WITHDRAWN = 'PRACTICE_WITHDRAWN';
+
 // Student: Generate a question
 export const generateQuestion = createAsyncThunk(
     'practice/generateQuestion',
@@ -25,6 +28,7 @@ export const generateQuestion = createAsyncThunk(
             const response = await api.post('/practice/generate', data);
             return response.data.data;
         } catch (error) {
+            if (error.response?.data?.code === PRACTICE_WITHDRAWN) return rejectWithValue(PRACTICE_WITHDRAWN);
             return rejectWithValue(error.response?.data?.message || 'Failed to load question. Please try again.');
         }
     }

@@ -228,7 +228,8 @@
       "shortAnswerPlaceholder": "Type your answer clearly and explain your thinking..."
     },
     "errors": {
-      "tryAgain": "Try Again"
+      "tryAgain": "Try Again",
+      "withdrawn": "Your teacher took this practice back. You don't need to do it."
     },
     "messages": {
       "loadFailed": "Failed to load question. Please try again.",

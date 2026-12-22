@@ -9,7 +9,7 @@ import {
     PRACTICE_PAIR_SEPARATOR,
     PRACTICE_TERM_SEPARATOR,
     PRACTICE_VARIANT_SEPARATOR
-} from '../../../../constants/practiceQuestionTypes.js';
+} from '../constants/practiceQuestionTypes.js';
 
 const text = (value) => String(value ?? '').trim();
 

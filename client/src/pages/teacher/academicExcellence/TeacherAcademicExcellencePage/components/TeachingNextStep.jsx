@@ -137,14 +137,12 @@ const CopyPromptMenu = ({ t, onCopy, disabled = false }) => {
 
 /**
  * The next step for this student under the new scoring: one sentence and the
- * buttons for this student's state. A support action that is not open yet
- * (early read) shows dashed with the reason under it.
+ * buttons for this student's state.
  */
 const TeachingNextStep = ({
   t,
   text,
   actions = [],
-  lockedAction = null,
   onCopyPrompt = null,
   promptDisabled = false,
   moreActions = [],
@@ -155,19 +153,11 @@ const TeachingNextStep = ({
     <h3 className="ae-td-h3">{t('unitResults.drawer.suggestedStudent')}</h3>
     <p className="ae-td-next-text">{text}</p>
 
-    {(actions.length > 0 || lockedAction || onCopyPrompt) && (
+    {(actions.length > 0 || onCopyPrompt) && (
       <div className="ae-td-actions">
         {actions.map((action) => <ActionButton key={action.key} action={action} />)}
-        {lockedAction && (
-          <button type="button" className="ae-td-btn" disabled aria-describedby="ae-td-locked-hint">
-            {lockedAction.label}
-          </button>
-        )}
         {onCopyPrompt && <CopyPromptMenu t={t} onCopy={onCopyPrompt} disabled={promptDisabled} />}
       </div>
-    )}
-    {lockedAction?.caption && (
-      <p className="ae-td-hintline" id="ae-td-locked-hint">{lockedAction.caption}</p>
     )}
 
     {moreActions.length > 0 && (

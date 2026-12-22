@@ -3,6 +3,7 @@ import { protect, authorize, resolveDepartmentScope } from '../middleware/auth.j
 import { requireSchoolContext } from '../middleware/tenantIsolation.js';
 import { requireFeature } from '../middleware/featureGate.js';
 import { validateRequestSchema } from '../middleware/schemaValidator.js';
+import { aiFeatureRateLimiter } from '../middleware/rateLimiters.js';
 import {
     listCurriculumUnits,
     getUnitHub,
@@ -21,6 +22,14 @@ import {
     listReteachCycles,
     getReteachCycle,
     updateReteachCycle,
+    getRespondPreview,
+    getMistakes,
+    writeQuestions,
+    saveSupportLesson,
+    sendPractice,
+    addQuickCheck,
+    withdrawPractice,
+    addRoundStudents,
     getSupportPack,
     createSupportPack,
     getSupportPrompt,
@@ -70,6 +79,14 @@ import {
     reteachCycleBodySchema,
     reteachCycleIdParamSchema,
     reteachCycleUpdateBodySchema,
+    respondBodySchema,
+    respondCheckBodySchema,
+    respondLessonBodySchema,
+    respondPreviewQuerySchema,
+    respondQuestionsBodySchema,
+    respondScopeSchema,
+    roundStudentsBodySchema,
+    withdrawBodySchema,
     supportPackBodySchema,
     supportPromptQuerySchema,
     standardPromptQuerySchema,
@@ -238,6 +255,55 @@ router.patch(
         bodySchema: reteachCycleUpdateBodySchema
     }),
     updateReteachCycle
+);
+
+router.get(
+    '/respond/preview',
+    validateRequestSchema({ querySchema: respondPreviewQuerySchema }),
+    getRespondPreview
+);
+
+router.get(
+    '/respond/mistakes',
+    validateRequestSchema({ querySchema: respondPreviewQuerySchema }),
+    getMistakes
+);
+
+router.post(
+    '/respond/questions',
+    aiFeatureRateLimiter,
+    validateRequestSchema({ querySchema: respondScopeSchema, bodySchema: respondQuestionsBodySchema }),
+    writeQuestions
+);
+
+router.post(
+    '/respond',
+    validateRequestSchema({ querySchema: respondScopeSchema, bodySchema: respondBodySchema }),
+    sendPractice
+);
+
+router.post(
+    '/respond/live-lesson',
+    validateRequestSchema({ querySchema: respondScopeSchema, bodySchema: respondLessonBodySchema }),
+    saveSupportLesson
+);
+
+router.post(
+    '/reteach-cycles/:id/quick-check',
+    validateRequestSchema({ paramsSchema: reteachCycleIdParamSchema, bodySchema: respondCheckBodySchema }),
+    addQuickCheck
+);
+
+router.post(
+    '/reteach-cycles/:id/withdraw',
+    validateRequestSchema({ paramsSchema: reteachCycleIdParamSchema, bodySchema: withdrawBodySchema }),
+    withdrawPractice
+);
+
+router.post(
+    '/reteach-cycles/:id/students',
+    validateRequestSchema({ paramsSchema: reteachCycleIdParamSchema, bodySchema: roundStudentsBodySchema }),
+    addRoundStudents
 );
 
 router.post(

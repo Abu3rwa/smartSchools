@@ -40,7 +40,7 @@ const STATUS_WORDS = {
 };
 
 // One student's line: the ref, the status and the score the teacher sees.
-const studentLine = (ref, cell) => {
+export const studentLine = (ref, cell) => {
     const rule = cell?.teachingStatus?.rule;
     if (rule && rule.state !== 'not_counted') {
         const status = STATUS_WORDS[rule.status || rule.leaning] || 'Not yet';

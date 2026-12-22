@@ -1378,7 +1378,14 @@ export const generateQuestion = asyncHandler(async (req, res) => {
       .json({ success: false, message: "Student profile not found" });
   }
 
-  if (!assignment || !assignment.isActive) {
+  if (assignment && !assignment.isActive) {
+    return res.status(404).json({
+      success: false,
+      code: "PRACTICE_WITHDRAWN",
+      message: "Your teacher took this practice back.",
+    });
+  }
+  if (!assignment) {
     return res
       .status(404)
       .json({ success: false, message: "Assignment not found" });

@@ -35,7 +35,8 @@
     "printReport": "طباعة التقرير",
     "printStudentResult": "طباعة نتيجة الطالب",
     "submitReview": "إرسال للمراجعة",
-    "viewProgress": "عرض التقدم"
+    "viewProgress": "عرض التقدم",
+    "openForStudents": "فتح للطلاب"
   },
   "assessmentGradebook": {
     "title": "سجل درجات التقييم",
@@ -161,7 +162,8 @@
       "standardRequired": "المعيار *",
       "startTimeOptional": "وقت البدء (اختياري)",
       "subjectRequired": "المادة *",
-      "timeLimit": "الوقت المحدد (بالدقائق)"
+      "timeLimit": "الوقت المحدد (بالدقائق)",
+      "assignmentNameOptional": "اسم الواجب (اختياري)"
     },
     "options": {
       "gradedAssessmentSb": "تقييم بدرجات (سجل SB)",
@@ -185,7 +187,8 @@
       "instructions": "تعليمات اختيارية للطلاب",
       "preGeneratedQuestions": "مثال: 10",
       "questionsLimit": "مثال: 20",
-      "timeLimit": "مثال: 45"
+      "timeLimit": "مثال: 45",
+      "automaticName": "اتركه فارغًا لاستخدام اسم المهارة والصف"
     },
     "steps": {
       "audienceDetails": "الفئة والتفاصيل",
@@ -281,7 +284,8 @@
     "questionsHeader": "الأسئلة",
     "semester": "الفصل الدراسي",
     "workflow": "سير العمل:",
-    "kindHeader": "النوع"
+    "kindHeader": "النوع",
+    "notOpenYet": "غير متاح بعد"
   },
   "modal": {
     "assignStandardTitle": "إسناد معيار",
@@ -544,7 +548,8 @@
     "resultsAlreadyVisibleImmediately": "النتائج متاحة فورًا بالفعل لهذا التقييم.",
     "selectSubjectBeforeAssigning": "اختر مادة قبل الإسناد.",
     "standardAssigned": "تم إسناد المعيار بنجاح!",
-    "subjectNotAvailableForClass": "المادة المحددة غير متاحة لهذا الفصل."
+    "subjectNotAvailableForClass": "المادة المحددة غير متاحة لهذا الفصل.",
+    "checkThenOpen": "لا يراه الطلاب بعد. راجع الأسئلة، ثم اختر «فتح للطلاب»."
   },
   "workflowStatus": {
     "approved": "معتمد",

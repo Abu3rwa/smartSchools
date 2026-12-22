@@ -1,0 +1,205 @@
+/**
+ * Practice questions written from what a group of students got wrong on one
+ * skill. The teacher reads, edits or removes every question before anything is
+ * sent; nothing is saved here.
+ *
+ * The model sees the skill, the grade, each student's level and the choices
+ * they made as "Student 1, Student 2". Names, emails, long numbers and answers
+ * students typed themselves never leave the server.
+ */
+
+import aiService from '../aiservice.js';
+import { CONTENT_RULES, PRIVACY_RULES, inspectGeneratedText } from '../aiPromptSafety.js';
+import { logAIUsage } from '../../utils/aiUsageTracker.js';
+import { assertCondition } from '../curriculum/curriculumErrors.js';
+import { sanitizeImportedQuestions } from '../standardAssignmentService.js';
+import { groupQuestionDetails, makeScrubber, studentLine } from './standardPromptService.js';
+import { assignStudentRefs } from './supportPromptService.js';
+import { supportPackService } from './supportPackService.js';
+import { unitResultsService } from './unitResultsService.js';
+
+const MAX_MISTAKES = 10;
+const LANGUAGES = { en: 'English', ar: 'Modern Standard Arabic' };
+
+const toId = (value) => (value ? String(value) : '');
+const toKey = (value) => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+const modelName = () => process.env.OPENAI_MODEL || 'gpt-5.4-mini';
+
+export const toMistakes = ({ rows, studentIds, standardId, scrub = (text) => text }) => (
+    groupQuestionDetails(rows, { studentIds, standardId, limit: Infinity })
+        .filter((detail) => detail.wrong > 0 && detail.questionText)
+        .slice(0, MAX_MISTAKES)
+        .map((detail, index) => ({
+            ref: `M${index + 1}`,
+            question: scrub(detail.questionText),
+            correctAnswer: scrub(detail.correctAnswer),
+            missed: detail.wrong,
+            answered: detail.answers,
+            choices: detail.wrongAnswers.map((answer) => ({ text: scrub(answer.text), count: answer.count })),
+            typedWrong: detail.otherWrong
+        }))
+);
+
+const mistakeLine = (mistake) => {
+    const parts = [`${mistake.ref}: "${mistake.question}" - missed in ${mistake.missed} of ${mistake.answered} answers.`];
+    if (mistake.correctAnswer) parts.push(`Correct answer: "${mistake.correctAnswer}".`);
+    if (mistake.choices.length > 0) {
+        parts.push(`Wrong choices: ${mistake.choices.map((choice) => `"${choice.text}" (${choice.count})`).join(', ')}.`);
+    }
+    if (mistake.typedWrong > 0) parts.push(`Typed wrong answers, not shown: ${mistake.typedWrong}.`);
+    return `- ${parts.join(' ')}`;
+};
+
+export const buildQuestionPrompt = ({
+    subject, grade, standard, studentLines, mistakes, count, language, avoid = []
+}) => `You are an experienced teacher writing short practice for students who have not yet mastered one skill.
+
+Subject: ${subject || 'not given'}
+Grade: ${grade || 'not given'}
+Skill: ${standard.name}
+${standard.description ? `What it asks for: ${standard.description}\n` : ''}Students:
+${studentLines.join('\n')}
+
+${mistakes.length > 0
+        ? `What they got wrong:\n${mistakes.map(mistakeLine).join('\n')}`
+        : 'Only total marks are known, so cover the usual mistakes on this skill.'}
+
+Write ${count} new questions in ${LANGUAGES[language]}.
+- Each question practises the thinking behind one of the mistakes above. Put its label in "mistake", or "" when it answers none of them.
+- Never copy or reword a question listed above, and never repeat a question.
+- Start easy and get slightly harder. Keep sentences short and right for the grade.
+- "questionType" is "multiple_choice" with exactly four different options labelled A, B, C, D and "correctAnswer" one of those letters, or "true_false" with no options and "correctAnswer" "True" or "False". Use mostly multiple_choice.
+- The wrong options should tempt a student who makes the same mistake, and only one option may be right.
+- If a question needs a text, write a short original one inside "questionText".
+- "explanation" says in one short sentence why the answer is right.
+- Never mention a standard code, a test or an exam.
+${avoid.length > 0 ? `\nDo not write these again:\n${avoid.map((text) => `- ${text}`).join('\n')}\n` : ''}
+${PRIVACY_RULES}
+
+${CONTENT_RULES}
+
+Required JSON schema:
+{ "questions": [ { "mistake": "M1", "questionText": "string", "questionType": "multiple_choice | true_false", "options": [ { "label": "A", "text": "string" } ], "correctAnswer": "string", "explanation": "string", "difficulty": "easy | medium | hard" } ] }`;
+
+const isSafe = (question) => [
+    question.questionText,
+    question.explanation,
+    ...question.options.map((option) => option.text)
+].every((text) => !text || inspectGeneratedText(text).ok);
+
+/** Why a question was written, in numbers the screen can put into words. */
+const reasonFor = (mistake) => {
+    if (!mistake) return null;
+    const [choice] = mistake.choices;
+    return choice
+        ? { kind: 'choice', count: choice.count, answered: mistake.answered, choice: choice.text }
+        : { kind: 'missed', count: mistake.missed, answered: mistake.answered, question: mistake.question };
+};
+
+export const createMistakeQuestionService = ({
+    results = unitResultsService,
+    materials = supportPackService,
+    ai = aiService,
+    logUsage = logAIUsage,
+    sanitizeQuestions = sanitizeImportedQuestions,
+    shuffle
+} = {}) => {
+    const loadContext = async ({ req, classId, subjectId, academicYear, unitKey, standardId, studentIds }) => {
+        // The results call checks the teacher's access to the class and subject.
+        const unitResults = await results.getUnitResults({
+            req, classId, subjectId, academicYear, unitKey, includeEvidenceRows: true
+        });
+        const roster = new Set((unitResults.students || []).map((student) => toId(student.id)));
+        const chosen = [...new Set((studentIds || []).map(toId))].filter((id) => roster.has(id));
+        assertCondition(chosen.length > 0, 400, 'Choose at least one student', { code: 'RESPOND_NO_STUDENTS' });
+        assertCondition(
+            (unitResults.standards || []).some((standard) => toId(standard.id) === toId(standardId)),
+            404,
+            'The skill is not part of this unit',
+            { code: 'UNIT_STANDARD_NOT_FOUND' }
+        );
+
+        const { standard, classDoc, subjectName } = await materials.loadStandardContext({
+            req,
+            cycle: { class: classId, subject: subjectId, standard: standardId }
+        });
+        const scrub = makeScrubber(unitResults.students);
+        const cells = new Map((unitResults.cells || [])
+            .filter((cell) => toId(cell.standardId) === toId(standardId))
+            .map((cell) => [toId(cell.studentId), cell]));
+        const { refs } = assignStudentRefs(chosen, shuffle);
+
+        return {
+            subject: subjectName,
+            grade: String(classDoc.grade ?? ''),
+            standard: {
+                name: standard.name || standard.description || '',
+                description: standard.name ? standard.description || '' : ''
+            },
+            studentLines: refs.map((entry, index) => studentLine(`Student ${index + 1}`, cells.get(entry.studentId))),
+            mistakes: toMistakes({ rows: unitResults.evidence?.rows, studentIds: chosen, standardId, scrub }),
+            studentIds: chosen
+        };
+    };
+
+    const getMistakes = async (payload) => {
+        const { studentIds: _studentIds, ...context } = await loadContext(payload);
+        return context;
+    };
+
+    const writeQuestions = async ({ count, language = 'en', avoid = [], ...scope }) => {
+        const context = await loadContext(scope);
+        const { req, classId, subjectId, standardId } = scope;
+        const missedTexts = await materials.loadMissedTexts({
+            req, cycle: { standard: standardId }, studentIds: context.studentIds
+        });
+        const taken = new Set([...missedTexts, ...avoid.map(toKey), ...context.mistakes.map((entry) => toKey(entry.question))]);
+        const mistakesByRef = new Map(context.mistakes.map((mistake) => [mistake.ref, mistake]));
+
+        let reply;
+        try {
+            reply = await ai.generateStructuredJson({
+                prompt: buildQuestionPrompt({ ...context, count, language, avoid }),
+                modelName: modelName(),
+                maxRetries: 1
+            });
+        } catch {
+            reply = null;
+        }
+        if (reply) {
+            await logUsage({
+                model: reply.modelName || modelName(),
+                feature: 'support_practice_questions',
+                schoolId: req.schoolId,
+                userId: req.user?._id,
+                entityType: 'Standard',
+                metadata: { classId: toId(classId), subjectId: toId(subjectId), standardId: toId(standardId), requested: count },
+                response: {
+                    inputtokenCount: reply.tokenUsage?.input || 0,
+                    outputtokenCount: reply.tokenUsage?.output || 0,
+                    totalTokenCount: reply.tokenUsage?.total || 0
+                }
+            });
+        }
+
+        const questions = [];
+        for (const raw of Array.isArray(reply?.parsed?.questions) ? reply.parsed.questions : []) {
+            if (questions.length === count) break;
+            if (!['multiple_choice', 'true_false'].includes(raw?.questionType)) continue;
+            const { questions: [question] } = sanitizeQuestions([raw]);
+            const key = toKey(question?.questionText);
+            if (!question || taken.has(key) || !isSafe(question)) continue;
+            taken.add(key);
+            questions.push({ ...question, reason: reasonFor(mistakesByRef.get(String(raw.mistake || '').trim())) });
+        }
+        assertCondition(questions.length > 0, 502, 'The AI could not write questions. Nothing was sent.', {
+            code: 'AI_GENERATION_FAILED'
+        });
+        return { questions, requested: count };
+    };
+
+    return { getMistakes, writeQuestions };
+};
+
+export const mistakeQuestionService = createMistakeQuestionService();

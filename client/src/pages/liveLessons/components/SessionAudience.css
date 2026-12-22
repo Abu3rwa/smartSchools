@@ -1,0 +1,85 @@
+.live-audience {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.live-audience legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.live-audience label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.live-audience input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.live-audience p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.live-audience ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0 0.75rem;
+  max-height: 220px;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.live-let-in {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.live-let-in p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.live-let-in label {
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.live-let-in > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.live-let-in select {
+  flex: 1 1 140px;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.live-let-in button {
+  min-height: 44px;
+}

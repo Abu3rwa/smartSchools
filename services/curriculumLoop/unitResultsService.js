@@ -184,6 +184,7 @@ export const createUnitResultsService = ({
         unit,
         allStandards = false,
         includeEvidenceRows = false,
+        evidenceRowsIfFullYear = false,
         viewSources = null,
         viewPeriod = null
     }) => {
@@ -509,7 +510,7 @@ export const createUnitResultsService = ({
                 : { enabled: false },
             // Internal: the cycle outcomes need the raw rows to prove which
             // evidence is new. Only exposed when the caller asks for it.
-            evidenceRows: includeEvidenceRows ? evidence.rows : null
+            evidenceRows: includeEvidenceRows || (evidenceRowsIfFullYear && !period.includes) ? evidence.rows : null
         };
     };
 
@@ -520,6 +521,7 @@ export const createUnitResultsService = ({
         academicYear,
         unitKey,
         includeEvidenceRows = false,
+        evidenceRowsIfFullYear = false,
         viewSources = null,
         viewPeriod = null
     }) => {
@@ -558,6 +560,7 @@ export const createUnitResultsService = ({
             standards,
             unit,
             includeEvidenceRows,
+            evidenceRowsIfFullYear,
             viewSources,
             viewPeriod
         });
@@ -578,8 +581,8 @@ export const createUnitResultsService = ({
             period: result.period,
             teachingStatus: result.teachingStatus
         };
-        if (includeEvidenceRows) {
-            payload.evidence = { rows: result.evidenceRows || [] };
+        if (result.evidenceRows) {
+            payload.evidence = { rows: result.evidenceRows };
         }
         return payload;
     };

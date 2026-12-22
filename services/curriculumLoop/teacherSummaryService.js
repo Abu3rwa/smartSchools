@@ -7,6 +7,7 @@ import { resolveRequestedAcademicYear } from '../../utils/academicYear.js';
 import { mapWithConcurrency } from '../../utils/concurrency.js';
 import logger from '../../utils/logger.js';
 import { assertCondition } from '../curriculum/curriculumErrors.js';
+import { loadResultsWithRounds } from './resultsWithRounds.js';
 import { reteachCycleService } from './reteachCycleService.js';
 import { studentMessageService } from './studentMessageService.js';
 import { teacherSummaryCache } from './teacherSummaryCache.js';
@@ -65,6 +66,7 @@ const presentCycle = (cycle, recentRecipients) => {
         baselineNotYet: cycle.baseline.students.filter((student) => student.level === 'not_yet').length,
         outcomes: cycle.outcomes,
         createdAt: cycle.createdAt,
+        canUndo: Boolean(cycle.canUndo),
         remindedStudentIds: recipientsOf(STUDENT_MESSAGE_KINDS.PRACTICE_REMINDER),
         praisedStudentIds: recipientsOf(STUDENT_MESSAGE_KINDS.WELL_DONE)
     };
@@ -132,17 +134,14 @@ export const createTeacherSummaryService = ({
     const loadPair = async ({ req, academicYear, pair }) => {
         const scope = { req, classId: pair.classId, subjectId: pair.subjectId, academicYear };
         // Support rounds belong to a unit, so a class without a map has none.
-        const [unitResults, cycleList] = pair.unitKey
-            ? await Promise.all([
-                results.getUnitResults({ ...scope, unitKey: pair.unitKey }),
-                cycles.listCycles({ ...scope, unitKey: pair.unitKey })
-            ])
-            : [await results.getClassResults(scope), { cycles: [] }];
+        const { unitResults, cycles: rounds } = pair.unitKey
+            ? await loadResultsWithRounds({ results, cycles, scope: { ...scope, unitKey: pair.unitKey } })
+            : { unitResults: await results.getClassResults(scope), cycles: [] };
 
         const summaries = unitResults.standardSummaries;
         const recentRecipients = await messages.listRecentRecipients({
             schoolId: req.schoolId,
-            cycleIds: cycleList.cycles.filter((cycle) => cycle.status === 'open').map((cycle) => cycle.id)
+            cycleIds: rounds.filter((cycle) => cycle.status === 'open').map((cycle) => cycle.id)
         });
 
         return {
@@ -151,7 +150,7 @@ export const createTeacherSummaryService = ({
             standards: unitResults.standards,
             standardSummaries: summaries.map(presentSummary),
             students: unitResults.students.map(({ id, name }) => ({ id, name })),
-            cycles: cycleList.cycles.map((cycle) => presentCycle(cycle, recentRecipients))
+            cycles: rounds.map((cycle) => presentCycle(cycle, recentRecipients))
         };
     };
 

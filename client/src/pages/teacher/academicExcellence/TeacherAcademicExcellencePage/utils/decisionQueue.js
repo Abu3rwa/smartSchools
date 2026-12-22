@@ -66,14 +66,19 @@ export const notYetSeverity = (summary = {}) => {
 
 export const DEFAULT_QUEUE_SORT = 'not_yet';
 
-// Highest share of not-yet students first; ties keep the standards order.
+const standardLabel = (standard) => String(standard?.name || standard?.code || '');
+
+// The one "most urgent" order, shared by this queue and the dashboard: most
+// students not yet there, then the highest share of the class, then the name.
+export const compareByNeed = (a, b) => (
+  count(b?.summary?.notYet) - count(a?.summary?.notYet)
+  || notYetPercent(b?.summary) - notYetPercent(a?.summary)
+  || standardLabel(a?.standard).localeCompare(standardLabel(b?.standard))
+);
+
 export const sortQueueCards = (cards = [], sort = DEFAULT_QUEUE_SORT) => {
   const entries = Array.isArray(cards) ? cards : [];
-  if (sort !== 'not_yet') return entries;
-  return entries
-    .map((card, index) => ({ card, index, percent: notYetPercent(card?.summary) }))
-    .sort((a, b) => (b.percent - a.percent) || (a.index - b.index))
-    .map((entry) => entry.card);
+  return sort === 'not_yet' ? [...entries].sort(compareByNeed) : entries;
 };
 
 // With the new scoring the server sends how much of the class has a score.
@@ -83,7 +88,33 @@ export const coverageShort = (summary = {}) => (
   summary?.coverage && summary.coverage.enough === false ? count(summary.coverage.needed) : 0
 );
 
-const cycleRank = (cycle) => (cycle.status === 'open' ? 2 : 1);
+const actionTypesOf = (cycle) => (
+  cycle?.actionTypes || (cycle?.actions || []).map((action) => action.type)
+);
+
+// A round counts only once help was really given: a practice, a re-check or a
+// lesson. A saved plan with nothing sent changes no status and hides nobody.
+export const hasStarted = (cycle) => actionTypesOf(cycle).length > 0;
+
+const isRunning = (cycle) => cycle?.status === 'open' && hasStarted(cycle);
+
+export const savedPlanFor = (cycle) => (
+  cycle?.status === 'open' && !hasStarted(cycle) ? cycle.decision : ''
+);
+
+// Students who sat the re-check and are still not yet. The cycle's outcome
+// already allows for evidence dated after the round started; this only counts
+// the submitted re-checks so the card can suggest a different kind of help.
+export const stillNotYetAfterRecheck = (cycle) => {
+  const outcomes = Array.isArray(cycle?.outcomes?.students) ? cycle.outcomes.students : [];
+  return outcomes.filter((student) => student?.recheckSubmitted && student?.outcome === 'still_not_yet');
+};
+
+const cycleRank = (cycle) => {
+  if (cycle.status !== 'open') return 1;
+  if (!hasStarted(cycle)) return 2;
+  return stillNotYetAfterRecheck(cycle).length > 0 ? 4 : 3;
+};
 
 const isNewerRecord = (cycle, existing) => (
   cycleRank(cycle) > cycleRank(existing)
@@ -108,12 +139,29 @@ export const indexCyclesByStandard = (cycles) => {
   return byStandard;
 };
 
+/**
+ * Who a standard's next response is for: students whose re-check did not work,
+ * and not-yet students no running round covers.
+ */
+export const studentsNeedingHelp = ({ summary, cycles = [], standardId } = {}) => {
+  const running = cycles.filter((cycle) => isRunning(cycle) && String(cycle.standardId) === String(standardId));
+  const covered = new Set(running.flatMap((cycle) => cycle.studentIds.map(String)));
+  const again = new Set(running.flatMap(stillNotYetAfterRecheck).map((student) => String(student.studentId)));
+  const notYet = (summary?.notYetStudentIds || []).map(String);
+  return {
+    again: notYet.filter((id) => again.has(id)),
+    uncovered: notYet.filter((id) => !covered.has(id)),
+    supported: running.length > 0
+  };
+};
+
 // One student with a score is enough to suggest a response.
 export const laneForStandard = ({ summary, cycle } = {}) => {
   const assessed = assessedOf(summary);
   if (assessed === 0) return 'not_enough';
-  if (cycle?.status === 'open') {
-    return cycle.outcomes?.readyToClose ? 'ready_to_close' : 'support_running';
+  if (isRunning(cycle)) {
+    if (cycle.outcomes?.readyToClose) return 'ready_to_close';
+    return stillNotYetAfterRecheck(cycle).length > 0 ? 'needs_decision' : 'support_running';
   }
   if (cycle?.decision === 'move_on' || cycle?.decision === 'extend') return 'on_track';
   if (count(summary.notYet) === 0) return coverageShort(summary) > 0 ? 'not_enough' : 'on_track';
@@ -121,26 +169,17 @@ export const laneForStandard = ({ summary, cycle } = {}) => {
 };
 
 // The one main button a card offers. It follows the engine's suggestion so the
-// card face never argues with its own numbers; the other choices stay one More
-// tap away.
-export const primaryActionFor = ({ lane, decision } = {}) => {
+// card face never argues with its own numbers. After a re-check that did not
+// work, more of the same is the weakest help, so teaching comes first.
+export const primaryActionFor = ({ lane, decision, againCount = 0 } = {}) => {
   if (lane === 'ready_to_close') return 'close_cycle';
-  if (lane === 'support_running') return 'build_pack';
+  if (againCount > 0) return 'teach';
   if (lane !== 'needs_decision') return null;
   if (decision === 'move_on') return 'move_on';
-  if (decision === 'whole_class') return 'reteach';
-  if (decision === 'individual' || decision === 'small_group') return 'support';
+  if (decision === 'whole_class') return 'teach';
+  if (decision === 'individual' || decision === 'small_group') return 'practice';
   return null;
 };
-
-export const PRIMARY_ACTION_LABEL_KEYS = Object.freeze({
-  move_on: 'unitResults.decisions.moveOn',
-  support: 'unitResults.decisions.support',
-  reteach: 'unitResults.decisions.reteach',
-  build_pack: 'supportPack.build',
-  close_cycle: 'unitResults.cycle.close',
-  make_group: 'liveGroup.button'
-});
 
 export const SUGGESTED_RESPONSE_DECISIONS = Object.freeze(['individual', 'small_group', 'whole_class']);
 
@@ -233,6 +272,10 @@ export const whyForStandard = ({ summary, cycle, reteach, masteryThreshold } = {
     }
     return { key: 'responses.why.onTrack', values: { met, assessed } };
   }
+  const stillNotYet = cycle?.status === 'open' ? stillNotYetAfterRecheck(cycle).length : 0;
+  if (stillNotYet > 0) {
+    return { key: 'responses.why.stillAfterPractice', values: { count: stillNotYet } };
+  }
   const rule = suggestionRuleFor({ decision: summary?.decision, reteach, masteryThreshold });
   const values = { notYet, assessed };
   const keys = {
@@ -250,7 +293,7 @@ export const isBulkMoveOnEligible = ({ summary, cycle } = {}) => {
   const assessed = assessedOf(summary);
   if (assessed === 0 || count(summary?.notYet) > 0) return false;
   if (coverageShort(summary) > 0) return false;
-  if (cycle?.status === 'open') return false;
+  if (isRunning(cycle)) return false;
   if (cycle?.decision === 'move_on' || cycle?.decision === 'extend') return false;
   return true;
 };
@@ -318,14 +361,6 @@ export const recheckUsageFor = (usage, standardId) => (
   usage?.get(String(standardId)) || { used: 0, cap: 0, exhausted: false }
 );
 
-// Students who sat the re-check and are still not yet. The cycle's outcome
-// already allows for evidence dated after the round started; this only counts
-// the submitted re-checks so the card can suggest a different kind of help.
-export const stillNotYetAfterRecheck = (cycle) => {
-  const outcomes = Array.isArray(cycle?.outcomes?.students) ? cycle.outcomes.students : [];
-  return outcomes.filter((student) => student?.recheckSubmitted && student?.outcome === 'still_not_yet');
-};
-
 export const buildQueueCards = ({
   standards = [],
   summaries = [],
@@ -347,7 +382,7 @@ export const buildQueueCards = ({
       summary,
       cycle,
       lane,
-      primary: primaryActionFor({ lane, decision: summary.decision }),
+      primary: primaryActionFor({ lane, decision: summary.decision, againCount: stillNotYetAfterRecheck(cycle).length }),
       why: whyForStandard({ summary, cycle, reteach, masteryThreshold: standard.masteryThreshold }),
       recheck: recheckUsageFor(recheckUsageByStandard, standard.id)
     });
@@ -355,25 +390,10 @@ export const buildQueueCards = ({
   return cards;
 };
 
-// Teacher-facing record of a remembered pack choice. Only whole numbers in the
-// service's own 1–20 range survive; anything else falls back to the defaults.
-export const SUPPORT_PACK_DEFAULT_CHOICE = Object.freeze({
-  practiceCount: 6,
-  recheckCount: 4,
-  sessionType: 'classwork'
-});
-
-const clampCount = (value, fallback) => {
-  const number = Number(value);
-  if (!Number.isFinite(number)) return fallback;
-  return Math.min(20, Math.max(1, Math.round(number)));
-};
-
-export const normalizePackChoice = (choice) => {
-  if (!choice || typeof choice !== 'object') return { ...SUPPORT_PACK_DEFAULT_CHOICE };
-  return {
-    practiceCount: clampCount(choice.practiceCount, SUPPORT_PACK_DEFAULT_CHOICE.practiceCount),
-    recheckCount: clampCount(choice.recheckCount, SUPPORT_PACK_DEFAULT_CHOICE.recheckCount),
-    sessionType: choice.sessionType === 'homework' ? 'homework' : 'classwork'
-  };
-};
+// "Start here" shows the same standards, in the same order, as the dashboard's
+// "Do next".
+export const selectStartHere = (cards = [], { max = 3 } = {}) => cards
+  .filter((card) => card.lane === 'needs_decision')
+  .sort(compareByNeed)
+  .slice(0, max)
+  .map((card) => ({ ...card, assessed: assessedOf(card.summary) }));

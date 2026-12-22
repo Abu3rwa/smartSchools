@@ -1,4 +1,4 @@
-import { parseCsv } from '../../../standards/StandardAssignPage/utils/questionImportCsv.js';
+import { parseCsv } from '../../../../utils/questionImportCsv.js';
 import { PRACTICE_MAX_OPTIONS, PRACTICE_MIN_OPTIONS } from '../../../../constants/practiceQuestionTypes.js';
 import {
     IN_APP_OPTION_LABELS,

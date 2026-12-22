@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { selectCurrentAcademicYear } from '../../../../../store/slices/uiSlice';
@@ -21,12 +21,17 @@ import ResponsesWorkspace from './ResponsesWorkspace';
 import UnitSourcesList from './UnitSourcesList';
 import LevelOverrideModal from './LevelOverrideModal';
 import AiExplainModal from './AiExplainModal';
-import LiveGroupModal from './LiveGroupModal';
-import SupportPackModal from './SupportPackModal';
 import SupportPromptModal from './SupportPromptModal';
 import StandardPromptModal from './StandardPromptModal';
 import CurriculumLoopGuideModal from '../../../../../components/curriculumLoop/CurriculumLoopGuideModal';
 import UnitNarrativePanel from './UnitNarrativePanel';
+import useRespond from '../../../../../components/curriculumLoop/respond/useRespond';
+import {
+  academicExcellenceLink,
+  checkTarget,
+  respondTarget,
+  studentTarget
+} from '../../../dashboard/TeacherDashboardPage/utils/improvementModel';
 import {
   ALL_STANDARDS_KEY,
   choiceToDecision,
@@ -34,19 +39,19 @@ import {
   indexSummaries,
   isAllStandards,
   levelBands,
-  selectStartHere,
   sourceKey,
   sourceLinkPayload
 } from '../utils/unitResultsPresentation';
-import { buildCsv, buildGridRows } from '../utils/gridView';
+import { buildCsv, buildGridRows, latestResultDates, standardIdsWithResults } from '../utils/gridView';
 import {
   buildQueueCards,
   buildRecheckUsage,
   indexCyclesByStandard,
-  selectBulkMoveOnCandidates
+  selectBulkMoveOnCandidates,
+  selectStartHere,
+  studentsNeedingHelp
 } from '../utils/decisionQueue';
 import { buildSinceLastLook } from '../utils/sinceLastLook';
-import { buildReteachAssignQuery, buildReteachLessonQuery } from '../../../../../utils/reteachPrefill';
 import curriculumLoopService from '../../../../../services/curriculumLoopService';
 import { copyPromptText } from '../utils/standardPrompt';
 
@@ -96,7 +101,6 @@ const UnitResultsTab = ({
   academicYear = ''
 }) => {
   const { t, i18n } = useTranslation('curriculumLoop');
-  const navigate = useNavigate();
   const [, setSearchParams] = useSearchParams();
   const currentYear = useSelector(selectCurrentAcademicYear);
   const user = useSelector(selectUser);
@@ -212,24 +216,26 @@ const UnitResultsTab = ({
   const [recordingStandardId, setRecordingStandardId] = useState('');
   const [guideOpen, setGuideOpen] = useState(false);
   const [narrativeOpen, setNarrativeOpen] = useState(false);
-  const [packTarget, setPackTarget] = useState(null);
+  const [showEmptyStandards, setShowEmptyStandards] = useState(false);
   const [promptTarget, setPromptTarget] = useState(null);
   const [standardPromptTarget, setStandardPromptTarget] = useState(null);
   const [aiExplainBusy, setAiExplainBusy] = useState(false);
   const [explainTarget, setExplainTarget] = useState(null);
-  const [liveGroupTarget, setLiveGroupTarget] = useState(null);
 
   const { cycles, cyclesError, creatingStandardId, ensureCycle, undoCycle, refresh: refreshCycles } = useReteachCycles({
     classId,
     subjectId,
     academicYear: effectiveYear,
-    unitKey: allStandards ? '' : resolvedUnitKey
+    unitKey: allStandards ? '' : resolvedUnitKey,
+    loaded: results?.cycles,
+    loading: unitsLoading || resultsLoading
   });
+  // A sent practice changes the rounds; the scores change once students answer.
+  const { openRespond, respondUi } = useRespond({ onChanged: refreshCycles });
 
   useEffect(() => {
     setCellTarget(null);
     setResponsesOpen(false);
-    setLiveGroupTarget(null);
     setStandardPromptTarget(null);
     setNarrativeOpen(false);
   }, [scopeKey]);
@@ -308,14 +314,6 @@ const UnitResultsTab = ({
     [cells, cycles, lastResponsesVisitAt]
   );
 
-  // Summaries arrive pre-sorted (priority first, then most not yet). Show up to
-  // three whose suggested response is more than "keep collecting evidence" and
-  // that have enough assessed students to act on.
-  const startHereItems = useMemo(
-    () => selectStartHere(standards, results?.standardSummaries),
-    [standards, results]
-  );
-
   const hiddenSet = useMemo(() => new Set(hiddenStrands), [hiddenStrands]);
   const gridModel = useMemo(() => buildGridRows({
     students,
@@ -328,7 +326,8 @@ const UnitResultsTab = ({
     inSupportOnly,
     supportByCell,
     query: debouncedQuery,
-    sortKey
+    sortKey,
+    hideEmpty: !showEmptyStandards
   }), [
     students,
     standards,
@@ -340,8 +339,15 @@ const UnitResultsTab = ({
     inSupportOnly,
     supportByCell,
     debouncedQuery,
-    sortKey
+    sortKey,
+    showEmptyStandards
   ]);
+
+  const lastResultDates = useMemo(() => latestResultDates(cells), [cells]);
+  const emptyStandardCount = useMemo(() => {
+    const withResults = standardIdsWithResults(cells);
+    return standards.filter((standard) => !withResults.has(String(standard.id))).length;
+  }, [cells, standards]);
 
   const cellIndex = useMemo(() => {
     const map = new Map();
@@ -373,6 +379,7 @@ const UnitResultsTab = ({
     }),
     [standards, results, cycleByStandard, recheckUsage]
   );
+  const startHereItems = useMemo(() => selectStartHere(queueCards), [queueCards]);
   const bulkMoveOnCandidates = useMemo(
     () => selectBulkMoveOnCandidates({
       standards,
@@ -513,65 +520,6 @@ const UnitResultsTab = ({
     };
   }, [responsesOpen, visitUnitKey, classId, subjectId, effectiveYear]);
 
-  const openCycleThen = async (standard, summary, cycle, buildPath) => {
-    try {
-      const cycleRecord = await ensureCycle({
-        standard,
-        summary,
-        decision: cycle?.decision,
-        studentIds: cycle?.studentIds
-      });
-      navigate(buildPath(cycleRecord.id));
-    } catch {
-      toast.error(t('reteach.createFailed'));
-    }
-  };
-
-  const openSupportPack = async (standard, summary, cycle, studentIds) => {
-    const ids = Array.isArray(studentIds) && studentIds.length > 0
-      ? studentIds
-      : (Array.isArray(cycle?.studentIds) && cycle.studentIds.length > 0
-        ? cycle.studentIds
-        : (summary?.notYetStudentIds || []));
-    try {
-      const cycleRecord = await ensureCycle({
-        standard,
-        summary,
-        decision: cycle?.decision || choiceToDecision('support', ids.length),
-        studentIds: ids
-      });
-      setPackTarget({
-        cycleId: cycleRecord.id,
-        standardCode: standard.code,
-        standardName: standard.name,
-        initialStudentIds: ids.map(String)
-      });
-    } catch {
-      toast.error(t('reteach.createFailed'));
-    }
-  };
-
-  const openSupportPrompt = async (standard, summary, cycle) => {
-    const ids = Array.isArray(cycle?.studentIds) && cycle.studentIds.length > 0
-      ? cycle.studentIds
-      : (summary?.notYetStudentIds || []);
-    try {
-      const cycleRecord = await ensureCycle({
-        standard,
-        summary,
-        decision: cycle?.decision || choiceToDecision('support', ids.length),
-        studentIds: ids
-      });
-      setPromptTarget({
-        cycleId: cycleRecord.id,
-        standardCode: standard.code,
-        standardName: standard.name
-      });
-    } catch {
-      toast.error(t('reteach.createFailed'));
-    }
-  };
-
   const toggleAiExplain = async (next) => {
     if (aiExplainBusy) return;
     setAiExplainBusy(true);
@@ -583,12 +531,6 @@ const UnitResultsTab = ({
     } finally {
       setAiExplainBusy(false);
     }
-  };
-
-  // A sent pack remembers its shape for the next one; the preference save is
-  // secondary to the pack itself and never blocks the success message.
-  const rememberPackChoice = (choice) => {
-    dispatch(updateProfile({ uiPreferences: { academicExcellenceSupportPack: choice } }));
   };
 
   const openExplain = (standard) => {
@@ -603,72 +545,61 @@ const UnitResultsTab = ({
     });
   };
 
-  const openLiveGroup = (standard, summary, onlyStudentIds) => {
-    const studentIds = (Array.isArray(onlyStudentIds) && onlyStudentIds.length > 0
-      ? onlyStudentIds
-      : (summary?.notYetStudentIds || [])).map(String);
-    if (!resolvedUnitKey || studentIds.length === 0) return;
-    setLiveGroupTarget({
+  // The response windows read the same shape on the dashboard and here.
+  const entry = {
+    classId,
+    className: classOptions.find((option) => String(option.id) === String(classId))?.name || '',
+    subjectId,
+    subjectName: subjectOptions.find((option) => String(option.id) === String(subjectId))?.name || '',
+    unitKey: resolvedUnitKey,
+    students,
+    standards,
+    standardSummaries: results?.standardSummaries || [],
+    cycles: Array.isArray(cycles) ? cycles : []
+  };
+
+  const respond = (kind, standard, summary, onlyStudentIds) => {
+    const need = studentsNeedingHelp({ summary, cycles: entry.cycles, standardId: standard.id });
+    const inNeed = [...need.again, ...need.uncovered];
+    const openRound = cycleByStandard.get(String(standard.id));
+    const target = respondTarget({
+      entry,
       standardId: standard.id,
-      standardCode: standard.code,
-      standardName: standard.name,
-      classId,
-      subjectId,
-      academicYear: effectiveYear,
-      unitKey: resolvedUnitKey,
-      studentIds
+      title: standard.name || standard.code,
+      decision: summary?.decision,
+      studentIds: onlyStudentIds || (inNeed.length > 0 ? inNeed : (summary?.notYetStudentIds || []))
+    }, effectiveYear);
+    setCellTarget(null);
+    openRespond(kind, {
+      ...target,
+      roundId: openRound?.status === 'open' ? openRound.id : undefined,
+      returnTo: academicExcellenceLink({ entry, standardId: standard.id })
     });
   };
 
-  // `onlyStudentIds` narrows the students sent to the assignment page, for the
-  // student panel; the round itself is the standard's existing one.
-  const reteachActionsFor = (standard, summary, cycle, onlyStudentIds) => {
-    const studentIds = Array.isArray(onlyStudentIds) && onlyStudentIds.length > 0
-      ? onlyStudentIds
-      : (Array.isArray(cycle?.studentIds) && cycle.studentIds.length > 0
-        ? cycle.studentIds
-        : (summary?.notYetStudentIds || []));
-    return {
-      busy: creatingStandardId === String(standard.id),
-      onBuildPack: () => openSupportPack(standard, summary, cycle, studentIds),
-      onCopyPrompt: () => openSupportPrompt(standard, summary, cycle),
-      onPlanLesson: () => openCycleThen(standard, summary, cycle, (cycleId) => {
-        const query = buildReteachLessonQuery({
-          cycleId,
-          classId,
-          subjectId,
-          standardId: standard.id,
-          unitKey: resolvedUnitKey,
-          title: t('reteach.lessonTitle', { code: standard.code || standard.name })
-        });
-        return `/portal/lessons?${new URLSearchParams(query).toString()}`;
-      }),
-      onAssignPractice: () => openCycleThen(standard, summary, cycle, (cycleId) => {
-        const query = buildReteachAssignQuery({
-          cycleId,
-          actionType: 'practice',
-          classId,
-          subjectId,
-          standardId: standard.id,
-          studentIds,
-          mode: 'practice'
-        });
-        return `/portal/standards/assign?${new URLSearchParams(query).toString()}`;
-      }),
-      onScheduleRecheck: () => openCycleThen(standard, summary, cycle, (cycleId) => {
-        const query = buildReteachAssignQuery({
-          cycleId,
-          actionType: 'recheck',
-          classId,
-          subjectId,
-          standardId: standard.id,
-          studentIds,
-          mode: 'assessment'
-        });
-        return `/portal/standards/assign?${new URLSearchParams(query).toString()}`;
-      })
+  const openStudentHelp = (studentId) => openRespond('student', studentTarget({ entry, studentId }, effectiveYear));
+
+  // Only a round that gave practice can get a quick check, and only once.
+  const quickCheckFor = (cycle) => {
+    const types = (cycle?.actions || []).map((action) => action.type);
+    if (cycle?.status !== 'open' || !types.includes('practice') || types.includes('recheck')) return undefined;
+    return () => {
+      setCellTarget(null);
+      openRespond('check', checkTarget({ entry, cycleId: cycle.id }, effectiveYear));
     };
   };
+
+  const openPrompt = (standard, summary) => {
+    const cycle = cycleByStandard.get(String(standard.id));
+    setCellTarget(null);
+    if (cycle?.status === 'open') {
+      setPromptTarget({ cycleId: cycle.id, standardCode: standard.code, standardName: standard.name });
+      return;
+    }
+    setStandardPromptTarget({ standard, group: 'not_yet', count: Number(summary?.notYet) || 0 });
+  };
+
+  const canRespond = !allStandards && Boolean(resolvedUnitKey);
 
   const recordDecision = async (standard, summary, choice, studentIds, note = '', followUpDate = '') => {
     if (allStandards) return false;
@@ -1096,6 +1027,7 @@ const UnitResultsTab = ({
         teachingStatus={results?.teachingStatus || null}
         t={t}
         onOpenCell={openCell}
+        onOpenStudent={canRespond ? openStudentHelp : undefined}
       />
     ) : (
       <MasteryGrid
@@ -1111,6 +1043,9 @@ const UnitResultsTab = ({
         onOpenCell={openCell}
         onToggleStrand={toggleStrand}
         onOpenStandard={openStartHere}
+        onOpenStudent={canRespond ? openStudentHelp : undefined}
+        lastResultDates={lastResultDates}
+        language={i18n.language}
       />
     );
   };
@@ -1182,6 +1117,14 @@ const UnitResultsTab = ({
       </ResultsToolbar>
 
       <section className="ae-surface">
+        {showGrid && hasEvidence && emptyStandardCount > 0 && (
+          <p className="ae-empty-note">
+            <span>{t(showEmptyStandards ? 'unitResults.emptyStandards.shown' : 'unitResults.emptyStandards.hidden', { count: emptyStandardCount })}</span>
+            <button type="button" className="ae-text-btn" onClick={() => setShowEmptyStandards((value) => !value)}>
+              {t(showEmptyStandards ? 'unitResults.emptyStandards.hide' : 'unitResults.emptyStandards.show')}
+            </button>
+          </p>
+        )}
         <div className="ae-grid-region">
           {renderContent()}
         </div>
@@ -1214,38 +1157,17 @@ const UnitResultsTab = ({
         onTeacherCheck={saveTeacherCheck}
         teacherCheckBusy={teacherCheckBusy}
         onRecord={recordFromDrawer}
-        onAddToGroup={!allStandards && drawerTarget
-          ? (studentId) => openLiveGroup(drawerTarget.standard, drawerTarget.summary, [studentId])
+        onGivePractice={canRespond && drawerTarget
+          ? (studentId) => respond('practice', drawerTarget.standard, drawerTarget.summary, [studentId])
           : undefined}
-        onAssignPractice={!allStandards && drawerTarget
-          ? (studentId) => reteachActionsFor(
-            drawerTarget.standard,
-            drawerTarget.summary,
-            cycleByStandard.get(String(drawerTarget.standard.id)) || null,
-            [studentId]
-          ).onAssignPractice()
+        onTeachAgain={canRespond && drawerTarget
+          ? (studentId) => respond('teach', drawerTarget.standard, drawerTarget.summary, [studentId])
           : undefined}
-        onScheduleRecheck={!allStandards && drawerTarget
-          ? (studentId) => reteachActionsFor(
-            drawerTarget.standard,
-            drawerTarget.summary,
-            cycleByStandard.get(String(drawerTarget.standard.id)) || null,
-            [studentId]
-          ).onScheduleRecheck()
+        onQuickCheck={canRespond && drawerTarget
+          ? quickCheckFor(cycleByStandard.get(String(drawerTarget.standard.id)))
           : undefined}
-        onSupportPack={!allStandards && drawerTarget
-          ? (studentId) => {
-            if (drawerBusy) return;
-            setCellTarget(null);
-            openSupportPack(drawerTarget.standard, drawerTarget.summary, cycleByStandard.get(String(drawerTarget.standard.id)) || null, [studentId]);
-          }
-          : undefined}
-        onCopyPrompt={!allStandards && drawerTarget
-          ? () => {
-            if (drawerBusy) return;
-            setCellTarget(null);
-            openSupportPrompt(drawerTarget.standard, drawerTarget.summary, cycleByStandard.get(String(drawerTarget.standard.id)) || null);
-          }
+        onCopyPrompt={canRespond && drawerTarget
+          ? () => { if (!drawerBusy) openPrompt(drawerTarget.standard, drawerTarget.summary); }
           : undefined}
         onCopyStandardPrompt={!allStandards && drawerTarget ? copyDrawerPrompt : undefined}
         teachingSettings={results?.teachingStatus || null}
@@ -1279,19 +1201,16 @@ const UnitResultsTab = ({
           onUndo={undoDecision}
           onCloseCycle={closeCycleRound}
           onExplain={aiExplainOn && !allStandards ? openExplain : undefined}
-          onMakeGroup={!allStandards ? openLiveGroup : undefined}
-          onAssignPractice={!allStandards
-            ? (standard, summary, cycle) => reteachActionsFor(standard, summary, cycle).onAssignPractice()
-            : undefined}
+          onRespond={canRespond ? respond : undefined}
+          quickCheckFor={canRespond ? quickCheckFor : undefined}
+          onCopyPrompt={canRespond ? openPrompt : undefined}
+          lastResultDates={lastResultDates}
           onCopyStandardPrompt={(standard, group, count) => setStandardPromptTarget({ standard, group, count })}
           onAcceptAnswer={!allStandards ? acceptAnswer : undefined}
           onOpenStudent={!allStandards ? openCell : undefined}
           onFlagQuestion={!allStandards ? flagQuestion : undefined}
           onUnflagQuestion={!allStandards ? unflagQuestion : undefined}
           questionFlagBusyKey={questionFlagBusyKey}
-          reteachFor={(standard, summary, cycle) => (
-            cycle?.status === 'open' ? reteachActionsFor(standard, summary, cycle) : null
-          )}
           bulkCandidates={bulkMoveOnCandidates}
           onBulkMoveOn={recordBulkMoveOn}
           bulkBusy={bulkMoveOnBusy}
@@ -1317,14 +1236,7 @@ const UnitResultsTab = ({
         />
       )}
 
-      {liveGroupTarget && (
-        <LiveGroupModal
-          key={`${liveGroupTarget.standardId}:${liveGroupTarget.unitKey}`}
-          target={liveGroupTarget}
-          t={t}
-          onClose={() => setLiveGroupTarget(null)}
-        />
-      )}
+      {respondUi}
 
       {overrideTarget && (
         <LevelOverrideModal
@@ -1335,25 +1247,6 @@ const UnitResultsTab = ({
           onSave={saveOverride}
           onClear={clearOverride}
           onClose={() => { if (!overrideBusy) setOverrideTarget(null); }}
-        />
-      )}
-
-      {packTarget && (
-        <SupportPackModal
-          target={packTarget}
-          t={t}
-          initialChoice={user?.uiPreferences?.academicExcellenceSupportPack}
-          onRemember={rememberPackChoice}
-          onClose={() => setPackTarget(null)}
-          onSent={() => refreshCycles()}
-          onCopyPrompt={() => {
-            setPromptTarget({
-              cycleId: packTarget.cycleId,
-              standardCode: packTarget.standardCode,
-              standardName: packTarget.standardName
-            });
-            setPackTarget(null);
-          }}
         />
       )}
 

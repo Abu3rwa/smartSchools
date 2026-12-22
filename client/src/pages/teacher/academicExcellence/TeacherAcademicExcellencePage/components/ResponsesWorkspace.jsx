@@ -117,15 +117,16 @@ const ResponsesWorkspace = ({
   onUndo,
   onCloseCycle,
   onExplain,
-  onMakeGroup,
-  onAssignPractice,
+  onRespond,
+  quickCheckFor,
+  onCopyPrompt,
+  lastResultDates,
   onCopyStandardPrompt,
   onAcceptAnswer,
   onOpenStudent,
   onFlagQuestion,
   onUnflagQuestion,
   questionFlagBusyKey = '',
-  reteachFor,
   bulkCandidates = [],
   onBulkMoveOn,
   bulkBusy = false,
@@ -411,10 +412,11 @@ const ResponsesWorkspace = ({
           aiExplainOn={aiExplainOn}
           aiExplainBusy={aiExplainBusy}
           onToggleAiExplain={onToggleAiExplain}
-          onMakeGroup={onMakeGroup ? () => onMakeGroup(standard, summary) : undefined}
-          onAssignPractice={onAssignPractice
-            ? () => onAssignPractice(standard, summary, cycle)
-            : undefined}
+          onGivePractice={onRespond ? (studentIds) => onRespond('practice', standard, summary, studentIds) : undefined}
+          onTeachAgain={onRespond ? () => onRespond('teach', standard, summary) : undefined}
+          onQuickCheck={quickCheckFor?.(cycle)}
+          onCopyPrompt={onCopyPrompt ? () => onCopyPrompt(standard, summary) : undefined}
+          lastResultAt={lastResultDates?.get(String(standard.id)) || null}
           onCopyStandardPrompt={onCopyStandardPrompt
             ? (group, count) => onCopyStandardPrompt(standard, group, count)
             : undefined}
@@ -431,7 +433,6 @@ const ResponsesWorkspace = ({
             ? (item) => onUnflagQuestion(standard, item)
             : undefined}
           questionFlagBusyKey={questionFlagBusyKey}
-          reteach={reteachFor ? reteachFor(standard, summary, cycle) : null}
         />
         {sources.length > 0 && (
           <section className="ae-drawer-section">

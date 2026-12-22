@@ -45,6 +45,27 @@ const summaryTotal = (summary = {}) => (
   + (Number(summary.noEvidence) || 0)
 );
 
+const hasResult = (cell) => Boolean(cell) && (
+  levelOf(cell) !== 'no_evidence' || cell.reported?.level !== null && cell.reported?.level !== undefined
+);
+
+/** Standards at least one student has a result for. */
+export const standardIdsWithResults = (cells = []) => new Set(
+  (Array.isArray(cells) ? cells : []).filter(hasResult).map((cell) => String(cell.standardId))
+);
+
+/** The date of the newest result per standard, so an old test is easy to spot. */
+export const latestResultDates = (cells = []) => {
+  const dates = new Map();
+  for (const cell of Array.isArray(cells) ? cells : []) {
+    const time = new Date(cell?.latest?.date || NaN).getTime();
+    if (!Number.isFinite(time)) continue;
+    const key = String(cell.standardId);
+    if (time > (dates.get(key) || 0)) dates.set(key, time);
+  }
+  return dates;
+};
+
 /**
  * Everything the grid renders, computed once per relevant state change:
  * visible strands/standards, filtered and sorted student rows, and the
@@ -62,12 +83,18 @@ export const buildGridRows = ({
   inSupportOnly = false,
   supportByCell = new Map(),
   query = '',
-  sortKey = 'name'
+  sortKey = 'name',
+  hideEmpty = false
 }) => {
   const allStrands = buildStrands(standards);
+  const withResults = hideEmpty ? standardIdsWithResults(cells) : null;
   const visibleStrands = allStrands
     .filter((strand) => !hiddenStrands.has(strand.key))
-    .filter((strand) => strandFilter === 'all' || strand.key === strandFilter);
+    .filter((strand) => strandFilter === 'all' || strand.key === strandFilter)
+    .map((strand) => (withResults
+      ? { ...strand, standards: strand.standards.filter((standard) => withResults.has(String(standard.id))) }
+      : strand))
+    .filter((strand) => strand.standards.length > 0);
   const visibleStandards = visibleStrands.flatMap((strand) => strand.standards);
   const cellMap = indexCells(cells);
   const queryText = String(query || '').trim().toLowerCase();

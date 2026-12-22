@@ -254,22 +254,6 @@ export const indexSummaries = (summaries = []) => {
 // "Start here" shows up to `max` standards whose suggested response is more
 // than "keep collecting evidence", in the order the summaries arrive (priority
 // first, then most not yet), and only when at least one student was assessed.
-export const selectStartHere = (standards = [], summaries = [], { max = 3 } = {}) => {
-  const summaryMap = indexSummaries(summaries);
-  const items = [];
-  for (const standard of Array.isArray(standards) ? standards : []) {
-    const summary = summaryMap.get(standard.id);
-    if (!summary || !summary.decision || summary.decision === 'none') continue;
-    const assessed = (Number(summary.met) || 0)
-      + (Number(summary.notYet) || 0)
-      + (Number(summary.approaching) || 0);
-    if (assessed === 0) continue;
-    items.push({ standard, summary, assessed });
-    if (items.length >= max) break;
-  }
-  return items;
-};
-
 export const startHereChipParts = ({ standard = {}, summary = {}, assessed = 0 } = {}) => {
   const notYet = Number(summary.notYet) || 0;
   const total = Number(assessed) || 0;

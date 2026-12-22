@@ -9,6 +9,7 @@ import LiveGroup from "../models/LiveGroup.js";
 import LiveResponse from "../models/LiveResponse.js";
 import LiveSession from "../models/LiveSession.js";
 import LiveSessionEvent from "../models/LiveSessionEvent.js";
+import ReteachCycle from "../models/ReteachCycle.js";
 import School from "../models/School.js";
 import Standard from "../models/Standard.js";
 import Student from "../models/Student.js";
@@ -29,15 +30,19 @@ import {
   getStateForUser,
   groupIdForStudent,
   groupIdsByStudent,
-  isStudentEnrolled,
-  listClassStudents,
+  buildSessionRoster,
+  isForChosenStudents,
+  mayStudentJoin,
+  openToStudentFilter,
   resolveLiveSessionSubjectId,
   sanitizeStudentReplayEvents,
   safeSlide,
 } from "../services/liveLessonService.js";
 import {
+  announceLiveSession,
   broadcastLiveSessionState,
   closeLiveSessionConnections,
+  refreshLiveSessionRoster,
 } from "../realtime/liveLessonsGateway.js";
 import { resolveSemesterForDate } from "../services/gradebookConfigService.js";
 import {
@@ -263,6 +268,12 @@ const deleteOwnedLiveLessonAndHistory = async ({ schoolId, ownerId, lessonId }) 
       await LiveLessonFolder.updateMany(
         { school: schoolId, ownerId, lessonIds: lesson._id },
         { $pull: { lessonIds: lesson._id } },
+        { session: transaction },
+      );
+      // A support round whose lesson is gone must not look as if help was given.
+      await ReteachCycle.updateMany(
+        { school: schoolId, "actions.refId": lesson._id },
+        { $pull: { actions: { refModel: "LiveLesson", refId: lesson._id } } },
         { session: transaction },
       );
       await lesson.deleteOne({ session: transaction });
@@ -784,6 +795,7 @@ export const listLiveLessons = asyncHandler(async (req, res) => {
           subject: 1,
           subjectId: 1,
           classId: 1,
+          participantIds: 1,
           academicYear: 1,
           grade: 1,
           language: 1,
@@ -1332,6 +1344,17 @@ export const bulkDeleteLiveLessons = asyncHandler(async (req, res) => {
   });
 });
 
+/**
+ * Who the session is for. An empty list from the start window means the whole class. A client
+ * that says nothing gets the lesson's own choice, so a lesson made for a few students is never
+ * opened to everyone by accident.
+ */
+const chosenParticipants = ({ requested, lesson, classId }) => {
+  if (Array.isArray(requested)) return requested;
+  const sameClass = String(lesson.classId || "") === String(classId);
+  return sameClass ? Array.from(lesson.participantIds || [], String) : [];
+};
+
 export const createLiveSession = asyncHandler(async (req, res) => {
   const {
     lessonId,
@@ -1340,9 +1363,14 @@ export const createLiveSession = asyncHandler(async (req, res) => {
     timerDurationMinutes = 0,
     meetingUrl: requestedMeetingUrl = "",
     sendInvitationEmail = false,
+    participantIds: requestedParticipantIds,
   } = req.body || {};
   if (!validId(lessonId) || !validId(classId)) {
     return res.status(400).json({ success: false, message: "Choose a valid lesson and class." });
+  }
+  if (requestedParticipantIds !== undefined
+    && (!Array.isArray(requestedParticipantIds) || requestedParticipantIds.some((id) => !validId(id)))) {
+    return res.status(400).json({ success: false, message: "Choose valid students, or the whole class." });
   }
   if (typeof sendInvitationEmail !== "boolean") {
     return res.status(400).json({ success: false, message: "Choose whether to email the student invitations." });
@@ -1371,10 +1399,11 @@ export const createLiveSession = asyncHandler(async (req, res) => {
   if (!classDoc) return res.status(403).json({ success: false, message: "You are not assigned to that class." });
   await classDoc.populate("subjects.subject", "name");
   const canonicalSubjectId = resolveLiveSessionSubjectId(lesson, classDoc.subjects || []);
-  const rosterSnapshot = (await listClassStudents(classDoc._id)).map((student) => ({
-    studentId: String(student.user?._id || ""),
-    name: `${student.firstName} ${student.lastName}`.trim(),
-  })).filter((student) => student.studentId);
+  const participantIds = chosenParticipants({ requested: requestedParticipantIds, lesson, classId });
+  const rosterSnapshot = await buildSessionRoster({ classId: classDoc._id, participantIds });
+  if (participantIds.length > 0 && rosterSnapshot.length === 0) {
+    return res.status(400).json({ success: false, message: "None of the chosen students are in this class. Choose at least one student, or the whole class." });
+  }
 
   let joinCode;
   let exists = true;
@@ -1400,6 +1429,7 @@ export const createLiveSession = asyncHandler(async (req, res) => {
     rosterSnapshot,
     rosterCapturedAt: new Date(),
     classId: classDoc._id,
+    ...(participantIds.length > 0 ? { participantIds: rosterSnapshot.map((student) => student.studentId) } : {}),
     teacherId: req.user._id,
     ...(scheduleDate ? { scheduledAt: scheduleDate } : {}),
     meetingUrl,
@@ -1416,6 +1446,7 @@ export const createLiveSession = asyncHandler(async (req, res) => {
         roster: await Student.find({
           school: req.schoolId,
           $or: [{ currentClass: classDoc._id }, { enrolledClasses: classDoc._id }],
+          ...(isForChosenStudents(session) ? { user: { $in: session.participantIds } } : {}),
         })
           .select("user email studentEmail")
           .populate("user", "_id email")
@@ -1689,6 +1720,7 @@ export const listAvailableLiveSessions = asyncHandler(async (req, res) => {
       school: req.schoolId,
       classId: { $in: classIds },
       status: "live",
+      ...openToStudentFilter(req.user._id),
     })
       .sort({ startedAt: -1 })
       .select("lessonSnapshot.title lessonSnapshot.slides._id classId currentSlideIndex startedAt")
@@ -1699,6 +1731,7 @@ export const listAvailableLiveSessions = asyncHandler(async (req, res) => {
       classId: { $in: classIds },
       status: "ended",
       replayAvailable: true,
+      ...openToStudentFilter(req.user._id),
     })
       .sort({ endedAt: -1, _id: -1 })
       .limit(50)
@@ -1736,15 +1769,43 @@ export const joinLiveSessionById = asyncHandler(async (req, res) => {
   const session = await LiveSession.findOne({
     _id: req.params.id,
     school: req.schoolId,
-  }).select("_id classId status");
+  }).select("_id classId participantIds status");
   if (!session) return res.status(404).json({ success: false, message: "Live session not found." });
-  if (!(await isStudentEnrolled(session.classId, req.user._id))) {
-    return res.status(403).json({ success: false, message: "You are not enrolled in this session's class." });
+  if (!(await mayStudentJoin(session, req.user._id))) {
+    return res.status(403).json({ success: false, message: "This lesson is not open to you." });
   }
   if (session.status !== "live") {
     return res.status(409).json({ success: false, message: "This lesson is not currently live." });
   }
   return res.json({ success: true, data: { sessionId: String(session._id) } });
+});
+
+/** The teacher lets one more student into a session that was only for some of the class. */
+export const addLiveSessionParticipant = asyncHandler(async (req, res) => {
+  const { studentId } = req.body || {};
+  if (!validId(req.params.id) || !validId(studentId)) {
+    return res.status(400).json({ success: false, message: "Choose a student." });
+  }
+  const session = await LiveSession.findOne({ _id: req.params.id, school: req.schoolId, teacherId: req.user._id })
+    .select("classId participantIds status");
+  if (!session) return res.status(404).json({ success: false, message: "Live session not found." });
+  if (session.status === "ended") return res.status(409).json({ success: false, message: "This lesson session has ended." });
+  if (!isForChosenStudents(session)) {
+    return res.status(409).json({ success: false, message: "The whole class can already join this lesson." });
+  }
+  const [student] = await buildSessionRoster({ classId: session.classId, participantIds: [studentId] });
+  if (!student) return res.status(400).json({ success: false, message: "That student is not in this class." });
+
+  await LiveSession.updateOne({ _id: session._id, school: req.schoolId }, { $addToSet: { participantIds: studentId } });
+  await LiveSession.updateOne(
+    { _id: session._id, school: req.schoolId, "rosterSnapshot.studentId": { $ne: student.studentId } },
+    { $push: { rosterSnapshot: student } },
+  );
+  const updated = await LiveSession.findOne({ _id: session._id, school: req.schoolId })
+    .select("classId participantIds rosterSnapshot rosterCapturedAt status");
+  await refreshLiveSessionRoster(updated);
+  if (updated.status === "live") announceLiveSession(updated, [student.studentId]);
+  return res.json({ success: true, data: { student } });
 });
 
 export const joinLiveSession = asyncHandler(async (req, res) => {
@@ -1755,8 +1816,8 @@ export const joinLiveSession = asyncHandler(async (req, res) => {
   const session = await LiveSession.findOne({ joinCode, school: req.schoolId });
   if (!session) return res.status(404).json({ success: false, message: "Lesson code not found." });
   if (session.status === "ended") return res.status(409).json({ success: false, message: "This lesson session has ended." });
-  if (!(await isStudentEnrolled(session.classId, req.user._id))) {
-    return res.status(403).json({ success: false, message: "You are not enrolled in this session's class." });
+  if (!(await mayStudentJoin(session, req.user._id))) {
+    return res.status(403).json({ success: false, message: "This lesson is not open to you." });
   }
   return res.json({ success: true, data: { sessionId: String(session._id) } });
 });
@@ -1766,7 +1827,7 @@ export const getLiveSession = asyncHandler(async (req, res) => {
   const session = await LiveSession.findOne({ _id: req.params.id, school: req.schoolId });
   if (!session) return res.status(404).json({ success: false, message: "Live session not found." });
   const isOwner = String(session.teacherId) === String(req.user._id);
-  const isStudent = req.user.role === "student" && await isStudentEnrolled(session.classId, req.user._id);
+  const isStudent = req.user.role === "student" && await mayStudentJoin(session, req.user._id);
   const isAuthorizedStaff = !isStudent &&
     ["teacher", "admin", "department_principal"].includes(req.user.role) &&
     Boolean(await findTeacherClass(req, session.classId));
@@ -1783,7 +1844,10 @@ export const getLiveSession = asyncHandler(async (req, res) => {
     lessonSubject: session.lessonSnapshot.subject || "",
     lessonGrade: session.lessonSnapshot.grade || "",
     lessonLanguage: session.lessonSnapshot.language || "en",
-    ...(isOwner ? { replayAvailable: session.replayAvailable === true } : {}),
+    ...(isOwner ? {
+      replayAvailable: session.replayAvailable === true,
+      forChosenStudents: isForChosenStudents(session),
+    } : {}),
     classId: String(session.classId),
     scheduledAt: session.scheduledAt,
     ...((isStudent && session.status !== "ended") || isAuthorizedStaff || isOwner
@@ -1853,8 +1917,8 @@ export const getLiveSessionReplay = asyncHandler(async (req, res) => {
   if (!session) return res.status(404).json({ success: false, message: "Live session not found." });
   const isStudent = req.user.role === "student";
   if (isStudent) {
-    if (!(await isStudentEnrolled(session.classId, req.user._id))) {
-      return res.status(403).json({ success: false, message: "You are not enrolled in this session's class." });
+    if (!(await mayStudentJoin(session, req.user._id))) {
+      return res.status(403).json({ success: false, message: "This lesson is not open to you." });
     }
     if (session.status !== "ended" || !session.replayAvailable) {
       return res.status(403).json({ success: false, message: "This session replay is not available to students." });

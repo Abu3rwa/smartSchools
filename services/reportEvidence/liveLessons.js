@@ -17,7 +17,9 @@ export async function collect({ schoolId, studentId, startDate, endDate, classId
     const sessionQuery = {
         school: schoolId,
         classId,
-        status: 'ended'
+        status: 'ended',
+        // A lesson held for only some students is not one the others missed.
+        'participantIds.0': { $exists: false }
     };
 
     const dateFilter = {};

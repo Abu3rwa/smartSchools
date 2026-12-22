@@ -22,15 +22,27 @@ const MasteryCardList = ({
   developingPercent,
   teachingStatus = null,
   t,
-  onOpenCell
+  onOpenCell,
+  onOpenStudent
 }) => (
   <div className="ae-cards">
     {rows.map((row) => (
       <article key={row.student.id} className="ae-student-card">
         <header className="ae-student-card-head">
-          <strong className="ae-student-card-name" title={row.student.name || row.student.id}>
-            {row.student.name || row.student.id}
-          </strong>
+          {onOpenStudent && row.notYet > 0 ? (
+            <button
+              type="button"
+              className="ae-student-card-name ae-text-btn"
+              title={t('unitResults.grid.openStudent', { name: row.student.name })}
+              onClick={() => onOpenStudent(String(row.student.id))}
+            >
+              {row.student.name}
+            </button>
+          ) : (
+            <strong className="ae-student-card-name" title={row.student.name || row.student.id}>
+              {row.student.name || row.student.id}
+            </strong>
+          )}
           <span className="ae-student-card-met">
             {t('unitResults.grid.metOfAssessed', { met: row.mastered, assessed: row.assessed })}
           </span>

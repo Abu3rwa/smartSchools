@@ -97,6 +97,8 @@ export const createAdminSummaryService = ({
                 school: req.schoolId,
                 academicYear: year,
                 status: 'open',
+                // A saved plan with nothing sent is not support yet.
+                'actions.0': { $exists: true },
                 class: { $in: classIds },
                 subject: { $in: subjectIds }
             })

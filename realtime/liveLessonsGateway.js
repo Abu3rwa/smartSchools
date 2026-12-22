@@ -28,11 +28,11 @@ import {
   formatRoster,
   groupIdForStudent,
   groupIdsByStudent,
-  listClassStudents,
-  listEnrolledUserIds,
+  buildSessionRoster,
+  listAllowedUserIds,
   getSessionStudents,
   flushLiveEvents,
-  isStudentEnrolled,
+  mayStudentJoin,
   queueLiveEvent,
   recentQuestionOpenedAt,
 } from "../services/liveLessonService.js";
@@ -432,6 +432,16 @@ const emitRoster = async (session) => {
   }, true);
 };
 
+/** Shows the "join" pop-up to these students if they have the app open. */
+export const announceLiveSession = (session, userIds) => emitRealtimeEventToUsers({
+  userIds,
+  event: "live-lesson.started",
+  data: { sessionId: String(session._id) },
+});
+
+/** The student list changed from outside the lesson room, so the teacher's screen needs it again. */
+export const refreshLiveSessionRoster = (session) => emitRoster(session);
+
 const teacherOnline = (sessionId) => [...(sessionSockets.get(sessionKey(sessionId)) || [])]
   .some((socket) => socket.__liveIsOwner && socket.readyState === OPEN);
 
@@ -469,7 +479,7 @@ const broadcastState = async (session, { only = null } = {}) => {
 
   // One enrollment read and one answer read for the whole room, instead of a
   // round trip per socket on every slide change.
-  const enrolledIds = studentSockets.length ? await listEnrolledUserIds(session.classId) : null;
+  const enrolledIds = studentSockets.length ? await listAllowedUserIds(session) : null;
   const answers = studentSockets.length && slide
     ? await LiveResponse.find({
         sessionId: session._id,
@@ -722,7 +732,7 @@ const handleAction = async (socket, message) => {
   // A passed check is trusted for a minute, so a class answering at once doesn't add one
   // enrollment read per answer; the broadcast check above still closes a removed student.
   if (!isTeacher && action !== "presence:ping" && Date.now() - (socket.__enrollmentCheckedAt || 0) > ENROLLMENT_CHECK_TTL_MS) {
-    if (!(await isStudentEnrolled(session.classId, userId))) {
+    if (!(await mayStudentJoin(session, userId))) {
       return fail(socket, requestId, "FORBIDDEN", "You are no longer enrolled in this class.");
     }
     socket.__enrollmentCheckedAt = Date.now();
@@ -893,12 +903,7 @@ const handleAction = async (socket, message) => {
   if (action === "session:start") {
     if (session.status !== "waiting") return fail(socket, requestId, "BAD_STATE", "Only a waiting session can start.");
     if (session.scheduledAt) {
-      session.rosterSnapshot = (await listClassStudents(session.classId))
-        .map((student) => ({
-          studentId: String(student.user?._id || ""),
-          name: `${student.firstName} ${student.lastName}`.trim(),
-        }))
-        .filter((student) => student.studentId);
+      session.rosterSnapshot = await buildSessionRoster(session);
       session.rosterCapturedAt = new Date();
     }
     session.status = "live";
@@ -912,11 +917,7 @@ const handleAction = async (socket, message) => {
     await appendLiveEvent(session, "session:started", { role: "teacher", userId: socket.__liveUserId });
     // Students with the app open hear about the lesson at once instead of on their next check.
     try {
-      emitRealtimeEventToUsers({
-        userIds: [...(await listEnrolledUserIds(session.classId))],
-        event: "live-lesson.started",
-        data: { sessionId: String(session._id) },
-      });
+      announceLiveSession(session, [...(await listAllowedUserIds(session))]);
     } catch (error) {
       logger.warn("live_lesson_start_notice_failed", { error: error?.message || String(error) });
     }
@@ -1200,8 +1201,8 @@ export const initLiveLessonsGateway = (httpServer) => {
           if (!session) return fail(socket, message.requestId, "NOT_FOUND", "Live session not found.");
           if (session.status === "ended") return fail(socket, message.requestId, "SESSION_ENDED", "This lesson has ended.");
           if (socket.__liveRole === "student") {
-            if (!(await isStudentEnrolled(session.classId, socket.__liveUserId))) {
-              return fail(socket, message.requestId, "FORBIDDEN", "You are not enrolled in this class.");
+            if (!(await mayStudentJoin(session, socket.__liveUserId))) {
+              return fail(socket, message.requestId, "FORBIDDEN", "This lesson is not open to you.");
             }
             socket.__enrollmentCheckedAt = Date.now();
           } else if (

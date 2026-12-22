@@ -12,11 +12,23 @@ const SHORT_LIST = 5;
 const TONES = { support: 'red', remind: 'amber', recheck: 'blue', praise: 'emerald' };
 const MESSAGE_KINDS = { remind: 'practice_reminder', praise: 'well_done' };
 
-const CheckInAction = ({ item, sendingKey, onSend, t }) => {
+const CheckInAction = ({ item, sendingKey, onSend, onRespond, t }) => {
     const label = t(`actions.${item.kind}`);
     const accessibleLabel = `${label}: ${item.name}`;
     const kind = MESSAGE_KINDS[item.kind];
 
+    if (!kind && item.entry.unitKey) {
+        return (
+            <button
+                type="button"
+                className="ti-btn outline small"
+                aria-label={accessibleLabel}
+                onClick={() => onRespond(item.kind === 'recheck' ? 'check' : 'student', item)}
+            >
+                {label}
+            </button>
+        );
+    }
     if (!kind) {
         return (
             <Link className="ti-btn outline small" to={academicExcellenceLink(item)} aria-label={accessibleLabel}>
@@ -41,7 +53,7 @@ const CheckInAction = ({ item, sendingKey, onSend, t }) => {
     );
 };
 
-const CheckInCard = ({ items, sendingKey, onSend }) => {
+const CheckInCard = ({ items, sendingKey, onSend, onRespond }) => {
     const { t } = useTranslation('dashboard', { keyPrefix: 'teacherDashboard.improvement.checkIn' });
     const [showAll, setShowAll] = useState(false);
     const visible = showAll ? items : items.slice(0, SHORT_LIST);
@@ -68,10 +80,14 @@ const CheckInCard = ({ items, sendingKey, onSend }) => {
                         <li key={item.key} style={{ '--tone': toneVar(TONES[item.kind]) }}>
                             <span className="td-init" aria-hidden="true">{getInitial(item.name)}</span>
                             <div className="ti-person">
-                                <strong><bdi>{item.name}</bdi></strong>
+                                {item.entry.unitKey ? (
+                                    <button type="button" className="ti-name" onClick={() => onRespond('student', item)}>
+                                        <bdi>{item.name}</bdi>
+                                    </button>
+                                ) : <strong><bdi>{item.name}</bdi></strong>}
                                 <span><bdi>{item.entry.className}</bdi>{` · ${t(`reasons.${item.kind}`, { count: item.count })}`}</span>
                             </div>
-                            <CheckInAction item={item} sendingKey={sendingKey} onSend={onSend} t={t} />
+                            <CheckInAction item={item} sendingKey={sendingKey} onSend={onSend} onRespond={onRespond} t={t} />
                         </li>
                     ))}
                 </ul>

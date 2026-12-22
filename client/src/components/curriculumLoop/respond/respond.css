@@ -1,0 +1,1004 @@
+/* The response windows: Give practice, Teach again, one student, live lesson. */
+
+.rs-veil,
+.rs-notice {
+    --rs-bg: var(--bg-card);
+    --rs-sub: rgba(255, 255, 255, .06);
+    --rs-line: rgba(255, 255, 255, .12);
+    --rs-line-2: rgba(255, 255, 255, .26);
+    --rs-tx: var(--text-primary);
+    --rs-tx2: #b6c2d3;
+    --rs-link: #fbbf24;
+    --rs-red: #fca5a5;
+    --rs-red-bg: rgba(239, 68, 68, .14);
+    --rs-green: #6ee7b7;
+    --rs-blue: #93c5fd;
+    --rs-blue-bg: rgba(96, 165, 250, .16);
+    --rs-green-bg: rgba(52, 211, 153, .16);
+    --rs-purple: #d8b4fe;
+    --rs-purple-bg: rgba(167, 139, 250, .18);
+    --rs-on: rgba(245, 158, 11, .14);
+    --rs-focus: #93c5fd;
+}
+
+[data-theme="light"] .rs-veil {
+    --rs-sub: #f2f4f7;
+    --rs-line: rgba(16, 24, 40, .12);
+    --rs-line-2: rgba(16, 24, 40, .3);
+    --rs-tx2: #475467;
+    --rs-link: #92400e;
+    --rs-red: #b91c1c;
+    --rs-red-bg: #fef2f2;
+    --rs-green: #047857;
+    --rs-blue: #1e40af;
+    --rs-blue-bg: #dbeafe;
+    --rs-green-bg: #d1fae5;
+    --rs-purple: #6b21a8;
+    --rs-purple-bg: #f3e8ff;
+    --rs-on: #fffbeb;
+    --rs-focus: #2563eb;
+}
+
+.rs-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    background: rgba(9, 14, 26, .5);
+}
+
+.rs-sheet {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: 500px;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--rs-bg);
+    color: var(--rs-tx);
+    font-size: 14px;
+    line-height: 1.5;
+    box-shadow: 0 0 50px -10px rgba(9, 14, 26, .6);
+    animation: rsIn .2s ease;
+}
+
+@keyframes rsIn {
+    from { opacity: 0; }
+}
+
+.rs-sheet *,
+.rs-notice * {
+    box-sizing: border-box;
+}
+
+.rs-sheet :is(h2, h3, h4, p, ul, ol, fieldset) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.rs-sheet :is(ul, ol) {
+    list-style: none;
+}
+
+.rs-sheet :is(h2, h3, h4, b) {
+    color: inherit;
+}
+
+.rs-sheet :is(b, h2, h3, h4) {
+    font-weight: 600;
+}
+
+.rs-sheet :focus-visible,
+.rs-notice :focus-visible {
+    outline: 3px solid var(--rs-focus);
+    outline-offset: 2px;
+}
+
+.rs-sheet h2:focus,
+.rs-sheet .rs-box:focus {
+    outline: none;
+}
+
+/* ---------- frame ---------- */
+.rs-head {
+    display: flex;
+    gap: 12px;
+    padding: 18px 22px 14px;
+    border-bottom: 1px solid var(--rs-line);
+}
+
+.rs-head > div {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.rs-head h2 {
+    font-size: 20px;
+    line-height: 1.25;
+}
+
+.rs-head p {
+    margin-top: 3px;
+    color: var(--rs-tx2);
+    font-size: 13.5px;
+}
+
+.rs-head p b {
+    color: var(--rs-tx);
+}
+
+.rs-x {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--rs-sub);
+    color: var(--rs-tx);
+    font-size: 20px;
+    cursor: pointer;
+}
+
+.rs-body {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 22px;
+    padding: 18px 22px;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+.rs-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 22px calc(14px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--rs-line);
+}
+
+.rs-foot > .rs-btn.primary {
+    flex: 1;
+}
+
+.rs-sum {
+    flex: 1 0 100%;
+    color: var(--rs-tx2);
+    font-size: 13px;
+    text-align: center;
+}
+
+.rs-ask {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.rs-ask p {
+    flex: 1 0 100%;
+}
+
+.rs-ask p b {
+    display: block;
+}
+
+.rs-ask .rs-btn {
+    flex: 1;
+}
+
+/* ---------- controls ---------- */
+.rs-btn {
+    min-height: 44px;
+    padding: 8px 18px;
+    border: 1px solid var(--rs-line-2);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--rs-tx);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.rs-btn:hover:not(:disabled) {
+    border-color: var(--primary-400);
+}
+
+.rs-btn.primary {
+    border-color: var(--primary-400);
+    background: var(--primary-400);
+    color: #231a02;
+}
+
+.rs-btn.danger {
+    border-color: var(--rs-red);
+    color: var(--rs-red);
+}
+
+.rs-btn.small {
+    padding-inline: 14px;
+    font-size: 13px;
+}
+
+.rs-btn:disabled,
+.rs-way:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+.rs-link {
+    min-height: 44px;
+    padding: 6px 0;
+    border: 0;
+    background: none;
+    color: var(--rs-link);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: start;
+    cursor: pointer;
+}
+
+.rs-link:hover {
+    text-decoration: underline;
+}
+
+.rs-link.danger {
+    color: var(--rs-red);
+}
+
+.rs-head .rs-link {
+    min-height: 32px;
+}
+
+.rs-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.rs-label.rs-inline {
+    align-self: center;
+    margin: 0;
+}
+
+.rs-input {
+    width: 100%;
+    height: 48px;
+    padding: 0 12px;
+    border: 1px solid var(--rs-line-2);
+    border-radius: 12px;
+    background: var(--rs-bg);
+    color: var(--rs-tx);
+    font: inherit;
+}
+
+.rs-input option {
+    background: var(--rs-bg);
+    color: var(--rs-tx);
+}
+
+.rs-area {
+    height: auto;
+    min-height: 72px;
+    padding-block: 10px;
+    resize: vertical;
+}
+
+.rs-seg {
+    display: flex;
+    padding: 4px;
+    border-radius: 12px;
+    background: var(--rs-sub);
+}
+
+.rs-seg button {
+    flex: 1;
+    min-width: 0;
+    min-height: 40px;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    color: var(--rs-tx2);
+    font: inherit;
+    font-size: 13.5px;
+    cursor: pointer;
+}
+
+.rs-seg button[aria-pressed="true"] {
+    background: var(--primary-400);
+    color: #231a02;
+    font-weight: 600;
+}
+
+.rs-two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.rs-sheet :is(input[type="checkbox"], input[type="radio"]) {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: #b45309;
+}
+
+.rs-hint {
+    display: block;
+    color: var(--rs-tx2);
+    font-size: 13px;
+}
+
+.rs-sheet .rs-note {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--rs-blue-bg);
+    color: var(--rs-blue);
+    font-size: 13px;
+}
+
+.rs-problem {
+    color: var(--rs-red);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.rs-problem:empty {
+    display: none;
+}
+
+.rs-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* ---------- sections ---------- */
+.rs-section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+}
+
+.rs-section > h3 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 44px;
+    font-size: 15px;
+}
+
+.rs-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.rs-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 6px 14px;
+    border: 1px solid var(--rs-line-2);
+    border-radius: 12px;
+    font-size: 13.5px;
+    cursor: pointer;
+}
+
+.rs-chip:has(input:checked) {
+    border-color: var(--primary-400);
+    background: var(--rs-on);
+}
+
+.rs-chip small,
+.rs-tick small {
+    display: block;
+    color: var(--rs-tx2);
+    font-size: 12.5px;
+}
+
+.rs-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 13px 14px;
+    border: 1px solid var(--rs-line);
+    border-radius: 14px;
+}
+
+.rs-tick {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    cursor: pointer;
+}
+
+.rs-tick > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.rs-tick b {
+    display: block;
+}
+
+.rs-tick.boxed {
+    padding: 13px 14px;
+    border: 1px solid var(--rs-line);
+    border-radius: 14px;
+}
+
+.rs-tick.boxed:has(input:checked) {
+    border-color: var(--primary-400);
+    background: var(--rs-on);
+}
+
+.rs-more > summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--rs-link);
+    font-size: 13px;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+}
+
+.rs-more > summary::-webkit-details-marker,
+.rs-question > summary::-webkit-details-marker {
+    display: none;
+}
+
+.rs-more > summary::after,
+.rs-question > summary::after {
+    content: "▾";
+    margin-inline-start: 6px;
+}
+
+.rs-more[open] > summary::after,
+.rs-question[open] > summary::after {
+    content: "▴";
+}
+
+.rs-more[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+}
+
+.rs-more pre {
+    max-height: 200px;
+    margin: 0;
+    padding: 10px;
+    overflow: auto;
+    border-radius: 10px;
+    background: var(--rs-sub);
+    color: var(--rs-tx);
+    font-size: 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.rs-box {
+    display: grid;
+    justify-items: start;
+    gap: 4px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--rs-sub);
+    font-size: 13.5px;
+}
+
+.rs-box.error {
+    background: var(--rs-red-bg);
+    color: var(--rs-red);
+}
+
+.rs-box .rs-btn {
+    margin-top: 8px;
+}
+
+.rs-ways {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+}
+
+.rs-way {
+    width: 100%;
+    min-height: 44px;
+    padding: 12px 14px;
+    border: 1px solid var(--rs-line-2);
+    border-radius: 14px;
+    background: transparent;
+    color: var(--rs-tx);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.rs-way:hover:not(:disabled) {
+    border-color: var(--primary-400);
+}
+
+.rs-way b,
+.rs-way span {
+    display: block;
+}
+
+.rs-way span {
+    color: var(--rs-tx2);
+    font-size: 13px;
+}
+
+.rs-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+}
+
+.rs-plain {
+    display: grid;
+    gap: 6px;
+    color: var(--rs-tx2);
+    font-size: 13.5px;
+}
+
+/* ---------- questions ---------- */
+.rs-question {
+    border: 1px solid var(--rs-line);
+    border-radius: 12px;
+}
+
+.rs-question > summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 10px 12px;
+    list-style: none;
+    cursor: pointer;
+}
+
+.rs-question > summary > span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.rs-question > summary > i {
+    flex: none;
+    color: var(--rs-tx2);
+    font-style: normal;
+}
+
+.rs-question-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 0 14px 6px 34px;
+}
+
+[dir="rtl"] .rs-question-body {
+    padding: 0 34px 6px 14px;
+}
+
+.rs-source {
+    flex: none;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--rs-blue-bg);
+    color: var(--rs-blue);
+    font-size: 12px;
+    font-style: normal;
+    font-weight: 600;
+}
+
+.rs-source.mine {
+    background: var(--rs-green-bg);
+    color: var(--rs-green);
+}
+
+.rs-source.csv {
+    background: var(--rs-purple-bg);
+    color: var(--rs-purple);
+}
+
+.rs-answers {
+    color: var(--rs-tx2);
+    font-size: 13.5px;
+    overflow-wrap: anywhere;
+}
+
+.rs-answers .right,
+.rs-answer {
+    color: var(--rs-green);
+    font-size: 13.5px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.rs-why {
+    color: var(--rs-blue);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.rs-removed {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 2px 14px;
+    border-radius: 12px;
+    background: var(--rs-sub);
+    font-size: 13px;
+}
+
+.rs-mistakes {
+    display: grid;
+    gap: 8px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--rs-sub);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.rs-mistakes li > span {
+    display: block;
+    color: var(--rs-tx2);
+}
+
+.rs-bar {
+    width: 100%;
+    height: 8px;
+    margin-top: 10px;
+    overflow: hidden;
+    border-radius: 9px;
+    background: var(--rs-line);
+}
+
+.rs-bar i {
+    display: block;
+    width: 35%;
+    height: 100%;
+    border-radius: 9px;
+    background: var(--primary-400);
+    animation: rsBar 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes rsBar {
+    to { margin-inline-start: 65%; }
+}
+
+/* ---------- question form ---------- */
+.rs-form,
+.rs-import {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px;
+    border: 1.5px solid var(--primary-400);
+    border-radius: 14px;
+}
+
+.rs-import {
+    border-color: var(--rs-line-2);
+}
+
+.rs-choices {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+}
+
+.rs-choices legend {
+    margin-bottom: 6px;
+    padding: 0;
+    color: inherit;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.rs-choice-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.rs-choice-row .rs-input {
+    flex: 1;
+    min-width: 0;
+}
+
+.rs-radio,
+.rs-remove {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    cursor: pointer;
+}
+
+.rs-remove {
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--rs-tx2);
+    font-size: 18px;
+}
+
+/* The answer fields shared with the assign page, sized for this window. */
+.rs-form .question-pool-rows,
+.rs-form .question-pool-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+}
+
+.rs-form .question-pool-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+}
+
+.rs-form .question-pool-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.rs-form .question-pool-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+}
+
+.rs-form .question-pool-hint {
+    color: var(--rs-tx2);
+    font-size: 13px;
+}
+
+.rs-form :is(.question-pool-rows, .question-pool-grid) .btn {
+    min-height: 40px;
+}
+
+/* ---------- import ---------- */
+.rs-import-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.rs-import ol {
+    display: grid;
+    gap: 18px;
+    counter-reset: step;
+}
+
+.rs-import ol > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    counter-increment: step;
+}
+
+.rs-import h4 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+}
+
+.rs-import h4::before {
+    content: counter(step);
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--primary-400);
+    color: #231a02;
+    font-size: 13px;
+}
+
+.rs-results {
+    display: grid;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.rs-results li {
+    padding: 8px 11px;
+    border: 1px solid var(--rs-line);
+    border-radius: 10px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.rs-results li.bad {
+    border-color: var(--rs-red);
+    background: var(--rs-red-bg);
+}
+
+.rs-results small {
+    display: block;
+    color: var(--rs-tx2);
+    font-size: 12.5px;
+}
+
+.rs-results .bad small {
+    color: var(--rs-red);
+    font-weight: 600;
+}
+
+/* ---------- loading ---------- */
+.rs-loading {
+    display: grid;
+    gap: 14px;
+}
+
+.rs-loading i {
+    height: 52px;
+    border-radius: 12px;
+    background: var(--rs-sub);
+    animation: rsPulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes rsPulse {
+    to { opacity: .45; }
+}
+
+/* ---------- what was sent ---------- */
+.rs-notice {
+    position: fixed;
+    z-index: 1100;
+    inset-block-end: calc(22px + env(safe-area-inset-bottom));
+    inset-inline: 12px;
+    width: fit-content;
+    max-width: 640px;
+    margin-inline: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px 8px 18px;
+    border: 1px solid rgba(255, 255, 255, .16);
+    border-radius: 14px;
+    background: #101828;
+    color: #fff;
+    font-size: 14px;
+    box-shadow: 0 14px 34px -12px rgba(0, 0, 0, .7);
+}
+
+[dir="rtl"] .rs-notice {
+    padding: 8px 18px 8px 10px;
+}
+
+.rs-notice p {
+    flex: 1 1 200px;
+    margin: 0;
+    color: inherit;
+}
+
+.rs-notice p span {
+    display: block;
+    color: #cbd5e1;
+    font-size: 13px;
+}
+
+.rs-notice :is(button, a) {
+    min-height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 10px;
+    background: #344054;
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.rs-notice .rs-notice-x {
+    width: 44px;
+    padding: 0;
+    background: none;
+    font-size: 20px;
+}
+
+/* The app's floating buttons would sit on top of Send. */
+body.rs-open {
+    overflow: hidden;
+}
+
+body.rs-open :is(.student-home-fab, .classwork-self-check-fab, .messages-fab) {
+    display: none !important;
+}
+
+@media (max-width: 600px) {
+    .rs-sheet {
+        width: 100%;
+    }
+
+    .rs-head,
+    .rs-body,
+    .rs-foot {
+        padding-inline: 16px;
+    }
+}
+
+@media (max-width: 389px) {
+    .rs-two {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rs-sheet,
+    .rs-bar i,
+    .rs-loading i {
+        animation: none;
+    }
+}
+
+.rs-phones {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+}
+
+.rs-phone {
+    display: grid;
+    gap: 6px;
+    align-content: start;
+    padding: 12px;
+    border: 1px solid var(--rs-line);
+    border-radius: 14px;
+    font-size: 13px;
+}
+
+.rs-phone small {
+    color: var(--rs-muted);
+    font-size: 12px;
+}
+
+.rs-pop {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 10px;
+    border-radius: 10px;
+    background: var(--rs-blue-bg);
+    color: var(--rs-blue);
+    font-size: 12px;
+}
+
+.rs-pop i {
+    font-style: normal;
+    font-weight: 700;
+}
+
+.rs-pop.none {
+    background: none;
+    border: 1px dashed var(--rs-line);
+    color: var(--rs-muted);
+}
