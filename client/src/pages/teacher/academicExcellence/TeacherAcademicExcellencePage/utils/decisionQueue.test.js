@@ -7,6 +7,7 @@ import {
   buildQueueCards,
   buildRecheckUsage,
   groupByLane,
+  indexCyclesByStandard,
   isBulkMoveOnEligible,
   laneCounts,
   laneForStandard,
@@ -489,4 +490,16 @@ test('On track with approaching students suggests extra practice', () => {
 
 test('summaries without coverage behave as before', () => {
   assert.equal(laneForStandard({ summary: { met: 4, notYet: 0 } }), 'on_track');
+});
+
+test('an open round speaks for its standard, then the newest record', () => {
+  const cycle = (id, overrides) => ({ id, standardId: 'a', decision: 'small_group', status: 'closed', createdAt: '2026-01-01', ...overrides });
+  const pick = (...cycles) => indexCyclesByStandard(cycles).get('a')?.id;
+
+  assert.equal(pick(cycle('old-open', { status: 'open' }), cycle('new-closed', { createdAt: '2026-02-01' })), 'old-open');
+  assert.equal(pick(cycle('older'), cycle('newer', { createdAt: '2026-02-01' })), 'newer');
+  assert.equal(pick(cycle('undone', { status: 'undone' })), undefined);
+  assert.equal(pick(cycle('named', { decision: 'move_on', studentIds: ['s1'] })), undefined);
+  assert.equal(pick(cycle('whole', { decision: 'move_on', studentIds: [] })), 'whole');
+  assert.equal(indexCyclesByStandard(null).size, 0);
 });

@@ -3,27 +3,12 @@ import CurriculumMap from '../../models/CurriculumMap.js';
 import ReteachCycle from '../../models/ReteachCycle.js';
 import { unitResultsService } from './unitResultsService.js';
 import { resolveRequestedAcademicYear } from '../../utils/academicYear.js';
+import { mapWithConcurrency } from '../../utils/concurrency.js';
 import { applyDepartmentScope } from '../../helpers/departmentScope.js';
 
 const toId = (value) => (value ? String(value._id || value) : '');
 
 const scopeKey = (classId, subjectId) => `${toId(classId)}:${toId(subjectId)}`;
-
-// The summary runs one evidence pass per class + subject; bounding the fan-out
-// keeps a large school from opening every source query at once.
-const forEachWithConcurrency = async (items, limit, worker) => {
-    const results = new Array(items.length);
-    let next = 0;
-    const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
-        while (next < items.length) {
-            const index = next;
-            next += 1;
-            results[index] = await worker(items[index], index);
-        }
-    });
-    await Promise.all(runners);
-    return results;
-};
 
 // A standard counts as met when every assessed student is at met: at least one
 // met and nobody not-yet. Insufficient-evidence students do not contradict it.
@@ -96,7 +81,9 @@ export const createAdminSummaryService = ({
         applyDepartmentScope(mapQuery, req.departmentId);
 
         const [pairResults, maps, openCycles] = await Promise.all([
-            forEachWithConcurrency(pairs, concurrency, (pair) => engine.getClassResults({
+            // One evidence pass per class + subject; the bound keeps a large
+            // school from opening every source query at once.
+            mapWithConcurrency(pairs, concurrency, (pair) => engine.getClassResults({
                 req,
                 classId: pair.classId,
                 subjectId: pair.subjectId,

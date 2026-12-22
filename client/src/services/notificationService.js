@@ -37,6 +37,18 @@ const notificationService = {
         return response.data;
     },
 
+    getUnreadTeacherMessages: async (limit) => {
+        const response = await api.get('/notifications', {
+            params: { type: 'student_practice_message', status: 'pending', limit },
+            skipErrorToast: true
+        });
+        return response.data.data.notifications;
+    },
+
+    markAsRead: async (id) => {
+        await api.patch(`/notifications/${id}/read`, null, { skipErrorToast: true });
+    },
+
     getGmailCleanupStatus: async () => {
         const response = await api.get('/notifications/gmail-cleanup/status');
         return response.data.data;

@@ -14,6 +14,8 @@ import {
     getUnitResults,
     getClassResults,
     getAdminSummary,
+    getTeacherSummary,
+    sendStudentMessages,
     getMisconceptionSummary,
     createReteachCycle,
     listReteachCycles,
@@ -87,8 +89,11 @@ import {
     narrativeQuerySchema,
     narrativeStudentParamSchema,
     narrativeAcceptBodySchema,
-    narrativeStudentBodySchema
+    narrativeStudentBodySchema,
+    teacherSummaryQuerySchema,
+    studentMessagesBodySchema
 } from '../validators/curriculumLoopValidators.js';
+import { clearTeacherSummaryAfterWrite } from '../services/curriculumLoop/teacherSummaryCache.js';
 
 const router = express.Router();
 
@@ -98,6 +103,7 @@ router.use(resolveDepartmentScope);
 
 export const curriculumLoopFeatureGate = requireFeature('curriculumLoop');
 router.use(curriculumLoopFeatureGate);
+router.use(clearTeacherSummaryAfterWrite);
 
 router.get(
     '/units',
@@ -153,6 +159,14 @@ router.get(
     authorize('admin', 'department_principal'),
     validateRequestSchema({ querySchema: adminSummaryQuerySchema }),
     getAdminSummary
+);
+
+// Every class the signed-in teacher has this year, for the teacher dashboard.
+router.get(
+    '/teacher-summary',
+    authorize('teacher'),
+    validateRequestSchema({ querySchema: teacherSummaryQuerySchema }),
+    getTeacherSummary
 );
 
 router.post(
@@ -224,6 +238,15 @@ router.patch(
         bodySchema: reteachCycleUpdateBodySchema
     }),
     updateReteachCycle
+);
+
+router.post(
+    '/reteach-cycles/:id/student-messages',
+    validateRequestSchema({
+        paramsSchema: reteachCycleIdParamSchema,
+        bodySchema: studentMessagesBodySchema
+    }),
+    sendStudentMessages
 );
 
 router.get(

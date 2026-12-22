@@ -1,0 +1,246 @@
+import {
+    buildQueueCards,
+    indexCyclesByStandard,
+    notYetPercent
+} from '../../../academicExcellence/TeacherAcademicExcellencePage/utils/decisionQueue.js';
+import { resolveAnswerOption } from '../../../academicExcellence/TeacherAcademicExcellencePage/utils/itemAnalysisView.js';
+
+// Turns the teacher summary into what each dashboard card shows. Which standard
+// needs a decision comes from the Academic Excellence queue rules, so the two
+// screens always agree.
+
+const DO_NEXT_LIMIT = 3;
+const MANY_STANDARDS = 2;
+
+const hasResults = (entry) => entry.status === 'ready';
+
+const openCycles = (entry) => entry.cycles.filter((cycle) => cycle.status === 'open');
+
+const studentsWithOutcome = (cycle, outcome) => (cycle.outcomes?.students || [])
+    .filter((student) => student.outcome === outcome)
+    .map((student) => student.studentId);
+
+const without = (ids, excluded) => ids.filter((id) => !excluded.includes(id));
+
+const standardLabel = (standard) => standard?.name || standard?.code || '';
+
+const sameClass = (entry, row) => (
+    entry.classId === String(row.class?._id || '') && entry.subjectId === String(row.subject?._id || '')
+);
+
+export const listClassFilters = (classes) => {
+    const names = new Map(classes.map((entry) => [entry.classId, entry.className]));
+    return [...names].map(([id, name]) => ({ id, name }));
+};
+
+export const filterByClass = (classes, classId) => (
+    classId ? classes.filter((entry) => entry.classId === classId) : classes
+);
+
+export const presentMissedQuestion = (question) => {
+    if (!question?.text) return null;
+    return {
+        text: question.text,
+        missed: question.missed,
+        answered: question.answered,
+        group: question.group,
+        commonWrongAnswer: resolveAnswerOption(question, question.commonWrongOption).text
+    };
+};
+
+const decisionCards = (entry) => buildQueueCards({
+    standards: entry.standards,
+    summaries: entry.standardSummaries,
+    cyclesByStandard: indexCyclesByStandard(entry.cycles)
+}).filter((card) => card.lane === 'needs_decision');
+
+const byUrgency = (a, b) => (
+    notYetPercent(b.summary) - notYetPercent(a.summary)
+    || b.summary.notYet - a.summary.notYet
+    || Number(b.standard.isPriority) - Number(a.standard.isPriority)
+);
+
+const toDoNextItem = ({ entry, standard, summary }) => ({
+    key: `${entry.classId}:${entry.subjectId}:${standard.id}`,
+    entry,
+    standardId: standard.id,
+    title: standardLabel(standard),
+    decision: summary.decision,
+    notYet: summary.notYet,
+    percent: notYetPercent(summary),
+    question: presentMissedQuestion(summary.missedQuestion)
+});
+
+/** The standards that most need a response, across the given classes. */
+export const selectDoNext = (classes, limit = DO_NEXT_LIMIT) => classes
+    .filter(hasResults)
+    .flatMap((entry) => decisionCards(entry).map(({ standard, summary }) => ({ entry, standard, summary })))
+    .sort(byUrgency)
+    .slice(0, limit)
+    .map(toDoNextItem);
+
+/** Students not yet there on several standards first, with the standards they miss. */
+const rankNotYetStudents = (entry, summaries = entry.standardSummaries) => {
+    const standardsByStudent = new Map();
+    for (const summary of summaries) {
+        for (const studentId of summary.notYetStudentIds) {
+            if (!standardsByStudent.has(studentId)) standardsByStudent.set(studentId, []);
+            standardsByStudent.get(studentId).push(summary.standardId);
+        }
+    }
+    const names = new Map(entry.students.map((student) => [student.id, student.name]));
+    return [...standardsByStudent]
+        .map(([studentId, standardIds]) => ({ studentId, name: names.get(studentId), standardIds }))
+        .sort((a, b) => b.standardIds.length - a.standardIds.length || a.name.localeCompare(b.name));
+};
+
+const studentsToSupport = (entry) => {
+    const supported = new Set(openCycles(entry).flatMap((cycle) => cycle.studentIds));
+    return rankNotYetStudents(entry)
+        .filter((student) => student.standardIds.length >= MANY_STANDARDS && !supported.has(student.studentId))
+        .map((student) => ({
+            kind: 'support',
+            entry,
+            studentId: student.studentId,
+            standardId: student.standardIds[0],
+            count: student.standardIds.length
+        }));
+};
+
+const studentsInRounds = (entry, kind, pickStudentIds) => openCycles(entry).flatMap((cycle) => (
+    pickStudentIds(cycle).map((studentId) => ({
+        kind, entry, studentId, standardId: cycle.standardId, cycleId: cycle.id
+    }))
+));
+
+const owesPractice = (cycle) => without(
+    studentsWithOutcome(cycle, 'practice_not_done'),
+    cycle.remindedStudentIds
+);
+
+const readyForRecheck = (cycle) => (
+    cycle.actionTypes.includes('practice') && !cycle.actionTypes.includes('recheck')
+        ? studentsWithOutcome(cycle, 'no_new_evidence')
+        : []
+);
+
+const deservesPraise = (cycle) => without(
+    studentsWithOutcome(cycle, 'met_after_support'),
+    cycle.praisedStudentIds
+);
+
+const CHECK_IN_SOURCES = [
+    studentsToSupport,
+    (entry) => studentsInRounds(entry, 'remind', owesPractice),
+    (entry) => studentsInRounds(entry, 'recheck', readyForRecheck),
+    (entry) => studentsInRounds(entry, 'praise', deservesPraise)
+];
+
+// One of each kind in turn, so good news and reminders are not buried under a
+// long list of students who need support.
+const interleave = (lists) => {
+    const longest = Math.max(0, ...lists.map((list) => list.length));
+    return Array.from({ length: longest }, (_, index) => lists.map((list) => list[index]))
+        .flat()
+        .filter(Boolean);
+};
+
+/** Students to talk to, one line per student and class, each with a reason and one next step. */
+export const selectCheckIns = (classes) => {
+    const ready = classes.filter(hasResults);
+    const seen = new Set();
+    return interleave(CHECK_IN_SOURCES.map((source) => ready.flatMap(source)))
+        .map((item) => ({
+            ...item,
+            key: `${item.entry.classId}:${item.entry.subjectId}:${item.studentId}`,
+            name: item.entry.students.find((student) => student.id === item.studentId)?.name
+        }))
+        .filter((item) => {
+            if (!item.name || seen.has(item.key)) return false;
+            seen.add(item.key);
+            return true;
+        });
+};
+
+const roundStatus = (cycle) => {
+    if (!cycle.outcomes) return 'unknown';
+    if (cycle.outcomes.readyToClose) return 'ready_to_close';
+    if (cycle.actionTypes.includes('recheck')) return 'recheck_sent';
+    if (!cycle.actionTypes.includes('practice')) return 'started';
+    return cycle.outcomes.counts.practiceNotDone > 0 ? 'practising' : 'recheck_next';
+};
+
+/** Open support rounds with their before and now, plus the total that met the standard. */
+export const summarizeSupport = (classes) => {
+    const rounds = classes.filter(hasResults).flatMap((entry) => openCycles(entry).map((cycle) => ({
+        id: cycle.id,
+        entry,
+        standardId: cycle.standardId,
+        title: standardLabel(entry.standards.find((standard) => standard.id === cycle.standardId)),
+        before: cycle.baselineNotYet,
+        now: cycle.outcomes
+            ? cycle.outcomes.students.filter((student) => student.level === 'not_yet').length
+            : null,
+        status: roundStatus(cycle),
+        counts: cycle.outcomes?.counts
+    })));
+    const total = (key) => rounds.reduce((sum, round) => sum + (round.counts?.[key] || 0), 0);
+    return { rounds, supported: total('supported'), met: total('metAfterSupport') };
+};
+
+/** How the scores of a class are spread over the levels, for the standards in its unit. */
+export const classLevels = (entry) => {
+    const levels = { notYet: 0, approaching: 0, meets: 0, exceeds: 0 };
+    for (const summary of entry.standardSummaries) {
+        levels.notYet += summary.notYet;
+        levels.approaching += summary.approaching;
+        levels.meets += summary.met - summary.exceeds;
+        levels.exceeds += summary.exceeds;
+    }
+    const total = levels.notYet + levels.approaching + levels.meets + levels.exceeds;
+    return {
+        levels,
+        total,
+        therePercent: total > 0 ? Math.round(((levels.meets + levels.exceeds) / total) * 100) : 0
+    };
+};
+
+/** What helps the teacher walk into this timetable period prepared; null when it is not their class in Academic Excellence. */
+export const prepareNextClass = (classes, row) => {
+    const entry = row ? classes.find((candidate) => sameClass(candidate, row)) : null;
+    if (!entry) return null;
+    if (!hasResults(entry)) return { entry, students: [], question: null, reminders: [], group: null };
+
+    const ranked = rankNotYetStudents(entry);
+    const several = ranked.filter((student) => student.standardIds.length >= MANY_STANDARDS);
+    const [topCard] = decisionCards(entry).sort(byUrgency);
+    const practiceRounds = openCycles(entry).filter((cycle) => (
+        cycle.outcomes && cycle.actionTypes.includes('practice')
+    ));
+
+    return {
+        entry,
+        students: several.length > 0 ? several : ranked,
+        onSeveralStandards: several.length > 0,
+        question: presentMissedQuestion(topCard?.summary.missedQuestion),
+        practice: practiceRounds.length > 0 ? {
+            given: practiceRounds.reduce((sum, cycle) => sum + cycle.outcomes.counts.supported, 0),
+            waiting: practiceRounds.reduce((sum, cycle) => sum + cycle.outcomes.counts.practiceNotDone, 0)
+        } : null,
+        reminders: practiceRounds
+            .map((cycle) => ({ cycleId: cycle.id, studentIds: owesPractice(cycle) }))
+            .filter((reminder) => reminder.studentIds.length > 0),
+        group: topCard && entry.unitKey ? {
+            standard: topCard.standard,
+            studentIds: topCard.summary.notYetStudentIds
+        } : null
+    };
+};
+
+export const academicExcellenceLink = ({ entry, standardId, studentId }) => {
+    const params = new URLSearchParams({ classId: entry.classId, subjectId: entry.subjectId });
+    if (entry.unitKey) params.set('unitKey', entry.unitKey);
+    if (standardId) params.set('standardId', standardId);
+    if (studentId) params.set('studentId', studentId);
+    return `/portal/teacher-academic-excellence?${params}`;
+};

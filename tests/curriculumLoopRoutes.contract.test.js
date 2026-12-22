@@ -148,6 +148,22 @@ test('the admin summary route is staff-only and validated', async () => {
     assert.equal(admin.passed, true);
 });
 
+test('the teacher summary route is for teachers and validated', async () => {
+    const route = curriculumLoopRouter.stack.find(
+        (layer) => layer.route?.path === '/teacher-summary' && layer.route.methods?.get
+    );
+    assert.ok(route, 'GET /teacher-summary must be mounted on the loop router');
+    assert.ok(route.route.stack.length >= 3, 'authorize, validation and handler must be mounted');
+
+    const authorizeLayer = route.route.stack[0].handle;
+    for (const role of ['student', 'parent']) {
+        const refused = await runGate(authorizeLayer, { user: { role } });
+        assert.equal(refused.statusCode, 403);
+    }
+    const teacher = await runGate(authorizeLayer, { user: { role: 'teacher' } });
+    assert.equal(teacher.passed, true);
+});
+
 const unitRoutes = [
     ['GET', '/units/:unitKey/hub'],
     ['GET', '/units/:unitKey/results'],
@@ -167,6 +183,7 @@ const unitRoutes = [
     ['GET', '/reteach-cycles'],
     ['GET', '/reteach-cycles/:id'],
     ['PATCH', '/reteach-cycles/:id'],
+    ['POST', '/reteach-cycles/:id/student-messages'],
     ['GET', '/reteach-cycles/:id/support-pack'],
     ['POST', '/reteach-cycles/:id/support-pack'],
     ['GET', '/reteach-cycles/:id/support-prompt'],

@@ -44,6 +44,12 @@ export default function SchoolAdminDashboard() {
                 overflowX: 'hidden',
             }}
         >
+            <div className="admin-glow" aria-hidden="true">
+                <span className="admin-glow-spot is-amber" />
+                <span className="admin-glow-spot is-pink" />
+                <span className="admin-glow-spot is-cyan" />
+                <span className="admin-glow-spot is-purple" />
+            </div>
             <AdminDashboardHeader
                 title={t('adminDashboard:header.title')}
                 subtitle={t('adminDashboard:header.subtitle', { firstName: user?.firstName || '' })}

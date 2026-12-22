@@ -11,6 +11,8 @@ const AcademicExcellenceDecisionScreen = () => {
   const requestedClassId = searchParams.get('classId') || '';
   const requestedSubjectId = searchParams.get('subjectId') || '';
   const requestedUnitKey = searchParams.get('unitKey') || '';
+  const requestedStandardId = searchParams.get('standardId') || '';
+  const requestedStudentId = searchParams.get('studentId') || '';
   const requestedAcademicYear = searchParams.get('academicYear') || '';
 
   const {
@@ -115,6 +117,8 @@ const AcademicExcellenceDecisionScreen = () => {
         onSelectClass={selectClass}
         onSelectSubject={setSelectedSubjectId}
         initialUnitKey={requestedUnitKey}
+        initialStandardId={requestedStandardId}
+        initialStudentId={requestedStudentId}
         academicYear={requestedAcademicYear}
       />
     </div>

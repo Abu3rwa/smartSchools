@@ -1,8 +1,84 @@
-/* School Admin Dashboard — flat, single-screen layout */
+/* School Admin Dashboard — glass cards over a slowly drifting glow */
 
 .admin-dashboard-page {
+    --admin-panel-pad: 1.25rem;
+    --admin-gap: 1rem;
+    --admin-radius: var(--radius-lg, 16px);
+    --admin-glow-strength: 30%;
+
+    position: relative;
+    /* Keeps the negative z-index glow above the page background. */
+    isolation: isolate;
     min-width: 0;
     color: var(--text-primary, #0f172a);
+}
+
+[data-theme="light"] .admin-dashboard-page {
+    --admin-glow-strength: 26%;
+}
+
+/* Animated background */
+.admin-glow {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.admin-glow-spot {
+    position: absolute;
+    width: max(46vw, 26rem);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(
+        circle,
+        color-mix(in srgb, var(--admin-glow-color) var(--admin-glow-strength), transparent) 0%,
+        transparent 68%
+    );
+    animation: admin-glow-drift 20s ease-in-out infinite alternate;
+}
+
+.admin-glow-spot.is-amber {
+    --admin-glow-color: var(--accent-amber);
+    --admin-glow-shift: 14%, 12%;
+    inset-block-start: -12%;
+    inset-inline-start: 2%;
+    animation-duration: 18s;
+}
+
+.admin-glow-spot.is-pink {
+    --admin-glow-color: var(--accent-pink);
+    --admin-glow-shift: -16%, 14%;
+    inset-block-start: -8%;
+    inset-inline-end: -8%;
+    animation-duration: 22s;
+}
+
+.admin-glow-spot.is-cyan {
+    --admin-glow-color: var(--accent-cyan);
+    --admin-glow-shift: 12%, -16%;
+    inset-block-end: -22%;
+    inset-inline-start: 14%;
+    animation-duration: 24s;
+}
+
+.admin-glow-spot.is-purple {
+    --admin-glow-color: var(--accent-purple);
+    --admin-glow-shift: -14%, -12%;
+    inset-block-end: -16%;
+    inset-inline-end: 4%;
+    animation-duration: 20s;
+}
+
+@keyframes admin-glow-drift {
+    from {
+        transform: translate(0, 0) scale(1);
+    }
+
+    to {
+        transform: translate(var(--admin-glow-shift)) scale(1.12);
+    }
 }
 
 /* Header */
@@ -12,7 +88,7 @@
     justify-content: space-between;
     gap: 1rem;
     flex-wrap: wrap;
-    margin-bottom: 1.25rem;
+    margin-bottom: 1.5rem;
 }
 
 .admin-header-main {
@@ -24,16 +100,16 @@
     align-items: center;
     gap: 0.4rem;
     font-size: 0.75rem;
-    color: var(--text-muted, #64748b);
+    color: var(--text-secondary, #475569);
     margin-bottom: 0.35rem;
 }
 
 .admin-dashboard-title {
     margin: 0;
-    font-size: 1.5rem;
+    font-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
     font-weight: 700;
-    line-height: 1.25;
-    letter-spacing: -0.01em;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
     color: var(--text-primary, #0f172a);
 }
 
@@ -50,42 +126,59 @@
 }
 
 .admin-quick-link {
-    padding: 0.4rem 0.85rem;
-    border: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
-    border-radius: 999px;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--text-secondary, #475569);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0.5rem 1.1rem;
+    border: 1px solid var(--border-color-hover, rgba(0, 0, 0, 0.16));
+    border-radius: var(--radius-md, 10px);
+    background: var(--bg-card, #ffffff);
+    box-shadow: var(--shadow-sm);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-primary, #0f172a);
     text-decoration: none;
-    transition: color 0.15s, border-color 0.15s, background 0.15s;
+    transition: color 0.15s, border-color 0.15s, background 0.15s, transform 0.15s;
 }
 
 .admin-quick-link:hover {
-    color: var(--primary);
+    color: var(--text-accent);
     border-color: var(--primary);
-    background: var(--bg-tertiary, #f0f2f5);
+    background: var(--bg-card-hover, #f0f2f5);
+    transform: translateY(-1px);
 }
 
 /* Layout */
 .admin-dashboard-grid {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: var(--admin-gap);
 }
 
 .admin-charts-row {
     display: grid;
     grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-    gap: 1rem;
+    gap: var(--admin-gap);
 }
 
 /* Surface */
-.admin-panel {
+:where(.admin-dashboard-page) :is(.admin-panel, .admin-kpi) {
     min-width: 0;
-    padding: 1rem 1.15rem;
-    background: var(--bg-card, #ffffff);
+    padding: var(--admin-panel-pad);
+    background: color-mix(in srgb, var(--bg-card, #ffffff) 72%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
     border: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
-    border-radius: var(--radius-lg, 16px);
+    border-radius: var(--admin-radius);
+    box-shadow: var(--shadow-md);
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+:where(.admin-dashboard-page) :is(.admin-panel, .admin-kpi):hover {
+    transform: translateY(-2px);
+    border-color: var(--primary);
+    box-shadow: var(--shadow-lg);
 }
 
 .admin-panel-head {
@@ -105,7 +198,7 @@
 
 .admin-panel-hint {
     font-size: 0.75rem;
-    color: var(--text-muted, #64748b);
+    color: var(--text-secondary, #475569);
 }
 
 .admin-text-link {
@@ -114,7 +207,7 @@
     gap: 0.25rem;
     font-size: 0.8125rem;
     font-weight: 500;
-    color: var(--primary);
+    color: var(--text-accent);
     text-decoration: none;
     white-space: nowrap;
 }
@@ -131,32 +224,63 @@
     color: var(--text-muted, #64748b);
 }
 
-/* KPI strip */
+/* Key figure cards */
 .admin-kpi-strip {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    background: var(--bg-card, #ffffff);
-    border: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
-    border-radius: var(--radius-lg, 16px);
-    overflow: hidden;
+    gap: var(--admin-gap);
 }
 
 .admin-kpi {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-    padding: 1rem 1.25rem;
-    border-inline-start: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    gap: 0.25rem 0.75rem;
 }
 
-.admin-kpi:first-child {
-    border-inline-start: none;
+.admin-kpi-label,
+.admin-kpi-value {
+    grid-column: 1;
+}
+
+.admin-kpi-meta,
+.admin-kpi .admin-skeleton-line {
+    grid-column: 1 / -1;
+}
+
+.admin-kpi-icon {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-md, 10px);
+    background: color-mix(in srgb, var(--admin-kpi-accent) 16%, transparent);
+    color: var(--admin-kpi-accent);
+}
+
+.admin-kpi-icon.is-students {
+    --admin-kpi-accent: var(--accent-amber);
+}
+
+.admin-kpi-icon.is-classes {
+    --admin-kpi-accent: var(--accent-purple);
+}
+
+.admin-kpi-icon.is-teachers {
+    --admin-kpi-accent: var(--accent-cyan);
+}
+
+.admin-kpi-icon.is-attendance {
+    --admin-kpi-accent: var(--accent-pink);
 }
 
 .admin-kpi-label {
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 500;
-    color: var(--text-muted, #64748b);
+    color: var(--text-secondary, #475569);
 }
 
 .admin-kpi-value {
@@ -176,15 +300,10 @@
 .admin-kpi--linked {
     text-decoration: none;
     color: inherit;
-    transition: background 0.15s;
-}
-
-.admin-kpi--linked:hover {
-    background: var(--bg-tertiary, #f0f2f5);
 }
 
 .admin-kpi--linked:hover .admin-kpi-value {
-    color: var(--primary);
+    color: var(--text-accent);
 }
 
 /* Today strip */
@@ -201,11 +320,11 @@
     align-items: center;
     padding: 0.15rem 0.6rem;
     border-radius: 999px;
-    border: 1px solid var(--accent-amber, #d97706);
+    border: 1px solid color-mix(in srgb, var(--text-accent) 45%, transparent);
     background: rgba(245, 158, 11, 0.1);
     font-size: 0.75rem;
     font-weight: 600;
-    color: var(--accent-amber, #d97706);
+    color: var(--text-accent);
     text-decoration: none;
     white-space: nowrap;
     transition: background 0.15s;
@@ -285,11 +404,11 @@
     gap: 0.75rem;
     flex-wrap: wrap;
     font-size: 0.75rem;
-    color: var(--text-muted, #64748b);
+    color: var(--text-secondary, #475569);
 }
 
 .admin-today-missing {
-    color: var(--accent-amber, #d97706);
+    color: var(--text-accent);
 }
 
 .admin-today-rate {
@@ -304,17 +423,25 @@
     margin: 0 -0.25rem -0.25rem;
 }
 
-/* Enrollment bars */
-.admin-bars {
+.admin-panel-chart {
     display: flex;
     flex-direction: column;
-    gap: 0.55rem;
+}
+
+/* Enrollment bars: rows share the full card height */
+.admin-bars {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
 .admin-bar-row {
+    flex: 1;
+    min-height: 1.75rem;
     display: grid;
     grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr) auto;
     align-items: center;
@@ -340,7 +467,7 @@
     display: block;
     height: 100%;
     border-radius: 999px;
-    background: var(--primary);
+    background: var(--primary-500);
 }
 
 .admin-bar-value {
@@ -351,40 +478,55 @@
     color: var(--text-primary, #0f172a);
 }
 
-/* Table */
-.admin-panel-table {
-    padding-bottom: 0.35rem;
+/* Table: header band and rows run edge to edge */
+.admin-dashboard-page .admin-panel-table {
+    padding: 0;
+    overflow: hidden;
 }
 
-.admin-table-wrap {
+.admin-panel-table .admin-panel-head {
+    margin: 0;
+    padding: var(--admin-panel-pad);
+}
+
+.admin-dashboard-page .admin-table-wrap {
     overflow-x: auto;
 }
 
-.admin-table {
+.admin-dashboard-page .admin-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
 }
 
-.admin-table th {
-    padding: 0 0 0.5rem;
-    border-bottom: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
-    font-size: 0.75rem;
-    font-weight: 500;
+.admin-dashboard-page .admin-table th,
+.admin-dashboard-page .admin-table td {
+    padding: 0.85rem var(--admin-panel-pad);
     text-align: start;
-    color: var(--text-muted, #64748b);
     white-space: nowrap;
 }
 
-.admin-table td {
-    padding: 0.5rem 0;
+.admin-dashboard-page .admin-table th {
+    padding-block: 0.65rem;
+    border-block: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
+    background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary, #475569);
+}
+
+.admin-dashboard-page .admin-table td {
     border-bottom: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
     color: var(--text-primary, #0f172a);
-    white-space: nowrap;
+    transition: background 0.15s;
 }
 
-.admin-table tbody tr:last-child td {
+.admin-dashboard-page .admin-table tbody tr:last-child td {
     border-bottom: none;
+}
+
+.admin-dashboard-page .admin-table tbody tr:hover td {
+    background: color-mix(in srgb, var(--primary) 8%, transparent);
 }
 
 .admin-table-name {
@@ -394,12 +536,12 @@
 }
 
 .admin-table-name:hover {
-    color: var(--primary);
+    color: var(--text-accent);
     text-decoration: underline;
 }
 
-.admin-table-muted {
-    color: var(--text-muted, #64748b);
+.admin-dashboard-page .admin-table-muted {
+    color: var(--text-secondary, #475569);
     font-variant-numeric: tabular-nums;
 }
 
@@ -442,6 +584,7 @@
 .admin-skeleton-panel {
     height: 96px;
     border: none;
+    border-radius: var(--admin-radius);
 }
 
 .admin-skeleton-panel.is-tall {
@@ -508,19 +651,30 @@
     .admin-kpi-strip {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-
-    .admin-kpi:nth-child(3) {
-        border-inline-start: none;
-    }
-
-    .admin-kpi:nth-child(n + 3) {
-        border-block-start: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
-    }
 }
 
 @media (max-width: 599px) {
+    .admin-dashboard-page {
+        --admin-panel-pad: 1rem;
+        --admin-gap: 0.75rem;
+    }
+
     .admin-kpi {
-        padding: 0.85rem 1rem;
+        column-gap: 0.5rem;
+    }
+
+    .admin-kpi-icon {
+        width: 36px;
+        height: 36px;
+    }
+
+    .admin-quick-links {
+        width: 100%;
+    }
+
+    .admin-quick-link {
+        flex: 1 1 auto;
+        padding-inline: 0.75rem;
     }
 
     .admin-kpi-value {
@@ -537,8 +691,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .admin-glow-spot,
     .admin-skeleton-line,
     .admin-skeleton-panel {
         animation: none;
+    }
+
+    .admin-dashboard-page :is(.admin-panel, .admin-kpi, .admin-quick-link) {
+        transition: none;
+    }
+
+    .admin-dashboard-page :is(.admin-panel, .admin-kpi, .admin-quick-link):hover {
+        transform: none;
     }
 }

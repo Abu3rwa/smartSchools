@@ -1,0 +1,83 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { HiOutlineEmojiHappy, HiOutlineUsers } from 'react-icons/hi';
+import SectionCard from '../SectionCard';
+import { toneVar } from '../../constants';
+import { academicExcellenceLink } from '../../utils/improvementModel';
+import { getInitial } from '../../utils/teacherDashboardPresentation';
+import { EmptyNote } from './StatusBlocks';
+
+const SHORT_LIST = 5;
+const TONES = { support: 'red', remind: 'amber', recheck: 'blue', praise: 'emerald' };
+const MESSAGE_KINDS = { remind: 'practice_reminder', praise: 'well_done' };
+
+const CheckInAction = ({ item, sendingKey, onSend, t }) => {
+    const label = t(`actions.${item.kind}`);
+    const accessibleLabel = `${label}: ${item.name}`;
+    const kind = MESSAGE_KINDS[item.kind];
+
+    if (!kind) {
+        return (
+            <Link className="ti-btn outline small" to={academicExcellenceLink(item)} aria-label={accessibleLabel}>
+                {label}
+            </Link>
+        );
+    }
+    return (
+        <button
+            type="button"
+            className="ti-btn outline small"
+            aria-label={accessibleLabel}
+            disabled={Boolean(sendingKey)}
+            onClick={() => onSend({
+                key: item.key,
+                kind,
+                groups: [{ cycleId: item.cycleId, studentIds: [item.studentId] }]
+            })}
+        >
+            {sendingKey === item.key ? t('sending') : label}
+        </button>
+    );
+};
+
+const CheckInCard = ({ items, sendingKey, onSend }) => {
+    const { t } = useTranslation('dashboard', { keyPrefix: 'teacherDashboard.improvement.checkIn' });
+    const [showAll, setShowAll] = useState(false);
+    const visible = showAll ? items : items.slice(0, SHORT_LIST);
+
+    return (
+        <SectionCard
+            title={t('title')}
+            icon={HiOutlineUsers}
+            tone="pink"
+            action={items.length > SHORT_LIST && (
+                <button
+                    type="button"
+                    className="td-link ti-toggle"
+                    aria-expanded={showAll}
+                    onClick={() => setShowAll((value) => !value)}
+                >
+                    {showAll ? t('showLess') : t('showAll', { total: items.length })}
+                </button>
+            )}
+        >
+            {items.length === 0 ? <EmptyNote icon={HiOutlineEmojiHappy}>{t('empty')}</EmptyNote> : (
+                <ul className="ti-people">
+                    {visible.map((item) => (
+                        <li key={item.key} style={{ '--tone': toneVar(TONES[item.kind]) }}>
+                            <span className="td-init" aria-hidden="true">{getInitial(item.name)}</span>
+                            <div className="ti-person">
+                                <strong><bdi>{item.name}</bdi></strong>
+                                <span><bdi>{item.entry.className}</bdi>{` · ${t(`reasons.${item.kind}`, { count: item.count })}`}</span>
+                            </div>
+                            <CheckInAction item={item} sendingKey={sendingKey} onSend={onSend} t={t} />
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </SectionCard>
+    );
+};
+
+export default CheckInCard;

@@ -18,6 +18,8 @@ import { standardLiveGroupService } from '../services/curriculumLoop/standardLiv
 import { standardLevelOverrideService } from '../services/curriculumLoop/standardLevelOverrideService.js';
 import { currentUnitService } from '../services/curriculumLoop/currentUnitService.js';
 import { adminSummaryService } from '../services/curriculumLoop/adminSummaryService.js';
+import { teacherSummaryService } from '../services/curriculumLoop/teacherSummaryService.js';
+import { studentMessageService } from '../services/curriculumLoop/studentMessageService.js';
 import { lastSeenService } from '../services/curriculumLoop/lastSeenService.js';
 import { standardEvidenceSetAsideService } from '../services/curriculumLoop/standardEvidenceSetAsideService.js';
 import { standardQuestionFlagService } from '../services/curriculumLoop/standardQuestionFlagService.js';
@@ -79,6 +81,8 @@ export const createCurriculumLoopController = ({
     overrideService = standardLevelOverrideService,
     currentUnit = currentUnitService,
     summaryService = adminSummaryService,
+    teacherSummary = teacherSummaryService,
+    studentMessages = studentMessageService,
     visitService = lastSeenService,
     setAsideStore = standardEvidenceSetAsideService,
     questionFlagStore = standardQuestionFlagService,
@@ -144,6 +148,17 @@ export const createCurriculumLoopController = ({
         req,
         academicYear: req.query.academicYear,
         viewPeriod: req.query.period
+    })),
+    getTeacherSummaryController: createJsonHandler(200, ({ req }) => teacherSummary.getSummary({
+        req,
+        academicYear: req.query.academicYear,
+        refresh: req.query.refresh === '1'
+    })),
+    sendStudentMessagesController: createJsonHandler(201, ({ req }) => studentMessages.send({
+        req,
+        cycleId: req.params.id,
+        kind: req.body.kind,
+        studentIds: req.body.studentIds
     })),
     getMisconceptionSummaryController: createJsonHandler(200, ({ req }) => misconceptionService.getSummary({
         req,
@@ -376,6 +391,8 @@ export const {
     getUnitResultsController: getUnitResults,
     getClassResultsController: getClassResults,
     getAdminSummaryController: getAdminSummary,
+    getTeacherSummaryController: getTeacherSummary,
+    sendStudentMessagesController: sendStudentMessages,
     getMisconceptionSummaryController: getMisconceptionSummary,
     createReteachCycleController: createReteachCycle,
     listReteachCyclesController: listReteachCycles,

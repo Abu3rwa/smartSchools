@@ -4,6 +4,7 @@ import {
     IMPORT_STANDARD_DECISION_ACTIONS,
     RETEACH_ACTION_TYPES,
     RETEACH_CYCLE_DECISIONS,
+    STUDENT_MESSAGE_KINDS,
     UNIT_ASSESSMENT_ROLES,
     UNIT_ASSESSMENT_SOURCE_TYPES,
     UNIT_RESOURCE_KINDS
@@ -52,6 +53,10 @@ export const curriculumUnitsQuerySchema = z.object({
 export const adminSummaryQuerySchema = z.object({
     academicYear: z.string().trim().min(4).max(20).optional()
 }).passthrough();
+
+export const teacherSummaryQuerySchema = adminSummaryQuerySchema.extend({
+    refresh: z.literal('1').optional()
+});
 
 export const curriculumMapIdParamSchema = z.object({
     mapId: objectIdString
@@ -178,6 +183,11 @@ export const standardHistoryQuerySchema = curriculumUnitsQuerySchema.extend({
 });
 
 export const standardLiveGroupBodySchema = z.object({
+    studentIds: z.array(objectIdString).min(1, 'Choose at least one student').max(200)
+}).passthrough();
+
+export const studentMessagesBodySchema = z.object({
+    kind: z.enum(Object.values(STUDENT_MESSAGE_KINDS)),
     studentIds: z.array(objectIdString).min(1, 'Choose at least one student').max(200)
 }).passthrough();
 

@@ -4,6 +4,7 @@ import { useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
 import StudentDashboardHeader from "./components/StudentDashboardHeader";
 import StudentSectionCard from "./components/StudentSectionCard";
+import TeacherMessages from "./components/TeacherMessages";
 import { selectSchoolFeatures } from "../../../../store/slices/schoolFeaturesSlice";
 import { selectUser } from "../../../../store/slices/authSlice";
 import { studentNavLinks } from "./utils/studentNavLinks";
@@ -40,6 +41,8 @@ const StudentDashboardPage = () => {
   return (
     <div className="student-dashboard">
       {/* <StudentDashboardHeader firstName={firstName} /> */}
+
+      <TeacherMessages />
 
       <div className="student-dashboard-sections">
         {sections.map((section) => (

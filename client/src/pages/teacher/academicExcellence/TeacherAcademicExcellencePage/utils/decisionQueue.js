@@ -83,6 +83,31 @@ export const coverageShort = (summary = {}) => (
   summary?.coverage && summary.coverage.enough === false ? count(summary.coverage.needed) : 0
 );
 
+const cycleRank = (cycle) => (cycle.status === 'open' ? 2 : 1);
+
+const isNewerRecord = (cycle, existing) => (
+  cycleRank(cycle) > cycleRank(existing)
+  || (cycleRank(cycle) === cycleRank(existing) && String(cycle.createdAt || '') > String(existing.createdAt || ''))
+);
+
+// Moving on (or extending) named students is a record for those students only;
+// it never stands for the whole standard's decision.
+const isForNamedStudentsOnly = (cycle) => (
+  (cycle.decision === 'move_on' || cycle.decision === 'extend') && cycle.studentIds?.length > 0
+);
+
+// The one round that speaks for each standard: an open one first, then the newest.
+export const indexCyclesByStandard = (cycles) => {
+  const byStandard = new Map();
+  for (const cycle of Array.isArray(cycles) ? cycles : []) {
+    if (!cycle || cycle.status === 'undone' || isForNamedStudentsOnly(cycle)) continue;
+    const key = String(cycle.standardId);
+    const existing = byStandard.get(key);
+    if (!existing || isNewerRecord(cycle, existing)) byStandard.set(key, cycle);
+  }
+  return byStandard;
+};
+
 // One student with a score is enough to suggest a response.
 export const laneForStandard = ({ summary, cycle } = {}) => {
   const assessed = assessedOf(summary);

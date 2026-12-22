@@ -188,6 +188,23 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
+    async getTeacherSummary({ academicYear, refresh = false }) {
+        const params = {};
+        if (academicYear) params.academicYear = academicYear;
+        if (refresh) params.refresh = '1';
+        const response = await api.get('/curriculum-loop/teacher-summary', { params, skipErrorToast: true });
+        return toData(response);
+    },
+
+    async sendStudentMessages({ cycleId, kind, studentIds }) {
+        const response = await api.post(
+            `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}/student-messages`,
+            { kind, studentIds },
+            { skipErrorToast: true }
+        );
+        return toData(response);
+    },
+
     async listReteachCycles({ classId, subjectId, academicYear, unitKey, standardId }) {
         const params = scopeParams({ classId, subjectId, academicYear });
         if (unitKey) params.unitKey = unitKey;

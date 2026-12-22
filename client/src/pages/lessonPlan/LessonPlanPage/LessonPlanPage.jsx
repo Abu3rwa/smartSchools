@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { HiOutlinePlus, HiOutlineUpload, HiOutlineDownload, HiOutlineClipboardCopy } from 'react-icons/hi';
 import { buildLessonPlanCsvPrompt } from '../../../utils/lessonPlanCsvPrompt.js';
 import { readReteachLessonParams } from '../../../utils/reteachPrefill.js';
+import { readNewLessonParams } from '../../../utils/newLessonPrefill.js';
 import lessonService from '../../../services/lessonService.js';
 import curriculumLoopService from '../../../services/curriculumLoopService.js';
 import ImportLessonPlansModal from '../../../components/lessonPlan/ImportLessonPlansModal.jsx';
@@ -85,11 +86,13 @@ const LessonPlanPage = () => {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const [initialReteachPlan] = useState(() => readReteachLessonParams(searchParams));
+  const [initialNewLesson] = useState(() => readNewLessonParams(searchParams));
+  const hasPrefill = initialReteachPlan.active || initialNewLesson.active;
   const pendingReteachRef = useRef(
     initialReteachPlan.active ? initialReteachPlan.cycleId : null
   );
 
-  const [showModal, setShowModal] = useState(Boolean(initialReteachPlan.active));
+  const [showModal, setShowModal] = useState(hasPrefill);
   const [showImportModal, setShowImportModal] = useState(false);
 
   const handleCopyAiPrompt = async () => {
@@ -112,6 +115,7 @@ const LessonPlanPage = () => {
   const [editingId, setEditingId] = useState(null);
   const [formData, setFormData] = useState(() => ({
     ...getInitialFormData(),
+    ...(initialNewLesson.active ? initialNewLesson.formData : {}),
     ...(initialReteachPlan.active ? initialReteachPlan.formData : {})
   }));
   const [generatingSection, setGeneratingSection] = useState(false);
@@ -133,10 +137,10 @@ const LessonPlanPage = () => {
   // The prefill is read once from the URL; clearing it keeps a refresh or a
   // later "New lesson" click from reopening the reteach lesson.
   useEffect(() => {
-    if (initialReteachPlan.active) {
+    if (hasPrefill) {
       setSearchParams({}, { replace: true });
     }
-  }, [initialReteachPlan.active, setSearchParams]);
+  }, [hasPrefill, setSearchParams]);
 
   const checkAndPromptDraft = (lesson = null) => {
     const draft = getAvailableDraft(lesson?.updatedAt);

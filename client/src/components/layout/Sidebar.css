@@ -252,6 +252,28 @@
   margin: var(--spacing-xs) var(--spacing-sm);
 }
 
+/* The rail has no section titles, so a folded section would leave only its
+   divider and gap behind. */
+.sidebar.collapsed .sidebar-section-collapsed {
+  display: none;
+}
+
+/* The first section still showing needs neither a divider nor a gap above it. */
+.sidebar.collapsed
+  .sidebar-nav-section:not(
+    .sidebar-nav-section:not(.sidebar-section-collapsed) ~ .sidebar-nav-section
+  ) {
+  margin-top: 0;
+}
+
+.sidebar.collapsed
+  .sidebar-nav-section:not(
+    .sidebar-nav-section:not(.sidebar-section-collapsed) ~ .sidebar-nav-section
+  )
+  .sidebar-section-divider {
+  display: none;
+}
+
 .sidebar-section-title {
   position: sticky;
   top: 0;

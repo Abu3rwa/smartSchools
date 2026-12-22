@@ -144,6 +144,171 @@
       },
       "classAverage": "المتوسط",
       "classes": "حصص"
+    },
+    "improvement": {
+      "header": {
+        "doNext_zero": "لا خطوات تالية",
+        "doNext_one": "خطوة تالية واحدة",
+        "doNext_two": "خطوتان تاليتان",
+        "doNext_few": "{{count}} خطوات تالية",
+        "doNext_many": "{{count}} خطوة تالية",
+        "doNext_other": "{{count}} خطوة تالية",
+        "inbox": "البريد",
+        "subRequests": "طلبات البديل"
+      },
+      "filter": {
+        "label": "اختر صفًا",
+        "all": "كل الصفوف"
+      },
+      "status": {
+        "failed": "تعذر تحميل نتائج صفوفك.",
+        "someFailed": "تعذر تحميل نتائج ⁨{{classes}}⁩.",
+        "retry": "إعادة المحاولة"
+      },
+      "nextClass": {
+        "title": "استعد لحصتك التالية",
+        "runningTitle": "حصتك الآن",
+        "sitWith": "ابدأ بالجلوس مع هؤلاء الطلاب",
+        "severalStandards": "غير متحقق في معيارين أو أكثر",
+        "oneStandard": "غير متحقق في معيار واحد",
+        "more_zero": "لا مزيد",
+        "more_one": "وطالب آخر",
+        "more_two": "وطالبان آخران",
+        "more_few": "و{{count}} طلاب آخرين",
+        "more_many": "و{{count}} طالبًا آخر",
+        "more_other": "و{{count}} طالبًا آخر",
+        "missedQuestion": "أكثر سؤال أخطأ فيه الطلاب",
+        "missedByNotYet": "أخطأ فيه {{missed}} من {{answered}} أجابوا ولم يتحققوا بعد",
+        "missedByClass": "خطأ في {{missed}} من {{answered}} إجابات",
+        "practiceGiven": "التدريب الذي أعطيته",
+        "practiceDone": "أنجز {{done}} من {{given}}",
+        "practiceWaiting_zero": "أنجزه الجميع",
+        "practiceWaiting_one": "بقي طالب واحد",
+        "practiceWaiting_two": "بقي طالبان",
+        "practiceWaiting_few": "بقي {{count}} طلاب",
+        "practiceWaiting_many": "بقي {{count}} طالبًا",
+        "practiceWaiting_other": "بقي {{count}} طالبًا",
+        "practiceAllDone": "أنجزه الجميع",
+        "openLessonPlan": "فتح خطة الدرس",
+        "planLessons": "خطط لدروسك",
+        "makeGroup": "إنشاء مجموعة مباشرة",
+        "remind_zero": "تذكير الطلاب",
+        "remind_one": "تذكير طالب واحد",
+        "remind_two": "تذكير طالبين",
+        "remind_few": "تذكير {{count}} طلاب",
+        "remind_many": "تذكير {{count}} طالبًا",
+        "remind_other": "تذكير {{count}} طالبًا",
+        "seeResults": "عرض نتائج الصف",
+        "failed": "تعذر تحميل نتائج هذا الصف.",
+        "noResults": "لا درجات لهذا الصف بعد. اختبار قصير يوضح من يحتاج إلى مساعدة."
+      },
+      "doNext": {
+        "title": "الخطوة التالية",
+        "subtitle": "الطلاب الذين لم يتحققوا بعد، الأهم أولًا",
+        "all": "التميز الأكاديمي",
+        "empty": "لا شيء ينتظر قرارك. أحسنت!",
+        "notYet_zero": "لا طلاب غير متحققين",
+        "notYet_one": "طالب واحد لم يتحقق بعد",
+        "notYet_two": "طالبان لم يتحققا بعد",
+        "notYet_few": "{{count}} طلاب لم يتحققوا بعد",
+        "notYet_many": "{{count}} طالبًا لم يتحققوا بعد",
+        "notYet_other": "{{count}} طالبًا لم يتحققوا بعد",
+        "commonWrongAnswer": "اختار كثيرون «⁨{{answer}}⁩»",
+        "missedQuestion": "يكثر الخطأ في: «⁨{{question}}⁩»",
+        "decisions": {
+          "whole_class": "إعادة تعليم الصف",
+          "small_group": "مجموعة صغيرة",
+          "individual": "دعم فردي"
+        },
+        "actions": {
+          "whole_class": "خطط لإعادة التعليم",
+          "small_group": "ادعم المجموعة",
+          "individual": "ادعم الطلاب"
+        }
+      },
+      "checkIn": {
+        "title": "تابع مع",
+        "showAll": "عرض الكل ({{total}})",
+        "showLess": "عرض أقل",
+        "empty": "لا أحد يحتاج إلى متابعة الآن.",
+        "reasons": {
+          "support_zero": "غير متحقق",
+          "support_one": "غير متحقق في معيار واحد",
+          "support_two": "غير متحقق في معيارين",
+          "support_few": "غير متحقق في {{count}} معايير",
+          "support_many": "غير متحقق في {{count}} معيارًا",
+          "support_other": "غير متحقق في {{count}} معيارًا",
+          "remind": "لم ينجز التدريب",
+          "recheck": "أنهى التدريب",
+          "praise": "تحقق بعد الدعم"
+        },
+        "actions": {
+          "support": "ادعم",
+          "remind": "ذكّر",
+          "recheck": "أعد التحقق",
+          "praise": "أحسنت"
+        },
+        "sending": "جارٍ الإرسال…"
+      },
+      "support": {
+        "title": "هل ينجح دعمي؟",
+        "all": "كل الجولات",
+        "empty": "لا توجد جولة دعم مفتوحة في وحداتك الحالية.",
+        "total": "{{met}} من {{supported}}",
+        "totalLabel": "من الطلاب المدعومين حققوا المعيار الآن",
+        "notYet": "غير متحقق",
+        "change": "غير متحقق: {{before}} قبل، {{now}} الآن",
+        "status": {
+          "ready_to_close": "جاهز للإغلاق",
+          "recheck_next": "التالي: إعادة التحقق",
+          "recheck_sent": "أُرسلت إعادة التحقق",
+          "practising": "قيد التدريب",
+          "started": "بدأت",
+          "unknown": "افتح للعرض"
+        }
+      },
+      "classLevels": {
+        "title": "أين تقف صفوفي",
+        "subtitle": "درجات الوحدة الحالية",
+        "there": "{{percent}}% متحقق",
+        "no_results": "لا درجات بعد",
+        "failed": "تعذر التحميل",
+        "levels": {
+          "notYet": "غير متحقق",
+          "approaching": "يقترب",
+          "meets": "متحقق",
+          "exceeds": "يتجاوز"
+        }
+      },
+      "firstQuiz": {
+        "title": "اعرف أين يقف صفك",
+        "text": "قدّم اختبارًا قصيرًا واحدًا. ستوضح النتائج من يحتاج إلى مساعدة وماذا تعلّم بعد ذلك.",
+        "action": "قدّم اختبارًا قصيرًا"
+      },
+      "messages": {
+        "sent_zero": "لم تُرسل رسائل",
+        "sent_one": "أُرسلت الرسالة إلى طالب واحد",
+        "sent_two": "أُرسلت الرسالة إلى طالبين",
+        "sent_few": "أُرسلت الرسالة إلى {{count}} طلاب",
+        "sent_many": "أُرسلت الرسالة إلى {{count}} طالبًا",
+        "sent_other": "أُرسلت الرسالة إلى {{count}} طالبًا",
+        "noAccount_zero": "لكل الطلاب حسابات",
+        "noAccount_one": "طالب واحد ليس لديه حساب، يرجى إخباره في الصف",
+        "noAccount_two": "طالبان ليس لديهما حساب، يرجى إخبارهما في الصف",
+        "noAccount_few": "{{count}} طلاب ليس لديهم حساب، يرجى إخبارهم في الصف",
+        "noAccount_many": "{{count}} طالبًا ليس لديهم حساب، يرجى إخبارهم في الصف",
+        "noAccount_other": "{{count}} طالبًا ليس لديهم حساب، يرجى إخبارهم في الصف",
+        "nothingToSend": "لا شيء لإرساله. وصلتهم هذه الرسالة من قبل أو تقدّم عملهم.",
+        "failed": "تعذر إرسال الرسالة. يرجى إعادة المحاولة."
+      }
     }
+  },
+  "studentTeacherMessages": {
+    "title": "من معلمك",
+    "practice_reminder": "تدريبك في {{subject}} بانتظارك.",
+    "well_done": "أحسنت! أثمر عملك الإضافي في {{subject}}.",
+    "openPractice": "اذهب إلى التدريب",
+    "dismiss": "حسنًا",
+    "dismissFailed": "تعذر الحفظ. يرجى إعادة المحاولة."
   }
 }

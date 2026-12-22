@@ -144,6 +144,171 @@
       },
       "classAverage": "Average",
       "classes": "classes"
+    },
+    "improvement": {
+      "header": {
+        "doNext_zero": "{{count}} things to do next",
+        "doNext_one": "{{count}} thing to do next",
+        "doNext_two": "{{count}} things to do next",
+        "doNext_few": "{{count}} things to do next",
+        "doNext_many": "{{count}} things to do next",
+        "doNext_other": "{{count}} things to do next",
+        "inbox": "Inbox",
+        "subRequests": "Sub requests"
+      },
+      "filter": {
+        "label": "Choose a class",
+        "all": "All classes"
+      },
+      "status": {
+        "failed": "Could not load your class results.",
+        "someFailed": "Could not load results for {{classes}}.",
+        "retry": "Try again"
+      },
+      "nextClass": {
+        "title": "Get ready for your next class",
+        "runningTitle": "Your class right now",
+        "sitWith": "Sit with these students first",
+        "severalStandards": "Not yet on 2 or more standards",
+        "oneStandard": "Not yet on 1 standard",
+        "more_zero": "{{count}} more",
+        "more_one": "{{count}} more",
+        "more_two": "{{count}} more",
+        "more_few": "{{count}} more",
+        "more_many": "{{count}} more",
+        "more_other": "{{count}} more",
+        "missedQuestion": "Most missed question",
+        "missedByNotYet": "Missed by {{missed}} of the {{answered}} not there yet who answered",
+        "missedByClass": "Missed in {{missed}} of {{answered}} answers",
+        "practiceGiven": "Practice you gave",
+        "practiceDone": "{{done}} of {{given}} done",
+        "practiceWaiting_zero": "{{count}} still have to do it",
+        "practiceWaiting_one": "{{count}} still has to do it",
+        "practiceWaiting_two": "{{count}} still have to do it",
+        "practiceWaiting_few": "{{count}} still have to do it",
+        "practiceWaiting_many": "{{count}} still have to do it",
+        "practiceWaiting_other": "{{count}} still have to do it",
+        "practiceAllDone": "Everyone has done it",
+        "openLessonPlan": "Open lesson plan",
+        "planLessons": "Plan your lessons",
+        "makeGroup": "Make a live group",
+        "remind_zero": "Remind {{count}} students",
+        "remind_one": "Remind {{count}} student",
+        "remind_two": "Remind {{count}} students",
+        "remind_few": "Remind {{count}} students",
+        "remind_many": "Remind {{count}} students",
+        "remind_other": "Remind {{count}} students",
+        "seeResults": "See class results",
+        "failed": "Could not load results for this class.",
+        "noResults": "No scores for this class yet. A short quiz will show who needs help."
+      },
+      "doNext": {
+        "title": "Do next",
+        "subtitle": "Students not there yet, most urgent first",
+        "all": "Academic Excellence",
+        "empty": "Nothing is waiting for a decision. Well done!",
+        "notYet_zero": "{{count}} students not there yet",
+        "notYet_one": "{{count}} student not there yet",
+        "notYet_two": "{{count}} students not there yet",
+        "notYet_few": "{{count}} students not there yet",
+        "notYet_many": "{{count}} students not there yet",
+        "notYet_other": "{{count}} students not there yet",
+        "commonWrongAnswer": "Many chose “{{answer}}”",
+        "missedQuestion": "Often missed: “{{question}}”",
+        "decisions": {
+          "whole_class": "Reteach the class",
+          "small_group": "Small group",
+          "individual": "Individual support"
+        },
+        "actions": {
+          "whole_class": "Plan reteach",
+          "small_group": "Support the group",
+          "individual": "Support students"
+        }
+      },
+      "checkIn": {
+        "title": "Check in with",
+        "showAll": "Show all {{total}}",
+        "showLess": "Show less",
+        "empty": "No one needs a check-in right now.",
+        "reasons": {
+          "support_zero": "not yet on {{count}} standards",
+          "support_one": "not yet on {{count}} standard",
+          "support_two": "not yet on {{count}} standards",
+          "support_few": "not yet on {{count}} standards",
+          "support_many": "not yet on {{count}} standards",
+          "support_other": "not yet on {{count}} standards",
+          "remind": "practice not done",
+          "recheck": "practice finished",
+          "praise": "met after support"
+        },
+        "actions": {
+          "support": "Support",
+          "remind": "Remind",
+          "recheck": "Re-check",
+          "praise": "Well done"
+        },
+        "sending": "Sending…"
+      },
+      "support": {
+        "title": "Is my support working?",
+        "all": "All rounds",
+        "empty": "No support round is open in your current units.",
+        "total": "{{met}} of {{supported}}",
+        "totalLabel": "supported students have now met the standard",
+        "notYet": "Not yet",
+        "change": "Not yet: {{before}} before, {{now}} now",
+        "status": {
+          "ready_to_close": "Ready to close",
+          "recheck_next": "Re-check next",
+          "recheck_sent": "Re-check sent",
+          "practising": "Practising",
+          "started": "Started",
+          "unknown": "Open to see"
+        }
+      },
+      "classLevels": {
+        "title": "Where my classes stand",
+        "subtitle": "Scores in the current unit",
+        "there": "{{percent}}% there",
+        "no_results": "No scores yet",
+        "failed": "Could not load",
+        "levels": {
+          "notYet": "Not yet",
+          "approaching": "Approaching",
+          "meets": "Meets",
+          "exceeds": "Exceeds"
+        }
+      },
+      "firstQuiz": {
+        "title": "Find out where your class stands",
+        "text": "Give one short quiz. The results will show you who needs help and what to teach next.",
+        "action": "Give a short quiz"
+      },
+      "messages": {
+        "sent_zero": "Message sent to {{count}} students",
+        "sent_one": "Message sent to {{count}} student",
+        "sent_two": "Message sent to {{count}} students",
+        "sent_few": "Message sent to {{count}} students",
+        "sent_many": "Message sent to {{count}} students",
+        "sent_other": "Message sent to {{count}} students",
+        "noAccount_zero": "{{count}} students have no account, so please tell them in class",
+        "noAccount_one": "{{count}} student has no account, so please tell them in class",
+        "noAccount_two": "{{count}} students have no account, so please tell them in class",
+        "noAccount_few": "{{count}} students have no account, so please tell them in class",
+        "noAccount_many": "{{count}} students have no account, so please tell them in class",
+        "noAccount_other": "{{count}} students have no account, so please tell them in class",
+        "nothingToSend": "Nothing to send. They already have this message, or their work has moved on.",
+        "failed": "Could not send the message. Please try again."
+      }
     }
+  },
+  "studentTeacherMessages": {
+    "title": "From your teacher",
+    "practice_reminder": "Your {{subject}} practice is waiting for you.",
+    "well_done": "Well done! Your extra work in {{subject}} paid off.",
+    "openPractice": "Go to practice",
+    "dismiss": "Got it",
+    "dismissFailed": "Could not save that. Please try again."
   }
 }

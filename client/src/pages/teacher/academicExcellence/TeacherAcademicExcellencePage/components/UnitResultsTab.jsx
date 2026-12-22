@@ -42,6 +42,7 @@ import { buildCsv, buildGridRows } from '../utils/gridView';
 import {
   buildQueueCards,
   buildRecheckUsage,
+  indexCyclesByStandard,
   selectBulkMoveOnCandidates
 } from '../utils/decisionQueue';
 import { buildSinceLastLook } from '../utils/sinceLastLook';
@@ -63,8 +64,6 @@ const EmptyState = ({ title, hint, action }) => (
     {action}
   </div>
 );
-
-const cycleRank = (cycle) => (cycle?.status === 'open' ? 2 : 1);
 
 const useIsNarrow = () => {
   const [narrow, setNarrow] = useState(
@@ -92,6 +91,8 @@ const UnitResultsTab = ({
   onSelectClass,
   onSelectSubject,
   initialUnitKey = '',
+  initialStandardId = '',
+  initialStudentId = '',
   academicYear = ''
 }) => {
   const { t, i18n } = useTranslation('curriculumLoop');
@@ -261,28 +262,7 @@ const UnitResultsTab = ({
     setSortKey((current) => (current === 'mastered' || current === 'support' ? 'name' : current));
   }, [levelMode]);
 
-  const cycleByStandard = useMemo(() => {
-    const map = new Map();
-    for (const cycle of Array.isArray(cycles) ? cycles : []) {
-      if (!cycle || cycle.status === 'undone') continue;
-      // Moving on (or extending) named students is a record for those
-      // students only; it never stands for the whole standard's decision.
-      if (
-        (cycle.decision === 'move_on' || cycle.decision === 'extend')
-        && Array.isArray(cycle.studentIds) && cycle.studentIds.length > 0
-      ) continue;
-      const key = String(cycle.standardId);
-      const existing = map.get(key);
-      if (
-        !existing
-        || cycleRank(cycle) > cycleRank(existing)
-        || (cycleRank(cycle) === cycleRank(existing) && String(cycle.createdAt || '') > String(existing.createdAt || ''))
-      ) {
-        map.set(key, cycle);
-      }
-    }
-    return map;
-  }, [cycles]);
+  const cycleByStandard = useMemo(() => indexCyclesByStandard(cycles), [cycles]);
 
   // Only open cycles are "in support". Each marked cell carries the student's
   // honest outcome for that standard; a null outcome means the counts could
@@ -474,6 +454,32 @@ const UnitResultsTab = ({
     setResponsesPreferDetail(true);
     setResponsesOpen(true);
   }, []);
+
+  // A link from the dashboard names a standard, and sometimes a student. It is
+  // opened once, when its results are on screen, then leaves the address bar so
+  // a refresh or a unit change does not reopen it.
+  useEffect(() => {
+    if (!initialStandardId || standards.length === 0) return;
+    if (standardById.has(initialStandardId)) {
+      if (studentById.has(initialStudentId)) openCell(initialStudentId, initialStandardId);
+      else openStartHere(initialStandardId);
+    }
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete('standardId');
+      next.delete('studentId');
+      return next;
+    }, { replace: true });
+  }, [
+    initialStandardId,
+    initialStudentId,
+    standards,
+    standardById,
+    studentById,
+    openCell,
+    openStartHere,
+    setSearchParams
+  ]);
 
   // A unit switch or refresh can drop the standard on screen; fall back to the
   // first one instead of showing an empty panel.

@@ -31,3 +31,9 @@ export const RETEACH_CYCLE_STATUSES = ['open', 'closed', 'undone'];
 // How an imported standard is handled: skip it, create it, link the existing
 // one, or keep both. `custom` is the legacy CSV value for "create".
 export const IMPORT_STANDARD_DECISION_ACTIONS = ['skip', 'create', 'custom', 'use_existing', 'keep_both'];
+
+// Short messages a teacher sends to students in a support round.
+export const STUDENT_MESSAGE_KINDS = Object.freeze({
+    PRACTICE_REMINDER: 'practice_reminder',
+    WELL_DONE: 'well_done'
+});

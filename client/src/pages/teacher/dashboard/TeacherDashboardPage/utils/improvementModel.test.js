@@ -1,0 +1,167 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+    academicExcellenceLink,
+    classLevels,
+    filterByClass,
+    listClassFilters,
+    prepareNextClass,
+    selectCheckIns,
+    selectDoNext,
+    summarizeSupport
+} from './improvementModel.js';
+
+const student = (id) => ({ id, name: `Student ${id}` });
+
+const summary = (standardId, notYetStudentIds, overrides = {}) => ({
+    standardId,
+    met: 5,
+    exceeds: 1,
+    approaching: 2,
+    notYet: notYetStudentIds.length,
+    insufficient: 0,
+    noEvidence: 0,
+    decision: 'small_group',
+    notYetStudentIds,
+    missedQuestion: null,
+    ...overrides
+});
+
+const cycle = (overrides = {}) => ({
+    id: 'round-1',
+    standardId: 'a',
+    decision: 'small_group',
+    status: 'open',
+    studentIds: ['s1', 's2', 's3'],
+    actionTypes: ['practice'],
+    baselineNotYet: 3,
+    remindedStudentIds: [],
+    praisedStudentIds: [],
+    createdAt: '2026-12-20',
+    outcomes: {
+        readyToClose: false,
+        counts: { supported: 3, metAfterSupport: 1, practiceNotDone: 1 },
+        students: [
+            { studentId: 's1', outcome: 'practice_not_done', level: 'not_yet' },
+            { studentId: 's2', outcome: 'no_new_evidence', level: 'not_yet' },
+            { studentId: 's3', outcome: 'met_after_support', level: 'met' }
+        ]
+    },
+    ...overrides
+});
+
+const classEntry = (overrides = {}) => ({
+    classId: 'c1',
+    className: '5-R',
+    subjectId: 'eng',
+    subjectName: 'English',
+    unitKey: 'u1',
+    unitTitle: 'Unit 1',
+    status: 'ready',
+    standards: [
+        { id: 'a', code: 'A', name: 'Main idea', isPriority: true },
+        { id: 'b', code: 'B', name: 'Verb tenses', isPriority: false }
+    ],
+    standardSummaries: [summary('a', ['s1', 's2']), summary('b', ['s1'])],
+    students: ['s1', 's2', 's3', 's4'].map(student),
+    cycles: [],
+    ...overrides
+});
+
+const failedEntry = { classId: 'c9', className: '9-X', subjectId: 'eng', status: 'failed' };
+
+test('do next ranks standards by share of students not yet there, across classes', () => {
+    const other = classEntry({ classId: 'c2', className: '5-B', standardSummaries: [summary('a', ['s1', 's2', 's3', 's4'])] });
+    const items = selectDoNext([classEntry(), other, failedEntry]);
+    assert.deepEqual(items.map((item) => [item.entry.className, item.title, item.notYet]), [
+        ['5-B', 'Main idea', 4], ['5-R', 'Main idea', 2], ['5-R', 'Verb tenses', 1]
+    ]);
+});
+
+test('do next leaves out standards already in support or decided', () => {
+    const running = classEntry({ cycles: [cycle(), cycle({ id: 'r2', standardId: 'b', status: 'closed', decision: 'move_on', studentIds: [] })] });
+    assert.deepEqual(selectDoNext([running]), []);
+});
+
+test('do next explains the missed question with the usual wrong answer in words', () => {
+    const missedQuestion = {
+        text: 'Mostly about?', missed: 4, answered: 5, group: 'not_yet',
+        commonWrongOption: 'B', options: [{ label: 'A', text: 'The idea' }, { label: 'B', text: 'A detail' }]
+    };
+    const [item] = selectDoNext([classEntry({ standardSummaries: [summary('a', ['s1'], { missedQuestion })] })]);
+    assert.equal(item.question.commonWrongAnswer, 'A detail');
+});
+
+test('check in lists each student once with the right next step', () => {
+    const entry = classEntry({
+        cycles: [cycle()],
+        standardSummaries: [summary('a', ['s1', 's2', 's4']), summary('b', ['s4'])]
+    });
+    const items = selectCheckIns([entry, failedEntry]);
+    assert.deepEqual(items.map((item) => [item.studentId, item.kind]), [
+        ['s4', 'support'], ['s1', 'remind'], ['s2', 'recheck'], ['s3', 'praise']
+    ]);
+    assert.equal(items[0].count, 2);
+    assert.equal(items[1].cycleId, 'round-1');
+});
+
+test('students already messaged are not suggested again', () => {
+    const entry = classEntry({ cycles: [cycle({ remindedStudentIds: ['s1'], praisedStudentIds: ['s3'] })] });
+    assert.deepEqual(selectCheckIns([entry]).map((item) => item.studentId), ['s2']);
+});
+
+test('support totals and rounds come from the recorded outcomes', () => {
+    const { rounds, supported, met } = summarizeSupport([classEntry({ cycles: [cycle()] })]);
+    assert.deepEqual([supported, met], [3, 1]);
+    assert.deepEqual([rounds[0].title, rounds[0].before, rounds[0].now, rounds[0].status], ['Main idea', 3, 2, 'practising']);
+});
+
+test('a round status follows its last step, and unknown outcomes are not shown as zero', () => {
+    const statusOf = (overrides) => summarizeSupport([classEntry({ cycles: [cycle(overrides)] })]).rounds[0];
+    const done = { ...cycle().outcomes, counts: { supported: 3, metAfterSupport: 1, practiceNotDone: 0 } };
+    assert.equal(statusOf({ outcomes: done }).status, 'recheck_next');
+    assert.equal(statusOf({ outcomes: done, actionTypes: ['practice', 'recheck'] }).status, 'recheck_sent');
+    assert.equal(statusOf({ outcomes: done, actionTypes: ['reteach_lesson'] }).status, 'started');
+    assert.equal(statusOf({ outcomes: { ...done, readyToClose: true } }).status, 'ready_to_close');
+    assert.deepEqual([statusOf({ outcomes: null }).status, statusOf({ outcomes: null }).now], ['unknown', null]);
+});
+
+test('class levels split Meets and Exceeds without counting anyone twice', () => {
+    assert.deepEqual(classLevels(classEntry()), {
+        levels: { notYet: 3, approaching: 4, meets: 8, exceeds: 2 }, total: 17, therePercent: 59
+    });
+});
+
+test('next class matches the timetable period by class and subject', () => {
+    const classes = [classEntry({ cycles: [cycle({ standardId: 'b' })] })];
+    const row = (classId, subjectId) => ({ class: { _id: classId }, subject: { _id: subjectId } });
+    assert.equal(prepareNextClass(classes, row('c1', 'math')), null);
+    assert.equal(prepareNextClass(classes, null), null);
+
+    const prep = prepareNextClass(classes, row('c1', 'eng'));
+    assert.deepEqual(prep.students.map((item) => item.studentId), ['s1']);
+    assert.deepEqual(prep.practice, { given: 3, waiting: 1 });
+    assert.deepEqual(prep.reminders, [{ cycleId: 'round-1', studentIds: ['s1'] }]);
+    assert.deepEqual(prep.group.studentIds, ['s1', 's2']);
+});
+
+test('next class without results or without a unit offers no group', () => {
+    const row = { class: { _id: 'c1' }, subject: { _id: 'eng' } };
+    assert.equal(prepareNextClass([classEntry({ status: 'no_results' })], row).group, null);
+    assert.equal(prepareNextClass([classEntry({ unitKey: '' })], row).group, null);
+});
+
+test('class filters name each class once and narrow the list', () => {
+    const classes = [classEntry(), classEntry({ subjectId: 'sci' }), failedEntry];
+    assert.deepEqual(listClassFilters(classes), [{ id: 'c1', name: '5-R' }, { id: 'c9', name: '9-X' }]);
+    assert.equal(filterByClass(classes, 'c1').length, 2);
+    assert.equal(filterByClass(classes, '').length, 3);
+});
+
+test('links open the exact unit, standard and student', () => {
+    assert.equal(
+        academicExcellenceLink({ entry: classEntry(), standardId: 'a', studentId: 's1' }),
+        '/portal/teacher-academic-excellence?classId=c1&subjectId=eng&unitKey=u1&standardId=a&studentId=s1'
+    );
+});

@@ -1,0 +1,194 @@
+import Class from '../../models/Class.js';
+import CurriculumMap from '../../models/CurriculumMap.js';
+import Subject from '../../models/Subject.js';
+import { STUDENT_MESSAGE_KINDS } from '../../constants/curriculumLoop.js';
+import { getTeacherAssignments, resolveTeacherProfile } from '../../helpers/teacherScoping.js';
+import { resolveRequestedAcademicYear } from '../../utils/academicYear.js';
+import { mapWithConcurrency } from '../../utils/concurrency.js';
+import logger from '../../utils/logger.js';
+import { assertCondition } from '../curriculum/curriculumErrors.js';
+import { reteachCycleService } from './reteachCycleService.js';
+import { studentMessageService } from './studentMessageService.js';
+import { teacherSummaryCache } from './teacherSummaryCache.js';
+import { unitResultsService } from './unitResultsService.js';
+
+const toId = (value) => (value ? String(value) : '');
+
+const pairKey = (classId, subjectId) => `${toId(classId)}:${toId(subjectId)}`;
+
+const assessedCount = ({ met = 0, notYet = 0, approaching = 0 }) => met + notYet + approaching;
+
+// The new scoring ranks questions by the not-yet group; without it, the item
+// analysis of the whole class is the closest honest answer.
+const topMissedQuestion = ({ mostMissed = [], itemAnalysis = [] }) => {
+    const ranked = mostMissed[0];
+    const item = ranked
+        ? itemAnalysis.find((entry) => (
+            entry.questionKey === ranked.questionKey && entry.sourceId === ranked.sourceId
+        ))
+        : itemAnalysis.find((entry) => !entry.flagged && entry.incorrect > 0);
+    if (!ranked && !item) return null;
+
+    return {
+        text: ranked?.questionText || item?.questionText || '',
+        missed: ranked ? ranked.missed : item.incorrect,
+        answered: ranked ? ranked.answered : item.answers,
+        group: ranked ? 'not_yet' : 'class',
+        commonWrongOption: item?.mostChosenWrong?.chosenOption || '',
+        options: item?.options || []
+    };
+};
+
+const presentSummary = (summary) => ({
+    standardId: summary.standardId,
+    met: summary.met,
+    exceeds: summary.teachingStatus?.exceeds || 0,
+    approaching: summary.approaching || 0,
+    notYet: summary.notYet,
+    insufficient: summary.insufficient,
+    noEvidence: summary.noEvidence,
+    decision: summary.decision,
+    coverage: summary.coverage,
+    notYetStudentIds: summary.notYetStudentIds,
+    missedQuestion: topMissedQuestion(summary)
+});
+
+const presentCycle = (cycle, recentRecipients) => {
+    const recipientsOf = (kind) => recentRecipients.get(`${cycle.id}:${kind}`) || [];
+    return {
+        id: cycle.id,
+        standardId: cycle.standardId,
+        decision: cycle.decision,
+        status: cycle.status,
+        studentIds: cycle.studentIds,
+        actionTypes: cycle.actions.map((action) => action.type),
+        baselineNotYet: cycle.baseline.students.filter((student) => student.level === 'not_yet').length,
+        outcomes: cycle.outcomes,
+        createdAt: cycle.createdAt,
+        remindedStudentIds: recipientsOf(STUDENT_MESSAGE_KINDS.PRACTICE_REMINDER),
+        praisedStudentIds: recipientsOf(STUDENT_MESSAGE_KINDS.WELL_DONE)
+    };
+};
+
+const unitOfMap = (map) => {
+    const sections = map?.sections || [];
+    const unit = sections.find((section) => section.unitKey === map.currentUnitKey) || sections[0];
+    return { unitKey: toId(unit?.unitKey), unitTitle: toId(unit?.title) };
+};
+
+/**
+ * The teacher dashboard's view of Academic Excellence: every class + subject
+ * the teacher has this year, each with the results and support rounds of the
+ * unit its Academic Excellence page opens on. It only collects and trims what
+ * those services return; it decides nothing itself.
+ */
+export const createTeacherSummaryService = ({
+    models = { Class, CurriculumMap, Subject },
+    results = unitResultsService,
+    cycles = reteachCycleService,
+    messages = studentMessageService,
+    cache = teacherSummaryCache,
+    resolveTeacher = resolveTeacherProfile,
+    loadAssignments = getTeacherAssignments,
+    resolveYear = resolveRequestedAcademicYear,
+    log = logger,
+    concurrency = 4
+} = {}) => {
+    const loadPairs = async ({ req, teacherId, academicYear }) => {
+        const assignments = await loadAssignments(teacherId);
+        if (assignments.length === 0) return [];
+
+        const classIds = assignments.map((assignment) => assignment.classId);
+        const subjectIds = assignments.map((assignment) => assignment.subjectId);
+        const [classes, subjects, maps] = await Promise.all([
+            models.Class.find({ _id: { $in: classIds }, school: req.schoolId, academicYear, isActive: true })
+                .select('name').lean(),
+            models.Subject.find({ _id: { $in: subjectIds }, school: req.schoolId }).select('name').lean(),
+            models.CurriculumMap.find({
+                school: req.schoolId,
+                academicYear,
+                isCurrent: true,
+                classId: { $in: classIds },
+                subject: { $in: subjectIds }
+            }).select('classId subject currentUnitKey sections.unitKey sections.title').lean()
+        ]);
+
+        const classNames = new Map(classes.map((row) => [toId(row._id), row.name]));
+        const subjectNames = new Map(subjects.map((row) => [toId(row._id), row.name]));
+        const mapByPair = new Map(maps.map((map) => [pairKey(map.classId, map.subject), map]));
+
+        return assignments
+            .map(({ classId, subjectId }) => ({ classId: toId(classId), subjectId: toId(subjectId) }))
+            .filter(({ classId, subjectId }) => classNames.has(classId) && subjectNames.has(subjectId))
+            .map((pair) => ({
+                ...pair,
+                className: classNames.get(pair.classId),
+                subjectName: subjectNames.get(pair.subjectId),
+                ...unitOfMap(mapByPair.get(pairKey(pair.classId, pair.subjectId)))
+            }))
+            .sort((a, b) => a.className.localeCompare(b.className) || a.subjectName.localeCompare(b.subjectName));
+    };
+
+    const loadPair = async ({ req, academicYear, pair }) => {
+        const scope = { req, classId: pair.classId, subjectId: pair.subjectId, academicYear };
+        // Support rounds belong to a unit, so a class without a map has none.
+        const [unitResults, cycleList] = pair.unitKey
+            ? await Promise.all([
+                results.getUnitResults({ ...scope, unitKey: pair.unitKey }),
+                cycles.listCycles({ ...scope, unitKey: pair.unitKey })
+            ])
+            : [await results.getClassResults(scope), { cycles: [] }];
+
+        const summaries = unitResults.standardSummaries;
+        const recentRecipients = await messages.listRecentRecipients({
+            schoolId: req.schoolId,
+            cycleIds: cycleList.cycles.filter((cycle) => cycle.status === 'open').map((cycle) => cycle.id)
+        });
+
+        return {
+            ...pair,
+            status: summaries.some((summary) => assessedCount(summary) > 0) ? 'ready' : 'no_results',
+            standards: unitResults.standards,
+            standardSummaries: summaries.map(presentSummary),
+            students: unitResults.students.map(({ id, name }) => ({ id, name })),
+            cycles: cycleList.cycles.map((cycle) => presentCycle(cycle, recentRecipients))
+        };
+    };
+
+    const loadPairOrMarkFailed = async ({ req, academicYear, pair }) => {
+        try {
+            return await loadPair({ req, academicYear, pair });
+        } catch (error) {
+            log.warn('teacher_summary_class_failed', {
+                classId: pair.classId,
+                subjectId: pair.subjectId,
+                error: error?.message || String(error)
+            });
+            return { ...pair, status: 'failed' };
+        }
+    };
+
+    const getSummary = async ({ req, academicYear, refresh = false }) => {
+        const year = resolveYear(academicYear, req.school);
+        const cached = refresh ? null : cache.read(req, year);
+        if (cached) return cached;
+
+        const teacher = await resolveTeacher(req);
+        assertCondition(teacher, 404, 'Teacher profile not found', { code: 'TEACHER_PROFILE_NOT_FOUND' });
+
+        const pairs = await loadPairs({ req, teacherId: teacher._id, academicYear: year });
+        const classes = await mapWithConcurrency(
+            pairs,
+            concurrency,
+            (pair) => loadPairOrMarkFailed({ req, academicYear: year, pair })
+        );
+
+        const summary = { academicYear: year, classes };
+        if (classes.every((entry) => entry.status !== 'failed')) cache.write(req, summary);
+        return summary;
+    };
+
+    return { getSummary };
+};
+
+export const teacherSummaryService = createTeacherSummaryService();
