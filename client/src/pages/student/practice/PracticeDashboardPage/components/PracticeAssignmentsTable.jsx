@@ -2,7 +2,7 @@ import { HiOutlineCalendar, HiOutlineEye, HiOutlinePlay, HiOutlineRefresh } from
 import { useTranslation } from "react-i18next";
 import { PRACTICE_TABLE_HEADERS } from "../constants";
 import { getMasteryColor, getScheduleView, getStatusBadge } from "../utils/practiceDashboardPresentation";
-import { formatStandardLabel } from "../../../../../utils/standardLabel";
+import { formatStandardName } from "../../../../../utils/standardLabel";
 import AssessmentKindBadge from "../../../../../components/shared/AssessmentKindBadge";
 import { isHiddenStandardKind } from "../../../../../utils/assessmentKind";
 import { buildAssessmentExpectation } from "../../../../../utils/assessmentExpectation";
@@ -158,9 +158,7 @@ const PracticeAssignmentsTable = ({ assignments, onOpenPractice, onOpenHistory }
                       {assignment.title || t("dashboard.untitled")}
                     </span>
                     {!isHiddenStandardKind(assignment.assessmentKind) ? (
-                      <span className="standard-code">
-                        {formatStandardLabel(assignment.standard) || t("dashboard.notAvailable")}
-                      </span>
+                      <span className="standard-code">{formatStandardName(assignment.standard)}</span>
                     ) : null}
                     <AssessmentKindBadge kind={assignment.assessmentKind} />
                     {renderSchedule(view)}
@@ -210,7 +208,7 @@ const PracticeAssignmentsTable = ({ assignments, onOpenPractice, onOpenHistory }
                   {assignment.title || t("dashboard.untitled")}
                 </span>
                 {!isHiddenStandardKind(assignment.assessmentKind) ? (
-                  <span className="standard-code">{formatStandardLabel(assignment.standard) || t("dashboard.notAvailable")}</span>
+                  <span className="standard-code">{formatStandardName(assignment.standard)}</span>
                 ) : null}
               </div>
               <AssessmentKindBadge kind={assignment.assessmentKind} />

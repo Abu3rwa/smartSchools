@@ -28,3 +28,9 @@ export const formatStandardLabel = (standardOrCode, name, description) => {
   return '';
 };
 
+/** The skill in words, for students: they never see the standard's code. */
+export const formatStandardName = (standard) => {
+  const code = String(standard?.code ?? '').trim().toLowerCase();
+  const words = [standard?.description, standard?.name].map((text) => String(text ?? '').trim());
+  return words.find((text) => text && text.toLowerCase() !== code) || '';
+};
