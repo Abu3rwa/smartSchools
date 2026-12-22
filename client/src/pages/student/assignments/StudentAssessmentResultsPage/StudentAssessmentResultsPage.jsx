@@ -1,13 +1,9 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import {
-  HiOutlineArrowLeft,
-  HiOutlineCheckCircle,
-  HiOutlineClock,
-  HiOutlineXCircle,
-} from 'react-icons/hi';
+import { HiOutlineArrowLeft } from 'react-icons/hi';
 import useStudentAssessmentResultData from './hooks/useStudentAssessmentResultData';
 import AssessmentKindBadge from '../../../../components/shared/AssessmentKindBadge';
+import QuizQuestionResults from '../../../../components/shared/QuizQuestionResults';
 import { isHiddenStandardKind } from '../../../../utils/assessmentKind';
 import './StudentAssessmentResultsPage.css';
 
@@ -145,57 +141,7 @@ const StudentAssessmentResultsPage = () => {
             </div>
           </header>
 
-          <section className="result-questions" aria-label={t('student.results.question')}>
-            {(result.questions || []).map((question, index) => (
-              <article
-                className={`result-question ${question.isCorrect ? 'correct' : 'incorrect'}`}
-                key={question.id || index}
-              >
-                <div className="result-question-head">
-                  <h2>
-                    {t('student.results.question')} {formatNumber(index + 1, locale)}
-                  </h2>
-                  <span className={`result-verdict ${question.requiresTeacherReview ? 'review' : question.isCorrect ? 'correct' : 'incorrect'}`}>
-                    {question.requiresTeacherReview ? (
-                      <>
-                        <HiOutlineClock size={16} aria-hidden="true" />
-                        {t('student.results.awaitingReview')}
-                      </>
-                    ) : question.isCorrect ? (
-                      <>
-                        <HiOutlineCheckCircle size={16} aria-hidden="true" />
-                        {t('student.results.correct')}
-                      </>
-                    ) : (
-                      <>
-                        <HiOutlineXCircle size={16} aria-hidden="true" />
-                        {t('student.results.incorrect')}
-                      </>
-                    )}
-                  </span>
-                </div>
-                <p className="result-question-text">{question.questionText}</p>
-                <dl className="result-answer-grid">
-                  <div>
-                    <dt>{t('student.results.yourAnswer')}</dt>
-                    <dd>{question.studentAnswer || t('student.results.noAnswer')}</dd>
-                  </div>
-                  {!question.requiresTeacherReview ? (
-                    <div>
-                      <dt>{t('student.results.correctAnswer')}</dt>
-                      <dd>{question.correctAnswer || '—'}</dd>
-                    </div>
-                  ) : null}
-                </dl>
-                {question.feedback || question.explanation ? (
-                  <div className="result-feedback">
-                    <p className="result-feedback-label">{t('student.results.feedback')}</p>
-                    <p>{question.feedback || question.explanation}</p>
-                  </div>
-                ) : null}
-              </article>
-            ))}
-          </section>
+          <QuizQuestionResults questions={result.questions} />
         </>
       ) : null}
     </div>

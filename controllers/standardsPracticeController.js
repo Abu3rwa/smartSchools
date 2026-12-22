@@ -43,8 +43,12 @@ import { applyAttemptOverride, attemptOverrideVerdict } from "../services/assess
 import {
   ATTEMPT_SCORE_FIELDS,
   attemptEarnedScore,
+  attemptVerdict,
+  STUDENT_MARK_FIELDS,
+  studentAttemptMark,
   summarizeAttemptScores,
 } from "../services/assessment/attemptScore.js";
+import { describeChoiceAnswer } from "../services/assessment/attemptReviewView.js";
 import { isAssessmentResultVisible } from "../services/assessment/resultVisibility.js";
 import { syncGeneralTestGrade } from "../services/generalTestGradebookService.js";
 import {
@@ -3273,7 +3277,7 @@ export const getMyAssessmentResultDetail = asyncHandler(async (req, res) => {
     assignment: assignment._id,
   })
     .select(
-      "status score maxScore percentage submittedAt releasedAt totalAnswered correctCount metadata",
+      "session status score maxScore percentage submittedAt releasedAt totalAnswered correctCount metadata",
     )
     .lean();
 
@@ -3285,7 +3289,7 @@ export const getMyAssessmentResultDetail = asyncHandler(async (req, res) => {
     });
   }
 
-  const attempts = await PracticeAttempt.find({
+  const allAttempts = await PracticeAttempt.find({
     school: req.schoolId,
     student: student._id,
     assignment: assignment._id,
@@ -3293,9 +3297,15 @@ export const getMyAssessmentResultDetail = asyncHandler(async (req, res) => {
   })
     .sort({ createdAt: 1 })
     .select(
-      "questionText questionType studentAnswer studentResponse correctAnswer isCorrect score feedback explanation feedbackParts answeredAt status",
+      `session questionText questionType studentAnswer studentResponse correctAnswer options explanation feedbackParts answeredAt ${STUDENT_MARK_FIELDS}`,
     )
     .lean();
+  // Only the sitting the recorded score came from, as in the teacher's view.
+  const attempts = entry?.session
+    ? allAttempts.filter(
+        (attempt) => String(attempt.session || "") === String(entry.session),
+      )
+    : allAttempts;
 
   const score = entry?.score ?? null;
   const maxScore = entry?.maxScore ?? assessmentConfig.maxMarks;
@@ -3363,15 +3373,18 @@ export const getMyAssessmentResultDetail = asyncHandler(async (req, res) => {
       totalAnswered: entry?.totalAnswered ?? attempts.length,
       correctCount:
         entry?.correctCount ??
-        attempts.filter((attempt) => attempt.isCorrect === true).length,
+        attempts.filter((attempt) => attemptVerdict(attempt) === true).length,
       resultsVisible: true,
       questions: attempts.map((attempt) => {
         const feedback = attempt.feedbackParts || {};
+        const choice = describeChoiceAnswer(attempt);
+        const mark = studentAttemptMark(attempt);
         return {
           id: String(attempt._id),
           questionText: attempt.questionText || "",
           questionType: attempt.questionType,
           studentAnswer:
+            choice.chosen ||
             attempt.studentAnswer ||
             describeStudentResponse({
               questionType: attempt.questionType,
@@ -3381,10 +3394,11 @@ export const getMyAssessmentResultDetail = asyncHandler(async (req, res) => {
                 null,
               question: attempt,
             }),
-          correctAnswer: attempt.correctAnswer || "",
-          isCorrect: attempt.isCorrect === true,
-          score: attempt.score ?? null,
+          correctAnswer: choice.correct || attempt.correctAnswer || "",
+          isCorrect: attemptVerdict(attempt) === true,
+          score: mark.score,
           feedback:
+            mark.teacherFeedback ||
             feedback.correctionOrConfirmation ||
             attempt.feedback ||
             "",

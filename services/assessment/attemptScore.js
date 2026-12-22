@@ -39,6 +39,24 @@ export const attemptEarnedScore = (attempt) => {
   return attemptVerdict(attempt) === true ? 1 : 0;
 };
 
+/** Fields a student's own result may load: never the review, its suggestions or its key. */
+export const STUDENT_MARK_FIELDS = "isCorrect teacherOverride status gradingMode score feedback";
+
+/**
+ * The mark and note a student sees. Approving a typed answer copies the
+ * teacher's score and feedback onto the attempt, so the review is not needed.
+ */
+export const studentAttemptMark = (attempt) => {
+  if (!attempt || attemptNeedsReview(attempt)) return { score: null, teacherFeedback: "" };
+  const isTyped = attempt.gradingMode === "rubric" || attempt.questionType === "short_answer";
+  const stored = finiteOrNull(attempt.score);
+  const isPartial = isTyped && stored > 0 && stored < 1;
+  return {
+    score: isPartial ? stored : attemptVerdict(attempt) === true ? 1 : 0,
+    teacherFeedback: attempt.gradingMode === "rubric" ? String(attempt.feedback || "") : "",
+  };
+};
+
 /** Counts and earned points for one student's attempts of one assessment. */
 export const summarizeAttemptScores = (attempts = []) => {
   const totals = { totalAnswered: 0, correctCount: 0, pendingReviewCount: 0, earnedScore: 0 };

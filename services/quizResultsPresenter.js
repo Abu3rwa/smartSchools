@@ -1,3 +1,5 @@
+import { attemptEarnedScore, attemptVerdict } from "./assessment/attemptScore.js";
+
 const idOf = (value) => String(value?._id || value?.id || value || "");
 
 const mapFor = (value) => {
@@ -46,6 +48,7 @@ const googleAnswerResult = ({ answer, question, gradingQuestion }) => {
     if (maxPoints === null || maxPoints <= 0 || approvedScore === null) {
       return "pending";
     }
+    if (approvedScore > 0 && approvedScore < maxPoints) return "partial";
     return resultFromCorrect(approvedScore >= maxPoints);
   }
   if (typeof answer?.correct === "boolean") {
@@ -72,6 +75,16 @@ const googleAnswerResult = ({ answer, question, gradingQuestion }) => {
   return resultFromCorrect(normalizedAnswers(answer?.values)[0] === expected);
 };
 
+// Same marks the gradebook uses, so a half-right typed answer reads as partly
+// correct here and in the student's marked paper.
+const inAppAnswerResult = (attempt) => {
+  if (attempt.status === "pending_review") return "pending";
+  const verdict = attemptVerdict(attempt);
+  const overridden = attempt.teacherOverride?.isCorrect != null;
+  if (verdict === false && !overridden && attemptEarnedScore(attempt) > 0) return "partial";
+  return resultFromCorrect(verdict);
+};
+
 const buildInAppAnswers = ({ questions, attempts = [] }) => {
   const remaining = [...attempts];
   const matched = questions.map(() => null);
@@ -95,15 +108,10 @@ const buildInAppAnswers = ({ questions, attempts = [] }) => {
     if (!attempt) {
       return { questionKey: question.key, answerText: "", result: "unanswered" };
     }
-    const correct = attempt.teacherOverride?.isCorrect != null
-      ? attempt.teacherOverride.isCorrect
-      : attempt.isCorrect;
     return {
       questionKey: question.key,
       answerText: answerText(attempt.studentResponse ?? attempt.studentAnswer),
-      result: attempt.status === "pending_review" || correct == null
-        ? "pending"
-        : resultFromCorrect(correct),
+      result: inAppAnswerResult(attempt),
     };
   });
 };
@@ -142,7 +150,9 @@ const buildQuestionSummary = ({ questions, students }) => questions.map((questio
   const counts = { correct: 0, wrong: 0, pending: 0, unanswered: 0 };
   students.forEach((student) => {
     const answer = student.answers.find((entry) => entry.questionKey === question.key);
-    counts[answer?.result || "unanswered"] += 1;
+    const result = answer?.result || "unanswered";
+    // Partly correct is not a correct answer, so it lowers the percentage.
+    counts[result === "partial" ? "wrong" : result] += 1;
   });
   const marked = counts.correct + counts.wrong;
   return {

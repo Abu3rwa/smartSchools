@@ -45,6 +45,7 @@ export const normalizeInAppReview = (data) => {
     const objective = answers.filter((answer) => answer.kind === 'objective');
     return {
       id: item.id,
+      studentKey: String(item.student?.id || item.id),
       name: item.student?.name || '',
       studentId: item.student?.studentId || '',
       submittedAt: item.submittedAt || null,
@@ -188,6 +189,7 @@ export const normalizeGoogleForm = (results) => {
     const status = studentStatusOf(answers);
     return {
       id: item.id,
+      studentKey: String(item.student?.id || item.id),
       name: item.student?.name || '',
       studentId: item.student?.studentId || '',
       submittedAt: item.submittedAt || null,

@@ -1,6 +1,5 @@
 {
   "quizResponses": {
-    "eyebrowInApp": "Quiz responses",
     "result": {
       "correct": "Correct",
       "incorrect": "Incorrect",
@@ -57,7 +56,12 @@
     "waitingOnQuestion": "{{n}} answers waiting",
     "noTypedQuestions": "This quiz has no typed answers to review.",
     "hintInApp": "Typed answers wait for you. A student sees a score only after you approve it.",
-    "hintManualRelease": "Typed answers wait for you. Results are released to students when you press Release results."
+    "hintManualRelease": "Typed answers wait for you. Results are released to students when you press Release results.",
+    "overview": "Overview",
+    "reviewNow": "Review now ({{n}})",
+    "openPaper": "Open the marked answers of {{name}}",
+    "openMarked": "Open marked answers",
+    "loadFailed": "Responses could not be loaded."
   },
   "quizResults": {
     "action": "Quiz results",
@@ -89,7 +93,8 @@
       "correct": "Correct",
       "wrong": "Wrong",
       "pending": "Needs review",
-      "unanswered": "Unanswered"
+      "unanswered": "Unanswered",
+      "partial": "Partly correct"
     },
     "statuses": {
       "not_started": "Not started",
@@ -213,7 +218,8 @@
     "delete": "Delete assignment",
     "viewResults": "View results",
     "publishAndNotify": "Publish & notify",
-    "sendReminder": "Send reminder"
+    "sendReminder": "Send reminder",
+    "gradesAndRemarks": "Grades and remarks"
   },
   "actions": {
     "publish": "Publish",
@@ -640,7 +646,12 @@
     },
     "googleFormSync": "Last synced {{time}}",
     "googleFormAwaitingSync": "Awaiting teacher sync",
-    "googleFormSyncFailed": "Sync failed — tap to retry"
+    "googleFormSyncFailed": "Sync failed — tap to retry",
+    "questionResults": "Questions and feedback",
+    "questionResultsFor": "Questions and feedback: {{name}}",
+    "questionResultsLoading": "Loading the questions…",
+    "questionResultsFailed": "The questions could not be loaded.",
+    "answerKeyHidden": "Correct answers appear after the due date, or when the teacher closes this assignment."
   },
   "googleForms": {
     "title": "Google Forms",
@@ -748,7 +759,6 @@
     "removeConfirm": "Remove question {{number}}? Its content will be lost.",
     "responses": "Responses",
     "resultsTitle": "Google Forms responses — {{title}}",
-    "responsesEyebrow": "Google Forms responses",
     "responsesStat": "Responses",
     "needsReviewStat": "Needs review",
     "averageScore": "Average",
@@ -1077,7 +1087,10 @@
       "retry": "Retry",
       "category": "Category",
       "gradebook": "Gradebook",
-      "recorded": "Recorded"
+      "recorded": "Recorded",
+      "partial": "Partly correct",
+      "unmarked": "Not marked",
+      "points": "{{score}} / {{max}} points"
     }
   },
   "resultCard": {

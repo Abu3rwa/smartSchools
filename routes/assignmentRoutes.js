@@ -13,6 +13,7 @@ import {
   getAssignments,
   getMyAssignmentsForStudent,
   getMyAssignmentsPaginated,
+  getMyGoogleFormResult,
   gradeAssignment,
   saveInAppQuizRemarks,
   publishAssignment,
@@ -56,6 +57,14 @@ router.get(
   validationRules.mongoId,
   validate,
   getAssignmentDetail,
+);
+
+router.get(
+  "/:id/my-form-result",
+  authorize("student", "parent"),
+  validationRules.mongoId,
+  validate,
+  getMyGoogleFormResult,
 );
 
 router.post(

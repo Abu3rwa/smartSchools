@@ -305,6 +305,11 @@
   color: var(--text-primary);
 }
 
+/* The pale tints stay pale in the dark theme, where the text turns white. */
+[data-theme='dark'] .detail-banner:is(.info, .warning, .success) {
+  background: var(--bg-secondary);
+}
+
 .detail-sync-status {
   margin-top: 4px;
 }

@@ -111,6 +111,11 @@ const assignmentService = {
     return response.data;
   },
 
+  getMyFormResult: async (id, params = {}) => {
+    const response = await api.get(`/assignments/${id}/my-form-result`, { params });
+    return response.data;
+  },
+
   getQuizResults: async (id) => {
     const response = await api.get(`/assignments/${id}/quiz-results`);
     return response.data;

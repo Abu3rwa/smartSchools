@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -27,7 +27,6 @@ import ClassroomPanel from "./components/ClassroomPanel";
 import GoogleFormsPanel from "./components/GoogleFormsPanel";
 import GoogleFormResultsPanel from "./components/GoogleFormResultsPanel";
 import InAppQuizReviewPanel from "./components/InAppQuizReviewPanel";
-import QuizResultsPanel from "./components/QuizResultsPanel";
 import ClassworkBehaviorModal from "../../../components/grades/ClassworkBehaviorModal";
 import useAssignmentsPageState from "./hooks/useAssignmentsPageState";
 import useGoogleClassroom from "./hooks/useGoogleClassroom";
@@ -64,15 +63,16 @@ const AssignmentsPage = () => {
   const [behaviorStudent, setBehaviorStudent] = useState(null);
   const [resultCardStudentId, setResultCardStudentId] = useState(null);
   const [googleFormResults, setGoogleFormResults] = useState(null);
-  const [quizReviewAssignment, setQuizReviewAssignment] = useState(null);
   const [quizReviewData, setQuizReviewData] = useState(null);
   const [quizReviewLoading, setQuizReviewLoading] = useState(false);
+  const [quizResponsesError, setQuizResponsesError] = useState("");
   const [quizResultsAssignment, setQuizResultsAssignment] = useState(null);
   const [quizResultsState, setQuizResultsState] = useState({
     data: null,
     loading: false,
     error: "",
   });
+  const openQuizId = useRef(null);
   const [loadingGoogleFormResults, setLoadingGoogleFormResults] =
     useState(false);
   const [createFormOpen, setCreateFormOpen] = useState(false);
@@ -899,27 +899,26 @@ const AssignmentsPage = () => {
   };
 
   const loadQuizReviews = async (assignment) => {
-    setQuizReviewAssignment(assignment);
-    setQuizReviewData(null);
+    setQuizResponsesError("");
     setQuizReviewLoading(true);
     try {
       const res = await practiceService.getInAppQuizReviews(assignment.inAppQuiz.standardAssignmentId);
-      setQuizReviewData(res?.data || null);
+      if (openQuizId.current === assignment.id) setQuizReviewData(res?.data || {});
     } catch (error) {
-      toast.error(error.response?.data?.message || t("assignments:inAppQuiz.reviewFailed"));
-      setQuizReviewAssignment(null);
+      if (openQuizId.current !== assignment.id) return;
+      setQuizResponsesError(error.response?.data?.message || t("assignments:quizResponses.loadFailed"));
     } finally {
-      setQuizReviewLoading(false);
+      if (openQuizId.current === assignment.id) setQuizReviewLoading(false);
     }
   };
 
   // Re-reads the quiz after a change without blanking the panel, so unsaved
   // edits on other students stay on screen.
   const reloadQuizReviews = async () => {
-    const quizId = quizReviewAssignment?.inAppQuiz?.standardAssignmentId;
+    const quizId = quizResultsAssignment?.inAppQuiz?.standardAssignmentId;
     if (!quizId) return;
     const res = await practiceService.getInAppQuizReviews(quizId);
-    setQuizReviewData(res?.data || null);
+    if (openQuizId.current === quizResultsAssignment.id) setQuizReviewData(res?.data || {});
   };
 
   // Runs one review action, reports a failure as an error (never as success)
@@ -1107,19 +1106,23 @@ const AssignmentsPage = () => {
     });
   };
 
+  // A reply that arrives after the window closed, or after another quiz was
+  // opened, must not reopen it or replace what is on screen.
+  const showGoogleFormItems = (assignment, response) => {
+    if (openQuizId.current !== assignment.id) return;
+    setGoogleFormResults({ assignment, items: response?.data?.items || [] });
+  };
+
   const loadGoogleFormResults = async (assignment) => {
-    setGoogleFormResults({ assignment, items: [] });
+    setQuizResponsesError("");
     setLoadingGoogleFormResults(true);
     try {
-      const response = await googleFormsService.getResponses(assignment.id);
-      setGoogleFormResults({ assignment, items: response?.data?.items || [] });
+      showGoogleFormItems(assignment, await googleFormsService.getResponses(assignment.id));
     } catch (error) {
-      toast.error(
-        error.response?.data?.message ||
-          t("assignments:googleForms.errors.load"),
-      );
+      if (openQuizId.current !== assignment.id) return;
+      setQuizResponsesError(error.response?.data?.message || t("assignments:quizResponses.loadFailed"));
     } finally {
-      setLoadingGoogleFormResults(false);
+      if (openQuizId.current === assignment.id) setLoadingGoogleFormResults(false);
     }
   };
 
@@ -1135,8 +1138,7 @@ const AssignmentsPage = () => {
           grades: syncCounts.updatedGrades || 0,
         }),
       );
-      const response = await googleFormsService.getResponses(assignment.id);
-      setGoogleFormResults({ assignment, items: response?.data?.items || [] });
+      showGoogleFormItems(assignment, await googleFormsService.getResponses(assignment.id));
     } catch (error) {
       const connectionNotice = googleConnectionNotice(error);
       if (connectionNotice) {
@@ -1166,8 +1168,7 @@ const AssignmentsPage = () => {
               graded: summary.graded || 0,
             }),
       );
-      const response = await googleFormsService.getResponses(assignment.id);
-      setGoogleFormResults({ assignment, items: response?.data?.items || [] });
+      showGoogleFormItems(assignment, await googleFormsService.getResponses(assignment.id));
     } catch (error) {
       toast.error(
         error.response?.data?.message ||
@@ -1193,8 +1194,7 @@ const AssignmentsPage = () => {
           }),
         );
       }
-      const response = await googleFormsService.getResponses(assignment.id);
-      setGoogleFormResults({ assignment, items: response?.data?.items || [] });
+      showGoogleFormItems(assignment, await googleFormsService.getResponses(assignment.id));
     } catch (error) {
       toast.error(
         error.response?.data?.message ||
@@ -1219,8 +1219,7 @@ const AssignmentsPage = () => {
         );
       }
       if (refresh) {
-        const response = await googleFormsService.getResponses(assignment.id);
-        setGoogleFormResults({ assignment, items: response?.data?.items || [] });
+        showGoogleFormItems(assignment, await googleFormsService.getResponses(assignment.id));
       }
       return true;
     } catch (error) {
@@ -1232,19 +1231,40 @@ const AssignmentsPage = () => {
     }
   };
 
+  // Keeps the class view on screen while it refreshes after marks change.
   const loadQuizResults = async (assignment) => {
-    setQuizResultsAssignment(assignment);
-    setQuizResultsState({ data: null, loading: true, error: "" });
+    setQuizResultsState((previous) => ({ ...previous, loading: true, error: "" }));
     try {
       const response = await assignmentService.getQuizResults(assignment.id);
+      if (openQuizId.current !== assignment.id) return;
       setQuizResultsState({ data: response?.data || null, loading: false, error: "" });
     } catch (error) {
-      setQuizResultsState({
-        data: null,
-        loading: false,
-        error: error.response?.data?.message || t("assignments:quizResults.loadFailed"),
+      if (openQuizId.current !== assignment.id) return;
+      const message = error.response?.data?.message || t("assignments:quizResults.loadFailed");
+      setQuizResultsState((previous) => {
+        if (previous.data) toast.error(message);
+        return { ...previous, loading: false, error: message };
       });
     }
+  };
+
+  const openQuizWindow = (assignment) => {
+    openQuizId.current = assignment.id;
+    setQuizResultsAssignment(assignment);
+    setQuizResultsState({ data: null, loading: true, error: "" });
+    setQuizResponsesError("");
+    setQuizReviewData(null);
+    setQuizReviewLoading(false);
+    setGoogleFormResults({ assignment, items: null });
+    setLoadingGoogleFormResults(false);
+    loadQuizResults(assignment);
+  };
+
+  const closeQuizWindow = () => {
+    openQuizId.current = null;
+    setQuizResultsAssignment(null);
+    setQuizReviewData(null);
+    setGoogleFormResults(null);
   };
 
   const openGradePanel = async (assignment) => {
@@ -1455,6 +1475,22 @@ const AssignmentsPage = () => {
     setGradeStudents,
   ]);
 
+  const isInAppQuizOpen = Boolean(quizResultsAssignment?.inAppQuiz?.standardAssignmentId);
+  const quizWindowProps = {
+    canReview: Boolean(canCreateAssignments),
+    overview: {
+      ...quizResultsState,
+      onReload: () => loadQuizResults(quizResultsAssignment),
+    },
+    responses: {
+      loading: isInAppQuizOpen ? quizReviewLoading : loadingGoogleFormResults,
+      loaded: isInAppQuizOpen ? quizReviewData !== null : Array.isArray(googleFormResults?.items),
+      error: quizResponsesError,
+      onLoad: () => (isInAppQuizOpen ? loadQuizReviews : loadGoogleFormResults)(quizResultsAssignment),
+    },
+    onClose: closeQuizWindow,
+  };
+
   const rowActions = {
     canCreateAssignments,
     onPublishAssignment,
@@ -1462,10 +1498,8 @@ const AssignmentsPage = () => {
     onEditAssignment,
     onDeleteAssignment,
     onSendReminder,
-    onOpenGoogleFormResults: loadGoogleFormResults,
     onReleaseInAppQuiz,
-    onOpenInAppQuizReviews: loadQuizReviews,
-    onOpenQuizResults: loadQuizResults,
+    onOpenQuizResults: openQuizWindow,
     releasingInAppQuiz,
     sendingReminder,
     publishingAssignment,
@@ -1570,34 +1604,25 @@ const AssignmentsPage = () => {
           gradebookCategories={gradebookCategories}
         />
 
-        <QuizResultsPanel
-          key={quizResultsAssignment?.id || "quiz-results"}
-          assignment={quizResultsAssignment}
-          results={quizResultsState.data}
-          loading={quizResultsState.loading}
-          error={quizResultsState.error}
-          onClose={() => setQuizResultsAssignment(null)}
-          onRetry={() => quizResultsAssignment && loadQuizResults(quizResultsAssignment)}
-        />
+        {quizResultsAssignment && !isInAppQuizOpen && (
+          <GoogleFormResultsPanel
+            key={quizResultsAssignment.id}
+            results={googleFormResults}
+            onSync={syncGoogleFormResults}
+            onGrade={gradeGoogleFormResponse}
+            onGradeAll={gradeAllGoogleFormResponses}
+            onApprove={approveGoogleFormResponse}
+            {...quizWindowProps}
+          />
+        )}
 
-        <GoogleFormResultsPanel
-          key={googleFormResults?.assignment?.id || "google-form-results"}
-          results={googleFormResults}
-          loading={loadingGoogleFormResults}
-          onClose={() => setGoogleFormResults(null)}
-          onSync={syncGoogleFormResults}
-          onGrade={gradeGoogleFormResponse}
-          onGradeAll={gradeAllGoogleFormResponses}
-          onApprove={approveGoogleFormResponse}
-        />
-
-        {quizReviewAssignment && (
+        {quizResultsAssignment && isInAppQuizOpen && (
           <InAppQuizReviewPanel
-            assignment={quizReviewAssignment}
+            key={quizResultsAssignment.id}
+            assignment={quizResultsAssignment}
             data={quizReviewData}
-            loading={quizReviewLoading}
-            actions={quizReviewActions(quizReviewAssignment)}
-            onClose={() => { setQuizReviewAssignment(null); setQuizReviewData(null); }}
+            actions={canCreateAssignments ? quizReviewActions(quizResultsAssignment) : {}}
+            {...quizWindowProps}
           />
         )}
 

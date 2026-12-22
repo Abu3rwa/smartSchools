@@ -28,7 +28,25 @@ export const filterStudents = (students, filter) => {
 };
 
 export const resultTone = (result) => (
-  ["correct", "wrong", "pending", "unanswered"].includes(result)
+  ["correct", "partial", "wrong", "pending", "unanswered"].includes(result)
     ? result
     : "unanswered"
 );
+
+const averagePercent = (students) => {
+  const scored = students.filter((student) => (
+    student.score != null && Number(student.maxScore) > 0
+  ));
+  if (!scored.length) return null;
+  return Math.round(scored.reduce(
+    (sum, student) => sum + (Number(student.score) / Number(student.maxScore)) * 100,
+    0,
+  ) / scored.length);
+};
+
+export const overviewStats = (students = []) => ({
+  submitted: students.filter((student) => ["submitted", "released", "needs_review"].includes(student.status)).length,
+  notStarted: students.filter((student) => student.status === "not_started").length,
+  needsReview: students.filter((student) => student.status === "needs_review").length,
+  average: averagePercent(students),
+});

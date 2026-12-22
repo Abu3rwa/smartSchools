@@ -367,3 +367,32 @@ test("endpoint: in-app attempts outside the gradebook entry session are excluded
   assert.equal(response.statusCode, 200);
   assert.equal(response.body.data.students[0].answers[0].answerText, "new");
 });
+
+test("presenter: approved partial marks read as partly correct for both sources", () => {
+  const inApp = buildQuizResults(inAppPayload({
+    perStudentAnswers: new Map([["student-1", [{
+      questionId: "pool-1",
+      questionText: "What is 2 + 2?",
+      questionType: "short_answer",
+      studentAnswer: "about 4",
+      status: "answered",
+      gradingMode: "rubric",
+      isCorrect: false,
+      rubricReview: { approvedScore: 0.5 },
+    }]]]),
+  }));
+  assert.equal(inApp.students[0].answers[0].result, "partial");
+  assert.equal(inApp.questionSummary[0].percentCorrect, 0);
+
+  const google = buildQuizResults({
+    kind: "google_form",
+    students: [{ _id: "student-1", firstName: "A", lastName: "Student" }],
+    questions: [{ questionId: "q1", title: "Explain", type: "short_answer", points: 4 }],
+    perStudentResult: new Map([["student-1", {
+      status: "submitted",
+      answers: [{ questionId: "q1", values: ["Because"] }],
+      grading: { questions: [{ questionId: "q1", approvedScore: 3 }] },
+    }]]),
+  });
+  assert.equal(google.students[0].answers[0].result, "partial");
+});

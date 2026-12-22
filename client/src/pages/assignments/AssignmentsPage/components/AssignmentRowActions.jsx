@@ -20,9 +20,7 @@ const AssignmentRowActions = ({
     onEditAssignment,
     onDeleteAssignment,
     onSendReminder,
-    onOpenGoogleFormResults,
     onReleaseInAppQuiz,
-    onOpenInAppQuizReviews,
     onOpenQuizResults,
     releasingInAppQuiz,
     sendingReminder,
@@ -104,7 +102,8 @@ const AssignmentRowActions = ({
     const isDraft = assignment.status === 'draft';
     const canGrade = (assignment.status === 'published' || assignment.status === 'closed') && assignment.isGraded !== false;
     const inAppQuizId = assignment.inAppQuiz?.standardAssignmentId;
-    const canViewQuizResults = Boolean(canGrade && (inAppQuizId || assignment.googleForm?.formId) && onOpenQuizResults);
+    const isQuiz = Boolean(inAppQuizId || assignment.googleForm?.formId || assignment.googleForm?.responderUri);
+    const canViewQuizResults = Boolean(isQuiz && !isDraft && (canManageAssignment || canGrade) && onOpenQuizResults);
     const canReleaseInAppQuiz = Boolean(
         canManageAssignment
         && inAppQuizId
@@ -144,9 +143,15 @@ const AssignmentRowActions = ({
             onClick: () => onPublishAssignment(assignment.id, assignment.notifyAudience || 'both'),
             disabled: isPublishing
         };
+    } else if (canViewQuizResults) {
+        primaryAction = {
+            label: t('assignments:rowActions.viewResults'),
+            onClick: () => onOpenQuizResults(assignment),
+            disabled: false
+        };
     } else if (canManageAssignment && canGrade) {
         primaryAction = {
-            label: assignment.status === 'closed' || inAppQuizId
+            label: assignment.status === 'closed'
                 ? t('assignments:rowActions.viewResults')
                 : t('assignments:actions.grade'),
             onClick: () => onOpenGradePanel(assignment),
@@ -154,7 +159,7 @@ const AssignmentRowActions = ({
         };
     }
 
-    const hasMenuContent = canManageAssignment || canViewQuizResults || Boolean(assignment.googleForm?.responderUri)
+    const hasMenuContent = canManageAssignment || Boolean(assignment.googleForm?.responderUri)
         || Boolean(classroomLink?.alternateLink) || canPostToClassroom;
     if (!primaryAction && !hasMenuContent) return null;
 
@@ -173,28 +178,10 @@ const AssignmentRowActions = ({
                 </button>
             )}
 
-            {assignment.googleForm?.responderUri
-                && assignment.status !== 'draft'
-                && canManageAssignment
-                && onOpenGoogleFormResults && (
-                <button type="button" role="menuitem" onClick={() => run(() => onOpenGoogleFormResults(assignment))}>
+            {canViewQuizResults && canManageAssignment && canGrade && (
+                <button type="button" role="menuitem" onClick={() => run(() => onOpenGradePanel(assignment))}>
                     <HiOutlineClipboardCheck aria-hidden="true" />
-                    {t('assignments:googleForms.responses')}
-                </button>
-            )}
-
-            {canViewQuizResults && (
-                <button type="button" role="menuitem" onClick={() => run(() => onOpenQuizResults(assignment))}>
-                    <HiOutlineClipboardCheck aria-hidden="true" />
-                    {t('assignments:quizResults.action')}
-                </button>
-            )}
-
-            {canManageAssignment && inAppQuizId
-                && assignment.status !== 'draft' && onOpenInAppQuizReviews && (
-                <button type="button" role="menuitem" onClick={() => run(() => onOpenInAppQuizReviews(assignment))}>
-                    <HiOutlineClipboardCheck aria-hidden="true" />
-                    {t('assignments:googleForms.responses')}
+                    {t('assignments:rowActions.gradesAndRemarks')}
                 </button>
             )}
 

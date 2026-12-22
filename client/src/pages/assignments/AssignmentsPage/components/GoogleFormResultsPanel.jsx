@@ -6,10 +6,10 @@ import QuizResponsesPanel from './quizResponses/QuizResponsesPanel';
 import { approvePayload, normalizeGoogleForm } from '../utils/quizResponsesModel';
 
 /**
- * Google Form quizzes in the shared "Quiz responses" panel. This adapter keeps
- * what is specific to Google: Sync, and the per-response grading calls.
+ * Google Form quizzes in the shared results window. This adapter keeps what is
+ * specific to Google: Sync, and the per-response grading calls.
  */
-const GoogleFormResultsPanel = ({ results, loading, onClose, onSync, onGrade, onGradeAll, onApprove }) => {
+const GoogleFormResultsPanel = ({ results, overview, responses, canReview, onClose, onSync, onGrade, onGradeAll, onApprove }) => {
   const { t } = useTranslation(['assignments']);
   const model = useMemo(() => (results ? normalizeGoogleForm(results) : null), [results]);
   if (!model) return null;
@@ -17,7 +17,7 @@ const GoogleFormResultsPanel = ({ results, loading, onClose, onSync, onGrade, on
   const assignment = results.assignment || {};
   const rawItem = (student) => (results.items || []).find((item) => item.id === student.id);
 
-  const actions = {
+  const actions = canReview ? {
     onSync: () => onSync(assignment),
     onGradeAll: () => onGradeAll(assignment),
     onGradeStudent: (student) => onGrade(assignment, rawItem(student)),
@@ -41,12 +41,14 @@ const GoogleFormResultsPanel = ({ results, loading, onClose, onSync, onGrade, on
       toast.success(t('quizResponses.approveAllDone', { approved }));
       if (failed > 0) toast.error(t('quizResponses.approveAllSkipped', { n: failed }));
     }
-  };
+  } : {};
 
   return (
     <QuizResponsesPanel
       model={model}
-      loading={loading}
+      overview={overview}
+      responses={responses}
+      canReview={canReview}
       hint={t('assignments:googleForms.syncHint')}
       notice={results.connectionNotice && <GoogleConnectionNotice notice={results.connectionNotice} />}
       actions={actions}

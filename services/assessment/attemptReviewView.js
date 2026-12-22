@@ -100,6 +100,21 @@ const markChoiceOptions = (attempt, type) => {
 };
 
 /**
+ * The words behind a stored choice ("B" becomes "B. blue") for the student's
+ * pick and the key. Empty when the attempt kept no options to read them from.
+ */
+export const describeChoiceAnswer = (attempt) => {
+  const type = resolvePracticeQuestionType(attempt?.questionType) || attempt?.questionType;
+  if (!["multiple_choice", "true_false", "multiple_select"].includes(type)) return { chosen: "", correct: "" };
+  const { options } = markChoiceOptions(attempt, type);
+  const words = (option) => (type === "true_false" || !option.label ? option.text : `${option.label}. ${option.text}`);
+  return {
+    chosen: options.filter((option) => option.isChosen).map(words).join(", "),
+    correct: options.filter((option) => option.isCorrect).map(words).join(", "),
+  };
+};
+
+/**
  * Review state of one typed answer:
  * failed | stale | approved | suggested | pending | auto (marked automatically
  * before review existed, never touched by a teacher).

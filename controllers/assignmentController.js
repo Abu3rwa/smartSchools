@@ -67,6 +67,11 @@ import {
   validateGoogleFormQuestions,
 } from "../services/googleFormsAssignmentService.js";
 import { buildQuizResults } from "../services/quizResultsPresenter.js";
+import {
+  buildStudentFormResult,
+  googleFormResultState,
+} from "../services/assessment/studentFormResult.js";
+import { ATTEMPT_SCORE_FIELDS } from "../services/assessment/attemptScore.js";
 import { isGoogleFormsEnabledForSchool } from "../config/googleFormsConfig.js";
 import {
   extractDocumentText,
@@ -1988,6 +1993,44 @@ const isStudentTargetedByAssignment = (student, assignment) => {
   );
 };
 
+// The student or linked children allowed to open an assignment. Shared by the
+// detail card and the per-question results, so both answer the same way.
+const resolveAssignmentViewers = async (req, assignment) => {
+  // Drafts and archived work must stay invisible to students and parents even
+  // when someone guesses or reuses a direct link. Same neutral 404 as a missing
+  // row so the response never confirms the assignment exists.
+  if (!assignment || !["published", "closed"].includes(assignment.status)) {
+    return { status: 404, message: "Assignment not found" };
+  }
+
+  if (req.user.role === "parent") {
+    const linked = await getParentLinkedStudents({
+      schoolId: req.schoolId,
+      parentUser: req.user,
+      academicYear: assignment.academicYear,
+    });
+    const students = linked.filter((student) =>
+      isStudentTargetedByAssignment(student, assignment),
+    );
+    return students.length > 0
+      ? { students }
+      : { status: 403, message: "Not authorized to view this assignment" };
+  }
+
+  const student = await Student.findOne({
+    user: req.user._id,
+    school: req.schoolId,
+    academicYear: assignment.academicYear,
+    status: "active",
+  })
+    .select("_id firstName lastName currentClass")
+    .lean();
+  if (!student) return { status: 404, message: "Student profile not found" };
+  return isStudentTargetedByAssignment(student, assignment)
+    ? { students: [student] }
+    : { status: 403, message: "Not authorized to view this assignment" };
+};
+
 // One detail card shared by the student portal and the emailed parent link.
 export const getAssignmentDetail = asyncHandler(async (req, res) => {
   const assignment = await Assignment.findOne({
@@ -2007,56 +2050,14 @@ export const getAssignmentDetail = asyncHandler(async (req, res) => {
       .json({ success: false, message: "Assignment not found" });
   }
 
-  // Drafts and archived work must stay invisible to students and parents even
-  // when someone guesses or reuses a direct link. Same neutral 404 as a missing
-  // row so the response never confirms the assignment exists.
-  if (!["published", "closed"].includes(assignment.status)) {
-    return res
-      .status(404)
-      .json({ success: false, message: "Assignment not found" });
-  }
-
   const isParent = req.user.role === "parent";
-  let students = [];
-
-  if (isParent) {
-    const linked = await getParentLinkedStudents({
-      schoolId: req.schoolId,
-      parentUser: req.user,
-      academicYear: assignment.academicYear,
-    });
-    students = linked.filter((student) =>
-      isStudentTargetedByAssignment(student, assignment),
-    );
-    if (students.length === 0) {
-      return res.status(403).json({
-        success: false,
-        message: "Not authorized to view this assignment",
-      });
-    }
-  } else {
-    const student = await Student.findOne({
-      user: req.user._id,
-      school: req.schoolId,
-      academicYear: assignment.academicYear,
-      status: "active",
-    })
-      .select("_id firstName lastName currentClass")
-      .lean();
-
-    if (!student) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Student profile not found" });
-    }
-    if (!isStudentTargetedByAssignment(student, assignment)) {
-      return res.status(403).json({
-        success: false,
-        message: "Not authorized to view this assignment",
-      });
-    }
-    students = [student];
+  const viewers = await resolveAssignmentViewers(req, assignment);
+  if (!viewers.students) {
+    return res
+      .status(viewers.status)
+      .json({ success: false, message: viewers.message });
   }
+  const { students } = viewers;
 
   const studentIds = students.map((student) => student._id);
   const [submissions, grades, classroomLink, gradings] = await Promise.all([
@@ -2129,15 +2130,7 @@ export const getAssignmentDetail = asyncHandler(async (req, res) => {
 
     let resultState = null;
     if (hasGoogleForm(assignment)) {
-      if (!submission) resultState = "awaiting_sync";
-      else if (grading?.status === "stale") resultState = "changed";
-      else if (
-        grading &&
-        ["pending", "suggested", "failed"].includes(grading.status)
-      )
-        resultState = "awaiting_review";
-      else if (grade) resultState = "graded";
-      else resultState = "submitted";
+      resultState = googleFormResultState({ submission, grading, grade });
     }
 
     return {
@@ -2272,6 +2265,69 @@ export const getAssignmentDetail = asyncHandler(async (req, res) => {
         : null,
       students: studentItems,
     },
+  });
+});
+
+/**
+ * One student's marked Google Form answers, for the student or a linked parent.
+ * Available only once the work is graded, the same moment the detail card shows
+ * the grade.
+ */
+export const getMyGoogleFormResult = asyncHandler(async (req, res) => {
+  const assignment = await Assignment.findOne({
+    _id: toId(req.params.id),
+    school: req.schoolId,
+  }).lean();
+  const viewers = await resolveAssignmentViewers(req, assignment);
+  if (!viewers.students) {
+    return res
+      .status(viewers.status)
+      .json({ success: false, message: viewers.message });
+  }
+  if (!hasGoogleForm(assignment)) {
+    return res
+      .status(400)
+      .json({ success: false, message: "This assignment has no Google Form." });
+  }
+
+  const requestedId = toId(req.query?.studentId);
+  const student = requestedId
+    ? viewers.students.find((row) => toId(row._id) === requestedId)
+    : viewers.students.length === 1
+      ? viewers.students[0]
+      : null;
+  if (!student) {
+    return res.status(403).json({
+      success: false,
+      message: "Not authorized to view this result",
+    });
+  }
+
+  const own = {
+    school: req.schoolId,
+    assignment: assignment._id,
+    student: student._id,
+  };
+  const [submission, grading, grade] = await Promise.all([
+    GoogleFormSubmission.findOne(own).select("submittedAt answers").lean(),
+    GoogleFormGrading.findOne(own)
+      .select(
+        "status questions.questionId questions.approvedScore questions.approvedFeedback",
+      )
+      .lean(),
+    Grade.findOne(own).select("_id").lean(),
+  ]);
+  if (googleFormResultState({ submission, grading, grade }) !== "graded") {
+    return res.status(403).json({
+      success: false,
+      code: "RESULTS_NOT_RELEASED",
+      message: "Results not yet released",
+    });
+  }
+
+  return res.json({
+    success: true,
+    data: buildStudentFormResult({ assignment, submission, grading }),
   });
 });
 
@@ -3148,7 +3204,7 @@ export const getAssignmentQuizResults = asyncHandler(async (req, res) => {
         status: { $in: ["answered", "pending_review"] },
       })
         .select(
-          "student session questionId questionText questionType studentAnswer studentResponse status isCorrect teacherOverride.isCorrect",
+          `student session questionId questionText questionType studentAnswer studentResponse ${ATTEMPT_SCORE_FIELDS}`,
         )
         .sort({ createdAt: 1 })
         .lean(),

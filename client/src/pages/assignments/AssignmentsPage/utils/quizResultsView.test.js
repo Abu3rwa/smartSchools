@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   filterStudents,
+  overviewStats,
   resultTone,
   sortStudents,
 } from "./quizResultsView.js";
@@ -31,9 +32,15 @@ test("filterStudents selects needs review and not started", () => {
 });
 
 test("resultTone only allows supported result classes", () => {
-  for (const tone of ["correct", "wrong", "pending", "unanswered"]) {
+  for (const tone of ["correct", "partial", "wrong", "pending", "unanswered"]) {
     assert.equal(resultTone(tone), tone);
   }
   assert.equal(resultTone("unknown"), "unanswered");
   assert.equal(resultTone(undefined), "unanswered");
+});
+
+test("overviewStats counts the class and averages scored work only", () => {
+  const rows = students.map((student) => ({ ...student, maxScore: 10 }));
+  assert.deepEqual(overviewStats(rows), { submitted: 3, notStarted: 1, needsReview: 2, average: 55 });
+  assert.deepEqual(overviewStats([]), { submitted: 0, notStarted: 0, needsReview: 0, average: null });
 });

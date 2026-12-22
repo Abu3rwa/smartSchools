@@ -1,6 +1,5 @@
 {
   "quizResponses": {
-    "eyebrowInApp": "ردود الاختبار",
     "result": {
       "correct": "صحيحة",
       "incorrect": "خاطئة",
@@ -57,7 +56,12 @@
     "waitingOnQuestion": "{{n}} إجابة بالانتظار",
     "noTypedQuestions": "لا توجد إجابات مكتوبة للمراجعة في هذا الاختبار.",
     "hintInApp": "الإجابات المكتوبة بانتظارك. لا يرى الطالب درجته إلا بعد أن تعتمدها.",
-    "hintManualRelease": "الإجابات المكتوبة بانتظارك. تُصدَر النتائج للطلاب عند الضغط على «إصدار النتائج»."
+    "hintManualRelease": "الإجابات المكتوبة بانتظارك. تُصدَر النتائج للطلاب عند الضغط على «إصدار النتائج».",
+    "overview": "نظرة عامة",
+    "reviewNow": "المراجعة الآن ({{n}})",
+    "openPaper": "فتح إجابات {{name}} المصحَّحة",
+    "openMarked": "فتح الإجابات المصحَّحة",
+    "loadFailed": "تعذر تحميل الردود."
   },
   "quizResults": {
     "action": "نتائج الاختبار",
@@ -89,7 +93,8 @@
       "correct": "صحيح",
       "wrong": "خطأ",
       "pending": "بحاجة إلى مراجعة",
-      "unanswered": "لم تتم الإجابة"
+      "unanswered": "لم تتم الإجابة",
+      "partial": "صحيح جزئيًا"
     },
     "statuses": {
       "not_started": "لم يبدأ",
@@ -213,7 +218,8 @@
     "delete": "حذف الواجب",
     "viewResults": "عرض النتائج",
     "publishAndNotify": "النشر والإشعار",
-    "sendReminder": "إرسال تذكير"
+    "sendReminder": "إرسال تذكير",
+    "gradesAndRemarks": "الدرجات والملاحظات"
   },
   "actions": {
     "publish": "نشر",
@@ -640,7 +646,12 @@
     },
     "googleFormSync": "آخر مزامنة {{time}}",
     "googleFormAwaitingSync": "بانتظار مزامنة المعلم",
-    "googleFormSyncFailed": "فشلت المزامنة — اضغط لإعادة المحاولة"
+    "googleFormSyncFailed": "فشلت المزامنة — اضغط لإعادة المحاولة",
+    "questionResults": "الأسئلة والملاحظات",
+    "questionResultsFor": "الأسئلة والملاحظات: {{name}}",
+    "questionResultsLoading": "جارٍ تحميل الأسئلة…",
+    "questionResultsFailed": "تعذّر تحميل الأسئلة.",
+    "answerKeyHidden": "تظهر الإجابات الصحيحة بعد تاريخ التسليم، أو عندما يغلق المعلم هذا الواجب."
   },
   "googleForms": {
     "title": "نماذج Google",
@@ -748,7 +759,6 @@
     "removeConfirm": "حذف السؤال {{number}}؟ سيفقد محتواه.",
     "responses": "الردود",
     "resultsTitle": "ردود نماذج Google — {{title}}",
-    "responsesEyebrow": "ردود نماذج Google",
     "responsesStat": "الردود",
     "needsReviewStat": "بحاجة إلى مراجعة",
     "averageScore": "المتوسط",
@@ -1077,7 +1087,10 @@
       "retry": "إعادة المحاولة",
       "category": "الفئة",
       "gradebook": "سجل الدرجات",
-      "recorded": "مُسجّلة"
+      "recorded": "مُسجّلة",
+      "partial": "صحيح جزئيًا",
+      "unmarked": "غير مصحَّح",
+      "points": "{{score}} / {{max}} نقطة"
     }
   },
   "resultCard": {

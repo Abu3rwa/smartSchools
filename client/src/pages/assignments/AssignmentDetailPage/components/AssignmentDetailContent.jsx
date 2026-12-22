@@ -17,6 +17,7 @@ import {
   formatNumber,
   getSafeUrl,
 } from '../utils/assignmentDetailPresentation';
+import AssignmentQuizResults from './AssignmentQuizResults';
 import { formatRelativeTime } from '../../../../utils/relativeTime';
 
 const AssignmentDetailContent = ({ assignment, lessonPlans, isParent }) => {
@@ -99,6 +100,12 @@ const AssignmentDetailContent = ({ assignment, lessonPlans, isParent }) => {
   const quizReleased = Boolean(resultAvailability?.isReleased)
     || quizState === 'released'
     || quizState === 'graded';
+
+  // Question by question, once each student's result is out. An in-app quiz
+  // reports its release only when the page shows a single student.
+  const studentsWithResults = hasInAppQuiz
+    ? (resultAvailability?.isReleased && students.length === 1 ? students : [])
+    : students.filter((student) => student.resultState === 'graded');
 
   const metaParts = [
     assignment?.subject?.name
@@ -256,6 +263,17 @@ const AssignmentDetailContent = ({ assignment, lessonPlans, isParent }) => {
             </div>
           </section>
         ) : null}
+
+        {studentsWithResults.map((student) => (
+          <AssignmentQuizResults
+            key={student.id}
+            assignmentId={assignment.id}
+            quizId={hasInAppQuiz ? quizId : null}
+            studentId={student.id}
+            studentName={isParent ? student.name : ''}
+            isParent={isParent}
+          />
+        ))}
 
         {classroomUrl ? (
           <section className="detail-section">

@@ -202,3 +202,47 @@ test("a released assessment returns the per-question result with no rubric leaka
   assert.equal(serialized.includes("rubric"), false);
   assert.equal(serialized.includes("modelAnswer"), false);
 });
+
+test("a student sees the teacher's own marks, only from the recorded sitting", async (t) => {
+  const response = await invoke(
+    {
+      entry: { status: "released", session: "session-2", score: 2.5, maxScore: 10, metadata: { pendingReviewCount: 0 } },
+      attempts: [
+        { ...answeredAttempts[0], _id: "old", session: "session-1" },
+        { ...answeredAttempts[0], _id: "corrected", session: "session-2", isCorrect: false, score: 0, teacherOverride: { isCorrect: true } },
+        {
+          ...answeredAttempts[1],
+          _id: "partial",
+          session: "session-2",
+          score: 0.5,
+          feedback: "Nearly there.",
+          feedbackParts: { correctionOrConfirmation: "Automatic note." },
+        },
+      ],
+    },
+    t,
+  );
+
+  const { questions, correctCount } = response.body.data;
+  assert.deepEqual(questions.map((question) => question.id), ["corrected", "partial"]);
+  assert.deepEqual([questions[0].isCorrect, questions[0].score], [true, 1]);
+  assert.deepEqual([questions[1].isCorrect, questions[1].score, questions[1].feedback], [false, 0.5, "Nearly there."]);
+  assert.equal(correctCount, 1);
+});
+
+test("a choice answer names the option, not only its letter", async (t) => {
+  const options = [{ label: "A", text: "Crust" }, { label: "B", text: "Core" }];
+  const response = await invoke(
+    {
+      entry: { status: "released", metadata: { pendingReviewCount: 0 } },
+      attempts: [
+        { ...answeredAttempts[0], options, correctAnswer: "A", isCorrect: false, score: 0 },
+        { ...answeredAttempts[0], _id: "tf", questionType: "true_false", studentAnswer: "False", correctAnswer: "True", isCorrect: false },
+      ],
+    },
+    t,
+  );
+  const [choice, trueFalse] = response.body.data.questions;
+  assert.deepEqual([choice.studentAnswer, choice.correctAnswer], ["B. Core", "A. Crust"]);
+  assert.deepEqual([trueFalse.studentAnswer, trueFalse.correctAnswer], ["False", "True"]);
+});
