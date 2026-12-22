@@ -34,6 +34,7 @@ const QuizResponsesPanel = ({
   model,
   loading = false,
   hint = '',
+  notice = null,
   actions = {},
   onClose
 }) => {
@@ -260,6 +261,8 @@ const QuizResponsesPanel = ({
             </button>
           )}
         </div>
+
+        {notice}
 
         {students.length > 0 && (
           <div className="gfr-controls qr-controls">

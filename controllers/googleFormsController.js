@@ -14,6 +14,7 @@ import {
     getGoogleFormsConfigurationStatus,
     isGoogleFormsEnabledForSchool
 } from '../config/googleFormsConfig.js';
+import { googleFormsConnectionProblem } from '../utils/googleFormsConnectionProblem.js';
 import { parseGoogleFormsOAuthState } from '../utils/googleFormsOAuthState.js';
 import { buildSignedState } from '../utils/classroomOAuthState.js';
 import { getClientUrl } from '../helpers/portalUrl.js';
@@ -141,6 +142,22 @@ export const syncGoogleFormResponses = asyncHandler(async (req, res) => {
     } catch (error) {
         if (error?.code === 'EMAIL_VERIFICATION_REQUIRED') {
             return res.status(409).json({ success: false, message: error.message, code: error.code });
+        }
+        const problem = googleFormsConnectionProblem(error, {
+            ownerUserId: result.assignment.metadata?.googleForm?.ownerUserId,
+            actorId: req.user._id
+        });
+        if (problem) {
+            logger.warn('Google Forms sync needs a Google connection', {
+                assignmentId: String(result.assignment._id),
+                code: problem.code
+            });
+            return res.status(409).json({
+                success: false,
+                code: problem.code,
+                message: problem.message,
+                data: { connectAccount: problem.connectAccount }
+            });
         }
         throw error;
     }

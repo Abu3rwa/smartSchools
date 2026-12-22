@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
+import GoogleConnectionNotice from './GoogleConnectionNotice';
 import QuizResponsesPanel from './quizResponses/QuizResponsesPanel';
 import { approvePayload, normalizeGoogleForm } from '../utils/quizResponsesModel';
 
@@ -47,6 +48,7 @@ const GoogleFormResultsPanel = ({ results, loading, onClose, onSync, onGrade, on
       model={model}
       loading={loading}
       hint={t('assignments:googleForms.syncHint')}
+      notice={results.connectionNotice && <GoogleConnectionNotice notice={results.connectionNotice} />}
       actions={actions}
       onClose={onClose}
     />

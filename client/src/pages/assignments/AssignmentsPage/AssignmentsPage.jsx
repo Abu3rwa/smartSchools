@@ -32,6 +32,7 @@ import ClassworkBehaviorModal from "../../../components/grades/ClassworkBehavior
 import useAssignmentsPageState from "./hooks/useAssignmentsPageState";
 import useGoogleClassroom from "./hooks/useGoogleClassroom";
 import googleFormsService from "../../../services/googleFormsService";
+import { googleConnectionNotice } from "./utils/googleConnectionNotice";
 import { isClassworkAssignment } from "../../../components/grades/classworkBehaviorUtils";
 import {
   filterAndSortAssignments,
@@ -1137,6 +1138,11 @@ const AssignmentsPage = () => {
       const response = await googleFormsService.getResponses(assignment.id);
       setGoogleFormResults({ assignment, items: response?.data?.items || [] });
     } catch (error) {
+      const connectionNotice = googleConnectionNotice(error);
+      if (connectionNotice) {
+        setGoogleFormResults((previous) => previous && { ...previous, connectionNotice });
+        return;
+      }
       toast.error(
         error.response?.data?.message ||
           t("assignments:googleForms.errors.sync"),
