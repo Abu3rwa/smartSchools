@@ -18,6 +18,7 @@ const useUnitResults = ({
   unitKey,
   allStandards = false,
   viewSources = null,
+  viewPeriod = '',
   unitsFailedText,
   loadFailedText
 }) => {
@@ -80,7 +81,8 @@ const useUnitResults = ({
       subjectId,
       academicYear || '',
       showAllStandards ? '__all__' : resolvedUnitKey,
-      viewSources || ''
+      viewSources || '',
+      viewPeriod
     ].join(':')
     : '';
 
@@ -89,13 +91,14 @@ const useUnitResults = ({
     let cancelled = false;
 
     const request = showAllStandards
-      ? curriculumLoopService.getClassResults({ classId, subjectId, academicYear, sources: viewSources })
+      ? curriculumLoopService.getClassResults({ classId, subjectId, academicYear, sources: viewSources, period: viewPeriod })
       : curriculumLoopService.getUnitResults({
         classId,
         subjectId,
         academicYear,
         unitKey: resolvedUnitKey,
-        sources: viewSources
+        sources: viewSources,
+        period: viewPeriod
       });
 
     request
@@ -120,6 +123,7 @@ const useUnitResults = ({
     resolvedUnitKey,
     showAllStandards,
     viewSources,
+    viewPeriod,
     loadFailedText
   ]);
 

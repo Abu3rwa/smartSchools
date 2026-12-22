@@ -67,9 +67,13 @@ export const createClass = createAsyncThunk('classes/createClass', async (newCla
 
 export const deleteClass = createAsyncThunk(
   'classes/deleteClass',
-  async ({ id, deleteMode }) => {
-    await classService.deleteClass(id, deleteMode);
-    return id;
+  async ({ id, deleteMode, confirmName }, { rejectWithValue }) => {
+    try {
+      await classService.deleteClass(id, { deleteMode, confirmName });
+      return id;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || null);
+    }
   }
 );
 

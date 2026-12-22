@@ -119,6 +119,8 @@ const UnitResultsTab = ({
   const pickedKey = selectionApplies ? selection.unitKey : (initialUnitKey || '');
   const preferredUnitKey = isAllStandards(pickedKey) ? '' : pickedKey;
   const { viewSources, setViewSources } = useViewSources(user?.id || user?._id || '');
+  // Empty until the teacher picks one, so the school's default applies.
+  const [viewPeriod, setViewPeriod] = useState('');
   const userAllStandards = selectionApplies ? selection.allStandards : isAllStandards(initialUnitKey);
 
   const {
@@ -140,6 +142,7 @@ const UnitResultsTab = ({
     unitKey: preferredUnitKey,
     allStandards: userAllStandards,
     viewSources,
+    viewPeriod,
     unitsFailedText: t('unitResults.unitsFailed'),
     loadFailedText: t('unitResults.loadFailed')
   });
@@ -435,7 +438,8 @@ const UnitResultsTab = ({
     academicYear: effectiveYear,
     unitKey: historyUnitKey,
     studentId: drawerTarget?.student?.id,
-    standardId: drawerTarget?.standard?.id
+    standardId: drawerTarget?.standard?.id,
+    period: results?.period || viewPeriod
   });
 
   const openCell = useCallback((studentId, standardId) => {
@@ -1130,6 +1134,8 @@ const UnitResultsTab = ({
           mode={levelMode}
           onModeChange={setLevelMode}
           showMode={Boolean(results)}
+          period={results?.period || 'full_year'}
+          onPeriodChange={setViewPeriod}
           startHere={showStartHere ? {
             items: startHereItems,
             onOpen: openStartHere,

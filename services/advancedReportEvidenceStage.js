@@ -124,7 +124,6 @@ export const prepareEvidenceStage = async (req, body = {}) => {
       const gradebookConfig = await GradebookConfig.findOne({
         school: student.school._id,
         academicYear: String(academicYear).trim(),
-        isActive: true,
       })
         .select("academicYear semesters")
         .lean();

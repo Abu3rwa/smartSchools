@@ -1,5 +1,6 @@
 import Grade from '../models/Grade.js';
 import Student from '../models/Student.js';
+import { classRosterFilter } from '../helpers/classRoster.js';
 import Class from '../models/Class.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { resolveRequestedAcademicYear } from '../utils/academicYear.js';
@@ -85,7 +86,7 @@ export const getClassAnalytics = asyncHandler(async (req, res) => {
 
     const [grades, students, gradingScale] = await Promise.all([
         Grade.find(gradeFilter).lean(),
-        Student.find({ school: req.schoolId, currentClass: classId, status: 'active' })
+        Student.find({ school: req.schoolId, ...(await classRosterFilter({ schoolId: req.schoolId, classId })) })
             .select('firstName lastName studentNumber').lean(),
         getActiveGradingScale(req.schoolId)
     ]);

@@ -3,6 +3,7 @@ import StandardQuestionPool from "../models/StandardQuestionPool.js";
 import Standard from "../models/Standard.js";
 import Subject from "../models/Subject.js";
 import Student from "../models/Student.js";
+import { classRosterFilter } from "../helpers/classRoster.js";
 import PracticeAttempt from "../models/PracticeAttempt.js";
 import PracticeSession from "../models/PracticeSession.js";
 import PracticeIntegrityEvent from "../models/PracticeIntegrityEvent.js";
@@ -57,6 +58,7 @@ import {
   normalizeGrammarLevels,
 } from "../services/grammarAssessmentService.js";
 import notificationService from "../services/notificationService.js";
+import { resolveSemesterForDate } from "../services/gradebookConfigService.js";
 import {
   gradeTypeFromGradebookCategory,
   resolveGradebookCategory,
@@ -64,12 +66,6 @@ import {
 import logger from "../utils/logger.js";
 
 const normalizeTitle = (value = "") => String(value || "").trim();
-
-const resolveSemesterFromDate = (dateValue = new Date()) => {
-  const date = dateValue instanceof Date ? dateValue : new Date(dateValue);
-  const month = date.getMonth() + 1;
-  return month >= 8 ? 1 : 2;
-};
 
 const normalizeSemester = (value) => {
   if (value === undefined || value === null || value === "") return null;
@@ -297,9 +293,11 @@ export const getAssignment = asyncHandler(async (req, res) => {
   } else {
     // All students in the class
     studentList = await Student.find({
-      currentClass: assignment.class._id,
-      status: "active",
-      academicYear: effectiveAcademicYear,
+      school: req.schoolId,
+      ...(await classRosterFilter({
+        schoolId: req.schoolId,
+        classId: assignment.class._id,
+      })),
     }).select("firstName lastName studentId");
   }
 
@@ -623,7 +621,8 @@ export const createAssignment = asyncHandler(async (req, res) => {
             sessionType: resolvedSessionType,
           }));
   const assignmentSemester =
-    requestedSemester || resolveSemesterFromDate(dueDate || new Date());
+    requestedSemester ||
+    (await resolveSemesterForDate(req.schoolId, dueDate || new Date()));
 
   const { assignment, pool, generationError } =
     await createStandardAssignmentWithPool({

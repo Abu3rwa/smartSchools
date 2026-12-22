@@ -17,7 +17,7 @@ import './DatabaseStorageCard.css';
 
 const DatabaseStorageCard = () => {
     const user = useSelector(selectUser);
-    const canViewDatabaseStorage = ['admin', 'super_admin'].includes(user?.role);
+    const canViewDatabaseStorage = user?.role === 'super_admin';
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
     const [cleaning, setCleaning] = useState(false);

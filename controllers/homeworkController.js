@@ -4,6 +4,7 @@ import HomeworkAssignment from '../models/HomeworkAssignment.js';
 import HomeworkSubmission from '../models/HomeworkSubmission.js';
 import LessonPlan from '../models/LessonPlan.js';
 import Student from '../models/Student.js';
+import { classRosterFilter } from '../helpers/classRoster.js';
 import Teacher from '../models/Teacher.js';
 import notificationService from '../services/notificationService.js';
 import { resolveAcademicYearForRequest } from '../helpers/academicYearScope.js';
@@ -146,8 +147,7 @@ const ensureStudentSelectionIsValid = async ({
 const resolveTargetStudentsForAssignment = async (assignment) => {
     const query = {
         school: assignment.school,
-        currentClass: assignment.class,
-        status: 'active'
+        ...(await classRosterFilter({ schoolId: assignment.school, classId: assignment.class }))
     };
     if (assignment.scope === 'selected_students') {
         const ids = Array.isArray(assignment.studentIds) ? assignment.studentIds : [];

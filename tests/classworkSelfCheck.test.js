@@ -27,6 +27,7 @@ import {
   setCheck
 } from '../controllers/classworkSelfCheckController.js';
 import router from '../routes/classworkSelfCheckRoutes.js';
+import { stubNoMovedOnStudents } from './fixtures/yearStubs.js';
 
 const schoolId = '507f1f77bcf86cd799439011';
 const classId = '507f1f77bcf86cd799439012';
@@ -321,6 +322,7 @@ test('the student save stores ids only and never returns a mark', async (t) => {
 test('the teacher summary lists everyone with the computed mark', async (t) => {
   const check = openCheckDoc();
   t.mock.method(ClassworkSelfCheck, 'findOne', () => query(check));
+  stubNoMovedOnStudents(t);
   t.mock.method(Student, 'find', () => query([
     { _id: studentId, firstName: 'Lina', lastName: 'Hassan' },
     { _id: otherStudentId, firstName: 'Omar', lastName: 'Ali' }

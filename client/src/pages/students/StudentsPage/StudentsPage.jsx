@@ -442,18 +442,16 @@ const StudentsPage = () => {
         setShowBulkDeleteModal(true);
     };
 
-    const handleBulkDelete = async () => {
-        const payload = { permanent: bulkDeletePermanent };
-        if (bulkDeleteMode === 'selected') {
-            payload.ids = Array.from(selectedStudentIds);
-        } else if (bulkDeleteMode === 'class') {
-            payload.classId = bulkDeleteClassId;
-        } else {
-            payload.academicYear = bulkDeleteYear;
-        }
+    const bulkDeleteScope = {
+        selected: selectedStudentIds.size > 0 ? { ids: Array.from(selectedStudentIds) } : null,
+        class: bulkDeleteClassId ? { classId: bulkDeleteClassId } : null,
+        year: bulkDeleteYear ? { academicYear: bulkDeleteYear } : null
+    }[bulkDeleteMode];
+    const bulkDeleteRequest = bulkDeleteScope && { ...bulkDeleteScope, permanent: bulkDeletePermanent };
 
+    const handleBulkDelete = async () => {
         setBulkDeleting(true);
-        const result = await dispatch(bulkDeleteStudents(payload));
+        const result = await dispatch(bulkDeleteStudents(bulkDeleteRequest));
         setBulkDeleting(false);
 
         if (bulkDeleteStudents.fulfilled.match(result)) {
@@ -463,7 +461,7 @@ const StudentsPage = () => {
             refreshStudents();
             dispatch(fetchSchoolFeatures());
         } else {
-            toast.error(result.payload || 'Bulk delete failed.');
+            toast.error(result.payload || t('students:bulkDelete.failed'));
         }
     };
 
@@ -1053,6 +1051,7 @@ const StudentsPage = () => {
                 onClose={() => setShowBulkDeleteModal(false)}
                 onConfirm={handleBulkDelete}
                 loading={bulkDeleting}
+                request={bulkDeleteRequest}
                 selectedCount={selectedStudentIds.size}
                 classes={classes}
                 academicYears={[...new Set([academicYear, ...studentAcademicYears].filter(Boolean))].sort()}

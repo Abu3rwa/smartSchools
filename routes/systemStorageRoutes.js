@@ -4,9 +4,9 @@ import { getStorageStats, cleanStorage } from '../controllers/systemStorageContr
 
 const router = express.Router();
 
-// Require authenticated admin or super_admin
+// Platform staff only: these tools read and delete across every school.
 router.use(protect);
-router.use(authorize('admin', 'super_admin'));
+router.use(authorize('super_admin'));
 
 /**
  * @route   GET /api/system/storage/stats

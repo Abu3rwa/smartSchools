@@ -197,25 +197,13 @@ const useSchoolSettings = () => {
   const [toYear, setToYear] = useState('');
 
   useEffect(() => {
-    if (!fromYear) {
-      setToYear('');
-      return;
-    }
-
-    setToYear((current) => {
-      if (!current || current === fromYear) return inferredToYear;
-      return current;
-    });
-  }, [fromYear, inferredToYear]);
+    // A new starting year always suggests the year right after it.
+    setToYear(inferredToYear);
+  }, [inferredToYear]);
   const [rolloverLoading, setRolloverLoading] = useState(false);
   const [classesCreated, setClassesCreated] = useState(null);
   const [deactivateCount, setDeactivateCount] = useState(null);
-  const [promoteResult, setPromoteResult] = useState(null);
-  const [promotionScope, setPromotionScope] = useState('all');
-  const [promotionSourceGrade, setPromotionSourceGrade] = useState('');
-  const [promotionStudents, setPromotionStudents] = useState([]);
-  const [promotionStudentsLoading, setPromotionStudentsLoading] = useState(false);
-  const [selectedPromotionStudentIds, setSelectedPromotionStudentIds] = useState([]);
+  const [copyOptions, setCopyOptions] = useState({ includeTeachers: false, includeLiveLessons: false });
   const [schoolYearStartDate, setSchoolYearStartDate] = useState('');
   const [schoolYearEndDate, setSchoolYearEndDate] = useState('');
   const [schoolYearDatesAcademicYear, setSchoolYearDatesAcademicYear] = useState('');
@@ -923,7 +911,7 @@ const useSchoolSettings = () => {
       if (res.data.success && res.data.data.academicYears) {
         const years = res.data.data.academicYears;
         setAcademicYears(years);
-        if (!fromYear && years.length) setFromYear(years[years.length - 1]);
+        if (!fromYear && years.includes(currentAcademicYear)) setFromYear(currentAcademicYear);
 
         const fallbackYear = years[years.length - 1] || '';
         const nextDatesYear = schoolYearDatesAcademicYear || currentAcademicYear || fallbackYear;
@@ -1003,37 +991,6 @@ const useSchoolSettings = () => {
     ));
   }, [periodSemesters]);
 
-  useEffect(() => {
-    if (!canManageSchoolSettings || activeTab !== 'schoolyear' || !fromYear) {
-      setPromotionStudents([]);
-      return;
-    }
-
-    let cancelled = false;
-    const loadPromotionStudents = async () => {
-      setPromotionStudentsLoading(true);
-      try {
-        const response = await api.get('/students', {
-          params: { academicYear: fromYear, status: 'active', limit: 'all' }
-        });
-        if (!cancelled) {
-          setPromotionStudents(response.data?.data?.students || []);
-          setSelectedPromotionStudentIds([]);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setPromotionStudents([]);
-          toast.error(error.response?.data?.message || 'Could not load students for promotion');
-        }
-      } finally {
-        if (!cancelled) setPromotionStudentsLoading(false);
-      }
-    };
-
-    loadPromotionStudents();
-    return () => { cancelled = true; };
-  }, [activeTab, canManageSchoolSettings, fromYear]);
-
   const handleCopyClasses = useCallback(async () => {
     if (!fromYear || !toYear) {
       toast.error(t('schoolSettings:toast.selectFromAndToYears'));
@@ -1044,11 +1001,12 @@ const useSchoolSettings = () => {
     try {
       const res = await api.post('/schools/me/rollover/classes', {
         fromAcademicYear: fromYear,
-        toAcademicYear: toYear
+        toAcademicYear: toYear,
+        ...copyOptions
       });
       if (res.data.success) {
-        toast.success(res.data.message || t('schoolSettings:toast.classesCreated'));
-        setClassesCreated(res.data.data.count);
+        toast.success(t('schoolSettings:toast.classesCreated'));
+        setClassesCreated({ count: res.data.data.count, alreadyThere: res.data.data.alreadyThere });
         setAcademicYears((prev) => (prev.includes(toYear) ? prev : [...prev, toYear].sort()));
       } else {
         toast.error(res.data.message || t('schoolSettings:toast.createClassesFailed'));
@@ -1058,7 +1016,7 @@ const useSchoolSettings = () => {
     } finally {
       setRolloverLoading(false);
     }
-  }, [fromYear, t, toYear]);
+  }, [copyOptions, fromYear, t, toYear]);
 
   const handleDeactivateYear = useCallback(async () => {
     if (!fromYear) {
@@ -1081,55 +1039,6 @@ const useSchoolSettings = () => {
       setRolloverLoading(false);
     }
   }, [fromYear, t]);
-
-  const handlePromoteStudents = useCallback(async () => {
-    if (!fromYear || !toYear) {
-      toast.error(t('schoolSettings:toast.selectFromAndToYears'));
-      return;
-    }
-    if (promotionScope === 'grade' && !promotionSourceGrade) {
-      toast.error('Choose the grade level to promote');
-      return;
-    }
-    if (promotionScope === 'selected' && selectedPromotionStudentIds.length === 0) {
-      toast.error('Select at least one student to promote');
-      return;
-    }
-
-    const scopeLabel = promotionScope === 'all'
-      ? 'all eligible students'
-      : promotionScope === 'grade'
-        ? `all Grade ${promotionSourceGrade} students`
-        : `${selectedPromotionStudentIds.length} selected student${selectedPromotionStudentIds.length === 1 ? '' : 's'}`;
-    if (!window.confirm(`Promote ${scopeLabel} from ${fromYear} to ${toYear}? This moves their active enrollment to the next grade.`)) {
-      return;
-    }
-    setRolloverLoading(true);
-    setPromoteResult(null);
-    try {
-      const res = await api.post('/schools/me/rollover/promote-students', {
-        fromAcademicYear: fromYear,
-        toAcademicYear: toYear,
-        options: {
-          graduateGrade: 12,
-          defaultSection: 'A',
-          scope: promotionScope,
-          sourceGrade: promotionScope === 'grade' ? Number(promotionSourceGrade) : undefined,
-          studentIds: promotionScope === 'selected' ? selectedPromotionStudentIds : undefined
-        }
-      });
-      if (res.data.success) {
-        toast.success(res.data.message || t('schoolSettings:toast.promoteSuccess'));
-        setPromoteResult(res.data.data);
-      } else {
-        toast.error(res.data.message || t('schoolSettings:toast.promoteFailed'));
-      }
-    } catch (err) {
-      toast.error(err.response?.data?.message || t('schoolSettings:toast.promoteFailed'));
-    } finally {
-      setRolloverLoading(false);
-    }
-  }, [fromYear, promotionScope, promotionSourceGrade, selectedPromotionStudentIds, t, toYear]);
 
   const handleSwitchToNewYear = useCallback(async () => {
     if (!toYear || !isConsecutiveAcademicYear(toYear)) {
@@ -1562,15 +1471,8 @@ const useSchoolSettings = () => {
     rolloverLoading,
     classesCreated,
     deactivateCount,
-    promoteResult,
-    promotionScope,
-    setPromotionScope,
-    promotionSourceGrade,
-    setPromotionSourceGrade,
-    promotionStudents,
-    promotionStudentsLoading,
-    selectedPromotionStudentIds,
-    setSelectedPromotionStudentIds,
+    copyOptions,
+    setCopyOptions,
     schoolYearStartDate,
     setSchoolYearStartDate,
     schoolYearEndDate,
@@ -1609,7 +1511,6 @@ const useSchoolSettings = () => {
     handleSaveNewsletterSettings,
     handleCopyClasses,
     handleDeactivateYear,
-    handlePromoteStudents,
     handleSwitchToNewYear,
     handleSaveSchoolYearDates,
     handleToggleWeekWorkingDay,

@@ -26,11 +26,17 @@ const classService = {
     },
 
     // Delete class
-    deleteClass: async (id, deleteMode) => {
+    deleteClass: async (id, { deleteMode, confirmName } = {}) => {
         const response = await api.delete(`/classes/${id}`, {
-            params: deleteMode ? { deleteMode } : undefined
+            params: { deleteMode, ...(deleteMode === 'with_related_data' ? { confirmName } : {}) }
         });
         return response.data;
+    },
+
+    // What erasing a class would remove
+    getDeletePreview: async (id) => {
+        const response = await api.get(`/classes/${id}/delete-preview`);
+        return response.data.data;
     },
 
     // Add subject to class

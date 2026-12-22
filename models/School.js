@@ -103,6 +103,28 @@ const schoolSchema = new mongoose.Schema({
             }, { _id: false }),
             default: () => ({})
         },
+        // Past years an admin has locked. Their records refuse changes.
+        closedAcademicYears: {
+            type: [new mongoose.Schema({
+                academicYear: { type: String, required: true },
+                startDate: { type: Date, required: true },
+                endDate: { type: Date, required: true },
+                closedAt: { type: Date, required: true },
+                closedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+                clearingStartedAt: { type: Date, default: null },
+                clearedAt: { type: Date, default: null }
+            }, { _id: false })],
+            default: []
+        },
+        reopenedAcademicYears: {
+            type: [new mongoose.Schema({
+                academicYear: { type: String, required: true },
+                reason: { type: String, required: true, maxlength: 500 },
+                reopenedAt: { type: Date, required: true },
+                reopenedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
+            }, { _id: false })],
+            default: []
+        },
         maxStudents: {
             type: Number,
             default: 50

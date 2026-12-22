@@ -10,6 +10,7 @@ import {
   VIEW_SOURCE_OPTIONS
 } from '../utils/unitResultsPresentation';
 import Legend from './Legend';
+import PeriodSelect from '../../../../../components/common/PeriodSelect';
 
 const STATUS_LEVELS = [
   ['met', 'met'],
@@ -33,6 +34,8 @@ const GridTools = ({
   t,
   mode,
   onModeChange,
+  period,
+  onPeriodChange,
   showMode,
   startHere,
   onResponses,
@@ -165,6 +168,12 @@ const GridTools = ({
           <HiOutlineInformationCircle aria-hidden="true" />
         </span>
       </div>
+        <PeriodSelect
+          className="ae-sources-field"
+          selectClassName="ae-compact-select"
+          value={period}
+          onChange={onPeriodChange}
+        />
         {showSourcesDropdown && (
           <label className="ae-sources-field" title={t('unitResults.teaching.sourcesHint')}>
             <span>{t('unitResults.teaching.sourcesLabel')}</span>

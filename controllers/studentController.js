@@ -3,10 +3,14 @@ import Class from '../models/Class.js';
 import User from '../models/User.js';
 import School from '../models/School.js';
 import StudentPromotionDecision from '../models/StudentPromotionDecision.js';
+import StudentYearSummary from '../models/StudentYearSummary.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { resolveTeacherProfile, getTeacherClassIds } from '../helpers/teacherScoping.js';
 import { enrolledClassesAfterMove, findStaleSameGradeEnrollments, removeStaleSameGradeEnrollments } from '../helpers/classMoves.js';
 import { applyDepartmentScope } from '../helpers/departmentScope.js';
+import { findMovedOnStudents } from '../helpers/classRoster.js';
+import { findStudentsWithRecords } from '../services/studentRemovalService.js';
+import { buildClassMoveUpdate, buildHistoryEntry, findSchoolClass } from '../services/studentEnrollmentService.js';
 import { resolveSchoolFeatureContext } from '../middleware/featureGate.js';
 import { uploadFile, deleteFile } from '../services/firebaseStorageService.js';
 import { runImportPipeline } from '../services/import/importPipeline.js';
@@ -357,7 +361,13 @@ export const getStudents = asyncHandler(async (req, res) => {
         // The Class column, the class roster and its counters all read currentClass.
         // Matching enrolledClasses too surfaced students whose class list still carried a
         // class they had already left, contradicting the class shown in the table.
-        query.currentClass = classId;
+        // A closed class also lists the students who finished its year there.
+        const movedOn = await findMovedOnStudents({ schoolId: req.schoolId, classIds: [classId] });
+        if (movedOn.size > 0) {
+            query.$and = [{ $or: [{ currentClass: classId }, { _id: { $in: [...movedOn.keys()] } }] }];
+        } else {
+            query.currentClass = classId;
+        }
 
         // Verify class access for department principals
         if (req.departmentId && req.user.role === 'department_principal') {
@@ -369,6 +379,14 @@ export const getStudents = asyncHandler(async (req, res) => {
                 }
             }
         }
+    } else if (effectiveAcademicYear && req.schoolAcademicYear && effectiveAcademicYear < req.schoolAcademicYear) {
+        // A past year lists everyone who was there, including those who moved on.
+        query.$and = [{
+            $or: [
+                { academicYear: effectiveAcademicYear },
+                { 'classEnrollmentHistory.academicYear': effectiveAcademicYear }
+            ]
+        }];
     } else if (effectiveAcademicYear) {
         query.academicYear = effectiveAcademicYear;
     }
@@ -478,9 +496,13 @@ export const getStudent = asyncHandler(async (req, res) => {
         }
     }
 
+    const yearSummaries = await StudentYearSummary.find({ school: req.schoolId, student: student._id })
+        .sort({ academicYear: -1 })
+        .lean();
+
     res.json({
         success: true,
-        data: { student }
+        data: { student, yearSummaries }
     });
 });
 
@@ -576,14 +598,22 @@ export const updateStudent = asyncHandler(async (req, res) => {
     if (updates.studentEmail === '') updates.studentEmail = null;
 
     // Sync enrolledClasses when currentClass is changed via update
-    if (updates.currentClass) {
-        const nextClasses = await enrolledClassesAfterMove({
-            schoolId: req.schoolId,
-            student,
-            toClass: updates.currentClass
-        });
-        if (nextClasses) updates.enrolledClasses = nextClasses;
-        else updates.$addToSet = { enrolledClasses: updates.currentClass };
+    const leavesClass = updates.currentClass !== undefined
+        && String(updates.currentClass || '') !== String(student.currentClass || '');
+    if (leavesClass && updates.currentClass) {
+        const toClass = await findSchoolClass({ schoolId: req.schoolId, classId: updates.currentClass });
+        if (!toClass) {
+            return res.status(400).json({ success: false, message: 'Target class not found' });
+        }
+        const move = await buildClassMoveUpdate({ schoolId: req.schoolId, student, toClass });
+        const { department, ...placement } = move.$set;
+        Object.assign(updates, placement);
+        if (updates.department === undefined) updates.department = department;
+        if (move.$addToSet) updates.$addToSet = move.$addToSet;
+        if (move.$push) updates.$push = move.$push;
+    } else if (leavesClass) {
+        const entry = buildHistoryEntry(student);
+        if (entry) updates.$push = { classEnrollmentHistory: { $each: [entry], $position: 0 } };
     }
 
     const nextLegacyEmail = updates.email !== undefined ? updates.email : student.email;
@@ -672,6 +702,15 @@ export const deleteStudent = asyncHandler(async (req, res) => {
             });
         }
 
+        const withRecords = await findStudentsWithRecords({ schoolId: req.schoolId, studentIds: [student._id] });
+        if (withRecords.size > 0) {
+            return res.status(409).json({
+                success: false,
+                code: 'STUDENT_HAS_RECORDS',
+                message: 'This student has school records, such as marks or attendance, so they cannot be permanently deleted. They stay inactive and their records are kept.'
+            });
+        }
+
         if (student.photoUrl && student.photoUrl.includes('storage.googleapis.com')) {
             try {
                 await deleteFile(student.photoUrl);
@@ -729,7 +768,7 @@ export const deleteStudent = asyncHandler(async (req, res) => {
  * @access  Private (Admin)
  */
 export const bulkDeleteStudents = asyncHandler(async (req, res) => {
-    const { ids, classId, academicYear, permanent = false } = req.body;
+    const { ids, classId, academicYear, permanent = false, preview = false } = req.body;
 
     const hasIds = Array.isArray(ids) && ids.length > 0;
     const hasClass = Boolean(classId);
@@ -777,8 +816,21 @@ export const bulkDeleteStudents = asyncHandler(async (req, res) => {
         // Only permanently remove students that are already inactive.
         // Normalize status in memory to handle legacy values with inconsistent casing/whitespace.
         const candidates = await Student.find(query).select('_id user photoUrl status');
-        const students = candidates.filter((student) => normalizeStudentStatus(student.status) === 'inactive');
-        const skipped = total - students.length;
+        const inactive = candidates.filter((student) => normalizeStudentStatus(student.status) === 'inactive');
+        const skipped = total - inactive.length;
+        const withRecords = inactive.length > 0
+            ? await findStudentsWithRecords({ schoolId: req.schoolId, studentIds: inactive.map((student) => student._id) })
+            : new Map();
+        const students = inactive.filter((student) => !withRecords.has(String(student._id)));
+        const keptWithRecords = inactive.length - students.length;
+
+        if (preview) {
+            return res.json({
+                success: true,
+                data: { total, willDelete: students.length, skipped, keptWithRecords }
+            });
+        }
+
         let deleted = 0;
         let failed = 0;
 
@@ -814,17 +866,24 @@ export const bulkDeleteStudents = asyncHandler(async (req, res) => {
 
         const parts = [`Permanently deleted ${deleted} student(s).`];
         if (skipped > 0) parts.push(`${skipped} active student(s) were skipped — deactivate them first.`);
+        if (keptWithRecords > 0) parts.push(`${keptWithRecords} student(s) have school records and were kept.`);
         if (failed > 0) parts.push(`${failed} deletion(s) failed.`);
 
         return res.json({
             success: true,
             message: parts.join(' '),
-            data: { deleted, skipped, failed, total }
+            data: { deleted, skipped, keptWithRecords, failed, total }
         });
     }
 
     // Soft delete — mark matching students as inactive
-    const result = await Student.updateMany(query, { $set: { status: 'inactive' } });
+    // Graduates and leavers keep their own status.
+    const deactivateQuery = { ...query, status: { $nin: ['inactive', 'graduated', 'transferred'] } };
+    if (preview) {
+        const willDeactivate = await Student.countDocuments(deactivateQuery);
+        return res.json({ success: true, data: { total, willDeactivate, unchanged: total - willDeactivate } });
+    }
+    const result = await Student.updateMany(deactivateQuery, { $set: { status: 'inactive' } });
 
     return res.json({
         success: true,
@@ -901,21 +960,22 @@ export const cleanupClassLists = asyncHandler(async (req, res) => {
 export const bulkEnrollStudents = asyncHandler(async (req, res) => {
     const { studentIds, classId } = req.body;
 
-    const update = { currentClass: classId };
-    if (classId) {
-        const cls = await Class.findById(classId).select('department academicYear').lean();
-        if (cls?.department) update.department = cls.department;
-        if (cls?.academicYear) update.academicYear = cls.academicYear;
+    const toClass = await findSchoolClass({ schoolId: req.schoolId, classId });
+    if (!toClass) {
+        return res.status(404).json({ success: false, message: 'Class not found' });
     }
 
-    const result = await Student.updateMany(
-        { _id: { $in: studentIds }, school: req.schoolId },
-        { ...update, $addToSet: { enrolledClasses: classId } }
-    );
+    const students = await Student.find({ _id: { $in: studentIds }, school: req.schoolId })
+        .select('_id currentClass academicYear department enrolledClasses')
+        .lean();
+    for (const student of students) {
+        const update = await buildClassMoveUpdate({ schoolId: req.schoolId, student, toClass });
+        await Student.updateOne({ _id: student._id, school: req.schoolId }, update, { runValidators: true });
+    }
 
     res.json({
         success: true,
-        message: `${result.modifiedCount} students enrolled successfully`
+        message: `${students.length} students enrolled successfully`
     });
 });
 

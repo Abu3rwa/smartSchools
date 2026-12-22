@@ -1131,7 +1131,9 @@
         "quiz": "Covers gradebook quiz marks only.",
         "quizOff": "No effect now: gradebook quiz marks are switched off above.",
         "liveOff": "No effect now: live lesson answers are not used above."
-      }
+      },
+      "periodHeading": "Time period",
+      "periodHelp": "Semester dates come from School Settings, Gradebook Config."
     },
     "teaching": {
       "currentHeading": "How it works now",
@@ -1211,7 +1213,7 @@
       "correctiveRequired": "Reteach or practise before a retake",
       "weightQuestionTypes": "Multiple choice counts half",
       "preChecks": "Pre-checks",
-      "standardsPeriod": "Standards period",
+      "standardsPeriod": "Period shown first",
       "reportPeriod": "Report period",
       "reportMissingWork": "Missing work in the report",
       "reportNewerQuizzesWeighMore": "Newer quizzes count more in the report",
@@ -1251,7 +1253,8 @@
       "reassessmentScoring": "Which score sets the report level.",
       "correctiveRequired": "The teacher must record some help before the retake.",
       "weightQuestionTypes": "Also applies to true or false, because these are easier to guess.",
-      "preChecks": "Short checks given before teaching starts."
+      "preChecks": "Short checks given before teaching starts.",
+      "standardsPeriod": "Teachers can still switch between the full year and each semester."
     },
     "disabled": {
       "latestWeight": "Only used with “Recent scores count more”.",
@@ -1310,6 +1313,10 @@
       "roundCloseRule": {
         "everyone_meets": "Everyone meets",
         "share": "A share of students meet"
+      },
+      "standardsPeriod": {
+        "semester": "Current semester",
+        "full_year": "Full year"
       }
     },
     "units": {
@@ -1574,5 +1581,11 @@
     "copy": "Copy prompt",
     "copied": "Copied",
     "pasteHint": "Paste it into your AI. If copying didn't work, select the text below and copy it."
+  },
+  "period": {
+    "label": "Period",
+    "full_year": "Full year",
+    "semester_1": "Semester 1",
+    "semester_2": "Semester 2"
   }
 }

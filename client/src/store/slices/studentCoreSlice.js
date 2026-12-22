@@ -155,7 +155,7 @@ const syncStudentAcrossCollections = (state, updatedStudent) => {
     updateInList(state.students);
     updateInList(state.classStudents);
     if (state.currentStudent?._id === updatedStudent._id) {
-        state.currentStudent = updatedStudent;
+        state.currentStudent = { ...updatedStudent, yearSummaries: state.currentStudent.yearSummaries };
     }
 };
 
@@ -213,7 +213,7 @@ const studentCoreSlice = createSlice({
             })
             .addCase(fetchStudent.fulfilled, (state, action) => {
                 state.loading = false;
-                state.currentStudent = action.payload.student;
+                state.currentStudent = { ...action.payload.student, yearSummaries: action.payload.yearSummaries || [] };
             })
             .addCase(fetchStudent.rejected, (state, action) => {
                 state.loading = false;

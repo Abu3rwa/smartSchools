@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import SchoolCalendarConfig from '../models/SchoolCalendarConfig.js';
 import { tenantIsolationPlugin } from '../middleware/tenantIsolation.js';
+import { closedYearPlugin } from '../middleware/closedYearGuard.js';
 import {
     DEFAULT_SCHOOL_TIMEZONE,
     resolveTimeZone,
@@ -493,6 +494,7 @@ attendanceSchema.statics.getAttendanceAnalytics = async function(schoolId, start
 };
 
 attendanceSchema.plugin(tenantIsolationPlugin);
+attendanceSchema.plugin(closedYearPlugin, { dateField: 'date' });
 
 const Attendance = mongoose.model('Attendance', attendanceSchema);
 

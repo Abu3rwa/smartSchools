@@ -12,11 +12,12 @@ const useStandardHistory = ({
   academicYear,
   unitKey,
   studentId,
-  standardId
+  standardId,
+  period = ''
 }) => {
   const ready = Boolean(classId && subjectId && studentId && standardId);
   const requestKey = ready
-    ? [classId, subjectId, academicYear || '', unitKey || '', studentId, standardId].join(':')
+    ? [classId, subjectId, academicYear || '', unitKey || '', studentId, standardId, period].join(':')
     : '';
 
   const [state, setState] = useState({ key: '', entries: [], error: '' });
@@ -28,7 +29,7 @@ const useStandardHistory = ({
     let cancelled = false;
 
     curriculumLoopService
-      .getStandardHistory({ classId, subjectId, academicYear, studentId, standardId, unitKey })
+      .getStandardHistory({ classId, subjectId, academicYear, studentId, standardId, unitKey, period })
       .then((data) => {
         if (cancelled) return;
         setState({
@@ -49,7 +50,7 @@ const useStandardHistory = ({
     return () => {
       cancelled = true;
     };
-  }, [ready, refreshToken, requestKey, classId, subjectId, academicYear, studentId, standardId, unitKey]);
+  }, [ready, refreshToken, requestKey, classId, subjectId, academicYear, studentId, standardId, unitKey, period]);
 
   const resolved = ready && state.key === requestKey;
   return {

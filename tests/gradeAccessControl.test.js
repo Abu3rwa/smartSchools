@@ -12,6 +12,7 @@ import {
     getStudentGradeReport,
     getOverallAverage
 } from '../controllers/gradebookController.js';
+import { stubNoMovedOnStudents } from './fixtures/yearStubs.js';
 
 const id = () => new mongoose.Types.ObjectId().toString();
 
@@ -71,6 +72,7 @@ const stubGradeWrites = (t, existingGrades = []) => {
     });
     t.mock.method(GradebookColumn, 'find', () => query([]));
     t.mock.method(GradebookConfig, 'findOne', () => ({ sort() { return this; }, lean: async () => null }));
+    stubNoMovedOnStudents(t);
     t.mock.method(Student, 'find', (filter) => {
         const wanted = (filter?._id?.$in || []).map(String);
         const inClass = String(filter?.currentClass) === OWN_CLASS

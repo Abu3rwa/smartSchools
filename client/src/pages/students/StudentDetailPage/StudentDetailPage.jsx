@@ -18,6 +18,7 @@ import api from '../../../config/api';
 import AIReportModal from '../../../components/reports/AIReportModal';
 import StudentOverviewHeader from './components/StudentOverviewHeader';
 import StudentInformationGrid from './components/StudentInformationGrid';
+import YearSummaries from './components/YearSummaries';
 import StudentInsightsSection from './components/StudentInsightsSection';
 import useStudentAcademicInsights from './hooks/useStudentAcademicInsights';
 import { buildRequestedLanguages, toLegacyLanguageValue } from '../../../constants/aiLanguages';
@@ -258,7 +259,10 @@ const StudentDetailPage = () => {
                     {t('detail.overview.actions.spellingDetails', { defaultValue: 'View spelling details' })}
                 </Link>
 
-                <StudentInformationGrid student={student} />
+                <>
+                    <StudentInformationGrid student={student} />
+                    <YearSummaries years={student?.yearSummaries} />
+                </>
             </div>
 
             <AIReportModal

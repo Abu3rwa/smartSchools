@@ -1,6 +1,7 @@
 import ClassworkSelfCheck from '../models/ClassworkSelfCheck.js';
 import ClassworkSelfCheckResponse from '../models/ClassworkSelfCheckResponse.js';
 import Student from '../models/Student.js';
+import { findMovedOnStudents } from '../helpers/classRoster.js';
 import { getSchoolTimeZone } from '../helpers/attendanceEligibility.js';
 import { getDatePartsInTimeZone } from '../utils/schoolTimezone.js';
 import {
@@ -84,14 +85,20 @@ export const closeCheck = async ({ schoolId, classId, subjectId, date }) => Clas
 export const getCheckForDay = async ({ schoolId, classId, subjectId, date }) => ClassworkSelfCheck
   .findOne({ school: schoolId, class: classId, subject: subjectId, date });
 
-export const listClassStudents = async ({ schoolId, classId }) => Student.find({
-  school: schoolId,
-  status: 'active',
-  $or: [{ currentClass: classId }, { enrolledClasses: classId }]
-})
-  .select('_id firstName lastName')
-  .sort({ firstName: 1, lastName: 1 })
-  .lean();
+export const listClassStudents = async ({ schoolId, classId }) => {
+  const movedOn = await findMovedOnStudents({ schoolId, classIds: [classId] });
+  return Student.find({
+    school: schoolId,
+    $or: [
+      { status: 'active', currentClass: classId },
+      { status: 'active', enrolledClasses: classId },
+      ...(movedOn.size ? [{ _id: { $in: [...movedOn.keys()] } }] : [])
+    ]
+  })
+    .select('_id firstName lastName')
+    .sort({ firstName: 1, lastName: 1 })
+    .lean();
+};
 
 export const listResponses = async ({ schoolId, checkId }) => ClassworkSelfCheckResponse
   .find({ school: schoolId, check: checkId })

@@ -22,6 +22,7 @@ import { resolveRequestedAcademicYear, resolveAcademicYearDateRange } from '../u
 import { resolveAcademicYearForRequest } from '../helpers/academicYearScope.js';
 import { decorateGradesWithScale, getActiveGradingScale } from '../services/gradingScaleEngine.js';
 import { resolveSemesterForDate, getCategoryMaxMarks } from '../services/gradebookConfigService.js';
+import { classRosterFilter } from '../helpers/classRoster.js';
 import logger from '../utils/logger.js';
 import { describeInvalidMarks } from '../utils/gradeMarks.js';
 import { logGradeAudit, logGradeAuditBulk } from '../services/gradeAuditService.js';
@@ -221,7 +222,7 @@ const checkTeacherGradeStudents = async (req, studentsByClass, academicYear) => 
         const studentIds = [...studentIdSet].filter((id) => mongoose.isValidObjectId(id));
         if (studentIds.length !== studentIdSet.size) return 'Invalid student';
         const [inClass, withGrades] = await Promise.all([
-            Student.find({ _id: { $in: studentIds }, school: req.schoolId, currentClass: classId }).distinct('_id'),
+            Student.find({ _id: { $in: studentIds }, school: req.schoolId, ...(await classRosterFilter({ schoolId: req.schoolId, classId })) }).distinct('_id'),
             Grade.find({ student: { $in: studentIds }, school: req.schoolId, class: classId, academicYear }).distinct('student')
         ]);
         const allowed = new Set([...inClass, ...withGrades].map((id) => String(id)));
@@ -825,9 +826,7 @@ export const bulkGradeHomework = asyncHandler(async (req, res) => {
 
     const studentQuery = {
         school: req.schoolId,
-        currentClass: assignment.class,
-        academicYear: assignment.academicYear,
-        status: 'active'
+        ...(await classRosterFilter({ schoolId: req.schoolId, classId: assignment.class }))
     };
     if (
         assignment.scope === 'selected_students' &&
@@ -1687,8 +1686,8 @@ export const getClassGrades = asyncHandler(async (req, res) => {
 
     // Get all students in class to show who hasn't been graded
     const allStudents = await Student.find({
-        currentClass: classId,
-        status: 'active'
+        school: req.schoolId,
+        ...(await classRosterFilter({ schoolId: req.schoolId, classId }))
     }).select('_id firstName lastName studentId');
 
     const gradedStudentIds = grades.map(g => g.student._id.toString());
@@ -2302,8 +2301,7 @@ export const getSpreadsheetData = asyncHandler(async (req, res) => {
     const [students, columns, grades, gradingScale] = await Promise.all([
         Student.find({
             school: req.schoolId,
-            currentClass: classId,
-            status: 'active'
+            ...(await classRosterFilter({ schoolId: req.schoolId, classId }))
         })
             .select('firstName lastName studentNumber')
             .sort({ firstName: 1, lastName: 1 })
@@ -2667,8 +2665,7 @@ export const autoFillColumn = asyncHandler(async (req, res) => {
 
     const students = await Student.find({
         school: req.schoolId,
-        currentClass: classId,
-        status: 'active'
+        ...(await classRosterFilter({ schoolId: req.schoolId, classId }))
     }).select('_id').lean();
 
     let skipped = 0;
@@ -2808,7 +2805,7 @@ export const exportGradebook = asyncHandler(async (req, res) => {
 
     const [grades, students, classDoc, gradingScale] = await Promise.all([
         Grade.find(gradeFilter).lean(),
-        Student.find({ school: req.schoolId, currentClass: classId, status: 'active' })
+        Student.find({ school: req.schoolId, ...(await classRosterFilter({ schoolId: req.schoolId, classId })) })
             .select('firstName lastName studentNumber').lean(),
         Class.findById(classId).select('name').lean(),
         getActiveGradingScale(req.schoolId)
@@ -2867,8 +2864,7 @@ export const getMissingGradesReport = asyncHandler(async (req, res) => {
 
     const students = await Student.find({
         school: req.schoolId,
-        currentClass: classId,
-        status: 'active'
+        ...(await classRosterFilter({ schoolId: req.schoolId, classId }))
     }).select('firstName lastName studentNumber').lean();
 
     const gradeFilter = {
@@ -2986,8 +2982,7 @@ export const importGrades = asyncHandler(async (req, res) => {
     // Load students for matching
     const students = await Student.find({
         school: req.schoolId,
-        currentClass: classId,
-        status: 'active'
+        ...(await classRosterFilter({ schoolId: req.schoolId, classId }))
     }).select('firstName lastName studentNumber').lean();
 
     const studentByNumber = new Map();

@@ -11,6 +11,7 @@ import { googleFormResponseVersion } from "./googleFormsAssignmentService.js";
 import { gradeTypeCategoryFromAssignmentKey } from "../utils/assignmentGradeCategory.js";
 import GoogleFormGrading from "../models/GoogleFormGrading.js";
 import Grade from "../models/Grade.js";
+import { resolveSemesterForDate } from "./gradebookConfigService.js";
 import logger from "../utils/logger.js";
 
 /**
@@ -604,7 +605,7 @@ export const approveGoogleFormGrading = async ({
         maxMarks,
         date: submittedAt,
         month,
-        semester: month >= 8 ? 1 : 2,
+        semester: await resolveSemesterForDate(schoolId, submittedAt),
         title: assignment.title,
         description: assignment.instructions || "",
         category,

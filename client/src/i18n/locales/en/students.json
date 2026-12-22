@@ -461,5 +461,52 @@
         "pending": "Pending"
       }
     }
+  },
+  "bulkDelete": {
+    "title": "Deactivate or delete students",
+    "scope": "Which students",
+    "selected": "Selected students ({{total}})",
+    "byClass": "By class",
+    "byYear": "By academic year",
+    "chooseClass": "Choose a class",
+    "chooseYear": "Choose a year",
+    "type": "What to do",
+    "deactivate": "Deactivate",
+    "deactivateHelp": "Marks students as inactive. Their records are kept and you can switch them back on.",
+    "permanent": "Delete permanently",
+    "permanentHelp": "Only for inactive students with no school records, such as entries added by mistake.",
+    "checking": "Checking…",
+    "previewFailed": "Could not check these students",
+    "previewDeactivate": "Will become inactive: {{willDeactivate}}. Already inactive, graduated or left: {{unchanged}}.",
+    "previewPermanent": "Will be deleted for good: {{willDelete}}. Kept because they have school records: {{keptWithRecords}}. Skipped because they are not inactive: {{skipped}}.",
+    "warning": "This also deletes their login accounts and cannot be undone.",
+    "working": "Working…",
+    "deactivateAction": "Deactivate ({{total}})",
+    "permanentAction": "Delete permanently ({{total}})",
+    "failed": "Could not finish. Please try again."
+  },
+  "yearSummary": {
+    "title": "Past years",
+    "attendance": "Attendance: present {{present}} · absent {{absent}} · late {{tardy}} · excused {{excused}}",
+    "noMarks": "No marks were recorded this year.",
+    "month": "Month",
+    "total": "Total",
+    "yearTotal": "Whole year",
+    "standards": "Standards",
+    "standard": "Standard",
+    "semester": "Semester",
+    "result": "Result",
+    "categories": {
+      "classwork": "Classwork",
+      "homework": "Homework",
+      "quiz": "Quiz",
+      "test": "Test",
+      "project": "Project",
+      "participation": "Participation",
+      "oral": "Oral",
+      "practical": "Practical",
+      "midterm_exam": "Midterm exam",
+      "final_exam": "Final exam"
+    }
   }
 }

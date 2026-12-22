@@ -10,6 +10,7 @@ import {
 } from "./questionStandardResolver.js";
 import { gradeTypeCategoryFromAssignmentKey } from "../utils/assignmentGradeCategory.js";
 import Grade from "../models/Grade.js";
+import { resolveSemesterForDate } from "./gradebookConfigService.js";
 import Student from "../models/Student.js";
 import googleFormsOAuthService from "./googleFormsOAuthService.js";
 import { isGoogleFormsEnabledForSchool } from "../config/googleFormsConfig.js";
@@ -609,7 +610,7 @@ export const syncGoogleQuizResponses = async ({
               maxMarks: Number(assignment.maxMarks),
               date: submittedAt,
               month,
-              semester: month >= 8 ? 1 : 2,
+              semester: await resolveSemesterForDate(schoolId, submittedAt),
               title: assignment.title,
               description: assignment.instructions || "",
               category,

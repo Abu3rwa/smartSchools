@@ -109,9 +109,10 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
-    async getUnitResults({ classId, subjectId, academicYear, unitKey, sources = null }) {
+    async getUnitResults({ classId, subjectId, academicYear, unitKey, sources = null, period = '' }) {
         const params = scopeParams({ classId, subjectId, academicYear });
         if (sources) params.sources = sources;
+        if (period) params.period = period;
         const response = await api.get(`/curriculum-loop/units/${encodeURIComponent(unitKey)}/results`, {
             params
         });
@@ -127,9 +128,10 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
-    async getClassResults({ classId, subjectId, academicYear, sources = null }) {
+    async getClassResults({ classId, subjectId, academicYear, sources = null, period = '' }) {
         const params = scopeParams({ classId, subjectId, academicYear });
         if (sources) params.sources = sources;
+        if (period) params.period = period;
         const response = await api.get('/curriculum-loop/class-results', {
             params
         });
@@ -144,8 +146,9 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
-    async getStandardHistory({ classId, subjectId, academicYear, studentId, standardId, unitKey }) {
+    async getStandardHistory({ classId, subjectId, academicYear, studentId, standardId, unitKey, period = '' }) {
         const params = scopeParams({ classId, subjectId, academicYear });
+        if (period) params.period = period;
         if (unitKey) params.unitKey = unitKey;
         const response = await api.get(
             `/curriculum-loop/students/${encodeURIComponent(studentId)}/standards/${encodeURIComponent(standardId)}/history`,
@@ -163,8 +166,9 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
-    async getAdminSummary(academicYear) {
+    async getAdminSummary(academicYear, period = '') {
         const params = academicYear ? { academicYear } : {};
+        if (period) params.period = period;
         const response = await api.get('/curriculum-loop/admin-summary', { params });
         return toData(response);
     },

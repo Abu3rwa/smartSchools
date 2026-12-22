@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { tenantIsolationPlugin } from '../middleware/tenantIsolation.js';
+import { closedYearPlugin } from '../middleware/closedYearGuard.js';
 
 const standardsGradebookEntrySchema = new mongoose.Schema({
     school: {
@@ -128,6 +129,7 @@ standardsGradebookEntrySchema.index({ school: 1, student: 1, academicYear: 1, se
 standardsGradebookEntrySchema.index({ school: 1, class: 1, subject: 1, standard: 1, student: 1 });
 
 standardsGradebookEntrySchema.plugin(tenantIsolationPlugin);
+standardsGradebookEntrySchema.plugin(closedYearPlugin);
 
 const StandardsGradebookEntry = mongoose.model('StandardsGradebookEntry', standardsGradebookEntrySchema);
 export default StandardsGradebookEntry;

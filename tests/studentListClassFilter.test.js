@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 
 import Student from '../models/Student.js';
 import { getStudents } from '../controllers/studentController.js';
+import { stubNoMovedOnStudents } from './fixtures/yearStubs.js';
 
 const classId = new mongoose.Types.ObjectId();
 const schoolId = new mongoose.Types.ObjectId();
@@ -54,6 +55,7 @@ const runGetStudents = async (context, query) => {
 };
 
 test('a class filter matches the class the table displays, not every class a student ever joined', async (context) => {
+    stubNoMovedOnStudents(context);
     const filter = await runGetStudents(context, { classId: String(classId), academicYear: '2026-2027' });
 
     assert.equal(String(filter.currentClass), String(classId));

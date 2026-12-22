@@ -6,6 +6,7 @@ import {
     importClasses,
     updateClass,
     deleteClass,
+    getClassDeletePreview,
     addSubjectToClass,
     removeSubjectFromClass,
     getClassStats,
@@ -46,6 +47,7 @@ router.route('/:id')
     .put(authorize('admin', 'department_principal'), validationRules.mongoId, validate, updateClass)
     .delete(authorize('admin'), validationRules.mongoId, validate, deleteClass);
 
+router.get('/:id/delete-preview', authorize('admin'), validationRules.mongoId, validate, getClassDeletePreview);
 router.post('/:id/subjects', authorize('admin'), validationRules.mongoId, validate, addSubjectToClass);
 router.delete('/:id/subjects/:subjectId', authorize('admin'), removeSubjectFromClass);
 router.get('/:id/stats', authorize('admin', 'department_principal', 'teacher'), validationRules.mongoId, validate, getClassStats);

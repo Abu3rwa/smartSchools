@@ -3,25 +3,17 @@ import Class from '../models/Class.js';
 import Student from '../models/Student.js';
 import Teacher from '../models/Teacher.js';
 import Department from '../models/Department.js';
-import Assignment from '../models/Assignment.js';
-import HomeworkAssignment from '../models/HomeworkAssignment.js';
-import HomeworkSubmission from '../models/HomeworkSubmission.js';
-import ReadingAssignment from '../models/ReadingAssignment.js';
-import ReadingCompletion from '../models/ReadingCompletion.js';
-import ReadingFluencyAttempt from '../models/ReadingFluencyAttempt.js';
-import ReadingFluencyProgress from '../models/ReadingFluencyProgress.js';
-import StandardAssignment from '../models/StandardAssignment.js';
-import StandardQuestionPool from '../models/StandardQuestionPool.js';
-import PracticeSession from '../models/PracticeSession.js';
-import PracticeIntegrityEvent from '../models/PracticeIntegrityEvent.js';
-import StandardsGradebookEntry from '../models/StandardsGradebookEntry.js';
-import ReviewTask from '../models/ReviewTask.js';
-import InterventionCase from '../models/InterventionCase.js';
 import Grade from '../models/Grade.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { resolveTeacherProfile, getTeacherAssignments, getTeacherClassIds, getTeacherProfile } from '../helpers/teacherScoping.js';
 import { applyDepartmentScope, enforceDepartmentOnWrite } from '../helpers/departmentScope.js';
 import { runImportPipeline } from '../services/import/importPipeline.js';
+import {
+    CLASS_DELETE_MODES,
+    archiveClass,
+    deleteClassWithRecords,
+    previewClassRemoval
+} from '../services/classRemovalService.js';
 
 async function resolveDepartmentId(value, schoolId) {
     if (!value) return null;
@@ -400,11 +392,32 @@ export const updateClass = asyncHandler(async (req, res) => {
 });
 
 /**
- * @desc    Delete class
- * @route   DELETE /api/classes/:id
+ * @desc    Show what deleting a class with its records would erase
+ * @route   GET /api/classes/:id/delete-preview
+ * @access  Private (Admin)
+ */
+export const getClassDeletePreview = asyncHandler(async (req, res) => {
+    const classData = await Class.findOne({ _id: req.params.id, school: req.schoolId });
+    if (!classData) {
+        return res.status(404).json({ success: false, message: 'Class not found' });
+    }
+    res.json({ success: true, data: await previewClassRemoval({ schoolId: req.schoolId, classDoc: classData }) });
+});
+
+/**
+ * @desc    Archive a class and keep its records, or erase it with its records
+ * @route   DELETE /api/classes/:id?deleteMode=class_only|with_related_data
  * @access  Private (Admin)
  */
 export const deleteClass = asyncHandler(async (req, res) => {
+    const deleteMode = String(req.query?.deleteMode || '');
+    if (!CLASS_DELETE_MODES.includes(deleteMode)) {
+        return res.status(400).json({
+            success: false,
+            message: 'Choose whether to keep or erase the class records.'
+        });
+    }
+
     const classData = await Class.findOne({ _id: req.params.id, school: req.schoolId });
 
     if (!classData) {
@@ -414,96 +427,30 @@ export const deleteClass = asyncHandler(async (req, res) => {
         });
     }
 
-    const classId = classData._id;
-    const schoolId = req.schoolId;
-    const now = new Date();
+    if (deleteMode === 'class_only') {
+        await archiveClass(classData);
+        return res.json({
+            success: true,
+            message: 'Class archived. All of its records were kept.',
+            data: { archived: true }
+        });
+    }
 
-    const [assignmentIds, homeworkAssignmentIds, readingAssignmentIds, standardAssignmentIds] = await Promise.all([
-        Assignment.find({ school: schoolId, class: classId }).distinct('_id'),
-        HomeworkAssignment.find({ school: schoolId, class: classId }).distinct('_id'),
-        ReadingAssignment.find({ school: schoolId, class: classId }).distinct('_id'),
-        StandardAssignment.find({ school: schoolId, class: classId }).distinct('_id')
-    ]);
+    const typedName = String(req.query?.confirmName || '').trim();
+    if (typedName !== String(classData.name || '').trim()) {
+        return res.status(400).json({
+            success: false,
+            code: 'CONFIRM_NAME_REQUIRED',
+            message: 'Type the class name exactly to erase its records.'
+        });
+    }
 
-    const [studentsUpdatedResult] = await Promise.all([
-        Student.updateMany(
-            { school: schoolId, currentClass: classId },
-            { $set: { currentClass: null } }
-        ),
-        Student.updateMany(
-            { school: schoolId, enrolledClasses: classId },
-            { $pull: { enrolledClasses: classId } }
-        ),
-        Student.updateMany(
-            {
-                school: schoolId,
-                'classEnrollmentHistory.class': classId,
-                'classEnrollmentHistory.leftAt': null
-            },
-            {
-                $set: {
-                    'classEnrollmentHistory.$[entry].leftAt': now
-                }
-            },
-            {
-                arrayFilters: [
-                    {
-                        'entry.class': classId,
-                        'entry.leftAt': null
-                    }
-                ]
-            }
-        ),
-        Teacher.updateMany(
-            { school: schoolId, 'assignedClasses.class': classId },
-            { $pull: { assignedClasses: { class: classId } } }
-        )
-    ]);
-
-    await Promise.all([
-        PracticeIntegrityEvent.deleteMany({ school: schoolId, assignment: { $in: standardAssignmentIds } }),
-        PracticeSession.deleteMany({ school: schoolId, assignment: { $in: standardAssignmentIds } }),
-        StandardsGradebookEntry.deleteMany({ school: schoolId, $or: [{ class: classId }, { assignment: { $in: standardAssignmentIds } }] }),
-        ReviewTask.deleteMany({ school: schoolId, $or: [{ class: classId }, { assignment: { $in: standardAssignmentIds } }] }),
-        InterventionCase.deleteMany({ school: schoolId, $or: [{ class: classId }, { assignment: { $in: standardAssignmentIds } }] }),
-        StandardQuestionPool.deleteMany({ school: schoolId, $or: [{ class: classId }, { assignment: { $in: standardAssignmentIds } }] }),
-        StandardAssignment.deleteMany({ school: schoolId, class: classId }),
-
-        HomeworkSubmission.deleteMany({ school: schoolId, homeworkAssignment: { $in: homeworkAssignmentIds } }),
-        ReadingCompletion.deleteMany({ school: schoolId, assignment: { $in: readingAssignmentIds } }),
-        ReadingFluencyAttempt.deleteMany({ school: schoolId, assignment: { $in: readingAssignmentIds } }),
-        ReadingFluencyProgress.deleteMany({ school: schoolId, assignment: { $in: readingAssignmentIds } }),
-        Grade.deleteMany({
-            school: schoolId,
-            $or: [
-                { class: classId },
-                { assignment: { $in: assignmentIds } },
-                { homeworkAssignment: { $in: homeworkAssignmentIds } }
-            ]
-        }),
-
-        Assignment.deleteMany({ school: schoolId, class: classId }),
-        HomeworkAssignment.deleteMany({ school: schoolId, class: classId }),
-        ReadingAssignment.deleteMany({ school: schoolId, class: classId })
-    ]);
-
-    classData.isActive = false;
-    classData.classTeacher = null;
-    classData.subjects = [];
-    await classData.save();
+    const data = await deleteClassWithRecords({ schoolId: req.schoolId, classDoc: classData });
 
     res.json({
         success: true,
         message: 'Class deleted successfully',
-        data: {
-            detachedStudents: studentsUpdatedResult.modifiedCount || 0,
-            deletedAssignments: {
-                standard: standardAssignmentIds.length,
-                generic: assignmentIds.length,
-                homework: homeworkAssignmentIds.length,
-                reading: readingAssignmentIds.length
-            }
-        }
+        data
     });
 });
 

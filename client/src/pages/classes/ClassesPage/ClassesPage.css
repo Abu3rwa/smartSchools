@@ -723,3 +723,19 @@
         width: 160px;
     }
 }
+
+.classes-delete-confirm {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.classes-delete-confirm label {
+    display: grid;
+    gap: 0.35rem;
+}
+
+.classes-delete-confirm input {
+    width: 100%;
+    min-height: 44px;
+}

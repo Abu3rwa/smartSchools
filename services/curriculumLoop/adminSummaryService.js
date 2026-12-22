@@ -39,10 +39,12 @@ export const createAdminSummaryService = ({
     resolveYear = resolveRequestedAcademicYear,
     concurrency = 4
 } = {}) => {
-    const getSummary = async ({ req, academicYear }) => {
+    const getSummary = async ({ req, academicYear, viewPeriod = null }) => {
         const year = resolveYear(academicYear, req.school);
 
-        const classQuery = { school: req.schoolId, academicYear: year, isActive: true };
+        // Classes are switched off when their year ends, so a past year includes them.
+        const isPastYear = Boolean(req.schoolAcademicYear) && year < req.schoolAcademicYear;
+        const classQuery = { school: req.schoolId, academicYear: year, ...(isPastYear ? {} : { isActive: true }) };
         applyDepartmentScope(classQuery, req.departmentId);
         const classes = await classModel.find(classQuery)
             .select('name grade section subjects.subject')
@@ -98,7 +100,8 @@ export const createAdminSummaryService = ({
                 req,
                 classId: pair.classId,
                 subjectId: pair.subjectId,
-                academicYear: year
+                academicYear: year,
+                ...(viewPeriod ? { viewPeriod } : {})
             })),
             mapModel.find(mapQuery)
                 .select('classId subject currentUnitKey sections.unitKey sections.title')
@@ -181,6 +184,8 @@ export const createAdminSummaryService = ({
 
         return {
             academicYear: year,
+            // Every class resolves to the same period unless a grade or subject overrides the default.
+            period: pairResults[0]?.period || null,
             classes: classRows,
             totals: {
                 classes: classRows.length,

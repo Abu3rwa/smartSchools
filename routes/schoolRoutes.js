@@ -24,7 +24,13 @@ import {
     getAcademicYears,
     copyClassesFromYear,
     deactivateYear,
-    promoteStudents
+    promoteStudents,
+    getLatestPromotionRun,
+    undoPromotion,
+    getYearsOverview,
+    closeAcademicYear,
+    reopenAcademicYear,
+    clearAcademicYearDetails
 } from '../controllers/academicYearRolloverController.js';
 import {
     isValidAcademicYear,
@@ -133,7 +139,7 @@ router.put('/me/current-academic-year', requireSchoolContext, authorize('admin')
 
     const school = await School.findByIdAndUpdate(
         req.schoolId,
-        { $set: { 'settings.currentAcademicYear': inputYear } },
+        { $set: { 'settings.currentAcademicYear': inputYear, 'settings.currentSemester': 1 } },
         { new: true, runValidators: true }
     ).select('settings.currentAcademicYear settings.academicYearStartMonth');
 
@@ -326,7 +332,7 @@ router.get('/me/subscription', requireSchoolContext, authorize('admin'), asyncHa
 router.get('/me/academic-year-dates', requireSchoolContext, authorize('admin'), asyncHandler(async (req, res) => {
     const requestedYear = normalizeAcademicYear(req.query?.academicYear || '');
     const school = await School.findById(req.schoolId).select(
-        'settings.academicYearStartDate settings.academicYearEndDate settings.academicYearDateOverrides settings.currentAcademicYear'
+        'settings.academicYearStartDate settings.academicYearEndDate settings.academicYearDateOverrides settings.currentAcademicYear settings.academicYearStartMonth'
     );
     if (!school) {
         return res.status(404).json({ success: false, message: 'School not found' });
@@ -1087,6 +1093,15 @@ router.post('/me/rollover/deactivate-year', requireSchoolContext, authorize('adm
  * @access  Private (Admin)
  */
 router.post('/me/rollover/promote-students', requireSchoolContext, authorize('admin'), asyncHandler(promoteStudents));
+
+router.get('/me/rollover/latest-run', requireSchoolContext, authorize('admin'), getLatestPromotionRun);
+router.post('/me/rollover/runs/:runId/undo', requireSchoolContext, authorize('admin'), undoPromotion);
+
+// Closing a past year: lock it, keep summaries, then optionally clear the details.
+router.get('/me/academic-years/overview', requireSchoolContext, authorize('admin'), getYearsOverview);
+router.post('/me/academic-years/:academicYear/close', requireSchoolContext, authorize('admin'), closeAcademicYear);
+router.post('/me/academic-years/:academicYear/reopen', requireSchoolContext, authorize('admin'), reopenAcademicYear);
+router.post('/me/academic-years/:academicYear/clear-details', requireSchoolContext, authorize('admin'), clearAcademicYearDetails);
 
 /**
  * @desc    Submit an upgrade request for the current school (school admin)

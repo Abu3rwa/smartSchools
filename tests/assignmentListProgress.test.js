@@ -4,6 +4,7 @@ import Grade from '../models/Grade.js';
 import Student from '../models/Student.js';
 import StandardsGradebookEntry from '../models/StandardsGradebookEntry.js';
 import { buildAssignmentProgressMap } from '../controllers/assignmentController.js';
+import { stubNoMovedOnStudents } from './fixtures/yearStubs.js';
 
 const assignments = [
     { _id: 'assignment-1', class: { _id: 'class-1', name: 'Class 1' }, scope: 'class' },
@@ -46,6 +47,7 @@ const grades = [
 
 const mockProgressSources = (t) => {
     let studentFilter;
+    stubNoMovedOnStudents(t);
     t.mock.method(Student, 'find', (filter) => {
         studentFilter = filter;
         return {
@@ -104,6 +106,7 @@ test('assignment list progress handles empty lists without querying', async () =
 });
 
 test('in-app quiz submissions count as graded without an Assignment Grade row', async (t) => {
+    stubNoMovedOnStudents(t);
     t.mock.method(Student, 'find', () => ({
         select: () => ({ lean: async () => [
             { _id: 'student-1', currentClass: 'class-1' },

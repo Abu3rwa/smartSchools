@@ -218,15 +218,20 @@
   "confirm": {
     "toggleTitle": "Change class status?",
     "toggleActive": "Are you sure you want to {{action}} {{className}}?",
-    "deleteClassOnly": "Students stay enrolled and every grade, attendance and report they already have is kept.",
-    "deleteWithData": "Enrolled students are detached and related class data is removed. This cannot be undone."
+    "deleteClassOnly": "Hides the class from daily lists. Students, grades, attendance and reports are all kept, and you can switch it back on.",
+    "deleteWithData": "Permanently deletes the class with its marks, assignments and standards results. This cannot be undone."
   },
   "delete": {
-    "title": "Delete class",
-    "classOnlyTitle": "Delete the class only",
-    "withDataTitle": "Delete with related class data",
-    "confirm": "Delete class",
-    "deleting": "Deleting..."
+    "title": "Archive or delete class",
+    "classOnlyTitle": "Archive the class",
+    "withDataTitle": "Delete the class and its records",
+    "confirm": "Delete for good",
+    "deleting": "Deleting...",
+    "archive": "Archive class",
+    "previewLoading": "Counting what would be deleted…",
+    "previewFailed": "Could not check what would be deleted",
+    "previewCounts": "This deletes {{grades}} marks, {{assignments}} assignments and {{standardsResults}} standards results. Students taken out of the class: {{students}}.",
+    "typeName": "Type {{name}} to confirm"
   },
   "toast": {
     "created": "Class created successfully!",
@@ -234,7 +239,7 @@
     "toggled": "Class {{state}} successfully",
     "toggleFailed": "Failed to update class status",
     "deleted": "Class deleted successfully",
-    "deletedClassOnly": "Class deleted (class only)",
+    "deletedClassOnly": "Class archived. All records are kept.",
     "deletedWithData": "Class deleted with related data cleanup",
     "deleteFailed": "Failed to delete class",
     "selectCsv": "Please select a CSV file",

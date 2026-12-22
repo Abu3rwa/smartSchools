@@ -6,6 +6,7 @@ import Class from "../models/Class.js";
 import Grade from "../models/Grade.js";
 import Notification from "../models/Notification.js";
 import Student from "../models/Student.js";
+import { classRosterFilter, classRostersFilter } from "../helpers/classRoster.js";
 import Teacher from "../models/Teacher.js";
 import LessonPlan from "../models/LessonPlan.js";
 import notificationService from "../services/notificationService.js";
@@ -39,7 +40,7 @@ import StandardsGradebookEntry from "../models/StandardsGradebookEntry.js";
 import WritingAssignment from "../models/WritingAssignment.js";
 import WritingProject from "../models/WritingProject.js";
 import { isAssessmentResultVisible } from "../services/assessment/resultVisibility.js";
-import { getCategories } from "../services/gradebookConfigService.js";
+import { getCategories, resolveSemesterForDate } from "../services/gradebookConfigService.js";
 import { normalizeGradebookCategoryKey } from "../utils/gradebookCategories.js";
 import { getClassIdsForAcademicYear } from "../helpers/academicYearScope.js";
 import { isValidAcademicYear } from "../utils/academicYear.js";
@@ -441,8 +442,10 @@ const mapGrammarTestSummary = (grammarTest) => ({
 const resolveTargetStudentsForAssignment = async (assignment) => {
   const query = {
     school: assignment.school,
-    currentClass: assignment.class,
-    status: "active",
+    ...(await classRosterFilter({
+      schoolId: assignment.school,
+      classId: assignment.class,
+    })),
   };
   if (assignment.scope === "selected_students") {
     const ids = Array.isArray(assignment.studentIds)
@@ -486,12 +489,9 @@ export const buildAssignmentProgressMap = async ({
   );
   const inAppQuizIds = [...new Set(inAppQuizByAssignment.values())];
 
+  const roster = await classRostersFilter({ schoolId, classIds });
   const [studentRows, gradeRows, inAppQuizEntries] = await Promise.all([
-    Student.find({
-      school: schoolId,
-      currentClass: { $in: classIds },
-      status: "active",
-    })
+    Student.find({ school: schoolId, ...roster.filter })
       .select("_id currentClass")
       .lean(),
     Grade.find({
@@ -513,7 +513,7 @@ export const buildAssignmentProgressMap = async ({
 
   const activeByClass = new Map();
   for (const student of studentRows) {
-    const classId = refId(student.currentClass);
+    const classId = roster.classIdOf(student);
     if (!activeByClass.has(classId)) activeByClass.set(classId, new Set());
     activeByClass.get(classId).add(refId(student._id));
   }
@@ -3403,7 +3403,7 @@ export const gradeAssignment = asyncHandler(async (req, res) => {
       .json({ success: false, message: "Invalid gradingDate" });
 
   const month = gradingDate.getUTCMonth() + 1;
-  const semester = month >= 8 && month <= 12 ? 1 : 2;
+  const semester = await resolveSemesterForDate(req.schoolId, gradingDate);
   const typed = gradeTypeCategoryFromAssignmentKey(
     assignment.assignmentTypeKey,
   );

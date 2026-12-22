@@ -461,5 +461,52 @@
         "pending": "قيد الانتظار"
       }
     }
+  },
+  "bulkDelete": {
+    "title": "إلغاء تفعيل الطلاب أو حذفهم",
+    "scope": "أي الطلاب",
+    "selected": "الطلاب المحددون ({{total}})",
+    "byClass": "حسب الفصل",
+    "byYear": "حسب السنة الدراسية",
+    "chooseClass": "اختر فصلًا",
+    "chooseYear": "اختر سنة",
+    "type": "ماذا تريد أن تفعل",
+    "deactivate": "إلغاء التفعيل",
+    "deactivateHelp": "يجعل الطلاب غير نشطين. تبقى سجلاتهم ويمكنك تفعيلهم من جديد.",
+    "permanent": "حذف نهائي",
+    "permanentHelp": "فقط للطلاب غير النشطين الذين ليس لديهم سجلات مدرسية، مثل من أُضيفوا بالخطأ.",
+    "checking": "جارٍ التحقق…",
+    "previewFailed": "تعذر التحقق من هؤلاء الطلاب",
+    "previewDeactivate": "سيصبحون غير نشطين: {{willDeactivate}}. غير نشطين أو متخرجون أو غادروا من قبل: {{unchanged}}.",
+    "previewPermanent": "سيُحذفون نهائيًا: {{willDelete}}. سيبقون لأن لديهم سجلات مدرسية: {{keptWithRecords}}. سيُتجاوزون لأنهم ليسوا غير نشطين: {{skipped}}.",
+    "warning": "يحذف هذا أيضًا حسابات دخولهم ولا يمكن التراجع عنه.",
+    "working": "جارٍ التنفيذ…",
+    "deactivateAction": "إلغاء تفعيل ({{total}})",
+    "permanentAction": "حذف نهائي ({{total}})",
+    "failed": "تعذر الإكمال. حاول مرة أخرى."
+  },
+  "yearSummary": {
+    "title": "السنوات السابقة",
+    "attendance": "الحضور: حاضر {{present}} · غائب {{absent}} · متأخر {{tardy}} · بعذر {{excused}}",
+    "noMarks": "لم تُسجَّل درجات في هذه السنة.",
+    "month": "الشهر",
+    "total": "المجموع",
+    "yearTotal": "السنة كاملة",
+    "standards": "المعايير",
+    "standard": "المعيار",
+    "semester": "الفصل الدراسي",
+    "result": "النتيجة",
+    "categories": {
+      "classwork": "عمل صفي",
+      "homework": "واجب منزلي",
+      "quiz": "اختبار قصير",
+      "test": "اختبار",
+      "project": "مشروع",
+      "participation": "مشاركة",
+      "oral": "شفهي",
+      "practical": "عملي",
+      "midterm_exam": "اختبار نصف الفصل",
+      "final_exam": "اختبار نهائي"
+    }
   }
 }

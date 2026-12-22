@@ -1,6 +1,7 @@
 import { asyncHandler } from '../middleware/errorHandler.js';
 import * as configService from '../services/gradebookConfigService.js';
 import { DEFAULT_CATEGORIES } from '../models/GradebookConfig.js';
+import { describeSemesterProblem } from '../utils/schoolPeriods.js';
 
 /**
  * GET /api/gradebook-config
@@ -56,19 +57,9 @@ export const createConfig = asyncHandler(async (req, res) => {
 
     // Validate semester dates if provided
     if (Array.isArray(semesters)) {
+        const problem = describeSemesterProblem(semesters, academicYear);
+        if (problem) return res.status(400).json({ success: false, message: problem });
         for (const sem of semesters) {
-            if (!sem.number || !sem.label || !sem.startDate || !sem.endDate) {
-                return res.status(400).json({
-                    success: false,
-                    message: `Semester ${sem.number || '?'}: number, label, startDate, and endDate are required`
-                });
-            }
-            if (new Date(sem.startDate) >= new Date(sem.endDate)) {
-                return res.status(400).json({
-                    success: false,
-                    message: `Semester ${sem.number}: startDate must be before endDate`
-                });
-            }
             // Validate exam period weights sum ≤ 100
             if (Array.isArray(sem.examPeriods)) {
                 const totalExamWeight = sem.examPeriods.reduce((sum, ep) => sum + (Number(ep.weight) || 0), 0);
@@ -117,19 +108,9 @@ export const updateConfig = asyncHandler(async (req, res) => {
 
     // Validate semester dates if provided
     if (Array.isArray(semesters)) {
+        const problem = describeSemesterProblem(semesters, req.body.academicYear);
+        if (problem) return res.status(400).json({ success: false, message: problem });
         for (const sem of semesters) {
-            if (!sem.number || !sem.label || !sem.startDate || !sem.endDate) {
-                return res.status(400).json({
-                    success: false,
-                    message: `Semester ${sem.number || '?'}: number, label, startDate, and endDate are required`
-                });
-            }
-            if (new Date(sem.startDate) >= new Date(sem.endDate)) {
-                return res.status(400).json({
-                    success: false,
-                    message: `Semester ${sem.number}: startDate must be before endDate`
-                });
-            }
             if (Array.isArray(sem.examPeriods)) {
                 const totalExamWeight = sem.examPeriods.reduce((sum, ep) => sum + (Number(ep.weight) || 0), 0);
                 if (totalExamWeight > 100) {

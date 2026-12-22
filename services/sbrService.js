@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import SBRScale from '../models/SBRScale.js';
 import SBRReportCard from '../models/SBRReportCard.js';
 import Student from '../models/Student.js';
+import { classRosterFilter } from '../helpers/classRoster.js';
 import Class from '../models/Class.js';
 import School from '../models/School.js';
 import StandardAssignment from '../models/StandardAssignment.js';
@@ -653,8 +654,7 @@ export const buildClassSBRReports = async ({
 }) => {
     const students = await Student.find({
         school: schoolId,
-        currentClass: classId,
-        status: { $ne: 'inactive' }
+        ...(await classRosterFilter({ schoolId, classId, status: { $ne: 'inactive' } }))
     })
         .select('firstName lastName studentId')
         .sort({ firstName: 1, lastName: 1 })

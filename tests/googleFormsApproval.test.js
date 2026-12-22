@@ -4,6 +4,7 @@ import GoogleFormGrading from '../models/GoogleFormGrading.js';
 import Grade from '../models/Grade.js';
 import { googleFormResponseVersion } from '../services/googleFormsAssignmentService.js';
 import { approveGoogleFormGrading } from '../services/googleFormsGradingService.js';
+import { stubNoGradebookSetup } from './fixtures/yearStubs.js';
 
 const assignment = {
     _id: 'assignment-1',
@@ -61,6 +62,7 @@ const setup = (t, { existing = makeGrading() } = {}) => {
         calls.gradingWrites.push({ filter, update, options });
         return {};
     });
+    stubNoGradebookSetup(t);
     t.mock.method(Grade, 'findOneAndUpdate', async (filter, update, options) => {
         calls.gradeWrites.push({ filter, update, options });
         return {};

@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import PeriodSelect from "../../../../components/common/PeriodSelect";
 import useAdminStandardsSummary from "./hooks/useAdminStandardsSummary";
 import { hasAnyClasses, metPercentText, rowStatus } from "./utils/adminSummaryPresentation";
 
@@ -30,7 +31,7 @@ const SummaryRow = ({ classRow, row, showClass }) => {
 
 const AdminStandardsSummary = () => {
   const { t } = useTranslation("curriculumLoop");
-  const { loading, error, summary, refresh } = useAdminStandardsSummary();
+  const { loading, error, summary, period, setPeriod, refresh } = useAdminStandardsSummary();
 
   if (loading && !summary) {
     return <div className="admin-ae-loading">{t("adminSummary.loading")}</div>;
@@ -58,9 +59,12 @@ const AdminStandardsSummary = () => {
             <p className="admin-ae-summary-year">{summary.academicYear}</p>
           )}
         </div>
-        <button type="button" className="admin-ae-btn" onClick={refresh} disabled={loading}>
-          {loading ? t("adminSummary.refreshing") : t("adminSummary.refresh")}
-        </button>
+        <div className="admin-ae-summary-tools">
+          <PeriodSelect className="admin-ae-period" value={period} onChange={setPeriod} disabled={loading} />
+          <button type="button" className="admin-ae-btn" onClick={refresh} disabled={loading}>
+            {loading ? t("adminSummary.refreshing") : t("adminSummary.refresh")}
+          </button>
+        </div>
       </div>
 
       {error && <div className="admin-ae-error">{t("adminSummary.loadFailed")}</div>}

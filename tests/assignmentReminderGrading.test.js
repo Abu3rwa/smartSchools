@@ -5,6 +5,7 @@ import Grade from '../models/Grade.js';
 import Student from '../models/Student.js';
 import notificationService from '../services/notificationService.js';
 import { sendAssignmentReminder } from '../controllers/assignmentController.js';
+import { stubNoMovedOnStudents } from './fixtures/yearStubs.js';
 
 const assignment = {
     _id: 'assignment-1',
@@ -24,6 +25,7 @@ const students = [
 
 const invokeReminder = async ({ grades, audience = 'both', assignmentOverride = null } = {}, t) => {
     t.mock.method(Assignment, 'findOne', async () => assignmentOverride || assignment);
+    stubNoMovedOnStudents(t);
     t.mock.method(Student, 'find', () => ({
         select: () => ({ lean: async () => students })
     }));

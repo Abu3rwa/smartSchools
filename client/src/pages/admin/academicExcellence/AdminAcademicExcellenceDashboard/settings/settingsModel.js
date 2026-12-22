@@ -52,6 +52,8 @@ export const FIELDS = {
   teacherViewDropdown: toggle(`${BASIC}.teacherViewDropdown.enabled`),
   teacherViewDefault: number(`${BASIC}.teacherViewDropdown.defaultSources`, 1, 5, { unit: "pieces" }),
 
+  standardsPeriod: choice(`${BASIC}.standardsPeriod`, PERIODS, { optionsId: "standardsPeriod" }),
+
   levelCount: choice(`${POLICY}.levelCount`, [3, 4, 5], { setsReportLevel: true }),
   reportDeveloping: percent(`${POLICY}.developingPercent`, 40, 60, { setsReportLevel: true }),
   reportMeets: percent(`${POLICY}.meetsPercent`, 70, 90, { setsReportLevel: true }),
@@ -68,7 +70,6 @@ export const FIELDS = {
   preChecks: choice(`${ADVANCED}.preChecks`, ["ignore", "count"]),
 
   // Saved, but nothing in the app reads these yet.
-  standardsPeriod: choice(`${BASIC}.standardsPeriod`, PERIODS, { optionsId: "period", unused: true }),
   reportPeriod: choice(`${BASIC}.reportPeriod`, PERIODS, { optionsId: "period", unused: true }),
   reportMissingWork: choice(`${ADVANCED}.reportMissingWork`, ["left_out", "zero"], { unused: true }),
   reportNewerQuizzesWeighMore: toggle(`${ADVANCED}.reportNewerQuizzesWeighMore`, { unused: true }),

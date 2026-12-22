@@ -12,6 +12,7 @@ import TimetablePeriod from '../../models/TimetablePeriod.js';
 import TeacherPeriodAssignment from '../../models/TeacherPeriodAssignment.js';
 import ImportRun from '../../models/ImportRun.js';
 import { resolveSchoolAcademicYear, resolveAcademicYearDateRange } from '../../utils/academicYear.js';
+import { buildClassMoveUpdate } from '../studentEnrollmentService.js';
 import { resolveSchoolFeatureContext } from '../../middleware/featureGate.js';
 import {
     MAX_IMPORT_ROWS,
@@ -361,7 +362,7 @@ const buildPreparation = async ({ entityType, normalizedRows, context, payload }
         const or = [];
         if (studentIds.length) or.push({ studentId: { $in: studentIds } });
         if (emails.length) or.push({ email: { $in: emails } });
-        const existing = or.length ? await Student.find({ $or: or }).select('_id studentId email status').lean() : [];
+        const existing = or.length ? await Student.find({ $or: or }).select('_id studentId email status currentClass academicYear department enrolledClasses').lean() : [];
         prep.studentById = new Map();
         prep.studentByEmail = new Map();
         for (const item of existing) {
@@ -895,8 +896,21 @@ const persistCandidate = async ({ candidate, entityType, preparation, context })
         }
 
         const updates = { ...payload };
+        // Re-importing a list must not bring graduates or leavers back, or move
+        // a student to another year when the row names no class.
+        if (['graduated', 'transferred'].includes(candidate.existing.status)) delete updates.status;
+        if (!classDoc && candidate.existing.currentClass) delete updates.academicYear;
         if (candidate.normalized.studentId) updates.studentId = candidate.normalized.studentId;
-        if (classDoc?._id) updates.$addToSet = { enrolledClasses: classDoc._id };
+        if (classDoc?._id) {
+            const move = await buildClassMoveUpdate({
+                schoolId: context.schoolId,
+                student: candidate.existing,
+                toClass: classDoc
+            });
+            Object.assign(updates, move.$set);
+            if (move.$addToSet) updates.$addToSet = move.$addToSet;
+            if (move.$push) updates.$push = move.$push;
+        }
         await Student.findByIdAndUpdate(candidate.existing._id, updates, { runValidators: true });
         return { ...base, updated: true, documentId: candidate.existing._id };
     }

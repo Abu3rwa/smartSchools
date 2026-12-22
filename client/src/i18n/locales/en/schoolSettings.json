@@ -344,12 +344,11 @@
     }
   },
   "schoolYear": {
-    "intro": "Set up a new school year: create classes from the previous year, deactivate old classes, and promote students. Then assign teachers and principals for the new year.",
+    "intro": "Start a new school year step by step: copy the classes, check who moves where, switch the year, then close the old one. Nothing moves until you confirm.",
     "selectPlaceholder": "— Select —",
     "actions": {
       "creating": "Creating...",
       "updating": "Updating...",
-      "promoting": "Promoting...",
       "switching": "Switching..."
     },
     "step0": {
@@ -357,7 +356,8 @@
       "subtitle": "These dates are used for performance trends and reports.",
       "startDate": "Start date",
       "endDate": "End date",
-      "saveDates": "Save school year dates"
+      "saveDates": "Save school year dates",
+      "yearLabel": "Academic year"
     },
     "teachingWeek": {
       "title": "0.1 Set teaching days and weekends",
@@ -374,34 +374,125 @@
     },
     "step2": {
       "title": "2. Create classes for new year",
-      "subtitle": "Creates classes with the same grade/section structure. Teachers are not copied — assign them after.",
+      "subtitle": "Creates the same grades and sections for the new year. Classes that already exist are left as they are, so it is safe to run again.",
       "action": "Create classes from previous year",
-      "result": "Created {{count}} classes."
+      "result": "Classes created: {{count}}. Already there: {{already}}.",
+      "includeTeachers": "Copy teachers and subjects too",
+      "includeLiveLessons": "Copy live lessons too"
     },
     "step3": {
-      "title": "3. Deactivate previous year classes (optional)",
-      "subtitle": "Marks all classes for the selected year as inactive. Past data is kept.",
+      "title": "6. Switch off old classes (optional)",
+      "subtitle": "Hides last year's classes from daily lists. Every record is kept. Do this after you switch to the new year.",
       "action": "Deactivate all classes for {{year}}",
       "result": "Deactivated {{count}} classes."
     },
-    "step4": {
-      "title": "4. Promote students",
-      "subtitle": "Moves active students to the next grade in the new year. Grade 12 students are marked graduated. Enrollment history is preserved.",
-      "action": "Promote students to next grade",
-      "result": "Promoted: {{promoted}} · Graduated: {{graduated}} · Skipped: {{skipped}}",
-      "errorsSummary": "Errors"
-    },
     "step5": {
-      "title": "5. Switch to new year",
+      "title": "4. Switch to the new year",
       "currentYear": "Current school academic year:",
       "action": "Switch to {{year}}",
       "newYearFallback": "new year"
     },
     "step6": {
-      "title": "6. Assign teachers and principals",
+      "title": "5. Assign teachers and principals",
       "subtitle": "Edit the new year's classes and user roles.",
       "editClasses": "Edit classes",
       "editUsersRoles": "Edit users & roles"
+    },
+    "move": {
+      "title": "3. Move students",
+      "subtitle": "Students go up one grade and Grade 12 graduates. Promotion Center decisions come first. Check the list before anything is saved.",
+      "scopeLabel": "Who to move",
+      "scopes": {
+        "all": "Everyone",
+        "grade": "One grade",
+        "selected": "Students I choose"
+      },
+      "grade": "Current grade",
+      "gradeOption": "Grade {{grade}}",
+      "loadingStudents": "Loading students…",
+      "noStudents": "No students are left in this year.",
+      "selectedCount": "Selected: {{count}}",
+      "selectAll": "Select all",
+      "preview": "Preview",
+      "previewing": "Checking…",
+      "previewIntro": "From {{from}} to {{to}}. Nothing has been saved yet.",
+      "nobody": "No students match this choice.",
+      "to": "to",
+      "actions": {
+        "promote": "Move up",
+        "retain": "Repeat the grade",
+        "graduate": "Graduate",
+        "stay": "Not moved"
+      },
+      "reasons": {
+        "on_hold": "On hold in the Promotion Center",
+        "decision_not_approved": "The Promotion Center decision is not approved yet",
+        "no_class": "There is no Grade {{grade}} class in the new year",
+        "class_full": "{{className}} is full"
+      },
+      "run": "Move students ({{count}})",
+      "working": "Working…",
+      "confirmTitle": "Move these students?",
+      "confirmBody": "Students to move: {{count}}, from {{from}} to {{to}}. Their marks stay with the old year, and you can undo this move.",
+      "confirm": "Move students",
+      "result": "Moved up: {{promoted}} · Repeating: {{retained}} · Graduated: {{graduated}} · Not moved: {{skipped}}",
+      "failed": "Changed by someone else during the move, so left as they were: {{count}}. Preview again to include them.",
+      "lastMove": "Last move: {{count}} students, {{from}} to {{to}}",
+      "undo": "Undo this move",
+      "undoTitle": "Undo the last move?",
+      "undoBody": "Up to {{count}} students go back to their {{from}} class. Anyone who already has marks in the new year, or was changed since, stays where they are.",
+      "undone": "Students moved back: {{count}}",
+      "keptReasons": {
+        "has_marks": "already has marks in the new year",
+        "changed_since": "was changed after the move"
+      }
+    },
+    "close": {
+      "title": "7. Close past years",
+      "subtitle": "Closing locks a year and saves a summary for each student: monthly totals by subject for quizzes, homework and other work, plus standards and attendance. After that you can clear the detailed marks to save space.",
+      "status": {
+        "current": "Current year",
+        "open": "Open",
+        "closed": "Closed",
+        "cleared": "Summary only",
+        "clearing": "Clearing not finished"
+      },
+      "holds": "Marks: {{marks}} · Standards results: {{standards}}",
+      "summariesKept": "Student summaries kept: {{count}}",
+      "studentsStillThere": "Students still in this year: {{count}}. Move them first.",
+      "refreshNeeded": "The summaries do not match the marks any more. Update them before clearing anything.",
+      "close": "Close year",
+      "refresh": "Update summaries",
+      "reopen": "Reopen",
+      "clear": "Clear detailed marks",
+      "loading": "Loading years…",
+      "loadFailed": "Could not load the years.",
+      "retry": "Try again",
+      "working": "Working…",
+      "dialogs": {
+        "close": {
+          "title": "Close {{year}}?",
+          "body": "Marks, assignments and attendance for {{year}} can no longer be changed, and a summary is saved for each student. You can reopen the year later.",
+          "confirm": "Close year",
+          "done": "{{year}} is closed and its summaries are saved"
+        },
+        "reopen": {
+          "title": "Reopen {{year}}?",
+          "body": "Staff will be able to change records for {{year}} again. Close it again when you are done.",
+          "typeLabel": "Why are you reopening it?",
+          "confirm": "Reopen",
+          "done": "{{year}} is open again"
+        },
+        "clear-details": {
+          "title": "Clear detailed marks for {{year}}?",
+          "body": "This permanently deletes {{marks}} marks and {{standards}} standards results. Only the summaries stay, and the year cannot be reopened. Print or save any report cards you need first. This cannot be undone.",
+          "typeLabel": "Type {{year}} to confirm",
+          "confirm": "Clear marks for good",
+          "done": "Detailed marks cleared. The summaries for {{year}} are kept."
+        }
+      },
+      "clearingUnfinished": "Clearing stopped before it finished. Finish it to free the space. The summaries are safe.",
+      "finishClearing": "Finish clearing"
     }
   },
   "confirm": {
@@ -444,7 +535,6 @@
     "selectYearToDeactivate": "Select the year to deactivate",
     "deactivateYearSuccess": "Year deactivated",
     "deactivateYearFailed": "Failed to deactivate",
-    "promoteSuccess": "Students promoted",
     "promoteFailed": "Failed to promote",
     "invalidAcademicYear": "Enter a valid academic year like 2026-2027",
     "academicYearSet": "School academic year set to {{year}}",
@@ -476,7 +566,12 @@
     "deleteGradingScaleFailed": "Failed to delete grading scale",
     "impersonationStarting": "Starting impersonation...",
     "impersonationStarted": "Impersonation started. Redirecting...",
-    "impersonationFailed": "Failed to impersonate user"
+    "impersonationFailed": "Failed to impersonate user",
+    "loadStudentsToMoveFailed": "Could not load the students",
+    "loadLastMoveFailed": "Could not load the last move",
+    "previewFailed": "Could not prepare the preview",
+    "undoFailed": "Could not undo the move",
+    "yearActionFailed": "Could not update this year"
   },
   "roleDescriptions": {
     "admin": "Full school access",

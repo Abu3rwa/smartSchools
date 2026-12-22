@@ -6,6 +6,7 @@ import {
     assertClassSubjectStaffAccess
 } from './unitLookup.js';
 import { collectUnitEvidence } from './evidence/collectUnitEvidence.js';
+import { resolveResultsPeriod } from './evidence/resultsPeriod.js';
 import { currentStatusFor, reportedLevelFor } from './decisions/standardLevelPolicy.js';
 import { decide as decideReteach } from './decisions/reteachGrouping.js';
 import { analyseItems } from './decisions/itemAnalysis.js';
@@ -17,7 +18,7 @@ import {
 } from '../academicExcellenceSettingsService.js';
 import { explainScoreCell, scoreCell, summarizeStandardCells } from './decisions/scoreCell.js';
 import { teachingStandardSummary } from './decisions/teachingDecisions.js';
-import { getAcademicYearDateRange } from '../../utils/academicYear.js';
+import { resolveAcademicYearDateRange } from '../../utils/academicYear.js';
 import { resolveTeacherProfile, isTeacherAuthorizedForClassSubject } from '../../helpers/teacherScoping.js';
 import Standard from '../../models/Standard.js';
 import Class from '../../models/Class.js';
@@ -66,7 +67,7 @@ const thresholdValue = (value) => {
 
 const buildUnitDateRange = ({ unit, academicYear, school }) => {
     const { startWeek, endWeek } = getUnitWeekRange(unit);
-    const yearRange = getAcademicYearDateRange(academicYear, school?.settings?.academicYearStartMonth);
+    const yearRange = resolveAcademicYearDateRange(academicYear, school);
 
     if (!yearRange || !startWeek || !endWeek) {
         return { startDate: null, endDate: null, startWeek, endWeek };
@@ -142,7 +143,7 @@ const publicEvidenceSource = (source) => ({
 });
 
 const buildYearDateRange = (academicYear, school) => {
-    const yearRange = getAcademicYearDateRange(academicYear, school?.settings?.academicYearStartMonth);
+    const yearRange = resolveAcademicYearDateRange(academicYear, school);
     return yearRange
         ? { startDate: yearRange.startDate, endDate: yearRange.endDate, startWeek: null, endWeek: null }
         : { startDate: null, endDate: null, startWeek: null, endWeek: null };
@@ -155,6 +156,7 @@ export const createUnitResultsService = ({
     policyLoader = getEffectiveAssessmentPolicy,
     overrideLoader = loadOverrides,
     teachingStatusLoader = loadTeachingStatus,
+    periodLoader = resolveResultsPeriod,
     flagsLoader = (payload) => studentContextFlags.getFlags(payload),
     models = { Standard },
     resolveTeacher = resolveTeacherProfile,
@@ -182,22 +184,9 @@ export const createUnitResultsService = ({
         unit,
         allStandards = false,
         includeEvidenceRows = false,
-        viewSources = null
+        viewSources = null,
+        viewPeriod = null
     }) => {
-        const evidence = await evidenceLoader({
-            schoolId: req.schoolId,
-            classId,
-            subjectId,
-            academicYear: year,
-            unit,
-            school: req.school
-        });
-        const [reteachThresholds, policy, overrides] = await Promise.all([
-            settingsLoader(req.schoolId),
-            policyLoader(req.schoolId),
-            overrideLoader({ schoolId: req.schoolId, classId, subjectId, academicYear: year })
-        ]);
-
         // New scoring (plan section 3) runs beside the current status and is
         // only sent when the school switches it on. A failure to load its
         // settings leaves the grid exactly as it was.
@@ -207,6 +196,30 @@ export const createUnitResultsService = ({
         } catch {
             teachingSettings = null;
         }
+        const period = await periodLoader({
+            schoolId: req.schoolId,
+            academicYear: year,
+            school: req.school,
+            schoolAcademicYear: req.schoolAcademicYear,
+            // Support rounds compare old and new evidence, so they always see the full year.
+            requested: includeEvidenceRows ? 'full_year' : viewPeriod,
+            standardsPeriod: teachingSettings?.basic?.standardsPeriod
+        });
+        const evidence = await evidenceLoader({
+            schoolId: req.schoolId,
+            classId,
+            subjectId,
+            academicYear: year,
+            unit,
+            school: req.school,
+            ...(period.includes ? { includesDate: period.includes } : {})
+        });
+        const [reteachThresholds, policy, overrides] = await Promise.all([
+            settingsLoader(req.schoolId),
+            policyLoader(req.schoolId),
+            overrideLoader({ schoolId: req.schoolId, classId, subjectId, academicYear: year })
+        ]);
+
         const newScoring = teachingSettings?.useNewScoring === true;
         const dropdown = teachingSettings?.basic?.teacherViewDropdown || {};
         const dropdownEnabled = newScoring && dropdown.enabled !== false;
@@ -474,6 +487,7 @@ export const createUnitResultsService = ({
                 individualMaxStudents: reteachThresholds.individualMaxStudents
             },
             sources: evidence.sources,
+            period: period.key,
             teachingStatus: newScoring
                 ? {
                     enabled: true,
@@ -506,7 +520,8 @@ export const createUnitResultsService = ({
         academicYear,
         unitKey,
         includeEvidenceRows = false,
-        viewSources = null
+        viewSources = null,
+        viewPeriod = null
     }) => {
         await assertAccess({ req, classId, subjectId, resolveTeacher, canTeach });
 
@@ -543,7 +558,8 @@ export const createUnitResultsService = ({
             standards,
             unit,
             includeEvidenceRows,
-            viewSources
+            viewSources,
+            viewPeriod
         });
 
         const payload = {
@@ -559,6 +575,7 @@ export const createUnitResultsService = ({
             policy: result.policy,
             reteach: result.reteach,
             sources: result.sources,
+            period: result.period,
             teachingStatus: result.teachingStatus
         };
         if (includeEvidenceRows) {
@@ -574,7 +591,7 @@ export const createUnitResultsService = ({
      * that actually carry evidence are kept.
      */
     const getClassResults = async ({
-        req, classId, subjectId, academicYear, viewSources = null, includeEvidenceRows = false
+        req, classId, subjectId, academicYear, viewSources = null, viewPeriod = null, includeEvidenceRows = false
     }) => {
         await assertAccess({ req, classId, subjectId, resolveTeacher, canTeach });
         const year = String(academicYear || '');
@@ -610,7 +627,8 @@ export const createUnitResultsService = ({
             unit,
             allStandards: true,
             includeEvidenceRows,
-            viewSources
+            viewSources,
+            viewPeriod
         });
 
         const withEvidence = new Set(result.standardSummaries
@@ -628,6 +646,7 @@ export const createUnitResultsService = ({
             policy: result.policy,
             reteach: result.reteach,
             sources: result.sources,
+            period: result.period,
             teachingStatus: result.teachingStatus
         };
         if (includeEvidenceRows) {

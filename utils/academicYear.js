@@ -89,7 +89,9 @@ export const resolveAcademicYearDateRange = (academicYear, school) => {
     if (explicitStart && explicitEnd && resolveSchoolAcademicYear(school) === normalizedYear) {
         const startDate = new Date(explicitStart);
         const endDate = new Date(explicitEnd);
-        if (!Number.isNaN(startDate.getTime()) && !Number.isNaN(endDate.getTime()) && startDate <= endDate) {
+        // These dates may still be last year's right after the school switches year.
+        const belongsToYear = startDate.getUTCFullYear() === parseAcademicYear(normalizedYear)?.startYear;
+        if (belongsToYear && !Number.isNaN(endDate.getTime()) && startDate <= endDate) {
             return { startDate, endDate };
         }
     }

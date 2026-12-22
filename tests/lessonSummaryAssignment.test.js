@@ -15,6 +15,7 @@ import {
     gradeAssignment,
     updateAssignment
 } from '../controllers/assignmentController.js';
+import { stubNoMovedOnStudents } from './fixtures/yearStubs.js';
 import { draftLessonSummaryFromText } from '../services/lessonSummaryAiService.js';
 
 const ENV_KEYS = ['OPENAI_API_KEY', 'OPENAI_MODEL', 'OPENAI_VISION_MODEL', 'OPENAI_FALLBACK_MODEL', 'OPENAI_BASE_URL'];
@@ -260,6 +261,7 @@ test('grading an ungraded assignment is refused', async (t) => {
 });
 
 test('the gradebook endpoint stays readable and flags the assignment ungraded', async (t) => {
+    stubNoMovedOnStudents(t);
     const assignment = {
         _id: 'assignment-1',
         school: 'school-1',
@@ -293,6 +295,7 @@ test('the gradebook endpoint stays readable and flags the assignment ungraded', 
 });
 
 test('the gradebook endpoint exposes submitted in-app quiz results', async (t) => {
+    stubNoMovedOnStudents(t);
     const assignment = {
         _id: 'assignment-1',
         school: 'school-1',

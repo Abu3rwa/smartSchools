@@ -1,4 +1,31 @@
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { HiOutlineExclamation, HiOutlineTrash, HiOutlineX } from 'react-icons/hi';
+import api from '../../../../config/api';
+
+const NOT_CHECKED = { key: '', counts: null, error: '' };
+
+/** Asks the server how many students the choice would really change. */
+const useBulkDeletePreview = ({ show, request, failedText }) => {
+    const key = show && request ? JSON.stringify(request) : '';
+    const [state, setState] = useState(NOT_CHECKED);
+
+    useEffect(() => {
+        if (!key) return undefined;
+        let cancelled = false;
+        api.post('/students/bulk-delete', { ...JSON.parse(key), preview: true })
+            .then((response) => { if (!cancelled) setState({ key, counts: response.data.data, error: '' }); })
+            .catch((error) => {
+                if (!cancelled) setState({ key, counts: null, error: error.response?.data?.message || failedText });
+            });
+        return () => {
+            cancelled = true;
+            setState(NOT_CHECKED);
+        };
+    }, [failedText, key]);
+
+    return { ...(state.key === key ? state : NOT_CHECKED), checking: Boolean(key) && state.key !== key };
+};
 
 /**
  * Confirmation modal for bulk-deleting students.
@@ -10,6 +37,8 @@ const BulkDeleteModal = ({
     onClose,
     onConfirm,
     loading,
+    // what would be sent, or null until a class or year is chosen
+    request,
     // selection
     selectedCount,
     // dropdowns
@@ -25,21 +54,14 @@ const BulkDeleteModal = ({
     permanent,
     setPermanent,
 }) => {
+    const { t } = useTranslation(['students', 'common']);
+    const { counts, error, checking } = useBulkDeletePreview({
+        show, request, failedText: t('students:bulkDelete.previewFailed')
+    });
     if (!show) return null;
 
-    const selectedClass = classes.find((c) => c._id === deleteClassId);
-
-    const scopeLabel = () => {
-        if (mode === 'selected') return `${selectedCount} selected student(s)`;
-        if (mode === 'class') return selectedClass ? `all students in ${selectedClass.name}` : 'students in selected class';
-        if (mode === 'year') return deleteYear ? `all students in ${deleteYear}` : 'all students in selected year';
-        return '';
-    };
-
-    const canConfirm = !loading
-        && (mode === 'selected' ? selectedCount > 0 : true)
-        && (mode === 'class' ? Boolean(deleteClassId) : true)
-        && (mode === 'year' ? Boolean(deleteYear) : true);
+    const affected = counts ? (permanent ? counts.willDelete : counts.willDeactivate) : 0;
+    const canConfirm = !loading && affected > 0;
 
     return (
         <div
@@ -57,9 +79,9 @@ const BulkDeleteModal = ({
                         style={{ display: 'flex', alignItems: 'center', gap: 8 }}
                     >
                         <HiOutlineExclamation size={20} style={{ color: 'var(--error-500, #ef4444)', flexShrink: 0 }} />
-                        Delete Students
+                        {t('students:bulkDelete.title')}
                     </h3>
-                    <button type="button" className="modal-close" onClick={onClose} aria-label="Close">
+                    <button type="button" className="modal-close" onClick={onClose} aria-label={t('common:actions.close')}>
                         <HiOutlineX size={18} />
                     </button>
                 </div>
@@ -69,7 +91,7 @@ const BulkDeleteModal = ({
 
                     {/* Scope */}
                     <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
-                        <legend style={{ fontWeight: 600, fontSize: '0.875rem', marginBottom: 8 }}>Scope</legend>
+                        <legend style={{ fontWeight: 600, fontSize: '0.875rem', marginBottom: 8 }}>{t('students:bulkDelete.scope')}</legend>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                             {selectedCount > 0 && (
                                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.9rem' }}>
@@ -80,7 +102,7 @@ const BulkDeleteModal = ({
                                         checked={mode === 'selected'}
                                         onChange={() => setMode('selected')}
                                     />
-                                    Selected students ({selectedCount})
+                                    {t('students:bulkDelete.selected', { total: selectedCount })}
                                 </label>
                             )}
 
@@ -92,16 +114,16 @@ const BulkDeleteModal = ({
                                     checked={mode === 'class'}
                                     onChange={() => setMode('class')}
                                 />
-                                By class
+                                {t('students:bulkDelete.byClass')}
                             </label>
                             {mode === 'class' && (
                                 <select
                                     value={deleteClassId}
                                     onChange={(e) => setDeleteClassId(e.target.value)}
-                                    style={{ marginLeft: 24 }}
-                                    aria-label="Select class to delete"
+                                    style={{ marginInlineStart: 24, width: 'calc(100% - 24px)' }}
+                                    aria-label={t('students:bulkDelete.chooseClass')}
                                 >
-                                    <option value="">— Select class —</option>
+                                    <option value="">{t('students:bulkDelete.chooseClass')}</option>
                                     {classes.map((cls) => (
                                         <option key={cls._id} value={cls._id}>{cls.name}</option>
                                     ))}
@@ -116,16 +138,16 @@ const BulkDeleteModal = ({
                                     checked={mode === 'year'}
                                     onChange={() => setMode('year')}
                                 />
-                                By academic year
+                                {t('students:bulkDelete.byYear')}
                             </label>
                             {mode === 'year' && (
                                 <select
                                     value={deleteYear}
                                     onChange={(e) => setDeleteYear(e.target.value)}
-                                    style={{ marginLeft: 24 }}
-                                    aria-label="Select academic year to delete"
+                                    style={{ marginInlineStart: 24, width: 'calc(100% - 24px)' }}
+                                    aria-label={t('students:bulkDelete.chooseYear')}
                                 >
-                                    <option value="">— Select year —</option>
+                                    <option value="">{t('students:bulkDelete.chooseYear')}</option>
                                     {academicYears.map((y) => (
                                         <option key={y} value={y}>{y}</option>
                                     ))}
@@ -136,7 +158,7 @@ const BulkDeleteModal = ({
 
                     {/* Type */}
                     <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
-                        <legend style={{ fontWeight: 600, fontSize: '0.875rem', marginBottom: 8 }}>Delete type</legend>
+                        <legend style={{ fontWeight: 600, fontSize: '0.875rem', marginBottom: 8 }}>{t('students:bulkDelete.type')}</legend>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                             <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer' }}>
                                 <input
@@ -148,9 +170,9 @@ const BulkDeleteModal = ({
                                     style={{ marginTop: 3 }}
                                 />
                                 <span style={{ fontSize: '0.9rem' }}>
-                                    <strong>Deactivate</strong>
+                                    <strong>{t('students:bulkDelete.deactivate')}</strong>
                                     <span style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', display: 'block' }}>
-                                        Marks students as inactive. Data is preserved and can be restored.
+                                        {t('students:bulkDelete.deactivateHelp')}
                                     </span>
                                 </span>
                             </label>
@@ -165,14 +187,22 @@ const BulkDeleteModal = ({
                                     style={{ marginTop: 3 }}
                                 />
                                 <span style={{ fontSize: '0.9rem' }}>
-                                    <strong style={{ color: 'var(--error-500, #ef4444)' }}>Permanently delete</strong>
+                                    <strong style={{ color: 'var(--error-500, #ef4444)' }}>{t('students:bulkDelete.permanent')}</strong>
                                     <span style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', display: 'block' }}>
-                                        Only already-inactive students are removed. Active students are skipped.
+                                        {t('students:bulkDelete.permanentHelp')}
                                     </span>
                                 </span>
                             </label>
                         </div>
                     </fieldset>
+
+                    {(checking || error || counts) && (
+                        <p role="status" style={{ margin: 0, fontSize: '0.9rem' }}>
+                            {checking && t('students:bulkDelete.checking')}
+                            {error}
+                            {counts && t(permanent ? 'students:bulkDelete.previewPermanent' : 'students:bulkDelete.previewDeactivate', counts)}
+                        </p>
+                    )}
 
                     {/* Warning banner */}
                     {permanent && (
@@ -184,7 +214,7 @@ const BulkDeleteModal = ({
                             fontSize: '0.85rem',
                             color: 'var(--text-secondary)',
                         }}>
-                            ⚠ Permanent deletion removes student records and linked user accounts. This cannot be undone.
+                            {t('students:bulkDelete.warning')}
                         </div>
                     )}
                 </div>
@@ -192,7 +222,7 @@ const BulkDeleteModal = ({
                 {/* Footer */}
                 <div className="modal-footer" style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                     <button type="button" className="btn btn-secondary" onClick={onClose}>
-                        Cancel
+                        {t('common:actions.cancel')}
                     </button>
                     <button
                         type="button"
@@ -202,8 +232,8 @@ const BulkDeleteModal = ({
                     >
                         <HiOutlineTrash size={16} />
                         {loading
-                            ? 'Deleting…'
-                            : `${permanent ? 'Permanently Delete' : 'Deactivate'} ${scopeLabel()}`}
+                            ? t('students:bulkDelete.working')
+                            : t(permanent ? 'students:bulkDelete.permanentAction' : 'students:bulkDelete.deactivateAction', { total: affected })}
                     </button>
                 </div>
             </div>

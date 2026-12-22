@@ -51,6 +51,8 @@ const ClassesPage = () => {
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleteMode, setDeleteMode] = useState('class_only');
     const [deleting, setDeleting] = useState(false);
+    const [deletePreview, setDeletePreview] = useState(null);
+    const [confirmName, setConfirmName] = useState('');
     const [formData, setFormData] = useState({
         grade: '',
         section: '',
@@ -154,7 +156,22 @@ const ClassesPage = () => {
     const openDeleteDialog = (cls) => {
         setDeleteTarget(cls);
         setDeleteMode('class_only');
+        setDeletePreview(null);
+        setConfirmName('');
     };
+
+    const chooseEraseRecords = async () => {
+        setDeleteMode('with_related_data');
+        if (deletePreview) return;
+        try {
+            setDeletePreview(await classService.getDeletePreview(deleteTarget._id));
+        } catch (error) {
+            toast.error(error.response?.data?.message || t('classes:delete.previewFailed'));
+        }
+    };
+    const erasing = deleteMode === 'with_related_data';
+    const canDelete = !erasing
+        || (Boolean(deletePreview) && confirmName.trim() === String(deleteTarget?.name || '').trim());
 
     const closeDeleteDialog = () => {
         if (deleting) return;
@@ -165,7 +182,7 @@ const ClassesPage = () => {
         if (!deleteTarget) return;
 
         setDeleting(true);
-        const result = await dispatch(deleteClass({ id: deleteTarget._id, deleteMode }));
+        const result = await dispatch(deleteClass({ id: deleteTarget._id, deleteMode, confirmName: confirmName.trim() }));
         setDeleting(false);
 
         if (deleteClass.fulfilled.match(result)) {
@@ -686,7 +703,7 @@ const ClassesPage = () => {
                                         name="class-delete-mode"
                                         value="with_related_data"
                                         checked={deleteMode === 'with_related_data'}
-                                        onChange={() => setDeleteMode('with_related_data')}
+                                        onChange={chooseEraseRecords}
                                     />
                                     <span className="classes-delete-option-text">
                                         <strong>{t('classes:delete.withDataTitle')}</strong>
@@ -694,13 +711,24 @@ const ClassesPage = () => {
                                     </span>
                                 </label>
                             </div>
+                            {erasing && (
+                                <div className="classes-delete-confirm">
+                                    <p role="status">
+                                        {deletePreview ? t('classes:delete.previewCounts', deletePreview) : t('classes:delete.previewLoading')}
+                                    </p>
+                                    <label>
+                                        <span>{t('classes:delete.typeName', { name: deleteTarget.name })}</span>
+                                        <input type="text" value={confirmName} onChange={(event) => setConfirmName(event.target.value)} autoComplete="off" />
+                                    </label>
+                                </div>
+                            )}
                         </div>
                         <div className="modal-footer">
                             <button ref={deleteCancelRef} type="button" className="btn btn-secondary" onClick={closeDeleteDialog} disabled={deleting}>
                                 {t('common:actions.cancel')}
                             </button>
-                            <button type="button" className="btn btn-danger" onClick={confirmDeleteClass} disabled={deleting}>
-                                {deleting ? t('classes:delete.deleting') : t('classes:delete.confirm')}
+                            <button type="button" className="btn btn-danger" onClick={confirmDeleteClass} disabled={deleting || !canDelete}>
+                                {deleting ? t('classes:delete.deleting') : t(erasing ? 'classes:delete.confirm' : 'classes:delete.archive')}
                             </button>
                         </div>
                     </div>

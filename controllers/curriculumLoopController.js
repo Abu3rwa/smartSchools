@@ -131,16 +131,19 @@ export const createCurriculumLoopController = ({
         req,
         ...unitScope(req),
         unitKey: req.params.unitKey,
-        viewSources: req.query.sources
+        viewSources: req.query.sources,
+        viewPeriod: req.query.period
     })),
     getClassResultsController: createJsonHandler(200, ({ req }) => resultsService.getClassResults({
         req,
         ...unitScope(req),
-        viewSources: req.query.sources
+        viewSources: req.query.sources,
+        viewPeriod: req.query.period
     })),
     getAdminSummaryController: createJsonHandler(200, ({ req }) => summaryService.getSummary({
         req,
-        academicYear: req.query.academicYear
+        academicYear: req.query.academicYear,
+        viewPeriod: req.query.period
     })),
     getMisconceptionSummaryController: createJsonHandler(200, ({ req }) => misconceptionService.getSummary({
         req,
@@ -206,7 +209,8 @@ export const createCurriculumLoopController = ({
         ...unitScope(req),
         unitKey: req.query.unitKey,
         standardId: req.params.standardId,
-        studentId: req.params.studentId
+        studentId: req.params.studentId,
+        viewPeriod: req.query.period
     })),
     getStandardLiveGroupMembersController: createJsonHandler(200, ({ req }) => liveGroupService.getMembers({
         req,

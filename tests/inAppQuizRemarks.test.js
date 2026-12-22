@@ -8,6 +8,7 @@ import {
     getAssignmentGradebook,
     saveInAppQuizRemarks
 } from '../controllers/assignmentController.js';
+import { stubNoMovedOnStudents } from './fixtures/yearStubs.js';
 
 const quizAssignment = (overrides = {}) => ({
     _id: 'assignment-1',
@@ -55,6 +56,7 @@ const adminReq = (extra = {}) => ({
 });
 
 const mockRoster = (t) => {
+    stubNoMovedOnStudents(t);
     t.mock.method(Student, 'find', () => ({
         select: () => ({ lean: async () => [
             { _id: 'student-1', firstName: 'Baheej', lastName: 'Alhaj', studentId: 'S-1' },

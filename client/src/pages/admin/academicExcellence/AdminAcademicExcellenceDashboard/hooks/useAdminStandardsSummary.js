@@ -9,25 +9,27 @@ const useAdminStandardsSummary = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [summary, setSummary] = useState(null);
+  // Empty until one is picked, so the school's default applies.
+  const [period, setPeriod] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(false);
     try {
-      const data = await curriculumLoopService.getAdminSummary(academicYear);
+      const data = await curriculumLoopService.getAdminSummary(academicYear, period);
       setSummary(data);
     } catch {
       setError(true);
     } finally {
       setLoading(false);
     }
-  }, [academicYear]);
+  }, [academicYear, period]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  return { loading, error, summary, refresh: load };
+  return { loading, error, summary, period: period || summary?.period || "full_year", setPeriod, refresh: load };
 };
 
 export default useAdminStandardsSummary;

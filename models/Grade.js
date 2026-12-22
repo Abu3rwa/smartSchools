@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { tenantIsolationPlugin } from '../middleware/tenantIsolation.js';
+import { closedYearPlugin } from '../middleware/closedYearGuard.js';
 import { resolveSemesterForDate, resolveExamPeriodForDate } from '../services/gradebookConfigService.js';
 
 const gradeSchema = new mongoose.Schema({
@@ -434,6 +435,7 @@ gradeSchema.statics.getOverallAverage = async function (studentId, academicYear,
 
 // Apply tenant isolation plugin
 gradeSchema.plugin(tenantIsolationPlugin);
+gradeSchema.plugin(closedYearPlugin);
 
 const Grade = mongoose.model('Grade', gradeSchema);
 export default Grade;

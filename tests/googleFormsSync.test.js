@@ -12,10 +12,12 @@ import {
     listGoogleQuizSubmissions,
     syncGoogleQuizResponses
 } from '../services/googleFormsAssignmentService.js';
+import { stubNoGradebookSetup } from './fixtures/yearStubs.js';
 
 const ENV_KEYS = ['GOOGLE_FORMS_ENABLED', 'GOOGLE_FORMS_SCHOOL_IDS'];
 
 const withFormsEnabled = (t) => {
+    stubNoGradebookSetup(t);
     const saved = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
     process.env.GOOGLE_FORMS_ENABLED = 'true';
     delete process.env.GOOGLE_FORMS_SCHOOL_IDS;

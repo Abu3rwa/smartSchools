@@ -6,6 +6,7 @@ import Grade from "../models/Grade.js";
 import Student from "../models/Student.js";
 import notificationService from "../services/notificationService.js";
 import { bulkGradeHomework } from "../controllers/gradebookController.js";
+import { stubNoMovedOnStudents } from "./fixtures/yearStubs.js";
 
 const assignment = {
   _id: "homework-1",
@@ -22,6 +23,7 @@ const invokeBulkGrade = async ({ existingGrade, marks = 8 }, t) => {
   t.mock.method(HomeworkAssignment, "findOne", () => ({
     lean: async () => assignment,
   }));
+  stubNoMovedOnStudents(t);
   t.mock.method(Student, "find", () => ({
     select: () => ({ lean: async () => [{ _id: "student-1" }] }),
   }));

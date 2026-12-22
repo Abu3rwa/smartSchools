@@ -215,5 +215,5 @@ test("every label, choice and note exists in English and Arabic", () => {
       if (field.unit) assert.ok(settings.units[field.unit], `${language} unit ${field.unit}`);
     }
   }
-  assert.ok(UNUSED_FIELD_IDS.length === 14);
+  assert.ok(UNUSED_FIELD_IDS.length === 13);
 });

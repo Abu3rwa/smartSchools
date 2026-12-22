@@ -23,6 +23,7 @@ import {
     GRAMMAR_LEVELS,
 } from '../services/grammarAssessmentService.js';
 import notificationService from '../services/notificationService.js';
+import { resolveSemesterForDate } from '../services/gradebookConfigService.js';
 import logger from '../utils/logger.js';
 import { GRAMMAR_STANDARD_CATEGORY } from '../utils/assessmentKind.js';
 
@@ -40,11 +41,6 @@ const normalizeSemester = (value) => {
     if (!Number.isFinite(n)) return null;
     const s = Math.trunc(n);
     return [1, 2].includes(s) ? s : null;
-};
-
-const resolveSemesterFromDate = (d = new Date()) => {
-    const date = d instanceof Date ? d : new Date(d);
-    return date.getMonth() + 1 >= 8 ? 1 : 2;
 };
 
 const parsePositiveInt = (value, fallback = null) => {
@@ -329,7 +325,7 @@ export const createGrammarTest = asyncHandler(async (req, res) => {
         parsePositiveInt(preGeneratedQuestionCount, DEFAULT_QUESTION_COUNT),
         MAX_QUESTION_COUNT
     );
-    const resolvedSemester = normalizeSemester(semester) || resolveSemesterFromDate(new Date());
+    const resolvedSemester = normalizeSemester(semester) || await resolveSemesterForDate(req.schoolId, new Date());
     const resolvedTitle = (String(title || '').trim()) || `Grammar Test – ${classDoc?.name || `Grade ${classDoc?.grade || ''}`}`.trim();
 
     const standard = await resolveOrCreateGrammarStandard({

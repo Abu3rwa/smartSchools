@@ -1,4 +1,3 @@
-import mongoose from 'mongoose';
 import Class from '../models/Class.js';
 import LiveLesson from '../models/LiveLesson.js';
 import Student from '../models/Student.js';
@@ -6,6 +5,9 @@ import School from '../models/School.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { resolveSchoolAcademicYear } from '../utils/academicYear.js';
 import { moveLiveLessonToClass } from '../helpers/liveLessonYearMove.js';
+import { buildPromotionPlan, describePlan } from '../services/yearChange/promotionPlan.js';
+import { clearYearDetails, closeYear, listYears, reopenYear } from '../services/yearChange/yearClose.js';
+import { describeLatestRun, runPromotionPlan, undoPromotionRun } from '../services/yearChange/promotionRun.js';
 
 /**
  * @desc    List academic years that have at least one class or student
@@ -67,18 +69,17 @@ const carryLiveLessonsToYear = async (schoolId, classPairs) => {
 };
 
 /**
- * @desc    Create classes for new year by copying structure from previous year (no teachers)
+ * @desc    Create the new year's missing classes from the previous year, optionally with teachers and subjects
  * @route   POST /api/schools/me/rollover/classes
  * @access  Private (Admin)
  */
 export const copyClassesFromYear = asyncHandler(async (req, res) => {
     const { fromAcademicYear, toAcademicYear } = req.body;
-    const includeLiveLessons = req.body?.includeLiveLessons;
-    if (includeLiveLessons !== undefined && typeof includeLiveLessons !== 'boolean') {
-        return res.status(400).json({
-            success: false,
-            message: 'includeLiveLessons must be true or false'
-        });
+    const { includeLiveLessons, includeTeachers } = req.body;
+    for (const [name, value] of Object.entries({ includeLiveLessons, includeTeachers })) {
+        if (value !== undefined && typeof value !== 'boolean') {
+            return res.status(400).json({ success: false, message: `${name} must be true or false` });
+        }
     }
     if (!fromAcademicYear || !toAcademicYear) {
         return res.status(400).json({
@@ -93,25 +94,31 @@ export const copyClassesFromYear = asyncHandler(async (req, res) => {
         });
     }
 
-    const existing = await Class.find({ school: req.schoolId, academicYear: fromAcademicYear });
+    const sourceClasses = await Class.find({ school: req.schoolId, academicYear: fromAcademicYear });
+    const existing = sourceClasses.filter((cls) => cls.isActive !== false);
     if (existing.length === 0) {
         return res.status(400).json({
             success: false,
-            message: `No classes found for ${fromAcademicYear}`
+            message: `No active classes found for ${fromAcademicYear}`
         });
     }
 
-    const already = await Class.findOne({ school: req.schoolId, academicYear: toAcademicYear });
-    if (already) {
-        return res.status(400).json({
-            success: false,
-            message: `Classes already exist for ${toAcademicYear}. Create manually or use a different year.`
-        });
-    }
-
+    // Only what is missing is created, so a copy that stopped halfway can be run again.
     const created = [];
     const classPairs = [];
+    let alreadyThere = 0;
     for (const cls of existing) {
+        const match = await Class.findOne({
+            school: req.schoolId,
+            academicYear: toAcademicYear,
+            grade: cls.grade,
+            section: cls.section
+        });
+        if (match) {
+            alreadyThere++;
+            classPairs.push({ fromClassId: cls._id, toClass: match });
+            continue;
+        }
         const newClass = await Class.create({
             school: req.schoolId,
             name: cls.name,
@@ -121,8 +128,13 @@ export const copyClassesFromYear = asyncHandler(async (req, res) => {
             department: cls.department || undefined,
             room: cls.room,
             capacity: cls.capacity ?? 40,
-            isActive: true
-            // classTeacher and subjects left empty for admin to assign
+            isActive: true,
+            ...(includeTeachers === true
+                ? {
+                    classTeacher: cls.classTeacher || undefined,
+                    subjects: (cls.subjects || []).map((entry) => ({ subject: entry.subject, teacher: entry.teacher }))
+                }
+                : {})
         });
         created.push(newClass);
         classPairs.push({ fromClassId: cls._id, toClass: newClass });
@@ -135,7 +147,7 @@ export const copyClassesFromYear = asyncHandler(async (req, res) => {
     res.status(201).json({
         success: true,
         message: `Created ${created.length} classes for ${toAcademicYear}`,
-        data: { classes: created, count: created.length, liveLessons }
+        data: { classes: created, count: created.length, alreadyThere, liveLessons }
     });
 });
 
@@ -149,6 +161,12 @@ export const deactivateYear = asyncHandler(async (req, res) => {
     const dryRun = req.query.dryRun === 'true';
     if (!academicYear) {
         return res.status(400).json({ success: false, message: 'academicYear is required' });
+    }
+    if (academicYear === req.schoolAcademicYear) {
+        return res.status(409).json({
+            success: false,
+            message: `${academicYear} is the current school year. Switch to the new year first.`
+        });
     }
 
     if (dryRun) {
@@ -174,203 +192,106 @@ export const deactivateYear = asyncHandler(async (req, res) => {
 });
 
 /**
- * @desc    Promote students to next grade for new academic year (append history, update currentClass)
+ * @desc    Preview (dryRun=true) or run the move of students into the new year
  * @route   POST /api/schools/me/rollover/promote-students
  * @access  Private (Admin)
  */
 export const promoteStudents = asyncHandler(async (req, res) => {
-    const { fromAcademicYear, toAcademicYear, options = {} } = req.body;
-    const dryRun = req.query.dryRun === 'true';
-    const graduateGrade = Math.max(1, Math.min(12, Number(options.graduateGrade) || 12));
-    const defaultSection = String(options.defaultSection || 'A').substring(0, 10);
-    const scope = ['all', 'grade', 'selected'].includes(options.scope) ? options.scope : 'all';
-    const sourceGrade = Number(options.sourceGrade);
-    const selectedStudentIds = Array.isArray(options.studentIds)
-        ? Array.from(new Set(options.studentIds.map((value) => String(value || '').trim()).filter(Boolean)))
-        : [];
+    const plan = await buildPromotionPlan({
+        schoolId: req.schoolId,
+        fromAcademicYear: req.body?.fromAcademicYear,
+        toAcademicYear: req.body?.toAcademicYear,
+        options: req.body?.options
+    });
+    const { counts } = plan;
 
-    if (!fromAcademicYear || !toAcademicYear) {
-        return res.status(400).json({
-            success: false,
-            message: 'fromAcademicYear and toAcademicYear are required'
-        });
-    }
-    if (fromAcademicYear === toAcademicYear) {
-        return res.status(400).json({
-            success: false,
-            message: 'From and to academic years must be different'
-        });
-    }
-
-    if (scope === 'grade' && (!Number.isInteger(sourceGrade) || sourceGrade < 1 || sourceGrade > 12)) {
-        return res.status(400).json({
-            success: false,
-            message: 'A grade between 1 and 12 is required when promotion scope is grade'
-        });
-    }
-    if (scope === 'selected' && selectedStudentIds.length === 0) {
-        return res.status(400).json({
-            success: false,
-            message: 'Select at least one student when promotion scope is selected'
-        });
-    }
-    if (scope === 'selected' && selectedStudentIds.some((id) => !mongoose.isValidObjectId(id))) {
-        return res.status(400).json({
-            success: false,
-            message: 'One or more selected student IDs are invalid'
-        });
-    }
-
-    const studentQuery = {
-        school: req.schoolId,
-        academicYear: fromAcademicYear,
-        status: 'active',
-        currentClass: { $exists: true, $ne: null }
-    };
-
-    if (scope === 'grade') {
-        const sourceClasses = await Class.find({
-            school: req.schoolId,
-            academicYear: fromAcademicYear,
-            grade: sourceGrade
-        }).select('_id').lean();
-        studentQuery.currentClass = { $in: sourceClasses.map((item) => item._id) };
-    }
-    if (scope === 'selected') {
-        studentQuery._id = { $in: selectedStudentIds };
-    }
-
-    const students = await Student.find(studentQuery).populate('currentClass', 'grade section');
-
-    if (scope === 'selected' && students.length !== selectedStudentIds.length) {
-        return res.status(400).json({
-            success: false,
-            message: 'One or more selected students are not active in the chosen academic year'
-        });
-    }
-
-    if (dryRun) {
-        const preview = {
-            scope,
-            candidateCount: students.length,
-            wouldPromote: 0,
-            wouldGraduate: 0,
-            wouldSkip: 0,
-            issues: []
-        };
-        for (const student of students) {
-            const currentClass = student.currentClass;
-            if (!currentClass) { preview.wouldSkip++; continue; }
-            if (currentClass.grade >= graduateGrade) { preview.wouldGraduate++; continue; }
-            const nextGrade = currentClass.grade + 1;
-            const section = currentClass.section || defaultSection;
-            const nextClass = await Class.findOne({ school: req.schoolId, academicYear: toAcademicYear, grade: nextGrade, section }).lean();
-            if (!nextClass) {
-                const fallback = await Class.findOne({ school: req.schoolId, academicYear: toAcademicYear, grade: nextGrade, section: defaultSection }).lean();
-                if (fallback) { preview.wouldPromote++; } else {
-                    preview.wouldSkip++;
-                    preview.issues.push(`${student.studentId}: No class for Grade ${nextGrade}`);
-                }
-            } else {
-                preview.wouldPromote++;
-            }
-        }
+    if (req.query.dryRun === 'true') {
         return res.json({
             success: true,
             dryRun: true,
-            message: `Preview: ${preview.wouldPromote} promote, ${preview.wouldGraduate} graduate, ${preview.wouldSkip} skip`,
-            data: preview
+            message: `Preview: ${counts.promote} promote, ${counts.retain} repeat, ${counts.graduate} graduate, ${counts.stay} stay`,
+            data: describePlan(plan)
         });
     }
 
-    const result = { scope, candidateCount: students.length, promoted: 0, graduated: 0, skipped: 0, errors: [] };
-    const leftAt = new Date();
-
-    for (const student of students) {
-        try {
-            const currentClass = student.currentClass;
-            if (!currentClass) {
-                result.skipped++;
-                continue;
-            }
-            const currentGrade = currentClass.grade;
-            const section = currentClass.section || defaultSection;
-
-            const historyEntry = {
-                academicYear: fromAcademicYear,
-                class: student.currentClass._id,
-                leftAt
-            };
-
-            if (currentGrade >= graduateGrade) {
-                await Student.findByIdAndUpdate(student._id, {
-                    $push: {
-                        classEnrollmentHistory: {
-                            $each: [historyEntry],
-                            $position: 0
-                        }
-                    },
-                    status: 'graduated',
-                    academicYear: toAcademicYear
-                });
-                result.graduated++;
-                continue;
-            }
-
-            const nextGrade = currentGrade + 1;
-            const nextClass = await Class.findOne({
-                school: req.schoolId,
-                academicYear: toAcademicYear,
-                grade: nextGrade,
-                section: section
-            });
-            if (!nextClass) {
-                const fallback = await Class.findOne({
-                    school: req.schoolId,
-                    academicYear: toAcademicYear,
-                    grade: nextGrade,
-                    section: defaultSection
-                });
-                if (fallback) {
-                    await Student.findByIdAndUpdate(student._id, {
-                        $push: {
-                            classEnrollmentHistory: {
-                                $each: [historyEntry],
-                                $position: 0
-                            }
-                        },
-                        currentClass: fallback._id,
-                        academicYear: toAcademicYear,
-                        $addToSet: { enrolledClasses: fallback._id }
-                    });
-                    result.promoted++;
-                } else {
-                    result.skipped++;
-                    result.errors.push(`${student.studentId}: No class for Grade ${nextGrade}`);
-                }
-                continue;
-            }
-
-            await Student.findByIdAndUpdate(student._id, {
-                $push: {
-                    classEnrollmentHistory: {
-                        $each: [historyEntry],
-                        $position: 0
-                    }
-                },
-                currentClass: nextClass._id,
-                academicYear: toAcademicYear,
-                $addToSet: { enrolledClasses: nextClass._id }
-            });
-            result.promoted++;
-        } catch (err) {
-            result.errors.push(`${student.studentId}: ${err.message}`);
-        }
-    }
-
+    const result = await runPromotionPlan({ schoolId: req.schoolId, userId: req.user._id, plan });
     res.json({
         success: true,
-        message: `Promotion complete. Promoted: ${result.promoted}, Graduated: ${result.graduated}, Skipped: ${result.skipped}`,
+        message: `Promotion complete. Promoted: ${result.promoted}, Repeating: ${result.retained}, Graduated: ${result.graduated}, Skipped: ${result.skipped}`,
         data: result
     });
+});
+
+/**
+ * @desc    The latest bulk promotion, for the undo button
+ * @route   GET /api/schools/me/rollover/latest-run
+ * @access  Private (Admin)
+ */
+export const getLatestPromotionRun = asyncHandler(async (req, res) => {
+    res.json({ success: true, data: await describeLatestRun({ schoolId: req.schoolId }) });
+});
+
+/**
+ * @desc    Put the students of a bulk promotion back where they were
+ * @route   POST /api/schools/me/rollover/runs/:runId/undo
+ * @access  Private (Admin)
+ */
+export const undoPromotion = asyncHandler(async (req, res) => {
+    const data = await undoPromotionRun({ schoolId: req.schoolId, runId: req.params.runId, userId: req.user._id });
+    res.json({
+        success: true,
+        message: `Put back ${data.restored} students. ${data.kept.length} were left as they are.`,
+        data
+    });
+});
+
+/**
+ * @desc    Every school year so far, whether it is closed and what it still holds
+ * @route   GET /api/schools/me/academic-years/overview
+ * @access  Private (Admin)
+ */
+export const getYearsOverview = asyncHandler(async (req, res) => {
+    res.json({ success: true, data: { years: await listYears({ schoolId: req.schoolId }) } });
+});
+
+/**
+ * @desc    Lock a past year and save its student summaries (again to refresh them)
+ * @route   POST /api/schools/me/academic-years/:academicYear/close
+ * @access  Private (Admin)
+ */
+export const closeAcademicYear = asyncHandler(async (req, res) => {
+    const { academicYear } = req.params;
+    const year = await closeYear({ schoolId: req.schoolId, academicYear, userId: req.user._id });
+    res.json({ success: true, message: `${academicYear} is closed`, data: { year } });
+});
+
+/**
+ * @desc    Unlock a closed year whose details have not been cleared
+ * @route   POST /api/schools/me/academic-years/:academicYear/reopen
+ * @access  Private (Admin)
+ */
+export const reopenAcademicYear = asyncHandler(async (req, res) => {
+    const { academicYear } = req.params;
+    const year = await reopenYear({
+        schoolId: req.schoolId,
+        academicYear,
+        userId: req.user._id,
+        reason: req.body?.reason
+    });
+    res.json({ success: true, message: `${academicYear} is open again`, data: { year } });
+});
+
+/**
+ * @desc    Permanently delete a closed year's individual marks, keeping the summaries
+ * @route   POST /api/schools/me/academic-years/:academicYear/clear-details
+ * @access  Private (Admin)
+ */
+export const clearAcademicYearDetails = asyncHandler(async (req, res) => {
+    const { academicYear } = req.params;
+    const year = await clearYearDetails({
+        schoolId: req.schoolId,
+        academicYear,
+        confirmYear: req.body?.confirmYear
+    });
+    res.json({ success: true, message: `The detailed marks of ${academicYear} were cleared`, data: { year } });
 });

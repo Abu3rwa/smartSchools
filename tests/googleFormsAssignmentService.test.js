@@ -11,6 +11,7 @@ import Standard from "../models/Standard.js";
 import Class from "../models/Class.js";
 import googleFormsOAuthService from "../services/googleFormsOAuthService.js";
 import { gradeTypeCategoryFromAssignmentKey } from "../utils/assignmentGradeCategory.js";
+import { stubNoGradebookSetup } from "./fixtures/yearStubs.js";
 
 test("assignment categories distinguish classwork from quizzes", () => {
   assert.deepEqual(gradeTypeCategoryFromAssignmentKey("classwork"), {
@@ -96,6 +97,7 @@ test("sync writes the selected assignment category for new and existing grades",
     select: () => ({ lean: async () => null }),
   }));
   const gradeWrites = [];
+  stubNoGradebookSetup(t);
   t.mock.method(Grade, "findOneAndUpdate", async (filter, update, options) => {
     gradeWrites.push({ filter, update, options });
   });
@@ -204,6 +206,7 @@ test("sync derives missing answer correctness from the Google form answer key", 
   t.mock.method(Grade, "findOne", () => ({
     select: () => ({ lean: async () => null }),
   }));
+  stubNoGradebookSetup(t);
   t.mock.method(Grade, "findOneAndUpdate", async () => ({}));
 
   await syncGoogleQuizResponses({
@@ -662,6 +665,7 @@ const runSyncCapture = async (t, { formQuestions = [], questions = [], answers =
   t.mock.method(Grade, "findOne", () => ({
     select: () => ({ lean: async () => null }),
   }));
+  stubNoGradebookSetup(t);
   t.mock.method(Grade, "findOneAndUpdate", async () => ({}));
 
   await syncGoogleQuizResponses({

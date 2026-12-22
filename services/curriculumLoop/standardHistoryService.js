@@ -5,6 +5,7 @@ import {
     assertClassSubjectStaffAccess
 } from './unitLookup.js';
 import { collectUnitEvidence } from './evidence/collectUnitEvidence.js';
+import { resolveResultsPeriod } from './evidence/resultsPeriod.js';
 import { assertCondition } from '../curriculum/curriculumErrors.js';
 import { resolveTeacherProfile, isTeacherAuthorizedForClassSubject } from '../../helpers/teacherScoping.js';
 import PracticeAttempt from '../../models/PracticeAttempt.js';
@@ -233,6 +234,7 @@ const singleStandardUnit = (standardId) => ({
 export const createStandardHistoryService = ({
     repository = curriculumRepository,
     evidenceLoader = collectUnitEvidence,
+    periodLoader = resolveResultsPeriod,
     models = { PracticeAttempt, StandardQuestionPool, LiveSession, Assignment, ReteachCycle, Standard, StandardEvidenceSetAside },
     loadUnit = loadUnitForRequest,
     assertAccess = assertClassSubjectStaffAccess,
@@ -246,7 +248,8 @@ export const createStandardHistoryService = ({
         academicYear,
         unitKey,
         standardId,
-        studentId
+        studentId,
+        viewPeriod = null
     }) => {
         await assertAccess({ req, classId, subjectId, resolveTeacher, canTeach });
 
@@ -261,6 +264,14 @@ export const createStandardHistoryService = ({
         const standard = await resolveStandardInfo({ req, unit, standardId, models });
         const evidenceUnit = unit || singleStandardUnit(standardId);
 
+        // The grid sends the period it is showing, so both list the same work.
+        const { includes } = await periodLoader({
+            schoolId: req.schoolId,
+            academicYear: year,
+            school: req.school,
+            schoolAcademicYear: req.schoolAcademicYear,
+            requested: viewPeriod
+        });
         const evidence = await evidenceLoader({
             schoolId: req.schoolId,
             classId,
@@ -268,7 +279,8 @@ export const createStandardHistoryService = ({
             academicYear: year,
             unit: evidenceUnit,
             school: req.school,
-            studentIds: [studentId]
+            studentIds: [studentId],
+            ...(includes ? { includesDate: includes } : {})
         });
 
         const student = evidence.students.find((entry) => entry.id === String(studentId));

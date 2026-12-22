@@ -1,13 +1,18 @@
 import GradebookConfig, { DEFAULT_CATEGORIES } from '../models/GradebookConfig.js';
+import { findExamPeriodForDate, findSemesterForDate, semesterByMonth } from '../utils/schoolPeriods.js';
+import { resolveSchoolActiveSemester } from '../utils/academicPeriod.js';
 
 /**
- * Get the active gradebook config for a school + academic year.
+ * Get the gradebook config for a school + academic year.
  * Returns null if none exists (callers should fall back to defaults).
+ *
+ * There is only ever one config per school and year, so isActive is ignored:
+ * a failed save used to switch the only config off and leave it hidden.
  */
 export const getGradebookConfig = async (schoolId, academicYear) => {
     if (!schoolId || !academicYear) return null;
 
-    return GradebookConfig.findOne({ school: schoolId, academicYear, isActive: true }).lean();
+    return GradebookConfig.findOne({ school: schoolId, academicYear }).lean();
 };
 
 /**
@@ -41,14 +46,19 @@ export const getCategoryMaxMarks = async (schoolId, academicYear = null) => {
 };
 
 /**
- * Create a new gradebook config. Enforces one active config per school+year.
+ * Save the gradebook config for a school + academic year. The year's existing
+ * config is updated in place, so nothing is switched off before the save works.
  */
 export const createGradebookConfig = async ({ school, academicYear, semesters, categories, gradingPolicy, createdBy }) => {
-    // Deactivate any existing config for the same school + year
-    await GradebookConfig.updateMany(
-        { school, academicYear },
-        { $set: { isActive: false } }
-    );
+    const existing = await GradebookConfig.findOne({ school, academicYear }).select('_id').lean();
+    if (existing) {
+        return updateGradebookConfig(existing._id, {
+            semesters,
+            categories: Array.isArray(categories) && categories.length > 0 ? categories : undefined,
+            gradingPolicy,
+            isActive: true
+        });
+    }
 
     const config = new GradebookConfig({
         school,
@@ -85,11 +95,14 @@ export const cloneGradebookConfig = async (configId, newAcademicYear, createdBy)
     const source = await GradebookConfig.findById(configId).lean();
     if (!source) return null;
 
-    // Deactivate any existing config for the target year
-    await GradebookConfig.updateMany(
-        { school: source.school, academicYear: newAcademicYear },
-        { $set: { isActive: false } }
-    );
+    const existing = await GradebookConfig.findOne({ school: source.school, academicYear: newAcademicYear })
+        .select('_id')
+        .lean();
+    if (existing) {
+        const error = new Error(`${newAcademicYear} already has a gradebook setup. Open that year to change it.`);
+        error.statusCode = 409;
+        throw error;
+    }
 
     const clone = new GradebookConfig({
         school: source.school,
@@ -115,28 +128,48 @@ export const getCategories = async (schoolId, academicYear) => {
     return DEFAULT_CATEGORIES.filter((c) => c.isActive);
 };
 
+// A semester's last day is stored as midnight, so compare from the start of the
+// date's own day to keep that whole day inside the semester.
+const coversDate = (date) => {
+    const dayStart = new Date(date);
+    dayStart.setUTCHours(0, 0, 0, 0);
+    return { startDate: { $lte: date }, endDate: { $gte: dayStart } };
+};
+
 /**
- * Resolve semester number for a date using gradebook config, with fallback.
+ * Resolve semester number for a date from whichever school year covers it, with
+ * the month rule (Aug-Dec = 1, Jan-Jul = 2) when no semester does.
  */
 export const resolveSemesterForDate = async (schoolId, date) => {
     if (!schoolId || !date) return null;
 
     const d = new Date(date);
-    const config = await GradebookConfig.findOne({ school: schoolId, isActive: true })
-        .sort({ createdAt: -1 })
+    const config = await GradebookConfig.findOne({
+        school: schoolId,
+        semesters: { $elemMatch: coversDate(d) }
+    })
+        .sort({ academicYear: -1 })
         .lean();
 
-    if (config?.semesters?.length > 0) {
-        for (const semester of config.semesters) {
-            if (d >= new Date(semester.startDate) && d <= new Date(semester.endDate)) {
-                return semester.number;
-            }
-        }
-    }
+    return findSemesterForDate(config?.semesters, d)?.number ?? semesterByMonth(d);
+};
 
-    // Fallback: month-based (Aug-Dec = 1, Jan-Jul = 2)
-    const month = d.getMonth() + 1;
-    return (month >= 8 && month <= 12) ? 1 : 2;
+/**
+ * The semester "now" for screens that open on the current period: today's
+ * configured semester, then the school's active semester, then the month rule.
+ */
+export const resolveCurrentSemester = async (schoolId, school, now = new Date()) => {
+    if (schoolId) {
+        const config = await GradebookConfig.findOne({
+            school: schoolId,
+            semesters: { $elemMatch: coversDate(now) }
+        })
+            .sort({ academicYear: -1 })
+            .lean();
+        const semester = findSemesterForDate(config?.semesters, now);
+        if (semester) return semester.number;
+    }
+    return resolveSchoolActiveSemester(school, now);
 };
 
 /**
@@ -147,19 +180,12 @@ export const resolveExamPeriodForDate = async (schoolId, date) => {
     if (!schoolId || !date) return null;
 
     const d = new Date(date);
-    const config = await GradebookConfig.findOne({ school: schoolId, isActive: true })
-        .sort({ createdAt: -1 })
+    const config = await GradebookConfig.findOne({
+        school: schoolId,
+        'semesters.examPeriods': { $elemMatch: coversDate(d) }
+    })
+        .sort({ academicYear: -1 })
         .lean();
 
-    if (config?.semesters?.length > 0) {
-        for (const semester of config.semesters) {
-            for (const examPeriod of (semester.examPeriods || [])) {
-                if (d >= new Date(examPeriod.startDate) && d <= new Date(examPeriod.endDate)) {
-                    return examPeriod.type;
-                }
-            }
-        }
-    }
-
-    return null;
+    return findExamPeriodForDate(config?.semesters, d)?.type ?? null;
 };

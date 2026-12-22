@@ -3,6 +3,7 @@ import TraditionalReportCard from '../models/TraditionalReportCard.js';
 import GradebookFormula from '../models/GradebookFormula.js';
 import Grade from '../models/Grade.js';
 import Student from '../models/Student.js';
+import { classRosterFilter } from '../helpers/classRoster.js';
 import Class from '../models/Class.js';
 import { getActiveGradingScale } from './gradingScaleEngine.js';
 import { getFormulas, computeFormulaForStudent } from './formulaEngine.js';
@@ -181,8 +182,7 @@ export const generateBulkReportCards = async ({
 }) => {
     const students = await Student.find({
         school: schoolId,
-        currentClass: classId,
-        status: 'active'
+        ...(await classRosterFilter({ schoolId, classId }))
     }).select('_id').lean();
 
     const results = { success: 0, failed: 0, errors: [] };

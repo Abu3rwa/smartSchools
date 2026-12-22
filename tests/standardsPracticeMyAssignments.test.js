@@ -12,6 +12,7 @@ import StandardAssignment from "../models/StandardAssignment.js";
 import StandardsGradebookEntry from "../models/StandardsGradebookEntry.js";
 import Student from "../models/Student.js";
 import logger from "../utils/logger.js";
+import { stubNoGradebookSetup, stubNoMovedOnStudents } from "./fixtures/yearStubs.js";
 
 const classId = "507f1f77bcf86cd799439011";
 const studentId = "507f1f77bcf86cd799439021";
@@ -37,6 +38,7 @@ const stubSources = (t, rows) => {
   const masteryStandardIds = [];
   const warnings = [];
 
+  stubNoGradebookSetup(t);
   t.mock.method(Student, "findOne", () => ({
     populate: async () => ({ _id: studentId, currentClass: { _id: classId } }),
   }));
@@ -139,6 +141,7 @@ test("an empty dashboard is a valid answer when no standard survives", async (t)
 });
 
 test("assignment progress preserves attempt counts when its standard was deleted", async (t) => {
+  stubNoMovedOnStudents(t);
   const assignment = {
     _id: orphanAssignmentId,
     standard: null,

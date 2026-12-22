@@ -4,6 +4,7 @@ import Assignment from '../models/Assignment.js';
 import Student from '../models/Student.js';
 import Grade from '../models/Grade.js';
 import { setAssignmentStudentExcuse } from '../controllers/assignmentController.js';
+import { stubNoMovedOnStudents } from './fixtures/yearStubs.js';
 
 const assignment = {
     _id: 'assignment-1',
@@ -14,6 +15,7 @@ const assignment = {
 
 const invoke = async ({ body, studentRows = [{ _id: 'student-1' }], existingGrade = null } = {}, t) => {
     t.mock.method(Assignment, 'findOne', async () => assignment);
+    stubNoMovedOnStudents(t);
     t.mock.method(Student, 'find', () => ({
         select: () => ({ lean: async () => studentRows })
     }));

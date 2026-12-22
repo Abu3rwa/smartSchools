@@ -19,9 +19,9 @@ const enforceActiveSubscription = requireActiveSubscription({
  * Call this from protect() for non–super_admin users so an admin of one school
  * cannot see another school's data.
  */
-export function runInTenantContext(schoolId, next) {
+export function runInTenantContext(schoolId, next, { closedAcademicYears = [] } = {}) {
   if (!schoolId) return next();
-  tenantStore.run({ schoolId }, next);
+  tenantStore.run({ schoolId, closedAcademicYears }, next);
 }
 
 /**

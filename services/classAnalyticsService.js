@@ -6,6 +6,7 @@
 import mongoose from 'mongoose';
 import Class from '../models/Class.js';
 import Student from '../models/Student.js';
+import { classRosterFilter } from '../helpers/classRoster.js';
 import Grade from '../models/Grade.js';
 import Attendance from '../models/Attendance.js';
 import Subject from '../models/Subject.js';
@@ -51,9 +52,8 @@ export async function getAnalytics(classId, schoolId, options = {}) {
     }
 
     const studentCount = await Student.countDocuments({
-        currentClass: classId,
-        status: 'active',
-        school: schoolId
+        school: schoolId,
+        ...(await classRosterFilter({ schoolId, classId }))
     });
 
     const yearDates = getAcademicYearDates(academicYear);

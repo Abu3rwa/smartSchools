@@ -162,7 +162,11 @@ export const protect = async (req, res, next) => {
                 roles: req.user.roles || [],
                 feature: featureFromPath(req.originalUrl)
             };
-            return runInTenantContext(req.schoolId, () => runInAiUsageContext(aiUsage, next));
+            return runInTenantContext(
+                req.schoolId,
+                () => runInAiUsageContext(aiUsage, next),
+                { closedAcademicYears: [...(req.school?.settings?.closedAcademicYears || [])] }
+            );
         }
         next();
     } catch (error) {

@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { tenantIsolationPlugin } from '../middleware/tenantIsolation.js';
+import { closedYearPlugin } from '../middleware/closedYearGuard.js';
 import { getDefaultMaxMarksForCategory } from '../utils/gradebookDefaults.js';
 
 const gradebookColumnSchema = new mongoose.Schema(
@@ -143,6 +144,7 @@ gradebookColumnSchema.index(
 );
 
 gradebookColumnSchema.plugin(tenantIsolationPlugin);
+gradebookColumnSchema.plugin(closedYearPlugin);
 
 const GradebookColumn = mongoose.model('GradebookColumn', gradebookColumnSchema);
 

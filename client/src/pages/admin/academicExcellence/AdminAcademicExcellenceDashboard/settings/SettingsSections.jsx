@@ -63,6 +63,9 @@ const SettingsSections = ({ active, history }) => {
             <Field id="gradebookMarks" />
             <p className="ae-set-help">{t("settings.counts.testsNote")}</p>
           </Group>
+          <Group title={t("settings.counts.periodHeading")} scope="both" help={t("settings.counts.periodHelp")}>
+            <Field id="standardsPeriod" />
+          </Group>
           <Group title={t("settings.counts.sourcesHeading")} scope="new" help={t("settings.counts.sourcesHelp")}>
             <SourcesMatrix />
           </Group>

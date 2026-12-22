@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { tenantIsolationPlugin } from '../middleware/tenantIsolation.js';
+import { closedYearPlugin } from '../middleware/closedYearGuard.js';
 
 const homeworkAssignmentSchema = new mongoose.Schema(
     {
@@ -113,6 +114,7 @@ homeworkAssignmentSchema.index({ school: 1, teacher: 1, status: 1, dueDate: -1 }
 homeworkAssignmentSchema.index({ school: 1, lessonPlan: 1 });
 
 homeworkAssignmentSchema.plugin(tenantIsolationPlugin);
+homeworkAssignmentSchema.plugin(closedYearPlugin);
 
 const HomeworkAssignment = mongoose.model('HomeworkAssignment', homeworkAssignmentSchema);
 

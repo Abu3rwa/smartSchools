@@ -1,6 +1,6 @@
 import { getUnitStandards } from '../unitLookup.js';
 import { listClassStudents } from '../../classworkSelfCheckService.js';
-import { getAcademicYearDateRange } from '../../../utils/academicYear.js';
+import { resolveAcademicYearDateRange } from '../../../utils/academicYear.js';
 import { getEffectiveEvidenceSettings } from '../../academicExcellenceSettingsService.js';
 import CurriculumUnitAssessment from '../../../models/CurriculumUnitAssessment.js';
 import { resolveEvidencePurpose } from './evidenceRow.js';
@@ -67,7 +67,8 @@ export const createCollectUnitEvidence = ({
         academicYear,
         unit,
         school = null,
-        studentIds: onlyStudentIds = null
+        studentIds: onlyStudentIds = null,
+        includesDate = null
     }) => {
         const standards = getUnitStandards(unit);
         const standardIds = standards.map((standard) => toId(standard.id)).filter(Boolean);
@@ -91,10 +92,7 @@ export const createCollectUnitEvidence = ({
 
         const unitKey = String(unit?.unitKey || unit?.key || '');
         const evidence = await evidenceSettingsLoader(schoolId);
-        const academicYearDateRange = getAcademicYearDateRange(
-            academicYear,
-            school?.settings?.academicYearStartMonth
-        );
+        const academicYearDateRange = resolveAcademicYearDateRange(academicYear, school);
         const scope = {
             schoolId,
             classId,
@@ -199,6 +197,7 @@ export const createCollectUnitEvidence = ({
                 };
             })
             .filter((row) => !setAsideKeys.has(setAsideKeyOf(row)))
+            .filter((row) => !includesDate || includesDate(row.date))
             .sort((a, b) => b.date - a.date);
 
         const rows = [];
@@ -234,7 +233,7 @@ export const createCollectUnitEvidence = ({
             ...teacherCheckResult.sources
         ]) {
             const key = sourceLinkKey(source);
-            if (sourceByKey.has(key)) continue;
+            if (sourceByKey.has(key) || (includesDate && !includesDate(source.date))) continue;
             sourceByKey.set(key, {
                 sourceType: source.sourceType,
                 sourceId: toId(source.sourceId),

@@ -6,6 +6,7 @@ import Notification from "../models/Notification.js";
 import Student from "../models/Student.js";
 import notificationService from "../services/notificationService.js";
 import { gradeAssignment } from "../controllers/assignmentController.js";
+import { stubNoGradebookSetup, stubNoMovedOnStudents } from "./fixtures/yearStubs.js";
 
 const assignment = {
   _id: "assignment-1",
@@ -20,6 +21,8 @@ const assignment = {
 
 const invokeGrade = async ({ existingGrade } = {}, t) => {
   t.mock.method(Assignment, "findOne", async () => assignment);
+  stubNoMovedOnStudents(t);
+  stubNoGradebookSetup(t);
   t.mock.method(Student, "find", () => ({
     select: () => ({ lean: async () => [{ _id: "student-1" }] }),
   }));

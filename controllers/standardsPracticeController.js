@@ -5,6 +5,7 @@ import Class from "../models/Class.js";
 import Subject from "../models/Subject.js";
 import StandardAssignment from "../models/StandardAssignment.js";
 import Student from "../models/Student.js";
+import { classRosterFilter, classRostersFilter } from "../helpers/classRoster.js";
 import PracticeSession from "../models/PracticeSession.js";
 import PracticeIntegrityEvent from "../models/PracticeIntegrityEvent.js";
 import MasteryRecord from "../models/MasteryRecord.js";
@@ -57,7 +58,7 @@ import {
   gradeInAppQuizStudent,
   listInAppQuizReviews,
 } from "../services/inAppQuizGradingService.js";
-import { getCategories } from "../services/gradebookConfigService.js";
+import { getCategories, resolveCurrentSemester } from "../services/gradebookConfigService.js";
 import { getParentLinkedStudents } from "../services/parentDashboardService.js";
 import {
   buildStudentPresentationFields,
@@ -125,12 +126,6 @@ const buildSessionAssignmentHeader = (assignment, practiceConfig = {}) => ({
   academicYear: assignment.academicYear || assignment.class?.academicYear || null,
 });
 
-const resolveSemesterFromDate = (dateValue = new Date()) => {
-  const date = dateValue instanceof Date ? dateValue : new Date(dateValue);
-  const month = date.getMonth() + 1;
-  return month >= 8 ? 1 : 2;
-};
-
 const normalizeSemester = (value) => {
   if (value === undefined || value === null || value === "") return null;
   const parsed = Number(value);
@@ -139,7 +134,7 @@ const normalizeSemester = (value) => {
   return [1, 2].includes(semester) ? semester : null;
 };
 
-const resolveSemesterForRequest = (req) => {
+const resolveSemesterForRequest = async (req) => {
   if (req?.query?.period === "full_year" || req?.body?.period === "full_year")
     return null;
   const fromQuery = normalizeSemester(req?.query?.semester);
@@ -148,7 +143,7 @@ const resolveSemesterForRequest = (req) => {
   if (fromBody) return fromBody;
   const fromHeader = normalizeSemester(req?.headers?.["x-semester"]);
   if (fromHeader) return fromHeader;
-  return resolveSemesterFromDate(new Date());
+  return resolveCurrentSemester(req.schoolId, req.school);
 };
 
 const DIFFICULTY_RANK = {
@@ -1174,7 +1169,7 @@ export const getMyAssignments = asyncHandler(async (req, res) => {
 
   const { effectiveAcademicYear, classIds: yearClassIds } =
     await getYearScopedClassIds(req);
-  const effectiveSemester = resolveSemesterForRequest(req);
+  const effectiveSemester = await resolveSemesterForRequest(req);
 
   if (yearClassIds.length === 0) {
     return res.json({
@@ -2198,7 +2193,7 @@ export const submitAnswer = asyncHandler(async (req, res) => {
  * @access  Private (Student)
  */
 export const getPracticeHistory = asyncHandler(async (req, res) => {
-  const effectiveSemester = resolveSemesterForRequest(req);
+  const effectiveSemester = await resolveSemesterForRequest(req);
   const { effectiveAcademicYear, classIds: yearClassIds } =
     await getYearScopedClassIds(req);
   const student = await Student.findOne({ user: req.user._id });
@@ -2329,7 +2324,7 @@ export const getPracticeHistory = asyncHandler(async (req, res) => {
  */
 export const getStudentProgress = asyncHandler(async (req, res) => {
   const { studentId } = req.params;
-  const effectiveSemester = resolveSemesterForRequest(req);
+  const effectiveSemester = await resolveSemesterForRequest(req);
   const { effectiveAcademicYear, classIds: yearClassIds } =
     await getYearScopedClassIds(req);
 
@@ -2516,9 +2511,11 @@ export const getAssignmentProgress = asyncHandler(async (req, res) => {
     }).select("firstName lastName studentId");
   } else {
     students = await Student.find({
-      currentClass: assignment.class._id,
-      status: "active",
-      academicYear: effectiveAcademicYear,
+      school: req.schoolId,
+      ...(await classRosterFilter({
+        schoolId: req.schoolId,
+        classId: assignment.class._id,
+      })),
     }).select("firstName lastName studentId");
   }
 
@@ -2902,7 +2899,7 @@ const buildGrammarProgressDocument = ({
  * @access  Private (Student)
  */
 export const getMyAssessmentResults = asyncHandler(async (req, res) => {
-  const effectiveSemester = resolveSemesterForRequest(req);
+  const effectiveSemester = await resolveSemesterForRequest(req);
   const { effectiveAcademicYear, classIds: yearClassIds } =
     await getYearScopedClassIds(req);
 
@@ -3453,9 +3450,11 @@ export const getAssessmentGradebook = asyncHandler(async (req, res) => {
     }).select("firstName lastName studentId");
   } else {
     students = await Student.find({
-      currentClass: assignment.class._id,
-      status: "active",
-      academicYear: effectiveAcademicYear,
+      school: req.schoolId,
+      ...(await classRosterFilter({
+        schoolId: req.schoolId,
+        classId: assignment.class._id,
+      })),
     }).select("firstName lastName studentId");
   }
 
@@ -3698,7 +3697,7 @@ export const getAssessmentGradebook = asyncHandler(async (req, res) => {
 export const getStandardAverageGradebook = asyncHandler(async (req, res) => {
   const { classId, subjectId, standardId } = req.query || {};
   const effectiveAcademicYear = resolveAcademicYearForRequest(req);
-  const effectiveSemester = resolveSemesterForRequest(req);
+  const effectiveSemester = await resolveSemesterForRequest(req);
 
   if (!classId || !subjectId || !standardId) {
     return res.status(400).json({
@@ -3733,9 +3732,8 @@ export const getStandardAverageGradebook = asyncHandler(async (req, res) => {
 
   const assignmentIds = assignments.map((item) => item._id);
   const students = await Student.find({
-    currentClass: classId,
-    status: "active",
-    academicYear: effectiveAcademicYear,
+    school: req.schoolId,
+    ...(await classRosterFilter({ schoolId: req.schoolId, classId })),
   })
     .select("firstName lastName studentId")
     .lean();
@@ -3885,7 +3883,7 @@ export const getSBGradebook = asyncHandler(async (req, res) => {
     schoolDoc?.settings?.standardsGradebook?.scoringMode || "average";
 
   const effectiveAcademicYear = resolveAcademicYearForRequest(req);
-  const effectiveSemester = resolveSemesterForRequest(req);
+  const effectiveSemester = await resolveSemesterForRequest(req);
 
   const { classIds: yearClassIds } = await getYearScopedClassIds(
     req,
@@ -4879,9 +4877,11 @@ export const getIntegrityByAssignment = asyncHandler(async (req, res) => {
     }).select("firstName lastName studentId");
   } else {
     students = await Student.find({
-      currentClass: assignment.class._id,
-      status: "active",
-      academicYear: effectiveAcademicYear,
+      school: req.schoolId,
+      ...(await classRosterFilter({
+        schoolId: req.schoolId,
+        classId: assignment.class._id,
+      })),
     }).select("firstName lastName studentId");
   }
 
@@ -5107,7 +5107,7 @@ export const updateManualScore = asyncHandler(async (req, res) => {
   const effectiveAcademicYear =
     academicYear || resolveAcademicYearForRequest(req);
   const effectiveSemester =
-    semester != null ? Number(semester) : resolveSemesterForRequest(req);
+    semester != null ? Number(semester) : await resolveSemesterForRequest(req);
 
   if (req.user?.role === "teacher") {
     const authorized = await ensureTeacherCanAccessClassSubject(
@@ -5643,7 +5643,7 @@ export const updateBulkManualScores = asyncHandler(async (req, res) => {
   const effectiveAcademicYear =
     academicYear || resolveAcademicYearForRequest(req);
   const effectiveSemester =
-    semester != null ? Number(semester) : resolveSemesterForRequest(req);
+    semester != null ? Number(semester) : await resolveSemesterForRequest(req);
 
   const results = { updated: 0, created: 0, cleared: 0, errors: [] };
 
@@ -5760,7 +5760,7 @@ export const getSBGradebookMatrix = asyncHandler(async (req, res) => {
     schoolDoc?.settings?.standardsGradebook?.scoringMode || "average";
 
   const effectiveAcademicYear = resolveAcademicYearForRequest(req);
-  const effectiveSemester = resolveSemesterForRequest(req);
+  const effectiveSemester = await resolveSemesterForRequest(req);
 
   const { classIds: yearClassIds } = await getYearScopedClassIds(req);
   let availableClassIds = yearClassIds;
@@ -5987,12 +5987,11 @@ export const getSBGradebookMatrix = asyncHandler(async (req, res) => {
   }
 
   // Fetch students
-  const studentQuery = {
-    school: req.schoolId,
-    currentClass: { $in: allowedClassIds },
-    status: "active",
-    academicYear: effectiveAcademicYear,
-  };
+  const roster = await classRostersFilter({
+    schoolId: req.schoolId,
+    classIds: allowedClassIds,
+  });
+  const studentQuery = { school: req.schoolId, ...roster.filter };
 
   let students = await Student.find(studentQuery)
     .select("_id firstName lastName middleName studentId currentClass")
@@ -6286,7 +6285,7 @@ const resolveSBUpdateEmailScope = async (req) => {
   }
 
   const effectiveAcademicYear = resolveAcademicYearForRequest(req);
-  const effectiveSemester = resolveSemesterForRequest(req);
+  const effectiveSemester = await resolveSemesterForRequest(req);
 
   const { classIds: yearClassIds } = await getYearScopedClassIds(req, [classId]);
   if (!yearClassIds.length) {

@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { PRACTICE_QUESTION_TYPES } from '../constants/practiceQuestionTypes.js';
 import { tenantIsolationPlugin } from '../middleware/tenantIsolation.js';
+import { closedYearPlugin } from '../middleware/closedYearGuard.js';
 
 const standardAssignmentSchema = new mongoose.Schema({
     school: {
@@ -257,6 +258,7 @@ standardAssignmentSchema.index({ school: 1, class: 1, subject: 1, standard: 1, '
 
 // Apply tenant isolation plugin
 standardAssignmentSchema.plugin(tenantIsolationPlugin);
+standardAssignmentSchema.plugin(closedYearPlugin);
 
 standardAssignmentSchema.pre('save', function ensureQuestionWorkflowAiLanguages(next) {
     if (!this.questionWorkflow) this.questionWorkflow = {};

@@ -17,6 +17,7 @@ import NewsletterSettingsTab from './components/NewsletterSettingsTab';
 import SupportPreviewAuditsTab from './components/SupportPreviewAuditsTab';
 import { useTranslation } from 'react-i18next';
 import useSchoolSettings from './hooks/useSchoolSettings';
+import '../../../styles/greenPages.css';
 import './SchoolSettingsPage.css';
 
 const SchoolSettingsPage = () => {
@@ -59,15 +60,8 @@ const SchoolSettingsPage = () => {
     rolloverLoading,
     classesCreated,
     deactivateCount,
-    promoteResult,
-    promotionScope,
-    setPromotionScope,
-    promotionSourceGrade,
-    setPromotionSourceGrade,
-    promotionStudents,
-    promotionStudentsLoading,
-    selectedPromotionStudentIds,
-    setSelectedPromotionStudentIds,
+    copyOptions,
+    setCopyOptions,
     schoolYearStartDate,
     setSchoolYearStartDate,
     schoolYearEndDate,
@@ -106,7 +100,6 @@ const SchoolSettingsPage = () => {
     handleSaveNewsletterSettings,
     handleCopyClasses,
     handleDeactivateYear,
-    handlePromoteStudents,
     handleSwitchToNewYear,
     handleSaveSchoolYearDates,
     handleToggleWeekWorkingDay,
@@ -298,19 +291,11 @@ const SchoolSettingsPage = () => {
               rolloverLoading={rolloverLoading}
               classesCreated={classesCreated}
               deactivateCount={deactivateCount}
-              promoteResult={promoteResult}
-              promotionScope={promotionScope}
-              setPromotionScope={setPromotionScope}
-              promotionSourceGrade={promotionSourceGrade}
-              setPromotionSourceGrade={setPromotionSourceGrade}
-              promotionStudents={promotionStudents}
-              promotionStudentsLoading={promotionStudentsLoading}
-              selectedPromotionStudentIds={selectedPromotionStudentIds}
-              setSelectedPromotionStudentIds={setSelectedPromotionStudentIds}
+              copyOptions={copyOptions}
+              setCopyOptions={setCopyOptions}
               currentAcademicYear={currentAcademicYear}
               onCopyClasses={handleCopyClasses}
               onDeactivateYear={handleDeactivateYear}
-              onPromoteStudents={handlePromoteStudents}
               onSwitchToNewYear={handleSwitchToNewYear}
               schoolYearStartDate={schoolYearStartDate}
               schoolYearEndDate={schoolYearEndDate}
