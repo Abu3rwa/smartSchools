@@ -19,6 +19,7 @@ import {
     filterByClass,
     listClassFilters,
     prepareNextClass,
+    rowsOfClass,
     respondTarget,
     selectCheckIns,
     selectDoNext,
@@ -90,7 +91,7 @@ const ImprovementDashboard = () => {
 
     const locale = i18n.resolvedLanguage || i18n.language;
     const allClasses = summary.classes || NO_CLASSES;
-    const next = getNextClass(timetable.todaySchedule, nowMinutes);
+    const next = getNextClass(rowsOfClass(timetable.todaySchedule, classId), nowMinutes);
     const nextRow = next?.row;
 
     const classOptions = useMemo(() => listClassFilters(allClasses), [allClasses]);
@@ -136,6 +137,7 @@ const ImprovementDashboard = () => {
                         loading={timetable.loading}
                         next={next}
                         hasClassesToday={timetable.todaySchedule.length > 0}
+                        chosenClass={classOptions.find((option) => option.id === classId)?.name}
                         locale={locale}
                         preparation={preparation}
                         preparing={summary.loading}

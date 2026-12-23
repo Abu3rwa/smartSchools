@@ -168,6 +168,8 @@
       "nextClass": {
         "title": "استعد لحصتك التالية",
         "runningTitle": "حصتك الآن",
+        "noneForClass": "لا حصص أخرى لك اليوم مع ⁨{{name}}⁩",
+        "noneForClassHint": "اختر «كل الصفوف» لرؤية حصتك التالية.",
         "sitWith": "ابدأ بالجلوس مع هؤلاء الطلاب",
         "severalStandards": "غير متحقق في معيارين أو أكثر",
         "oneStandard": "غير متحقق في معيار واحد",

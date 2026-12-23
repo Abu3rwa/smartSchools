@@ -44,6 +44,11 @@ export const filterByClass = (classes, classId) => (
     classId ? classes.filter((entry) => entry.classId === classId) : classes
 );
 
+/** Today's periods for the chosen class; every period when no class is chosen. */
+export const rowsOfClass = (rows, classId) => (
+    classId ? rows.filter((row) => String(row.class?._id || '') === classId) : rows
+);
+
 export const presentMissedQuestion = (question) => {
     if (!question?.text) return null;
     return {

@@ -75,6 +75,7 @@ const NextClassCard = ({
     loading,
     next,
     hasClassesToday,
+    chosenClass,
     locale,
     preparation,
     preparing,
@@ -100,8 +101,10 @@ const NextClassCard = ({
     if (!next) {
         return (
             <section className="ti-hero">
-                <h3>{tSchedule(hasClassesToday ? 'dayDone' : 'noneToday')}</h3>
-                <p className="ti-hero-meta">{tSchedule(hasClassesToday ? 'dayDoneMeta' : 'empty')}</p>
+                <h3>{chosenClass ? t('noneForClass', { name: chosenClass }) : tSchedule(hasClassesToday ? 'dayDone' : 'noneToday')}</h3>
+                <p className="ti-hero-meta">
+                    {chosenClass ? t('noneForClassHint') : tSchedule(hasClassesToday ? 'dayDoneMeta' : 'empty')}
+                </p>
                 <div className="ti-hero-actions">
                     <Link className="ti-btn primary" to="/portal/lessons">{t('planLessons')}</Link>
                 </div>

@@ -7,6 +7,7 @@ import {
     filterByClass,
     listClassFilters,
     prepareNextClass,
+    rowsOfClass,
     selectCheckIns,
     selectDoNext,
     selectRounds,
@@ -205,6 +206,13 @@ test('class levels split Meets and Exceeds without counting anyone twice', () =>
     assert.deepEqual(classLevels(classEntry()), {
         levels: { notYet: 3, approaching: 4, meets: 8, exceeds: 2 }, total: 17, therePercent: 59
     });
+});
+
+test('the next class follows the class filter', () => {
+    const rows = [{ class: { _id: 'c1' } }, { class: { _id: 'c2' } }, { class: null }];
+    assert.deepEqual(rowsOfClass(rows, 'c2'), [rows[1]]);
+    assert.deepEqual(rowsOfClass(rows, 'c3'), []);
+    assert.equal(rowsOfClass(rows, ''), rows);
 });
 
 test('next class matches the timetable period by class and subject', () => {

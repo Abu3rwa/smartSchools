@@ -168,6 +168,8 @@
       "nextClass": {
         "title": "Get ready for your next class",
         "runningTitle": "Your class right now",
+        "noneForClass": "{{name}} has no more classes with you today",
+        "noneForClassHint": "Choose “All classes” to see your next class.",
         "sitWith": "Sit with these students first",
         "severalStandards": "Not yet on 2 or more standards",
         "oneStandard": "Not yet on 1 standard",
