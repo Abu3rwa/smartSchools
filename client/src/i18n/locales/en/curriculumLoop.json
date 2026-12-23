@@ -1506,7 +1506,8 @@
     "status": {
       "noEvidence": "No evidence yet",
       "onTrack": "On track",
-      "supportOpen": "Support open"
+      "supportOpen": "Support open",
+        "unavailable": "Could not load"
     }
   },
   "narrative": {

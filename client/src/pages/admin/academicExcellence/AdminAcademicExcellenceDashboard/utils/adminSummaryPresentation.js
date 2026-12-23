@@ -1,6 +1,9 @@
 export const cycleLoad = (row = {}) => (Number(row.openReteach) || 0) + (Number(row.openSupport) || 0);
 
 export const rowStatus = (row = {}) => {
+  if (row.unavailable) {
+    return { tone: "no_evidence", labelKey: "adminSummary.status.unavailable" };
+  }
   if (!row.hasEvidence) {
     return { tone: "no_evidence", labelKey: "adminSummary.status.noEvidence" };
   }

@@ -10,7 +10,7 @@ import i18n from "./i18n";
 import { isRtlLanguage, normalizeLanguage } from "./i18n/config";
 import { ltrCache, rtlCache } from "./i18n/rtlCache";
 import { markReturning } from "./utils/returningVisitor";
-import { isAdminOnly } from "./utils/adminAccess.js";
+import { hasRoleFor } from "./utils/adminAccess.js";
 import {
   selectIsAuthenticated,
   selectAuth,
@@ -375,7 +375,7 @@ const PasswordChangeRoute = ({ children }) => {
 };
 
 // Role Route - requires specific role(s)
-const RoleRoute = ({ roles = [], permissions = [], children }) => {
+const RoleRoute = ({ roles = [], permissions = [], activeRoleOnly = false, children }) => {
   const user = useSelector(selectUser);
   const { loading } = useSelector(selectAuth);
 
@@ -397,11 +397,9 @@ const RoleRoute = ({ roles = [], permissions = [], children }) => {
     );
   }
 
-  const assignedRoles = Array.isArray(user.roles) ? user.roles : [];
   // Administration routes follow the role the account is acting as; an admin
   // role it switched away from must not open them.
-  const hasRoleAccess = roles.includes(user.role)
-    || (!isAdminOnly(roles) && assignedRoles.some((role) => roles.includes(role)));
+  const hasRoleAccess = hasRoleFor(user, roles, { activeRoleOnly });
   const userPermissions = Array.isArray(user.permissions) ? user.permissions : [];
   const hasPermissionAccess =
     permissions.length > 0 && permissions.some((permission) => userPermissions.includes(permission));
@@ -1499,6 +1497,7 @@ function App() {
                 <RoleRoute
                   roles={["admin", "department_principal"]}
                   permissions={["view_academic_excellence_school", "view_academic_excellence_department"]}
+                  activeRoleOnly
                 >
                   <FeatureGate feature="academicIntelligence" showUpgradePrompt>
                     <AdminAcademicExcellenceDashboard />

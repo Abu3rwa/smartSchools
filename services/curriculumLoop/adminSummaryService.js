@@ -4,6 +4,7 @@ import ReteachCycle from '../../models/ReteachCycle.js';
 import { unitResultsService } from './unitResultsService.js';
 import { resolveRequestedAcademicYear } from '../../utils/academicYear.js';
 import { mapWithConcurrency } from '../../utils/concurrency.js';
+import logger from '../../utils/logger.js';
 import { applyDepartmentScope } from '../../helpers/departmentScope.js';
 
 const toId = (value) => (value ? String(value._id || value) : '');
@@ -24,6 +25,28 @@ export const createAdminSummaryService = ({
     resolveYear = resolveRequestedAcademicYear,
     concurrency = 4
 } = {}) => {
+    /**
+     * One class and subject. A subject this person may not see is left out, and
+     * one that fails is marked, so neither takes the whole page down.
+     */
+    const loadPair = async ({ req, pair, year, viewPeriod }) => {
+        try {
+            return await engine.getClassResults({
+                req,
+                classId: pair.classId,
+                subjectId: pair.subjectId,
+                academicYear: year,
+                ...(viewPeriod ? { viewPeriod } : {})
+            });
+        } catch (error) {
+            if (error?.statusCode === 403) return { hidden: true };
+            logger.error('admin_summary_pair_failed', {
+                classId: pair.classId, subjectId: pair.subjectId, error: error?.message || String(error)
+            });
+            return { error };
+        }
+    };
+
     const getSummary = async ({ req, academicYear, viewPeriod = null }) => {
         const year = resolveYear(academicYear, req.school);
 
@@ -83,13 +106,7 @@ export const createAdminSummaryService = ({
         const [pairResults, maps, openCycles] = await Promise.all([
             // One evidence pass per class + subject; the bound keeps a large
             // school from opening every source query at once.
-            mapWithConcurrency(pairs, concurrency, (pair) => engine.getClassResults({
-                req,
-                classId: pair.classId,
-                subjectId: pair.subjectId,
-                academicYear: year,
-                ...(viewPeriod ? { viewPeriod } : {})
-            })),
+            mapWithConcurrency(pairs, concurrency, (pair) => loadPair({ req, pair, year, viewPeriod })),
             mapModel.find(mapQuery)
                 .select('classId subject currentUnitKey sections.unitKey sections.title')
                 .lean(),
@@ -105,6 +122,8 @@ export const createAdminSummaryService = ({
                 .select('class subject decision')
                 .lean()
         ]);
+
+        if (pairResults.every((result) => result?.error)) throw pairResults[0].error;
 
         const currentUnitByScope = new Map();
         for (const map of maps) {
@@ -136,6 +155,7 @@ export const createAdminSummaryService = ({
         }]));
 
         pairs.forEach((pair, index) => {
+            if (pairResults[index]?.hidden) return;
             const summaries = Array.isArray(pairResults[index]?.standardSummaries)
                 ? pairResults[index].standardSummaries
                 : [];
@@ -156,6 +176,7 @@ export const createAdminSummaryService = ({
                 subjectId: pair.subjectId,
                 subjectName: pair.subjectName,
                 hasEvidence,
+                ...(pairResults[index]?.error ? { unavailable: true } : {}),
                 evidencedStandards,
                 metStandards,
                 metPercent: hasEvidence ? Math.round((metStandards / evidencedStandards) * 100) : 0,
@@ -167,14 +188,16 @@ export const createAdminSummaryService = ({
             if (hasEvidence) classRow.hasEvidence = true;
         });
 
-        const classRows = classes.map((cls) => rowsByClass.get(toId(cls._id)));
+        const hiddenClassIds = new Set(pairs.filter((_, index) => pairResults[index]?.hidden).map((pair) => pair.classId));
+        const classRows = classes.map((cls) => rowsByClass.get(toId(cls._id)))
+            .filter((classRow) => classRow.subjects.length > 0 || !hiddenClassIds.has(classRow.classId));
         const subjectRows = classRows.flatMap((classRow) => classRow.subjects);
         const withEvidence = subjectRows.filter((row) => row.hasEvidence).length;
 
         return {
             academicYear: year,
             // Every class resolves to the same period unless a grade or subject overrides the default.
-            period: pairResults[0]?.period || null,
+            period: pairResults.find((result) => result?.period)?.period || null,
             classes: classRows,
             totals: {
                 classes: classRows.length,

@@ -14,7 +14,7 @@ import {
 import { selectSchoolFeatures } from "../../store/slices/schoolFeaturesSlice";
 import { fetchSubPendingCountThunk } from "../../store/slices/substitutionsSlice";
 import { PERMISSIONS } from "../../constants/permissions";
-import { actsAsAdmin, isAdminOnly } from "../../utils/adminAccess.js";
+import { actsAsAdmin, hasRoleFor, isAdminOnly } from "../../utils/adminAccess.js";
 import {
   HiOutlineChevronLeft,
   HiOutlineChevronRight,
@@ -540,6 +540,7 @@ const Sidebar = () => {
       icon: NavTrend,
       labelKey: "academicExcellenceAnalytics",
       roles: ["admin", "department_principal"],
+      activeRoleOnly: true,
       feature: "academicIntelligence",
       section: "insights",
     },
@@ -1100,10 +1101,7 @@ const Sidebar = () => {
       if (isAdminOnly(item.roles)) {
         hasRoleAccess = actsAsAdmin(user);
       } else {
-        const assignedRoles = Array.isArray(user?.roles) ? user.roles : [];
-        hasRoleAccess =
-          item.roles.includes(user?.role) ||
-          assignedRoles.some((role) => item.roles.includes(role));
+        hasRoleAccess = hasRoleFor(user, item.roles, { activeRoleOnly: item.activeRoleOnly });
       }
     } else if (item.admin && !isAdmin) {
       hasRoleAccess = false;

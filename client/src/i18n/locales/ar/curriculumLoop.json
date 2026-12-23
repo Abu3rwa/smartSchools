@@ -1506,7 +1506,8 @@
     "status": {
       "noEvidence": "لا أدلة بعد",
       "onTrack": "على المسار",
-      "supportOpen": "دعم مفتوح"
+      "supportOpen": "دعم مفتوح",
+        "unavailable": "تعذر التحميل"
     }
   },
   "narrative": {

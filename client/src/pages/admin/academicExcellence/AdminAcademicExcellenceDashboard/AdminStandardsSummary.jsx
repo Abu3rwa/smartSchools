@@ -20,7 +20,7 @@ const SummaryRow = ({ classRow, row, showClass }) => {
       <td>{showClass ? classRow.className : ""}</td>
       <td>{row.subjectName}</td>
       <td>{row.currentUnitTitle || t("adminSummary.noCurrentUnit")}</td>
-      <td>{row.evidencedStandards}</td>
+      <td>{row.unavailable ? "—" : row.evidencedStandards}</td>
       <td>{row.hasEvidence ? metPercentText(row) : "—"}</td>
       <td>{row.openReteach}</td>
       <td>{row.openSupport}</td>

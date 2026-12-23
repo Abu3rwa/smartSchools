@@ -54,6 +54,8 @@ const buildService = (options = {}) => {
             getClassResults: async (scope) => {
                 calls.push(scope);
                 const results = options.results || {};
+                const found = results[`${scope.classId}:${scope.subjectId}`];
+                if (found instanceof Error) throw found;
                 return results[`${scope.classId}:${scope.subjectId}`] || { standardSummaries: [] };
             }
         },
@@ -211,4 +213,25 @@ test('duplicate subject entries on a class are collapsed to one row', async () =
 
     assert.equal(calls.length, 1);
     assert.equal(summary.classes[0].subjects.length, 1);
+});
+
+test('a pair that fails is marked and one that is not allowed is left out; the rest still load', async () => {
+    const denied = Object.assign(new Error('You are not assigned to this class and subject'), { statusCode: 403 });
+    const options = {
+        classes: [classDoc('c1', 'Grade 5-Z', 5, 'Z', ['ela', 'math', 'art']), classDoc('c2', 'Grade 5-R', 5, 'R', ['math'])],
+        results: {
+            'c1:ela': { standardSummaries: summariesFor([{ met: 1 }]), period: { id: 'full_year' } },
+            'c1:math': new Error('database timeout'),
+            'c1:art': denied,
+            'c2:math': denied
+        }
+    };
+    const summary = await buildService(options).service.getSummary({ req });
+
+    assert.deepEqual(summary.classes.map((row) => row.className), ['Grade 5-Z']);
+    assert.deepEqual(summary.classes[0].subjects.map((row) => [row.subjectId, row.unavailable === true]), [['ela', false], ['math', true]]);
+    assert.deepEqual(summary.period, { id: 'full_year' });
+    await assert.rejects(buildService({
+        ...options, classes: [classDoc('c1', 'Grade 5-Z', 5, 'Z', ['math'])]
+    }).service.getSummary({ req }), /database timeout/);
 });

@@ -22,6 +22,7 @@ test('a row with evidence and any open cycle needs attention', () => {
 });
 
 test('a row with evidence and no open cycle is on track', () => {
+  assert.equal(rowStatus({ hasEvidence: false, unavailable: true }).labelKey, "adminSummary.status.unavailable");
   assert.equal(rowStatus({ hasEvidence: true }).tone, 'on_track');
   assert.equal(
     rowStatus({ hasEvidence: true, openReteach: 0, openSupport: 0 }).labelKey,
