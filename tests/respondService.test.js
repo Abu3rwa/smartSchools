@@ -20,7 +20,7 @@ const chain = (value) => {
     return query;
 };
 
-const harness = ({ failPractice = false, failLesson = false, failCheck = false, cap = false, started = [], assignments = [], sessions = [], ready = null, practised = [] } = {}) => {
+const harness = ({ failPractice = false, failLesson = false, failCheck = false, cap = false, started = [], finished = started, assignments = [], sessions = [], ready = null, practised = [] } = {}) => {
     const roundDocs = [];
     const items = [];
     const notices = [];
@@ -79,7 +79,7 @@ const harness = ({ failPractice = false, failLesson = false, failCheck = false, 
         LiveSession: { exists: async ({ lessonId }) => lessonSessions.includes(lessonId) },
         ReteachCycle,
         StandardAssignment,
-        PracticeSession: { find: () => chain(sessions), distinct: async () => started },
+        PracticeSession: { find: () => chain(sessions), distinct: async (field, { status }) => (status === 'completed' ? finished : started) },
         StandardQuestionPool: {
             findOne: () => chain({ questions: practised }),
             find: ({ assignment }) => chain(items.filter((item) => assignment.$in.includes(item._id)).map((item) => ({ questions: item.importedQuestions }))),
@@ -266,7 +266,7 @@ test('Undo hides everything, removes the notices and gives students back to thei
     assert.equal(roundDocs[0].status, 'open');
 });
 
-test('once a student has started, Undo asks first and then closes it for the others only', async () => {
+test('once a student has finished, Undo asks first and then closes it for the others only', async () => {
     const { service, items, roundDocs } = harness({ started: ['s1'] });
     const { roundId } = await service.send({ req, ...SCOPE, body: body() });
 
@@ -280,6 +280,30 @@ test('once a student has started, Undo asks first and then closes it for the oth
     assert.deepEqual(result, { undone: false, startedCount: 1, closedCount: 1 });
     assert.deepEqual(items[0].students, ['s1']);
     assert.deepEqual(roundDocs[0].students, ['s1']);
+});
+
+test('Undo also closes a half-finished practice, after asking', async () => {
+    const { service, items, roundDocs, removed } = harness({ started: ['s1', 's2'], finished: ['s2'] });
+    const { roundId } = await service.send({ req, ...SCOPE, body: body() });
+    assert.deepEqual(await service.withdraw({ req, id: roundId }), { undone: false, startedCount: 2, othersCount: 1 });
+
+    const result = await service.withdraw({ req, id: roundId, closeForOthers: true });
+
+    assert.deepEqual(result, { undone: false, startedCount: 2, closedCount: 1 });
+    assert.deepEqual(items.map((item) => [item.isActive, item.students]), [[true, ['s2']], [true, ['s2']]]);
+    assert.deepEqual(roundDocs[0].students, ['s2']);
+    assert.deepEqual(removed[0].student.$nin, ['s2']);
+});
+
+test('when nobody finished, closing hides the practice and ends the round', async () => {
+    const { service, items, roundDocs } = harness({ started: ['s1'], finished: [] });
+    const { roundId } = await service.send({ req, ...SCOPE, body: body() });
+    assert.equal((await service.withdraw({ req, id: roundId })).undone, false);
+    assert.ok(items.every((item) => item.isActive), 'nothing closes before the teacher says so');
+
+    assert.deepEqual(await service.withdraw({ req, id: roundId, closeForOthers: true }), { undone: true, startedCount: 1 });
+    assert.ok(items.every((item) => !item.isActive));
+    assert.equal(roundDocs[0].status, 'undone');
 });
 
 test('students added later get the practice and a notice', async () => {

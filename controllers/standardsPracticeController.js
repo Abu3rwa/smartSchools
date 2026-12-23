@@ -1408,6 +1408,18 @@ export const generateQuestion = asyncHandler(async (req, res) => {
       : assignmentStudents.some((s) => s.toString() === student._id.toString());
 
   if (!isAssigned) {
+    const hadStarted = await PracticeSession.exists({
+      school: req.schoolId,
+      assignment: assignment._id,
+      student: student._id,
+    });
+    if (hadStarted) {
+      return res.status(404).json({
+        success: false,
+        code: "PRACTICE_WITHDRAWN",
+        message: "Your teacher took this practice back.",
+      });
+    }
     return res.status(403).json({
       success: false,
       message: "You are not assigned to this standard",

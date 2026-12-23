@@ -247,7 +247,7 @@ export const createRespondService = ({
         { code: 'RESPOND_REPEATED_QUESTION' }
     );
 
-    const createItem = async ({ req, cycle, teacherId, context, students, questions, sessionType, dueDate = null, title, sendKey }) => {
+    const createItem = async ({ req, cycle, teacherId, context, students, questions, sessionType, dueDate = null, title, sendKey, supportLink }) => {
         const { assignment } = await createAssignment({
             schoolId: req.schoolId,
             actorUserId: req.user?._id || null,
@@ -266,6 +266,7 @@ export const createRespondService = ({
             notifyParents: false,
             notifyStudents: true,
             sendKey,
+            supportLink,
             title: title || buildTitle({ standard: context.standard, classDoc: context.classDoc, sessionType }),
             practiceConfig: { sessionType, questionLimit: questions.length },
             ...(sessionType === 'assessment' ? { assessmentConfig: {} } : {}),
@@ -294,9 +295,11 @@ export const createRespondService = ({
     const createQuickCheck = async ({ req, cycle, practiceId, sendResult, ...item }) => {
         let check = null;
         try {
-            check = await createItem({ req, cycle, ...item, sessionType: 'assessment' });
-            check.supportLink = { reteachCycle: cycle._id, unlockAfter: practiceId };
-            await check.save();
+            check = await createItem({
+                req, cycle, ...item, sessionType: 'assessment',
+                // Saved with the check, so it is never open before the practice is done.
+                supportLink: { reteachCycle: cycle._id, unlockAfter: practiceId }
+            });
             const result = { ...sendResult, checkSent: true, checkCount: item.questions.length };
             await recordItem({ req, cycle, type: 'recheck', refId: check._id, sendResult: result });
             return result;
@@ -569,14 +572,18 @@ export const createRespondService = ({
         return result;
     };
 
-    const loadStartedStudents = async ({ req, itemIds }) => {
-        const [practising, checking] = await Promise.all([
-            models.PracticeSession.distinct('student', { school: req.schoolId, assignment: { $in: itemIds } }),
-            models.StandardsGradebookEntry.distinct('student', {
-                school: req.schoolId, assignment: { $in: itemIds }, status: { $ne: 'not_started' }
-            })
+    /** Opening the quick check counts as finished: it only opens after the practice. */
+    const loadStudentProgress = async ({ req, itemIds }) => {
+        const scope = { school: req.schoolId, assignment: { $in: itemIds } };
+        const [practising, practised, checking] = await Promise.all([
+            models.PracticeSession.distinct('student', scope),
+            models.PracticeSession.distinct('student', { ...scope, status: 'completed' }),
+            models.StandardsGradebookEntry.distinct('student', { ...scope, status: { $ne: 'not_started' } })
         ]);
-        return uniqueIds([...practising, ...checking]);
+        return {
+            started: uniqueIds([...practising, ...checking]),
+            finished: uniqueIds([...practised, ...checking])
+        };
     };
 
     const removeNotices = async ({ req, itemIds, keepStudentIds = [] }) => {
@@ -589,8 +596,9 @@ export const createRespondService = ({
     };
 
     /**
-     * Undo. Nothing is deleted: the practice is hidden and the round marked
-     * undone. Once students have started, only the others can be closed.
+     * Undo. No answer is ever deleted: the practice is hidden and the round
+     * marked undone. Once students have started the teacher is asked first, and
+     * `closeForOthers` then closes it for everyone who has not finished.
      */
     const withdraw = async ({ req, id, closeForOthers = false }) => {
         const cycle = await loadRound({ req, id });
@@ -611,29 +619,31 @@ export const createRespondService = ({
         }
 
         const itemIds = sentItems(cycle);
-        const started = await loadStartedStudents({ req, itemIds });
-        if (started.length === 0) {
+        const { started, finished } = await loadStudentProgress({ req, itemIds });
+        const unfinished = cycle.students.map(toId).filter((studentId) => !finished.includes(studentId));
+        if (started.length > 0 && !closeForOthers) {
+            return { undone: false, startedCount: started.length, othersCount: unfinished.length };
+        }
+        if (finished.length === 0) {
             await hideItems({ req, ids: itemIds });
             await removeNotices({ req, itemIds });
             // A check nobody could take must not use up the re-check limit.
             cycle.sendResult = { ...cycle.sendResult, withdrawnItems: itemIds.map(toId) };
             cycle.actions = [];
             await cancelRound({ req, cycle });
-            return { undone: true, startedCount: 0 };
+            return { undone: true, startedCount: started.length };
         }
-        const others = cycle.students.map(toId).filter((studentId) => !started.includes(studentId));
-        if (!closeForOthers) return { undone: false, startedCount: started.length, othersCount: others.length };
-        if (others.length > 0) {
+        if (unfinished.length > 0) {
             await models.StandardAssignment.updateMany(
                 { _id: { $in: itemIds }, school: req.schoolId },
-                { $set: { students: started } }
+                { $set: { students: finished } }
             );
-            await removeNotices({ req, itemIds, keepStudentIds: started });
-            cycle.students = started;
+            await removeNotices({ req, itemIds, keepStudentIds: finished });
+            cycle.students = finished;
             await cycle.save();
-            await rounds.giveBackStudents({ req, cycle, studentIds: others });
+            await rounds.giveBackStudents({ req, cycle, studentIds: unfinished });
         }
-        return { undone: false, startedCount: started.length, closedCount: others.length };
+        return { undone: false, startedCount: started.length, closedCount: unfinished.length };
     };
 
     /** Students who fell behind after the practice was sent join the same round. */

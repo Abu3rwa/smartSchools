@@ -38,6 +38,7 @@ const SentNotice = ({ sent, onChanged, onDismiss }) => {
             <p role="status">
                 <b>{text}</b>
                 {isLesson && step === 'sent' && <span>{t('notice.lessonNext')}</span>}
+                {step === 'started' && <span>{t('notice.answersKept')}</span>}
                 {checkMissing && <span>{t('notice.checkMissing')}</span>}
                 {failed && <span>{t(`notice.failed.${failed}`)}</span>}
             </p>

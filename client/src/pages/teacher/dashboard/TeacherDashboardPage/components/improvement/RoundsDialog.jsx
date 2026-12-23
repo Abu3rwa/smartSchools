@@ -19,7 +19,7 @@ const UndoRound = ({ round, onChanged }) => {
             )}
             {step === 'started' && (
                 <>
-                    <span className="rs-hint">{t('notice.started', { count: startedCount })}</span>
+                    <span className="rs-hint">{t('notice.started', { count: startedCount })}. {t('notice.answersKept')}</span>
                     <button type="button" className="rs-link" onClick={() => withdraw(true)} disabled={busy}>{t('notice.closeOthers')}</button>
                 </>
             )}

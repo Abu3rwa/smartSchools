@@ -2,8 +2,8 @@ import { useState } from 'react';
 import curriculumLoopService from '../../../services/curriculumLoopService';
 
 /**
- * Undo for practice that was sent. Once a student has started, the practice
- * stays for them and the teacher can only close it for the others.
+ * Undo for practice that was sent. Once a student has started, the teacher is
+ * asked first. Answers are kept, and students who finished keep the practice.
  */
 const useSentActions = ({ sent, onChanged }) => {
     const [step, setStep] = useState('sent');
@@ -30,8 +30,8 @@ const useSentActions = ({ sent, onChanged }) => {
         }
         const kept = results.filter((result) => !result.undone);
         setStartedCount(Math.max(0, ...kept.map((result) => result.startedCount)));
-        if (kept.length === 0) setStep('undone');
-        else if (closeForOthers) setStep('closed');
+        if (closeForOthers) setStep('closed');
+        else if (kept.length === 0) setStep('undone');
         else setStep(kept.some((result) => result.othersCount > 0) ? 'started' : 'allStarted');
     });
     const addCheck = () => run('check', async () => {
