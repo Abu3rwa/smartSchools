@@ -1,16 +1,30 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { HiOutlineBell, HiOutlineDocumentText, HiOutlineUserGroup } from 'react-icons/hi';
+import {
+    HiOutlineBell,
+    HiOutlineClipboardCheck,
+    HiOutlineDocumentText,
+    HiOutlineQuestionMarkCircle,
+    HiOutlineUserGroup,
+    HiOutlineUsers
+} from 'react-icons/hi';
+import { toneVar } from '../../constants';
 import { formatTime, getInitial } from '../../utils/teacherDashboardPresentation';
 import { academicExcellenceLink } from '../../utils/improvementModel';
 
 const AVATAR_LIMIT = 3;
 
+const Panel = ({ icon: Icon, tone, label, children }) => (
+    <div className="ti-prep" style={{ '--tone': toneVar(tone) }}>
+        <span className="ti-prep-label"><Icon size={16} aria-hidden="true" />{label}</span>
+        {children}
+    </div>
+);
+
 const StudentsPanel = ({ students, onSeveralStandards, t }) => {
     const hidden = students.length - AVATAR_LIMIT;
     return (
-        <div className="ti-prep">
-            <span className="ti-prep-label">{t('sitWith')}</span>
+        <Panel icon={HiOutlineUsers} tone="pink" label={t('sitWith')}>
             <ul className="ti-sit">
                 {students.slice(0, AVATAR_LIMIT).map((student) => (
                     <li key={student.studentId}>
@@ -23,33 +37,31 @@ const StudentsPanel = ({ students, onSeveralStandards, t }) => {
                 {t(onSeveralStandards ? 'severalStandards' : 'oneStandard')}
                 {hidden > 0 && ` · ${t('more', { count: hidden })}`}
             </span>
-        </div>
+        </Panel>
     );
 };
 
 const QuestionPanel = ({ question, t }) => (
-    <div className="ti-prep">
-        <span className="ti-prep-label">{t('missedQuestion')}</span>
-        <strong className="ti-prep-question"><bdi>{question.text}</bdi></strong>
+    <Panel icon={HiOutlineQuestionMarkCircle} tone="amber" label={t('missedQuestion')}>
+        <strong className="ti-prep-question" title={question.text}><bdi>{question.text}</bdi></strong>
         <span className="ti-prep-note strong">
             {t(question.group === 'not_yet' ? 'missedByNotYet' : 'missedByClass', {
                 missed: question.missed,
                 answered: question.answered
             })}
         </span>
-    </div>
+    </Panel>
 );
 
 const PracticePanel = ({ practice, t }) => (
-    <div className="ti-prep">
-        <span className="ti-prep-label">{t('practiceGiven')}</span>
+    <Panel icon={HiOutlineClipboardCheck} tone="emerald" label={t('practiceGiven')}>
         <strong className="ti-prep-big">
             {t('practiceDone', { done: practice.given - practice.waiting, given: practice.given })}
         </strong>
         <span className="ti-prep-note strong">
             {practice.waiting > 0 ? t('practiceWaiting', { count: practice.waiting }) : t('practiceAllDone')}
         </span>
-    </div>
+    </Panel>
 );
 
 const PreparationPanels = ({ preparation, t }) => {
@@ -153,7 +165,7 @@ const NextClassCard = ({
                     {t('openLessonPlan')}
                 </button>
                 {preparation?.group && (
-                    <button type="button" className="ti-btn glass" onClick={() => onMakeGroup(preparation)}>
+                    <button type="button" className="ti-btn outline" onClick={() => onMakeGroup(preparation)}>
                         <HiOutlineUserGroup size={17} aria-hidden="true" />
                         {t('makeGroup')}
                     </button>
@@ -161,7 +173,7 @@ const NextClassCard = ({
                 {reminderCount > 0 && (
                     <button
                         type="button"
-                        className="ti-btn glass"
+                        className="ti-btn outline"
                         disabled={Boolean(sendingKey)}
                         onClick={() => onRemind(preparation.reminders)}
                     >
@@ -170,7 +182,7 @@ const NextClassCard = ({
                     </button>
                 )}
                 {preparation?.entry.status === 'ready' && !preparation.group && reminderCount === 0 && (
-                    <Link className="ti-btn glass" to={academicExcellenceLink({ entry: preparation.entry })}>
+                    <Link className="ti-btn outline" to={academicExcellenceLink({ entry: preparation.entry })}>
                         {t('seeResults')}
                     </Link>
                 )}

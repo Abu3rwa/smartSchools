@@ -40,6 +40,13 @@ export const formatTime = (value, locale) => {
     }
 };
 
+/** A short day such as "12 Nov", or nothing when the date is missing or broken. */
+export const formatShortDate = (value, locale) => {
+    const date = value ? new Date(value) : null;
+    if (!date || Number.isNaN(date.getTime())) return '';
+    return new Intl.DateTimeFormat(locale || undefined, { day: 'numeric', month: 'short' }).format(date);
+};
+
 export const toMinutes = (value) => {
     if (typeof value !== 'string') return null;
     const match = value.trim().match(/^(\d{1,2}):(\d{2})$/);

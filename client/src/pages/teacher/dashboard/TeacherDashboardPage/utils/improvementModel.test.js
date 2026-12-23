@@ -210,9 +210,16 @@ test('a round status follows its last step, and unknown outcomes are not shown a
     assert.deepEqual([statusOf({ outcomes: null }).status, statusOf({ outcomes: null }).now], ['unknown', null]);
 });
 
-test('class levels split Meets and Exceeds without counting anyone twice', () => {
+test('class levels come from the report card picture, not from practice results', () => {
+    const report = { levels: { beginning: 4, developing: 22, meets: 24, exceeds: 2 }, scored: 52 };
+    assert.deepEqual(classLevels(classEntry({ report })), {
+        levels: { beginning: 4, developing: 22, meets: 24, exceeds: 2 }, scored: 52, therePercent: 50
+    });
+});
+
+test('a class without a report card picture has no levels', () => {
     assert.deepEqual(classLevels(classEntry()), {
-        levels: { notYet: 3, approaching: 4, meets: 8, exceeds: 2 }, total: 17, therePercent: 59
+        levels: { beginning: 0, developing: 0, meets: 0, exceeds: 0 }, scored: 0, therePercent: 0
     });
 });
 

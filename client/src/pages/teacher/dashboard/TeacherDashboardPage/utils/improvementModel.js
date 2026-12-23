@@ -303,20 +303,16 @@ export const checkTarget = ({ entry, cycleId }, academicYear) => {
     };
 };
 
-/** How the scores of a class are spread over the levels, for the standards in its unit. */
+const NO_LEVELS = { beginning: 0, developing: 0, meets: 0, exceeds: 0 };
+
+/** Report card levels of a class: one per student and standard that a quiz has scored. */
 export const classLevels = (entry) => {
-    const levels = { notYet: 0, approaching: 0, meets: 0, exceeds: 0 };
-    for (const summary of entry.standardSummaries) {
-        levels.notYet += summary.notYet;
-        levels.approaching += summary.approaching;
-        levels.meets += summary.met - summary.exceeds;
-        levels.exceeds += summary.exceeds;
-    }
-    const total = levels.notYet + levels.approaching + levels.meets + levels.exceeds;
+    const levels = { ...NO_LEVELS, ...entry.report?.levels };
+    const scored = entry.report?.scored || 0;
     return {
         levels,
-        total,
-        therePercent: total > 0 ? Math.round(((levels.meets + levels.exceeds) / total) * 100) : 0
+        scored,
+        therePercent: scored > 0 ? Math.round(((levels.meets + levels.exceeds) / scored) * 100) : 0
     };
 };
 

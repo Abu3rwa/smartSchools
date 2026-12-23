@@ -21,6 +21,13 @@ export const SLOT_TONES = ['teal', 'blue', 'purple', 'amber', 'pink', 'cyan'];
 
 export const toneVar = (tone) => TONE_VAR[tone] || TONE_VAR.teal;
 
+/** The same student keeps the same colour every day. Red is not a slot, because red means a problem. */
+export const studentTone = (studentId) => {
+    let hash = 0;
+    for (const character of String(studentId)) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+    return toneVar(SLOT_TONES[hash % SLOT_TONES.length]);
+};
+
 const subjectKey = (row) => String(row.subject?._id || row.subject?.name || '');
 
 /** One tone per subject, so the same subject keeps its colour all day and all week. */

@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { HiOutlineChartBar } from 'react-icons/hi';
 import SectionCard from '../SectionCard';
 import { academicExcellenceLink, classLevels } from '../../utils/improvementModel';
+import QuizEvidence from './QuizEvidence';
 
-const LEVELS = ['notYet', 'approaching', 'meets', 'exceeds'];
+const LEVELS = ['beginning', 'developing', 'meets', 'exceeds'];
 
 const LevelsBar = ({ levels, t }) => (
     <span
@@ -19,20 +20,24 @@ const LevelsBar = ({ levels, t }) => (
 );
 
 const ClassRow = ({ entry, t }) => {
-    const { levels, therePercent } = entry.status === 'ready' ? classLevels(entry) : {};
+    const { levels, scored, therePercent } = classLevels(entry);
+    const hasLevels = entry.status !== 'failed' && scored > 0;
     return (
-        <Link className="ti-class" to={academicExcellenceLink({ entry })}>
-            <span className="ti-class-line">
-                <strong><bdi>{entry.className}</bdi></strong>
-                <span className="ti-class-unit">
-                    <bdi>{[entry.subjectName, entry.unitTitle].filter(Boolean).join(' · ')}</bdi>
+        <div className="ti-class">
+            <Link className="ti-class-link" to={academicExcellenceLink({ entry })}>
+                <span className="ti-class-line">
+                    <strong><bdi>{entry.className}</bdi></strong>
+                    <span className="ti-class-unit">
+                        <bdi>{[entry.subjectName, entry.unitTitle].filter(Boolean).join(' · ')}</bdi>
+                    </span>
+                    {hasLevels && <span className="ti-class-there">{t('there', { percent: therePercent })}</span>}
                 </span>
-                {entry.status === 'ready' && <span className="ti-class-there">{t('there', { percent: therePercent })}</span>}
-            </span>
-            {entry.status === 'ready'
-                ? <LevelsBar levels={levels} t={t} />
-                : <span className="ti-class-note">{t(entry.status)}</span>}
-        </Link>
+                {hasLevels
+                    ? <LevelsBar levels={levels} t={t} />
+                    : <span className="ti-class-note">{t(entry.status === 'failed' ? 'failed' : 'noQuizzes')}</span>}
+            </Link>
+            {hasLevels && <QuizEvidence report={entry.report} className={entry.className} />}
+        </div>
     );
 };
 

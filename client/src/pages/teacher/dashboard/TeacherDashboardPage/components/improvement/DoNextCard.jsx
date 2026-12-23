@@ -8,17 +8,26 @@ import { EmptyNote } from './StatusBlocks';
 
 const TEACH_FIRST = 'whole_class';
 
-/** One seat per student who answered, filled for each one who is not there yet. */
-const Seats = ({ notYet, assessed, label }) => (
-    <span className="ti-seats" role="img" aria-label={label}>
-        <b>{notYet}</b>
-        <span className="ti-seats-plan">
-            {Array.from({ length: Math.max(assessed, notYet) }, (_, seat) => (
-                <i key={seat} className={seat < notYet ? 'filled' : undefined} />
-            ))}
+/** How much of the class is still to reach, in the same space for any class size. */
+const Progress = ({ item, t }) => {
+    const assessed = Math.max(item.assessed, item.notYet);
+    const label = t('notYetOf', { count: item.notYet, assessed });
+    return (
+        <span className="ti-progress" role="img" aria-label={label}>
+            <span className="ti-progress-bar">
+                <i style={{ width: `${assessed > 0 ? (item.notYet / assessed) * 100 : 0}%` }} />
+            </span>
+            {label}
         </span>
-    </span>
-);
+    );
+};
+
+const itemNotes = (item, t) => [
+    item.assessOthersFirst && t('assessOthers', item.assessOthersFirst),
+    item.oldDays > 0 && t('oldResult', { count: item.oldDays }),
+    item.again && t('again', { count: item.notYet }),
+    item.plan && (item.plan === item.decision ? t('planSaved') : t('otherPlanSaved', { plan: t(`decisions.${item.plan}`) }))
+].filter(Boolean);
 
 const reasonText = (question, t) => {
     if (!question) return '';
@@ -56,27 +65,31 @@ const ResponseButtons = ({ item, isFirst, onRespond, t }) => {
 
 const DoNextItem = ({ item, isFirst, onRespond, t }) => {
     const reason = reasonText(item.question, t);
+    const notes = itemNotes(item, t);
     return (
         <li className="ti-next">
-            <Seats notYet={item.notYet} assessed={item.assessed} label={t('notYet', { count: item.notYet })} />
-            <div className="ti-next-body">
-                <span className="ti-next-meta">
-                    <bdi>{item.entry.className}</bdi>{' · '}<bdi>{item.entry.subjectName}</bdi>{' · '}
-                    <b>{t(`decisions.${item.decision}`)}</b>
+            <span className="ti-next-meta">
+                <span><bdi>{item.entry.className}</bdi>{' · '}<bdi>{item.entry.subjectName}</bdi></span>
+                <b className="ti-decision">{t(`decisions.${item.decision}`)}</b>
+            </span>
+            <strong className="ti-next-title"><bdi>{item.title}</bdi></strong>
+            {reason && (
+                <span className="ti-reason" title={reason}>
+                    <HiOutlineLightBulb size={15} aria-hidden="true" />
+                    <span>{reason}</span>
                 </span>
-                <strong><bdi>{item.title}</bdi></strong>
-                {item.assessOthersFirst && <span className="ti-next-note">{t('assessOthers', item.assessOthersFirst)}</span>}
-                {item.oldDays > 0 && <span className="ti-next-note">{t('oldResult', { count: item.oldDays })}</span>}
-                {item.again && <span className="ti-next-note">{t('again', { count: item.notYet })}</span>}
-                {item.plan && <span className="ti-next-note">{t('planSaved', { plan: t(`decisions.${item.plan}`) })}</span>}
-                {reason && (
-                    <span className="ti-reason">
-                        <HiOutlineLightBulb size={15} aria-hidden="true" />
-                        <span>{reason}</span>
-                    </span>
-                )}
+            )}
+            <div className="ti-next-foot">
+                <div className="ti-next-state">
+                    <Progress item={item} t={t} />
+                    {notes.length > 0 && (
+                        <ul className="ti-notes">
+                            {notes.map((note) => <li key={note}>{note}</li>)}
+                        </ul>
+                    )}
+                </div>
+                <ResponseButtons item={item} isFirst={isFirst} onRespond={onRespond} t={t} />
             </div>
-            <ResponseButtons item={item} isFirst={isFirst} onRespond={onRespond} t={t} />
         </li>
     );
 };

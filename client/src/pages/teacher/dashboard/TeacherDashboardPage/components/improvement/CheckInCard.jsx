@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { HiOutlineEmojiHappy, HiOutlineUsers } from 'react-icons/hi';
 import SectionCard from '../SectionCard';
-import { toneVar } from '../../constants';
+import { studentTone, toneVar } from '../../constants';
 import { academicExcellenceLink } from '../../utils/improvementModel';
 import { getInitial } from '../../utils/teacherDashboardPresentation';
 import { EmptyNote } from './StatusBlocks';
@@ -21,7 +21,7 @@ const CheckInAction = ({ item, sendingKey, onSend, onRespond, t }) => {
         return (
             <button
                 type="button"
-                className="ti-btn outline small"
+                className="ti-btn tint small"
                 aria-label={accessibleLabel}
                 onClick={() => onRespond(item.kind === 'recheck' ? 'check' : 'student', item)}
             >
@@ -31,7 +31,7 @@ const CheckInAction = ({ item, sendingKey, onSend, onRespond, t }) => {
     }
     if (!kind) {
         return (
-            <Link className="ti-btn outline small" to={academicExcellenceLink(item)} aria-label={accessibleLabel}>
+            <Link className="ti-btn tint small" to={academicExcellenceLink(item)} aria-label={accessibleLabel}>
                 {label}
             </Link>
         );
@@ -39,7 +39,7 @@ const CheckInAction = ({ item, sendingKey, onSend, onRespond, t }) => {
     return (
         <button
             type="button"
-            className="ti-btn outline small"
+            className="ti-btn tint small"
             aria-label={accessibleLabel}
             disabled={Boolean(sendingKey)}
             onClick={() => onSend({
@@ -78,14 +78,23 @@ const CheckInCard = ({ items, sendingKey, onSend, onRespond }) => {
                 <ul className="ti-people">
                     {visible.map((item) => (
                         <li key={item.key} style={{ '--tone': toneVar(TONES[item.kind]) }}>
-                            <span className="td-init" aria-hidden="true">{getInitial(item.name)}</span>
+                            <span
+                                className="td-init"
+                                style={{ '--avatar': studentTone(item.studentId) }}
+                                aria-hidden="true"
+                            >
+                                {getInitial(item.name)}
+                            </span>
                             <div className="ti-person">
                                 {item.entry.unitKey ? (
                                     <button type="button" className="ti-name" onClick={() => onRespond('student', item)}>
                                         <bdi>{item.name}</bdi>
                                     </button>
                                 ) : <strong><bdi>{item.name}</bdi></strong>}
-                                <span><bdi>{item.entry.className}</bdi>{` · ${t(`reasons.${item.kind}`, { count: item.count })}`}</span>
+                                <span className="ti-person-line">
+                                    <bdi>{item.entry.className}</bdi>
+                                    <b className="ti-pill">{t(`reasons.${item.kind}`, { count: item.count })}</b>
+                                </span>
                             </div>
                             <CheckInAction item={item} sendingKey={sendingKey} onSend={onSend} onRespond={onRespond} t={t} />
                         </li>
