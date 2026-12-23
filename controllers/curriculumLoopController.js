@@ -213,7 +213,7 @@ export const createCurriculumLoopController = ({
         followUpDate: req.body.followUpDate
     })),
     getRespondPreviewController: createJsonHandler(200, ({ req }) => responses.getPreview({
-        req, ...respondScope(req), studentIds: req.query.studentIds
+        req, ...respondScope(req), studentIds: req.query.studentIds, roundId: req.query.roundId
     })),
     getMistakesController: createJsonHandler(200, ({ req }) => mistakeQuestions.getMistakes({
         req, ...respondScope(req), studentIds: req.query.studentIds

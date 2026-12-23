@@ -3910,7 +3910,10 @@ export const updateAssignment = asyncHandler(async (req, res) => {
             "Choose either an in-app quiz or a Google Form for this assignment, not both.",
         });
       }
-      const { questions, error } = sanitizeInAppQuizQuestions(rawInAppQuestions);
+      const { questions, error } = sanitizeInAppQuizQuestions(
+        rawInAppQuestions,
+        existingInAppQuiz?.questions,
+      );
       if (error) {
         return res.status(400).json({ success: false, message: error });
       }

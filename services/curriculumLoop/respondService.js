@@ -10,6 +10,7 @@ import { assertCondition } from '../curriculum/curriculumErrors.js';
 import { resolveTeacherProfile, isTeacherAuthorizedForClassSubject } from '../../helpers/teacherScoping.js';
 import { mapWithConcurrency } from '../../utils/concurrency.js';
 import logger from '../../utils/logger.js';
+import { findFirstQuestionProblem, findRepeatedQuestion, questionKey } from '../../utils/questionQuality.js';
 import {
     buildDefaultAssignmentTitle,
     createStandardAssignmentWithPool,
@@ -26,6 +27,7 @@ import Notification from '../../models/Notification.js';
 import PracticeSession from '../../models/PracticeSession.js';
 import ReteachCycle from '../../models/ReteachCycle.js';
 import StandardAssignment from '../../models/StandardAssignment.js';
+import StandardQuestionPool from '../../models/StandardQuestionPool.js';
 import StandardsGradebookEntry from '../../models/StandardsGradebookEntry.js';
 import Student from '../../models/Student.js';
 
@@ -57,6 +59,7 @@ export const createRespondService = ({
         PracticeSession,
         ReteachCycle,
         StandardAssignment,
+        StandardQuestionPool,
         StandardsGradebookEntry,
         Student
     },
@@ -123,8 +126,17 @@ export const createRespondService = ({
         return sentAt;
     };
 
+    /** What the practice of a round already asked. */
+    const loadPracticeQuestions = async ({ req, cycle }) => {
+        const practice = cycle.actions.find((action) => action.type === 'practice');
+        if (!practice) return [];
+        const pool = await models.StandardQuestionPool.findOne({ school: req.schoolId, assignment: practice.refId })
+            .select('questions.questionText').lean();
+        return pool?.questions || [];
+    };
+
     /** Everything the window shows before Send. Fast: no results are calculated. */
-    const getPreview = async ({ req, classId, subjectId, academicYear, unitKey, standardId, studentIds }) => {
+    const getPreview = async ({ req, classId, subjectId, academicYear, unitKey, standardId, studentIds, roundId = '' }) => {
         await authorize({ req, classId, subjectId });
         const { map, unit } = await loadUnit({ req, classId, subjectId, academicYear, unitKey });
         assertCondition(
@@ -135,14 +147,20 @@ export const createRespondService = ({
         );
         const ids = uniqueIds(studentIds);
         const cycle = scopeOf({ classId, subjectId, academicYear: String(map.academicYear || academicYear), standardId });
-        const [context, capReached, missedTexts, accounts, openPractice] = await Promise.all([
+        const [context, capReached, missedTexts, accounts, openPractice, practised] = await Promise.all([
             materials.loadStandardContext({ req, cycle }),
             materials.isCapReached({ req, cycle }),
             materials.loadMissedTexts({ req, cycle, studentIds: ids }),
             models.Student.find({ _id: { $in: ids }, school: req.schoolId, currentClass: classId }).select('user').lean(),
-            loadOpenPractice({ req, classId, subjectId, standardId, studentIds: ids })
+            loadOpenPractice({ req, classId, subjectId, standardId, studentIds: ids }),
+            roundId ? loadRound({ req, id: roundId }).then((round) => loadPracticeQuestions({ req, cycle: round })) : []
         ]);
-        const ready = await materials.loadReusableQuestions({ req, cycle, missedTexts });
+        const ready = await materials.loadReusableQuestions({
+            req,
+            cycle,
+            missedTexts: new Set([...missedTexts, ...practised.map((question) => questionKey(question.questionText))]),
+            standardCode: context.standard.code
+        });
 
         return {
             subject: context.subjectName,
@@ -166,7 +184,7 @@ export const createRespondService = ({
         return uniqueIds(students.map((student) => student.user));
     };
 
-    const cleanQuestions = (questions, { required }) => {
+    const cleanQuestions = (questions, { required, standardCode }) => {
         const list = Array.isArray(questions) ? questions : [];
         if (list.length === 0 && !required) return [];
         assertCondition(list.length > 0, 400, 'Add at least one question', { code: 'RESPOND_NO_QUESTIONS' });
@@ -175,8 +193,17 @@ export const createRespondService = ({
         });
         const { questions: clean, error } = sanitizeQuestions(list);
         assertCondition(!error, 400, error, { code: 'RESPOND_INVALID_QUESTION' });
+        const weak = findFirstQuestionProblem(clean, { standardCode });
+        assertCondition(!weak, 400, weak?.message, { code: 'RESPOND_WEAK_QUESTION' });
         return clean;
     };
+
+    const assertNewToCheck = ({ practice, check }) => assertCondition(
+        !findRepeatedQuestion(check, practice),
+        400,
+        'The quick check repeats a practice question',
+        { code: 'RESPOND_REPEATED_QUESTION' }
+    );
 
     const createItem = async ({ req, cycle, teacherId, context, students, questions, sessionType, dueDate = null, title }) => {
         const { assignment } = await createAssignment({
@@ -304,16 +331,18 @@ export const createRespondService = ({
         const repeated = await answerRepeatedSend({ req, sendKey: body.sendKey });
         if (repeated) return repeated;
 
-        const practice = cleanQuestions(body.practice, { required: true });
-        const check = cleanQuestions(body.check, { required: false });
-        const sessionType = body.sessionType === 'homework' ? 'homework' : 'classwork';
         const scope = scopeOf({ classId, subjectId, academicYear, standardId });
+        const context = await materials.loadStandardContext({ req, cycle: scope });
+        const standardCode = context.standard.code;
+        const practice = cleanQuestions(body.practice, { required: true, standardCode });
+        const check = cleanQuestions(body.check, { required: false, standardCode });
+        assertNewToCheck({ practice, check });
+        const sessionType = body.sessionType === 'homework' ? 'homework' : 'classwork';
         if (check.length > 0) {
             assertCondition(!(await materials.isCapReached({ req, cycle: scope })), 409, 'The re-check limit for this skill is reached', {
                 code: 'REASSESSMENT_CAP_REACHED'
             });
         }
-        const context = await materials.loadStandardContext({ req, cycle: scope });
         const teacherId = await materials.resolvePackTeacher({ req, cycle: scope, classDoc: context.classDoc });
 
         const { round, cycle } = await startRound({ req, classId, subjectId, academicYear, unitKey, standardId, body });
@@ -363,7 +392,7 @@ export const createRespondService = ({
         });
         const slides = buildSupportSlides({
             goal: { title: standard.name || standard.description, text: standard.name ? standard.description : '' },
-            questions: cleanQuestions(body.questions, { required: true }),
+            questions: cleanQuestions(body.questions, { required: true, standardCode: standard.code }),
             standardId,
             salt: body.sendKey
         });
@@ -408,11 +437,12 @@ export const createRespondService = ({
         const practice = cycle.actions.find((action) => action.type === 'practice');
         assertCondition(practice, 409, 'Give the practice first', { code: 'REASSESSMENT_CORRECTIVE_REQUIRED' });
         if (cycle.actions.some((action) => action.type === 'recheck')) return cycle.sendResult;
-        const clean = cleanQuestions(questions, { required: true });
+        const context = await materials.loadStandardContext({ req, cycle });
+        const clean = cleanQuestions(questions, { required: true, standardCode: context.standard.code });
+        assertNewToCheck({ practice: await loadPracticeQuestions({ req, cycle }), check: clean });
         assertCondition(!(await materials.isCapReached({ req, cycle })), 409, 'The re-check limit for this skill is reached', {
             code: 'REASSESSMENT_CAP_REACHED'
         });
-        const context = await materials.loadStandardContext({ req, cycle });
         const result = await createQuickCheck({
             req,
             cycle,

@@ -95,13 +95,17 @@ export const sanitizeImportedQuestions = (input) => {
         const questionType = item.questionType;
         const explanation = str(item.explanation, 2000);
         const difficulty = IMPORT_DIFFICULTIES.includes(item.difficulty) ? item.difficulty : 'medium';
-        // A passage is attached to any question type, so reading it stays outside the type branches.
+        // Directions and a passage belong to any question type, so reading them stays outside the type branches.
+        const instruction = str(item.instruction, 500);
         const passageText = str(item.passageText ?? item.passage_text, 12000);
-        const passageFields = passageText ? {
-            passageId: str(item.passageId ?? item.passage_id, 180),
-            passageTitle: str(item.passageTitle ?? item.passage_title, 220),
-            passageText,
-        } : {};
+        const sharedFields = {
+            ...(instruction ? { instruction } : {}),
+            ...(passageText ? {
+                passageId: str(item.passageId ?? item.passage_id, 180),
+                passageTitle: str(item.passageTitle ?? item.passage_title, 220),
+                passageText,
+            } : {}),
+        };
         if (!questionText) return { questions: [], error: `${label}: question text is required` };
 
         if (questionType === 'multiple_choice') {
@@ -126,7 +130,7 @@ export const sanitizeImportedQuestions = (input) => {
             if (!options.some((option) => option.label === correctAnswer)) {
                 return { questions: [], error: `${label}: correct answer must match one of the options` };
             }
-            questions.push({ questionText, questionType, options, correctAnswer, explanation, difficulty, ...passageFields });
+            questions.push({ questionText, questionType, options, correctAnswer, explanation, difficulty, ...sharedFields });
         } else if (questionType === 'true_false') {
             const raw = str(item.correctAnswer, 10).toLowerCase();
             if (raw !== 'true' && raw !== 'false') {
@@ -142,7 +146,7 @@ export const sanitizeImportedQuestions = (input) => {
                 correctAnswer: raw === 'true' ? 'True' : 'False',
                 explanation,
                 difficulty,
-                ...passageFields,
+                ...sharedFields,
             });
         } else if (questionType === 'short_answer') {
             const modelAnswer = str(item.modelAnswer ?? item.model_answer, 2000);
@@ -163,7 +167,7 @@ export const sanitizeImportedQuestions = (input) => {
                         .filter(Boolean),
                     modelAnswer,
                     rubric,
-                    ...passageFields,
+                    ...sharedFields,
                 });
                 continue;
             }
@@ -198,7 +202,7 @@ export const sanitizeImportedQuestions = (input) => {
                 acceptableAnswers: uniqueAnswers,
                 ...(modelAnswer ? { modelAnswer } : {}),
                 ...(rubric ? { rubric } : {}),
-                ...passageFields,
+                ...sharedFields,
             });
         } else if (isObjectivePracticeQuestionType(questionType)) {
             const { questionType: resolvedType, fields, correctAnswer, error } = buildObjectiveQuestionFields({
@@ -233,7 +237,7 @@ export const sanitizeImportedQuestions = (input) => {
                 difficulty,
                 gradingMode: 'exact_match',
                 ...fields,
-                ...passageFields,
+                ...sharedFields,
             });
         } else {
             return { questions: [], error: `${label}: unsupported question type` };

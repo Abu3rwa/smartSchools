@@ -20,7 +20,7 @@ const chain = (value) => {
     return query;
 };
 
-const harness = ({ failPractice = false, failLesson = false, failCheck = false, cap = false, started = [], assignments = [], sessions = [] } = {}) => {
+const harness = ({ failPractice = false, failLesson = false, failCheck = false, cap = false, started = [], assignments = [], sessions = [], ready = null, practised = [] } = {}) => {
     const roundDocs = [];
     const items = [];
     const notices = [];
@@ -72,6 +72,7 @@ const harness = ({ failPractice = false, failLesson = false, failCheck = false, 
         ReteachCycle,
         StandardAssignment,
         PracticeSession: { find: () => chain(sessions), distinct: async () => started },
+        StandardQuestionPool: { findOne: () => chain({ questions: practised }) },
         StandardsGradebookEntry: { distinct: async () => [] },
         Notification: { deleteMany: async (filter) => { removed.push(filter); } },
         Student: { find: ({ _id }) => chain(_id.$in.map((id) => ({ _id: id, user: id === 's3' ? null : `u-${id}` }))) }
@@ -112,10 +113,10 @@ const harness = ({ failPractice = false, failLesson = false, failCheck = false, 
         },
         materials: {
             isCapReached: async () => cap,
-            loadStandardContext: async () => ({ standard: { _id: 'std1', name: 'Skill' }, classDoc: { grade: 5 }, subjectName: 'English' }),
+            loadStandardContext: async () => ({ standard: { _id: 'std1', name: 'Skill', code: 'X.1.A' }, classDoc: { grade: 5 }, subjectName: 'English' }),
             resolvePackTeacher: async () => 't1',
             loadMissedTexts: async () => new Set(),
-            loadReusableQuestions: async () => [question('Ready one')]
+            loadReusableQuestions: ready || (async () => [question('Ready one')])
         },
         notifications: { sendStudentAssignmentPostedNotification: async (notice) => { notices.push(notice); } }
     });
@@ -197,6 +198,37 @@ test('nothing is sent when the re-check limit is reached or there are no questio
     await assert.rejects(limited.service.send({ req, ...SCOPE, body: body() }), { code: 'REASSESSMENT_CAP_REACHED' });
     await assert.rejects(limited.service.send({ req, ...SCOPE, body: body({ practice: [] }) }), { code: 'RESPOND_NO_QUESTIONS' });
     assert.equal(limited.roundDocs.length, 0);
+});
+
+test('filler, codes and a check that repeats the practice are never sent', async () => {
+    const { service, roundDocs, items } = harness();
+    const refuse = (overrides, code) => assert.rejects(
+        service.send({ req, ...SCOPE, body: body(overrides) }),
+        (error) => error.code === code || error.details?.code === code
+    );
+
+    await refuse({ practice: [question('Which option best matches the key idea in Conjunctions?')] }, 'RESPOND_WEAK_QUESTION');
+    await refuse({ check: [question('Which sentence shows X.1.A?')] }, 'RESPOND_WEAK_QUESTION');
+    await refuse({ check: [question('Read the following sentences carefully.')] }, 'RESPOND_WEAK_QUESTION');
+    await refuse({ check: [question('  one ')] }, 'RESPOND_REPEATED_QUESTION');
+    assert.equal(items.length, 0);
+    assert.equal(roundDocs.length, 0);
+});
+
+test('a quick check added later cannot repeat the practice, and is not offered its questions', async () => {
+    let asked = null;
+    const { service, items } = harness({
+        practised: [question('One'), question('Two')],
+        ready: async (payload) => { asked = payload; return []; }
+    });
+    await service.send({ req, ...SCOPE, body: body({ check: [] }) });
+
+    await assert.rejects(service.addQuickCheck({ req, id: 'round1', questions: [question('Two')] }), /repeats a practice question/);
+    assert.equal(items.length, 1);
+
+    await service.getPreview({ req, ...SCOPE, studentIds: ['s1'], roundId: 'round1' });
+    assert.deepEqual([...asked.missedTexts], ['one', 'two']);
+    assert.equal(asked.standardCode, 'X.1.A');
 });
 
 test('Undo hides everything, removes the notices and gives students back to their earlier round', async () => {

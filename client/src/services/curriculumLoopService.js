@@ -207,9 +207,9 @@ export const curriculumLoopService = {
     },
 
     /** What the Give practice window shows before Send. */
-    async getRespondPreview({ scope, studentIds }) {
+    async getRespondPreview({ scope, studentIds, roundId = '' }) {
         const response = await api.get('/curriculum-loop/respond/preview', {
-            params: { ...scope, studentIds: studentIds.join(',') },
+            params: { ...scope, studentIds: studentIds.join(','), ...(roundId ? { roundId } : {}) },
             skipErrorToast: true
         });
         return toData(response);

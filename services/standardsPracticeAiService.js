@@ -1,5 +1,6 @@
 import { connectAi } from "../utils/connectAi.js";
 import { inspectGeneratedText } from "./aiPromptSafety.js";
+import { findFirstQuestionProblem } from "../utils/questionQuality.js";
 import { resolvePracticeQuestionType } from "../constants/practiceQuestionTypes.js";
 import {
   MAX_AI_RETRIES,
@@ -125,6 +126,8 @@ class StandardsPracticeAIService {
           preserveFullText,
         });
 
+        this._assertUsableQuestion(normalized, standard);
+
         return {
           ...normalized,
           tokenUsage: usage,
@@ -157,6 +160,14 @@ class StandardsPracticeAIService {
       generationError.code = lastError.code;
     }
     throw generationError;
+  }
+
+  /** Sends a question back to be written again instead of storing filler. */
+  _assertUsableQuestion(question, standard) {
+    const found = findFirstQuestionProblem([question], {
+      standardCode: standard?.code,
+    });
+    if (found) throw new Error(found.message);
   }
 
   /**
@@ -629,6 +640,8 @@ class StandardsPracticeAIService {
             sentenceCase: true,
           },
         );
+
+        this._assertUsableQuestion({ questionText, explanation }, standard);
 
         return {
           instruction:

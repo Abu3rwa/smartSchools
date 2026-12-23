@@ -11,14 +11,6 @@ export const LEGACY_MC_OPTION_SUFFIX_PATTERN =
   /\s*\((?:choice|option)\s*[a-z]?\s*\d+\)\s*$/i;
 export const CONFUSING_TF_PATTERN =
   /\b(regardless of whether|unless|double negative|both true and false)\b/i;
-export const SAFE_MC_DISTRACTOR_BANK = [
-  "An unrelated detail from a different topic.",
-  "A partially correct idea that misses the key concept.",
-  "A common mistake that does not match the standard.",
-  "A vague statement without enough evidence.",
-  "An incorrect interpretation of the main idea.",
-  "A response that ignores the required rule.",
-];
 
 export const GRADE_WORD_BANDS = [
   { min: 1, max: 3, minWords: 30, maxWords: 60 },

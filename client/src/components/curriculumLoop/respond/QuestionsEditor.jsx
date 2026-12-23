@@ -45,6 +45,7 @@ const QuestionRow = ({ entry, number, soloName, onEdit, onRemove, t }) => {
                 {question.passageText && (
                     <p className="rs-hint"><bdi>{question.passageTitle || t('question.hasText')}</bdi></p>
                 )}
+                {question.instruction && <p className="rs-hint"><bdi>{question.instruction}</bdi></p>}
                 <AnswerLines question={question} t={t} />
                 {reason && <p className="rs-why">{reasonText(reason, soloName, t)}</p>}
                 <div className="rs-row-actions">
@@ -308,6 +309,7 @@ const QuestionsEditor = ({
                 />
             )))}
             {editing === NEW_QUESTION && <QuestionForm onSave={saveNew} onCancel={cancelEdit} />}
+            {!isEmpty && view === 'list' && !editing && missing > 0 && <p className="rs-hint">{t('add.fewer')}</p>}
             {!isEmpty && view === 'list' && !editing && hint && <p className="rs-hint">{hint}</p>}
         </section>
     );

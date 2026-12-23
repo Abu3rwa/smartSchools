@@ -11,6 +11,7 @@
 import aiService from '../aiservice.js';
 import { CONTENT_RULES, PRIVACY_RULES, inspectGeneratedText } from '../aiPromptSafety.js';
 import { logAIUsage } from '../../utils/aiUsageTracker.js';
+import { balanceTrueFalse, findQuestionProblem } from '../../utils/questionQuality.js';
 import { assertCondition } from '../curriculum/curriculumErrors.js';
 import { sanitizeImportedQuestions } from '../standardAssignmentService.js';
 import { groupQuestionDetails, makeScrubber, studentLine } from './standardPromptService.js';
@@ -69,7 +70,7 @@ Write ${count} new questions in ${LANGUAGES[language]}.
 - Each question practises the thinking behind one of the mistakes above. Put its label in "mistake", or "" when it answers none of them.
 - Never copy or reword a question listed above, and never repeat a question.
 - Start easy and get slightly harder. Keep sentences short and right for the grade.
-- "questionType" is "multiple_choice" with exactly four different options labelled A, B, C, D and "correctAnswer" one of those letters, or "true_false" with no options and "correctAnswer" "True" or "False". Use mostly multiple_choice.
+- "questionType" is "multiple_choice" with exactly four different options labelled A, B, C, D and "correctAnswer" one of those letters, or "true_false" with no options and "correctAnswer" "True" or "False". Use mostly multiple_choice, and make about half of the true_false answers "True".
 - The wrong options should tempt a student who makes the same mistake, and only one option may be right.
 - If a question needs a text, write a short original one inside "questionText".
 - "explanation" says in one short sentence why the answer is right.
@@ -137,6 +138,7 @@ export const createMistakeQuestionService = ({
                 name: standard.name || standard.description || '',
                 description: standard.name ? standard.description || '' : ''
             },
+            standardCode: standard.code || '',
             studentLines: refs.map((entry, index) => studentLine(`Student ${index + 1}`, cells.get(entry.studentId))),
             mistakes: toMistakes({ rows: unitResults.evidence?.rows, studentIds: chosen, standardId, scrub }),
             studentIds: chosen
@@ -144,7 +146,7 @@ export const createMistakeQuestionService = ({
     };
 
     const getMistakes = async (payload) => {
-        const { studentIds: _studentIds, ...context } = await loadContext(payload);
+        const { studentIds: _studentIds, standardCode: _standardCode, ...context } = await loadContext(payload);
         return context;
     };
 
@@ -183,16 +185,18 @@ export const createMistakeQuestionService = ({
             });
         }
 
-        const questions = [];
+        const written = [];
         for (const raw of Array.isArray(reply?.parsed?.questions) ? reply.parsed.questions : []) {
-            if (questions.length === count) break;
+            if (written.length === count) break;
             if (!['multiple_choice', 'true_false'].includes(raw?.questionType)) continue;
             const { questions: [question] } = sanitizeQuestions([raw]);
             const key = toKey(question?.questionText);
             if (!question || taken.has(key) || !isSafe(question)) continue;
+            if (findQuestionProblem(question, { standardCode: context.standardCode })) continue;
             taken.add(key);
-            questions.push({ ...question, reason: reasonFor(mistakesByRef.get(String(raw.mistake || '').trim())) });
+            written.push({ ...question, reason: reasonFor(mistakesByRef.get(String(raw.mistake || '').trim())) });
         }
+        const questions = balanceTrueFalse(written);
         assertCondition(questions.length > 0, 502, 'The AI could not write questions. Nothing was sent.', {
             code: 'AI_GENERATION_FAILED'
         });

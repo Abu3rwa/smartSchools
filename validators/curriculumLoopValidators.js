@@ -212,7 +212,10 @@ export const respondScopeSchema = curriculumUnitsQuerySchema.extend({
     standardId: objectIdString
 });
 
-export const respondPreviewQuerySchema = respondScopeSchema.extend({ studentIds: studentIdList });
+export const respondPreviewQuerySchema = respondScopeSchema.extend({
+    studentIds: studentIdList,
+    roundId: objectIdString.optional()
+});
 
 export const respondBodySchema = z.object({
     sendKey: z.string().trim().min(8).max(64),

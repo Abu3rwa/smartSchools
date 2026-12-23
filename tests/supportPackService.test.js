@@ -549,3 +549,31 @@ test("pickReviewedDraft ignores positions outside the draft", async () => {
   assert.deepEqual(picked.practice.map((q) => q.questionText), ["P2"]);
   assert.equal(picked.recheckDraftedByAi, false);
 });
+
+test("stored filler is never offered, and true/false answers take turns", async () => {
+  const trueFalse = (questionText, correctAnswer) => ({ questionText, questionType: "true_false", correctAnswer });
+  const { service } = makeHarness({
+    state: {
+      pools: [{
+        questions: [
+          { questionText: "Which option best matches the key idea in RL.5.1?", questionType: "multiple_choice" },
+          { questionText: "Which quote fits?", questionType: "multiple_choice", options: [{ text: "One" }, { text: "A vague statement without standard alignment." }] },
+          { questionText: "Read the following sentences carefully.", questionType: "multiple_choice" },
+          { questionText: "Which line shows she is brave?", questionType: "multiple_choice" },
+          trueFalse("The fox ran.", "False"),
+          trueFalse("The hen slept.", "False"),
+          trueFalse("The cat hid.", "False"),
+          trueFalse("The dog barked.", "True"),
+        ],
+      }],
+    },
+  });
+
+  const ready = await service.loadReusableQuestions({
+    req, cycle: buildCycle(), missedTexts: new Set(), standardCode: "RL.5.1",
+  });
+
+  assert.deepEqual(ready.map((question) => question.questionText), [
+    "Which line shows she is brave?", "The fox ran.", "The dog barked.", "The hen slept.",
+  ]);
+});

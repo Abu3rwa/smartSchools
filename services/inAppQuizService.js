@@ -16,6 +16,7 @@ import {
   normalizeGradebookCategoryKey,
   resolveGradebookCategory,
 } from "../utils/gradebookCategories.js";
+import { findNewQuestionProblem } from "../utils/questionQuality.js";
 
 const RESULTS_VISIBILITY = new Set(["immediate", "manual_release"]);
 const DEFAULT_RESULTS_VISIBILITY = "manual_release";
@@ -35,8 +36,12 @@ export class InAppQuizError extends Error {
  * general test uses, so an in-app quiz and an imported general test are graded
  * by one rule set.
  */
-export const sanitizeInAppQuizQuestions = (rawQuestions) =>
-  sanitizeImportedQuestions(rawQuestions);
+export const sanitizeInAppQuizQuestions = (rawQuestions, storedQuestions = []) => {
+  const { questions, error } = sanitizeImportedQuestions(rawQuestions);
+  if (error) return { questions, error };
+  const weak = findNewQuestionProblem(questions, storedQuestions);
+  return weak ? { questions: [], error: weak.message } : { questions, error: null };
+};
 
 export const resolveInAppQuizResultsVisibility = (value) => {
   const normalized = String(value || "").trim().toLowerCase();

@@ -253,6 +253,14 @@ export const decisionFor = ({ suggested, studentCount }) => {
     return ['individual', 'small_group', 'whole_class'].includes(suggested) ? suggested : 'small_group';
 };
 
+const textKey = (entry) => clean(entry.question.questionText).toLowerCase().replace(/\s+/g, ' ');
+
+/** The quick check proves nothing when it asks what the practice already asked. */
+const hasRepeats = (practice, check) => {
+    const practised = new Set(practice.map(textKey));
+    return check.some((entry) => practised.has(textKey(entry)));
+};
+
 /** Why Send is not possible yet, as a text key; empty when everything is ready. */
 export const sendProblem = ({ tickedCount, practice, check, wantsCheck, blocked, checkBlocked }) => {
     if (tickedCount === 0) return 'chooseStudent';
@@ -260,6 +268,7 @@ export const sendProblem = ({ tickedCount, practice, check, wantsCheck, blocked,
     if (wantsCheck && checkBlocked) return checkBlocked;
     if (practice.length === 0) return 'addQuestions';
     if (wantsCheck && check.length === 0) return 'addCheckQuestions';
+    if (wantsCheck && hasRepeats(practice, check)) return 'repeated';
     if (practice.length > MAX_QUESTIONS || (wantsCheck && check.length > MAX_QUESTIONS)) return 'tooMany';
     return '';
 };
@@ -275,7 +284,15 @@ export const optionsSummary = ({ options, usesCheck, locale, t }) => [
     t(usesCheck ? 'summary.checkOn' : 'summary.checkOff')
 ].join(' · ');
 
-const KNOWN_ERRORS = ['RESPOND_IN_PROGRESS', 'REASSESSMENT_CAP_REACHED', 'RESPOND_INVALID_QUESTION', 'RESPOND_LIVE_QUESTION', 'RETEACH_CYCLE_UNKNOWN_STUDENT'];
+const KNOWN_ERRORS = [
+    'RESPOND_IN_PROGRESS',
+    'REASSESSMENT_CAP_REACHED',
+    'RESPOND_INVALID_QUESTION',
+    'RESPOND_WEAK_QUESTION',
+    'RESPOND_REPEATED_QUESTION',
+    'RESPOND_LIVE_QUESTION',
+    'RETEACH_CYCLE_UNKNOWN_STUDENT'
+];
 
 export const sendErrorKey = (error) => {
     const code = error?.response?.data?.code;

@@ -58,6 +58,10 @@ import {
 } from "../services/standardAssignmentAccess.js";
 import standardsPracticeAIService from "../services/standardsPracticeAiService.js";
 import {
+  findFirstQuestionProblem,
+  findNewQuestionProblem,
+} from "../utils/questionQuality.js";
+import {
   generateGrammarQuestion,
   hasGrammarLevelingEnabled,
   normalizeGrammarLevel,
@@ -529,6 +533,13 @@ export const createAssignment = asyncHandler(async (req, res) => {
     return res
       .status(404)
       .json({ success: false, message: "Standard not found" });
+  }
+
+  const weakImport = findFirstQuestionProblem(sanitizedImportedQuestions, {
+    standardCode: standard.code,
+  });
+  if (weakImport) {
+    return res.status(400).json({ success: false, message: weakImport.message });
   }
 
   // Ensure the assignment is truly connected to the selected class:
@@ -1280,6 +1291,15 @@ export const updateAssignmentQuestionPool = asyncHandler(async (req, res) => {
     assignment: assignment._id,
     isActive: true,
   });
+  const standard = await Standard.findById(assignment.standard)
+    .select("code")
+    .lean();
+  const weak = findNewQuestionProblem(poolQuestions, pool?.questions, {
+    standardCode: standard?.code,
+  });
+  if (weak) {
+    return res.status(400).json({ success: false, message: weak.message });
+  }
   let keepOpen = false;
 
   if (!pool) {

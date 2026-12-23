@@ -43,7 +43,7 @@ const FIELDS_BY_TYPE = {
 export const toLiveQuestion = (question, { standardId, salt = '' } = {}) => {
     const fields = FIELDS_BY_TYPE[question?.questionType]?.(question);
     if (!fields || clean(question.passageText).length > MAX_BODY) return null;
-    const live = { ...fields, prompt: question.questionText, explanation: question.explanation, standardId };
+    const live = { ...fields, prompt: [clean(question.instruction), question.questionText].filter(Boolean).join('\n'), explanation: question.explanation, standardId };
     return validateLiveQuestion(live).length === 0 ? normalizeLiveQuestion(live, { salt }) : null;
 };
 

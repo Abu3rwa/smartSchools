@@ -126,14 +126,17 @@ test('students who still have this practice start unticked; students who left th
 });
 
 test('Send says what is missing', () => {
-    const ready = { tickedCount: 1, practice: [1], check: [1], wantsCheck: true, blocked: '', checkBlocked: '' };
+    const [practiced, checked] = toEntries(many(2), 'ready');
+    const ready = { tickedCount: 1, practice: [practiced], check: [checked], wantsCheck: true, blocked: '', checkBlocked: '' };
     assert.equal(sendProblem(ready), '');
     assert.equal(sendProblem({ ...ready, tickedCount: 0 }), 'chooseStudent');
     assert.equal(sendProblem({ ...ready, blocked: 'editing' }), 'editing');
     assert.equal(sendProblem({ ...ready, practice: [] }), 'addQuestions');
     assert.equal(sendProblem({ ...ready, check: [] }), 'addCheckQuestions');
     assert.equal(sendProblem({ ...ready, check: [], wantsCheck: false, checkBlocked: 'editing' }), '');
-    assert.equal(sendProblem({ ...ready, practice: Array(21).fill(1) }), 'tooMany');
+    assert.equal(sendProblem({ ...ready, practice: Array(21).fill(practiced) }), 'tooMany');
+    assert.equal(sendProblem({ ...ready, check: [checked, practiced] }), 'repeated');
+    assert.equal(sendProblem({ ...ready, check: [practiced], wantsCheck: false }), '');
 });
 
 test('defaults: next week, the language of the subject, and one student means individual', () => {

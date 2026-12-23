@@ -104,6 +104,7 @@
     "ar": "Arabic"
   },
   "add": {
+    "fewer": "There are fewer good questions than usual. Add more, or send these.",
     "open": "Add questions",
     "noneTitle": "No questions yet for this skill",
     "noneText": "Choose how to add them. You check them before anything is sent.",
@@ -282,7 +283,8 @@
     "editing": "Finish editing first",
     "addImported": "Add your questions first",
     "addQuestions": "Add questions first",
-    "addCheckQuestions": "Add quick check questions",
+    "addCheckQuestions": "Add quick check questions first",
+    "repeated": "The check repeats a practice question",
     "tooMany": "Too many questions",
     "chooseSkill": "Choose a skill",
     "loading": "Getting questions…",
@@ -302,6 +304,8 @@
     "RESPOND_IN_PROGRESS": "This practice is still being sent. Wait a moment, then try again.",
     "REASSESSMENT_CAP_REACHED": "The limit of re-checks for this skill is reached. Turn off the quick check and send again.",
     "RESPOND_INVALID_QUESTION": "One question cannot be marked. Open the questions and check their answers.",
+    "RESPOND_WEAK_QUESTION": "One question shows a standard code, uses stock wording or asks nothing. Edit or remove it, then send again.",
+    "RESPOND_REPEATED_QUESTION": "The quick check repeats a practice question. Change or remove it, then send again.",
     "RESPOND_LIVE_QUESTION": "One question is too long for a live lesson. Shorten it or remove it.",
     "RETEACH_CYCLE_UNKNOWN_STUDENT": "One of these students has left the class. Close this window and open it again."
   },

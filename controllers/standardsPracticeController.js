@@ -417,8 +417,8 @@ const sanitizeServedMultipleChoiceQuestion = (
           text: stripLegacyOptionSuffix(option?.text || ""),
         })),
         correctAnswer: stripLegacyOptionSuffix(question.correctAnswer || ""),
-        optionMaxLength: 180,
         seed,
+        asAuthored: true,
       });
     return {
       ...question,

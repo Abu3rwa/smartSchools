@@ -4,7 +4,6 @@ import {
   AMBIGUOUS_MC_OPTION_PATTERN,
   LEGACY_MC_OPTION_SUFFIX_PATTERN,
   CONFUSING_TF_PATTERN,
-  SAFE_MC_DISTRACTOR_BANK,
   QUESTION_STOP_WORDS,
   practiceQuestionSchema,
 } from "./constants.js";
@@ -143,93 +142,65 @@ export default {
     };
   },
 
+  /**
+   * Cleans and shuffles the choices of one question. A question being written
+   * must bring four real, different choices, otherwise it is written again. A
+   * stored question keeps the choices its author gave it: none is ever made up.
+   */
   _normalizeMultipleChoicePayload({
     options = [],
     correctAnswer,
     optionMaxLength,
     seed,
+    asAuthored = false,
   }) {
-    const rawOptions = Array.isArray(options) ? options.slice(0, 4) : [];
-    const normalizedAnswer = String(correctAnswer || "").trim().toUpperCase();
-    const preferredCorrectByLabel = rawOptions.find(
-      (option) =>
-        String(option?.label || "")
-          .trim()
-          .toUpperCase() === normalizedAnswer,
+    const cleanOption = (value) => {
+      const text = this._stripLegacyMcOptionSuffix(value || "").trim();
+      return asAuthored
+        ? text
+        : this._sanitizeText(text, { maxLength: optionMaxLength, sentenceCase: true });
+    };
+    // Choices may differ only in a capital letter, which can be the whole point.
+    const keyOf = (text) =>
+      asAuthored ? text : this._normalizeMcOptionForComparison(text);
+    const rawOptions = (Array.isArray(options) ? options : []).slice(0, 4);
+    const answerLabel = String(correctAnswer || "").trim().toUpperCase();
+    const labelled = rawOptions.find(
+      (option, index) =>
+        String(option?.label || MC_LABELS[index]).trim().toUpperCase() ===
+        answerLabel,
     );
-    const preferredCorrectText = this._sanitizeText(
-      this._stripLegacyMcOptionSuffix(
-        preferredCorrectByLabel?.text || correctAnswer || "",
-      ),
-      {
-        maxLength: optionMaxLength,
-        sentenceCase: true,
-      },
+    const correctKey = keyOf(cleanOption(labelled?.text || correctAnswer));
+
+    const seen = new Set();
+    const distinct = [];
+    for (const option of rawOptions) {
+      const text = cleanOption(option?.text);
+      const key = keyOf(text);
+      if (!text || !key || seen.has(key)) continue;
+      seen.add(key);
+      distinct.push({ key, text });
+    }
+    const refersToOthers = distinct.some(({ text }) =>
+      AMBIGUOUS_MC_OPTION_PATTERN.test(text),
     );
-
-    let cleaned = this._ensureDistinctMultipleChoiceOptions(
-      rawOptions.map((option, index) => ({
-        label: String(option?.label || MC_LABELS[index] || "")
-          .trim()
-          .toUpperCase(),
-        text: this._sanitizeText(this._stripLegacyMcOptionSuffix(option?.text || ""), {
-          maxLength: optionMaxLength,
-          sentenceCase: true,
-        }),
-      })),
-      optionMaxLength,
-    ).slice(0, 4);
-
-    const occupiedTexts = new Set(
-      cleaned.map((option) => this._normalizeMcOptionForComparison(option.text)),
-    );
-    cleaned = cleaned.map((option, index) => {
-      if (!AMBIGUOUS_MC_OPTION_PATTERN.test(option.text)) return option;
-      occupiedTexts.delete(this._normalizeMcOptionForComparison(option.text));
-      const replacementText = this._buildUniqueMcDistractorText({
-        occupiedTexts,
-        optionMaxLength,
-        preferredIndex: index,
-      });
-      occupiedTexts.add(this._normalizeMcOptionForComparison(replacementText));
-      return {
-        ...option,
-        text: replacementText,
-      };
-    });
-
-    cleaned = this._ensureDistinctMultipleChoiceOptions(cleaned, optionMaxLength).slice(
-      0,
-      4,
-    );
-
-    let correctIndex = -1;
-    const preferredCorrectNormalized = this._normalizeMcOptionForComparison(preferredCorrectText);
-    if (preferredCorrectNormalized) {
-      correctIndex = cleaned.findIndex(
-        (option) =>
-          this._normalizeMcOptionForComparison(option.text) === preferredCorrectNormalized,
+    if (!asAuthored && (distinct.length < 4 || refersToOthers)) {
+      throw new Error(
+        "multiple_choice needs four different options, without all or none of the above",
       );
     }
-    if (correctIndex < 0 && MC_LABELS.includes(normalizedAnswer)) {
-      correctIndex = MC_LABELS.indexOf(normalizedAnswer);
-    }
+
+    const correctIndex = distinct.findIndex(({ key }) => key === correctKey);
     if (correctIndex < 0) {
-      const normalizedAnswerText = this._normalizeMcOptionForComparison(
-        this._sanitizeText(this._stripLegacyMcOptionSuffix(correctAnswer || ""), {
-          maxLength: optionMaxLength,
-          sentenceCase: true,
-        }),
-      );
-      if (normalizedAnswerText) {
-        correctIndex = cleaned.findIndex(
-          (option) =>
-            this._normalizeMcOptionForComparison(option.text) === normalizedAnswerText,
-        );
-      }
+      throw new Error("multiple_choice correctAnswer must match one option");
     }
-    if (correctIndex < 0 || correctIndex > 3) {
-      correctIndex = 0;
+    const cleaned = distinct.map(({ text }, index) => ({
+      label: MC_LABELS[index],
+      text,
+    }));
+    // "Both A and B" is only right while the choices stay where they are.
+    if (refersToOthers) {
+      return { options: cleaned, correctAnswer: MC_LABELS[correctIndex] };
     }
 
     const shuffled = this._shuffleOptionsDeterministic(cleaned, correctIndex, seed);
@@ -513,90 +484,6 @@ export default {
     return null;
   },
 
-  _buildUniqueMcDistractorText({
-    occupiedTexts = new Set(),
-    optionMaxLength = 180,
-    preferredIndex = 0,
-  } = {}) {
-    const preferredStart = Number.isFinite(Number(preferredIndex))
-      ? Math.max(0, Number(preferredIndex))
-      : 0;
-    const orderedBank = [
-      ...SAFE_MC_DISTRACTOR_BANK.slice(preferredStart),
-      ...SAFE_MC_DISTRACTOR_BANK.slice(0, preferredStart),
-    ];
-
-    for (const candidate of orderedBank) {
-      const sanitized = this._sanitizeText(candidate, {
-        maxLength: optionMaxLength,
-        sentenceCase: true,
-      });
-      const normalized = this._normalizeMcOptionForComparison(sanitized);
-      if (sanitized && normalized && !occupiedTexts.has(normalized)) {
-        return sanitized;
-      }
-    }
-
-    let counter = 1;
-    while (counter <= 50) {
-      const fallback = this._sanitizeText(`Alternative option ${counter}`, {
-        maxLength: optionMaxLength,
-        sentenceCase: true,
-      });
-      const normalized = this._normalizeMcOptionForComparison(fallback);
-      if (fallback && normalized && !occupiedTexts.has(normalized)) {
-        return fallback;
-      }
-      counter += 1;
-    }
-
-    return this._sanitizeText("Alternative option", {
-      maxLength: optionMaxLength,
-      sentenceCase: true,
-    });
-  },
-
-  _ensureDistinctMultipleChoiceOptions(options = [], optionMaxLength = 180) {
-    const normalizedInput = Array.isArray(options) ? options.slice(0, 4) : [];
-    const filledOptions = [...normalizedInput];
-
-    while (filledOptions.length < 4) {
-      const fallbackIndex = filledOptions.length;
-      filledOptions.push({
-        label: MC_LABELS[fallbackIndex],
-        text: "",
-      });
-    }
-
-    const seen = new Set();
-    return filledOptions.map((option, index) => {
-      const label = MC_LABELS[index];
-      const rawText = this._sanitizeText(option?.text || "", {
-        maxLength: optionMaxLength,
-        sentenceCase: true,
-      });
-      const cleanedRawText = this._sanitizeText(this._stripLegacyMcOptionSuffix(rawText), {
-        maxLength: optionMaxLength,
-        sentenceCase: true,
-      });
-      const normalizedRawText = this._normalizeMcOptionForComparison(cleanedRawText);
-      const hasRawText = Boolean(cleanedRawText && normalizedRawText);
-      const isDuplicateRaw = hasRawText && seen.has(normalizedRawText);
-      const isAmbiguousRaw =
-        hasRawText && AMBIGUOUS_MC_OPTION_PATTERN.test(cleanedRawText);
-      const candidateText = !hasRawText || isDuplicateRaw || isAmbiguousRaw
-        ? this._buildUniqueMcDistractorText({
-            occupiedTexts: seen,
-            optionMaxLength,
-            preferredIndex: index,
-          })
-        : cleanedRawText;
-
-      seen.add(this._normalizeMcOptionForComparison(candidateText));
-      return { label, text: candidateText };
-    });
-  },
-
   _ensureStudentNameInStem(
     questionText,
     studentFirstName,
@@ -608,7 +495,6 @@ export default {
       preserveLineBreaks: true,
     });
     const firstName = this._normalizeStudentName(studentFirstName);
-    if (!baseText) return "Solve this standards-aligned question.";
     if (!firstName || firstName === "Student") {
       return baseText.replace(/^student\s*,\s*/i, "");
     }

@@ -9,6 +9,7 @@ import {
     buildDefaultAssignmentTitle,
     sanitizeImportedQuestions
 } from '../standardAssignmentService.js';
+import { balanceTrueFalse, findQuestionProblem, questionKey as normalizeText } from '../../utils/questionQuality.js';
 import ReteachCycle from '../../models/ReteachCycle.js';
 import StandardAssignment from '../../models/StandardAssignment.js';
 import StandardQuestionPool from '../../models/StandardQuestionPool.js';
@@ -20,7 +21,6 @@ import Standard from '../../models/Standard.js';
 import Teacher from '../../models/Teacher.js';
 
 const toId = (value) => (value ? String(value) : '');
-const normalizeText = (value) => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
 export const SUPPORT_PACK_DEFAULTS = DEFAULT_SUPPORT_PACK_PREFERENCES;
 
@@ -180,7 +180,8 @@ export const createSupportPackService = ({
         return missed;
     };
 
-    const loadReusableQuestions = async ({ req, cycle, missedTexts }) => {
+    // Only questions worth asking: stored filler is skipped, never deleted.
+    const loadReusableQuestions = async ({ req, cycle, missedTexts, standardCode = '' }) => {
         const pools = await models.StandardQuestionPool.find({
             school: req.schoolId,
             standard: cycle.standard,
@@ -194,13 +195,14 @@ export const createSupportPackService = ({
             for (const raw of Array.isArray(pool.questions) ? pool.questions : []) {
                 const key = normalizeText(raw?.questionText);
                 if (!key || seen.has(key) || missedTexts.has(key)) continue;
+                if (findQuestionProblem(raw, { standardCode })) continue;
                 const { questions: sanitized, error } = sanitizeQuestions([raw]);
                 if (error || sanitized.length !== 1) continue;
                 seen.add(key);
                 questions.push({ ...sanitized[0], questionText: raw.questionText });
             }
         }
-        return questions;
+        return balanceTrueFalse(questions);
     };
 
     const resolveStudents = async ({ req, cycle }) => {
@@ -258,7 +260,7 @@ export const createSupportPackService = ({
             cycle,
             studentIds: (Array.isArray(cycle.students) ? cycle.students : []).map(toId)
         });
-        const reusable = await loadReusableQuestions({ req, cycle, missedTexts });
+        const reusable = await loadReusableQuestions({ req, cycle, missedTexts, standardCode: context.standard.code });
 
         return {
             cycleId: toId(cycle._id),
@@ -338,7 +340,7 @@ export const createSupportPackService = ({
         questionSource
     }) => {
         const missedTexts = await loadMissedTexts({ req, cycle, studentIds });
-        const reusable = await loadReusableQuestions({ req, cycle, missedTexts });
+        const reusable = await loadReusableQuestions({ req, cycle, missedTexts, standardCode: standard.code });
         const practice = reusable.slice(0, practiceCount);
         const recheck = reusable.slice(practiceCount, practiceCount + recheckCount);
 
