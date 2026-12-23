@@ -253,11 +253,12 @@ export const hydrateMapForResponse = ({ map, settings = {} }) => {
 
 export const toMapScopeKey = ({ classId, subjectId }) => `${toObjectIdString(classId)}:${toObjectIdString(subjectId)}`;
 
-export const ensureTeacherMapScope = async ({ repository, req, map, errorMessage = 'You can only access maps for your assigned class and subject' }) => {
+// `teacherScope` is the scope when the caller has already read it.
+export const ensureTeacherMapScope = async ({ repository, req, map, teacherScope = null, errorMessage = 'You can only access maps for your assigned class and subject' }) => {
     if (req.user.role !== 'teacher' || canManageCurriculumMap(req.user)) {
         return;
     }
-    const scope = await repository.getTeacherScope({ schoolId: req.schoolId, userId: req.user._id });
+    const scope = teacherScope || await repository.getTeacherScope({ schoolId: req.schoolId, userId: req.user._id });
     const key = toMapScopeKey({
         classId: map.classId?._id || map.classId,
         subjectId: map.subject?._id || map.subject || map.subjectId

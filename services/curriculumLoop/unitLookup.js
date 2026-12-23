@@ -96,17 +96,16 @@ export const buildUnitSummaries = (map = {}) => (Array.isArray(map?.sections) ? 
  * visibility rule as GET /api/curriculum-maps/:mapId.
  */
 const loadCurrentMapForRequest = async ({ req, classId, subjectId, academicYear, unitKey = null, repository }) => {
-    const map = await repository.findCurrentMapUnits({
-        schoolId: req.schoolId,
-        academicYear,
-        classId,
-        subjectId,
-        unitKey
-    });
+    const [map, teacherScope] = await Promise.all([
+        repository.findCurrentMapUnits({ schoolId: req.schoolId, academicYear, classId, subjectId, unitKey }),
+        req.user?.role === 'teacher'
+            ? repository.getTeacherScope({ schoolId: req.schoolId, userId: req.user._id })
+            : null
+    ]);
     if (!map) return null;
 
     assertCondition(isDepartmentAllowed(req.departmentId, map.department), 403, 'Map outside your department scope');
-    await ensureTeacherMapScope({ repository, req, map });
+    await ensureTeacherMapScope({ repository, req, map, teacherScope });
     if (isTeacherLimited(req)) {
         assertCondition(
             map.status === 'published' || isOwnedBy(map, req.user._id),
@@ -151,6 +150,10 @@ export const loadUnitForRequest = async ({
     return { map, unit };
 };
 
+// One request passes through several services that each check access. Only an
+// answer of "yes" is remembered, and only for that request.
+const allowedByRequest = new WeakMap();
+
 /**
  * Unit links and their catalog are writable/readable by admins, department
  * principals, and teachers assigned to the class + subject.
@@ -164,8 +167,11 @@ export const assertClassSubjectStaffAccess = async ({
 }) => {
     if (STAFF_ROLES.has(req?.user?.role)) return;
     assertCondition(req?.user?.role === 'teacher', 403, 'Only teachers and administrators can use unit links');
+    const key = `${req.user._id}:${classId}:${subjectId}`;
+    if (allowedByRequest.get(req)?.has(key)) return;
     const teacher = await resolveTeacher(req);
     assertCondition(teacher, 403, 'Teacher profile not found');
     const allowed = await canTeach(teacher._id, classId, subjectId);
     assertCondition(allowed, 403, 'You are not assigned to this class and subject');
+    allowedByRequest.set(req, (allowedByRequest.get(req) || new Set()).add(key));
 };

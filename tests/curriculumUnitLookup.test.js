@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { buildUnitSummaries, getUnitStandards, listCurrentUnits, loadUnitForRequest } from '../services/curriculumLoop/unitLookup.js';
+import { buildUnitSummaries, getUnitStandards, listCurrentUnits, loadUnitForRequest, assertClassSubjectStaffAccess } from '../services/curriculumLoop/unitLookup.js';
 import { normalizeSections } from '../services/curriculum/curriculumMapServiceHelpers.js';
 
 const buildStandard = (overrides = {}) => ({
@@ -127,6 +127,23 @@ test('one unit is read by its key, and the list reads them all', async () => {
     await listCurrentUnits({ req: buildLookupRequest(), repository });
     assert.equal(unit.title, 'Unit 1');
     assert.deepEqual(asked, ['unit-1', null]);
+});
+
+test('a yes on class access is remembered for that request, class and subject only', async () => {
+    let asked = 0;
+    const check = (req, classId, allowed = true) => assertClassSubjectStaffAccess({
+        req, classId, subjectId: 's1', resolveTeacher: async () => ({ _id: 't1' }), canTeach: async () => { asked += 1; return allowed; }
+    });
+    const teacherRequest = () => ({ schoolId: 'school-1', user: { _id: 'u1', role: 'teacher' } });
+    const req = teacherRequest();
+
+    await check(req, 'c1');
+    await check(req, 'c1');
+    assert.equal(asked, 1);
+    await assert.rejects(check(req, 'c2', false), { statusCode: 403 });
+    await assert.rejects(check(req, 'c2', false), { statusCode: 403 });
+    await assert.rejects(check(teacherRequest(), 'c1', false), { statusCode: 403 });
+    assert.equal(asked, 4);
 });
 
 test('listing units returns an empty set when there is no current map', async () => {

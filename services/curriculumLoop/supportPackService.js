@@ -155,10 +155,9 @@ export const createSupportPackService = ({
     };
 
     const isCapReached = async ({ req, cycle }) => {
-        const policy = await policyLoader(req.schoolId);
+        const [policy, sent] = await Promise.all([policyLoader(req.schoolId), countRechecks({ req, cycle })]);
         const cap = Number(policy?.reassessment?.maxPerStandard);
-        if (!Number.isFinite(cap) || cap <= 0) return false;
-        return (await countRechecks({ req, cycle })) >= cap;
+        return Number.isFinite(cap) && cap > 0 && sent >= cap;
     };
 
     // The authored wrong answers these students gave on this standard — their
