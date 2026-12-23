@@ -25,13 +25,19 @@ const round = {
     ]
 };
 
-const setup = ({ rounds = [round], pairs = [{ classId: 'class-z', subjectId: 'english' }], teacher = { _id: 't1' }, assignments } = {}) => {
+const setup = ({ rounds = [round], pairs = [{ classId: 'class-z', subjectId: 'english' }], teacher = { _id: 't1' }, assignments, checks = [] } = {}) => {
     const queries = {};
     const track = (name, value) => ({ find: (query) => { queries[name] = query; return chain(value); } });
+    const trackAssignments = (alone, sent) => ({
+        find: (query) => {
+            queries[query.sendKey ? 'checks' : 'assignments'] = query;
+            return chain(query.sendKey ? alone : [...sent, ...alone]);
+        }
+    });
     const service = createSupportWorkService({
         models: {
             ReteachCycle: track('rounds', rounds),
-            StandardAssignment: track('assignments', assignments || [
+            StandardAssignment: trackAssignments(checks, assignments || [
                 { _id: 'practice-1', title: 'Conjunctions practice', students: ['a', 'b'], assignedDate: '2026-12-23T08:00:00Z', dueDate: '2026-12-30T00:00:00Z' },
                 { _id: 'check-1', title: 'Conjunctions quick check', students: ['a', 'b'], assignedDate: '2026-12-23T08:00:01Z' }
             ]),
@@ -81,4 +87,19 @@ test('practice that was taken back is left out, and a teacher without classes re
 
 test('an account without a teacher profile is refused', async () => {
     await assert.rejects(setup({ teacher: null }).service.listForTeacher({ req }), { code: 'TEACHER_PROFILE_NOT_FOUND' });
+});
+
+test('a check sent without a support round is listed too, only for classes the teacher teaches', async () => {
+    const alone = {
+        _id: 'assess-1', title: 'Verb tenses: quick check', class: 'class-z', subject: 'english', standard: 'std-2',
+        students: ['b'], assignedDate: '2026-12-24T08:00:00Z'
+    };
+    const { service, queries } = setup({ checks: [alone] });
+    const { items } = await service.listForTeacher({ req });
+
+    assert.deepEqual([items[0].id, items[0].kind, items[0].studentCount, items[0].className], ['assess-1', 'check', 1, 'Grade 5-Z']);
+    assert.equal(items.length, 3);
+    assert.equal(queries.checks.school, 'school-1');
+    assert.equal(queries.checks.academicYear, '2026-2027');
+    assert.deepEqual(queries.checks.$or, [{ class: 'class-z', subject: 'english' }]);
 });

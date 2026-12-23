@@ -249,6 +249,15 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
+    async assessStudents({ scope, payload }) {
+        const response = await api.post('/curriculum-loop/respond/assess', payload, {
+            params: scope,
+            skipErrorToast: true,
+            timeout: 60000
+        });
+        return toData(response);
+    },
+
     async saveSupportLesson({ scope, payload }) {
         const response = await api.post('/curriculum-loop/respond/live-lesson', payload, {
             params: scope,

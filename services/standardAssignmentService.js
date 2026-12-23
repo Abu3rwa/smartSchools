@@ -514,6 +514,7 @@ export async function createStandardAssignmentWithPool(opts = {}) {
         importedQuestions = null,
         notifyParents = true,
         notifyStudents = true,
+        sendKey = '',
     } = opts;
 
     const resolvedPracticeConfig = practiceConfig || {};
@@ -546,6 +547,7 @@ export async function createStandardAssignmentWithPool(opts = {}) {
         notifyStudents,
         practiceConfig: resolvedPracticeConfig,
         assessmentConfig,
+        ...(sendKey ? { sendKey } : {}),
         questionWorkflow: {
             requireApprovalBeforeStudentAccess: questionWorkflow?.requireApprovalBeforeStudentAccess ?? true,
             preGeneratedQuestionCount: generatedCount,

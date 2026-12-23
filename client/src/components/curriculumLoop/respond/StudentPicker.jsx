@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next';
 
-const StudentPicker = ({ students, onTick, onTickAll, locale, forLesson = false }) => {
+const StudentPicker = ({ students, onTick, onTickAll, locale, forLesson = false, hint = '' }) => {
     const { t } = useTranslation('respond');
     const anyTicked = students.some((student) => student.ticked);
-    const waiting = forLesson ? [] : students.filter((student) => student.openPracticeSince);
+    const waiting = forLesson ? [] : students.filter((student) => student.openPracticeSince && !student.ticked);
     const noAccount = students.filter((student) => student.ticked && student.hasAccount === false);
     const day = (value) => new Date(value).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
 
@@ -28,7 +28,7 @@ const StudentPicker = ({ students, onTick, onTickAll, locale, forLesson = false 
             </div>
             {!forLesson && (
                 <p className="rs-hint">
-                    {waiting.length > 0 ? t('students.someWaiting', { count: waiting.length }) : t('students.allTicked')}
+                    {waiting.length > 0 ? t('students.someWaiting', { count: waiting.length }) : hint || t('students.allTicked')}
                 </p>
             )}
             {noAccount.length > 0 && (

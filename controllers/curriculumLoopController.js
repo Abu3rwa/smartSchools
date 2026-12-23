@@ -235,6 +235,9 @@ export const createCurriculumLoopController = ({
     sendPracticeController: createJsonHandler(201, ({ req }) => responses.send({
         req, ...respondScope(req), body: req.body
     })),
+    assessStudentsController: createJsonHandler(201, ({ req }) => responses.assess({
+        req, ...respondScope(req), body: req.body
+    })),
     saveSupportLessonController: createJsonHandler(201, ({ req }) => responses.saveLesson({
         req, ...respondScope(req), body: req.body
     })),
@@ -456,6 +459,7 @@ export const {
     getMistakesController: getMistakes,
     writeQuestionsController: writeQuestions,
     sendPracticeController: sendPractice,
+    assessStudentsController: assessStudents,
     saveSupportLessonController: saveSupportLesson,
     addQuickCheckController: addQuickCheck,
     withdrawPracticeController: withdrawPractice,

@@ -92,7 +92,7 @@ const LiveGroupModal = ({ target, t, onClose }) => {
       });
       toast.success(t('liveGroup.made'));
       if (skipped.length > 0) {
-        toast(t('liveGroup.skippedToast', { n: skipped.length }));
+        toast(t('liveGroup.skippedToast', { count: skipped.length }));
       }
       onClose();
     } catch (error) {
@@ -137,7 +137,7 @@ const LiveGroupModal = ({ target, t, onClose }) => {
 
         {!loading && !loadError && skipped.length > 0 && (
           <div className="ae-live-group-skipped">
-            <p>{t('liveGroup.skippedHint', { n: skipped.length })}</p>
+            <p>{t('liveGroup.skippedHint', { count: skipped.length })}</p>
             <ul>
               {skipped.map((student) => (
                 <li key={student.id}>{student.name}</li>

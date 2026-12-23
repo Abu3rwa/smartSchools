@@ -42,8 +42,8 @@ test('the copy AI prompt panel is translated without stray English in Arabic', (
 
 
 const LIVE_GROUP_KEYS = [
-  'button', 'title', 'close', 'loading', 'loadFailed', 'members', 'skippedHint',
-  'skippedToast', 'noneLeft', 'nameLabel', 'defaultName', 'make', 'making', 'made',
+  'button', 'title', 'close', 'loading', 'loadFailed', 'members', 'inGroup', 'skippedHint_one', 'skippedHint_other',
+  'skippedToast_one', 'skippedToast_other', 'noneLeft', 'nameLabel', 'defaultName', 'make', 'making', 'made',
   'saveFailed', 'cancel'
 ];
 
@@ -81,12 +81,16 @@ test('the live-lesson group dialog is translated without stray English in Arabic
   });
 });
 
-test('the live-group dialog keeps its code, date and count placeholders in both languages', () => {
+test('the live-group dialog keeps its number, count and name placeholders in both languages', () => {
   for (const block of [en.liveGroup, ar.liveGroup]) {
-    assert.match(block.defaultName, /\{\{code\}\}/);
-    assert.match(block.defaultName, /\{\{date\}\}/);
-    assert.match(block.members, /\{\{n\}\}/);
-    assert.match(block.skippedHint, /\{\{n\}\}/);
-    assert.match(block.skippedToast, /\{\{n\}\}/);
+    assert.match(block.members, /\{\{chosen\}\}.*\{\{total\}\}/);
+    assert.match(block.inGroup, /\{\{name\}\}/);
+    assert.match(block.skippedHint_other, /\{\{count\}\}/);
+    assert.match(block.skippedToast_other, /\{\{count\}\}/);
   }
+});
+
+test('the suggested group name is neutral, because students see it', () => {
+  assert.equal(en.liveGroup.defaultName, 'Group {{number}}');
+  assert.equal(ar.liveGroup.defaultName, 'المجموعة {{number}}');
 });

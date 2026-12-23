@@ -47,7 +47,14 @@ const harness = ({ failPractice = false, failLesson = false, failCheck = false, 
     };
     const StandardAssignment = {
         find: () => chain(assignments),
-        findOne: ({ _id }) => chain(items.find((item) => item._id === _id && item.isActive) || null),
+        findOne: ({ _id, sendKey }) => chain(items.find((item) => (
+            sendKey ? item.sendKey === sendKey : item._id === _id && item.isActive
+        )) || null),
+        updateOne: async ({ _id }, update) => {
+            const item = items.find((row) => row._id === _id);
+            Object.assign(item, update.$set);
+            Object.keys(update.$unset).forEach((key) => { delete item[key]; });
+        },
         exists: async ({ _id }) => items.some((item) => item._id === _id && item.isActive),
         updateMany: async ({ _id }, update) => {
             for (const item of items.filter((row) => _id.$in.includes(row._id))) {
@@ -72,10 +79,13 @@ const harness = ({ failPractice = false, failLesson = false, failCheck = false, 
         ReteachCycle,
         StandardAssignment,
         PracticeSession: { find: () => chain(sessions), distinct: async () => started },
-        StandardQuestionPool: { findOne: () => chain({ questions: practised }) },
+        StandardQuestionPool: {
+            findOne: () => chain({ questions: practised }),
+            exists: async ({ assignment }) => items.some((item) => item._id === assignment && item.hasQuestions)
+        },
         StandardsGradebookEntry: { distinct: async () => [] },
         Notification: { deleteMany: async (filter) => { removed.push(filter); } },
-        Student: { find: ({ _id }) => chain(_id.$in.map((id) => ({ _id: id, user: id === 's3' ? null : `u-${id}` }))) }
+        Student: { find: ({ _id }) => chain(_id.$in.filter((id) => id !== 'left').map((id) => ({ _id: id, user: id === 's3' ? null : `u-${id}` }))) }
     };
     const loadUnit = async () => ({
         map: { academicYear: '2026-2027' },
@@ -104,9 +114,15 @@ const harness = ({ failPractice = false, failLesson = false, failCheck = false, 
         buildTitle: ({ sessionType }) => `Skill (${sessionType})`,
         createAssignment: async (payload) => {
             const isCheck = payload.practiceConfig.sessionType === 'assessment';
-            if (isCheck ? failCheck : failPractice) throw new Error('could not save');
+            if (payload.sendKey && items.some((item) => item.sendKey === payload.sendKey)) {
+                throw Object.assign(new Error('duplicate'), { code: 11000 });
+            }
+            if (isCheck ? failCheck : failPractice) {
+                if (payload.sendKey) items.push({ ...payload, _id: 'half', class: 'c1', subject: 'sub1', createdAt: NOW, isActive: true });
+                throw new Error('could not save');
+            }
             const item = {
-                ...payload, _id: `item${items.length + 1}`, students: [...payload.students], isActive: true, save: async () => {}
+                ...payload, class: 'c1', subject: 'sub1', createdAt: NOW, hasQuestions: true, _id: `item${items.length + 1}`, students: [...payload.students], isActive: true, save: async () => {}
             };
             items.push(item);
             return { assignment: item };
@@ -287,6 +303,46 @@ test('the preview shows ready questions, open practice and missing accounts', as
         { id: 's2', hasAccount: true, openPracticeSince: null },
         { id: 's3', hasAccount: false, openPracticeSince: null }
     ]);
+});
+
+const assessBody = (overrides = {}) => ({
+    sendKey: 'assess-1', studentIds: ['s1', 's4'], questions: [question('One')], title: 'Skill: quick check', ...overrides
+});
+
+test('Assess sends an open check to the chosen students and starts no round', async () => {
+    const { service, items, roundDocs, notices } = harness({ cap: true });
+    const result = await service.assess({ req, ...SCOPE, body: assessBody() });
+
+    assert.deepEqual(result, { assignmentId: 'item1', studentCount: 2 });
+    assert.equal(items[0].practiceConfig.sessionType, 'assessment');
+    assert.equal(items[0].questionWorkflow.status, 'published');
+    assert.equal(items[0].supportLink, undefined, 'nothing has to be finished first');
+    assert.equal(roundDocs.length, 0);
+    assert.deepEqual(notices.map((notice) => notice.studentId), ['s1', 's4']);
+});
+
+test('pressing Send twice in Assess sends one check', async () => {
+    const { service, items, notices } = harness();
+    const first = await service.assess({ req, ...SCOPE, body: assessBody() });
+    assert.deepEqual(await service.assess({ req, ...SCOPE, body: assessBody() }), first);
+    assert.equal(items.length, 1);
+    assert.equal(notices.length, 2);
+});
+
+test('a check that fails to save is hidden and can be sent again with the same window', async () => {
+    const { service, items, notices } = harness({ failCheck: true });
+    await assert.rejects(service.assess({ req, ...SCOPE, body: assessBody() }), /could not save/);
+    assert.equal(items[0].isActive, false);
+    assert.equal(items[0].sendKey, undefined);
+    assert.equal(notices.length, 0);
+});
+
+test('Assess refuses students of another class, weak questions and skills outside the unit', async () => {
+    const { service, items } = harness();
+    await assert.rejects(service.assess({ req, ...SCOPE, body: assessBody({ studentIds: ['s1', 'left'] }) }), { code: 'RETEACH_CYCLE_UNKNOWN_STUDENT' });
+    await assert.rejects(service.assess({ req, ...SCOPE, body: assessBody({ questions: [question('Which sentence shows X.1.A?')] }) }), { code: 'RESPOND_WEAK_QUESTION' });
+    await assert.rejects(service.assess({ req, ...SCOPE, standardId: 'std9', body: assessBody() }), { code: 'UNIT_STANDARD_NOT_FOUND' });
+    assert.equal(items.length, 0);
 });
 
 const lessonBody = (overrides = {}) => ({

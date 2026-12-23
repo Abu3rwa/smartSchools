@@ -13,13 +13,26 @@ const toId = (value) => (value ? String(value) : '');
 
 const MAX_ROUNDS = 200;
 const KIND_BY_ACTION = { practice: 'practice', recheck: 'check' };
+const CHECK_FIELDS = 'title class subject standard students dueDate assignedDate createdAt';
 
 const sentItems = (round) => (round.actions || [])
     .filter((action) => KIND_BY_ACTION[action.type])
     .map((action) => ({ round, id: toId(action.refId), kind: KIND_BY_ACTION[action.type] }));
 
+// A check sent from the Assess window has no round; read here as a round of its own.
+const asRound = (check) => ({
+    _id: check._id,
+    class: check.class,
+    subject: check.subject,
+    standard: check.standard,
+    unitKey: '',
+    status: 'open',
+    students: check.students,
+    actions: [{ type: 'recheck', refId: check._id }]
+});
+
 /**
- * The practice and quick checks a teacher sent from a support round, for the
+ * The practice and quick checks a teacher sent to help students, for the
  * Assignments page. They are not Assignment records, so that list never has them.
  */
 export const createSupportWorkService = ({
@@ -36,17 +49,32 @@ export const createSupportWorkService = ({
         const pairs = (await loadAssignments(teacher._id)).filter(({ classId, subjectId }) => classId && subjectId);
         if (pairs.length === 0) return { items: [] };
 
-        const rounds = await models.ReteachCycle.find({
-            school: req.schoolId,
-            academicYear: year,
-            status: { $ne: 'undone' },
-            'actions.type': { $in: Object.keys(KIND_BY_ACTION) },
-            $or: pairs.map(({ classId, subjectId }) => ({ class: classId, subject: subjectId }))
-        })
-            .select('class subject standard unitKey status students actions')
-            .sort({ createdAt: -1 })
-            .limit(MAX_ROUNDS)
-            .lean();
+        const taught = pairs.map(({ classId, subjectId }) => ({ class: classId, subject: subjectId }));
+        const [supportRounds, checks] = await Promise.all([
+            models.ReteachCycle.find({
+                school: req.schoolId,
+                academicYear: year,
+                status: { $ne: 'undone' },
+                'actions.type': { $in: Object.keys(KIND_BY_ACTION) },
+                $or: taught
+            })
+                .select('class subject standard unitKey status students actions')
+                .sort({ createdAt: -1 })
+                .limit(MAX_ROUNDS)
+                .lean(),
+            models.StandardAssignment.find({
+                school: req.schoolId,
+                sendKey: { $type: 'string' },
+                academicYear: year,
+                isActive: true,
+                $or: taught
+            })
+                .select(CHECK_FIELDS)
+                .sort({ createdAt: -1 })
+                .limit(MAX_ROUNDS)
+                .lean()
+        ]);
+        const rounds = [...supportRounds, ...checks.map(asRound)];
         const sent = rounds.flatMap(sentItems);
         if (sent.length === 0) return { items: [] };
 

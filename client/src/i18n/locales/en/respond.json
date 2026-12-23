@@ -346,6 +346,17 @@
     "openLessons": "Open live lessons",
     "lessonRemoved": "Lesson removed"
   },
+  "assess": {
+    "title": "Assess",
+    "text": "A short check for students who have no score on this skill yet. The results show who needs help.",
+    "ticked": "Everyone without a score is ticked.",
+    "need_zero": "{{count}} students have no score yet",
+    "need_one": "{{count}} student has no score yet",
+    "need_two": "{{count}} students have no score yet",
+    "need_few": "{{count}} students have no score yet",
+    "need_many": "{{count}} students have no score yet",
+    "need_other": "{{count}} students have no score yet"
+  },
   "check": {
     "title": "Quick check",
     "text": "It opens for each student as soon as their practice is finished, and shows you if it worked.",

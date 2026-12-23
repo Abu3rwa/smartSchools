@@ -247,6 +247,13 @@ export const respondQuestionsBodySchema = z.object({
     avoid: z.array(z.string().trim().max(2000)).max(60).optional()
 }).passthrough();
 
+export const respondAssessBodySchema = z.object({
+    sendKey: z.string().trim().min(8).max(64),
+    studentIds: z.array(objectIdString).min(1, 'Choose at least one student').max(200),
+    questions: respondQuestions.min(1, 'Add at least one question'),
+    title: z.string().trim().max(200).optional()
+}).passthrough();
+
 export const respondCheckBodySchema = z.object({
     questions: respondQuestions.min(1, 'Add at least one question'),
     title: z.string().trim().max(200).optional()

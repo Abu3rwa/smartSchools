@@ -70,6 +70,7 @@ const StandardDecisionCard = ({
   onGivePractice,
   onTeachAgain,
   onQuickCheck,
+  onAssess,
   onCopyPrompt,
   lastResultAt = null,
   staleWeeks,
@@ -498,6 +499,18 @@ const StandardDecisionCard = ({
                 ))}
               </ul>
               <p className="unit-results-students-hint">{t('responses.students.needsAssessmentHint')}</p>
+              {!readOnly && onAssess && (
+                <div className="unit-results-students-actions">
+                  <button
+                    type="button"
+                    className={assessed === 0 || summary?.assessOthersFirst ? 'teacher-ae-btn-primary' : 'teacher-ae-btn'}
+                    disabled={busy}
+                    onClick={() => onAssess(noEvidenceStudents.map((student) => student.id))}
+                  >
+                    {t('responses.verbs.assess')}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </section>

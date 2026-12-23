@@ -86,6 +86,17 @@ export const createRespondService = ({
         createdBy
     });
 
+    const loadUnitScope = async ({ req, classId, subjectId, academicYear, unitKey, standardId }) => {
+        const { map, unit } = await loadUnit({ req, classId, subjectId, academicYear, unitKey });
+        assertCondition(
+            getUnitStandards(unit).some((standard) => toId(standard.id) === toId(standardId)),
+            404,
+            'The skill is not part of this unit',
+            { code: 'UNIT_STANDARD_NOT_FOUND' }
+        );
+        return scopeOf({ classId, subjectId, academicYear: String(map.academicYear || academicYear), standardId });
+    };
+
     const loadRound = async ({ req, id }) => {
         const cycle = await models.ReteachCycle.findOne({ _id: id, school: req.schoolId });
         assertCondition(cycle, 404, 'Support round not found', { code: 'RETEACH_CYCLE_NOT_FOUND' });
@@ -138,15 +149,8 @@ export const createRespondService = ({
     /** Everything the window shows before Send. Fast: no results are calculated. */
     const getPreview = async ({ req, classId, subjectId, academicYear, unitKey, standardId, studentIds, roundId = '' }) => {
         await authorize({ req, classId, subjectId });
-        const { map, unit } = await loadUnit({ req, classId, subjectId, academicYear, unitKey });
-        assertCondition(
-            getUnitStandards(unit).some((standard) => toId(standard.id) === toId(standardId)),
-            404,
-            'The skill is not part of this unit',
-            { code: 'UNIT_STANDARD_NOT_FOUND' }
-        );
         const ids = uniqueIds(studentIds);
-        const cycle = scopeOf({ classId, subjectId, academicYear: String(map.academicYear || academicYear), standardId });
+        const cycle = await loadUnitScope({ req, classId, subjectId, academicYear, unitKey, standardId });
         const [context, capReached, missedTexts, accounts, openPractice, practised] = await Promise.all([
             materials.loadStandardContext({ req, cycle }),
             materials.isCapReached({ req, cycle }),
@@ -205,7 +209,7 @@ export const createRespondService = ({
         { code: 'RESPOND_REPEATED_QUESTION' }
     );
 
-    const createItem = async ({ req, cycle, teacherId, context, students, questions, sessionType, dueDate = null, title }) => {
+    const createItem = async ({ req, cycle, teacherId, context, students, questions, sessionType, dueDate = null, title, sendKey }) => {
         const { assignment } = await createAssignment({
             schoolId: req.schoolId,
             actorUserId: req.user?._id || null,
@@ -223,6 +227,7 @@ export const createRespondService = ({
             aiLanguages: ['en'],
             notifyParents: false,
             notifyStudents: true,
+            sendKey,
             title: title || buildTitle({ standard: context.standard, classDoc: context.classDoc, sessionType }),
             practiceConfig: { sessionType, questionLimit: questions.length },
             ...(sessionType === 'assessment' ? { assessmentConfig: {} } : {}),
@@ -264,7 +269,7 @@ export const createRespondService = ({
         }
     };
 
-    const notifyStudents = ({ req, assignment, studentIds }) => runInBackground(async () => {
+    const notifyStudents = ({ req, assignment, studentIds, typeName = 'Practice' }) => runInBackground(async () => {
         await mapWithConcurrency(studentIds, NOTIFY_CONCURRENCY, async (studentId) => {
             const stillOpen = await models.StandardAssignment.exists({
                 _id: assignment._id, school: req.schoolId, isActive: true
@@ -276,7 +281,7 @@ export const createRespondService = ({
                     assignment: {
                         _id: assignment._id,
                         title: assignment.title,
-                        assignmentTypeName: 'Practice',
+                        assignmentTypeName: typeName,
                         assignmentTypeKey: 'standard_assignment',
                         dueDate: assignment.dueDate || null,
                         instructions: ''
@@ -376,6 +381,64 @@ export const createRespondService = ({
         }
         if (body.notifyStudents !== false) notifyStudents({ req, assignment, studentIds: round.studentIds });
         return result;
+    };
+
+    const answerRepeatedAssess = async ({ req, sendKey }) => {
+        const earlier = await models.StandardAssignment.findOne({ school: req.schoolId, sendKey })
+            .select('class subject students createdAt').lean();
+        if (!earlier) return null;
+        await authorize({ req, classId: toId(earlier.class), subjectId: toId(earlier.subject) });
+        const isSent = await models.StandardQuestionPool.exists({
+            school: req.schoolId, assignment: earlier._id, status: 'published'
+        });
+        if (isSent) return { assignmentId: toId(earlier._id), studentCount: earlier.students.length };
+        const abandoned = now() - new Date(earlier.createdAt) > ABANDONED_SEND_MS;
+        assertCondition(abandoned, 409, 'This check is already being sent', { code: 'RESPOND_IN_PROGRESS' });
+        await discardAssess({ req, id: earlier._id });
+        return null;
+    };
+
+    const discardAssess = ({ req, id }) => models.StandardAssignment.updateOne(
+        { _id: id, school: req.schoolId },
+        { $set: { isActive: false }, $unset: { sendKey: 1 } }
+    );
+
+    /**
+     * Checks students who have no score on a skill yet. It is not support, so no
+     * round starts and it does not count towards the re-check limit.
+     */
+    const assess = async ({ req, classId, subjectId, academicYear, unitKey, standardId, body }) => {
+        await authorize({ req, classId, subjectId });
+        const repeated = await answerRepeatedAssess({ req, sendKey: body.sendKey });
+        if (repeated) return repeated;
+
+        const scope = await loadUnitScope({ req, classId, subjectId, academicYear, unitKey, standardId });
+        const context = await materials.loadStandardContext({ req, cycle: scope });
+        const questions = cleanQuestions(body.questions, { required: true, standardCode: context.standard.code });
+        const studentIds = uniqueIds(body.studentIds);
+        const enrolled = await models.Student.find({
+            _id: { $in: studentIds }, school: req.schoolId, currentClass: classId
+        }).select('_id').lean();
+        assertCondition(enrolled.length === studentIds.length, 400, 'One of these students is not in this class', {
+            code: 'RETEACH_CYCLE_UNKNOWN_STUDENT'
+        });
+        const teacherId = await materials.resolvePackTeacher({ req, cycle: scope, classDoc: context.classDoc });
+
+        let assignment = null;
+        try {
+            assignment = await createItem({
+                req, cycle: scope, teacherId, context, students: studentIds, questions,
+                sessionType: 'assessment', title: body.title, sendKey: body.sendKey
+            });
+        } catch (error) {
+            assertCondition(error?.code !== 11000, 409, 'This check is already being sent', { code: 'RESPOND_IN_PROGRESS' });
+            const halfMade = await models.StandardAssignment.findOne({ school: req.schoolId, sendKey: body.sendKey })
+                .select('_id').lean();
+            if (halfMade) await discardAssess({ req, id: halfMade._id });
+            throw error;
+        }
+        notifyStudents({ req, assignment, studentIds, typeName: 'Quick check' });
+        return { assignmentId: toId(assignment._id), studentCount: studentIds.length };
     };
 
     /**
@@ -542,7 +605,7 @@ export const createRespondService = ({
         return { roundId: round.id, addedCount: added.length };
     };
 
-    return { getPreview, send, saveLesson, addQuickCheck, withdraw, addStudents };
+    return { getPreview, send, assess, saveLesson, addQuickCheck, withdraw, addStudents };
 };
 
 export const respondService = createRespondService();

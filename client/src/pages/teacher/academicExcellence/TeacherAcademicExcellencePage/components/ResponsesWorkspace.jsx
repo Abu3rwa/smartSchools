@@ -416,6 +416,7 @@ const ResponsesWorkspace = ({
           onGivePractice={onRespond ? (studentIds) => onRespond('practice', standard, summary, studentIds) : undefined}
           onTeachAgain={onRespond ? () => onRespond('teach', standard, summary) : undefined}
           onQuickCheck={quickCheckFor?.(cycle)}
+          onAssess={onRespond ? (studentIds) => onRespond('assess', standard, summary, studentIds) : undefined}
           onCopyPrompt={onCopyPrompt ? () => onCopyPrompt(standard, summary) : undefined}
           lastResultAt={lastResultDates?.get(String(standard.id)) || null}
           staleWeeks={staleWeeks}

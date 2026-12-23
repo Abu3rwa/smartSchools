@@ -26,6 +26,7 @@ import {
     getRespondPreview,
     getMistakes,
     writeQuestions,
+    assessStudents,
     saveSupportLesson,
     sendPractice,
     addQuickCheck,
@@ -80,6 +81,7 @@ import {
     reteachCycleBodySchema,
     reteachCycleIdParamSchema,
     reteachCycleUpdateBodySchema,
+    respondAssessBodySchema,
     respondBodySchema,
     respondCheckBodySchema,
     respondLessonBodySchema,
@@ -289,6 +291,12 @@ router.post(
     '/respond',
     validateRequestSchema({ querySchema: respondScopeSchema, bodySchema: respondBodySchema }),
     sendPractice
+);
+
+router.post(
+    '/respond/assess',
+    validateRequestSchema({ querySchema: respondScopeSchema, bodySchema: respondAssessBodySchema }),
+    assessStudents
 );
 
 router.post(

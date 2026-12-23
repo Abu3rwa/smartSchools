@@ -7,7 +7,8 @@ const SHEETS = {
     student: lazy(() => import('./StudentSheet')),
     live: lazy(() => import('./LiveSheet')),
     teach: lazy(() => import('./TeachSheet')),
-    check: lazy(() => import('./CheckSheet'))
+    check: lazy(() => import('./CheckSheet')),
+    assess: lazy(() => import('./AssessSheet'))
 };
 
 /**
@@ -46,7 +47,7 @@ const useRespond = ({ onChanged }) => {
                     </Suspense>
                 </WhenTextsReady>
             )}
-            {sent && <SentNotice key={sent.rounds[0].roundId} sent={sent} onChanged={onChanged} onDismiss={dismiss} />}
+            {sent && <SentNotice key={sent.rounds[0]?.roundId || sent.assignmentId} sent={sent} onChanged={onChanged} onDismiss={dismiss} />}
         </>
     );
 
