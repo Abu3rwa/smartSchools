@@ -203,8 +203,11 @@ export const createAdminSummaryService = ({
                 classes: classRows.length,
                 classSubjects: subjectRows.length,
                 withEvidence,
-                withoutEvidence: subjectRows.length - withEvidence,
-                classesWithoutEvidence: classRows.filter((classRow) => !classRow.hasEvidence).length
+                // One that could not be read is not known to be without evidence.
+                withoutEvidence: subjectRows.filter((row) => !row.hasEvidence && !row.unavailable).length,
+                classesWithoutEvidence: classRows.filter((classRow) => (
+                    !classRow.hasEvidence && !classRow.subjects.some((row) => row.unavailable)
+                )).length
             }
         };
     };

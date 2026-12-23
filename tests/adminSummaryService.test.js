@@ -230,6 +230,7 @@ test('a pair that fails is marked and one that is not allowed is left out; the r
 
     assert.deepEqual(summary.classes.map((row) => row.className), ['Grade 5-Z']);
     assert.deepEqual(summary.classes[0].subjects.map((row) => [row.subjectId, row.unavailable === true]), [['ela', false], ['math', true]]);
+    assert.equal(summary.totals.withoutEvidence, 0);
     assert.deepEqual(summary.period, { id: 'full_year' });
     await assert.rejects(buildService({
         ...options, classes: [classDoc('c1', 'Grade 5-Z', 5, 'Z', ['math'])]
