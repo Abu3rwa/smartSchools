@@ -38,6 +38,8 @@ import NextClassCard from './NextClassCard';
 import QuickLinks from './QuickLinks';
 import { CardSkeleton, LoadError } from './StatusBlocks';
 import SupportCard from './SupportCard';
+import '@fontsource-variable/dm-sans';
+import '@fontsource-variable/inter';
 import './ImprovementDashboard.css';
 
 const LiveGroupDialog = lazy(() => import('./LiveGroupDialog'));
