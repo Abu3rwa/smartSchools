@@ -15,9 +15,9 @@ const req = {
     user: { _id: 'user-1', role: 'teacher' }
 };
 
-const build = ({ students = [], assertAccess = async () => {}, loadUnit = async () => unit } = {}) => {
+const build = ({ students = [], groups = [], assertAccess = async () => {}, loadUnit = async () => unit } = {}) => {
     const service = createStandardLiveGroupService({
-        models: { Student: { find: () => chain(students) } },
+        models: { Student: { find: () => chain(students) }, LiveGroup: { find: () => chain(groups) } },
         loadUnit,
         assertAccess
     });
@@ -45,13 +45,27 @@ test('maps students to their app accounts and lists those without one', async ()
     const result = await service.getMembers({ ...baseArgs, studentIds: ['s1', 's2', 's3'] });
 
     assert.deepEqual(result.userStudentIds, ['u1', 'u3']);
+    assert.deepEqual(result.members, [
+        { userId: 'u1', name: 'Aisha Khan', groupName: '' },
+        { userId: 'u3', name: 'Cyra', groupName: '' }
+    ]);
     assert.deepEqual(result.skipped, [{ id: 's2', name: 'Bilal Omar' }]);
+});
+
+test('names the live group a student is already in, and the names in use', async () => {
+    const service = build({
+        students: [{ _id: 's1', user: 'u1', firstName: 'Aisha', lastName: 'Khan' }],
+        groups: [{ name: 'Group 1', studentIds: ['u1', 'u9'] }]
+    });
+    const result = await service.getMembers({ ...baseArgs, studentIds: ['s1'] });
+    assert.equal(result.members[0].groupName, 'Group 1');
+    assert.deepEqual(result.groupNames, ['Group 1']);
 });
 
 test('a student missing from the school is reported, not dropped', async () => {
     const service = build({ students: [] });
     const result = await service.getMembers({ ...baseArgs, studentIds: ['ghost'] });
-    assert.deepEqual(result.userStudentIds, []);
+    assert.deepEqual(result.members, []);
     assert.deepEqual(result.skipped, [{ id: 'ghost', name: 'Student' }]);
 });
 
@@ -60,7 +74,7 @@ test('deduplicates repeated user accounts and blanks', async () => {
         students: [{ _id: 's1', user: 'u1', firstName: 'A', lastName: 'K' }]
     });
     const result = await service.getMembers({ ...baseArgs, studentIds: ['s1', 's1', '', 's1'] });
-    assert.deepEqual(result.userStudentIds, ['u1']);
+    assert.deepEqual(result.members.map((member) => member.userId), ['u1']);
     assert.deepEqual(result.skipped, []);
 });
 

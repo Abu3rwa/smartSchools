@@ -1,3 +1,4 @@
+import LiveGroup from '../../models/LiveGroup.js';
 import Student from '../../models/Student.js';
 import {
     loadUnitForRequest,
@@ -17,10 +18,11 @@ const displayName = (student) => [student?.firstName, student?.lastName]
 /**
  * Turns the Academic Excellence (Student) ids a teacher picked into the User ids
  * a Live Lesson group is built from. A student with no app account is reported
- * back so the teacher sees who was not added — never dropped silently.
+ * back so the teacher sees who was not added — never dropped silently. A student
+ * can be in one live group per class, so each one comes with the group they have.
  */
 export const createStandardLiveGroupService = ({
-    models = { Student },
+    models = { LiveGroup, Student },
     loadUnit = loadUnitForRequest,
     assertAccess = assertClassSubjectStaffAccess,
     resolveTeacher = resolveTeacherProfile,
@@ -45,14 +47,20 @@ export const createStandardLiveGroupService = ({
         });
 
         const ids = [...new Set((Array.isArray(studentIds) ? studentIds : []).map(toId).filter(Boolean))];
-        const students = ids.length
-            ? await models.Student.find({ _id: { $in: ids }, school: req.schoolId })
-                .select('user firstName lastName')
-                .lean()
-            : [];
+        const [students, groups] = ids.length
+            ? await Promise.all([
+                models.Student.find({ _id: { $in: ids }, school: req.schoolId })
+                    .select('user firstName lastName')
+                    .lean(),
+                models.LiveGroup.find({ school: req.schoolId, classId }).select('name studentIds').lean()
+            ])
+            : [[], []];
+        const groupByUser = new Map(groups.flatMap((group) => (
+            (group.studentIds || []).map((userId) => [toId(userId), group.name])
+        )));
         const byId = new Map(students.map((student) => [toId(student._id), student]));
 
-        const userStudentIds = [];
+        const members = [];
         const seenUsers = new Set();
         const skipped = [];
 
@@ -62,14 +70,23 @@ export const createStandardLiveGroupService = ({
             if (userId) {
                 if (!seenUsers.has(userId)) {
                     seenUsers.add(userId);
-                    userStudentIds.push(userId);
+                    members.push({
+                        userId,
+                        name: displayName(student) || 'Student',
+                        groupName: groupByUser.get(userId) || ''
+                    });
                 }
             } else {
                 skipped.push({ id, name: displayName(student) || 'Student' });
             }
         }
 
-        return { userStudentIds, skipped };
+        return {
+            userStudentIds: members.map((member) => member.userId),
+            members,
+            skipped,
+            groupNames: groups.map((group) => group.name)
+        };
     };
 
     return { getMembers };

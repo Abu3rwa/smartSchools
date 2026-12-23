@@ -6,10 +6,13 @@ import liveGroupService from '../../../../../services/liveGroupService';
 
 const MAX_GROUP_NAME_LENGTH = 60;
 
-const defaultGroupName = (t, target) => t('liveGroup.defaultName', {
-  code: target.standardCode || target.standardName || '',
-  date: new Date().toISOString().slice(0, 10)
-});
+// Students see this name, so it says nothing about support or the standard.
+const freeGroupName = (t, taken) => {
+  const used = new Set(taken);
+  let number = 1;
+  while (used.has(t('liveGroup.defaultName', { number }))) number += 1;
+  return t('liveGroup.defaultName', { number });
+};
 
 /**
  * Turns the students who have not met a standard into a live-lesson group.
@@ -21,7 +24,8 @@ const LiveGroupModal = ({ target, t, onClose }) => {
   const [members, setMembers] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [name, setName] = useState(() => defaultGroupName(t, target));
+  const [name, setName] = useState('');
+  const [chosen, setChosen] = useState(() => new Set());
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const dialogRef = useRef(null);
@@ -47,10 +51,9 @@ const LiveGroupModal = ({ target, t, onClose }) => {
       })
       .then((data) => {
         if (cancelled) return;
-        setMembers({
-          userStudentIds: Array.isArray(data?.userStudentIds) ? data.userStudentIds : [],
-          skipped: Array.isArray(data?.skipped) ? data.skipped : []
-        });
+        setMembers(data);
+        setName(freeGroupName(t, data.groupNames));
+        setChosen(new Set(data.members.filter((member) => !member.groupName).map((member) => member.userId)));
         setLoading(false);
       })
       .catch(() => {
@@ -66,10 +69,16 @@ const LiveGroupModal = ({ target, t, onClose }) => {
 
   if (!target) return null;
 
-  const userStudentIds = members?.userStudentIds || [];
+  const students = members?.members || [];
   const skipped = members?.skipped || [];
-  const canMake = !loading && !loadError && userStudentIds.length > 0
+  const canMake = !loading && !loadError && chosen.size > 0
     && name.trim().length > 0 && !saving;
+
+  const toggle = (userId) => setChosen((previous) => {
+    const next = new Set(previous);
+    if (!next.delete(userId)) next.add(userId);
+    return next;
+  });
 
   const makeGroup = async () => {
     if (!canMake) return;
@@ -79,7 +88,7 @@ const LiveGroupModal = ({ target, t, onClose }) => {
       await liveGroupService.createGroup({
         classId: target.classId,
         name: name.trim(),
-        studentIds: userStudentIds
+        studentIds: [...chosen]
       });
       toast.success(t('liveGroup.made'));
       if (skipped.length > 0) {
@@ -122,7 +131,7 @@ const LiveGroupModal = ({ target, t, onClose }) => {
         {loading && <p className="unit-results-muted">{t('liveGroup.loading')}</p>}
         {!loading && loadError && <p className="unit-results-field-error" role="alert">{loadError}</p>}
 
-        {!loading && !loadError && members && userStudentIds.length === 0 && (
+        {!loading && !loadError && members && students.length === 0 && (
           <p className="unit-results-muted">{t('liveGroup.noneLeft')}</p>
         )}
 
@@ -137,9 +146,25 @@ const LiveGroupModal = ({ target, t, onClose }) => {
           </div>
         )}
 
-        {!loading && !loadError && userStudentIds.length > 0 && (
+        {!loading && !loadError && students.length > 0 && (
           <>
-            <p className="ae-live-group-members">{t('liveGroup.members', { n: userStudentIds.length })}</p>
+            <fieldset className="ae-live-group-list" disabled={saving}>
+              <legend>{t('liveGroup.members', { chosen: chosen.size, total: students.length })}</legend>
+              {students.map((student) => (
+                <label key={student.userId}>
+                  <input
+                    type="checkbox"
+                    checked={chosen.has(student.userId)}
+                    disabled={Boolean(student.groupName)}
+                    onChange={() => toggle(student.userId)}
+                  />
+                  <span>
+                    <bdi>{student.name}</bdi>
+                    {student.groupName && <small>{t('liveGroup.inGroup', { name: student.groupName })}</small>}
+                  </span>
+                </label>
+              ))}
+            </fieldset>
 
             <label className="unit-results-field">
               <span>{t('liveGroup.nameLabel')}</span>
@@ -176,7 +201,7 @@ const LiveGroupModal = ({ target, t, onClose }) => {
           </>
         )}
 
-        {!loading && !loadError && userStudentIds.length === 0 && (
+        {!loading && !loadError && students.length === 0 && (
           <div className="unit-results-modal-actions">
             <button type="button" className="teacher-ae-btn" onClick={onClose}>
               {t('liveGroup.close')}
