@@ -17,6 +17,7 @@ import {
   recheckUsageFor,
   RESPONSE_ACTION_LABEL_KEYS,
   responseActionsFor,
+  runningStage,
   selectBulkMoveOnCandidates,
   selectStartHere,
   sortQueueCards,
@@ -478,6 +479,16 @@ test('no On track while too little of the class has a score', () => {
   const enough = { ...short, coverage: { enough: true, needed: 0, scored: 10, total: 15, minPercent: 60 } };
   assert.equal(laneForStandard({ summary: enough }), 'on_track');
   assert.equal(isBulkMoveOnEligible({ summary: enough }), true);
+});
+
+test('support that is only planned has no running stage', () => {
+  assert.equal(runningStage({ status: 'open', actions: [] }), '');
+  assert.equal(runningStage(null), '');
+  assert.equal(runningStage({
+    status: 'open',
+    actions: [{ type: 'practice' }, { type: 'recheck' }],
+    outcomes: { counts: { practiceNotDone: 1 }, students: [{ outcome: 'practice_not_done' }] }
+  }), 'practice_sent');
 });
 
 test('with too few students assessed the reason says to check the others first', () => {

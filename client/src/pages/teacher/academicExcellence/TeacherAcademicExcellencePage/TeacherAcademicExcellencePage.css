@@ -1013,6 +1013,10 @@
 }
 
 .unit-results-response-callout.tone-whole_class,
+.unit-results-response-callout.tone-running {
+  border-inline-start-color: var(--primary-500);
+}
+
 .unit-results-response-callout.tone-individual {
   border-inline-start-color: var(--mastery-at-risk);
 }
@@ -1043,6 +1047,12 @@
 }
 
 .unit-results-response-callout.tone-whole_class .unit-results-response-icon,
+.unit-results-response-callout.tone-running .unit-results-response-icon,
+.unit-results-response-tag.tone-running {
+  background: color-mix(in srgb, var(--primary-500) 14%, transparent);
+  color: var(--text-accent);
+}
+
 .unit-results-response-callout.tone-individual .unit-results-response-icon {
   background: var(--mastery-at-risk-bg);
   color: var(--mastery-at-risk);

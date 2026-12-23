@@ -1,5 +1,6 @@
 import Class from '../../models/Class.js';
 import CurriculumMap from '../../models/CurriculumMap.js';
+import StandardAssignment from '../../models/StandardAssignment.js';
 import Subject from '../../models/Subject.js';
 import { STUDENT_MESSAGE_KINDS } from '../../constants/curriculumLoop.js';
 import { getTeacherAssignments, resolveTeacherProfile } from '../../helpers/teacherScoping.js';
@@ -67,7 +68,9 @@ const presentSummary = (summary, newestResults) => ({
     missedQuestion: topMissedQuestion(summary)
 });
 
-const presentCycle = (cycle, recentRecipients) => {
+const practiceIdsOf = (cycle) => cycle.actions.filter((action) => action.type === 'practice').map((action) => toId(action.refId));
+
+const presentCycle = (cycle, recentRecipients, dueDates) => {
     const recipientsOf = (kind) => recentRecipients.get(`${cycle.id}:${kind}`) || [];
     return {
         id: cycle.id,
@@ -79,6 +82,7 @@ const presentCycle = (cycle, recentRecipients) => {
         baselineNotYet: cycle.baseline.students.filter((student) => student.level === 'not_yet').length,
         outcomes: cycle.outcomes,
         createdAt: cycle.createdAt,
+        practiceDueAt: practiceIdsOf(cycle).map((id) => dueDates.get(id)).find(Boolean) || null,
         canUndo: Boolean(cycle.canUndo),
         remindedStudentIds: recipientsOf(STUDENT_MESSAGE_KINDS.PRACTICE_REMINDER),
         praisedStudentIds: recipientsOf(STUDENT_MESSAGE_KINDS.WELL_DONE)
@@ -98,7 +102,7 @@ const unitOfMap = (map) => {
  * those services return; it decides nothing itself.
  */
 export const createTeacherSummaryService = ({
-    models = { Class, CurriculumMap, Subject },
+    models = { Class, CurriculumMap, StandardAssignment, Subject },
     results = unitResultsService,
     cycles = reteachCycleService,
     messages = studentMessageService,
@@ -144,6 +148,14 @@ export const createTeacherSummaryService = ({
             .sort((a, b) => a.className.localeCompare(b.className) || a.subjectName.localeCompare(b.subjectName));
     };
 
+    const loadPracticeDueDates = async (req, rounds) => {
+        const ids = rounds.flatMap(practiceIdsOf);
+        if (ids.length === 0) return new Map();
+        const rows = await models.StandardAssignment.find({ _id: { $in: ids }, school: req.schoolId })
+            .select('dueDate').lean();
+        return new Map(rows.map((row) => [toId(row._id), row.dueDate]));
+    };
+
     const loadPair = async ({ req, academicYear, pair }) => {
         const scope = { req, classId: pair.classId, subjectId: pair.subjectId, academicYear };
         // Support rounds belong to a unit, so a class without a map has none.
@@ -153,10 +165,11 @@ export const createTeacherSummaryService = ({
 
         const summaries = unitResults.standardSummaries;
         const newestResults = newestResultByStandard(unitResults.cells);
-        const recentRecipients = await messages.listRecentRecipients({
-            schoolId: req.schoolId,
-            cycleIds: rounds.filter((cycle) => cycle.status === 'open').map((cycle) => cycle.id)
-        });
+        const openRounds = rounds.filter((cycle) => cycle.status === 'open');
+        const [recentRecipients, dueDates] = await Promise.all([
+            messages.listRecentRecipients({ schoolId: req.schoolId, cycleIds: openRounds.map((cycle) => cycle.id) }),
+            loadPracticeDueDates(req, openRounds)
+        ]);
 
         return {
             ...pair,
@@ -164,7 +177,7 @@ export const createTeacherSummaryService = ({
             standards: unitResults.standards,
             standardSummaries: summaries.map((summary) => presentSummary(summary, newestResults)),
             students: unitResults.students.map(({ id, name }) => ({ id, name })),
-            cycles: rounds.map((cycle) => presentCycle(cycle, recentRecipients))
+            cycles: rounds.map((cycle) => presentCycle(cycle, recentRecipients, dueDates))
         };
     };
 

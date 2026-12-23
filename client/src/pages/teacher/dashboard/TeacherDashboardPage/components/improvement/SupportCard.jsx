@@ -9,9 +9,10 @@ import { EmptyNote } from './StatusBlocks';
 const ROUND_LIMIT = 4;
 const STATUS_TONES = {
     ready_to_close: 'emerald',
-    recheck_next: 'amber',
-    recheck_sent: 'blue',
-    practising: 'purple',
+    practice_sent: 'purple',
+    practice_done: 'amber',
+    check_open: 'blue',
+    result_in: 'teal',
     started: 'cyan',
     unknown: 'amber'
 };

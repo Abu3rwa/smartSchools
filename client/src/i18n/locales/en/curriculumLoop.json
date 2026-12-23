@@ -412,8 +412,8 @@
     "flags": {
       "absences": "Absences while this unit ran",
       "absencesShort": "Abs",
-      "support": "Has a support plan",
-      "supportShort": "Plan"
+      "support": "Has a personal support plan. This is not practice sent for a standard.",
+      "supportShort": "Student plan"
     },
     "decision": {
       "title": "Suggested response",
@@ -472,7 +472,7 @@
     },
     "itemAnalysis": {
       "title": "Item analysis",
-      "empty": "No responses yet for this standard.",
+      "empty": "No question-by-question answers for this standard yet.",
       "incorrectSummary": "{{percent}}% incorrect ({{incorrect}} of {{answers}})",
       "mostCommonWrong": "Most common wrong answer: {{answer}}",
       "mostCommonWrongs": "Most common wrong answers: {{answers}}",
@@ -865,7 +865,7 @@
       "readyToClose": "Ready to close",
       "readyToCloseHint": "The supported students met the standard. Close the round.",
       "supportRunning": "Support running",
-      "supportRunningHint": "Students are working through support. Check back after the re-check.",
+      "supportRunningHint": "Students are doing the practice or quick check you sent.",
       "onTrack": "On track",
       "onTrackHint": "No student is not yet secure. Nothing to do.",
       "notEnough": "No scores yet",
@@ -874,7 +874,12 @@
     "why": {
       "notEnough": "No student has a score for this standard yet.",
       "readyToClose": "{{metAfterSupport}} of {{supported}} supported students met the standard.",
-      "supportRunning": "{{supported}} students are in a support round.",
+      "supportRunning_zero": "{{count}} students are getting support now.",
+      "supportRunning_one": "{{count}} student is getting support now.",
+      "supportRunning_two": "{{count}} students are getting support now.",
+      "supportRunning_few": "{{count}} students are getting support now.",
+      "supportRunning_many": "{{count}} students are getting support now.",
+      "supportRunning_other": "{{count}} students are getting support now.",
       "onTrack": "{{met}} of {{assessed}} assessed students met the standard.",
       "wholeClass": "{{notYet}} of {{assessed}} assessed students are not yet secure; the whole class is suggested for reteach.",
       "smallGroup": "{{notYet}} of {{assessed}} assessed students are not yet secure; a small group is suggested.",
@@ -913,6 +918,15 @@
       "teach": "Teach again",
       "quickCheck": "Quick check",
       "planOnly": "Save a plan without sending anything"
+    },
+    "stage": {
+      "practice_sent": "Practice sent",
+      "practice_done": "Practice done",
+      "check_open": "Quick check open",
+      "result_in": "Result in",
+      "ready_to_close": "Ready to close",
+      "started": "Lesson saved",
+      "unknown": "Open to see"
     },
     "oldResult_zero": "The newest result is {{count}} days old. It still counts, but a new check would help.",
     "oldResult_one": "The newest result is {{count}} day old. It still counts, but a new check would help.",

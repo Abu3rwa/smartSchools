@@ -271,17 +271,18 @@
       "support": {
         "title": "Is my support working?",
         "all": "All rounds",
-        "empty": "No support round is open in your current units.",
+        "empty": "No support is running in your current units.",
         "total": "{{met}} of {{supported}}",
         "totalLabel": "supported students have now met the standard",
         "notYet": "Not yet",
         "change": "Not yet: {{before}} before, {{now}} now",
         "status": {
           "ready_to_close": "Ready to close",
-          "recheck_next": "Re-check next",
-          "recheck_sent": "Re-check sent",
-          "practising": "Practising",
-          "started": "Started",
+          "practice_sent": "Practice sent",
+          "practice_done": "Practice done",
+          "check_open": "Quick check open",
+          "result_in": "Result in",
+          "started": "Lesson saved",
           "unknown": "Open to see",
           "closed": "Closed"
         },

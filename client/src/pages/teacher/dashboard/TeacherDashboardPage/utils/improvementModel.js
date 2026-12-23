@@ -5,6 +5,7 @@ import {
     indexCyclesByStandard,
     notYetPercent,
     savedPlanFor,
+    supportStage,
     studentsNeedingHelp
 } from '../../../academicExcellence/TeacherAcademicExcellencePage/utils/decisionQueue.js';
 import { oldResultDays } from '../../../../../utils/resultAge.js';
@@ -16,6 +17,7 @@ import { resolveAnswerOption } from '../../../academicExcellence/TeacherAcademic
 
 const DO_NEXT_LIMIT = 3;
 const MANY_STANDARDS = 2;
+const DAY = 24 * 60 * 60 * 1000;
 
 const hasResults = (entry) => entry.status === 'ready';
 
@@ -123,10 +125,18 @@ const studentsInRounds = (entry, kind, pickStudentIds) => runningRounds(entry).f
     }))
 ));
 
-const owesPractice = (cycle) => without(
-    studentsWithOutcome(cycle, 'practice_not_done'),
-    cycle.remindedStudentIds
-);
+// A reminder helps from the day before the practice is due. Without a due date,
+// students get a day to start.
+const isTimeToRemind = (cycle, now) => {
+    const remindFrom = cycle.practiceDueAt
+        ? new Date(cycle.practiceDueAt).getTime() - DAY
+        : new Date(cycle.createdAt).getTime() + DAY;
+    return !(now < remindFrom);
+};
+
+const owesPractice = (cycle, now = Date.now()) => (isTimeToRemind(cycle, now)
+    ? without(studentsWithOutcome(cycle, 'practice_not_done'), cycle.remindedStudentIds)
+    : []);
 
 const readyForRecheck = (cycle) => (
     cycle.actionTypes.includes('practice') && !cycle.actionTypes.includes('recheck')
@@ -172,14 +182,6 @@ export const selectCheckIns = (classes) => {
         });
 };
 
-const roundStatus = (cycle) => {
-    if (!cycle.outcomes) return 'unknown';
-    if (cycle.outcomes.readyToClose) return 'ready_to_close';
-    if (cycle.actionTypes.includes('recheck')) return 'recheck_sent';
-    if (!cycle.actionTypes.includes('practice')) return 'started';
-    return cycle.outcomes.counts.practiceNotDone > 0 ? 'practising' : 'recheck_next';
-};
-
 /** Students who need this standard now but are in no round for it. */
 const uncoveredBy = (entry, cycle) => studentsNeedingHelp({
     summary: entry.standardSummaries.find((summary) => summary.standardId === cycle.standardId),
@@ -198,7 +200,7 @@ export const summarizeSupport = (classes) => {
         now: cycle.outcomes
             ? cycle.outcomes.students.filter((student) => student.level === 'not_yet').length
             : null,
-        status: roundStatus(cycle),
+        status: supportStage(cycle),
         counts: cycle.outcomes?.counts,
         uncovered: uncoveredBy(entry, cycle)
     })));
@@ -223,7 +225,7 @@ export const selectRounds = (classes) => classes.filter(hasResults)
                 now: cycle.outcomes
                     ? cycle.outcomes.students.filter((student) => student.level === 'not_yet').length
                     : null,
-                status: cycle.status === 'open' ? roundStatus(cycle) : 'closed',
+                status: cycle.status === 'open' ? supportStage(cycle) : 'closed',
                 createdAt: cycle.createdAt,
                 uncovered: cycle.status === 'open' ? uncoveredBy(entry, cycle) : [],
                 students: cycle.studentIds.map((studentId) => ({

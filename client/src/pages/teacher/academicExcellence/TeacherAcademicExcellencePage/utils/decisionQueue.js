@@ -110,6 +110,21 @@ export const stillNotYetAfterRecheck = (cycle) => {
   return outcomes.filter((student) => student?.recheckSubmitted && student?.outcome === 'still_not_yet');
 };
 
+/** How far an open round is, in the order the teacher and students go through it. */
+export const supportStage = (cycle) => {
+  if (!cycle?.outcomes) return 'unknown';
+  if (cycle.outcomes.readyToClose) return 'ready_to_close';
+  const types = actionTypesOf(cycle);
+  if (!types.includes('practice') && !types.includes('recheck')) return 'started';
+  if (count(cycle.outcomes.counts?.practiceNotDone) > 0) return 'practice_sent';
+  const waiting = (cycle.outcomes.students || []).some((student) => student.outcome === 'no_new_evidence');
+  if (!waiting) return 'result_in';
+  return types.includes('recheck') ? 'check_open' : 'practice_done';
+};
+
+/** The stage of the round that is helping students now, or '' when none is. */
+export const runningStage = (cycle) => (isRunning(cycle) ? supportStage(cycle) : '');
+
 const cycleRank = (cycle) => {
   if (cycle.status !== 'open') return 1;
   if (!hasStarted(cycle)) return 2;
@@ -262,7 +277,7 @@ export const whyForStandard = ({ summary, cycle, reteach, masteryThreshold } = {
   if (lane === 'support_running') {
     return {
       key: 'responses.why.supportRunning',
-      values: { supported: count(cycle?.outcomes?.counts?.supported) || (cycle?.studentIds?.length ?? 0) }
+      values: { count: count(cycle?.outcomes?.counts?.supported) || (cycle?.studentIds?.length ?? 0) }
     };
   }
   if (lane === 'on_track') {

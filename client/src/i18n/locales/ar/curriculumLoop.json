@@ -412,8 +412,8 @@
     "flags": {
       "absences": "الغياب خلال مدة الوحدة",
       "absencesShort": "غياب",
-      "support": "لديه خطة دعم",
-      "supportShort": "خطة"
+      "support": "لديه خطة دعم شخصية. وهي ليست تدريبًا أُرسل لمعيار.",
+      "supportShort": "خطة الطالب"
     },
     "decision": {
       "title": "الاستجابة المقترحة",
@@ -472,7 +472,7 @@
     },
     "itemAnalysis": {
       "title": "تحليل الأسئلة",
-      "empty": "لا توجد استجابات لهذا المعيار بعد.",
+      "empty": "لا توجد إجابات مفصّلة حسب السؤال لهذا المعيار بعد.",
       "incorrectSummary": "{{percent}}% إجابة خاطئة ({{incorrect}} من {{answers}})",
       "mostCommonWrong": "الإجابة الخاطئة الأكثر شيوعًا: {{answer}}",
       "mostCommonWrongs": "الإجابات الخاطئة الأكثر شيوعًا: {{answers}}",
@@ -865,7 +865,7 @@
       "readyToClose": "جاهز للإغلاق",
       "readyToCloseHint": "الطلاب المدعومون أتقنوا المعيار. أغلق الجولة.",
       "supportRunning": "الدعم جارٍ",
-      "supportRunningHint": "الطلاب يعملون على الدعم. عد بعد إعادة التحقق.",
+      "supportRunningHint": "الطلاب يعملون على التدريب أو التحقق السريع الذي أرسلته.",
       "onTrack": "على المسار",
       "onTrackHint": "لا يوجد طالب لم يتقن بعد. لا شيء مطلوب.",
       "notEnough": "لا توجد درجات بعد",
@@ -874,7 +874,12 @@
     "why": {
       "notEnough": "لا يملك أي طالب درجة في هذا المعيار بعد.",
       "readyToClose": "{{metAfterSupport}} من {{supported}} طالبًا مدعومًا أتقنوا المعيار.",
-      "supportRunning": "{{supported}} طالبًا في جولة دعم.",
+      "supportRunning_zero": "لا طلاب يتلقون الدعم الآن.",
+      "supportRunning_one": "طالب واحد يتلقى الدعم الآن.",
+      "supportRunning_two": "طالبان يتلقيان الدعم الآن.",
+      "supportRunning_few": "{{count}} طلاب يتلقون الدعم الآن.",
+      "supportRunning_many": "{{count}} طالبًا يتلقون الدعم الآن.",
+      "supportRunning_other": "{{count}} طالب يتلقون الدعم الآن.",
       "onTrack": "{{met}} من {{assessed}} من الطلاب المقيّمين أتقنوا المعيار.",
       "wholeClass": "{{notYet}} من {{assessed}} من الطلاب المقيّمين لم يتقنوا بعد؛ يُقترح إعادة التعليم للصف كله.",
       "smallGroup": "{{notYet}} من {{assessed}} من الطلاب المقيّمين لم يتقنوا بعد؛ تُقترح مجموعة صغيرة.",
@@ -913,6 +918,15 @@
       "teach": "إعادة الشرح",
       "quickCheck": "تحقق سريع",
       "planOnly": "حفظ خطة دون إرسال شيء"
+    },
+    "stage": {
+      "practice_sent": "أُرسل التدريب",
+      "practice_done": "انتهى التدريب",
+      "check_open": "التحقق السريع مفتوح",
+      "result_in": "وصلت النتيجة",
+      "ready_to_close": "جاهز للإغلاق",
+      "started": "حُفظ الدرس",
+      "unknown": "افتح للعرض"
     },
     "oldResult_zero": "أحدث نتيجة عمرها {{count}} يوم. ما زالت محسوبة، لكن من الأفضل إجراء تحقق جديد.",
     "oldResult_one": "أحدث نتيجة عمرها {{count}} يوم. ما زالت محسوبة، لكن من الأفضل إجراء تحقق جديد.",

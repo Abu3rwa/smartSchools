@@ -47,6 +47,7 @@ import {
   buildQueueCards,
   buildRecheckUsage,
   indexCyclesByStandard,
+  runningStage,
   selectBulkMoveOnCandidates,
   selectStartHere,
   studentsNeedingHelp
@@ -1133,6 +1134,7 @@ const UnitResultsTab = ({
 
       <CellDrawer
         target={drawerTarget}
+        supportStage={runningStage(cycleByStandard.get(String(drawerTarget.standard.id)))}
         mode={levelMode}
         levelCount={levelCount}
         policy={results?.policy}

@@ -58,6 +58,7 @@ const setup = (options = {}) => {
         models: {
             Class: track('class', options.classes || [{ _id: 'class-1', name: 'Grade 5-R' }]),
             Subject: track('subject', [{ _id: 'english', name: 'English' }]),
+            StandardAssignment: track('practice', options.practice || []),
             CurriculumMap: track('map', options.maps || [{
                 classId: 'class-1',
                 subject: 'english',
@@ -189,6 +190,14 @@ test('the missed question comes from the not-yet group, with the usual wrong ans
         text: 'Mostly about?', missed: 4, answered: 5, group: 'not_yet',
         commonWrongOption: 'B', options: [{ label: 'B', text: 'A detail' }]
     });
+});
+
+test('an open round says when its practice is due, read inside the school', async () => {
+    const dueDate = new Date('2026-12-30T00:00:00Z');
+    const { service, queries } = setup({ cycles: [openCycle], practice: [{ _id: 'assignment-1', dueDate }] });
+    const { classes: [entry] } = await service.getSummary({ req: request() });
+    assert.equal(entry.cycles[0].practiceDueAt, dueDate);
+    assert.deepEqual(queries.practice, { _id: { $in: ['assignment-1'] }, school: 'school-1' });
 });
 
 test('each standard says how old its newest result is and whether to assess the others first', async () => {

@@ -166,17 +166,36 @@ test('students already messaged are not suggested again', () => {
     assert.deepEqual(selectCheckIns([entry]).map((item) => item.studentId), ['s2']);
 });
 
+test('a reminder waits until the day before the practice is due', () => {
+    const inDays = (days) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+    const reminders = (overrides) => {
+        const entry = classEntry({ cycles: [cycle({ createdAt: inDays(0), ...overrides })] });
+        return selectCheckIns([entry]).filter((item) => item.kind === 'remind').length;
+    };
+    assert.equal(reminders({ practiceDueAt: inDays(7) }), 0);
+    assert.equal(reminders({ practiceDueAt: inDays(0.5) }), 1);
+    assert.equal(reminders({ practiceDueAt: inDays(-2) }), 1);
+    assert.equal(reminders({}), 0);
+    assert.equal(reminders({ createdAt: inDays(-2) }), 1);
+});
+
 test('support totals and rounds come from the recorded outcomes', () => {
     const { rounds, supported, met } = summarizeSupport([classEntry({ cycles: [cycle()] })]);
     assert.deepEqual([supported, met], [3, 1]);
-    assert.deepEqual([rounds[0].title, rounds[0].before, rounds[0].now, rounds[0].status], ['Main idea', 3, 2, 'practising']);
+    assert.deepEqual([rounds[0].title, rounds[0].before, rounds[0].now, rounds[0].status], ['Main idea', 3, 2, 'practice_sent']);
 });
 
 test('a round status follows its last step, and unknown outcomes are not shown as zero', () => {
     const statusOf = (overrides) => summarizeSupport([classEntry({ cycles: [cycle(overrides)] })]).rounds[0];
     const done = { ...cycle().outcomes, counts: { supported: 3, metAfterSupport: 1, practiceNotDone: 0 } };
-    assert.equal(statusOf({ outcomes: done }).status, 'recheck_next');
-    assert.equal(statusOf({ outcomes: done, actionTypes: ['practice', 'recheck'] }).status, 'recheck_sent');
+    const students = (...outcomes) => outcomes.map((outcome, index) => ({ studentId: `s${index}`, outcome, level: 'not_yet' }));
+    const both = ['practice', 'recheck'];
+    assert.equal(statusOf({ outcomes: cycle().outcomes, actionTypes: both }).status, 'practice_sent');
+    assert.equal(statusOf({ outcomes: done }).status, 'practice_done');
+    assert.equal(statusOf({ outcomes: done, actionTypes: both }).status, 'check_open');
+    assert.equal(statusOf({
+        outcomes: { ...done, students: students('still_not_yet', 'met_after_support') }, actionTypes: both
+    }).status, 'result_in');
     assert.equal(statusOf({ outcomes: done, actionTypes: ['reteach_lesson'] }).status, 'started');
     assert.equal(statusOf({ outcomes: { ...done, readyToClose: true } }).status, 'ready_to_close');
     assert.deepEqual([statusOf({ outcomes: null }).status, statusOf({ outcomes: null }).now], ['unknown', null]);

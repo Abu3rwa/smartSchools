@@ -18,6 +18,7 @@ import {
   RESPONSE_ACTION_LABEL_KEYS,
   primaryActionFor,
   responseActionsFor,
+  runningStage,
   stillNotYetAfterRecheck,
   summaryCounts
 } from '../utils/decisionQueue';
@@ -140,6 +141,7 @@ const StandardDecisionCard = ({
     }
   };
 
+  const stage = lane === 'support_running' ? runningStage(cycle) : '';
   const canRespond = !readOnly && assessed > 0;
   const oldDays = assessed > 0 ? oldResultDays(lastResultAt, { weeks: staleWeeks }) : 0;
   const afterRecheckNotYet = cycle?.status === 'open' ? stillNotYetAfterRecheck(cycle).length : 0;
@@ -240,7 +242,21 @@ const StandardDecisionCard = ({
         </div>
       )}
 
-      {assessed === 0 ? (
+      {stage && (
+        <div className="unit-results-response-callout tone-running">
+          <span className="unit-results-response-icon" aria-hidden="true">
+            <HiOutlineUserGroup />
+          </span>
+          <div className="unit-results-response-body">
+            <div className="unit-results-response-top">
+              <span className="unit-results-response-label">{t('responses.lanes.supportRunning')}</span>
+              <span className="unit-results-response-tag tone-running">{t(`responses.stage.${stage}`)}</span>
+            </div>
+            <p className="unit-results-response-text">{t(why.key, why.values)}</p>
+          </div>
+        </div>
+      )}
+      {!stage && (assessed === 0 ? (
         <p className="unit-results-muted">{t('unitResults.decision.noEvidenceYet')}</p>
       ) : (
         <div className={`unit-results-response-callout tone-${decision.tone}`}>
@@ -265,7 +281,7 @@ const StandardDecisionCard = ({
             )}
           </div>
         </div>
-      )}
+      ))}
 
       {canRespond && (
         <div
@@ -487,7 +503,7 @@ const StandardDecisionCard = ({
         </section>
       )}
 
-      {why && !summary?.assessOthersFirst && (
+      {why && !stage && !summary?.assessOthersFirst && (
         <p className="unit-results-why">
           <span className="unit-results-why-label">{t('responses.whyLabel')}</span>{' '}
           {t(why.key, why.values)}

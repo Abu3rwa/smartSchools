@@ -67,6 +67,7 @@ const CellDrawerBody = ({
   onFlagQuestion,
   onRetryHistory,
   canManageEvidence = false,
+  supportStage = '',
   evidenceBusyId = '',
   flagBusyKey = '',
   teacherCheckBusy = false,
@@ -190,17 +191,21 @@ const CellDrawerBody = ({
     moreActions.push({ key: 'override', label: t('unitResults.drawer.override'), onClick: onOverride });
   }
 
+  // Help that is already on its way replaces the class suggestion.
+  const suggestion = supportStage
+    ? { short: t('responses.lanes.supportRunning'), full: t(`responses.stage.${supportStage}`) }
+    : { short: t(`unitResults.responseTag.${summary?.decision || 'none'}`), full: t(decision.labelKey) };
   const wholeClass = {
     summary: share.percent === null
       ? t('unitResults.drawer.wholeClassNone')
       : t('unitResults.drawer.wholeClassLine', {
         percent: share.percent,
-        suggestion: t(`unitResults.responseTag.${summary?.decision || 'none'}`)
+        suggestion: suggestion.short
       }),
     detail: share.percent === null
       ? t('unitResults.decision.noEvidenceYet')
       : t('unitResults.drawer.wholeClassDetail', { met: share.met, assessed }),
-    suggestion: t(decision.labelKey)
+    suggestion: suggestion.full
   };
 
   const heading = (
