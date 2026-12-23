@@ -293,6 +293,8 @@ const CellDrawerBody = ({
             passMark={passMarkFor(standard)}
             metaLine={metaLine}
             lowerPrecision={isLowerPrecision(latest?.precision)}
+            reported={reported}
+            language={language}
           />
 
           <NextStepCard

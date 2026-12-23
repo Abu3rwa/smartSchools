@@ -1,4 +1,5 @@
 import InfoTip from './InfoTip';
+import ReportBasis from './ReportBasis';
 import ScoreBar from './ScoreBar';
 
 const REPORTED_SYMBOLS = {
@@ -22,7 +23,9 @@ const StatusSummary = ({
   percent = null,
   passMark,
   metaLine = '',
-  lowerPrecision = false
+  lowerPrecision = false,
+  reported = null,
+  language = 'en'
 }) => {
   const scoreLabel = percent === null
     ? ''
@@ -59,6 +62,7 @@ const StatusSummary = ({
           {reportBadges.map((badge) => (
             <span key={badge.tone} className="ae-level-chip-badge">{t(badge.labelKey)}</span>
           ))}
+          <ReportBasis reported={reported} t={t} language={language} />
         </div>
       </div>
 

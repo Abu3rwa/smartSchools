@@ -24,7 +24,10 @@ import {
   levelPresentation,
   meetsAnchor,
   reportedBadges,
+  reportedBasisLines,
+  reportedCellCaption,
   reportedCellMarker,
+  reportedDrawerDetail,
   reportedLevelPresentation,
   reportedLevelValue,
   resolveUnitSelection,
@@ -161,6 +164,64 @@ test('the cell shows one short marker, preferring the teacher\'s own decision th
   );
   assert.equal(reportedCellMarker({ needsConfirmation: true }).shortKey, 'unitResults.reported.shortConfirm');
   assert.equal(reportedCellMarker({ overridden: true }).shortKey, 'unitResults.reported.shortOverridden');
+});
+
+const reportedCell = (level, percent, extra = {}, basis = {}) => ({
+  level,
+  ...extra,
+  basis: {
+    percent,
+    method: 'latest',
+    correct: 8,
+    total: 10,
+    unitemised: false,
+    sources: [{ title: 'Grammar quiz', sourceType: 'in_app_quiz', date: '2026-12-10T08:00:00Z' }],
+    ...basis
+  }
+});
+
+test('a reported cell shows the percent cut down, never rounded up', () => {
+  assert.deepEqual(reportedCellCaption(reportedCell(2, 79.6)), { tone: 'percent', percent: 79 });
+  assert.equal(reportedCellCaption(reportedCell(3, 80)).percent, 80);
+  assert.equal(reportedCellCaption(reportedCell(3, 99)).percent, 99);
+});
+
+test('override, check, practice and teacher score replace the percent', () => {
+  const t = (key) => key;
+  const overridden = reportedCell(3, 62, { overridden: true });
+  assert.equal(reportedCellCaption(overridden).labelKey, 'unitResults.reported.shortOverridden');
+  assert.deepEqual(reportedBasisLines(overridden, t), []);
+  assert.equal(reportedDrawerDetail(overridden), null);
+
+  const check = reportedCell(3, 86, { needsConfirmation: true });
+  assert.equal(reportedCellCaption(check).labelKey, 'unitResults.reported.shortConfirm');
+  assert.ok(reportedBasisLines(check, t).includes('unitResults.reported.percentLine'));
+
+  assert.equal(
+    reportedCellCaption({ level: null, basis: null }, { hasEvidence: true }).labelKey,
+    'unitResults.reported.shortPractice'
+  );
+  assert.equal(reportedCellCaption({ level: null, basis: null }), null);
+
+  const teacher = reportedCell(3, 80, {}, { teacherScoreOnly: true });
+  assert.equal(reportedCellCaption(teacher).labelKey, 'unitResults.reported.teacherScore');
+  assert.equal(reportedBasisLines(teacher, t).includes('unitResults.reported.percentLine'), false);
+});
+
+test('the tooltip names the method and the latest work', () => {
+  const t = (key, values) => (values ? `${key} ${Object.values(values).join(' ')}` : key);
+  const lines = reportedBasisLines(reportedCell(3, 86, {}, { method: 'median_last_3' }), t, 'en');
+  assert.deepEqual(lines, [
+    'unitResults.reported.percentLine 86',
+    'unitResults.reported.method.median_last_3',
+    'unitResults.reported.latestWork Grammar quiz, Dec 10'
+  ]);
+});
+
+test('the drawer warns under 5 questions only when every mark has its questions', () => {
+  assert.equal(reportedDrawerDetail(reportedCell(3, 100, {}, { correct: 4, total: 4 })).fewQuestions, 4);
+  assert.equal(reportedDrawerDetail(reportedCell(3, 80, {}, { total: 5 })).fewQuestions, null);
+  assert.equal(reportedDrawerDetail(reportedCell(3, 80, {}, { total: 3, unitemised: true })).fewQuestions, null);
 });
 
 test('the unit option label exposes title and weeks without throwing', () => {

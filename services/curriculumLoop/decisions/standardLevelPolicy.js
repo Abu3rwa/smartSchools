@@ -167,6 +167,7 @@ const buildOccasions = (rows) => {
                 percent,
                 scale4: scale4Of(occasionRows),
                 points: occasionRows.reduce((sum, row) => sum + pointsOf(row), 0),
+                rows: occasionRows,
                 latestRow: occasionRows.slice().sort((a, b) => rowTime(b) - rowTime(a))[0]
             };
         })
@@ -195,6 +196,44 @@ const aggregatePercent = (occasions, resolved) => {
         return Math.max(percents[percents.length - 1], percents[percents.length - 2]);
     }
     return percents[percents.length - 1];
+};
+
+// Which occasions aggregatePercent() read, so the teacher sees the same work.
+const occasionsUsed = (occasions, resolved) => {
+    if (resolved.aggregation === 'median_last_3') return { method: 'median_last_3', used: occasions.slice(-3) };
+    if (resolved.aggregation === 'decaying_average') return { method: 'decaying_average', used: occasions };
+    const latest = occasions[occasions.length - 1];
+    if (resolved.reassessmentScoring === 'highest_of_last_two' && occasions.length >= 2) {
+        const previous = occasions[occasions.length - 2];
+        return { method: 'highest_of_last_two', used: [previous.percent > latest.percent ? previous : latest] };
+    }
+    return { method: 'latest', used: [latest] };
+};
+
+const reportDetail = (rows) => {
+    let correct = 0;
+    let total = 0;
+    let unitemised = false;
+    const sources = new Map();
+    for (const row of [...rows].sort((a, b) => rowTime(b) - rowTime(a))) {
+        const questions = Array.isArray(row.questions) ? row.questions : [];
+        if (questions.length === 0) unitemised = true;
+        correct += questions.filter((question) => question?.isCorrect === true).length;
+        total += questions.length;
+        const key = `${row.sourceType || ''}:${row.sourceId || row.sourceTitle || ''}`;
+        if (!sources.has(key)) {
+            sources.set(key, { title: row.sourceTitle || '', sourceType: row.sourceType || null, date: row.date || null });
+        }
+    }
+    const teacherScores = rows.filter((row) => row.sourceType === 'teacher_check').length;
+    return {
+        correct,
+        total,
+        unitemised,
+        sources: [...sources.values()],
+        teacherScoreOnly: teacherScores === rows.length,
+        includesTeacherScore: teacherScores > 0
+    };
 };
 
 // A teacher quick score is a 0–4 level judgement, not an accuracy. Its stored
@@ -268,6 +307,8 @@ export const reportedLevelFor = ({ evidenceRows = [], standard = {}, policy = {}
         }
     }
 
+    const { method, used } = occasionsUsed(occasions, resolved);
+
     return {
         level,
         provisional: false,
@@ -275,12 +316,15 @@ export const reportedLevelFor = ({ evidenceRows = [], standard = {}, policy = {}
         scoredPoints,
         occasions: occasions.length,
         basis: {
-            percent: Math.round(aggregate * 100) / 100,
+            // Cut, not rounded: 79.996 must not read as 80 beside a level below Meets.
+            percent: Math.floor(aggregate * 100 + 1e-6) / 100,
             scale4: latest.scale4,
             date: latest.latestRow?.date || null,
             sourceTitle: latest.latestRow?.sourceTitle || '',
             precision: latest.latestRow?.precision || null,
-            aggregation: resolved.aggregation
+            aggregation: resolved.aggregation,
+            method,
+            ...reportDetail(used.flatMap((occasion) => occasion.rows))
         }
     };
 };

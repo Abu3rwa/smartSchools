@@ -4,6 +4,8 @@ import {
   scoreCellDescription,
   scoreCellPresentation,
   reportedBadges,
+  reportedBasisLines,
+  reportedCellCaption,
   reportedCellMarker,
   reportedLevelPresentation,
   reportedLevelValue,
@@ -31,6 +33,7 @@ const StatusCell = ({
   tabIndex,
   score,
   scoreDisplay,
+  language = 'en',
   t,
   onOpen
 }) => {
@@ -83,11 +86,12 @@ const StatusCell = ({
   const label = t(presentation.labelKey);
   const supportLabel = support ? t(supportOutcomeLabelKey(support.outcome)) : '';
   const badges = reportedMode ? reportedBadges(reported || {}) : [];
-  const marker = reportedMode
-    ? reportedCellMarker(reported || {}, { hasEvidence: level !== 'no_evidence' })
-    : null;
+  const hasEvidence = level !== 'no_evidence';
+  const marker = reportedMode ? reportedCellMarker(reported || {}, { hasEvidence }) : null;
   const markerLabel = marker && !badges.some((badge) => badge.tone === marker.tone) ? t(marker.labelKey) : '';
-  const title = [label, ...badges.map((badge) => t(badge.labelKey)), markerLabel, reported?.overrideReason, supportLabel]
+  const caption = reportedMode ? reportedCellCaption(reported || {}, { hasEvidence }) : null;
+  const basisLines = reportedMode ? reportedBasisLines(reported || {}, t, language) : [];
+  const title = [label, ...badges.map((badge) => t(badge.labelKey)), markerLabel, ...basisLines, reported?.overrideReason, supportLabel]
     .filter(Boolean)
     .join(' · ');
   const ariaLabel = [
@@ -96,6 +100,7 @@ const StatusCell = ({
     label,
     ...badges.map((badge) => t(badge.labelKey)),
     markerLabel,
+    ...basisLines,
     supportLabel
   ].filter(Boolean).join(', ');
   const className = reportedMode
@@ -132,9 +137,9 @@ const StatusCell = ({
           {support && <span className="ae-cell-support" aria-hidden="true" />}
           {symbol}
         </span>
-        {marker && (
-          <span className={`ae-cell-caption is-${marker.tone}`} aria-hidden="true">
-            {t(marker.shortKey || marker.labelKey)}
+        {caption && (
+          <span className={`ae-cell-caption is-${caption.tone}`} aria-hidden="true">
+            {caption.labelKey ? t(caption.labelKey) : <bdi dir="ltr">{caption.percent}%</bdi>}
           </span>
         )}
       </span>

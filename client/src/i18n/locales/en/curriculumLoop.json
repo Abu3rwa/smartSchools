@@ -263,7 +263,6 @@
     "updating": "Showing your last results. Updating…",
     "tab": "Unit results",
     "title": "Unit results",
-    "subtitle": "Standards mastery for this unit, with a suggested next step per standard.",
     "refresh": "Refresh",
     "retry": "Try again",
     "loading": "Loading unit results…",
@@ -307,7 +306,6 @@
     },
     "all": {
       "title": "All standards",
-      "subtitle": "Every standard with evidence for this class, across units.",
       "noMapHint": "No map yet — import your curriculum map. Standards with evidence are shown below.",
       "empty": "No standards have evidence for this class yet.",
       "emptyHint": "Link a standards test or tag quiz questions with standards, then check back.",
@@ -358,7 +356,6 @@
     },
     "mode": {
       "label": "Level view",
-      "current": "Current status (for teaching)",
       "currentShort": "Current status",
       "reported": "Reported level",
       "reportedCaption": "Reported level · for the academic year",
@@ -382,7 +379,24 @@
       "shortOverridden": "Manual",
       "legendConfirm": "Big jump from the last level",
       "practiceOnly": "Practice only – nothing on the report card yet",
-      "shortPractice": "Practice"
+      "shortPractice": "Practice",
+      "teacherScore": "Teacher score",
+      "percentLine": "{{percent}}% on report card work",
+      "method": {
+        "latest": "Latest result",
+        "highest_of_last_two": "Better of the last two results",
+        "median_last_3": "Median of the last 3 results",
+        "decaying_average": "Weighted average; newer results count more"
+      },
+      "includesTeacherScore": "Includes a teacher score",
+      "latestWork": "Latest: {{work}}",
+      "bestWork": "From: {{work}}",
+      "correctOf": "{{correct}} of {{total}} questions correct",
+      "someUnitemised": "Some marks have no question detail",
+      "workUsed": "Work used",
+      "basedOnOne": "Based on only {{n}} question",
+      "basedOnTwo": "Based on only {{n}} questions",
+      "basedOnFew": "Based on only {{n}} questions"
     },
     "reportedLevels": {
       "none": "No level",
@@ -647,6 +661,10 @@
         "practiceOnly": "No report level yet: nothing that counts toward the year has checked this standard. The status comes from practice work: {{latestSource}} on {{latestDate}}.",
         "statusAhead": "Report level is {{level}} from {{reportSource}} on {{reportDate}} ({{reportPercent}}%), which counts toward the year. Status is Met because the latest work, {{latestSource}} on {{latestDate}}, scored {{latestPercent}}%.",
         "statusBehind": "Report level is {{level}} from {{reportSource}} on {{reportDate}} ({{reportPercent}}%). Status is Not yet because the latest work, {{latestSource}} on {{latestDate}}, scored {{latestPercent}}%.",
+        "statusAheadCombined": "Report level is {{level}} ({{reportPercent}}%), combined from several results; the newest is {{reportSource}} on {{reportDate}}. Status is Met because the latest work, {{latestSource}} on {{latestDate}}, scored {{latestPercent}}%.",
+        "statusBehindCombined": "Report level is {{level}} ({{reportPercent}}%), combined from several results; the newest is {{reportSource}} on {{reportDate}}. Status is Not yet because the latest work, {{latestSource}} on {{latestDate}}, scored {{latestPercent}}%.",
+        "statusAheadTeacher": "Report level is {{level}} from a teacher score on {{reportDate}}. Status is Met because the latest work, {{latestSource}} on {{latestDate}}, scored {{latestPercent}}%.",
+        "statusBehindTeacher": "Report level is {{level}} from a teacher score on {{reportDate}}. Status is Not yet because the latest work, {{latestSource}} on {{latestDate}}, scored {{latestPercent}}%.",
         "overridden": "Report level {{level}} was set by a teacher. Status comes from the latest work, {{latestSource}} on {{latestDate}} ({{latestPercent}}%)."
       },
       "trendKey": {
@@ -684,7 +702,6 @@
       "exceeds": "a perfect test or a teacher score of 4"
     },
     "teaching": {
-      "hint": "New scoring: each standard uses the latest work on it, pooled into a 0–4 score. Faded cells are old work.",
       "status": {
         "notYet": "Not yet",
         "approaching": "Approaching",
@@ -715,6 +732,7 @@
       "ageWeeksShort": "{{count}}w",
       "sourcesOf": "{{used}} of {{requested}} sources",
       "sourcesLabel": "Sources counted",
+      "sourcesShort": "Sources",
       "sourcesOption": "Last {{count}}",
       "sourcesHint": "Changes what you see only. Support rounds use the school's setting.",
       "trend": "Score over time",

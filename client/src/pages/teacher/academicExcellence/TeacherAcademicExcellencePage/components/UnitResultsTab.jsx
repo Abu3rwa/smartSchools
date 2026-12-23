@@ -1031,6 +1031,7 @@ const UnitResultsTab = ({
         levelCount={levelCount}
         developingPercent={levelBands(results?.policy).developing}
         teachingStatus={results?.teachingStatus || null}
+        language={i18n.language}
         t={t}
         onOpenCell={openCell}
         onOpenStudent={canRespond ? openStudentHelp : undefined}
@@ -1061,7 +1062,6 @@ const UnitResultsTab = ({
       <ResultsToolbar
         t={t}
         title={allStandards ? t('unitResults.all.title') : t('unitResults.title')}
-        subtitle={allStandards ? t('unitResults.all.subtitle') : t('unitResults.subtitle')}
         classOptions={classOptions}
         subjectOptions={subjectOptions}
         selectedClassId={classId}

@@ -184,6 +184,8 @@ const TeachingDrawerContent = ({
         staleWeeks={staleWeeks}
         reportLabelKey={report.labelKey}
         reportBadges={reportedBadges(cell?.reported || {})}
+        reported={cell?.reported || null}
+        language={language}
       />
 
       {gap && (

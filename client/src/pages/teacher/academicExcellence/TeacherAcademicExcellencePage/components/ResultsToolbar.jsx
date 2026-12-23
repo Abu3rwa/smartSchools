@@ -17,7 +17,6 @@ const optionText = (unit, currentUnitKey, t) => {
 const ResultsToolbar = ({
   t,
   title,
-  subtitle,
   classOptions,
   subjectOptions,
   selectedClassId,
@@ -39,9 +38,7 @@ const ResultsToolbar = ({
 
   return (
     <header className="ae-toolbar">
-      <div className="ae-toolbar-title">
-        <h1 title={subtitle}>{title}</h1>
-      </div>
+      <h1 className="ae-page-title">{title}</h1>
 
       <div className="ae-toolbar-scope">
         <select

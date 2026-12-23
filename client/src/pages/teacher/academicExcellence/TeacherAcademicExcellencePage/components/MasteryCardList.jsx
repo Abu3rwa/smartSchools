@@ -1,5 +1,7 @@
 import {
   isAlmostThere,
+  reportedBasisLines,
+  reportedCellCaption,
   reportedCellMarker,
   reportedLevelPresentation,
   reportedLevelValue,
@@ -21,6 +23,7 @@ const MasteryCardList = ({
   levelCount,
   developingPercent,
   teachingStatus = null,
+  language = 'en',
   t,
   onOpenCell,
   onOpenStudent
@@ -99,10 +102,18 @@ const MasteryCardList = ({
               ? (reportedValue === null ? '–' : String(reportedValue))
               : presentation.symbol;
             const className = reportedMode ? `tone-${presentation.tone}` : `is-${presentation.className}`;
+            const hasEvidence = Boolean(cell) && cell.level !== 'no_evidence';
             const marker = reportedMode
-              ? reportedCellMarker(cell?.reported || {}, { hasEvidence: Boolean(cell) && cell.level !== 'no_evidence' })
+              ? reportedCellMarker(cell?.reported || {}, { hasEvidence })
               : null;
             const markerLabel = marker ? t(marker.shortKey || marker.labelKey) : '';
+            const caption = reportedMode ? reportedCellCaption(cell?.reported || {}, { hasEvidence }) : null;
+            const detail = [
+              label,
+              markerLabel,
+              ...(reportedMode ? reportedBasisLines(cell?.reported || {}, t, language) : []),
+              supportLabel
+            ].filter(Boolean);
             return (
               <button
                 key={standard.id}
@@ -110,15 +121,17 @@ const MasteryCardList = ({
                 className={`ae-chip ${className}${support ? ' is-in-support' : ''}`}
                 data-student-id={row.student.id}
                 data-standard-id={standard.id}
-                title={`${standard.code || standard.name} — ${label}${markerLabel ? ` · ${markerLabel}` : ''}${supportLabel ? ` · ${supportLabel}` : ''}`}
-                aria-label={`${row.student.name || row.student.id}, ${standard.code || standard.name}, ${label}${markerLabel ? `, ${markerLabel}` : ''}${supportLabel ? `, ${supportLabel}` : ''}`}
+                title={`${standard.code || standard.name} — ${detail.join(' · ')}`}
+                aria-label={[row.student.name || row.student.id, standard.code || standard.name, ...detail].join(', ')}
                 onClick={() => onOpenCell(row.student.id, standard.id)}
               >
                 {support && <span className="ae-chip-support" aria-hidden="true" />}
                 <span className="ae-chip-code">{standard.code || standard.name}</span>
                 <span className="ae-chip-symbol" aria-hidden="true">{symbol}</span>
-                {marker && (
-                  <span className={`ae-chip-marker is-${marker.tone}`} aria-hidden="true">{markerLabel}</span>
+                {caption && (
+                  <span className={`ae-chip-marker is-${caption.tone}`} aria-hidden="true">
+                    {caption.labelKey ? t(caption.labelKey) : <bdi dir="ltr">{caption.percent}%</bdi>}
+                  </span>
                 )}
               </button>
             );

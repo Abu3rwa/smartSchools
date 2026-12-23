@@ -2046,25 +2046,20 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.3rem;
+  gap: 0.25rem;
   min-height: 32px;
   padding: 0 0.1rem;
 }
 
-.ae-toolbar-title {
-  flex: 0 1 auto;
-  min-width: 3rem;
+/* Read by screen readers and printed; the class selects name the screen. */
+.ae-toolbar .ae-page-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
   overflow: hidden;
-}
-
-.ae-toolbar-title h1 {
-  margin: 0;
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--text-primary);
+  clip-path: inset(50%);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .ae-toolbar-scope {
@@ -2089,7 +2084,7 @@
 }
 
 .ae-select-unit {
-  max-width: 10.5rem;
+  max-width: 10rem;
 }
 
 .ae-select:hover {
@@ -2104,6 +2099,14 @@
 .ae-select:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+/* The global `select` rule is full width; header selects fit their content. */
+.ae-toolbar-scope .ae-select,
+.ae-mode-group .ae-select,
+.ae-period-field .ae-compact-select,
+.ae-sources-field .ae-compact-select {
+  width: auto;
 }
 
 .ae-current-tag {
@@ -2183,38 +2186,6 @@
   cursor: not-allowed;
 }
 
-.ae-segmented {
-  display: inline-flex;
-  height: 32px;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--surface-bg);
-}
-
-.ae-segmented button {
-  height: 30px;
-  padding: 0 0.55rem;
-  border: none;
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 0.72rem;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.ae-segmented button.active {
-  background: var(--primary);
-  color: var(--on-accent);
-}
-
-.ae-segmented button:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: -2px;
-}
-
 /* ── Surface + tools row ──────────────────────── */
 .ae-surface {
   flex: 1 1 auto;
@@ -2232,7 +2203,7 @@
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  flex: 1 1 100px;
+  flex: 1 1 80px;
   min-width: 80px;
   max-width: 180px;
   height: 32px;
@@ -2929,6 +2900,42 @@
 .ae-cell-caption.is-provisional { color: var(--text-secondary); }
 .ae-cell-caption.is-confirm { color: var(--status-warning); }
 .ae-cell-caption.is-overridden { color: var(--primary); }
+.ae-cell-caption.is-percent { color: var(--text-secondary); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* "Teacher score" is longer than the column; two small lines instead of a cut word. */
+.ae-cell-caption.is-teacher { color: var(--text-secondary); white-space: normal; text-align: center; }
+
+.ae-report-basis {
+  margin-top: 6px;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+.ae-report-basis p {
+  margin: 0;
+}
+
+.ae-report-basis ul {
+  margin: 0;
+  padding-inline-start: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.ae-report-basis-head {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.ae-report-basis .ae-report-basis-label {
+  margin-top: 4px;
+  font-weight: 600;
+}
+
+.ae-report-basis .ae-report-basis-few {
+  margin-top: 4px;
+  color: var(--status-warning);
+  font-weight: 600;
+}
 
 /* Row + column crosshair via overlays, so level tints stay underneath. */
 .ae-grid tbody tr:hover > td.ae-cell,
@@ -3545,10 +3552,6 @@ body.ae-drawer-open .messages-fab {
     flex-wrap: wrap;
   }
 
-  .ae-toolbar-title {
-    flex: 1 1 auto;
-  }
-
   .ae-toolbar-scope {
     flex: 1 1 100%;
   }
@@ -3707,6 +3710,16 @@ body.ae-focus-mode .teacher-academic-excellence-page {
   .ae-grid tbody tr {
     break-inside: avoid;
   }
+
+  .ae-toolbar .ae-page-title {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    font-size: 12pt;
+  }
 }
 
 /* Close to Meets: softer than a full "not yet" so teachers can see who is near. */
@@ -3721,28 +3734,9 @@ body.ae-focus-mode .teacher-academic-excellence-page {
 .ae-chip-marker.is-practice,
 .ae-legend-tag.is-practice { color: var(--text-secondary); }
 
-.ae-mode-block {
-  display: inline-flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.ae-mode-hint {
-  margin: 0;
-  max-width: 300px;
-  color: var(--text-muted);
-  font-size: 0.68rem;
-  line-height: 1.3;
-}
-
 .ae-legend-band {
   color: var(--text-muted);
   font-size: 0.66rem;
-}
-
-@media print {
-  .ae-mode-hint { display: none; }
 }
 
 /* New scoring (Academic Excellence plan): 0-4 score cells, early read,
@@ -3783,12 +3777,13 @@ body.ae-focus-mode .teacher-academic-excellence-page {
   opacity: 0.5;
 }
 
+.ae-period-field,
 .ae-sources-field {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  font-size: 0.78rem;
+  gap: 4px;
+  font-size: 0.72rem;
+  white-space: nowrap;
   color: var(--text-secondary);
 }
 /* Text buttons: a student's name in the grid, and the show/hide line above it. */

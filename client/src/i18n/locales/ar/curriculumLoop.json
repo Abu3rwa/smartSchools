@@ -263,7 +263,6 @@
     "updating": "تظهر آخر النتائج لديك. جارٍ التحديث…",
     "tab": "نتائج الوحدة",
     "title": "نتائج الوحدة",
-    "subtitle": "تمكّن الطلاب من معايير هذه الوحدة، مع خطوة تالية مقترحة لكل معيار.",
     "refresh": "تحديث",
     "retry": "حاول مجددًا",
     "loading": "جارٍ تحميل نتائج الوحدة…",
@@ -307,7 +306,6 @@
     },
     "all": {
       "title": "كل المعايير",
-      "subtitle": "كل معيار لديه أدلة لهذا الصف، عبر الوحدات.",
       "noMapHint": "لا توجد خريطة بعد — استورد خريطة منهجك. تُعرض المعايير التي لديها أدلة أدناه.",
       "empty": "لا توجد معايير لديها أدلة لهذا الصف بعد.",
       "emptyHint": "اربط اختبار معايير أو وسّم أسئلة اختبار بالمعايير، ثم عُد لاحقًا.",
@@ -358,7 +356,6 @@
     },
     "mode": {
       "label": "طريقة عرض المستوى",
-      "current": "الحالة الحالية (للتدريس)",
       "currentShort": "الحالة الحالية",
       "reported": "المستوى المبلَّغ",
       "reportedCaption": "المستوى المبلَّغ · للسنة الدراسية",
@@ -382,7 +379,24 @@
       "shortOverridden": "يدوي",
       "legendConfirm": "قفزة كبيرة عن المستوى السابق",
       "practiceOnly": "تدريب فقط – لا شيء في بطاقة التقرير بعد",
-      "shortPractice": "تدريب"
+      "shortPractice": "تدريب",
+      "teacherScore": "درجة المعلم",
+      "percentLine": "{{percent}}% في أعمال بطاقة التقرير",
+      "method": {
+        "latest": "أحدث نتيجة",
+        "highest_of_last_two": "أفضل النتيجتين الأخيرتين",
+        "median_last_3": "وسيط آخر 3 نتائج",
+        "decaying_average": "متوسط مرجّح؛ النتائج الأحدث لها وزن أكبر"
+      },
+      "includesTeacherScore": "يتضمن درجة من المعلم",
+      "latestWork": "الأحدث: {{work}}",
+      "bestWork": "من: {{work}}",
+      "correctOf": "{{correct}} من {{total}} أسئلة صحيحة",
+      "someUnitemised": "بعض الدرجات بلا تفاصيل للأسئلة",
+      "workUsed": "الأعمال المستخدمة",
+      "basedOnOne": "يستند إلى سؤال واحد فقط",
+      "basedOnTwo": "يستند إلى سؤالين فقط",
+      "basedOnFew": "يستند إلى {{n}} أسئلة فقط"
     },
     "reportedLevels": {
       "none": "بلا مستوى",
@@ -647,6 +661,10 @@
         "practiceOnly": "لا يوجد مستوى للتقرير بعد: لم يقيّم هذا المعيارَ أيُّ عمل يُحتسب للعام. الحالة مأخوذة من عمل تدريبي: {{latestSource}} بتاريخ {{latestDate}}.",
         "statusAhead": "مستوى التقرير {{level}} من {{reportSource}} بتاريخ {{reportDate}} ({{reportPercent}}%)، وهو يُحتسب للعام. والحالة «متحقق» لأن آخر عمل، {{latestSource}} بتاريخ {{latestDate}}، حصل على {{latestPercent}}%.",
         "statusBehind": "مستوى التقرير {{level}} من {{reportSource}} بتاريخ {{reportDate}} ({{reportPercent}}%). والحالة «لم يتحقق بعد» لأن آخر عمل، {{latestSource}} بتاريخ {{latestDate}}، حصل على {{latestPercent}}%.",
+        "statusAheadCombined": "مستوى التقرير {{level}} ({{reportPercent}}%)، محسوب من عدة نتائج؛ أحدثها {{reportSource}} بتاريخ {{reportDate}}. والحالة «متحقق» لأن آخر عمل، {{latestSource}} بتاريخ {{latestDate}}، حصل على {{latestPercent}}%.",
+        "statusBehindCombined": "مستوى التقرير {{level}} ({{reportPercent}}%)، محسوب من عدة نتائج؛ أحدثها {{reportSource}} بتاريخ {{reportDate}}. والحالة «لم يتحقق بعد» لأن آخر عمل، {{latestSource}} بتاريخ {{latestDate}}، حصل على {{latestPercent}}%.",
+        "statusAheadTeacher": "مستوى التقرير {{level}} من درجة المعلم بتاريخ {{reportDate}}. والحالة «متحقق» لأن آخر عمل، {{latestSource}} بتاريخ {{latestDate}}، حصل على {{latestPercent}}%.",
+        "statusBehindTeacher": "مستوى التقرير {{level}} من درجة المعلم بتاريخ {{reportDate}}. والحالة «لم يتحقق بعد» لأن آخر عمل، {{latestSource}} بتاريخ {{latestDate}}، حصل على {{latestPercent}}%.",
         "overridden": "مستوى التقرير {{level}} حدّده معلم يدويًا. والحالة مأخوذة من آخر عمل، {{latestSource}} بتاريخ {{latestDate}} ({{latestPercent}}%)."
       },
       "trendKey": {
@@ -684,7 +702,6 @@
       "exceeds": "اختبار كامل الدرجة أو تقييم معلم 4"
     },
     "teaching": {
-      "hint": "التقييم الجديد: كل معيار يعتمد على أحدث عمل فيه، مجموعًا في درجة من 0 إلى 4. الخلايا الباهتة عمل قديم.",
       "status": {
         "notYet": "لم يتحقق بعد",
         "approaching": "يقترب",
@@ -715,6 +732,7 @@
       "ageWeeksShort": "{{count}}أ",
       "sourcesOf": "{{used}} من {{requested}} مصادر",
       "sourcesLabel": "المصادر المحتسبة",
+      "sourcesShort": "المصادر",
       "sourcesOption": "آخر {{count}}",
       "sourcesHint": "يغيّر ما تراه فقط. جولات الدعم تستخدم إعداد المدرسة.",
       "trend": "الدرجة عبر الزمن",

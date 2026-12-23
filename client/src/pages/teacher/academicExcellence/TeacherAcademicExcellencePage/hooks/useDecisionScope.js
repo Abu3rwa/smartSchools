@@ -6,6 +6,7 @@ import { recallRecent, rememberRecent } from '../../../../../services/recentCurr
 import { selectUser } from '../../../../../store/slices/authSlice';
 import { selectCurrentAcademicYear } from '../../../../../store/slices/uiSlice';
 import { buildClassOptions, filterClassPairsByYear } from '../utils/classOptions';
+import { readScopeMemory, resolveScope, saveScopeMemory, subjectForClass } from '../utils/scopeMemory';
 
 const RECENT_CLASSES = 'classes';
 
@@ -116,13 +117,21 @@ const useDecisionScope = ({ initialClassId = '', initialSubjectId = '' } = {}) =
 
   const classOptions = useMemo(() => buildClassOptions(visiblePairs), [visiblePairs]);
 
-  // A pick stays only while the pair still exists; otherwise the first class
-  // and its first subject are used, without extra state writes.
-  const selectedClassId = useMemo(() => {
-    if (!pairs) return pickedClassId;
-    if (visiblePairs.some((pair) => pair.classId === pickedClassId)) return pickedClassId;
-    return visiblePairs[0]?.classId || '';
-  }, [pairs, visiblePairs, pickedClassId]);
+  // Read once the user is known, and again after each pick is saved.
+  const userId = String(user?.id || user?._id || '');
+  const [stored, setStored] = useState(() => ({ userId, memory: readScopeMemory(userId) }));
+  const memory = useMemo(
+    () => (stored.userId === userId ? stored.memory : readScopeMemory(userId)),
+    [stored, userId]
+  );
+
+  // Without extra state writes: see resolveScope for the order.
+  const { classId: selectedClassId, subjectId: selectedSubjectId } = useMemo(
+    () => (pairs
+      ? resolveScope({ pairs: visiblePairs, pickedClassId, pickedSubjectId, memory })
+      : { classId: pickedClassId, subjectId: pickedSubjectId }),
+    [pairs, visiblePairs, pickedClassId, pickedSubjectId, memory]
+  );
 
   const subjectOptions = useMemo(() => {
     const byId = new Map();
@@ -135,21 +144,22 @@ const useDecisionScope = ({ initialClassId = '', initialSubjectId = '' } = {}) =
     return [...byId.values()];
   }, [visiblePairs, selectedClassId]);
 
-  const selectedSubjectId = useMemo(() => {
-    if (!pairs) return pickedSubjectId;
-    if (visiblePairs.some((pair) => pair.classId === selectedClassId && pair.subjectId === pickedSubjectId)) {
-      return pickedSubjectId;
-    }
-    return visiblePairs.find((pair) => pair.classId === selectedClassId)?.subjectId || '';
-  }, [pairs, visiblePairs, selectedClassId, pickedSubjectId]);
+  // Only the teacher's own picks are saved, never the class a link opens.
+  const pick = useCallback((classId, subjectId) => {
+    setPickedClassId(classId);
+    setPickedSubjectId(subjectId);
+    saveScopeMemory(userId, classId, subjectId);
+    setStored({ userId, memory: readScopeMemory(userId) });
+  }, [userId]);
 
   const selectClass = useCallback((classId) => {
-    setPickedClassId(classId);
-    const first = visiblePairs.find((pair) => pair.classId === classId);
-    setPickedSubjectId(first?.subjectId || '');
-  }, [visiblePairs]);
+    pick(classId, subjectForClass(visiblePairs, classId, memory.subjects[classId], selectedSubjectId));
+  }, [visiblePairs, memory, selectedSubjectId, pick]);
 
-  const setSelectedSubjectId = useCallback((subjectId) => setPickedSubjectId(subjectId), []);
+  const setSelectedSubjectId = useCallback(
+    (subjectId) => pick(selectedClassId, subjectId),
+    [selectedClassId, pick]
+  );
 
   const classLabel = classOptions.find((option) => option.id === selectedClassId)?.label || '';
   const subjectLabel = subjectOptions.find((option) => option.id === selectedSubjectId)?.name || '';

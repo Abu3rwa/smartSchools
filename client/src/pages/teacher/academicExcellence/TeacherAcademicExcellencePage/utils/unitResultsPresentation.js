@@ -80,6 +80,73 @@ export const reportedCellMarker = (reported = {}, { hasEvidence = false } = {}) 
   return null;
 };
 
+// Cut, never rounded: 79.6 reads 79, not 80 beside a level below Meets.
+export const wholePercent = (value) => {
+  if (value === null || value === undefined || value === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.floor(number + 1e-9) : null;
+};
+
+/** The word or percent a reported cell shows under its level. */
+export const reportedCellCaption = (reported = {}, { hasEvidence = false } = {}) => {
+  const marker = reportedCellMarker(reported, { hasEvidence });
+  if (marker) return { tone: marker.tone, labelKey: marker.shortKey || marker.labelKey };
+  if (reportedLevelValue(reported?.level) === null) return null;
+  if (reported?.basis?.teacherScoreOnly) return { tone: 'teacher', labelKey: 'unitResults.reported.teacherScore' };
+  const percent = wholePercent(reported?.basis?.percent);
+  return percent === null ? null : { tone: 'percent', percent };
+};
+
+const reportMethodOf = (basis = {}) => basis.method || basis.aggregation || 'latest';
+
+/**
+ * How the report level was worked out, for tooltips and screen readers. Empty
+ * for a teacher override (no percent is shown) and when there is no level.
+ */
+export const reportedBasisLines = (reported = {}, t, language = 'en') => {
+  const basis = reported?.basis;
+  const percent = wholePercent(basis?.percent);
+  if (!basis || percent === null || reported.overridden || reportedLevelValue(reported.level) === null) return [];
+  const source = basis.sources?.[0] || { title: basis.sourceTitle, date: basis.date };
+  const method = reportMethodOf(basis);
+  const work = [source.title || (source.sourceType ? t(sourceTypeLabelKey(source.sourceType)) : ''), formatSourceDate(source.date, language)]
+    .filter(Boolean)
+    .join(', ');
+  const workLine = work
+    ? t(method === 'highest_of_last_two' ? 'unitResults.reported.bestWork' : 'unitResults.reported.latestWork', { work })
+    : '';
+  if (basis.teacherScoreOnly) return [t('unitResults.reported.teacherScore'), workLine].filter(Boolean);
+  return [
+    t('unitResults.reported.percentLine', { percent }),
+    t(`unitResults.reported.method.${method}`),
+    basis.includesTeacherScore ? t('unitResults.reported.includesTeacherScore') : '',
+    workLine
+  ].filter(Boolean);
+};
+
+export const FEW_REPORT_QUESTIONS = 5;
+
+/** The drawer's detail under the report card level, or null when there is nothing to explain. */
+export const reportedDrawerDetail = (reported = {}) => {
+  const basis = reported?.basis;
+  const percent = wholePercent(basis?.percent);
+  if (!basis || percent === null || reported.overridden || reportedLevelValue(reported.level) === null) return null;
+  const total = Number(basis.total) || 0;
+  // A mark without question detail makes the question count incomplete.
+  const fewQuestions = !basis.unitemised && total > 0 && total < FEW_REPORT_QUESTIONS ? total : null;
+  return {
+    teacherScoreOnly: basis.teacherScoreOnly === true,
+    percent,
+    method: reportMethodOf(basis),
+    correct: Number(basis.correct) || 0,
+    total,
+    unitemised: basis.unitemised === true,
+    includesTeacherScore: basis.includesTeacherScore === true,
+    fewQuestions,
+    sources: Array.isArray(basis.sources) ? basis.sources : []
+  };
+};
+
 export const DEFAULT_PASS_MARK = 80;
 
 export const passMarkFor = (standard) => {
@@ -184,11 +251,15 @@ export const levelStatusGap = (cell, levelCount = 4) => {
     level: value,
     reportSource: basis.sourceTitle || '',
     reportDate: basis.date ? String(basis.date).slice(0, 10) : '',
-    reportPercent: roundPercent(basis.percent)
+    reportPercent: wholePercent(basis.percent)
   };
   if (reported.overridden) return { key: 'unitResults.drawer.gap.overridden', values };
+  // A teacher score is not a quiz percent, and an average is not one quiz.
+  let suffix = '';
+  if (basis.teacherScoreOnly) suffix = 'Teacher';
+  else if (['median_last_3', 'decaying_average'].includes(reportMethodOf(basis))) suffix = 'Combined';
   return {
-    key: statusMet ? 'unitResults.drawer.gap.statusAhead' : 'unitResults.drawer.gap.statusBehind',
+    key: `unitResults.drawer.gap.${statusMet ? 'statusAhead' : 'statusBehind'}${suffix}`,
     values
   };
 };

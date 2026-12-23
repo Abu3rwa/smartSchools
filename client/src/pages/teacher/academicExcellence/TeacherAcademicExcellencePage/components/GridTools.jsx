@@ -138,45 +138,37 @@ const GridTools = ({
   return (
     <>
     {showMode && (
-      <div className="ae-mode-block">
-      <div className="ae-mode-group">
-        <div className="ae-segmented" role="group" aria-label={t('unitResults.mode.label')}>
-          <button
-            type="button"
-            className={mode === 'current' ? 'active' : ''}
-            aria-pressed={mode === 'current'}
-            onClick={() => onModeChange('current')}
-            title={t('unitResults.mode.current')}
+      <>
+        <div className="ae-mode-group">
+          <select
+            className="ae-select"
+            value={mode}
+            onChange={(event) => onModeChange(event.target.value)}
+            aria-label={t('unitResults.mode.label')}
+            title={t('unitResults.mode.label')}
           >
-            {t('unitResults.mode.currentShort')}
-          </button>
-          <button
-            type="button"
-            className={mode === 'reported' ? 'active' : ''}
-            aria-pressed={mode === 'reported'}
-            onClick={() => onModeChange('reported')}
+            <option value="current">{t('unitResults.mode.currentShort')}</option>
+            <option value="reported">{t('unitResults.mode.reported')}</option>
+          </select>
+          <span
+            className="ae-mode-info"
+            title={modeInfo}
+            aria-label={modeInfo}
+            role="img"
           >
-            {t('unitResults.mode.reported')}
-          </button>
+            <HiOutlineInformationCircle aria-hidden="true" />
+          </span>
         </div>
-        <span
-          className="ae-mode-info"
-          title={modeInfo}
-          aria-label={modeInfo}
-          role="img"
-        >
-          <HiOutlineInformationCircle aria-hidden="true" />
-        </span>
-      </div>
         <PeriodSelect
-          className="ae-sources-field"
+          className="ae-period-field"
           selectClassName="ae-compact-select"
           value={period}
           onChange={onPeriodChange}
+          hideLabel
         />
         {showSourcesDropdown && (
           <label className="ae-sources-field" title={t('unitResults.teaching.sourcesHint')}>
-            <span>{t('unitResults.teaching.sourcesLabel')}</span>
+            <span>{t('unitResults.teaching.sourcesShort')}</span>
             <select
               className="ae-compact-select"
               value={String(teachingStatus.viewSources || teachingStatus.dropdown?.defaultSources || 2)}
@@ -191,12 +183,7 @@ const GridTools = ({
             </select>
           </label>
         )}
-      <p className="ae-mode-hint">
-        {reportedMode
-          ? t('unitResults.mode.reportedExplain')
-          : (teachingOn ? t('unitResults.teaching.hint') : t('unitResults.mode.currentExplain'))}
-      </p>
-      </div>
+      </>
     )}
 
     <label className="ae-search">

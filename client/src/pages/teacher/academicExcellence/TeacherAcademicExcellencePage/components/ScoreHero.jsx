@@ -1,4 +1,5 @@
 import InfoTip from './InfoTip';
+import ReportBasis from './ReportBasis';
 import { scoreAge, scoreSourcesNote } from '../utils/unitResultsPresentation';
 import { STATE_SYMBOLS, TEACHING_STATUS_KEYS, bandSegments, numberRuns } from '../utils/teachingDrawer';
 
@@ -78,7 +79,9 @@ const ScoreHero = ({
   bands,
   staleWeeks = 4,
   reportLabelKey,
-  reportBadges = []
+  reportBadges = [],
+  reported = null,
+  language = 'en'
 }) => {
   const early = state === 'early';
   const none = state === 'none';
@@ -179,6 +182,7 @@ const ScoreHero = ({
           />
         </span>
       </div>
+      <ReportBasis reported={reported} t={t} language={language} />
       {note}
     </section>
   );

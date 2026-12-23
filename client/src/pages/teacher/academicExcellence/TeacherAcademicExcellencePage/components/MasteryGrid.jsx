@@ -403,6 +403,7 @@ const MasteryGrid = ({
                       rowIndex={rowIndex}
                       colIndex={column}
                       tabIndex={rowIndex === 0 && column === 0 ? 0 : -1}
+                      language={language}
                       t={t}
                       onOpen={onOpenCell}
                     />

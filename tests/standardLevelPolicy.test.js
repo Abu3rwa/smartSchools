@@ -343,6 +343,63 @@ test('a standards test is judged by its percent, not its percent-on-a-0–4 valu
     assert.equal(reportedLevelFor({ evidenceRows: [test82], standard: standard() }).level, 3);
 });
 
+// ── what the reported level shows the teacher ───────────────────────────────
+
+const answers = (correct, total) => Array.from({ length: total }, (_, index) => ({ isCorrect: index < correct }));
+const day = (date, overrides = {}) => row({
+    date: `${date}T08:00:00.000Z`, occasionDate: date, sourceId: date, sourceTitle: `Quiz ${date}`, ...overrides
+});
+
+test('79.6 % stays level 2 and 80 % and 99 % both read level 3 with their own percent', () => {
+    const report = (percent) => reportedLevelFor({ evidenceRows: [row({ percent })], standard: standard() });
+    assert.deepEqual([report(79.6).level, report(79.6).basis.percent], [2, 79.6]);
+    assert.deepEqual([report(80).level, report(80).basis.percent], [3, 80]);
+    assert.deepEqual([report(99).level, report(99).basis.percent], [3, 99]);
+    // Cut, not rounded, so a level 2 can never carry an 80.
+    assert.equal(report(79.996).basis.percent, 79.99);
+});
+
+test('the counts and work come from the report rows, not from later practice', () => {
+    const { basis } = reportedLevelFor({
+        evidenceRows: [
+            day('2026-11-01', { percent: 75, questions: answers(3, 4) }),
+            day('2026-11-09', { percent: 100, purpose: 'formative', questions: answers(9, 9) })
+        ],
+        standard: standard()
+    });
+    assert.deepEqual([basis.correct, basis.total, basis.method, basis.unitemised], [3, 4, 'latest', false]);
+    assert.deepEqual(basis.sources.map((source) => source.title), ['Quiz 2026-11-01']);
+});
+
+test('an average or median lists every result it read', () => {
+    const rows = ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04']
+        .map((date) => day(date, { percent: 75, questions: answers(3, 4) }));
+    const of = (aggregation) => reportedLevelFor({ evidenceRows: rows, standard: standard(), policy: { aggregation } }).basis;
+    assert.deepEqual([of('median_last_3').method, of('median_last_3').total, of('median_last_3').sources.length], ['median_last_3', 12, 3]);
+    assert.deepEqual([of('decaying_average').total, of('decaying_average').sources.length], [16, 4]);
+});
+
+test('the better of the last two names the result that was used', () => {
+    const { basis } = reportedLevelFor({
+        evidenceRows: [day('2026-11-01', { percent: 85 }), day('2026-11-08', { percent: 45 })],
+        standard: standard(),
+        policy: { reassessment: { scoring: 'highest_of_last_two' } }
+    });
+    assert.equal(basis.method, 'highest_of_last_two');
+    assert.deepEqual(basis.sources.map((source) => source.title), ['Quiz 2026-11-01']);
+    assert.equal(basis.unitemised, true);
+});
+
+test('a teacher score is marked as such, alone or among quizzes', () => {
+    const alone = reportedLevelFor({ evidenceRows: [quickScore(3)], standard: standard() }).basis;
+    assert.deepEqual([alone.teacherScoreOnly, alone.includesTeacherScore, alone.total], [true, true, 0]);
+    const mixed = reportedLevelFor({
+        evidenceRows: [quickScore(3), row({ percent: 90, questions: answers(9, 10) })],
+        standard: standard()
+    }).basis;
+    assert.deepEqual([mixed.teacherScoreOnly, mixed.includesTeacherScore, mixed.total], [false, true, 10]);
+});
+
 test('only summative rows that are not teaching-only count on the report card', () => {
     assert.equal(countsForReport(row()), true);
     assert.equal(countsForReport(row({ purpose: 'formative' })), false);
