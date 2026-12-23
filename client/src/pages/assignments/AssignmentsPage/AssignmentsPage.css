@@ -400,6 +400,14 @@
   outline-offset: 2px;
 }
 
+/* Every tab stays in sight on a phone; a scrolled row hid the last ones. */
+@media (max-width: 640px) {
+  .assignments-status-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+
 /* ── Support work ───────────────────────────────────────────── */
 .assignments-support {
   margin: 0;
@@ -445,7 +453,7 @@
   min-height: 44px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--primary);
+  color: var(--text-accent);
 }
 
 .assignments-support__open:focus-visible {

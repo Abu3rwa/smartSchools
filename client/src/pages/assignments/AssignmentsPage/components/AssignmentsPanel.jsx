@@ -56,7 +56,11 @@ const AssignmentsPanel = ({
 
     const tabs = STATUS_TABS.filter((status) => status !== 'archived' || statusCounts.archived > 0)
         .map((status) => ({ key: status, label: t(`assignments:status.${status}`), count: statusCounts[status] || 0 }));
-    if (support?.enabled) tabs.push({ key: 'support', label: t('assignments:support.label'), count: support.count });
+    if (support?.enabled) {
+        // No number until the list is really known.
+        const known = !support.loading && !support.error;
+        tabs.push({ key: 'support', label: t('assignments:support.label'), count: known ? support.count : null });
+    }
     const showsSupport = Boolean(support?.enabled) && selectedStatus === 'support';
 
     return (
@@ -77,7 +81,7 @@ const AssignmentsPanel = ({
                                 onClick={() => onStatusChange(key)}
                             >
                                 {label}
-                                <span className="assignments-status-tab__count">{count}</span>
+                                {count !== null && <span className="assignments-status-tab__count">{count}</span>}
                             </button>
                         ))}
                     </div>
