@@ -1,5 +1,6 @@
 import { asyncHandler } from '../middleware/errorHandler.js';
 import studentGroupingService from '../services/studentGroupingService.js';
+import { studentGroupingAccess } from '../services/studentGroupingAccess.js';
 import School from '../models/School.js';
 import Class from '../models/Class.js';
 import Standard from '../models/Standard.js';
@@ -273,7 +274,6 @@ const buildOverviewPayload = ({ overviewRows, classDoc, academicYear, subjectNam
             section: classDoc?.section || ''
         },
         subjectName: subjectName || '',
-        levelLabels: rows[0]?.levelLabels || studentGroupingService.LEVEL_LABELS,
         totalStandards,
         totalStudents,
         totalNotStarted: aggregate.notStarted,
@@ -287,12 +287,12 @@ const buildOverviewPayload = ({ overviewRows, classDoc, academicYear, subjectNam
 const resolveGroupingReportConfig = (schoolDoc) =>
     normalizeStudentGroupingReportSettings(schoolDoc?.settings?.studentGroupingReports);
 
-const buildGroupingDetailData = async ({ classId, standardId, academicYear, schoolId, userId }) => {
-    const { groups, notStarted, levelLabels } = await studentGroupingService.computeGroups({
+const buildGroupingDetailData = async ({ req, classId, standardId, academicYear }) => {
+    const { groups, notStarted } = await studentGroupingService.computeGroups({
+        req,
         classId,
         standardId,
-        academicYear,
-        schoolId
+        academicYear
     });
 
     const activitiesByLevel = {};
@@ -300,23 +300,18 @@ const buildGroupingDetailData = async ({ classId, standardId, academicYear, scho
         activitiesByLevel[level] = await studentGroupingService.getActivitiesForLevel({
             standardId,
             level,
-            schoolId,
-            userId
+            schoolId: req.schoolId,
+            userId: req.user._id
         });
     }
 
     const result = REPORT_LEVELS.map((level) => ({
         level,
-        label: levelLabels?.[level] || studentGroupingService.LEVEL_LABELS[level],
         students: groups[level] || [],
         suggestedActivities: activitiesByLevel[level] || []
     }));
 
-    return {
-        groups: result,
-        notStarted,
-        levelLabels: levelLabels || studentGroupingService.LEVEL_LABELS
-    };
+    return { groups: result, notStarted };
 };
 
 /* ─── GET /api/student-grouping/:classId/:standardId ─────────────────── */
@@ -325,20 +320,13 @@ export const getStudentGroups = asyncHandler(async (req, res) => {
     const { classId, standardId } = req.params;
     const academicYear = req.query.academicYear || '';
 
-    const { groups, notStarted, levelLabels } = await buildGroupingDetailData({
-        classId,
-        standardId,
-        academicYear,
-        schoolId: req.schoolId,
-        userId: req.user._id
-    });
+    const { groups, notStarted } = await buildGroupingDetailData({ req, classId, standardId, academicYear });
 
     res.json({
         success: true,
         data: {
             groups,
-            notStarted,
-            levelLabels
+            notStarted
         }
     });
 });
@@ -370,13 +358,7 @@ export const printStudentGroupingReport = asyncHandler(async (req, res) => {
         return res.status(404).json({ success: false, message: 'Standard not found' });
     }
 
-    const { groups, notStarted, levelLabels } = await buildGroupingDetailData({
-        classId,
-        standardId,
-        academicYear,
-        schoolId: req.schoolId,
-        userId: req.user._id
-    });
+    const { groups, notStarted } = await buildGroupingDetailData({ req, classId, standardId, academicYear });
 
     const language = resolveLanguage({
         requestedLanguage: req.query.language,
@@ -400,7 +382,6 @@ export const printStudentGroupingReport = asyncHandler(async (req, res) => {
             subjectName: standardDoc.subject?.name || '',
             subjectCode: standardDoc.subject?.code || ''
         },
-        levelLabels,
         groups,
         notStarted
     };
@@ -471,14 +452,13 @@ export const saveGroupingOverride = asyncHandler(async (req, res) => {
     }
 
     const override = await studentGroupingService.saveOverride({
+        req,
         classId,
         standardId,
         studentId,
         overrideLevel,
         reason,
-        teacherId: req.user._id,
-        academicYear,
-        schoolId: req.schoolId
+        academicYear
     });
 
     res.json({
@@ -495,10 +475,10 @@ export const getGroupingOverview = asyncHandler(async (req, res) => {
     const subjectId = req.query.subjectId || '';
 
     const overview = await studentGroupingService.computeOverview({
+        req,
         classId,
         academicYear,
-        subjectId,
-        schoolId: req.schoolId
+        subjectId
     });
 
     res.json({
@@ -535,10 +515,10 @@ export const printGroupingOverview = asyncHandler(async (req, res) => {
     }
 
     const overview = await studentGroupingService.computeOverview({
+        req,
         classId,
         academicYear,
-        subjectId,
-        schoolId: req.schoolId
+        subjectId
     });
 
     const reportPayload = buildOverviewPayload({
@@ -610,7 +590,8 @@ export const getGroupingReports = asyncHandler(async (req, res) => {
         school: req.schoolId,
         class: classId,
         isArchived: true,
-        status: 'ready'
+        status: 'ready',
+        ...(await studentGroupingAccess.reportFilter({ req, classId }))
     };
 
     if (req.query.academicYear) {
@@ -673,6 +654,11 @@ export const downloadGroupingReport = asyncHandler(async (req, res) => {
         return res.status(404).json({ success: false, message: 'Grouping report not found' });
     }
 
+    const filter = await studentGroupingAccess.reportFilter({ req, classId: report.class });
+    if (!await GroupingReport.exists({ _id: report._id, school: req.schoolId, ...filter })) {
+        return res.status(403).json({ success: false, message: 'You are not assigned to this class and subject' });
+    }
+
     if (!report.fileRef) {
         return res.status(404).json({ success: false, message: 'Archived report file is not available' });
     }
@@ -694,6 +680,7 @@ export const downloadGroupingReport = asyncHandler(async (req, res) => {
 export const refreshGroupActivities = asyncHandler(async (req, res) => {
     const { classId, standardId } = req.params;
     const level = req.body.level || req.query.level;
+    await studentGroupingAccess.loadStandard({ req, classId, standardId });
 
     const validLevels = ['advanced', 'proficient', 'approaching', 'below'];
     const levelsToRefresh = level && validLevels.includes(level) ? [level] : validLevels;

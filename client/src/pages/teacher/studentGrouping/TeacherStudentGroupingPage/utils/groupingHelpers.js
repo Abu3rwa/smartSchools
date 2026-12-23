@@ -5,11 +5,12 @@ export const LEVEL_COLORS = {
     advanced: 'success'
 };
 
-export const LEVEL_LABELS = {
-    below: 'Below Grade Level',
-    approaching: 'Approaching',
-    proficient: 'Proficient',
-    advanced: 'Advanced'
+// The groups are the Academic Excellence statuses, so both pages use the same words.
+const STATUS_BY_LEVEL = {
+    below: 'notYet',
+    approaching: 'approaching',
+    proficient: 'meets',
+    advanced: 'exceeds'
 };
 
 export const LEVELS_ORDERED = ['below', 'approaching', 'proficient', 'advanced'];
@@ -30,8 +31,9 @@ export function getLevelColor(level) {
     return LEVEL_COLORS[level] || 'default';
 }
 
-export function getLevelLabel(level) {
-    return LEVEL_LABELS[level] || level;
+export function getLevelLabel(level, t) {
+    const status = STATUS_BY_LEVEL[level];
+    return status ? t(`curriculumLoop:unitResults.teaching.status.${status}`) : '';
 }
 
 export function getTrendIcon(trend) {

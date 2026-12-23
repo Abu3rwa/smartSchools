@@ -1,5 +1,6 @@
 import { Box, Chip, Typography } from '@mui/material';
-import { getTrendIcon, getTrendColor } from '../utils/groupingHelpers';
+import { useTranslation } from 'react-i18next';
+import { getTrendColor } from '../utils/groupingHelpers';
 import {
     HiOutlineArrowTrendingUp,
     HiOutlineArrowTrendingDown,
@@ -13,6 +14,7 @@ const TREND_ICON_MAP = {
 };
 
 const StudentDragChip = ({ student, onDragStart }) => {
+    const { t } = useTranslation('studentGrouping');
     const TrendIcon = TREND_ICON_MAP[student.trend] || HiOutlineMinus;
 
     return (
@@ -50,7 +52,7 @@ const StudentDragChip = ({ student, onDragStart }) => {
                         {student.masteryPercentage}%
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
-                        · {student.totalAttempts} attempts
+                        · {t('results', { count: student.totalAttempts })}
                     </Typography>
                 </Box>
             </Box>

@@ -11,11 +11,11 @@ import {
     Chip,
     Skeleton
 } from '@mui/material';
+import { useTranslation } from 'react-i18next';
 import { LEVELS_ORDERED, getLevelColor, getLevelLabel } from '../utils/groupingHelpers';
 
 const StudentGroupOverview = ({ overview, overviewLoading, onStandardClick }) => {
-    const overviewLevelLabels = overview?.[0]?.levelLabels || {};
-    const getDisplayLevelLabel = (level) => overviewLevelLabels[level] || getLevelLabel(level);
+    const { t } = useTranslation(['studentGrouping', 'curriculumLoop']);
 
     if (overviewLoading) {
         return (
@@ -46,14 +46,14 @@ const StudentGroupOverview = ({ overview, overviewLoading, onStandardClick }) =>
                         {LEVELS_ORDERED.map((level) => (
                             <TableCell key={level} align="center" sx={{ fontWeight: 600 }}>
                                 <Chip
-                                    label={getDisplayLevelLabel(level)}
+                                    label={getLevelLabel(level, t)}
                                     color={getLevelColor(level)}
                                     size="small"
                                     variant="outlined"
                                 />
                             </TableCell>
                         ))}
-                        <TableCell align="center" sx={{ fontWeight: 600 }}>Not Started</TableCell>
+                        <TableCell align="center" sx={{ fontWeight: 600 }}>{t('noStatus')}</TableCell>
                         <TableCell align="center" sx={{ fontWeight: 600 }}>Total</TableCell>
                     </TableRow>
                 </TableHead>

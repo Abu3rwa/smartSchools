@@ -1,4 +1,5 @@
 import { Box, Button, Paper, Typography } from '@mui/material';
+import { useTranslation } from 'react-i18next';
 import { HiOutlineArrowLeft } from 'react-icons/hi2';
 import { HiOutlinePrinter } from 'react-icons/hi';
 import GroupingFilters from './components/GroupingFilters';
@@ -9,6 +10,7 @@ import useStudentGrouping from './hooks/useStudentGrouping';
 import './TeacherStudentGroupingPage.css';
 
 const TeacherStudentGroupingPage = () => {
+    const { t } = useTranslation('studentGrouping');
     const {
         classes,
         subjectOptions,
@@ -52,7 +54,7 @@ const TeacherStudentGroupingPage = () => {
                     Student Grouping
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                    View skill-level groups per standard based on mastery data. Drag students between groups to override.
+                    {t('intro')}
                 </Typography>
             </Paper>
 

@@ -591,17 +591,19 @@ export const createUnitResultsService = ({
      * The "All standards" view for a class with no unit filter (Q2). Candidate
      * standards are the school library's standards for this subject; the
      * evidence sources only return rows for this class, and only standards
-     * that actually carry evidence are kept.
+     * that actually carry evidence are kept. `standardIds` asks for some of them.
      */
     const getClassResults = async ({
-        req, classId, subjectId, academicYear, viewSources = null, viewPeriod = null, includeEvidenceRows = false
+        req, classId, subjectId, academicYear, viewSources = null, viewPeriod = null, includeEvidenceRows = false,
+        standardIds = null
     }) => {
         await assertAccess({ req, classId, subjectId, resolveTeacher, canTeach });
         const year = String(academicYear || '');
 
         const standardDocs = await models.Standard.find({
             school: req.schoolId,
-            subject: subjectId
+            subject: subjectId,
+            ...(standardIds ? { _id: { $in: standardIds } } : {})
         })
             .select('_id code name masteryThreshold')
             .lean();

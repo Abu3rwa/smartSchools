@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
     Box,
     Chip,
@@ -34,15 +35,11 @@ const StudentGroupCard = ({
     onOverride,
     onRefreshActivities
 }) => {
+    const { t } = useTranslation(['studentGrouping', 'curriculumLoop']);
     const [overrideDialog, setOverrideDialog] = useState(null);
     const [reason, setReason] = useState('');
     const [pageByLevel, setPageByLevel] = useState(buildInitialPages);
     const [notStartedPage, setNotStartedPage] = useState(1);
-
-    const getDisplayLevelLabel = useCallback((level) => {
-        const group = groups.find((item) => item.level === level);
-        return group?.label || getLevelLabel(level);
-    }, [groups]);
 
     const handleDrop = useCallback((level) => (e) => {
         e.preventDefault();
@@ -122,7 +119,7 @@ const StudentGroupCard = ({
                         >
                             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
                                 <Chip
-                                    label={getDisplayLevelLabel(level)}
+                                    label={getLevelLabel(level, t)}
                                     color={getLevelColor(level)}
                                     size="small"
                                 />
@@ -168,11 +165,11 @@ const StudentGroupCard = ({
                 })}
             </Box>
 
-            {/* Not Started section */}
+            {/* Students without enough results for a status */}
             {notStarted && notStarted.length > 0 && (
                 <Paper sx={{ mt: 2, p: 2 }}>
                     <Typography variant="subtitle2" gutterBottom>
-                        Not Started ({notStarted.length})
+                        {t('noStatus')} ({notStarted.length})
                     </Typography>
                     {(() => {
                         const totalNotStartedPages = Math.max(1, Math.ceil(notStarted.length / NOT_STARTED_PER_PAGE));
@@ -221,7 +218,7 @@ const StudentGroupCard = ({
                     <Typography variant="body2" sx={{ mb: 2 }}>
                         Move <strong>{overrideDialog?.name}</strong> to{' '}
                         <Chip
-                            label={getDisplayLevelLabel(overrideDialog?.newLevel || '')}
+                            label={getLevelLabel(overrideDialog?.newLevel || '', t)}
                             color={getLevelColor(overrideDialog?.newLevel || '')}
                             size="small"
                         />

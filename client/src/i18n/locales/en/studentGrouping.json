@@ -1,0 +1,10 @@
+{
+  "intro": "Groups use the same student status as Academic Excellence. Drag a student to move them to another group.",
+  "noStatus": "No status yet",
+  "results_zero": "{{count}} results",
+  "results_one": "{{count}} result",
+  "results_two": "{{count}} results",
+  "results_few": "{{count}} results",
+  "results_many": "{{count}} results",
+  "results_other": "{{count}} results"
+}

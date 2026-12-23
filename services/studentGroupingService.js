@@ -5,22 +5,15 @@ import StudentGroupingOverride from '../models/StudentGroupingOverride.js';
 import GroupingActivityCache from '../models/GroupingActivityCache.js';
 import Standard from '../models/Standard.js';
 import Student from '../models/Student.js';
-import Class from '../models/Class.js';
-import StandardAssignment from '../models/StandardAssignment.js';
 import { getActiveSBRScale } from './sbrService.js';
 import { connectAi } from '../utils/connectAi.js';
 import { CONTENT_RULES } from './aiPromptSafety.js';
 import { logAIUsage } from '../utils/aiUsageTracker.js';
 import logger from '../utils/logger.js';
-
-/* ─── Default thresholds ────────────────────────────────────────────── */
-
-const DEFAULT_THRESHOLDS = {
-    advanced: 90,
-    proficient: 70,
-    approaching: 50,
-    below: 0
-};
+import { mapWithConcurrency } from '../utils/concurrency.js';
+import { assertCondition } from './curriculum/curriculumErrors.js';
+import { unitResultsService } from './curriculumLoop/unitResultsService.js';
+import { studentGroupingAccess } from './studentGroupingAccess.js';
 
 const LEVEL_LABELS = {
     advanced: 'Advanced',
@@ -30,6 +23,17 @@ const LEVEL_LABELS = {
 };
 
 const LEVELS_ORDERED = ['below', 'approaching', 'proficient', 'advanced'];
+
+// The Academic Excellence status of a student, as a group on this page.
+const GROUP_BY_STATUS = {
+    not_yet: 'below',
+    approaching: 'approaching',
+    met: 'proficient',
+    meets: 'proficient',
+    exceeds: 'advanced'
+};
+
+const SUBJECT_CONCURRENCY = 3;
 
 const ACTIVITY_CACHE_TTL_DAYS = 7;
 
@@ -42,61 +46,34 @@ const LEVEL_VALUE_MAP = {
 
 /* ─── Helpers ────────────────────────────────────────────────────────── */
 
-async function getGroupingConfig(schoolId) {
-    const fallback = {
-        thresholds: DEFAULT_THRESHOLDS,
-        levelLabels: LEVEL_LABELS
-    };
-
+async function getLevelLabels(schoolId) {
+    const labels = { ...LEVEL_LABELS };
     try {
         const scale = await getActiveSBRScale(schoolId);
-        if (!scale || !Array.isArray(scale.levels) || scale.levels.length === 0) {
-            return fallback;
-        }
-
-        const levelsByValue = new Map();
-        for (const level of scale.levels) {
-            if (!Number.isFinite(level?.value)) continue;
-            levelsByValue.set(Number(level.value), level);
-        }
-
-        const resolvedThresholds = { ...DEFAULT_THRESHOLDS };
-        const resolvedLabels = { ...LEVEL_LABELS };
-
         for (const [levelKey, value] of Object.entries(LEVEL_VALUE_MAP)) {
-            const scaleLevel = levelsByValue.get(value);
-            if (!scaleLevel) continue;
-
-            const minPercent = Number(scaleLevel.minPercent);
-            if (Number.isFinite(minPercent)) {
-                resolvedThresholds[levelKey] = minPercent;
-            }
-
-            const customLabel = String(scaleLevel.label || '').trim();
-            if (customLabel) {
-                resolvedLabels[levelKey] = customLabel;
-            }
+            const customLabel = String(scale?.levels?.find((level) => Number(level?.value) === value)?.label || '').trim();
+            if (customLabel) labels[levelKey] = customLabel;
         }
-
-        return {
-            thresholds: resolvedThresholds,
-            levelLabels: resolvedLabels
-        };
     } catch (error) {
-        logger.warn('Failed to load active SBR scale for grouping config, using defaults', {
+        logger.warn('Failed to load the school scale for grouping activities, using default level names', {
             schoolId,
             error: error?.message
         });
-        return fallback;
     }
+    return labels;
 }
 
-function classifyStudent(masteryPercentage, thresholds = DEFAULT_THRESHOLDS) {
-    if (masteryPercentage >= thresholds.advanced) return 'advanced';
-    if (masteryPercentage >= thresholds.proficient) return 'proficient';
-    if (masteryPercentage >= thresholds.approaching) return 'approaching';
-    return 'below';
+/**
+ * Where Academic Excellence puts this student. No group while there is no
+ * result, or not enough of one to decide.
+ */
+export function groupOfCell(cell) {
+    const score = cell?.teachingStatus?.rule;
+    if (score) return score.state === 'scored' ? GROUP_BY_STATUS[score.status] || '' : '';
+    return GROUP_BY_STATUS[cell?.level] || '';
 }
+
+const percentOfCell = (cell) => cell?.teachingStatus?.rule?.percent ?? cell?.latest?.percent ?? 0;
 
 async function computeTrendsByStudent({ studentIds, standardId, schoolId, masteryMap }) {
     if (!Array.isArray(studentIds) || studentIds.length === 0) return new Map();
@@ -181,134 +158,55 @@ async function computeTrendsByStudent({ studentIds, standardId, schoolId, master
 
 /* ─── Core grouping computation ──────────────────────────────────────── */
 
-async function computeGroups({ classId, standardId, academicYear, schoolId }) {
-    const { thresholds, levelLabels } = await getGroupingConfig(schoolId);
-
-    // Fetch class to ensure it exists
-    const classDoc = await Class.findById(classId)
-        .select('_id')
-        .lean();
-
-    if (!classDoc) {
-        const error = new Error('Class not found');
-        error.statusCode = 404;
-        throw error;
-    }
-
-    const studentQuery = {
-        currentClass: classId,
-        status: 'active'
-    };
-    if (academicYear) {
-        studentQuery.academicYear = academicYear;
-    }
-
-    const classStudents = await Student.find(studentQuery)
-        .select('firstName lastName')
-        .lean();
-
-    const studentIds = classStudents.map((s) => s._id);
-    if (studentIds.length === 0) {
-        return { groups: buildEmptyGroups(), notStarted: [] };
-    }
-
-    // Fetch mastery records for all students in this class for this standard
-    const masteryRecords = await MasteryRecord.find({
-        student: { $in: studentIds },
-        standard: standardId
-    }).lean();
-
-    const masteryMap = new Map();
-    for (const record of masteryRecords) {
-        masteryMap.set(record.student.toString(), record);
-    }
-
-    const trendByStudent = await computeTrendsByStudent({
-        studentIds,
-        standardId,
-        schoolId,
-        masteryMap
+async function computeGroups({ req, classId, standardId, academicYear }, { access = studentGroupingAccess, results = unitResultsService } = {}) {
+    const { classDoc, subjectId } = await access.loadStandard({ req, classId, standardId });
+    const year = academicYear || classDoc.academicYear;
+    const { students, cells } = await results.getClassResults({
+        req, classId, subjectId, academicYear: year, standardIds: [String(standardId)]
     });
+    const groups = buildEmptyGroups();
+    if (students.length === 0) return { groups, notStarted: [] };
 
-    // Fetch overrides
-    const overridesQuery = {
-        class: classId,
-        standard: standardId
-    };
-    if (academicYear) {
-        overridesQuery.academicYear = academicYear;
-    }
-    const overrides = await StudentGroupingOverride.find(overridesQuery).lean();
-
-    const overrideMap = new Map();
-    for (const override of overrides) {
-        overrideMap.set(override.student.toString(), override);
-    }
-
-    // Build groups
-    const groups = {
-        advanced: [],
-        proficient: [],
-        approaching: [],
-        below: []
-    };
+    const studentIds = students.map((student) => student.id);
+    const [masteryRecords, overrides] = await Promise.all([
+        MasteryRecord.find({ student: { $in: studentIds }, standard: standardId }).lean(),
+        StudentGroupingOverride.find({
+            school: req.schoolId, class: classId, standard: standardId, academicYear: year
+        }).lean()
+    ]);
+    const masteryMap = new Map(masteryRecords.map((record) => [String(record.student), record]));
+    const trendByStudent = await computeTrendsByStudent({ studentIds, standardId, schoolId: req.schoolId, masteryMap });
+    const overrideMap = new Map(overrides
+        .filter((override) => !override.expiresAt || override.expiresAt >= new Date())
+        .map((override) => [String(override.student), override]));
+    const cellByStudent = new Map(cells.map((cell) => [String(cell.studentId), cell]));
     const notStarted = [];
 
-    for (const student of classStudents) {
-        const sid = student._id.toString();
-        const mastery = masteryMap.get(sid);
-
-        if (!mastery || mastery.totalAttemptsAllTime === 0) {
-            notStarted.push({
-                studentId: student._id,
-                name: `${student.firstName || ''} ${student.lastName || ''}`.trim(),
-                masteryPercentage: 0,
-                totalAttempts: 0,
-                trend: 'stable'
-            });
+    for (const student of students) {
+        const id = String(student.id);
+        const cell = cellByStudent.get(id);
+        const algorithmLevel = groupOfCell(cell);
+        const entry = {
+            studentId: student.id,
+            name: student.name,
+            masteryPercentage: Math.round(percentOfCell(cell)),
+            totalAttempts: cell?.evidenceCount || 0,
+            trend: trendByStudent.get(id) || 'stable'
+        };
+        if (!algorithmLevel) {
+            notStarted.push(entry);
             continue;
         }
-
-        const masteryPercentage = Math.round(
-            (mastery.totalCorrectAllTime / mastery.totalAttemptsAllTime) * 100
-        );
-
-        const algorithmLevel = classifyStudent(masteryPercentage, thresholds);
-        const override = overrideMap.get(sid);
-
-        // Determine if override is stale
-        let effectiveLevel = algorithmLevel;
-        let isOverridden = false;
-        let overrideStale = false;
-
-        if (override) {
-            // Check expiry
-            if (override.expiresAt && override.expiresAt < new Date()) {
-                // Expired override — ignore
-            } else {
-                effectiveLevel = override.overrideLevel;
-                isOverridden = true;
-                overrideStale = algorithmLevel !== override.overrideLevel && algorithmLevel !== effectiveLevel;
-            }
-        }
-
-        const trend = trendByStudent.get(sid) || 'stable';
-
-        const studentData = {
-            studentId: student._id,
-            name: `${student.firstName || ''} ${student.lastName || ''}`.trim(),
-            masteryPercentage,
-            totalAttempts: mastery.totalAttemptsAllTime,
-            trend,
-            isOverridden,
-            overrideStale,
+        const override = overrideMap.get(id);
+        groups[override?.overrideLevel || algorithmLevel].push({
+            ...entry,
+            isOverridden: Boolean(override),
+            overrideStale: Boolean(override) && override.overrideLevel !== algorithmLevel,
             algorithmLevel
-        };
-
-        groups[effectiveLevel].push(studentData);
+        });
     }
 
-    return { groups, notStarted, levelLabels };
+    return { groups, notStarted };
 }
 
 function buildEmptyGroups() {
@@ -343,8 +241,7 @@ async function getActivitiesForLevel({ standardId, level, schoolId, userId, forc
 
     const standardLabel = standard.code || standard.name || '';
     const standardText = `${standardLabel}: ${standard.description || ''}`.trim();
-    const { levelLabels } = await getGroupingConfig(schoolId);
-    const levelLabel = levelLabels?.[level] || LEVEL_LABELS[level];
+    const levelLabel = (await getLevelLabels(schoolId))[level];
 
     const prompt = `You are an expert K-12 instructional designer helping teachers differentiate instruction.
 
@@ -420,138 +317,57 @@ Respond ONLY with a JSON array of exactly 3 objects. No other text, no markdown,
 
 /* ─── Overview computation ───────────────────────────────────────────── */
 
-async function computeOverview({ classId, academicYear, subjectId, schoolId }) {
-    const { thresholds, levelLabels } = await getGroupingConfig(schoolId);
+async function computeOverview({ req, classId, academicYear, subjectId }, { access = studentGroupingAccess, results = unitResultsService } = {}) {
+    const { classDoc, subjectIds } = await access.loadSubjects({ req, classId, subjectId });
+    if (subjectIds.length === 0) return [];
 
-    const classDoc = await Class.findById(classId)
-        .select('subjects')
-        .lean();
+    const [standards, subjectResults] = await Promise.all([
+        Standard.find({ school: req.schoolId, subject: { $in: subjectIds }, isActive: true })
+            .select('code name description subject gradeLevel')
+            .lean(),
+        mapWithConcurrency(subjectIds, SUBJECT_CONCURRENCY, (id) => results.getClassResults({
+            req, classId, subjectId: id, academicYear: academicYear || classDoc.academicYear
+        }))
+    ]);
+    const totalStudents = subjectResults[0].students.length;
+    if (totalStudents === 0) return [];
 
-    if (!classDoc) {
-        const error = new Error('Class not found');
-        error.statusCode = 404;
-        throw error;
+    const countsByStandard = new Map();
+    for (const cell of subjectResults.flatMap((result) => result.cells)) {
+        const group = groupOfCell(cell);
+        if (!group) continue;
+        const key = String(cell.standardId);
+        if (!countsByStandard.has(key)) countsByStandard.set(key, { advanced: 0, proficient: 0, approaching: 0, below: 0 });
+        countsByStandard.get(key)[group] += 1;
     }
 
-    const studentQuery = {
-        currentClass: classId,
-        status: 'active'
-    };
-    if (academicYear) {
-        studentQuery.academicYear = academicYear;
-    }
-    const classStudents = await Student.find(studentQuery).select('_id').lean();
-    const studentIds = classStudents.map((s) => s._id);
-
-    if (studentIds.length === 0) return [];
-
-    // Resolve standards from class subjects, with assignment fallback for classes that
-    // have standards assigned but no explicit class.subjects entries.
-    const subjectIds = (classDoc.subjects || []).map((s) => s.subject || s);
-    const standardsQuery = { isActive: true };
-    if (subjectId) {
-        standardsQuery.subject = subjectId;
-    } else if (subjectIds.length > 0) {
-        standardsQuery.subject = { $in: subjectIds };
-    }
-
-    let standards = await Standard.find(standardsQuery)
-        .select('code name description subject gradeLevel')
-        .lean();
-
-    if (standards.length === 0) {
-        const assignmentQuery = {
-            class: classId,
-            isActive: true
-        };
-        if (academicYear) assignmentQuery.academicYear = academicYear;
-        if (subjectId) assignmentQuery.subject = subjectId;
-
-        const assignedStandardIds = await StandardAssignment.distinct('standard', assignmentQuery);
-        if (assignedStandardIds.length > 0) {
-            standards = await Standard.find({ _id: { $in: assignedStandardIds } })
-                .select('code name description subject gradeLevel')
-                .lean();
-        }
-    }
-
-    if (standards.length === 0) return [];
-
-    const standardIds = standards.map((s) => s._id);
-
-    // Fetch all mastery records at once
-    const allMastery = await MasteryRecord.find({
-        student: { $in: studentIds },
-        standard: { $in: standardIds }
-    }).lean();
-
-    // Group by standard
-    const masteryByStandard = new Map();
-    for (const record of allMastery) {
-        const key = record.standard.toString();
-        if (!masteryByStandard.has(key)) masteryByStandard.set(key, []);
-        masteryByStandard.get(key).push(record);
-    }
-
-    // Compute counts per standard
-    const overview = standards.map((standard) => {
-        const records = masteryByStandard.get(standard._id.toString()) || [];
-        const studentsWithRecords = new Set(records.map((r) => r.student.toString()));
-
-        const counts = { advanced: 0, proficient: 0, approaching: 0, below: 0, notStarted: 0 };
-
-        for (const record of records) {
-            if (record.totalAttemptsAllTime === 0) {
-                counts.notStarted++;
-                continue;
-            }
-            const pct = Math.round((record.totalCorrectAllTime / record.totalAttemptsAllTime) * 100);
-            const level = classifyStudent(pct, thresholds);
-            counts[level]++;
-        }
-
-        // Students without any mastery record
-        counts.notStarted += studentIds.length - studentsWithRecords.size;
-
+    return standards.map((standard) => {
+        const counts = countsByStandard.get(String(standard._id)) || { advanced: 0, proficient: 0, approaching: 0, below: 0 };
+        const grouped = Object.values(counts).reduce((sum, count) => sum + count, 0);
         return {
             standardId: standard._id,
             identifier: standard.code || standard.name || '',
             description: standard.description,
             subject: standard.subject,
-            counts,
-            levelLabels,
-            totalStudents: studentIds.length
+            counts: { ...counts, notStarted: totalStudents - grouped },
+            totalStudents
         };
     });
-
-    return overview;
 }
 
 /* ─── Override management ────────────────────────────────────────────── */
 
-async function saveOverride({ classId, standardId, studentId, overrideLevel, reason, teacherId, academicYear, schoolId }) {
-    const override = await StudentGroupingOverride.findOneAndUpdate(
-        {
-            class: classId,
-            standard: standardId,
-            student: studentId,
-            academicYear
-        },
-        {
-            school: schoolId,
-            class: classId,
-            standard: standardId,
-            student: studentId,
-            teacher: teacherId,
-            overrideLevel,
-            reason: reason || '',
-            academicYear,
-            expiresAt: null
-        },
+async function saveOverride({ req, classId, standardId, studentId, overrideLevel, reason, academicYear }, { access = studentGroupingAccess } = {}) {
+    await access.loadStandard({ req, classId, standardId });
+    const inClass = await Student.exists({ _id: studentId, school: req.schoolId, currentClass: classId });
+    assertCondition(inClass, 404, 'Student not found in this class');
+
+    const key = { school: req.schoolId, class: classId, standard: standardId, student: studentId, academicYear };
+    return StudentGroupingOverride.findOneAndUpdate(
+        key,
+        { ...key, teacher: req.user._id, overrideLevel, reason: reason || '', expiresAt: null },
         { upsert: true, new: true }
     );
-
-    return override;
 }
 
 /* ─── Exports ────────────────────────────────────────────────────────── */
@@ -562,6 +378,5 @@ export default {
     getActivitiesForLevel,
     saveOverride,
     LEVEL_LABELS,
-    LEVELS_ORDERED,
-    DEFAULT_THRESHOLDS
+    LEVELS_ORDERED
 };
