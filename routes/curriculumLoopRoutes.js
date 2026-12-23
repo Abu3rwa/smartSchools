@@ -16,6 +16,7 @@ import {
     getClassResults,
     getAdminSummary,
     getTeacherSummary,
+    getSupportWork,
     sendStudentMessages,
     getMisconceptionSummary,
     createReteachCycle,
@@ -184,6 +185,14 @@ router.get(
     authorize('teacher'),
     validateRequestSchema({ querySchema: teacherSummaryQuerySchema }),
     getTeacherSummary
+);
+
+// Practice and quick checks this teacher sent, for the Assignments page.
+router.get(
+    '/support-work',
+    authorize('teacher'),
+    validateRequestSchema({ querySchema: adminSummaryQuerySchema }),
+    getSupportWork
 );
 
 router.post(

@@ -158,6 +158,30 @@
     "11": "November",
     "12": "December"
   },
+  "support": {
+    "label": "Support",
+    "loading": "Loading support work…",
+    "loadFailed": "Could not load the support work.",
+    "retry": "Try again",
+    "emptyTitle": "No support work here",
+    "emptyText": "Practice and quick checks you send to help students appear here.",
+    "otherMonths_zero": "{{count}} items do not match the month or search.",
+    "otherMonths_one": "{{count}} item does not match the month or search.",
+    "otherMonths_two": "{{count}} items do not match the month or search.",
+    "otherMonths_few": "{{count}} items do not match the month or search.",
+    "otherMonths_many": "{{count}} items do not match the month or search.",
+    "otherMonths_other": "{{count}} items do not match the month or search.",
+    "showAll": "Show all support work",
+    "kind": {
+      "practice": "Practice",
+      "check": "Quick check"
+    },
+    "done": "{{done}} of {{total}} finished",
+    "due": "Due {{date}}",
+    "sent": "Sent {{date}}",
+    "open": "Open support",
+    "openFor": "Open support for {{title}}"
+  },
   "toolbar": {
     "awaitingFilter": "Showing only assignments with students left to grade.",
     "clearFilter": "Clear filter",

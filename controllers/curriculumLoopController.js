@@ -22,6 +22,7 @@ import { standardLevelOverrideService } from '../services/curriculumLoop/standar
 import { currentUnitService } from '../services/curriculumLoop/currentUnitService.js';
 import { adminSummaryService } from '../services/curriculumLoop/adminSummaryService.js';
 import { teacherSummaryService } from '../services/curriculumLoop/teacherSummaryService.js';
+import { supportWorkService } from '../services/curriculumLoop/supportWorkService.js';
 import { studentMessageService } from '../services/curriculumLoop/studentMessageService.js';
 import { lastSeenService } from '../services/curriculumLoop/lastSeenService.js';
 import { standardEvidenceSetAsideService } from '../services/curriculumLoop/standardEvidenceSetAsideService.js';
@@ -93,6 +94,7 @@ export const createCurriculumLoopController = ({
     currentUnit = currentUnitService,
     summaryService = adminSummaryService,
     teacherSummary = teacherSummaryService,
+    supportWork = supportWorkService,
     studentMessages = studentMessageService,
     visitService = lastSeenService,
     setAsideStore = standardEvidenceSetAsideService,
@@ -171,6 +173,10 @@ export const createCurriculumLoopController = ({
         req,
         academicYear: req.query.academicYear,
         refresh: req.query.refresh === '1'
+    })),
+    getSupportWorkController: createJsonHandler(200, ({ req }) => supportWork.listForTeacher({
+        req,
+        academicYear: req.query.academicYear
     })),
     sendStudentMessagesController: createJsonHandler(201, ({ req }) => studentMessages.send({
         req,
@@ -439,6 +445,7 @@ export const {
     getClassResultsController: getClassResults,
     getAdminSummaryController: getAdminSummary,
     getTeacherSummaryController: getTeacherSummary,
+    getSupportWorkController: getSupportWork,
     sendStudentMessagesController: sendStudentMessages,
     getMisconceptionSummaryController: getMisconceptionSummary,
     createReteachCycleController: createReteachCycle,

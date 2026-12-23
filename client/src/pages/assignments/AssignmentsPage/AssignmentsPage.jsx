@@ -19,6 +19,7 @@ import {
 } from "../../../store/slices/teacherSlice";
 import { selectCurrentAcademicYear } from "../../../store/slices/uiSlice";
 import { selectUser } from "../../../store/slices/authSlice";
+import { selectHasFeature } from "../../../store/slices/schoolFeaturesSlice";
 import AssignmentsHeader from "./components/AssignmentsHeader";
 import AssignmentsPanel from "./components/AssignmentsPanel";
 import CreateAssignmentForm from "./components/CreateAssignmentForm";
@@ -30,6 +31,8 @@ import InAppQuizReviewPanel from "./components/InAppQuizReviewPanel";
 import ClassworkBehaviorModal from "../../../components/grades/ClassworkBehaviorModal";
 import useAssignmentsPageState from "./hooks/useAssignmentsPageState";
 import useGoogleClassroom from "./hooks/useGoogleClassroom";
+import useSupportWork from "./hooks/useSupportWork";
+import { filterSupportWork, supportWorkInScope } from "./utils/supportWork";
 import googleFormsService from "../../../services/googleFormsService";
 import { buildPublishConfirmation } from "./utils/publishConfirmation";
 import { getChangedStudentIds, getRowMaxMarks } from "./utils/gradeEntry";
@@ -212,6 +215,30 @@ const AssignmentsPage = () => {
         ? getStatusCounts(assignments.filter(isAwaitingGrading))
         : metrics.statusCounts,
     [assignments, awaitingOnly, metrics.statusCounts],
+  );
+
+  const hasSupport = useSelector((state) =>
+    selectHasFeature(state, "curriculumLoop"),
+  );
+  const supportWork = useSupportWork({
+    enabled: hasSupport && user?.role === "teacher",
+    academicYear,
+  });
+  const supportInScope = useMemo(
+    () =>
+      supportWorkInScope(supportWork.items, {
+        classId: selectedClass,
+        subjectId: selectedSubject,
+      }),
+    [supportWork.items, selectedClass, selectedSubject],
+  );
+  const supportRows = useMemo(
+    () =>
+      filterSupportWork(supportInScope, {
+        month: selectedMonth,
+        search: searchTerm,
+      }),
+    [supportInScope, selectedMonth, searchTerm],
   );
 
   const pageCount = Math.max(
@@ -1635,6 +1662,15 @@ const AssignmentsPage = () => {
           rows={pagedAssignments}
           loading={loading}
           statusCounts={statusCounts}
+          support={{
+            ...supportWork,
+            items: supportRows,
+            count: supportInScope.length,
+            onShowAll: () => {
+              setSelectedMonth("");
+              setSearchTerm("");
+            },
+          }}
           awaitingOnly={awaitingOnly}
           onClearAwaiting={() => {
             clearAwaitingFilter();

@@ -197,6 +197,14 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
+    async listSupportWork({ academicYear }) {
+        const response = await api.get('/curriculum-loop/support-work', {
+            params: academicYear ? { academicYear } : {},
+            skipErrorToast: true
+        });
+        return toData(response);
+    },
+
     async sendStudentMessages({ cycleId, kind, studentIds }) {
         const response = await api.post(
             `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}/student-messages`,

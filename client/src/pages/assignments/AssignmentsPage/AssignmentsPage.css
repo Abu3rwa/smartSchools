@@ -400,6 +400,67 @@
   outline-offset: 2px;
 }
 
+/* ── Support work ───────────────────────────────────────────── */
+.assignments-support {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assignments-support__row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.assignments-support__row:last-child {
+  border-bottom: 0;
+}
+
+.assignments-support__main {
+  flex: 1 1 260px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.assignments-support__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 0 1 170px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.assignments-support__date {
+  color: var(--text-secondary);
+}
+
+.assignments-support__open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.assignments-support__open:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.assignments-support__note {
+  margin: 0;
+  padding: 32px 20px;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
 /* ── Bulk bar ───────────────────────────────────────────────── */
 /* Follows the panel in the page and sticks to the bottom of the screen, so it
    never moves the table and comes to rest below the pagination. */

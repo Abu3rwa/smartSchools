@@ -2,6 +2,7 @@ import { HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineX } from 'react-i
 import { useTranslation } from 'react-i18next';
 import AssignmentsTable from './AssignmentsTable';
 import AssignmentsToolbar from './AssignmentsToolbar';
+import SupportWorkList from './SupportWorkList';
 import { getPageNumbers } from '../utils/assignmentListPresentation';
 
 const STATUS_TABS = ['all', 'draft', 'published', 'closed', 'archived'];
@@ -11,6 +12,7 @@ const AssignmentsPanel = ({
     rows,
     loading,
     statusCounts,
+    support,
     awaitingOnly = false,
     onClearAwaiting,
     selectedStatus,
@@ -52,7 +54,10 @@ const AssignmentsPanel = ({
     const from = filteredCount === 0 ? 0 : (page - 1) * pageSize + 1;
     const to = Math.min(page * pageSize, filteredCount);
 
-    const tabs = STATUS_TABS.filter((status) => status !== 'archived' || statusCounts.archived > 0);
+    const tabs = STATUS_TABS.filter((status) => status !== 'archived' || statusCounts.archived > 0)
+        .map((status) => ({ key: status, label: t(`assignments:status.${status}`), count: statusCounts[status] || 0 }));
+    if (support?.enabled) tabs.push({ key: 'support', label: t('assignments:support.label'), count: support.count });
+    const showsSupport = Boolean(support?.enabled) && selectedStatus === 'support';
 
     return (
         <>
@@ -63,18 +68,16 @@ const AssignmentsPanel = ({
                         role="group"
                         aria-label={t('assignments:toolbar.filterByStatus')}
                     >
-                        {tabs.map((status) => (
+                        {tabs.map(({ key, label, count }) => (
                             <button
-                                key={status}
+                                key={key}
                                 type="button"
-                                className={`assignments-status-tab${selectedStatus === status ? ' is-active' : ''}`}
-                                aria-pressed={selectedStatus === status}
-                                onClick={() => onStatusChange(status)}
+                                className={`assignments-status-tab${selectedStatus === key ? ' is-active' : ''}`}
+                                aria-pressed={selectedStatus === key}
+                                onClick={() => onStatusChange(key)}
                             >
-                                {t(`assignments:status.${status}`)}
-                                <span className="assignments-status-tab__count">
-                                    {statusCounts[status] || 0}
-                                </span>
+                                {label}
+                                <span className="assignments-status-tab__count">{count}</span>
                             </button>
                         ))}
                     </div>
@@ -93,7 +96,7 @@ const AssignmentsPanel = ({
                             onMonthChange={onMonthChange}
                         />
 
-                        <label className="assignments-sort">
+                        {!showsSupport && <label className="assignments-sort">
                             <select
                                 value={sortKey}
                                 onChange={(event) => onSortChange(event.target.value)}
@@ -104,7 +107,7 @@ const AssignmentsPanel = ({
                                 <option value="title">{t('assignments:toolbar.sortTitle')}</option>
                                 <option value="needsGrading">{t('assignments:toolbar.sortNeedsGrading')}</option>
                             </select>
-                        </label>
+                        </label>}
                     </div>
                 </div>
 
@@ -118,7 +121,14 @@ const AssignmentsPanel = ({
                     </div>
                 )}
 
-                <AssignmentsTable
+                {showsSupport ? <SupportWorkList
+                    items={support.items}
+                    hiddenCount={support.count - support.items.length}
+                    loading={support.loading}
+                    error={support.error}
+                    onRetry={support.retry}
+                    onShowAllMonths={support.onShowAll}
+                /> : <AssignmentsTable
                     loading={loading}
                     rows={rows}
                     canCreateAssignments={canCreateAssignments}
@@ -130,9 +140,9 @@ const AssignmentsPanel = ({
                     awaitingOnly={awaitingOnly}
                     onStartCreate={onStartCreate}
                     actions={actions}
-                />
+                />}
 
-                {!loading && filteredCount > 0 && (
+                {!showsSupport && !loading && filteredCount > 0 && (
                     <div className="assignments-panel__foot">
                         <span>
                             {t('assignments:pagination.showing', { from, to, total: filteredCount })}

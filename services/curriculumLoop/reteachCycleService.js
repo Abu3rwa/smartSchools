@@ -38,7 +38,7 @@ const CORRECTIVE_ACTION_TYPES = ['reteach_lesson', 'live_lesson', 'practice'];
 // Completion records for the practice and re-check items a cycle points at,
 // keyed "assignmentId:studentId" so a shared assignment cannot leak between
 // cycles.
-const loadSupportProgress = async ({ req, cycles, models }) => {
+export const loadSupportProgress = async ({ req, cycles, models }) => {
     const practiceIds = new Set();
     const recheckIds = new Set();
     for (const cycle of Array.isArray(cycles) ? cycles : []) {
