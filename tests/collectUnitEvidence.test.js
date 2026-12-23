@@ -528,6 +528,7 @@ test('a unit role still overrides the purpose but a teaching-only row never reac
     assert.equal(result.rows[0].role, 'unit_test');
     assert.equal(result.rows[0].purpose, 'summative');
     assert.equal(result.rows[0].teachingOnly, true);
+    assert.equal(result.sources[0].countsForReport, false);
     assert.equal(
         reportedLevelFor({ evidenceRows: result.rows, standard: { id: 'std-1' } }).level,
         null
@@ -750,4 +751,26 @@ test('a row whose questions are all flagged is dropped from scoring but kept for
     assert.equal(result.analysisRows.length, 1);
     assert.equal(result.analysisRows[0].questions.length, 2);
     assert.ok(result.analysisRows[0].questions.every((question) => question.flagged === true));
+});
+
+test('each source says whether any of its scores count on the report card', async () => {
+    const source = (sourceType, sourceId) => ({ sourceType, sourceId, title: sourceId, date: '2026-11-08T00:00:00.000Z' });
+    const built = build({
+        testResult: {
+            rows: [
+                { ...testRow, purpose: 'formative' },
+                { ...testRow, studentId: 'stu-2', purpose: 'summative' }
+            ],
+            sources: [source('standards_test', 'sa-1')]
+        },
+        quizResult: {
+            rows: [{ ...quizRow, purpose: 'formative' }],
+            sources: [{ ...source('gradebook_assessment', 'g-1'), workType: 'classwork' }]
+        }
+    });
+    const { sources } = await createCollectUnitEvidence(depsOf(built)).collectUnitEvidence(scope);
+    const byId = Object.fromEntries(sources.map((entry) => [entry.sourceId, entry]));
+    assert.equal(byId['sa-1'].countsForReport, true);
+    assert.equal(byId['g-1'].countsForReport, false);
+    assert.equal(byId['g-1'].workType, 'classwork');
 });

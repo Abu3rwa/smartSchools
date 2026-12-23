@@ -261,6 +261,7 @@ export const createInAppQuizEvidenceSource = ({
             sourceType: 'in_app_quiz',
             sourceId: toId(assignment._id),
             title: String(assignment.title || ''),
+            workType: assignment.gradebookCategory || '',
             date: assignment.assignedDate || assignment.createdAt || null
         }));
 

@@ -185,6 +185,7 @@ export const createGradebookEvidenceSource = ({
                 sourceType: 'gradebook_assessment',
                 sourceId: groupId,
                 title: quizTitle(sample?.row),
+                workType: sample?.row?.category || sample?.row?.gradeType || '',
                 date: groupDate.has(groupId) ? new Date(groupDate.get(groupId)) : null
             };
         });

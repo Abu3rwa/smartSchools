@@ -13,6 +13,7 @@ import { liveLessonEvidenceSource } from './liveLessonEvidenceSource.js';
 import { teacherCheckEvidenceSource } from './teacherCheckEvidenceSource.js';
 import { shareStandardAssignments } from './standardAssignmentsLoader.js';
 import { setAsideKeyOf } from '../setAsideKey.js';
+import { countsForReport } from '../decisions/standardLevelPolicy.js';
 import { applyQuestionFlagsToRow } from './questionFlags.js';
 import StandardEvidenceSetAside from '../../../models/StandardEvidenceSetAside.js';
 import StandardQuestionFlag from '../../../models/StandardQuestionFlag.js';
@@ -227,9 +228,11 @@ export const createCollectUnitEvidence = ({
         // assessment's purpose without re-deriving it from a bare source type.
         const purposeBySourceKey = new Map();
         const standardsBySourceKey = new Map();
+        const reportSourceKeys = new Set();
         for (const row of rows) {
             const key = rowLinkKey(row);
             if (!purposeBySourceKey.has(key)) purposeBySourceKey.set(key, row.purpose);
+            if (countsForReport(row)) reportSourceKeys.add(key);
             const standardId = toId(row.standardId);
             if (!standardId) continue;
             if (!standardsBySourceKey.has(key)) standardsBySourceKey.set(key, new Set());
@@ -255,6 +258,8 @@ export const createCollectUnitEvidence = ({
                 date: toDate(source.date),
                 role: roleByLinkKey.get(key) || null,
                 purpose: purposeBySourceKey.get(key) || resolveEvidencePurpose({ sourceType: source.sourceType }),
+                countsForReport: reportSourceKeys.has(key),
+                workType: String(source.workType || ''),
                 linked: roleByLinkKey.has(key),
                 standardIds: [...(standardsBySourceKey.get(key) || [])]
             });

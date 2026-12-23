@@ -221,6 +221,7 @@ export const createStandardsPracticeEvidenceSource = ({
             sourceType: 'standards_practice',
             sourceId: toId(assignment._id),
             title: String(assignment.title || ''),
+            workType: assignment.practiceConfig?.sessionType || '',
             date: assignment.assignedDate || assignment.createdAt || null
         }));
 

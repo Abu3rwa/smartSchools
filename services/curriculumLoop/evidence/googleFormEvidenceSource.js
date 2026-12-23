@@ -264,6 +264,7 @@ export const createGoogleFormEvidenceSource = ({
             sourceType: 'google_form',
             sourceId: assignmentId,
             title: String(assignmentById.get(assignmentId)?.title || ''),
+            workType: gradeTypeCategoryFromAssignmentKey(assignmentById.get(assignmentId)?.assignmentTypeKey).category || '',
             date
         }));
 

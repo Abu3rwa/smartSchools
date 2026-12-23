@@ -134,6 +134,7 @@ test('sums graded tagged questions per standard into one evidence row each', asy
         sourceType: 'google_form',
         sourceId: 'form-1',
         title: 'Fractions Form quiz',
+        workType: 'quiz',
         date: new Date('2026-11-10T09:00:00.000Z')
     }]);
 });

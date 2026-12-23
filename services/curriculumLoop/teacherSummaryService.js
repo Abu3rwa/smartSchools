@@ -1,5 +1,6 @@
 import Class from '../../models/Class.js';
 import CurriculumMap from '../../models/CurriculumMap.js';
+import Grade from '../../models/Grade.js';
 import StandardAssignment from '../../models/StandardAssignment.js';
 import Subject from '../../models/Subject.js';
 import { STUDENT_MESSAGE_KINDS } from '../../constants/curriculumLoop.js';
@@ -8,6 +9,8 @@ import { resolveRequestedAcademicYear } from '../../utils/academicYear.js';
 import { mapWithConcurrency } from '../../utils/concurrency.js';
 import logger from '../../utils/logger.js';
 import { assertCondition } from '../curriculum/curriculumErrors.js';
+import { loadQuizMarks } from './quizMarks.js';
+import { buildReportPicture, publicReport } from './reportPicture.js';
 import { loadResultsWithRounds } from './resultsWithRounds.js';
 import { reteachCycleService } from './reteachCycleService.js';
 import { studentMessageService } from './studentMessageService.js';
@@ -102,7 +105,7 @@ const unitOfMap = (map) => {
  * those services return; it decides nothing itself.
  */
 export const createTeacherSummaryService = ({
-    models = { Class, CurriculumMap, StandardAssignment, Subject },
+    models = { Class, CurriculumMap, Grade, StandardAssignment, Subject },
     results = unitResultsService,
     cycles = reteachCycleService,
     messages = studentMessageService,
@@ -177,7 +180,8 @@ export const createTeacherSummaryService = ({
             standards: unitResults.standards,
             standardSummaries: summaries.map((summary) => presentSummary(summary, newestResults)),
             students: unitResults.students.map(({ id, name }) => ({ id, name })),
-            cycles: rounds.map((cycle) => presentCycle(cycle, recentRecipients, dueDates))
+            cycles: rounds.map((cycle) => presentCycle(cycle, recentRecipients, dueDates)),
+            report: buildReportPicture(unitResults)
         };
     };
 
@@ -194,6 +198,32 @@ export const createTeacherSummaryService = ({
         }
     };
 
+    // Marks only decorate the evidence panel, so losing them never costs the
+    // teacher the dashboard.
+    const addQuizMarks = async ({ req, academicYear, classes }) => {
+        const loaded = classes.filter((entry) => entry.report);
+        const quizzes = loaded.flatMap(({ classId, report }) => (
+            report.quizzes.map((quiz) => ({ classId, ...quiz }))
+        ));
+        let marksOf = () => null;
+        let complete = true;
+        try {
+            marksOf = await loadQuizMarks({ Grade: models.Grade, schoolId: req.schoolId, academicYear, quizzes });
+        } catch (error) {
+            complete = false;
+            log.warn('teacher_summary_quiz_marks_failed', { error: error?.message || String(error) });
+        }
+        return {
+            complete,
+            classes: classes.map((entry) => (entry.report ? {
+                ...entry,
+                report: publicReport(entry.report, (quiz) => marksOf({
+                    classId: entry.classId, subjectId: entry.subjectId, ...quiz
+                }))
+            } : entry))
+        };
+    };
+
     const getSummary = async ({ req, academicYear, refresh = false }) => {
         const year = resolveYear(academicYear, req.school);
         const cached = refresh ? null : cache.read(req, year);
@@ -203,14 +233,15 @@ export const createTeacherSummaryService = ({
         assertCondition(teacher, 404, 'Teacher profile not found', { code: 'TEACHER_PROFILE_NOT_FOUND' });
 
         const pairs = await loadPairs({ req, teacherId: teacher._id, academicYear: year });
-        const classes = await mapWithConcurrency(
+        const loaded = await mapWithConcurrency(
             pairs,
             concurrency,
             (pair) => loadPairOrMarkFailed({ req, academicYear: year, pair })
         );
 
+        const { classes, complete } = await addQuizMarks({ req, academicYear: year, classes: loaded });
         const summary = { academicYear: year, classes };
-        if (classes.every((entry) => entry.status !== 'failed')) cache.write(req, summary);
+        if (complete && classes.every((entry) => entry.status !== 'failed')) cache.write(req, summary);
         return summary;
     };
 

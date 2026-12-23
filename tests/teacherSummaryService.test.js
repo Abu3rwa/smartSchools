@@ -52,13 +52,20 @@ const openCycle = {
 
 const setup = (options = {}) => {
     const queries = {};
-    const calls = { unit: [], class: [], cycles: [], teacher: 0 };
+    const calls = { unit: [], class: [], cycles: [], grades: [], teacher: 0 };
     const track = (name, value) => ({ find: (query) => { queries[name] = query; return chain(value); } });
     const service = createTeacherSummaryService({
         models: {
             Class: track('class', options.classes || [{ _id: 'class-1', name: 'Grade 5-R' }]),
             Subject: track('subject', [{ _id: 'english', name: 'English' }]),
             StandardAssignment: track('practice', options.practice || []),
+            Grade: {
+                find: (query) => {
+                    calls.grades.push(query);
+                    if (options.gradesError) throw options.gradesError;
+                    return chain(options.grades || []);
+                }
+            },
             CurriculumMap: track('map', options.maps || [{
                 classId: 'class-1',
                 subject: 'english',
@@ -234,4 +241,87 @@ test('cached entries expire and the oldest is dropped when the cache is full', (
     assert.equal(cache.get('c'), 3);
     time = 10;
     assert.equal(cache.get('c'), null);
+});
+
+const quizSource = (overrides = {}) => ({
+    sourceType: 'in_app_quiz', sourceId: 'quiz-a', title: 'Verb check', date: '2026-11-20', countsForReport: true, ...overrides
+});
+
+const reportResults = (sources) => ({
+    ...unitResults([standardSummary()]),
+    cells: [{ studentId: 's1', standardId: 'std-1', reported: { level: 3 } }],
+    policy: { levelCount: 4 },
+    sources
+});
+
+const mark = (overrides = {}) => ({
+    class: 'class-1', subject: 'english', student: 's1', standardAssignment: 'quiz-a', marks: 15, maxMarks: 20, ...overrides
+});
+
+test('quiz marks for every class come from one query inside the school and year', async () => {
+    const { service, calls } = setup({
+        assignments: [{ classId: 'class-1', subjectId: 'english' }, { classId: 'class-2', subjectId: 'english' }],
+        classes: [{ _id: 'class-1', name: 'A' }, { _id: 'class-2', name: 'B' }],
+        maps: ['class-1', 'class-2'].map((classId) => ({ classId, subject: 'english', sections: [{ unitKey: 'u', title: 'U' }] })),
+        unitResults: ({ classId }) => reportResults(classId === 'class-1'
+            ? [quizSource(), quizSource({ sourceType: 'google_form', sourceId: 'form-a', date: '2026-11-01' })]
+            : [quizSource({ sourceType: 'gradebook_assessment', sourceId: 'group-a' })]),
+        grades: [
+            mark(), mark({ student: 's2', marks: 14 }), mark({ student: 's3', maxMarks: 0 }),
+            // The same quiz in another subject belongs to somebody else's row.
+            mark({ subject: 'math', marks: 1 }),
+            { class: 'class-2', subject: 'english', student: 's9', assessmentGroupId: 'group-a', marks: 5, maxMarks: 10 }
+        ]
+    });
+    const { classes: [first, second] } = await service.getSummary({ req: request() });
+
+    assert.equal(calls.grades.length, 1);
+    assert.equal(calls.grades[0].school, 'school-1');
+    assert.equal(calls.grades[0].academicYear, YEAR);
+    assert.deepEqual(calls.grades[0].class, { $in: ['class-1', 'class-2'] });
+    assert.deepEqual(calls.grades[0].$or, [
+        { standardAssignment: { $in: ['quiz-a'] } },
+        { assignment: { $in: ['form-a'] } },
+        { assessmentGroupId: { $in: ['group-a'] } }
+    ]);
+    assert.deepEqual(first.report.quizzes[0], {
+        key: 'quiz-1', sourceType: 'in_app_quiz', title: 'Verb check', date: '2026-11-20',
+        studentCount: 2, averagePercent: 72.5, averageMarks: 14.5, maxMarks: 20
+    });
+    // No gradebook row yet: the quiz stays, without an invented mark.
+    assert.equal(first.report.quizzes[1].averagePercent, null);
+    assert.equal(first.report.quizzes[1].studentCount, 0);
+    assert.equal(second.report.quizzes[0].averagePercent, 50);
+    assert.equal(JSON.stringify(first.report).includes('quiz-a'), false);
+});
+
+test('quizzes marked out of different totals send a percent only', async () => {
+    const { service } = setup({
+        unitResults: () => reportResults([quizSource()]),
+        grades: [mark({ marks: 10, maxMarks: 20 }), mark({ student: 's2', marks: 10, maxMarks: 10 })]
+    });
+    const { classes: [entry] } = await service.getSummary({ req: request() });
+    const [{ averagePercent, averageMarks, maxMarks }] = entry.report.quizzes;
+    assert.deepEqual([averagePercent, averageMarks, maxMarks], [75, null, null]);
+});
+
+test('no quiz means no marks query', async () => {
+    const { service, calls } = setup({
+        unitResults: () => reportResults([quizSource({ sourceType: 'teacher_check' }), quizSource({ countsForReport: false })])
+    });
+    const { classes: [entry] } = await service.getSummary({ req: request() });
+    assert.equal(calls.grades.length, 0);
+    assert.equal(entry.report.scored, 1);
+    assert.equal(entry.report.teacherCheckCount, 1);
+});
+
+test('a failed marks query still returns the summary, and is not cached', async () => {
+    const { service, calls } = setup({
+        unitResults: () => reportResults([quizSource()]), gradesError: new Error('slow database')
+    });
+    const { classes: [entry] } = await service.getSummary({ req: request() });
+    assert.equal(entry.status, 'ready');
+    assert.equal(entry.report.quizzes[0].averagePercent, null);
+    await service.getSummary({ req: request() });
+    assert.equal(calls.teacher, 2);
 });

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+    countsForReport,
     currentStatusFor,
     levelForPercent,
     reportedLevelFor
@@ -340,4 +341,12 @@ test('a standards test is judged by its percent, not its percent-on-a-0–4 valu
     const test82 = row({ sourceType: 'standards_test', percent: 82, scale4: 3.28 });
     assert.equal(currentStatusFor({ evidenceRows: [test82], standard: standard() }).status, 'met');
     assert.equal(reportedLevelFor({ evidenceRows: [test82], standard: standard() }).level, 3);
+});
+
+test('only summative rows that are not teaching-only count on the report card', () => {
+    assert.equal(countsForReport(row()), true);
+    assert.equal(countsForReport(row({ purpose: 'formative' })), false);
+    assert.equal(countsForReport(row({ purpose: 'unclassified' })), false);
+    assert.equal(countsForReport(row({ teachingOnly: true })), false);
+    assert.equal(countsForReport(undefined), false);
 });

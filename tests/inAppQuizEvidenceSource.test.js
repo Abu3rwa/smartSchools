@@ -173,6 +173,7 @@ test('tagged questions become one question-precision row per standard and quiz',
         sourceType: 'in_app_quiz',
         sourceId: 'quiz-1',
         title: 'Fractions quiz',
+        workType: 'quiz',
         date: '2026-11-05T00:00:00.000Z'
     }]);
 });

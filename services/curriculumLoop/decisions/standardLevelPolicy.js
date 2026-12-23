@@ -104,7 +104,7 @@ const policyValue = (policy) => {
 };
 
 // The "Meets" anchor: 3 on a 3- or 4-level scale, 4 on a 5-level scale.
-const meetsAnchor = (levelCount) => (levelCount === 5 ? 4 : 3);
+export const meetsAnchor = (levelCount) => (levelCount === 5 ? 4 : 3);
 
 /**
  * Map a percent (and optional rubric score) to a level on the configured scale.
@@ -212,6 +212,13 @@ const reportingRow = (row, resolved) => {
 };
 
 /**
+ * Year-level evidence: the only rows that may set a reported level. Live
+ * answers marked "teaching status only" count toward the current status but
+ * must never feed the reported level (Q10).
+ */
+export const countsForReport = (row) => row?.purpose === 'summative' && row?.teachingOnly !== true;
+
+/**
  * Reported level for a student × standard from summative evidence only.
  * Returns level null when there is no summative evidence. One summative
  * assessment is enough, so `provisional` is always false; the field stays for
@@ -221,10 +228,7 @@ const reportingRow = (row, resolved) => {
 export const reportedLevelFor = ({ evidenceRows = [], standard = {}, policy = {} } = {}) => {
     const resolved = policyValue(policy);
     const rows = rowsForStandard(evidenceRows, standard)
-        .filter((row) => row?.purpose === 'summative')
-        // Live answers marked "teaching status only" count toward the current
-        // status but must never feed the reported level (Q10).
-        .filter((row) => row?.teachingOnly !== true)
+        .filter(countsForReport)
         .map((row) => reportingRow(row, resolved));
 
     if (rows.length === 0) {

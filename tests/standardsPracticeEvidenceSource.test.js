@@ -116,6 +116,7 @@ test('one question-precision row per student, standard and practice assignment',
         sourceType: 'standards_practice',
         sourceId: 'pa-1',
         title: 'Fractions practice',
+        workType: 'practice',
         date: '2026-11-05T00:00:00.000Z'
     }]);
 });
