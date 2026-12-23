@@ -163,9 +163,11 @@ test('composes the unit results payload', async () => {
     assert.equal(summaryOne.itemAnalysis[0].incorrectPercent, 33.33);
     assert.deepEqual(summaryOne.itemAnalysis[0].mostChosenWrong, { chosenOption: 'A', count: 1 });
 
-    // Exactly half of the two assessed students → whole class.
+    // Half of the assessed are not yet, but only 2 of 3 students are assessed.
     const summaryTwo = result.standardSummaries.find((summary) => summary.standardId === 'std-2');
-    assert.equal(summaryTwo.decision, 'whole_class');
+    assert.equal(summaryOne.assessOthersFirst, null);
+    assert.equal(summaryTwo.decision, 'individual');
+    assert.deepEqual(summaryTwo.assessOthersFirst, { assessed: 2, total: 3 });
     assert.deepEqual(summaryTwo.noEvidenceStudentIds, ['stu-3']);
 
     assert.deepEqual(result.sources, evidence.sources);
@@ -648,7 +650,8 @@ test('with the new scoring on, the class counts and support round list follow th
     assert.equal(summary.noEvidence, 1);
     assert.deepEqual(summary.notYetStudentIds, ['stu-2']);
     assert.deepEqual(summary.approachingStudentIds, ['stu-1']);
-    assert.equal(summary.decision, 'whole_class');
+    assert.equal(summary.decision, 'individual');
+    assert.deepEqual(summary.assessOthersFirst, { assessed: 2, total: 3 });
     // 2 of 3 students scored: 67% clears the default 60%.
     assert.equal(summary.coverage.enough, true);
     assert.equal(summary.coverage.minPercent, 60);

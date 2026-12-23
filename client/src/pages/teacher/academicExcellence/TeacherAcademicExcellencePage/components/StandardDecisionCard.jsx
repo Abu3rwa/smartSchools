@@ -21,6 +21,7 @@ import {
   stillNotYetAfterRecheck,
   summaryCounts
 } from '../utils/decisionQueue';
+import { oldResultDays } from '../../../../../utils/resultAge';
 
 const RESPONSE_ICONS = {
   whole_class: HiOutlineRefresh,
@@ -70,6 +71,7 @@ const StandardDecisionCard = ({
   onQuickCheck,
   onCopyPrompt,
   lastResultAt = null,
+  staleWeeks,
   onCopyStandardPrompt,
   onAcceptAnswer,
   onOpenStudent,
@@ -139,6 +141,7 @@ const StandardDecisionCard = ({
   };
 
   const canRespond = !readOnly && assessed > 0;
+  const oldDays = assessed > 0 ? oldResultDays(lastResultAt, { weeks: staleWeeks }) : 0;
   const afterRecheckNotYet = cycle?.status === 'open' ? stillNotYetAfterRecheck(cycle).length : 0;
   const recheckExhausted = Boolean(recheckUse?.exhausted);
   const primary = readOnly
@@ -252,6 +255,14 @@ const StandardDecisionCard = ({
               </span>
             </div>
             <p className="unit-results-response-text">{t(decision.labelKey)}</p>
+            {summary?.assessOthersFirst && (
+              <p className="unit-results-response-note">{t('responses.why.assessOthers', summary.assessOthersFirst)}</p>
+            )}
+            {oldDays > 0 && (
+              <p className="unit-results-response-note is-old">
+                <HiOutlineClock aria-hidden="true" /> {t('responses.oldResult', { count: oldDays })}
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -476,7 +487,7 @@ const StandardDecisionCard = ({
         </section>
       )}
 
-      {why && (
+      {why && !summary?.assessOthersFirst && (
         <p className="unit-results-why">
           <span className="unit-results-why-label">{t('responses.whyLabel')}</span>{' '}
           {t(why.key, why.values)}

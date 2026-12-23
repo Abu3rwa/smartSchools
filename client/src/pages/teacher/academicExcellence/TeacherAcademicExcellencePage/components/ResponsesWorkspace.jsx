@@ -105,6 +105,7 @@ const ResponsesWorkspace = ({
   error = '',
   onRetry,
   cyclesError = false,
+  staleWeeks,
   activeStandardId = '',
   preferDetail = false,
   onSelectStandard,
@@ -417,6 +418,7 @@ const ResponsesWorkspace = ({
           onQuickCheck={quickCheckFor?.(cycle)}
           onCopyPrompt={onCopyPrompt ? () => onCopyPrompt(standard, summary) : undefined}
           lastResultAt={lastResultDates?.get(String(standard.id)) || null}
+          staleWeeks={staleWeeks}
           onCopyStandardPrompt={onCopyStandardPrompt
             ? (group, count) => onCopyStandardPrompt(standard, group, count)
             : undefined}

@@ -1086,6 +1086,15 @@
   color: var(--text-primary);
 }
 
+.unit-results-response-note {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.82rem;
+  color: var(--text-primary);
+}
+
 .unit-results-response-tag {
   font-size: 0.7rem;
   font-weight: 700;

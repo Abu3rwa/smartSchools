@@ -15,6 +15,7 @@ const server = hasServer ? await import(serverUtils) : null;
 const teaching = hasServer ? await import(serverTeaching) : null;
 
 const saved = () => ({
+  reteach: { wholeClassPercent: 50, wholeClassMinAssessedPercent: 50, wholeClassMinStudents: 3, individualMaxStudents: 3 },
   evidence: {
     assignmentTypes: { quiz: "year_level", test: "year_level", homework: "off", classwork: "teaching_only", project: "teaching_only" },
     liveLessons: "teaching_only",
@@ -46,7 +47,7 @@ const saved = () => ({
 const edit = (settings, id, value) => writePath(settings, FIELDS[id].path, value);
 
 test("load: every setting the old page had reads its saved value", () => {
-  assert.equal(Object.keys(FIELDS).length, 63);
+  assert.equal(Object.keys(FIELDS).length, 65);
   for (const id of Object.keys(FIELDS)) assert.notEqual(fieldValue(saved(), id), undefined, id);
 });
 

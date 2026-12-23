@@ -62,6 +62,8 @@ const DoNextItem = ({ item, isFirst, onRespond, t }) => {
                     <b>{t(`decisions.${item.decision}`)}</b>
                 </span>
                 <strong><bdi>{item.title}</bdi></strong>
+                {item.assessOthersFirst && <span className="ti-next-note">{t('assessOthers', item.assessOthersFirst)}</span>}
+                {item.oldDays > 0 && <span className="ti-next-note">{t('oldResult', { count: item.oldDays })}</span>}
                 {item.again && <span className="ti-next-note">{t('again', { count: item.notYet })}</span>}
                 {item.plan && <span className="ti-next-note">{t('planSaved', { plan: t(`decisions.${item.plan}`) })}</span>}
                 {reason && (

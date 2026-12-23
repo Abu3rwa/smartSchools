@@ -40,7 +40,18 @@ const topMissedQuestion = ({ mostMissed = [], itemAnalysis = [] }) => {
     };
 };
 
-const presentSummary = (summary) => ({
+const newestResultByStandard = (cells = []) => {
+    const newest = new Map();
+    for (const cell of cells) {
+        const time = new Date(cell.latest?.date || NaN).getTime();
+        if (Number.isFinite(time) && time > (newest.get(cell.standardId)?.getTime() || 0)) {
+            newest.set(cell.standardId, new Date(time));
+        }
+    }
+    return newest;
+};
+
+const presentSummary = (summary, newestResults) => ({
     standardId: summary.standardId,
     met: summary.met,
     exceeds: summary.teachingStatus?.exceeds || 0,
@@ -49,6 +60,8 @@ const presentSummary = (summary) => ({
     insufficient: summary.insufficient,
     noEvidence: summary.noEvidence,
     decision: summary.decision,
+    assessOthersFirst: summary.assessOthersFirst || null,
+    lastResultAt: newestResults.get(summary.standardId) || null,
     coverage: summary.coverage,
     notYetStudentIds: summary.notYetStudentIds,
     missedQuestion: topMissedQuestion(summary)
@@ -139,6 +152,7 @@ export const createTeacherSummaryService = ({
             : { unitResults: await results.getClassResults(scope), cycles: [] };
 
         const summaries = unitResults.standardSummaries;
+        const newestResults = newestResultByStandard(unitResults.cells);
         const recentRecipients = await messages.listRecentRecipients({
             schoolId: req.schoolId,
             cycleIds: rounds.filter((cycle) => cycle.status === 'open').map((cycle) => cycle.id)
@@ -148,7 +162,7 @@ export const createTeacherSummaryService = ({
             ...pair,
             status: summaries.some((summary) => assessedCount(summary) > 0) ? 'ready' : 'no_results',
             standards: unitResults.standards,
-            standardSummaries: summaries.map(presentSummary),
+            standardSummaries: summaries.map((summary) => presentSummary(summary, newestResults)),
             students: unitResults.students.map(({ id, name }) => ({ id, name })),
             cycles: rounds.map((cycle) => presentCycle(cycle, recentRecipients))
         };

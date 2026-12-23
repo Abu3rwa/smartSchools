@@ -124,6 +124,8 @@ const SettingsSections = ({ active, history }) => {
           <Field id="reassessmentMax" />
           <Field id="reassessmentScoring" />
           <Field id="correctiveRequired" />
+          <Field id="wholeClassMinAssessed" />
+          <Field id="wholeClassMinStudents" />
         </Section>
       )}
 

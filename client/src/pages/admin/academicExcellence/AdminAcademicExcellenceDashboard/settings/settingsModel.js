@@ -65,6 +65,8 @@ export const FIELDS = {
   reassessmentMax: number(`${POLICY}.reassessment.maxPerStandard`, 0, 10, { unit: "times" }),
   reassessmentScoring: choice(`${POLICY}.reassessment.scoring`, ["latest", "highest_of_last_two"], { setsReportLevel: true }),
   correctiveRequired: toggle(`${POLICY}.reassessment.correctiveRequired`),
+  wholeClassMinAssessed: percent("reteach.wholeClassMinAssessedPercent", 1, 100, { integer: true }),
+  wholeClassMinStudents: number("reteach.wholeClassMinStudents", 1, 50, { unit: "students" }),
 
   weightQuestionTypes: toggle(`${ADVANCED}.weightQuestionTypes`),
   preChecks: choice(`${ADVANCED}.preChecks`, ["ignore", "count"]),
@@ -96,7 +98,7 @@ const SECTION_FIELDS = {
     "scoreDisplay", "staleWeeks", "teacherViewDropdown", "teacherViewDefault", "coverageMinPercent",
   ],
   report: ["levelCount", "reportDeveloping", "reportMeets", "aggregation", "latestWeight", "consistencyLevelJump"],
-  support: ["reassessmentMax", "reassessmentScoring", "correctiveRequired"],
+  support: ["reassessmentMax", "reassessmentScoring", "correctiveRequired", "wholeClassMinAssessed", "wholeClassMinStudents"],
   advanced: ["weightQuestionTypes", "preChecks", ...UNUSED_FIELD_IDS],
 };
 

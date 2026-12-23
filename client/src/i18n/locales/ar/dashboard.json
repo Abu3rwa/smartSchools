@@ -215,6 +215,13 @@
         "notYet_other": "{{count}} طالبًا لم يتحققوا بعد",
         "commonWrongAnswer": "اختار كثيرون «⁨{{answer}}⁩»",
         "missedQuestion": "يكثر الخطأ في: «⁨{{question}}⁩»",
+        "assessOthers": "عدد الطلاب المقيّمين {{assessed}} من {{total}} فقط. قيّم الباقين أولًا.",
+        "oldResult_zero": "أحدث نتيجة عمرها {{count}} يوم.",
+        "oldResult_one": "أحدث نتيجة عمرها {{count}} يوم.",
+        "oldResult_two": "أحدث نتيجة عمرها {{count}} يوم.",
+        "oldResult_few": "أحدث نتيجة عمرها {{count}} أيام.",
+        "oldResult_many": "أحدث نتيجة عمرها {{count}} يومًا.",
+        "oldResult_other": "أحدث نتيجة عمرها {{count}} يومًا.",
         "decisions": {
           "whole_class": "إعادة تعليم الصف",
           "small_group": "مجموعة صغيرة",

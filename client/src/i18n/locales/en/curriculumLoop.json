@@ -886,6 +886,7 @@
         "notSecure": "Not secure means the latest result is below this standard's mastery bar ({{masteryThreshold}}%, or below 3 on a 4-point rubric)."
       },
       "assessMore": "{{scored}} of {{total}} students have a score. Assess {{needed}} more students first: On track needs {{minPercent}}% of the class.",
+      "assessOthers": "Only {{assessed}} of {{total}} students assessed. Check the others first.",
       "onTrackPractice": "{{met}} of {{assessed}} scored students meet the standard. {{approaching}} are approaching: give them extra practice, and the next assessment picks them up.",
       "stillAfterPractice_zero": "{{count}} students are still not there after practice.",
       "stillAfterPractice_one": "{{count}} student is still not there after practice.",
@@ -913,6 +914,12 @@
       "quickCheck": "Quick check",
       "planOnly": "Save a plan without sending anything"
     },
+    "oldResult_zero": "The newest result is {{count}} days old. It still counts, but a new check would help.",
+    "oldResult_one": "The newest result is {{count}} day old. It still counts, but a new check would help.",
+    "oldResult_two": "The newest result is {{count}} days old. It still counts, but a new check would help.",
+    "oldResult_few": "The newest result is {{count}} days old. It still counts, but a new check would help.",
+    "oldResult_many": "The newest result is {{count}} days old. It still counts, but a new check would help.",
+    "oldResult_other": "The newest result is {{count}} days old. It still counts, but a new check would help.",
     "lastResult": "Newest result: {{date}}"
   },
   "reteach": {
@@ -1202,6 +1209,8 @@
       "reassessmentMax": "Retakes allowed per standard",
       "reassessmentScoring": "Score used after a retake",
       "correctiveRequired": "Reteach or practise before a retake",
+      "wholeClassMinAssessed": "Class assessed before “Reteach the class”",
+      "wholeClassMinStudents": "Students assessed before “Reteach the class”",
       "weightQuestionTypes": "Multiple choice counts half",
       "preChecks": "Pre-checks",
       "standardsPeriod": "Period shown first",
@@ -1243,6 +1252,8 @@
       "reassessmentMax": "0 means no limit.",
       "reassessmentScoring": "Which score sets the report level.",
       "correctiveRequired": "The teacher must record some help before the retake.",
+      "wholeClassMinAssessed": "With fewer, teachers are told to check the other students first.",
+      "wholeClassMinStudents": "In a smaller class, every student must be assessed.",
       "weightQuestionTypes": "Also applies to true or false, because these are easier to guess.",
       "preChecks": "Short checks given before teaching starts.",
       "standardsPeriod": "Teachers can still switch between the full year and each semester."
@@ -1317,6 +1328,7 @@
       "weeks": "weeks",
       "levels": "levels",
       "times": "retakes",
+      "students": "students",
       "rounds": "rounds",
       "days": "days"
     },

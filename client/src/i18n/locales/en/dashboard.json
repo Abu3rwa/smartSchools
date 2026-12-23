@@ -215,6 +215,13 @@
         "notYet_other": "{{count}} students not there yet",
         "commonWrongAnswer": "Many chose “{{answer}}”",
         "missedQuestion": "Often missed: “{{question}}”",
+        "assessOthers": "Only {{assessed}} of {{total}} students assessed. Check the others first.",
+        "oldResult_zero": "The newest result is {{count}} days old.",
+        "oldResult_one": "The newest result is {{count}} day old.",
+        "oldResult_two": "The newest result is {{count}} days old.",
+        "oldResult_few": "The newest result is {{count}} days old.",
+        "oldResult_many": "The newest result is {{count}} days old.",
+        "oldResult_other": "The newest result is {{count}} days old.",
         "decisions": {
           "whole_class": "Reteach the class",
           "small_group": "Small group",

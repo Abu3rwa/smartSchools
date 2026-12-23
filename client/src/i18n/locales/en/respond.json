@@ -385,6 +385,7 @@
   "teach": {
     "title": "Teach again",
     "most": "Most of the class needs this, so a short lesson will help more than practice alone.",
+    "assessOthers": "Only {{assessed}} of {{total}} students assessed. Check the others first.",
     "few_zero": "Only {{count}} students need this. You can teach just them.",
     "few_one": "Only {{count}} student needs this. You can teach just this student.",
     "few_two": "Only {{count}} students need this. You can teach just them.",

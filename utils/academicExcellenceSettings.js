@@ -3,6 +3,8 @@ import { normalizeTeachingStatusSettings } from './teachingStatusSettings.js';
 const DEFAULT_ACADEMIC_EXCELLENCE_RETEACH = Object.freeze({
 
     wholeClassPercent: 50,
+    wholeClassMinAssessedPercent: 50,
+    wholeClassMinStudents: 3,
     individualMaxStudents: 3
 });
 
@@ -179,12 +181,24 @@ const toNumberInRange = ({ value, fallback, min, max }) => {
     return parsed;
 };
 
-const normalizeReteach = (input = {}) => ({
+export const normalizeReteach = (input = {}) => ({
     wholeClassPercent: toNumberInRange({
         value: input.wholeClassPercent,
         fallback: DEFAULT_ACADEMIC_EXCELLENCE_RETEACH.wholeClassPercent,
         min: 1,
         max: 100
+    }),
+    wholeClassMinAssessedPercent: toNumberInRange({
+        value: input.wholeClassMinAssessedPercent,
+        fallback: DEFAULT_ACADEMIC_EXCELLENCE_RETEACH.wholeClassMinAssessedPercent,
+        min: 1,
+        max: 100
+    }),
+    wholeClassMinStudents: toIntegerInRange({
+        value: input.wholeClassMinStudents,
+        fallback: DEFAULT_ACADEMIC_EXCELLENCE_RETEACH.wholeClassMinStudents,
+        min: 1,
+        max: 50
     }),
     individualMaxStudents: toNumberInRange({
         value: input.individualMaxStudents,

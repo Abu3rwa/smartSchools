@@ -29,6 +29,7 @@ const TeachSheet = ({ target, onClose, onSeeDetails, onGivePractice, onLiveLesso
 
     return (
         <Sheet title={t('teach.title')} subtitle={<SkillLine target={target} onSeeDetails={onSeeDetails} />} onClose={onClose} testId="teach-again">
+            {target.assessOthersFirst && <p><strong>{t('teach.assessOthers', target.assessOthersFirst)}</strong></p>}
             <p>{forFew ? t('teach.few', { count: students.length }) : t('teach.most')}</p>
             <div className="rs-ways">
                 {LIVE_LESSONS_ON && (

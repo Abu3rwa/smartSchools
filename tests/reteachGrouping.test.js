@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { decide } from '../services/curriculumLoop/decisions/reteachGrouping.js';
+import { decide, shouldAssessOthersFirst } from '../services/curriculumLoop/decisions/reteachGrouping.js';
 
 test('no assessed students or no failures means no reteach', () => {
     assert.equal(decide({ notYetCount: 0, assessedCount: 0 }), 'none');
@@ -25,6 +25,31 @@ test('exactly three students not yet is individual', () => {
 test('custom thresholds move the boundary', () => {
     assert.equal(decide({ notYetCount: 6, assessedCount: 10, thresholds: { wholeClassPercent: 70 } }), 'small_group');
     assert.equal(decide({ notYetCount: 2, assessedCount: 10, thresholds: { individualMaxStudents: 1 } }), 'small_group');
+});
+
+test('one assessed student out of two is not enough for whole-class advice', () => {
+    const oneOfTwo = { notYetCount: 1, assessedCount: 1, classSize: 2 };
+    assert.equal(decide(oneOfTwo), 'individual');
+    assert.equal(shouldAssessOthersFirst(oneOfTwo), true);
+});
+
+test('whole-class advice needs half the class and three students, or everyone in a smaller class', () => {
+    assert.equal(decide({ notYetCount: 2, assessedCount: 2, classSize: 2 }), 'whole_class');
+    assert.equal(decide({ notYetCount: 2, assessedCount: 2, classSize: 4 }), 'individual');
+    assert.equal(decide({ notYetCount: 3, assessedCount: 3, classSize: 6 }), 'whole_class');
+    assert.equal(decide({ notYetCount: 5, assessedCount: 5, classSize: 11 }), 'small_group');
+    assert.equal(shouldAssessOthersFirst({ notYetCount: 3, assessedCount: 3, classSize: 6 }), false);
+});
+
+test('the admin sets both minimums', () => {
+    const counts = { notYetCount: 5, assessedCount: 5, classSize: 20 };
+    assert.equal(decide({ ...counts, thresholds: { wholeClassMinAssessedPercent: 25 } }), 'whole_class');
+    assert.equal(decide({ ...counts, thresholds: { wholeClassMinAssessedPercent: 25, wholeClassMinStudents: 6 } }), 'small_group');
+});
+
+test('no warning when most assessed students are there, or nobody is assessed', () => {
+    assert.equal(shouldAssessOthersFirst({ notYetCount: 1, assessedCount: 4, classSize: 20 }), false);
+    assert.equal(shouldAssessOthersFirst({ notYetCount: 0, assessedCount: 0, classSize: 20 }), false);
 });
 
 test('the whole-class share wins before the individual rule', () => {

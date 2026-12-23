@@ -148,6 +148,24 @@ test('a valid evidence update is saved and recorded in the audit history', async
     assert.equal(homeworkChange.to, 'year_level');
 });
 
+test('the minimums for whole-class advice are saved, kept in range and recorded in the history', async () => {
+    stubSchool({});
+
+    const updated = await updateSchoolAcademicExcellenceSettings(
+        'school-1',
+        { reteach: { wholeClassMinStudents: 5, wholeClassMinAssessedPercent: 400 } },
+        { updatedBy: 'admin-1' }
+    );
+
+    assert.deepEqual(updated.reteach, {
+        wholeClassPercent: 50, wholeClassMinAssessedPercent: 100, wholeClassMinStudents: 5, individualMaxStudents: 3
+    });
+    assert.deepEqual(updated.assessmentPolicyHistory[0].changes, [
+        { path: 'reteach.wholeClassMinAssessedPercent', from: 50, to: 100 },
+        { path: 'reteach.wholeClassMinStudents', from: 3, to: 5 }
+    ]);
+});
+
 test('an unchanged evidence save adds no audit entry', async () => {
     stubSchool({});
 

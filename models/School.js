@@ -485,6 +485,8 @@ const schoolSchema = new mongoose.Schema({
         academicExcellence: {
             reteach: {
                 wholeClassPercent: { type: Number, default: 50, min: 1, max: 100 },
+                wholeClassMinAssessedPercent: { type: Number, default: 50, min: 1, max: 100 },
+                wholeClassMinStudents: { type: Number, default: 3, min: 1, max: 50 },
                 individualMaxStudents: { type: Number, default: 3, min: 1, max: 50 }
             },
             evidence: {

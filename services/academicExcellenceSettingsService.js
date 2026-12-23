@@ -3,6 +3,7 @@ import {
     normalizeAcademicExcellenceSettings,
     normalizeAssessmentPolicy,
     normalizeEvidence,
+    normalizeReteach,
     validateEvidenceSettings
 } from '../utils/academicExcellenceSettings.js';
 import {
@@ -56,16 +57,15 @@ export const updateSchoolAcademicExcellenceSettings = async (schoolId, updates =
     // mode it becomes, not as a raw true/false.
     const nextEvidence = normalizeEvidence(normalizeEvidenceMerge(current.evidence, updates.evidence));
     const evidenceChanges = diffByPaths(current.evidence, nextEvidence, EVIDENCE_PATHS);
-    const changes = [...policyChanges, ...evidenceChanges, ...teachingStatusChanges];
+    const nextReteach = normalizeReteach({ ...current.reteach, ...(updates.reteach || {}) });
+    const reteachChanges = diffByPaths({ reteach: current.reteach }, { reteach: nextReteach }, RETEACH_PATHS);
+    const changes = [...policyChanges, ...evidenceChanges, ...teachingStatusChanges, ...reteachChanges];
     const history = current.assessmentPolicyHistory || [];
 
     const merged = {
         ...current,
         ...updates,
-        reteach: {
-            ...current.reteach,
-            ...(updates.reteach || {})
-        },
+        reteach: nextReteach,
         evidence: nextEvidence,
         assessmentPolicy: nextPolicy,
         teachingStatus: nextTeachingStatus,
@@ -102,6 +102,8 @@ const POLICY_PATHS = [
     'reassessment.scoring',
     'reassessment.correctiveRequired'
 ];
+
+const RETEACH_PATHS = ['reteach.wholeClassMinAssessedPercent', 'reteach.wholeClassMinStudents'];
 
 const EVIDENCE_PATHS = [
     'assignmentTypes.quiz',

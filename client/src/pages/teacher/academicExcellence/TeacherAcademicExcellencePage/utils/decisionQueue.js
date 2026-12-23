@@ -276,6 +276,9 @@ export const whyForStandard = ({ summary, cycle, reteach, masteryThreshold } = {
   if (stillNotYet > 0) {
     return { key: 'responses.why.stillAfterPractice', values: { count: stillNotYet } };
   }
+  if (summary?.assessOthersFirst) {
+    return { key: 'responses.why.assessOthers', values: summary.assessOthersFirst };
+  }
   const rule = suggestionRuleFor({ decision: summary?.decision, reteach, masteryThreshold });
   const values = { notYet, assessed };
   const keys = {

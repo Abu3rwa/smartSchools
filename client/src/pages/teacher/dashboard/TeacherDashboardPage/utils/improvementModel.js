@@ -7,6 +7,7 @@ import {
     savedPlanFor,
     studentsNeedingHelp
 } from '../../../academicExcellence/TeacherAcademicExcellencePage/utils/decisionQueue.js';
+import { oldResultDays } from '../../../../../utils/resultAge.js';
 import { resolveAnswerOption } from '../../../academicExcellence/TeacherAcademicExcellencePage/utils/itemAnalysisView.js';
 
 // Turns the teacher summary into what each dashboard card shows. Which standard
@@ -73,6 +74,8 @@ const toDoNextItem = ({ entry, standard, summary, cycle }) => {
         again: need.again.length > 0,
         studentIds,
         notYet: studentIds.length,
+        assessOthersFirst: summary.assessOthersFirst || null,
+        oldDays: oldResultDays(summary.lastResultAt),
         percent: notYetPercent(summary),
         question: presentMissedQuestion(summary.missedQuestion)
     };
@@ -268,7 +271,8 @@ const targetFor = ({ entry, academicYear, standardId = '', title = '', studentId
 /** What the response windows need to know about a "Do next" standard. */
 export const respondTarget = (item, academicYear) => ({
     ...targetFor({ ...item, academicYear }),
-    decision: item.decision
+    decision: item.decision,
+    assessOthersFirst: item.assessOthersFirst
 });
 
 /** The one-student window: every standard this student is not there yet on. */

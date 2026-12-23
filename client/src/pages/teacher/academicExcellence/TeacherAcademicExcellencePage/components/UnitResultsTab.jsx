@@ -567,6 +567,7 @@ const UnitResultsTab = ({
       standardId: standard.id,
       title: standard.name || standard.code,
       decision: summary?.decision,
+      assessOthersFirst: summary?.assessOthersFirst,
       studentIds: onlyStudentIds || (inNeed.length > 0 ? inNeed : (summary?.notYetStudentIds || []))
     }, effectiveYear);
     setCellTarget(null);
@@ -1178,6 +1179,7 @@ const UnitResultsTab = ({
       {responsesOpen && (
         <ResponsesWorkspace
           open
+          staleWeeks={results?.teachingStatus?.staleWeeks}
           narrow={narrow}
           cards={queueCards}
           students={students}

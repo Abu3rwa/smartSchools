@@ -480,6 +480,14 @@ test('no On track while too little of the class has a score', () => {
   assert.equal(isBulkMoveOnEligible({ summary: enough }), true);
 });
 
+test('with too few students assessed the reason says to check the others first', () => {
+  const summary = { met: 0, notYet: 1, noEvidence: 1, decision: 'individual', assessOthersFirst: { assessed: 1, total: 2 } };
+  assert.deepEqual(whyForStandard({ summary, reteach: { wholeClassPercent: 50, individualMaxStudents: 3 }, masteryThreshold: 80 }), {
+    key: 'responses.why.assessOthers',
+    values: { assessed: 1, total: 2 }
+  });
+});
+
 test('a Not yet student still gets a decision before the class is covered', () => {
   const summary = { met: 1, notYet: 1, coverage: { enough: false, needed: 8, scored: 2, total: 15, minPercent: 60 } };
   assert.equal(laneForStandard({ summary }), 'needs_decision');

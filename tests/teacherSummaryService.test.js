@@ -191,6 +191,19 @@ test('the missed question comes from the not-yet group, with the usual wrong ans
     });
 });
 
+test('each standard says how old its newest result is and whether to assess the others first', async () => {
+    const cell = (date) => ({ standardId: 'std-1', latest: date ? { date } : null });
+    const { service } = setup({
+        unitResults: () => ({
+            ...unitResults([standardSummary({ assessOthersFirst: { assessed: 1, total: 2 } })]),
+            cells: [cell('2026-11-14T08:00:00Z'), cell('2026-10-01T08:00:00Z'), cell(null)]
+        })
+    });
+    const { classes: [entry] } = await service.getSummary({ req: request() });
+    assert.deepEqual(entry.standardSummaries[0].assessOthersFirst, { assessed: 1, total: 2 });
+    assert.equal(entry.standardSummaries[0].lastResultAt.toISOString(), '2026-11-14T08:00:00.000Z');
+});
+
 test('without the new scoring the missed question describes the class and skips flagged ones', async () => {
     const item = (questionKey, extra) => ({
         questionKey, sourceId: 'quiz-1', questionText: questionKey, answers: 9, incorrect: 5, options: [], ...extra

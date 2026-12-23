@@ -8,7 +8,7 @@ import {
 import { collectUnitEvidence } from './evidence/collectUnitEvidence.js';
 import { resolveResultsPeriod } from './evidence/resultsPeriod.js';
 import { currentStatusFor, reportedLevelFor } from './decisions/standardLevelPolicy.js';
-import { decide as decideReteach } from './decisions/reteachGrouping.js';
+import { decide as decideReteach, shouldAssessOthersFirst } from './decisions/reteachGrouping.js';
 import { analyseItems } from './decisions/itemAnalysis.js';
 import { studentContextFlags } from './decisions/studentContextFlags.js';
 import {
@@ -391,17 +391,25 @@ export const createUnitResultsService = ({
             }
         }
 
+        const adviceFor = (notYetCount, assessedCount) => {
+            const input = {
+                notYetCount, assessedCount, classSize: evidence.students.length, thresholds: reteachThresholds
+            };
+            return {
+                decision: decideReteach(input),
+                assessOthersFirst: shouldAssessOthersFirst(input)
+                    ? { assessed: assessedCount, total: input.classSize }
+                    : null
+            };
+        };
+
         const buildSummary = (standard, counts) => ({
             standardId: standard.id,
             met: counts.met,
             notYet: counts.notYet,
             insufficient: counts.insufficient,
             noEvidence: counts.noEvidence,
-            decision: decideReteach({
-                notYetCount: counts.notYet,
-                assessedCount: counts.met + counts.notYet,
-                thresholds: reteachThresholds
-            }),
+            ...adviceFor(counts.notYet, counts.met + counts.notYet),
             notYetStudentIds: counts.notYetStudentIds,
             noEvidenceStudentIds: counts.noEvidenceStudentIds,
             sources: [...sourcesByStandard.get(standard.id).values()]
@@ -437,11 +445,7 @@ export const createUnitResultsService = ({
                 approaching: teaching.counts.approaching,
                 insufficient: teaching.counts.earlyRead,
                 noEvidence: teaching.counts.notCounted,
-                decision: decideReteach({
-                    notYetCount: teaching.counts.notYet,
-                    assessedCount: teaching.counts.scored,
-                    thresholds: reteachThresholds
-                }),
+                ...adviceFor(teaching.counts.notYet, teaching.counts.scored),
                 notYetStudentIds: teaching.studentIds.notYet,
                 approachingStudentIds: teaching.studentIds.approaching,
                 noEvidenceStudentIds: teaching.studentIds.notCounted,
