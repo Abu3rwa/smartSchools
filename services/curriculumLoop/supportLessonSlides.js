@@ -39,20 +39,35 @@ const FIELDS_BY_TYPE = {
     })
 };
 
+// Slide titles are read by the class, so they follow the lesson's language.
+const TEACHING_TITLES = {
+    en: { explanation: 'How it works', example: 'Worked example' },
+    ar: { explanation: 'كيف نفعل ذلك', example: 'مثال محلول' }
+};
+
+/** What a practice question reads like on a live slide. */
+export const livePrompt = (question) => [clean(question.instruction), question.questionText].filter(Boolean).join('\n');
+
 /** The live version of a practice question, or null when a live slide cannot hold it. */
 export const toLiveQuestion = (question, { standardId, salt = '' } = {}) => {
     const fields = FIELDS_BY_TYPE[question?.questionType]?.(question);
     if (!fields || clean(question.passageText).length > MAX_BODY) return null;
-    const live = { ...fields, prompt: [clean(question.instruction), question.questionText].filter(Boolean).join('\n'), explanation: question.explanation, standardId };
+    const live = { ...fields, prompt: livePrompt(question), explanation: question.explanation, standardId };
     return validateLiveQuestion(live).length === 0 ? normalizeLiveQuestion(live, { salt }) : null;
 };
 
-/** The goal first, then one slide for each question. Null marks a question that does not fit. */
-export const buildSupportSlides = ({ goal, questions, standardId, salt = '' }) => {
+/** The goal, the teaching, then one slide for each question. Null marks a question that does not fit. */
+export const buildSupportSlides = ({ goal, explanation = '', example = '', language = 'en', questions, standardId, salt = '' }) => {
+    const titles = TEACHING_TITLES[language] || TEACHING_TITLES.en;
+    const opening = [
+        { type: 'goals', title: clean(goal.title).slice(0, 200), body: clean(goal.text).slice(0, MAX_BODY) },
+        { type: 'content', title: titles.explanation, body: clean(explanation) },
+        { type: 'content', title: titles.example, body: clean(example) }
+    ].filter((slide) => slide.type === 'goals' || slide.body);
     const slides = questions.map((question, index) => {
         const live = toLiveQuestion(question, { standardId, salt: `${salt}:${index + 1}` });
-        return live && { order: index + 1, type: 'question', title: clean(question.passageTitle), body: clean(question.passageText), question: live };
+        return live && { type: 'question', title: clean(question.passageTitle), body: clean(question.passageText), question: live };
     });
     if (slides.includes(null)) return null;
-    return [{ order: 0, type: 'goals', title: clean(goal.title).slice(0, 200), body: clean(goal.text).slice(0, MAX_BODY) }, ...slides];
+    return [...opening, ...slides].map((slide, order) => ({ order, ...slide }));
 };

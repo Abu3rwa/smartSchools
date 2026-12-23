@@ -594,6 +594,7 @@
 }
 
 .unit-results-actionbar-btn.teacher-ae-btn-primary,
+.unit-results-students-actions .teacher-ae-btn-primary,
 .unit-results-card-primary.teacher-ae-btn-primary {
   color: #fff;
 }

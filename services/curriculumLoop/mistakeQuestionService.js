@@ -11,7 +11,7 @@
 import aiService from '../aiservice.js';
 import { CONTENT_RULES, PRIVACY_RULES, inspectGeneratedText } from '../aiPromptSafety.js';
 import { logAIUsage } from '../../utils/aiUsageTracker.js';
-import { balanceTrueFalse, findQuestionProblem } from '../../utils/questionQuality.js';
+import { balanceTrueFalse, findQuestionProblem, showsCode } from '../../utils/questionQuality.js';
 import { assertCondition } from '../curriculum/curriculumErrors.js';
 import { sanitizeImportedQuestions } from '../standardAssignmentService.js';
 import { groupQuestionDetails, makeScrubber, studentLine } from './standardPromptService.js';
@@ -24,6 +24,10 @@ const LANGUAGES = { en: 'English', ar: 'Modern Standard Arabic' };
 
 const toId = (value) => (value ? String(value) : '');
 const toKey = (value) => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+const MAX_TEACHING = 2000;
+const ANSWER_LABELS = { en: 'Answer:', ar: 'الإجابة:' };
+const toLines = (value) => String(value || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join('\n');
 
 const modelName = () => process.env.OPENAI_MODEL || 'gpt-5.4-mini';
 
@@ -82,6 +86,32 @@ ${CONTENT_RULES}
 
 Required JSON schema:
 { "questions": [ { "mistake": "M1", "questionText": "string", "questionType": "multiple_choice | true_false", "options": [ { "label": "A", "text": "string" } ], "correctAnswer": "string", "explanation": "string", "difficulty": "easy | medium | hard" } ] }`;
+
+export const buildTeachingPrompt = ({
+    subject, grade, standard, studentLines, mistakes, language
+}) => `You are an experienced teacher preparing two slides for students who have not yet mastered one skill. Many of them are still learning the language of the lesson.
+
+Subject: ${subject || 'not given'}
+Grade: ${grade || 'not given'}
+Skill: ${standard.name}
+${standard.description ? `What it asks for: ${standard.description}\n` : ''}Students:
+${studentLines.join('\n')}
+
+${mistakes.length > 0
+        ? `What they got wrong:\n${mistakes.map(mistakeLine).join('\n')}`
+        : 'Only total marks are known, so help with the usual mistakes on this skill.'}
+
+Write in ${LANGUAGES[language]}:
+- "explanation": 2 to 4 short sentences that explain the skill to the students in simple words. Put each sentence on its own line. Help with the mistakes above, but never mention that anyone made them.
+- "example": one new worked example. First the question, then "steps" as 1 to 3 short lines of thinking, then the answer. Never copy or reword a question listed above.
+- Never mention a standard code, a test or an exam.
+
+${PRIVACY_RULES}
+
+${CONTENT_RULES}
+
+Required JSON schema:
+{ "explanation": "string", "example": { "question": "string", "steps": ["string"], "answer": "string" } }`;
 
 const isSafe = (question) => [
     question.questionText,
@@ -150,6 +180,30 @@ export const createMistakeQuestionService = ({
         return context;
     };
 
+    /** One call to the model, with its credits recorded. Null when it did not answer. */
+    const askModel = async ({ req, feature, prompt, metadata }) => {
+        let reply;
+        try {
+            reply = await ai.generateStructuredJson({ prompt, modelName: modelName(), maxRetries: 1 });
+        } catch {
+            return null;
+        }
+        await logUsage({
+            model: reply.modelName || modelName(),
+            feature,
+            schoolId: req.schoolId,
+            userId: req.user?._id,
+            entityType: 'Standard',
+            metadata,
+            response: {
+                inputtokenCount: reply.tokenUsage?.input || 0,
+                outputtokenCount: reply.tokenUsage?.output || 0,
+                totalTokenCount: reply.tokenUsage?.total || 0
+            }
+        });
+        return reply;
+    };
+
     const writeQuestions = async ({ count, language = 'en', avoid = [], ...scope }) => {
         const context = await loadContext(scope);
         const { req, classId, subjectId, standardId } = scope;
@@ -159,31 +213,12 @@ export const createMistakeQuestionService = ({
         const taken = new Set([...missedTexts, ...avoid.map(toKey), ...context.mistakes.map((entry) => toKey(entry.question))]);
         const mistakesByRef = new Map(context.mistakes.map((mistake) => [mistake.ref, mistake]));
 
-        let reply;
-        try {
-            reply = await ai.generateStructuredJson({
-                prompt: buildQuestionPrompt({ ...context, count, language, avoid }),
-                modelName: modelName(),
-                maxRetries: 1
-            });
-        } catch {
-            reply = null;
-        }
-        if (reply) {
-            await logUsage({
-                model: reply.modelName || modelName(),
-                feature: 'support_practice_questions',
-                schoolId: req.schoolId,
-                userId: req.user?._id,
-                entityType: 'Standard',
-                metadata: { classId: toId(classId), subjectId: toId(subjectId), standardId: toId(standardId), requested: count },
-                response: {
-                    inputtokenCount: reply.tokenUsage?.input || 0,
-                    outputtokenCount: reply.tokenUsage?.output || 0,
-                    totalTokenCount: reply.tokenUsage?.total || 0
-                }
-            });
-        }
+        const reply = await askModel({
+            req,
+            feature: 'support_practice_questions',
+            prompt: buildQuestionPrompt({ ...context, count, language, avoid }),
+            metadata: { classId: toId(classId), subjectId: toId(subjectId), standardId: toId(standardId), requested: count }
+        });
 
         const written = [];
         for (const raw of Array.isArray(reply?.parsed?.questions) ? reply.parsed.questions : []) {
@@ -203,7 +238,33 @@ export const createMistakeQuestionService = ({
         return { questions, requested: count };
     };
 
-    return { getMistakes, writeQuestions };
+    /** The explanation and worked example of a live lesson, for the teacher to edit. */
+    const writeTeaching = async ({ language = 'en', ...scope }) => {
+        const context = await loadContext(scope);
+        const { req, classId, subjectId, standardId } = scope;
+        const reply = await askModel({
+            req,
+            feature: 'support_lesson_teaching',
+            prompt: buildTeachingPrompt({ ...context, language }),
+            metadata: { classId: toId(classId), subjectId: toId(subjectId), standardId: toId(standardId) }
+        });
+        const { explanation, example } = reply?.parsed || {};
+        const teaching = {
+            explanation: toLines(explanation),
+            example: toLines(example?.question && example?.answer
+                ? [example.question, ...(Array.isArray(example.steps) ? example.steps : []), `${ANSWER_LABELS[language]} ${example.answer}`].join('\n')
+                : '')
+        };
+        const isUsable = Object.values(teaching).every((value) => (
+            value && value.length <= MAX_TEACHING && inspectGeneratedText(value).ok && !showsCode(value, context.standardCode)
+        ));
+        assertCondition(isUsable, 502, 'The AI could not write the explanation. Nothing was saved.', {
+            code: 'AI_GENERATION_FAILED'
+        });
+        return teaching;
+    };
+
+    return { getMistakes, writeQuestions, writeTeaching };
 };
 
 export const mistakeQuestionService = createMistakeQuestionService();

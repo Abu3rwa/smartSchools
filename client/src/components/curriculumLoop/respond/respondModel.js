@@ -273,6 +273,19 @@ export const sendProblem = ({ tickedCount, practice, check, wantsCheck, blocked,
     return '';
 };
 
+/** A ready question written out as a worked example: the question, its choices, the answer and why. */
+export const exampleText = (question, t) => {
+    if (!question) return '';
+    const answer = (question.options || []).find((option) => option.label === question.correctAnswer)?.text || question.correctAnswer;
+    return [
+        question.instruction,
+        question.questionText,
+        ...(question.options || []).map((option) => `${option.label}. ${option.text}`),
+        t('teaching.answerLine', { answer }),
+        question.explanation
+    ].filter(Boolean).join('\n');
+};
+
 /** The line above Send, so nobody has to scroll up to check the choices. */
 export const optionsSummary = ({ options, usesCheck, locale, t }) => [
     t(`options.${options.sessionType}`),
@@ -291,6 +304,7 @@ const KNOWN_ERRORS = [
     'RESPOND_WEAK_QUESTION',
     'RESPOND_REPEATED_QUESTION',
     'RESPOND_LIVE_QUESTION',
+    'RESPOND_TEACHING_SHOWS_CODE',
     'RETEACH_CYCLE_UNKNOWN_STUDENT'
 ];
 

@@ -10,7 +10,7 @@ import { assertCondition } from '../curriculum/curriculumErrors.js';
 import { resolveTeacherProfile, isTeacherAuthorizedForClassSubject } from '../../helpers/teacherScoping.js';
 import { mapWithConcurrency } from '../../utils/concurrency.js';
 import logger from '../../utils/logger.js';
-import { findFirstQuestionProblem, findRepeatedQuestion, questionKey } from '../../utils/questionQuality.js';
+import { findFirstQuestionProblem, findRepeatedQuestion, questionKey, showsCode } from '../../utils/questionQuality.js';
 import {
     buildDefaultAssignmentTitle,
     createStandardAssignmentWithPool,
@@ -19,7 +19,7 @@ import {
 import notificationService from '../notificationService.js';
 import { assertClassSubjectStaffAccess, getUnitStandards, loadUnitForRequest } from './unitLookup.js';
 import { reteachCycleService } from './reteachCycleService.js';
-import { buildSupportSlides } from './supportLessonSlides.js';
+import { buildSupportSlides, livePrompt } from './supportLessonSlides.js';
 import { MAX_SUPPORT_PACK_COUNT, SUPPORT_PACK_DEFAULTS, supportPackService } from './supportPackService.js';
 import LiveLesson from '../../models/LiveLesson.js';
 import LiveSession from '../../models/LiveSession.js';
@@ -50,6 +50,11 @@ const inBackground = (task) => {
         task().catch((error) => logger.error('respond_notify_failed', { error: error?.message || String(error) }));
     });
 };
+
+// A worked example has to fit on one slide and say why its answer is right.
+const EXAMPLE_TYPES = ['multiple_choice', 'true_false', 'short_answer'];
+const canBeExample = (question) => EXAMPLE_TYPES.includes(question.questionType)
+    && Boolean(question.explanation) && !question.passageText;
 
 export const createRespondService = ({
     models = {
@@ -146,30 +151,63 @@ export const createRespondService = ({
         return pool?.questions || [];
     };
 
+    // A lesson and a practice on the same skill should not ask the same questions.
+    const loadUsedInSupport = async ({ req, cycle, type }) => {
+        const rounds = await models.ReteachCycle.find({
+            school: req.schoolId,
+            class: cycle.class,
+            subject: cycle.subject,
+            academicYear: cycle.academicYear,
+            standard: cycle.standard,
+            status: { $ne: 'undone' },
+            'actions.type': type
+        }).select('actions').lean();
+        const refIds = rounds.flatMap((round) => round.actions)
+            .filter((action) => action.type === type && action.refId)
+            .map((action) => action.refId);
+        if (refIds.length === 0) return new Set();
+        if (type === 'live_lesson') {
+            const lessons = await models.LiveLesson.find({ _id: { $in: refIds }, school: req.schoolId })
+                .select('slides.question.prompt').lean();
+            return new Set(lessons.flatMap((lesson) => lesson.slides).map((slide) => questionKey(slide.question?.prompt)));
+        }
+        const pools = await models.StandardQuestionPool.find({ assignment: { $in: refIds }, school: req.schoolId })
+            .select('questions.questionText questions.instruction').lean();
+        return new Set(pools.flatMap((pool) => pool.questions).map((question) => questionKey(livePrompt(question))));
+    };
+
     /** Everything the window shows before Send. Fast: no results are calculated. */
-    const getPreview = async ({ req, classId, subjectId, academicYear, unitKey, standardId, studentIds, roundId = '' }) => {
+    const getPreview = async ({
+        req, classId, subjectId, academicYear, unitKey, standardId, studentIds, roundId = '', purpose = 'practice'
+    }) => {
+        const isLesson = purpose === 'lesson';
         await authorize({ req, classId, subjectId });
         const ids = uniqueIds(studentIds);
         const cycle = await loadUnitScope({ req, classId, subjectId, academicYear, unitKey, standardId });
-        const [context, capReached, missedTexts, accounts, openPractice, practised] = await Promise.all([
+        const [context, capReached, missedTexts, accounts, openPractice, practised, used] = await Promise.all([
             materials.loadStandardContext({ req, cycle }),
             materials.isCapReached({ req, cycle }),
             materials.loadMissedTexts({ req, cycle, studentIds: ids }),
             models.Student.find({ _id: { $in: ids }, school: req.schoolId, currentClass: classId }).select('user').lean(),
             loadOpenPractice({ req, classId, subjectId, standardId, studentIds: ids }),
-            roundId ? loadRound({ req, id: roundId }).then((round) => loadPracticeQuestions({ req, cycle: round })) : []
+            roundId ? loadRound({ req, id: roundId }).then((round) => loadPracticeQuestions({ req, cycle: round })) : [],
+            loadUsedInSupport({ req, cycle, type: isLesson ? 'practice' : 'live_lesson' })
         ]);
-        const ready = await materials.loadReusableQuestions({
+        const reusable = await materials.loadReusableQuestions({
             req,
             cycle,
             missedTexts: new Set([...missedTexts, ...practised.map((question) => questionKey(question.questionText))]),
             standardCode: context.standard.code
         });
+        const fresh = reusable.filter((question) => !used.has(questionKey(livePrompt(question))));
+        const example = isLesson ? fresh.find(canBeExample) || null : null;
+        const ready = fresh.filter((question) => question !== example);
 
         return {
             subject: context.subjectName,
             grade: String(context.classDoc.grade ?? ''),
             standardName: context.standard.name || '',
+            ...(isLesson ? { example } : {}),
             readyQuestions: ready.slice(0, MAX_SUPPORT_PACK_COUNT * 2),
             defaults: { ...SUPPORT_PACK_DEFAULTS },
             checkLimitReached: capReached,
@@ -453,7 +491,16 @@ export const createRespondService = ({
         const { standard, classDoc, subjectName } = await materials.loadStandardContext({
             req, cycle: scopeOf({ classId, subjectId, academicYear, standardId })
         });
+        assertCondition(
+            ![body.explanation, body.example].some((value) => showsCode(String(value || ''), standard.code)),
+            400,
+            'The explanation or example shows a standard code',
+            { code: 'RESPOND_TEACHING_SHOWS_CODE' }
+        );
         const slides = buildSupportSlides({
+            explanation: body.explanation,
+            example: body.example,
+            language: body.language,
             goal: { title: standard.name || standard.description, text: standard.name ? standard.description : '' },
             questions: cleanQuestions(body.questions, { required: true, standardCode: standard.code }),
             standardId,

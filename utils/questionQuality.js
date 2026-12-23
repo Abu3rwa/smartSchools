@@ -64,7 +64,8 @@ export const questionKey = (value) => text(value).toLowerCase().replace(/\s+/g, 
 const optionTexts = (question) => (Array.isArray(question?.options) ? question.options : [])
     .map((option) => text(option && typeof option === 'object' ? option.text : option));
 
-const showsCode = (value, standardCode) => {
+/** Students never see standard codes, in any wording a teacher or the AI writes. */
+export const showsCode = (value, standardCode) => {
     if (CODE_PATTERNS.some((pattern) => pattern.test(value))) return true;
     const code = text(standardCode).toLowerCase();
     return code.length >= 4 && /\d/.test(code) && value.toLowerCase().includes(code);

@@ -26,6 +26,7 @@ import {
     getRespondPreview,
     getMistakes,
     writeQuestions,
+    writeTeaching,
     assessStudents,
     saveSupportLesson,
     sendPractice,
@@ -88,6 +89,7 @@ import {
     respondPreviewQuerySchema,
     respondQuestionsBodySchema,
     respondScopeSchema,
+    respondTeachingBodySchema,
     roundStudentsBodySchema,
     withdrawBodySchema,
     supportPackBodySchema,
@@ -291,6 +293,13 @@ router.post(
     '/respond',
     validateRequestSchema({ querySchema: respondScopeSchema, bodySchema: respondBodySchema }),
     sendPractice
+);
+
+router.post(
+    '/respond/teaching',
+    aiFeatureRateLimiter,
+    validateRequestSchema({ querySchema: respondScopeSchema, bodySchema: respondTeachingBodySchema }),
+    writeTeaching
 );
 
 router.post(

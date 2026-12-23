@@ -9,6 +9,7 @@ import {
     decisionFor,
     defaultDueDate,
     defaultLanguage,
+    exampleText,
     draftFromQuestion,
     draftProblem,
     missingCount,
@@ -144,4 +145,16 @@ test('defaults: next week, the language of the subject, and one student means in
     assert.deepEqual([defaultLanguage('Arabic'), defaultLanguage('English')], ['ar', 'en']);
     assert.equal(decisionFor({ suggested: 'whole_class', studentCount: 1 }), 'individual');
     assert.equal(decisionFor({ suggested: 'whole_class', studentCount: 9 }), 'whole_class');
+});
+
+test('a ready question becomes a worked example with its answer in words', () => {
+    const t = (key, { answer }) => `Answer: ${answer}`;
+    assert.equal(exampleText({
+        questionText: 'I ran ___ I was late.',
+        options: [{ label: 'A', text: 'under' }, { label: 'B', text: 'but' }],
+        correctAnswer: 'B',
+        explanation: '“But” joins two different ideas.'
+    }, t), 'I ran ___ I was late.\nA. under\nB. but\nAnswer: but\n“But” joins two different ideas.');
+    assert.equal(exampleText({ questionText: 'A cat is a noun.', options: [], correctAnswer: 'True' }, t), 'A cat is a noun.\nAnswer: True');
+    assert.equal(exampleText(null, t), '');
 });

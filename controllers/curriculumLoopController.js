@@ -219,10 +219,13 @@ export const createCurriculumLoopController = ({
         followUpDate: req.body.followUpDate
     })),
     getRespondPreviewController: createJsonHandler(200, ({ req }) => responses.getPreview({
-        req, ...respondScope(req), studentIds: req.query.studentIds, roundId: req.query.roundId
+        req, ...respondScope(req), studentIds: req.query.studentIds, roundId: req.query.roundId, purpose: req.query.purpose
     })),
     getMistakesController: createJsonHandler(200, ({ req }) => mistakeQuestions.getMistakes({
         req, ...respondScope(req), studentIds: req.query.studentIds
+    })),
+    writeTeachingController: createJsonHandler(200, ({ req }) => mistakeQuestions.writeTeaching({
+        req, ...respondScope(req), studentIds: req.body.studentIds, language: req.body.language
     })),
     writeQuestionsController: createJsonHandler(200, ({ req }) => mistakeQuestions.writeQuestions({
         req,
@@ -458,6 +461,7 @@ export const {
     getRespondPreviewController: getRespondPreview,
     getMistakesController: getMistakes,
     writeQuestionsController: writeQuestions,
+    writeTeachingController: writeTeaching,
     sendPracticeController: sendPractice,
     assessStudentsController: assessStudents,
     saveSupportLessonController: saveSupportLesson,

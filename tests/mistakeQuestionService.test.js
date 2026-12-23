@@ -27,7 +27,7 @@ const written = (text, extra = {}) => ({
     ...extra
 });
 
-const harness = ({ questions = [], fail = false, rows } = {}) => {
+const harness = ({ questions = [], teaching = {}, fail = false, rows } = {}) => {
     const prompts = [];
     const usage = [];
     const service = createMistakeQuestionService({
@@ -50,7 +50,7 @@ const harness = ({ questions = [], fail = false, rows } = {}) => {
             generateStructuredJson: async ({ prompt }) => {
                 prompts.push(prompt);
                 if (fail) throw new Error('down');
-                return { parsed: { questions }, tokenUsage: { input: 1, output: 2, total: 3 } };
+                return { parsed: { questions, ...teaching }, tokenUsage: { input: 1, output: 2, total: 3 } };
             }
         },
         logUsage: async (entry) => { usage.push(entry); }
@@ -107,4 +107,27 @@ test('students outside the class are refused, and total marks alone give no mist
     const { service } = harness({ rows: [] });
     await assert.rejects(service.getMistakes({ req, ...SCOPE, studentIds: ['x'] }), { code: 'RESPOND_NO_STUDENTS' });
     assert.deepEqual((await service.getMistakes({ req, ...SCOPE, studentIds: ['s1'] })).mistakes, []);
+});
+
+test('the AI writes an explanation and a worked example without names, and its credits are recorded', async () => {
+    const { service, prompts, usage } = harness({ teaching: {
+        explanation: ' First, find what both do. \n\nThen say it in one sentence. ',
+        example: { question: 'How are Sam and Ali alike?', steps: ['Both share food.'], answer: 'Both are kind.' }
+    } });
+    const teaching = await service.writeTeaching({ req, ...SCOPE, studentIds: ['s1', 's2'] });
+    assert.deepEqual(teaching, {
+        explanation: 'First, find what both do.\nThen say it in one sentence.',
+        example: 'How are Sam and Ali alike?\nBoth share food.\nAnswer: Both are kind.'
+    });
+    assert.doesNotMatch(prompts[0], /Lina|Saad|Omar|Haddad|my friend|RL\.5\.3/);
+    assert.equal(usage[0].feature, 'support_lesson_teaching');
+});
+
+test('teaching that shows a code or is missing a part is refused', async () => {
+    const example = { question: 'Q?', steps: [], answer: 'A' };
+    for (const teaching of [{ explanation: 'This is RL.5.3.', example }, { explanation: 'Good.', example: {} }]) {
+        const { service } = harness({ teaching });
+        await assert.rejects(service.writeTeaching({ req, ...SCOPE, studentIds: ['s1'] }), { code: 'AI_GENERATION_FAILED' });
+    }
+    await assert.rejects(harness({ fail: true }).service.writeTeaching({ req, ...SCOPE, studentIds: ['s1'] }), { code: 'AI_GENERATION_FAILED' });
 });

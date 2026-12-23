@@ -215,9 +215,9 @@ export const curriculumLoopService = {
     },
 
     /** What the Give practice window shows before Send. */
-    async getRespondPreview({ scope, studentIds, roundId = '' }) {
+    async getRespondPreview({ scope, studentIds, roundId = '', purpose = '' }) {
         const response = await api.get('/curriculum-loop/respond/preview', {
-            params: { ...scope, studentIds: studentIds.join(','), ...(roundId ? { roundId } : {}) },
+            params: { ...scope, studentIds: studentIds.join(','), ...(roundId ? { roundId } : {}), ...(purpose ? { purpose } : {}) },
             skipErrorToast: true
         });
         return toData(response);
@@ -235,6 +235,15 @@ export const curriculumLoopService = {
         const response = await api.post(
             '/curriculum-loop/respond/questions',
             { studentIds, count, language, avoid },
+            { params: scope, skipErrorToast: true, timeout: 120000 }
+        );
+        return toData(response);
+    },
+
+    async writeTeaching({ scope, studentIds, language }) {
+        const response = await api.post(
+            '/curriculum-loop/respond/teaching',
+            { studentIds, language },
             { params: scope, skipErrorToast: true, timeout: 120000 }
         );
         return toData(response);

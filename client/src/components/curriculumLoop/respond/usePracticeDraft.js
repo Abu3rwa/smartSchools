@@ -17,7 +17,7 @@ const NOTHING = [];
  * Nothing is saved until `send`. The send key stays the same for this window, so
  * a second try can never create a second practice.
  */
-const usePracticeDraft = ({ scope, students, wantsCheck, sizes = null, tickAll = false, roundId = '' }) => {
+const usePracticeDraft = ({ scope, students, wantsCheck, sizes = null, tickAll = false, roundId = '', purpose = '' }) => {
     const [attempt, setAttempt] = useState(0);
     const [loaded, setLoaded] = useState({ attempt: -1, preview: null, error: false });
     const [choices, setChoices] = useState(NOTHING);
@@ -30,7 +30,7 @@ const usePracticeDraft = ({ scope, students, wantsCheck, sizes = null, tickAll =
 
     useEffect(() => {
         let cancelled = false;
-        curriculumLoopService.getRespondPreview({ scope, studentIds: students.map((student) => student.id), roundId })
+        curriculumLoopService.getRespondPreview({ scope, studentIds: students.map((student) => student.id), roundId, purpose })
             .then((preview) => {
                 if (cancelled) return;
                 const { practiceCount, recheckCount } = sizes || preview.defaults;
@@ -46,7 +46,7 @@ const usePracticeDraft = ({ scope, students, wantsCheck, sizes = null, tickAll =
             })
             .catch(() => { if (!cancelled) setLoaded({ attempt, preview: null, error: true }); });
         return () => { cancelled = true; };
-    }, [scope, students, attempt, sizes, tickAll, roundId]);
+    }, [scope, students, attempt, sizes, tickAll, roundId, purpose]);
 
     const isCurrent = loaded.attempt === attempt;
     const preview = isCurrent ? loaded.preview : null;

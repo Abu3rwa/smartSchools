@@ -278,6 +278,8 @@
     "checkOff": "no quick check"
   },
   "wait": {
+    "addExplanation": "Add an explanation first",
+    "writingTeaching": "Writing the explanation…",
     "chooseStudent": "Choose a student",
     "writing": "Writing questions…",
     "editing": "Finish editing first",
@@ -306,6 +308,7 @@
     "RESPOND_INVALID_QUESTION": "One question cannot be marked. Open the questions and check their answers.",
     "RESPOND_WEAK_QUESTION": "One question shows a standard code, uses stock wording or asks nothing. Edit or remove it, then send again.",
     "RESPOND_REPEATED_QUESTION": "The quick check repeats a practice question. Change or remove it, then send again.",
+    "RESPOND_TEACHING_SHOWS_CODE": "The explanation or example shows a standard code. Use plain words, then save again.",
     "RESPOND_LIVE_QUESTION": "One question is too long for a live lesson. Shorten it or remove it.",
     "RETEACH_CYCLE_UNKNOWN_STUDENT": "One of these students has left the class. Close this window and open it again."
   },
@@ -345,6 +348,20 @@
     "lessonNext": "Start it from Live lessons when you are ready.",
     "openLessons": "Open live lessons",
     "lessonRemoved": "Lesson removed"
+  },
+  "teaching": {
+    "title": "Teach first",
+    "text": "Students see these two slides before the questions.",
+    "explanation": "Short explanation",
+    "explanationHint": "Explain the skill in 2 to 4 short sentences.",
+    "example": "Worked example",
+    "exampleHint": "Show one question, how to think about it, and the answer.",
+    "answerLine": "Answer: {{answer}}",
+    "write": "Write both from their mistakes",
+    "writeText": "AI uses what they got wrong and replaces the text above. You check it before you save.",
+    "writing": "Writing… this can take up to a minute",
+    "failed": "We could not write it",
+    "failedText": "Your text is still here. Try again or write your own."
   },
   "assess": {
     "title": "Assess",
@@ -420,7 +437,7 @@
     "saving": "Saving…",
     "summary": "Saving sends nothing. You start the lesson when you are ready.",
     "questions": "Lesson questions",
-    "slides": "The lesson starts with the goal, then these questions. You can add slides and examples in Live lessons before you start.",
+    "slides": "The lesson starts with the goal, then the explanation, the example and these questions. You can change it in Live lessons before you start.",
     "failed": "Not saved"
   },
   "join": {

@@ -214,7 +214,8 @@ export const respondScopeSchema = curriculumUnitsQuerySchema.extend({
 
 export const respondPreviewQuerySchema = respondScopeSchema.extend({
     studentIds: studentIdList,
-    roundId: objectIdString.optional()
+    roundId: objectIdString.optional(),
+    purpose: z.enum(['practice', 'lesson']).optional()
 });
 
 export const respondBodySchema = z.object({
@@ -236,7 +237,14 @@ export const respondLessonBodySchema = z.object({
     onlyChosen: z.boolean(),
     decision: z.enum(['individual', 'small_group', 'whole_class']).optional(),
     questions: respondQuestions.min(1, 'Add at least one question'),
+    explanation: z.string().trim().max(2000).optional(),
+    example: z.string().trim().max(2000).optional(),
     title: z.string().trim().max(200).optional(),
+    language: z.enum(['en', 'ar']).optional()
+}).passthrough();
+
+export const respondTeachingBodySchema = z.object({
+    studentIds: z.array(objectIdString).min(1, 'Choose at least one student').max(200),
     language: z.enum(['en', 'ar']).optional()
 }).passthrough();
 

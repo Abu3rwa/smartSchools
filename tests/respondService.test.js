@@ -26,8 +26,8 @@ const harness = ({ failPractice = false, failLesson = false, failCheck = false, 
     const notices = [];
     const removed = [];
 
-    const rowMatches = (doc, filter) => ['_id', 'sendKey', 'status', 'standard']
-        .every((key) => filter[key] === undefined || String(doc[key]) === String(filter[key]));
+    const rowMatches = (doc, filter) => String(doc.status) !== filter.status?.$ne && ['_id', 'sendKey', 'status', 'standard']
+        .every((key) => filter[key] === undefined || filter[key].$ne || String(doc[key]) === String(filter[key]));
     const ReteachCycle = {
         create: async (data) => {
             if (data.sendKey && roundDocs.some((doc) => doc.sendKey === data.sendKey)) {
@@ -73,6 +73,7 @@ const harness = ({ failPractice = false, failLesson = false, failCheck = false, 
                 lessons.push(lesson);
                 return lesson;
             },
+            find: ({ _id }) => chain(lessons.filter((lesson) => _id.$in.includes(lesson._id))),
             deleteOne: async ({ _id }) => { lessons.splice(lessons.findIndex((lesson) => lesson._id === _id), 1); }
         },
         LiveSession: { exists: async ({ lessonId }) => lessonSessions.includes(lessonId) },
@@ -81,6 +82,7 @@ const harness = ({ failPractice = false, failLesson = false, failCheck = false, 
         PracticeSession: { find: () => chain(sessions), distinct: async () => started },
         StandardQuestionPool: {
             findOne: () => chain({ questions: practised }),
+            find: ({ assignment }) => chain(items.filter((item) => assignment.$in.includes(item._id)).map((item) => ({ questions: item.importedQuestions }))),
             exists: async ({ assignment }) => items.some((item) => item._id === assignment && item.hasQuestions)
         },
         StandardsGradebookEntry: { distinct: async () => [] },
@@ -390,4 +392,38 @@ test('Undo removes an unused lesson, but never one with a session', async () => 
     assert.deepEqual(await service.withdraw({ req, id: roundId }), { undone: true, startedCount: 0 });
     assert.equal(lessons.length, 0);
     assert.equal(roundDocs[0].status, 'undone');
+});
+
+test('a support lesson teaches before it asks', async () => {
+    const { service, lessons } = harness();
+    await service.saveLesson({
+        req, ...SCOPE, body: lessonBody({ explanation: 'A conjunction joins two ideas.', example: 'I ran ___ I was late.\nAnswer: but', language: 'en' })
+    });
+    assert.deepEqual(lessons[0].slides.map(({ order, type, title }) => [order, type, title]), [
+        [0, 'goals', 'Skill'], [1, 'content', 'How it works'], [2, 'content', 'Worked example'], [3, 'question', '']
+    ]);
+    assert.equal(lessons[0].slides[2].body, 'I ran ___ I was late.\nAnswer: but');
+});
+
+test('a lesson never shows students a standard code', async () => {
+    const { service, lessons } = harness();
+    await assert.rejects(service.saveLesson({ req, ...SCOPE, body: lessonBody({ explanation: 'This is ELA.5.L.1.A.' }) }), { code: 'RESPOND_TEACHING_SHOWS_CODE' });
+    assert.equal(lessons.length, 0);
+});
+
+test('a lesson and a practice on one skill offer different questions', async () => {
+    const ready = ['One', 'Two', 'Three'].map((text) => ({ ...question(text), explanation: 'Because.' }));
+    const texts = (preview) => preview.readyQuestions.map((entry) => entry.questionText);
+
+    const afterPractice = harness({ ready: async () => ready });
+    await afterPractice.service.send({ req, ...SCOPE, body: body({ practice: [ready[0]], check: [] }) });
+    const lesson = await afterPractice.service.getPreview({ req, ...SCOPE, studentIds: ['s1'], purpose: 'lesson' });
+    assert.equal(lesson.example.questionText, 'Two', 'one ready question becomes the worked example');
+    assert.deepEqual(texts(lesson), ['Three']);
+
+    const afterLesson = harness({ ready: async () => ready });
+    await afterLesson.service.saveLesson({ req, ...SCOPE, body: lessonBody({ questions: [ready[0]] }) });
+    const practice = await afterLesson.service.getPreview({ req, ...SCOPE, studentIds: ['s1'] });
+    assert.deepEqual(texts(practice), ['Two', 'Three']);
+    assert.equal('example' in practice, false);
 });
