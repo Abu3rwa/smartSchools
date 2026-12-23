@@ -86,18 +86,19 @@ export const getCheckForDay = async ({ schoolId, classId, subjectId, date }) => 
   .findOne({ school: schoolId, class: classId, subject: subjectId, date });
 
 export const listClassStudents = async ({ schoolId, classId }) => {
-  const movedOn = await findMovedOnStudents({ schoolId, classIds: [classId] });
-  return Student.find({
-    school: schoolId,
-    $or: [
-      { status: 'active', currentClass: classId },
-      { status: 'active', enrolledClasses: classId },
-      ...(movedOn.size ? [{ _id: { $in: [...movedOn.keys()] } }] : [])
-    ]
-  })
+  const inClass = [
+    { status: 'active', currentClass: classId },
+    { status: 'active', enrolledClasses: classId }
+  ];
+  const findStudents = (matches) => Student.find({ school: schoolId, $or: matches })
     .select('_id firstName lastName')
     .sort({ firstName: 1, lastName: 1 })
     .lean();
+  const [movedOn, students] = await Promise.all([
+    findMovedOnStudents({ schoolId, classIds: [classId] }),
+    findStudents(inClass)
+  ]);
+  return movedOn.size ? findStudents([...inClass, { _id: { $in: [...movedOn.keys()] } }]) : students;
 };
 
 export const listResponses = async ({ schoolId, checkId }) => ClassworkSelfCheckResponse

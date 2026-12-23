@@ -148,6 +148,14 @@ test('createCycle captures the baseline and defaults to the not-yet students', a
     assert.equal(accessCalls[0].subjectId, SUBJECT);
 });
 
+test('createCycle calculates only its own skill, from the unit it already read', async () => {
+    const asked = [];
+    const { service } = makeService({ resultsLoader: async (request) => { asked.push(request); return makeResults(); } });
+    await service.createCycle({ req, ...scope, decision: 'small_group' });
+    assert.deepEqual(asked[0].standardIds, [STANDARD]);
+    assert.equal(asked[0].loadedUnit.unit, UNIT);
+});
+
 test('createCycle keeps only students from the class roster', async () => {
     const { service } = makeService();
 

@@ -14,8 +14,9 @@ import { studentContextFlags } from './decisions/studentContextFlags.js';
 import {
     getEffectiveReteachSettings,
     getEffectiveAssessmentPolicy,
-    getEffectiveTeachingStatusSettings
+    getSchoolAcademicExcellenceSettings
 } from '../academicExcellenceSettingsService.js';
+import { resolveTeachingStatusSettings } from '../../utils/teachingStatusSettings.js';
 import { explainScoreCell, scoreCell, summarizeStandardCells } from './decisions/scoreCell.js';
 import { teachingStandardSummary } from './decisions/teachingDecisions.js';
 import { resolveAcademicYearDateRange } from '../../utils/academicYear.js';
@@ -86,10 +87,11 @@ const buildUnitDateRange = ({ unit, academicYear, school }) => {
 // The school's teaching status settings for this class, with any grade or
 // subject override applied. Only used when the new scoring is switched on.
 export const loadTeachingStatus = async ({ schoolId, classId, subjectId }) => {
-    const classDoc = classId
-        ? await Class.findOne({ _id: classId, school: schoolId }).select('grade').lean()
-        : null;
-    return getEffectiveTeachingStatusSettings(schoolId, {
+    const [classDoc, settings] = await Promise.all([
+        classId ? Class.findOne({ _id: classId, school: schoolId }).select('grade').lean() : null,
+        getSchoolAcademicExcellenceSettings(schoolId)
+    ]);
+    return resolveTeachingStatusSettings(settings?.teachingStatus || {}, {
         gradeLevel: classDoc?.grade ?? '',
         subjectId
     });
@@ -149,6 +151,18 @@ const buildYearDateRange = (academicYear, school) => {
         : { startDate: null, endDate: null, startWeek: null, endWeek: null };
 };
 
+// The same unit and weeks, with only the standards asked for.
+const onlyStandards = (unit, standardIds) => {
+    const wanted = new Set(standardIds.map(toId));
+    return {
+        ...unit,
+        items: (unit.items || []).map((item) => ({
+            ...item,
+            standards: (item.standards || []).filter((standard) => wanted.has(toId(standard.standardId)))
+        }))
+    };
+};
+
 export const createUnitResultsService = ({
     repository = curriculumRepository,
     evidenceLoader = collectUnitEvidence,
@@ -180,7 +194,8 @@ export const createUnitResultsService = ({
         classId,
         subjectId,
         year,
-        standards,
+        standards: standardList,
+        thresholds = null,
         unit,
         allStandards = false,
         includeEvidenceRows = false,
@@ -191,12 +206,23 @@ export const createUnitResultsService = ({
         // New scoring (plan section 3) runs beside the current status and is
         // only sent when the school switches it on. A failure to load its
         // settings leaves the grid exactly as it was.
-        let teachingSettings = null;
-        try {
-            teachingSettings = await teachingStatusLoader({ schoolId: req.schoolId, classId, subjectId });
-        } catch {
-            teachingSettings = null;
-        }
+        const loadTeachingSettings = async () => {
+            try {
+                return await teachingStatusLoader({ schoolId: req.schoolId, classId, subjectId });
+            } catch {
+                return null;
+            }
+        };
+        const [teachingSettings, reteachThresholds, policy, overrides, thresholdById] = await Promise.all([
+            loadTeachingSettings(),
+            settingsLoader(req.schoolId),
+            policyLoader(req.schoolId),
+            overrideLoader({ schoolId: req.schoolId, classId, subjectId, academicYear: year }),
+            thresholds
+        ]);
+        const standards = thresholdById
+            ? standardList.map((standard) => ({ ...standard, masteryThreshold: thresholdValue(thresholdById.get(standard.id)) }))
+            : standardList;
         const period = await periodLoader({
             schoolId: req.schoolId,
             academicYear: year,
@@ -215,11 +241,6 @@ export const createUnitResultsService = ({
             school: req.school,
             ...(period.includes ? { includesDate: period.includes } : {})
         });
-        const [reteachThresholds, policy, overrides] = await Promise.all([
-            settingsLoader(req.schoolId),
-            policyLoader(req.schoolId),
-            overrideLoader({ schoolId: req.schoolId, classId, subjectId, academicYear: year })
-        ]);
 
         const newScoring = teachingSettings?.useNewScoring === true;
         const dropdown = teachingSettings?.basic?.teacherViewDropdown || {};
@@ -518,6 +539,10 @@ export const createUnitResultsService = ({
         };
     };
 
+    /**
+     * `standardIds` calculates only some of the unit's standards, and
+     * `loadedUnit` is a unit this request has already read.
+     */
     const getUnitResults = async ({
         req,
         classId,
@@ -527,11 +552,13 @@ export const createUnitResultsService = ({
         includeEvidenceRows = false,
         evidenceRowsIfFullYear = false,
         viewSources = null,
-        viewPeriod = null
+        viewPeriod = null,
+        standardIds = null,
+        loadedUnit = null
     }) => {
         await assertAccess({ req, classId, subjectId, resolveTeacher, canTeach });
 
-        const { map, unit } = await loadUnit({
+        const { map, unit: wholeUnit } = loadedUnit || await loadUnit({
             req,
             classId,
             subjectId,
@@ -539,21 +566,17 @@ export const createUnitResultsService = ({
             unitKey,
             repository
         });
+        const unit = standardIds ? onlyStandards(wholeUnit, standardIds) : wholeUnit;
         const year = String(map.academicYear || academicYear || '');
 
         // Standards linked only by code (no library id) cannot carry evidence;
         // they are omitted from the results grid.
         const unitStandards = getUnitStandards(unit).filter((standard) => standard.id);
-        const thresholdById = await loadMasteryThresholds({
-            req,
-            standardIds: unitStandards.map((standard) => toId(standard.id))
-        });
         const standards = unitStandards.map((standard) => ({
             id: toId(standard.id),
             code: standard.code,
             name: standard.name,
-            isPriority: standard.isPriority === true,
-            masteryThreshold: thresholdValue(thresholdById.get(toId(standard.id)))
+            isPriority: standard.isPriority === true
         }));
 
         const result = await buildResults({
@@ -562,6 +585,7 @@ export const createUnitResultsService = ({
             subjectId,
             year,
             standards,
+            thresholds: loadMasteryThresholds({ req, standardIds: standards.map((standard) => standard.id) }),
             unit,
             includeEvidenceRows,
             evidenceRowsIfFullYear,

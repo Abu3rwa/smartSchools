@@ -173,6 +173,19 @@ test('composes the unit results payload', async () => {
     assert.deepEqual(result.sources, evidence.sources);
 });
 
+test('one skill alone gets the same results as it does with the whole unit', async () => {
+    const asked = [];
+    const service = buildService({ onEvidence: ({ unit: read }) => asked.push(read.items[0].standards.map((standard) => standard.standardId)) });
+    const whole = await service.getUnitResults(scope);
+    const alone = await service.getUnitResults({ ...scope, standardIds: ['std-1'], loadedUnit: { map, unit } });
+
+    assert.deepEqual(asked, [['std-1', 'std-2'], ['std-1']]);
+    assert.deepEqual(alone.unit, whole.unit);
+    assert.deepEqual(alone.standards, whole.standards.filter((standard) => standard.id === 'std-1'));
+    assert.deepEqual(alone.cells, whole.cells.filter((cell) => cell.standardId === 'std-1'));
+    assert.deepEqual(alone.standardSummaries, whole.standardSummaries.filter((summary) => summary.standardId === 'std-1'));
+});
+
 test('exposes the thresholds behind the suggestion so the modal can state the rule', async () => {
     const service = buildService();
     const result = await service.getUnitResults(scope);

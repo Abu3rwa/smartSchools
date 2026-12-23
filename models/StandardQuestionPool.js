@@ -159,6 +159,8 @@ const standardQuestionPoolSchema = new mongoose.Schema(
 standardQuestionPoolSchema.index({ school: 1, assignment: 1 }, { unique: true });
 standardQuestionPoolSchema.index({ school: 1, assignment: 1, status: 1 });
 standardQuestionPoolSchema.index({ school: 1, class: 1, subject: 1, standard: 1, status: 1 });
+// Ready questions for one skill, from every class in the school.
+standardQuestionPoolSchema.index({ school: 1, standard: 1, status: 1 });
 
 standardQuestionPoolSchema.plugin(tenantIsolationPlugin);
 

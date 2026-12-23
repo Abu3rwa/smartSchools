@@ -51,26 +51,27 @@ export const loadSupportProgress = async ({ req, cycles, models }) => {
     const completedSessions = new Map();
     const submittedEntries = new Map();
 
-    if (practiceIds.size > 0) {
-        const sessions = await models.PracticeSession.find({
-            school: req.schoolId,
-            assignment: { $in: [...practiceIds] },
-            status: 'completed'
-        }).select('assignment student').lean();
-        for (const session of sessions) {
-            completedSessions.set(`${toId(session.assignment)}:${toId(session.student)}`, true);
-        }
+    const [sessions, entries] = await Promise.all([
+        practiceIds.size > 0
+            ? models.PracticeSession.find({
+                school: req.schoolId,
+                assignment: { $in: [...practiceIds] },
+                status: 'completed'
+            }).select('assignment student').lean()
+            : [],
+        recheckIds.size > 0
+            ? models.StandardsGradebookEntry.find({
+                school: req.schoolId,
+                assignment: { $in: [...recheckIds] },
+                status: { $in: ['submitted', 'released'] }
+            }).select('assignment student').lean()
+            : []
+    ]);
+    for (const session of sessions) {
+        completedSessions.set(`${toId(session.assignment)}:${toId(session.student)}`, true);
     }
-
-    if (recheckIds.size > 0) {
-        const entries = await models.StandardsGradebookEntry.find({
-            school: req.schoolId,
-            assignment: { $in: [...recheckIds] },
-            status: { $in: ['submitted', 'released'] }
-        }).select('assignment student').lean();
-        for (const entry of entries) {
-            submittedEntries.set(`${toId(entry.assignment)}:${toId(entry.student)}`, true);
-        }
+    for (const entry of entries) {
+        submittedEntries.set(`${toId(entry.assignment)}:${toId(entry.student)}`, true);
     }
 
     return { completedSessions, submittedEntries };
@@ -205,17 +206,19 @@ export const createReteachCycleService = ({
         }
 
         try {
-            const { completedSessions, submittedEntries } = await loadProgress({ req, cycles: open });
-
-            const shared = await unitResults;
-            for (const group of groupsByUnit.values()) {
+            const [{ completedSessions, submittedEntries }, shared] = await Promise.all([
+                loadProgress({ req, cycles: open }),
+                unitResults
+            ]);
+            await Promise.all([...groupsByUnit.values()].map(async (group) => {
                 const sample = group[0];
                 const results = shared?.evidence ? shared : await outcomeResultsLoader({
                     req,
                     classId: toId(sample.class),
                     subjectId: toId(sample.subject),
                     academicYear: String(sample.academicYear || ''),
-                    unitKey: sample.unitKey
+                    unitKey: sample.unitKey,
+                    standardIds: [...new Set(group.map((cycle) => toId(cycle.standard)))]
                 });
                 for (const cycle of group) {
                     outcomesById.set(toId(cycle._id), buildOutcomes({
@@ -224,7 +227,7 @@ export const createReteachCycleService = ({
                         progress: progressForCycle(cycle, completedSessions, submittedEntries)
                     }));
                 }
-            }
+            }));
         } catch {
             // No outcomes for these cycles; the card keeps its recorded counts.
         }
@@ -311,7 +314,10 @@ export const createReteachCycleService = ({
             classId,
             subjectId,
             academicYear: year,
-            unitKey
+            unitKey,
+            // Only this skill's results matter here, not the whole unit's.
+            standardIds: [toId(standardId)],
+            loadedUnit: { map, unit }
         });
         const summary = findSummary(results, standardId);
         assertCondition(summary, 404, 'The standard is not part of this unit', { code: 'UNIT_STANDARD_NOT_FOUND' });

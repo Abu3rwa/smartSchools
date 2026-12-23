@@ -71,6 +71,25 @@ const findCurrentCurriculumMapByScope = async ({ schoolId, academicYear, classId
     isCurrent: true
 });
 
+const MAP_ACCESS_FIELDS = 'classId subject academicYear department status createdBy currentUnitKey';
+const UNIT_SUMMARY_FIELDS = [
+    'unitKey', 'title',
+    ...['itemKey', 'title', 'startWeek', 'endWeek', 'standards', 'plannedLessons.lessonKey', 'plannedLessons.title', 'plannedLessons.date']
+        .map((field) => `items.${field}`)
+].map((field) => `sections.${field}`).join(' ');
+
+/**
+ * The current map for reading its units. A year's map is large, so this loads
+ * only what the units need, or only the one unit asked for.
+ */
+const findCurrentMapUnits = async ({ schoolId, academicYear, classId, subjectId, unitKey = null }) => {
+    const query = CurriculumMap.findOne({ school: schoolId, academicYear, classId, subject: subjectId, isCurrent: true });
+    return (unitKey === null
+        ? query.select(`${MAP_ACCESS_FIELDS} ${UNIT_SUMMARY_FIELDS}`)
+        : query.select(MAP_ACCESS_FIELDS).select({ sections: { $elemMatch: { unitKey } } })
+    ).lean();
+};
+
 const findCurrentMapsByScopes = async ({ schoolId, academicYear = null, scopes = [] }) => {
     if (!Array.isArray(scopes) || scopes.length === 0) return [];
     return CurriculumMap.find({
@@ -234,6 +253,7 @@ export const createCurriculumRepository = () => ({
     countCurriculumMaps,
     findCurriculumMapById,
     findCurrentCurriculumMapByScope,
+    findCurrentMapUnits,
     findCurrentMapsByScopes,
     createCurriculumMap,
     saveCurriculumMap,

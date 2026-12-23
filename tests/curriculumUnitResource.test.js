@@ -30,7 +30,7 @@ const buildMap = () => ({
 });
 
 const buildRepository = (map = buildMap()) => ({
-    findCurrentCurriculumMapByScope: async () => map,
+    findCurrentMapUnits: async () => map,
     getTeacherScope: async () => ({ classSubjectKeys: ['class-1:subject-1'] })
 });
 

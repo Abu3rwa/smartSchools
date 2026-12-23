@@ -371,21 +371,22 @@ export const createRespondService = ({
 
     const send = async ({ req, classId, subjectId, academicYear, unitKey, standardId, body }) => {
         await authorize({ req, classId, subjectId });
-        const repeated = await answerRepeatedSend({ req, sendKey: body.sendKey });
+        const scope = scopeOf({ classId, subjectId, academicYear, standardId });
+        const [repeated, context, capReached] = await Promise.all([
+            answerRepeatedSend({ req, sendKey: body.sendKey }),
+            materials.loadStandardContext({ req, cycle: scope }),
+            body.check?.length > 0 ? materials.isCapReached({ req, cycle: scope }) : false
+        ]);
         if (repeated) return repeated;
 
-        const scope = scopeOf({ classId, subjectId, academicYear, standardId });
-        const context = await materials.loadStandardContext({ req, cycle: scope });
         const standardCode = context.standard.code;
         const practice = cleanQuestions(body.practice, { required: true, standardCode });
         const check = cleanQuestions(body.check, { required: false, standardCode });
         assertNewToCheck({ practice, check });
         const sessionType = body.sessionType === 'homework' ? 'homework' : 'classwork';
-        if (check.length > 0) {
-            assertCondition(!(await materials.isCapReached({ req, cycle: scope })), 409, 'The re-check limit for this skill is reached', {
-                code: 'REASSESSMENT_CAP_REACHED'
-            });
-        }
+        assertCondition(!capReached, 409, 'The re-check limit for this skill is reached', {
+            code: 'REASSESSMENT_CAP_REACHED'
+        });
         const teacherId = await materials.resolvePackTeacher({ req, cycle: scope, classDoc: context.classDoc });
 
         const { round, cycle } = await startRound({ req, classId, subjectId, academicYear, unitKey, standardId, body });

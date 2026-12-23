@@ -11,6 +11,10 @@ import Standard from '../../../models/Standard.js';
 
 const MODE_FULL = 'full';
 
+// Slides also hold pictures and pages of HTML, which no score needs.
+const SESSION_FIELDS = 'startedAt endedAt lessonSnapshot.title lessonSnapshot.slides._id '
+    + 'lessonSnapshot.slides.question lessonSnapshot.slides.speakerNotes';
+
 const toId = (value) => (value ? String(value) : '');
 
 const number = (value) => {
@@ -109,7 +113,7 @@ export const createLiveLessonEvidenceSource = ({
         if (range) sessionQuery.startedAt = { $gte: range.startDate, $lte: range.endDate };
 
         const sessions = await models.LiveSession.find(sessionQuery)
-            .select('_id startedAt endedAt lessonSnapshot')
+            .select(SESSION_FIELDS)
             .lean();
         if (sessions.length === 0) return { rows: [], sources: [] };
 

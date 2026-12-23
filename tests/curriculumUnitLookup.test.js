@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { buildUnitSummaries, getUnitStandards, listCurrentUnits } from '../services/curriculumLoop/unitLookup.js';
+import { buildUnitSummaries, getUnitStandards, listCurrentUnits, loadUnitForRequest } from '../services/curriculumLoop/unitLookup.js';
 import { normalizeSections } from '../services/curriculum/curriculumMapServiceHelpers.js';
 
 const buildStandard = (overrides = {}) => ({
@@ -101,7 +101,7 @@ const buildLookupRequest = (overrides = {}) => ({
 });
 
 const buildLookupRepository = (map, { teacherScopes = [] } = {}) => ({
-    findCurrentCurriculumMapByScope: async () => map,
+    findCurrentMapUnits: async () => map,
     getTeacherScope: async () => ({ classSubjectKeys: teacherScopes })
 });
 
@@ -114,6 +114,19 @@ const buildLookupMap = (overrides = {}) => ({
     createdBy: 'teacher-1',
     sections: [{ unitKey: 'unit-1', title: 'Unit 1', items: [{ itemKey: 'week-1', title: 'Week 1', startWeek: 1, endWeek: 1 }] }],
     ...overrides
+});
+
+test('one unit is read by its key, and the list reads them all', async () => {
+    const asked = [];
+    const repository = {
+        ...buildLookupRepository(null),
+        findCurrentMapUnits: async ({ unitKey }) => { asked.push(unitKey); return buildLookupMap(); }
+    };
+    const scope = { classId: 'class-1', subjectId: 'subject-1', academicYear: '2026-2027' };
+    const { unit } = await loadUnitForRequest({ req: buildLookupRequest(), ...scope, unitKey: 'unit-1', repository });
+    await listCurrentUnits({ req: buildLookupRequest(), repository });
+    assert.equal(unit.title, 'Unit 1');
+    assert.deepEqual(asked, ['unit-1', null]);
 });
 
 test('listing units returns an empty set when there is no current map', async () => {

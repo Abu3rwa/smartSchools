@@ -95,12 +95,13 @@ export const buildUnitSummaries = (map = {}) => (Array.isArray(map?.sections) ? 
  * Units of the current map for (class, subject, year), applying the same
  * visibility rule as GET /api/curriculum-maps/:mapId.
  */
-const loadCurrentMapForRequest = async ({ req, classId, subjectId, academicYear, repository }) => {
-    const map = await repository.findCurrentCurriculumMapByScope({
+const loadCurrentMapForRequest = async ({ req, classId, subjectId, academicYear, unitKey = null, repository }) => {
+    const map = await repository.findCurrentMapUnits({
         schoolId: req.schoolId,
         academicYear,
         classId,
-        subjectId
+        subjectId,
+        unitKey
     });
     if (!map) return null;
 
@@ -139,7 +140,9 @@ export const loadUnitForRequest = async ({
     unitKey,
     repository = curriculumRepository
 }) => {
-    const map = await loadCurrentMapForRequest({ req, classId, subjectId, academicYear, repository });
+    const map = await loadCurrentMapForRequest({
+        req, classId, subjectId, academicYear, unitKey: String(unitKey || ''), repository
+    });
     assertCondition(map, 404, 'There is no current curriculum map for this class and subject', { code: 'UNIT_MAP_MISSING' });
 
     const unit = findUnit(map, unitKey);

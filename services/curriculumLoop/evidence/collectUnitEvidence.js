@@ -77,7 +77,10 @@ export const createCollectUnitEvidence = ({
             ? new Set(onlyStudentIds.map(toId).filter(Boolean))
             : null;
 
-        const roster = await loadRoster({ schoolId, classId });
+        const [roster, evidence] = await Promise.all([
+            loadRoster({ schoolId, classId }),
+            evidenceSettingsLoader(schoolId)
+        ]);
         const students = roster
             .filter((student) => !requestedIds || requestedIds.has(toId(student._id)))
             .map((student) => ({
@@ -91,7 +94,6 @@ export const createCollectUnitEvidence = ({
         }
 
         const unitKey = String(unit?.unitKey || unit?.key || '');
-        const evidence = await evidenceSettingsLoader(schoolId);
         const academicYearDateRange = resolveAcademicYearDateRange(academicYear, school);
         const scope = {
             schoolId,
