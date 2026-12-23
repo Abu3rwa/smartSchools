@@ -217,6 +217,8 @@
       "inferredHint": "أضف هذه المعايير إلى المادة في الإعدادات لحفظها مع خطة الدرس.",
       "selectedTitle": "المعايير المحددة (اضغط × للإزالة)",
       "remove": "إزالة المعيار",
+      "loadingName": "جارٍ تحميل الاسم…",
+      "noName": "معيار (الاسم غير متاح)",
       "manualTitle": "إضافة معيار يدوي",
       "manualCodePlaceholder": "الرمز (مثل: 1.OA.3)",
       "manualNamePlaceholder": "اسم المعيار أو الوصف",

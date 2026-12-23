@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { HiOutlinePlus, HiOutlineUpload, HiOutlineDownload, HiOutlineClipboardCopy } from 'react-icons/hi';
 import { buildLessonPlanCsvPrompt } from '../../../utils/lessonPlanCsvPrompt.js';
 import { readReteachLessonParams } from '../../../utils/reteachPrefill.js';
@@ -85,6 +85,7 @@ const LessonPlanPage = () => {
     endDateFilter,
   });
 
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [initialReteachPlan] = useState(() => readReteachLessonParams(searchParams));
   const [initialNewLesson] = useState(() => readNewLessonParams(searchParams));
@@ -117,7 +118,9 @@ const LessonPlanPage = () => {
   const [formData, setFormData] = useState(() => ({
     ...getInitialFormData(),
     ...(initialNewLesson.active ? initialNewLesson.formData : {}),
-    ...(initialReteachPlan.active ? initialReteachPlan.formData : {})
+    ...(initialReteachPlan.active
+      ? { ...initialReteachPlan.formData, description: String(location.state?.reteachOutline || '') }
+      : {})
   }));
   const [generatingSection, setGeneratingSection] = useState(false);
   const [generatedStandards, setGeneratedStandards] = useState([]);

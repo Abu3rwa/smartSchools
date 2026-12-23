@@ -28,6 +28,12 @@ export const formatStandardLabel = (standardOrCode, name, description) => {
   return '';
 };
 
+/** "ELA.5.L.1.A · Conjunctions", for a list of chosen standards. */
+export const formatStandardTitle = ({ code, name, description } = {}) => {
+  const parts = [code, name || description].map((text) => String(text ?? '').trim()).filter(Boolean);
+  return [...new Set(parts)].join(' · ');
+};
+
 /** The skill in words, for students: they never see the standard's code. */
 export const formatStandardName = (standard) => {
   const code = String(standard?.code ?? '').trim().toLowerCase();

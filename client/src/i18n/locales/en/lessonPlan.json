@@ -217,6 +217,8 @@
       "inferredHint": "Add these to your subject in Settings to save them with the lesson.",
       "selectedTitle": "Selected standards (click x to remove)",
       "remove": "Remove standard",
+      "loadingName": "Loading the name…",
+      "noName": "Standard (name not available)",
       "manualTitle": "Add Custom Standard",
       "manualCodePlaceholder": "Code (e.g. 1.OA.3)",
       "manualNamePlaceholder": "Standard name or description",

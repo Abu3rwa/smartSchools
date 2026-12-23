@@ -3,7 +3,8 @@ import { useDispatch } from 'react-redux';
 import { HiOutlineAcademicCap, HiOutlineSearch, HiOutlineX, HiOutlinePlus } from 'react-icons/hi';
 import { detectStandards } from '../../store/slices/lessonSlice';
 import toast from 'react-hot-toast';
-import { formatStandardLabel } from '../../utils/standardLabel';
+import { formatStandardLabel, formatStandardTitle } from '../../utils/standardLabel';
+import useStandardDetails from './useStandardDetails';
 import { buildRequestedLanguages } from '../../constants/aiLanguages';
 import { useTranslation } from 'react-i18next';
 
@@ -106,14 +107,15 @@ const StandardsSuggester = ({
         const id = raw?.toString?.() ?? String(raw);
         const inSuggestions = suggestions.find((s) => idFor(s) === id);
         const inInitial = Array.isArray(initialSuggestions) && initialSuggestions.find((s) => idFor(s) === id);
-        const detail = inSuggestions || inInitial;
-        return {
-            id,
-            code: detail?.code,
-            name: detail?.name,
-            description: detail?.description
-        };
+        return { id, detail: inSuggestions || inInitial || (item?.code || item?.name ? item : null) };
     });
+    const loadedDetails = useStandardDetails(selectedList.filter(({ detail }) => !detail).map(({ id }) => id));
+    // Never the database id: a name, or plain words while there is none.
+    const selectedTitle = ({ id, detail }) => {
+        const found = detail || loadedDetails[id];
+        if (found === undefined) return t('lessonPlan:form.standards.loadingName');
+        return formatStandardTitle(found || {}) || t('lessonPlan:form.standards.noName');
+    };
 
     return (
         <div className="standards-suggester">
@@ -175,9 +177,9 @@ const StandardsSuggester = ({
                 <div className="standards-selected">
                     <h5>{t('lessonPlan:form.standards.selectedTitle')}</h5>
                     <ul className="standards-selected-list">
-                        {selectedList.map(({ id, code, name, description }) => (
+                        {selectedList.map(({ id, detail }) => (
                             <li key={id} className="standard-selected-chip">
-                                <span>{formatStandardLabel({ code, name, description }) || id}</span>
+                                <span><bdi>{selectedTitle({ id, detail })}</bdi></span>
                                 <button
                                     type="button"
                                     className="standard-remove-btn"

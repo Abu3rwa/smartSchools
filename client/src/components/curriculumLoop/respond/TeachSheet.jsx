@@ -24,7 +24,7 @@ const TeachSheet = ({ target, onClose, onSeeDetails, onGivePractice, onLiveLesso
             title: t('teach.lessonTitle', { skill: title }),
             returnTo: target.returnTo
         });
-        navigate(`/portal/lessons?${new URLSearchParams(query)}`);
+        navigate(`/portal/lessons?${new URLSearchParams(query)}`, { state: { reteachOutline: t('teach.outline', { skill: title }) } });
     };
 
     return (
