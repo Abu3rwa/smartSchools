@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../../config/api';
+import { registerLazyReducer } from '../lazyReducers';
 
 // ─── Units ─────────────────────────────────────────────────────────────────
 
@@ -332,4 +333,4 @@ export const selectMySubmissionsLoading = (state) => state.socialStudies.mySubmi
 export const selectAIGenerating = (state) => state.socialStudies.aiGenerating;
 export const selectAIDraftQuestions = (state) => state.socialStudies.aiDraftQuestions;
 
-export default socialStudiesSlice.reducer;
+export default registerLazyReducer('socialStudies', socialStudiesSlice.reducer);

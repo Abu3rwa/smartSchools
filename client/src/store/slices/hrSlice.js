@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../../config/api';
+import { registerLazyReducer } from '../lazyReducers';
 
 // ─── HR Settings ────────────────────────────────────────
 export const fetchHRSettings = createAsyncThunk('hr/fetchHRSettings', async (_, { rejectWithValue }) => {
@@ -533,4 +534,4 @@ export const selectMyReviews = (state) => state.hr.myReviews;
 export const selectHRLoading = (state) => state.hr.loading;
 export const selectHRError = (state) => state.hr.error;
 
-export default hrSlice.reducer;
+export default registerLazyReducer('hr', hrSlice.reducer);

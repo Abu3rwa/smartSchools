@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../../config/api';
+import { registerLazyReducer } from '../lazyReducers';
 
 // ─── Thunks ────────────────────────────────────────────────────────────────
 
@@ -200,4 +201,4 @@ export const selectGrammarTestPool = (state) => state.grammarTests?.poolData || 
 export const selectGrammarTestPoolLoading = (state) => state.grammarTests?.poolLoading || false;
 export const selectGrammarTestPoolError = (state) => state.grammarTests?.poolError || null;
 
-export default grammarTestSlice.reducer;
+export default registerLazyReducer('grammarTests', grammarTestSlice.reducer);

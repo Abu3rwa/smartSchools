@@ -1,14 +1,14 @@
+import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
+import useDraftText from '../utils/useDraftText';
+import OptionalPanel from './OptionalPanel';
 
 const CustomPromptSection = ({ value, onChange }) => {
   const { t } = useTranslation(['reportGenerator']);
+  const [text, setText] = useDraftText(value);
 
   return (
-    <div className="rg-panel">
-      <div className="rg-panel-head">
-        <h3>{t('customPromptTitle')}</h3>
-        <span className="rg-hint">{t('optional')}</span>
-      </div>
+    <OptionalPanel title={t('customPromptTitle')} hint={t('optional')} filled={value}>
       <div className="rg-field">
         <label className="rg-label" htmlFor="customPrompt">
           {t('customPromptLabel')}
@@ -17,14 +17,16 @@ const CustomPromptSection = ({ value, onChange }) => {
           id="customPrompt"
           name="customPrompt"
           className="rg-textarea"
-          value={value}
-          onChange={onChange}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onBlur={(event) => { if (text !== value) onChange(event); }}
           placeholder={t('customPromptPlaceholder')}
+          dir="auto"
           rows={4}
         />
       </div>
-    </div>
+    </OptionalPanel>
   );
 };
 
-export default CustomPromptSection;
+export default memo(CustomPromptSection);

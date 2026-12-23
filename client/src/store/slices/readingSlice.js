@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import readingService from '../../services/readingService.js';
+import { registerLazyReducer } from '../lazyReducers';
 
 // Teacher: upload text
 export const uploadText = createAsyncThunk(
@@ -266,4 +267,4 @@ export const selectReadingLoading = (state) => state.reading.loading;
 export const selectReadingUploading = (state) => state.reading.uploading;
 export const selectReadingError = (state) => state.reading.error;
 
-export default readingSlice.reducer;
+export default registerLazyReducer('reading', readingSlice.reducer);

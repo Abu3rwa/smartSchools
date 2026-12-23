@@ -1,15 +1,11 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { HiOutlineArrowPath } from 'react-icons/hi2';
 import { DRAFT_STATUSES } from '../constants';
 import { actionsFor, statusChip } from '../reportDeliveryUi';
+import { draftPeriodCopy, formatReportDate } from '../utils/reportDates';
 
 const STATUS_OPTIONS = Object.values(DRAFT_STATUSES);
-
-const formatWhen = (value) => {
-  if (!value) return '';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString();
-};
 
 const studentName = (draft) => {
   const student = draft?.student;
@@ -27,10 +23,14 @@ const DraftListPanel = ({
   onChangeFilters,
   onReload,
   onOpen,
-  onRequestCancel,
-  onBack
+  onRequestCancel
 }) => {
-  const { t } = useTranslation(['reportGenerator']);
+  const { t, i18n } = useTranslation(['reportGenerator']);
+
+  const periodOf = (draft) => {
+    const copy = draftPeriodCopy(draft, i18n.language);
+    return copy.key ? t(copy.key, copy.params) : copy.text || draft.reportType;
+  };
 
   // The filter offers only students who appear in these drafts, so it never
   // needs the whole roster and can never point at an empty result set.
@@ -50,14 +50,10 @@ const DraftListPanel = ({
     <div className="rg-panel rg-drafts">
       <div className="rg-panel-head">
         <h3>{t('draftsTitle')}</h3>
-        <div className="rg-drafts-head-actions">
-          <button type="button" className="rg-btn rg-btn-ghost" onClick={onBack}>
-            {t('backToGenerator')}
-          </button>
-          <button type="button" className="rg-btn rg-btn-secondary" onClick={onReload} disabled={loading}>
-            {t('refresh')}
-          </button>
-        </div>
+        <button type="button" className="rg-btn rg-btn-secondary rg-btn-compact" onClick={onReload} disabled={loading}>
+          <HiOutlineArrowPath aria-hidden="true" />
+          {t('refresh')}
+        </button>
       </div>
 
       <div className="rg-drafts-filters">
@@ -96,7 +92,14 @@ const DraftListPanel = ({
         </label>
       </div>
 
-      {loading && <p className="rg-hint" role="status">{t('draftsLoading')}</p>}
+      {loading && (
+        <>
+          <p className="rg-hint" role="status">{t('draftsLoading')}</p>
+          <div className="rg-draft-list" aria-hidden="true">
+            {[0, 1, 2].map((row) => <div key={row} className="rg-skeleton rg-skeleton-draft" />)}
+          </div>
+        </>
+      )}
 
       {!loading && error && (
         <p className="rg-field-error" role="alert">{error}</p>
@@ -116,7 +119,7 @@ const DraftListPanel = ({
                 <div className="rg-draft-who">
                   <span className="rg-draft-name" dir="auto">{name || t('unknownStudent')}</span>
                   <span className="rg-draft-meta">
-                    {formatWhen(draft.createdAt)} · {draft.period || draft.reportType}
+                    {formatReportDate(draft.createdAt, i18n.language)} · {periodOf(draft)}
                   </span>
                 </div>
                 {chip && <span className={`rg-chip ${chip.cls}`}>{t(chip.key)}</span>}
@@ -131,7 +134,7 @@ const DraftListPanel = ({
                   {actionsFor(draft.status).canCancel && (
                     <button
                       type="button"
-                      className="rg-btn rg-btn-ghost"
+                      className="rg-btn rg-btn-ghost rg-btn-danger-text"
                       onClick={() => onRequestCancel({ id: draft._id, label: name })}
                     >
                       {t('cancelDraft')}
@@ -147,4 +150,4 @@ const DraftListPanel = ({
   );
 };
 
-export default DraftListPanel;
+export default memo(DraftListPanel);

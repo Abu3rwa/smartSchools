@@ -73,12 +73,12 @@ export const getClasses = asyncHandler(async (req, res) => {
         if (!teacher) {
             return res.status(403).json({ success: false, message: 'Teacher profile not found' });
         }
-        const classIds = await getTeacherClassIds(teacher._id);
+        const classIds = await getTeacherClassIds(teacher._id, teacher);
         query._id = { $in: classIds };
     } else if (req.user.role === 'department_principal' && req.query.myClassesOnly === 'true') {
         const teacher = await getTeacherProfile(req.user._id);
         if (teacher) {
-            const classIds = await getTeacherClassIds(teacher._id);
+            const classIds = await getTeacherClassIds(teacher._id, teacher);
             query._id = { $in: classIds };
         }
     }
@@ -103,7 +103,7 @@ export const getClasses = asyncHandler(async (req, res) => {
             .limit(parsedLimit);
     }
 
-    const classes = await classesQuery;
+    const [classes, total] = await Promise.all([classesQuery, Class.countDocuments(query)]);
 
     // Get student counts (single aggregation instead of N+1)
     const classIds = classes.map(c => c._id);
@@ -123,7 +123,6 @@ export const getClasses = asyncHandler(async (req, res) => {
         classesWithCounts = classes.map(cls => ({ ...cls.toObject(), studentCount: countByClass[cls._id.toString()] ?? 0 }));
     }
 
-    const total = await Class.countDocuments(query);
     const totalPages = shouldPaginate ? Math.max(1, Math.ceil(total / parsedLimit)) : 1;
 
     res.json({

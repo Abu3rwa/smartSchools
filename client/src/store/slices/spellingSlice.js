@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import api from '../../config/api';
+import { registerLazyReducer } from '../lazyReducers';
 
 const requestError = (error, fallback) => error.response?.data?.message || fallback;
 
@@ -207,4 +208,4 @@ const spellingSlice = createSlice({
 
 export const { clearSpellingFeedback, clearSpellingError } = spellingSlice.actions;
 export const selectSpelling = (state) => state.spelling || {};
-export default spellingSlice.reducer;
+export default registerLazyReducer('spelling', spellingSlice.reducer);

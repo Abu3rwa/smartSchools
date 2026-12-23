@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { HiOutlinePlus, HiOutlineXMark } from 'react-icons/hi2';
 import api from '../../../../config/api';
 import { SOURCES, SECTIONS } from '../constants';
 import { canManageProfile } from '../reportDeliveryUi';
+import useBodyScrollLock from '../utils/useBodyScrollLock';
 import useModalFocus from '../utils/useModalFocus';
 
 const SCOPE_KEYS = { school: 'scopeSchool', teacher: 'scopeTeacher', class: 'scopeClass' };
@@ -30,6 +32,7 @@ const TemplateSettingsModal = ({ open, onClose, profiles, onProfilesChange, clas
   const [error, setError] = useState(null);
   const closeRef = useRef(null);
   const containerRef = useModalFocus({ open, onClose, initialFocusRef: closeRef });
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) {
@@ -161,13 +164,13 @@ const TemplateSettingsModal = ({ open, onClose, profiles, onProfilesChange, clas
           </h2>
           <button
             type="button"
-            className="rg-btn rg-btn-ghost"
+            className="rg-btn rg-btn-ghost rg-btn-icon"
             ref={closeRef}
             onClick={onClose}
             title={t('close')}
             aria-label={t('close')}
           >
-            ✕
+            <HiOutlineXMark aria-hidden="true" />
           </button>
         </div>
 
@@ -212,7 +215,7 @@ const TemplateSettingsModal = ({ open, onClose, profiles, onProfilesChange, clas
             </div>
             <div className="rg-modal-foot">
               <button type="button" className="rg-btn rg-btn-primary" onClick={handleCreate}>
-                + {t('templateNew')}
+                <HiOutlinePlus aria-hidden="true" /> {t('templateNew')}
               </button>
             </div>
           </>
@@ -303,7 +306,7 @@ const TemplateSettingsModal = ({ open, onClose, profiles, onProfilesChange, clas
                     const current = form.sections.find(s => s.key === section.key);
                     return (
                       <div key={section.key} className="rg-section-row">
-                        <label className="rg-source-item" style={{ flex: 1 }}>
+                        <label className="rg-source-item">
                           <input
                             type="checkbox"
                             checked={current?.enabled ?? true}

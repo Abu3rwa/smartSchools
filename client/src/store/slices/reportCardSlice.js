@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import reportCardService from '../../services/reportCardService';
+import { registerLazyReducer } from '../lazyReducers';
 
 export const fetchReportCards = createAsyncThunk(
     'reportCards/fetch',
@@ -125,4 +126,4 @@ export const selectReportCardsLoading = (state) => state.reportCards?.loading ||
 export const selectReportCardsGenerating = (state) => state.reportCards?.generating || false;
 export const selectReportCardsError = (state) => state.reportCards?.error || null;
 
-export default reportCardSlice.reducer;
+export default registerLazyReducer('reportCards', reportCardSlice.reducer);

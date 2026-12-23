@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../../config/api';
+import { registerLazyReducer } from '../lazyReducers';
 
 // Async thunks
 export const fetchSubscriptions = createAsyncThunk(
@@ -381,4 +382,4 @@ export const selectSubscriptionError = (state) => state.subscriptions.error;
 export const selectSubscriptionSuccess = (state) => state.subscriptions.success;
 
 // Reducer
-export default subscriptionSlice.reducer;
+export default registerLazyReducer('subscriptions', subscriptionSlice.reducer);

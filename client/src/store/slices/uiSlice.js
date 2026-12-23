@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import api from '../../config/api';
+import api, { sharedGet } from '../../config/api';
 import { landingPageDefaults } from '../../config/landingPageDefaults';
 import {
     inferAcademicYear,
@@ -7,6 +7,7 @@ import {
     retireLegacyPeriodPrefs,
     applySchoolPeriod,
 } from '../../utils/schoolPeriod';
+import { readAppName, saveAppName } from '../../utils/appNameCache';
 
 const SUPPORTED_LANGUAGES = ['en', 'ar'];
 const DEFAULT_APP_NAME = landingPageDefaults?.brand?.name || 'School Platform';
@@ -30,9 +31,22 @@ const getInitialLanguage = () => {
 
 if (typeof window !== 'undefined') retireLegacyPeriodPrefs(localStorage);
 
-const getInitialAcademicYear = () => inferAcademicYear();
+// The school's period as of the last account refresh. Starting from it keeps the
+// first requests on the right year; the server's answer still has the last word.
+const readSavedPeriod = () => {
+    try {
+        return JSON.parse(localStorage.getItem('user'))?.school?.settings || {};
+    } catch {
+        return {};
+    }
+};
 
-const getInitialSemester = () => inferSemester();
+const getInitialAcademicYear = () => readSavedPeriod().currentAcademicYear || inferAcademicYear();
+
+const getInitialSemester = () => {
+    const saved = readSavedPeriod().currentSemester;
+    return saved === 1 || saved === 2 ? saved : inferSemester();
+};
 
 export const fetchSchoolAcademicYear = createAsyncThunk(
     'ui/fetchSchoolAcademicYear',
@@ -50,7 +64,7 @@ export const fetchSchoolAcademicPeriod = createAsyncThunk(
     'ui/fetchSchoolAcademicPeriod',
     async (_, { rejectWithValue }) => {
         try {
-            const response = await api.get('/schools/me/active-academic-period');
+            const response = await sharedGet('/schools/me/active-academic-period');
             return response.data?.data || null;
         } catch (error) {
             return rejectWithValue(error.response?.data?.message || 'Failed to load school academic period');
@@ -75,7 +89,9 @@ export const fetchAppName = createAsyncThunk(
     async (_, { rejectWithValue }) => {
         try {
             const response = await api.get('/landing/content');
-            return response.data?.data?.content?.brand?.name || DEFAULT_APP_NAME;
+            const name = response.data?.data?.content?.brand?.name || DEFAULT_APP_NAME;
+            saveAppName(name);
+            return name;
         } catch (error) {
             return rejectWithValue(error.response?.data?.message || 'Failed to load app name');
         }
@@ -116,7 +132,7 @@ const uiSlice = createSlice({
     initialState: {
         sidebarOpen: getInitialSidebarOpen(),
         theme: localStorage.getItem('theme') || 'light',
-        appName: DEFAULT_APP_NAME,
+        appName: readAppName()?.name || DEFAULT_APP_NAME,
         language: getInitialLanguage(),
         currentAcademicYear: getInitialAcademicYear(),
         academicYearLoading: false,

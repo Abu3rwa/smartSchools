@@ -1,6 +1,7 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import classService from '../../services/classService';
 import api from '../../config/api';
+import { isListCurrent, listOwner, startListRequest } from '../../utils/listRequest';
 
 const EMPTY_STUDENTS = [];
 
@@ -28,7 +29,16 @@ export const fetchClasses = createAsyncThunk('classes/fetchClasses', async (para
   } catch (error) {
     return rejectWithValue(error?.response?.data?.message || CLASSES_LOAD_FAILED);
   }
+}, {
+  getPendingMeta: (_, { getState }) => ({ owner: listOwner(getState()) })
 });
+
+/** Loads the class list only when the store does not already hold (or await) it. */
+export const ensureClasses = (params) => (dispatch, getState) => {
+  const state = getState();
+  if (isListCurrent(state.classes.listRequest, { owner: listOwner(state), params })) return;
+  dispatch(fetchClasses(params));
+};
 
 export const fetchClass = createAsyncThunk(
   'classes/fetchClass',
@@ -158,6 +168,16 @@ export const unenrollStudentFromClass = createAsyncThunk(
   }
 );
 
+const CLASS_WRITES = new Set([
+  createClass,
+  deleteClass,
+  updateClass,
+  addSubjectToClass,
+  removeSubjectFromClass,
+  enrollStudentsInClass,
+  unenrollStudentFromClass
+].map((thunk) => thunk.fulfilled.type));
+
 const initialState = {
   classes: [],
   pagination: null,
@@ -165,6 +185,7 @@ const initialState = {
   status: 'idle',
   error: null,
   classesRequestId: null,
+  listRequest: null,
   detailStatus: 'idle',
   detailError: null,
   detailClassId: null,
@@ -190,6 +211,7 @@ const classesSlice = createSlice({
         state.status = 'loading';
         state.error = null;
         state.classesRequestId = action.meta.requestId;
+        state.listRequest = startListRequest(action.meta);
       })
       .addCase(fetchClasses.fulfilled, (state, action) => {
         if (state.classesRequestId !== action.meta.requestId) return;
@@ -197,12 +219,14 @@ const classesSlice = createSlice({
         state.classes = normalizeClassesPayload(action.payload);
         state.pagination = normalizeClassesPagination(action.payload);
         state.classesRequestId = null;
+        if (state.listRequest) state.listRequest.loadedAt = Date.now();
       })
       .addCase(fetchClasses.rejected, (state, action) => {
         if (state.classesRequestId !== action.meta.requestId) return;
         state.status = 'failed';
         state.error = action.payload || CLASSES_LOAD_FAILED;
         state.classesRequestId = null;
+        state.listRequest = null;
       })
       .addCase(fetchClass.pending, (state, action) => {
         state.detailRequestId = action.meta.requestId;
@@ -315,6 +339,10 @@ const classesSlice = createSlice({
             (s) => s._id !== action.payload.studentId
           );
         }
+      })
+      // A changed class or roster makes the stored list out of date.
+      .addMatcher((action) => CLASS_WRITES.has(action.type), (state) => {
+        state.listRequest = null;
       });
   },
 });

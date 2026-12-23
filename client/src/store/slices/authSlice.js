@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import api from '../../config/api';
+import api, { sharedGet } from '../../config/api';
 import { markReturning } from '../../utils/returningVisitor';
 
 // Async thunks
@@ -207,8 +207,14 @@ export const fetchCurrentUser = createAsyncThunk(
   'auth/fetchCurrentUser',
   async (_, { rejectWithValue }) => {
     try {
-      const response = await api.get('/auth/me');
+      const token = localStorage.getItem('token');
+      const response = await sharedGet('/auth/me');
       if (response.data.success) {
+        // The next visit starts from this copy, so it must not stay as old as
+        // the last sign-in. A sign-out or account switch meanwhile wins.
+        if (token && localStorage.getItem('token') === token) {
+          localStorage.setItem('user', JSON.stringify(response.data.data.user));
+        }
         return response.data.data;
       }
     } catch (error) {
@@ -431,8 +437,10 @@ const authSlice = createSlice({
         state.error = action.payload;
       })
       // Fetch current user
+      // Refreshing a known account happens in the background. Marking it as
+      // loading would unmount the whole page and send all its requests again.
       .addCase(fetchCurrentUser.pending, (state) => {
-        state.loading = true;
+        if (!state.user) state.loading = true;
       })
       .addCase(fetchCurrentUser.fulfilled, (state, action) => {
         state.loading = false;

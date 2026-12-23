@@ -192,7 +192,7 @@ test('sessions and lesson checks are counted in sessions and checks, never "0 re
         sourceStatusParams({ key: 'sourceLiveSessions', params: { answered: 0, sessions: 4 } }),
         { answered: 0, sessions: 4 }
     );
-    assert.deepEqual(sourceStatusParams({ key: 'sourceRecords', records: 12 }), { records: 12 });
+    assert.deepEqual(sourceStatusParams({ key: 'sourceRecords', records: 12 }), { records: 12, count: 12 });
     assert.deepEqual(sourceStatusParams({ key: 'sourceUnreadable' }), {});
 });
 

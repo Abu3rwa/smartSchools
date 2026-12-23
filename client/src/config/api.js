@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import i18n from "../i18n/index.js";
 import { rateLimitCopyKey } from "../utils/apiErrorCopy.js";
 import { API_URL } from "./apiBase.js";
+import { createSharedGet } from "../utils/sharedGet.js";
 
 export { API_URL };
 
@@ -14,6 +15,13 @@ const api = axios.create({
     "Content-Type": "application/json",
   },
 });
+
+// For the small lists several components need while a page starts. A request
+// with an abort signal belongs to one caller, so it must use api.get instead.
+export const sharedGet = createSharedGet(
+  (url, config) => api.get(url, config),
+  () => `${localStorage.getItem("token")}|${i18n.language}`,
+);
 
 let isRefreshing = false;
 let refreshSubscribers = [];
@@ -84,6 +92,7 @@ api.interceptors.request.use(
     const behaviorSessionId = localStorage.getItem("behavior_session_id");
     const currentAcademicYear = localStorage.getItem("currentAcademicYear");
     const requestUrl = config.url || "";
+    if (String(config.method || "get").toLowerCase() !== "get") sharedGet.forget();
     const isAuthRequest =
       requestUrl.startsWith("/auth/") || requestUrl.includes("/auth/");
     if (token) {

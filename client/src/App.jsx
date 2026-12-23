@@ -31,6 +31,9 @@ import { fetchSchoolFeatures } from "./store/slices/schoolFeaturesSlice";
 import MainLayout from "./components/layout/MainLayout";
 import AdminLayout from "./components/layout/AdminLayout";
 import FeatureGate from "./components/FeatureGate";
+import AppShellSkeleton from "./components/skeleton/AppShellSkeleton";
+import { afterFirstContent } from "./utils/afterFirstContent";
+import { readAppName } from "./utils/appNameCache";
 
 import ErrorBoundary from "./components/ErrorBoundary";
 import GoogleReauthPrompt from "./components/GoogleReauthPrompt";
@@ -310,11 +313,7 @@ const ProtectedRoute = ({ children }) => {  const isAuthenticated = useSelector(
   const { loading } = useSelector(selectAuth);
 
   if (loading) {
-    return (
-      <div className="loading-overlay">
-        <div className="spinner"></div>
-      </div>
-    );
+    return <AppShellSkeleton />;
   }
 
   if (!isAuthenticated) {
@@ -331,11 +330,7 @@ const PortalRoute = ({ children }) => {
   const location = useLocation();
 
   if (loading) {
-    return (
-      <div className="loading-overlay">
-        <div className="spinner"></div>
-      </div>
-    );
+    return <AppShellSkeleton />;
   }
 
   if (user?.role === "super_admin" && !location.pathname.startsWith("/portal/api-docs")) {
@@ -351,11 +346,7 @@ const PasswordChangeRoute = ({ children }) => {
   const location = useLocation();
 
   if (loading) {
-    return (
-      <div className="loading-overlay">
-        <div className="spinner"></div>
-      </div>
-    );
+    return <AppShellSkeleton />;
   }
 
   if (!user) {
@@ -380,11 +371,7 @@ const RoleRoute = ({ roles = [], permissions = [], activeRoleOnly = false, child
   const { loading } = useSelector(selectAuth);
 
   if (loading) {
-    return (
-      <div className="loading-overlay">
-        <div className="spinner"></div>
-      </div>
-    );
+    return <AppShellSkeleton />;
   }
 
   if (!user) return <Navigate to="/login" replace />;
@@ -448,25 +435,39 @@ function App() {
       markReturning();
       if (isAuthenticated) dispatch(fetchCurrentUser());
     }
-    // Fetch generic public app config
-    dispatch(fetchAppName());
   }, [dispatch, isAuthenticated]);
 
+  // Signed-in pages only show the product name, so the saved one is enough.
   useEffect(() => {
-    if (!isAuthenticated || !user || user.role === "super_admin") return;
-
-    const configuredYear = user?.school?.settings?.currentAcademicYear;
-    if (configuredYear) {
-      dispatch(setCurrentAcademicYear(configuredYear));
+    if (!isAuthenticated) {
+      dispatch(fetchAppName());
+      return undefined;
     }
-    const configuredSemester = user?.school?.settings?.currentSemester;
+    if (readAppName()?.isFresh) return undefined;
+    return afterFirstContent(() => dispatch(fetchAppName()));
+  }, [dispatch, isAuthenticated]);
+
+  const userId = user?._id || user?.id || null;
+  const userRole = user?.role || null;
+  const configuredYear = user?.school?.settings?.currentAcademicYear || null;
+  const configuredSemester = user?.school?.settings?.currentSemester ?? null;
+  const hasSchoolAccount = isAuthenticated && Boolean(userId) && userRole !== "super_admin";
+
+  useEffect(() => {
+    if (!hasSchoolAccount) return;
+    if (configuredYear) dispatch(setCurrentAcademicYear(configuredYear));
     if (configuredSemester === 1 || configuredSemester === 2) {
       dispatch(setSelectedSemester(configuredSemester));
     }
+  }, [dispatch, hasSchoolAccount, userId, configuredYear, configuredSemester]);
 
+  // Keyed on who is signed in, not on the user object: that object is replaced
+  // by every account refresh and used to send both requests again.
+  useEffect(() => {
+    if (!hasSchoolAccount) return;
     dispatch(fetchSchoolAcademicPeriod());
     dispatch(fetchSchoolFeatures());
-  }, [dispatch, isAuthenticated, user, user?.id, user?.role, user?.school?.settings?.currentAcademicYear, user?.school?.settings?.currentSemester]);
+  }, [dispatch, hasSchoolAccount, userId, userRole]);
 
   return (
     <CacheProvider value={emotionCache}>

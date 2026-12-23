@@ -16,8 +16,8 @@ export const getTeacherProfile = async (userId) => {
  * @param {ObjectId} teacherId - The Teacher model _id (NOT User _id)
  * @returns {ObjectId[]} Array of Class _ids
  */
-export const getTeacherClassIds = async (teacherId) => {
-    const teacher = await Teacher.findById(teacherId).select('user assignedClasses').lean();
+export const getTeacherClassIds = async (teacherId, loadedTeacher = null) => {
+    const teacher = loadedTeacher || await Teacher.findById(teacherId).select('user assignedClasses').lean();
     const userId = teacher?.user;
 
     const [classIdsFromClass, classIdsFromTimetable] = await Promise.all([

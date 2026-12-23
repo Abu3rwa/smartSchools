@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import schoolCalendarService from '../../services/schoolCalendarService';
+import { registerLazyReducer } from '../lazyReducers';
 
 const normalizeCategoryParam = (category) => {
     const normalized = String(category || 'ALL').trim().toUpperCase();
@@ -292,4 +293,4 @@ export const selectMonthEventsLoading = (state, key) => state.calendar.loadingMo
 export const selectUpcomingEventsEntry = (state, key) => state.calendar.upcomingByKey[key];
 export const selectUpcomingEventsLoading = (state, key) => state.calendar.loadingUpcomingByKey[key] === true;
 
-export default calendarSlice.reducer;
+export default registerLazyReducer('calendar', calendarSlice.reducer);

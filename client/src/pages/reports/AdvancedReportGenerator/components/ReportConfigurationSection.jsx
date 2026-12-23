@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const ReportConfigurationSection = ({ reportTypes, languages, formData, onChange }) => {
@@ -94,4 +95,4 @@ const ReportConfigurationSection = ({ reportTypes, languages, formData, onChange
   );
 };
 
-export default ReportConfigurationSection;
+export default memo(ReportConfigurationSection);

@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { selectIsAuthenticated, selectUser } from '../store/slices/authSlice';
 import { selectCurrentAcademicYear } from '../store/slices/uiSlice';
-import { fetchClasses } from '../store/slices/classSlice';
-import { fetchSubjects } from '../store/slices/subjectSlice';
+import { ensureClasses } from '../store/slices/classSlice';
+import { ensureSubjects } from '../store/slices/subjectSlice';
 import { fetchTeachers } from '../store/slices/teacherSlice';
 
 /**
@@ -33,7 +33,7 @@ const useAppData = () => {
         const canFetchClasses = ['admin', 'department_principal', 'teacher'].includes(role);
 
         if (canFetchClasses) {
-            dispatch(fetchClasses(academicYear ? { academicYear } : undefined));
+            dispatch(ensureClasses(academicYear ? { academicYear } : undefined));
         }
     }, [dispatch, isAuthenticated, userId, role, academicYear]);
 
@@ -46,7 +46,7 @@ const useAppData = () => {
 
         if (canFetchSubjects && requestedFor.current.subjects !== accountKey) {
             requestedFor.current.subjects = accountKey;
-            dispatch(fetchSubjects({ limit: 'all' }));
+            dispatch(ensureSubjects({ limit: 'all' }));
         }
 
         if (canFetchTeachers && requestedFor.current.teachers !== accountKey) {

@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import newsletterTemplateService from '../../services/newsletterTemplateService';
+import { registerLazyReducer } from '../lazyReducers';
 
 /* ── Thunks ────────────────────────────────────────────────────── */
 
@@ -164,4 +165,4 @@ export const selectTemplatesLoading = (state) => state.newsletterTemplates.loadi
 export const selectTemplatesSaving = (state) => state.newsletterTemplates.saving;
 export const selectTemplatesError = (state) => state.newsletterTemplates.error;
 
-export default newsletterTemplateSlice.reducer;
+export default registerLazyReducer('newsletterTemplates', newsletterTemplateSlice.reducer);

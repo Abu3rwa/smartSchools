@@ -1,9 +1,10 @@
+import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RECIPIENT_ROLES, hasFamilyRecipient } from '../reportDeliveryUi';
 
 // Recipients freeze at approval, so once a draft is approved the checkboxes
 // have to say so instead of looking like they changed the pending email.
-const EmailRecipientsSection = ({ formData, onChange, locked }) => {
+const EmailRecipientsSection = ({ recipients, onChange, locked }) => {
   const { t } = useTranslation(['reportGenerator']);
 
   return (
@@ -19,7 +20,7 @@ const EmailRecipientsSection = ({ formData, onChange, locked }) => {
             <input
               type="checkbox"
               name={`recipients.${role.key}`}
-              checked={!!formData.recipients?.[role.key]}
+              checked={!!recipients?.[role.key]}
               onChange={onChange}
               disabled={locked}
             />
@@ -28,11 +29,11 @@ const EmailRecipientsSection = ({ formData, onChange, locked }) => {
         ))}
       </div>
 
-      <p className="rg-data-summary" style={{ marginTop: '8px' }}>
+      <p className="rg-hint rg-recipients-rule">
         {t('recipientsRule')}
       </p>
 
-      {!hasFamilyRecipient(formData?.recipients) && (
+      {!hasFamilyRecipient(recipients) && (
         <p className="rg-notice is-warn">
           {t('recipientsNoFamily')}
         </p>
@@ -47,4 +48,4 @@ const EmailRecipientsSection = ({ formData, onChange, locked }) => {
   );
 };
 
-export default EmailRecipientsSection;
+export default memo(EmailRecipientsSection);

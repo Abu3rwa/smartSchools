@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import api from '../../config/api';
+import { sharedGet } from '../../config/api';
 import { logout } from './authSlice';
 
 const RETRY_DELAYS_MS = [1200, 4000];
@@ -64,11 +64,17 @@ const writeCachedFeatures = (user, data) => {
 
 export const fetchSchoolFeatures = createAsyncThunk(
     'schoolFeatures/fetchSchoolFeatures',
-    async (_, { rejectWithValue, getState }) => {
+    async (_, { rejectWithValue, getState, dispatch }) => {
+        // The last known plan opens the page at once. It can only grant: until
+        // the server answers, a missing feature stays "unknown", not "locked".
+        if (!getState().schoolFeatures.fetched) {
+            const remembered = readCachedFeatures(getState().auth?.user);
+            if (remembered) dispatch(rememberSchoolFeatures(remembered));
+        }
         let lastError = null;
         for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
             try {
-                const response = await api.get('/schools/me/features', { skipErrorToast: true });
+                const response = await sharedGet('/schools/me/features', { skipErrorToast: true });
                 writeCachedFeatures(getState().auth?.user, response.data.data);
                 return response.data.data;
             } catch (error) {
@@ -121,6 +127,12 @@ const schoolFeaturesSlice = createSlice({
         clearSchoolFeaturesError: (state) => {
             state.error = null;
         },
+        rememberSchoolFeatures: (state, action) => {
+            state.plan = action.payload.plan;
+            state.planName = action.payload.planName;
+            state.features = action.payload.features || {};
+            state.featureMetadata = action.payload.featureMetadata || {};
+        },
         resetSchoolFeatures: () => initialState
     },
     extraReducers: (builder) => {
@@ -150,7 +162,7 @@ const schoolFeaturesSlice = createSlice({
     }
 });
 
-export const { clearSchoolFeaturesError, resetSchoolFeatures } = schoolFeaturesSlice.actions;
+export const { clearSchoolFeaturesError, rememberSchoolFeatures, resetSchoolFeatures } = schoolFeaturesSlice.actions;
 
 export const selectSchoolFeaturesState = (state) => state.schoolFeatures;
 export const selectPlan = (state) => state.schoolFeatures.plan;

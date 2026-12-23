@@ -1,15 +1,24 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  HiOutlineBars3BottomLeft,
+  HiOutlineBold,
+  HiOutlineH2,
+  HiOutlineH3,
+  HiOutlineItalic,
+  HiOutlineListBullet,
+  HiOutlineNumberedList
+} from 'react-icons/hi2';
 import { sanitizeDraftHtml } from '../utils/richText';
 
 const TOOLBAR = [
-  { command: 'bold', arg: null, key: 'editorBold', icon: 'B', strong: true },
-  { command: 'italic', arg: null, key: 'editorItalic', icon: 'I', italic: true },
-  { command: 'formatBlock', arg: '<h2>', key: 'editorHeading2', icon: 'H2' },
-  { command: 'formatBlock', arg: '<h3>', key: 'editorHeading3', icon: 'H3' },
-  { command: 'formatBlock', arg: '<p>', key: 'editorParagraph', icon: '¶' },
-  { command: 'insertUnorderedList', arg: null, key: 'editorBullets', icon: '•' },
-  { command: 'insertOrderedList', arg: null, key: 'editorNumbered', icon: '1.' }
+  { command: 'bold', arg: null, key: 'editorBold', Icon: HiOutlineBold },
+  { command: 'italic', arg: null, key: 'editorItalic', Icon: HiOutlineItalic },
+  { command: 'formatBlock', arg: '<h2>', key: 'editorHeading2', Icon: HiOutlineH2 },
+  { command: 'formatBlock', arg: '<h3>', key: 'editorHeading3', Icon: HiOutlineH3 },
+  { command: 'formatBlock', arg: '<p>', key: 'editorParagraph', Icon: HiOutlineBars3BottomLeft },
+  { command: 'insertUnorderedList', arg: null, key: 'editorBullets', Icon: HiOutlineListBullet },
+  { command: 'insertOrderedList', arg: null, key: 'editorNumbered', Icon: HiOutlineNumberedList }
 ];
 
 // R19: a minimal editor with no new dependency. It can produce only the eight
@@ -37,7 +46,7 @@ const RichTextEditor = ({ id = 'rg-editor', initialHtml = '', onChange, disabled
   return (
     <div className="rg-editor">
       <div className="rg-editor-toolbar" role="toolbar" aria-label={t('editorLabel')}>
-        {TOOLBAR.map((item) => (
+        {TOOLBAR.map(({ Icon, ...item }) => (
           <button
             key={item.key}
             type="button"
@@ -49,9 +58,7 @@ const RichTextEditor = ({ id = 'rg-editor', initialHtml = '', onChange, disabled
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => run(item.command, item.arg)}
           >
-            <span style={{ fontWeight: item.strong ? 800 : 600, fontStyle: item.italic ? 'italic' : 'normal' }}>
-              {item.icon}
-            </span>
+            <Icon aria-hidden="true" />
           </button>
         ))}
       </div>

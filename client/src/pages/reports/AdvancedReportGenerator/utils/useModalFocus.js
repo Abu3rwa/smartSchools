@@ -17,6 +17,12 @@ const FOCUSABLE = [
 const useModalFocus = ({ open, onClose, initialFocusRef } = {}) => {
   const containerRef = useRef(null);
   const restoreRef = useRef(null);
+  // Escape calls the latest handler without running the focus effect again,
+  // which would pull focus back to the first control.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -30,7 +36,7 @@ const useModalFocus = ({ open, onClose, initialFocusRef } = {}) => {
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose?.();
+        onCloseRef.current?.();
         return;
       }
       if (event.key !== 'Tab' || !container) return;
@@ -57,7 +63,7 @@ const useModalFocus = ({ open, onClose, initialFocusRef } = {}) => {
       document.removeEventListener('keydown', handleKeyDown);
       restoreRef.current?.focus?.();
     };
-  }, [open, onClose, initialFocusRef]);
+  }, [open, initialFocusRef]);
 
   return containerRef;
 };

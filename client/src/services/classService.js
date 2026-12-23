@@ -1,9 +1,9 @@
-import api from '../config/api';
+import api, { sharedGet } from '../config/api';
 
 const classService = {
     // Get all classes
     getClasses: async (params = {}) => {
-        const response = await api.get('/classes', { params });
+        const response = await sharedGet('/classes', { params });
         return response.data;
     },
 

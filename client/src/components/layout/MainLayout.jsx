@@ -1,4 +1,4 @@
-import { useEffect, useCallback } from 'react';
+import { Suspense, useEffect, useCallback } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { useTheme, useMediaQuery } from '@mui/material';
@@ -11,6 +11,7 @@ import useAppData from '../../hooks/useAppData';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import StudentHomeButton from './StudentHomeButton';
+import PageSkeleton from '../skeleton/PageSkeleton';
 import SubscriptionExpiredWall from '../SubscriptionExpiredWall';
 import SubscriptionExpiredBanner from '../SubscriptionExpiredBanner';
 import StudentLiveLessonPopup from '../liveLessons/StudentLiveLessonPopup';
@@ -93,7 +94,10 @@ const MainLayout = () => {
                     {!hideHeader && <Header />}
                     <main id="main-content" className="page-content">
                         {shouldShowBanner && <SubscriptionExpiredBanner />}
-                        <Outlet />
+                        {/* The menu and header stay while a page's code loads. */}
+                        <Suspense fallback={<PageSkeleton />}>
+                            <Outlet />
+                        </Suspense>
                     </main>
                 </div>
             </div>

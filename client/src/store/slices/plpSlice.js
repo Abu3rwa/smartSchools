@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../../config/api';
+import { registerLazyReducer } from '../lazyReducers';
 
 // ─── Month Config ────────────────────────────────────────────────────────────
 export const fetchPlpMonthConfigs = createAsyncThunk('plp/fetchMonthConfigs', async (params = {}, { rejectWithValue }) => {
@@ -808,4 +809,4 @@ export const selectPlpTraitLoading = (s) => s.plp.traitLoading;
 export const selectPlpTraitError = (s) => s.plp.traitError;
 export const selectPlpActiveTraits = (s) => s.plp.traits.filter((t) => t.isActive);
 
-export default plpSlice.reducer;
+export default registerLazyReducer('plp', plpSlice.reducer);

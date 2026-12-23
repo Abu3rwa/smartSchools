@@ -1172,13 +1172,15 @@ export const deleteReportProfile = asyncHandler(async (req, res) => {
 
 // ─── Report Draft Workflow ──────────────────────────────────────────
 
+const DRAFT_LIST_FIELDS = "student teacher status reportType period dateRange createdAt";
+
 /**
  * @desc    List drafts for the current teacher
  * @route   GET /api/reports/drafts
  * @access  Private (Teacher/Admin)
  */
 export const getReportDrafts = asyncHandler(async (req, res) => {
-  const { status, studentId, page = 1, limit = 20 } = req.query;
+  const { status, studentId, page = 1, limit = 20, fields } = req.query;
   const schoolId = req.user.school;
   const teacherId = req.user._id;
 
@@ -1229,14 +1231,20 @@ export const getReportDrafts = asyncHandler(async (req, res) => {
     teacherId: userIsAdmin(req.user) ? undefined : teacherId,
   });
 
-  const drafts = await ReportDraft.find(query)
+  const draftsQuery = ReportDraft.find(query)
     .populate("student", "firstName lastName studentId")
     .populate("teacher", "firstName lastName")
     .sort({ createdAt: -1 })
     .limit(limitNumber)
     .skip((pageNumber - 1) * limitNumber);
+  // The drafts screen shows one line per draft, so it leaves out the report
+  // text, the approved email and the evidence.
+  if (fields === "list") draftsQuery.select(DRAFT_LIST_FIELDS).lean();
 
-  const total = await ReportDraft.countDocuments(query);
+  const [drafts, total] = await Promise.all([
+    draftsQuery,
+    ReportDraft.countDocuments(query),
+  ]);
 
   res.json({
     success: true,

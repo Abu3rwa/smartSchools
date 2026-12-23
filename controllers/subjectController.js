@@ -51,9 +51,7 @@ export const getSubjects = asyncHandler(async (req, res) => {
             .limit(parsedLimit);
     }
 
-    const subjects = await subjectsQuery;
-
-    const total = await Subject.countDocuments(query);
+    const [subjects, total] = await Promise.all([subjectsQuery, Subject.countDocuments(query)]);
     const totalPages = shouldPaginate ? Math.max(1, Math.ceil(total / parsedLimit)) : 1;
 
     res.json({

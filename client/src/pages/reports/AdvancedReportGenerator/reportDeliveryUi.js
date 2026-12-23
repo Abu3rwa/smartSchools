@@ -103,7 +103,7 @@ export const sourceStatusCopy = (source, key) => {
 // Interpolation parts for t(copy.key, ...): generic rows carry `records`,
 // counted sources carry named `params`.
 export const sourceStatusParams = (copy) =>
-  copy?.params || (copy?.records != null ? { records: copy.records } : {});
+  copy?.params || (copy?.records != null ? { records: copy.records, count: copy.records } : {});
 
 export const sourceStatusTone = (source) => {
   if (source?.status === 'failed') return 'is-red';

@@ -9,6 +9,7 @@ import { resolveTeacherProfile, getTeacherClassIds } from '../helpers/teacherSco
 import { enrolledClassesAfterMove, findStaleSameGradeEnrollments, removeStaleSameGradeEnrollments } from '../helpers/classMoves.js';
 import { applyDepartmentScope } from '../helpers/departmentScope.js';
 import { findMovedOnStudents } from '../helpers/classRoster.js';
+import { STUDENT_PICKER_FIELDS, studentSearchConditions } from '../helpers/studentSearch.js';
 import { findStudentsWithRecords } from '../services/studentRemovalService.js';
 import { buildClassMoveUpdate, buildHistoryEntry, findSchoolClass } from '../services/studentEnrollmentService.js';
 import { resolveSchoolFeatureContext } from '../middleware/featureGate.js';
@@ -335,7 +336,7 @@ const inviteParentContactGroup = async ({
  * @access  Private
  */
 export const getStudents = asyncHandler(async (req, res) => {
-    const { page = 1, limit = 20, search, classId, status, academicYear } = req.query;
+    const { page = 1, limit = 20, search, classId, status, academicYear, fields } = req.query;
     const isUnassignedClassFilter = classId === 'unassigned';
     const effectiveAcademicYear = academicYear || req.academicYear;
     const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
@@ -345,15 +346,10 @@ export const getStudents = asyncHandler(async (req, res) => {
     const shouldPaginate = parsedLimit > 0;
 
     const query = {};
-
-    if (search) {
-        const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        query.$or = [
-            { firstName: { $regex: escapedSearch, $options: 'i' } },
-            { lastName: { $regex: escapedSearch, $options: 'i' } },
-            { studentId: { $regex: escapedSearch, $options: 'i' } }
-        ];
-    }
+    // Search, year and teacher access each bring their own $or. They are kept as
+    // separate conditions: writing them to query.$or let the teacher's class
+    // list replace the search, so searching changed nothing for teachers.
+    const conditions = studentSearchConditions(search);
 
     if (classId === 'unassigned') {
         query.currentClass = null;
@@ -364,7 +360,7 @@ export const getStudents = asyncHandler(async (req, res) => {
         // A closed class also lists the students who finished its year there.
         const movedOn = await findMovedOnStudents({ schoolId: req.schoolId, classIds: [classId] });
         if (movedOn.size > 0) {
-            query.$and = [{ $or: [{ currentClass: classId }, { _id: { $in: [...movedOn.keys()] } }] }];
+            conditions.push({ $or: [{ currentClass: classId }, { _id: { $in: [...movedOn.keys()] } }] });
         } else {
             query.currentClass = classId;
         }
@@ -381,12 +377,12 @@ export const getStudents = asyncHandler(async (req, res) => {
         }
     } else if (effectiveAcademicYear && req.schoolAcademicYear && effectiveAcademicYear < req.schoolAcademicYear) {
         // A past year lists everyone who was there, including those who moved on.
-        query.$and = [{
+        conditions.push({
             $or: [
                 { academicYear: effectiveAcademicYear },
                 { 'classEnrollmentHistory.academicYear': effectiveAcademicYear }
             ]
-        }];
+        });
     } else if (effectiveAcademicYear) {
         query.academicYear = effectiveAcademicYear;
     }
@@ -409,7 +405,7 @@ export const getStudents = asyncHandler(async (req, res) => {
         if (!teacher) {
             return res.status(403).json({ success: false, message: 'Teacher profile not found' });
         }
-        const teacherClassIds = await getTeacherClassIds(teacher._id);
+        const teacherClassIds = await getTeacherClassIds(teacher._id, teacher);
 
         if (classId && classId !== 'unassigned') {
             const canAccess = teacherClassIds.some(id => id.toString() === classId);
@@ -419,19 +415,28 @@ export const getStudents = asyncHandler(async (req, res) => {
         } else if (classId === 'unassigned') {
             return res.status(403).json({ success: false, message: 'Not authorized for this class filter' });
         } else {
-            query.$or = [{ enrolledClasses: { $in: teacherClassIds } }, { currentClass: { $in: teacherClassIds } }];
+            conditions.push({ $or: [{ enrolledClasses: { $in: teacherClassIds } }, { currentClass: { $in: teacherClassIds } }] });
         }
     }
 
-    const students = await Student.find(query)
-        .populate('department', 'name type')
+    if (conditions.length > 0) query.$and = conditions;
+
+    const isPicker = fields === 'picker';
+    const matching = Student.find(query)
         .populate('currentClass', 'name grade section')
-        .populate('user', 'email isActive mustChangePassword loginInvite')
-        .sort({ firstName: 1, lastName: 1 })
+        // _id last: students who share a name must not move between pages.
+        .sort({ firstName: 1, lastName: 1, _id: 1 })
         .skip(shouldPaginate ? (parsedPage - 1) * parsedLimit : 0)
         .limit(shouldPaginate ? parsedLimit : 0);
+    if (isPicker) {
+        matching.select(STUDENT_PICKER_FIELDS).lean();
+    } else {
+        matching
+            .populate('department', 'name type')
+            .populate('user', 'email isActive mustChangePassword loginInvite');
+    }
 
-    const total = await Student.countDocuments(query);
+    const [students, total] = await Promise.all([matching, Student.countDocuments(query)]);
     const totalPages = shouldPaginate ? Math.max(1, Math.ceil(total / parsedLimit)) : 1;
 
     res.json({

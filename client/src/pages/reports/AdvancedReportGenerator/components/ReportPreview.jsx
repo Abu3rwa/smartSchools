@@ -1,11 +1,14 @@
-import { useState, useCallback } from 'react';
+import { Suspense, lazy, memo, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DRAFT_STATUSES } from '../constants';
 import { sanitizeDraftHtml } from '../utils/richText';
-import RichTextEditor from './RichTextEditor';
+import EmailFrame from './EmailFrame';
+
+// Most previews are read and approved without editing.
+const RichTextEditor = lazy(() => import('./RichTextEditor'));
 
 const ReportPreview = ({
-  generating,
+  previewLoading,
   emailPreview,
   draftStatus,
   onContentChange,
@@ -14,12 +17,17 @@ const ReportPreview = ({
 }) => {
   const { t } = useTranslation(['reportGenerator']);
   const [editing, setEditing] = useState(false);
-  const [editValue, setEditValue] = useState(rawHtml || '');
+  // What the editor opens with; the typed text is kept apart, so typing never
+  // writes back into the editor and moves the cursor.
+  const [editorHtml, setEditorHtml] = useState('');
+  const [editValue, setEditValue] = useState('');
   const [saving, setSaving] = useState(false);
   const [editorError, setEditorError] = useState(null);
 
   const handleStartEdit = useCallback(() => {
-    setEditValue(sanitizeDraftHtml(rawHtml || ''));
+    const clean = sanitizeDraftHtml(rawHtml || '');
+    setEditorHtml(clean);
+    setEditValue(clean);
     setEditorError(null);
     setEditing(true);
   }, [rawHtml]);
@@ -48,8 +56,7 @@ const ReportPreview = ({
   const handleCancel = useCallback(() => {
     setEditing(false);
     setEditorError(null);
-    setEditValue(rawHtml || '');
-  }, [rawHtml]);
+  }, []);
 
   const isEditable = draftStatus === DRAFT_STATUSES.DRAFT;
   const recipients = emailPreview?.recipients || [];
@@ -113,34 +120,24 @@ const ReportPreview = ({
         {editing ? (
           <div className="rg-preview-edit">
             {editorError && <p className="rg-field-error" role="alert">{editorError}</p>}
-            <RichTextEditor
-              initialHtml={editValue}
-              onChange={setEditValue}
-              disabled={saving}
-            />
+            <Suspense fallback={<div className="rg-skeleton rg-skeleton-editor" />}>
+              <RichTextEditor
+                initialHtml={editorHtml}
+                onChange={setEditValue}
+                disabled={saving}
+              />
+            </Suspense>
           </div>
         ) : emailPreview ? (
-          <iframe
-            className="rg-email-frame"
-            title={t('previewTitle')}
-            sandbox=""
-            srcDoc={emailPreview.html}
-          />
-        ) : generating ? (
-          <div className="rg-loading">
-            <span className="rg-spinner" />
-            <span>{t('generatingReport')}</span>
-          </div>
-        ) : rawHtml ? (
+          <EmailFrame title={t('previewTitle')} html={emailPreview.html} />
+        ) : previewLoading ? (
+          <div className="rg-skeleton rg-skeleton-email" role="status" aria-label={t('previewLoading')} />
+        ) : (
           <div className="rg-preview-empty">
             <p>{t('previewUnavailable')}</p>
             <button type="button" className="rg-btn rg-btn-secondary rg-btn-compact" onClick={onRetryPreview}>
               {t('retryPreview')}
             </button>
-          </div>
-        ) : (
-          <div className="rg-preview-placeholder">
-            <p>{t('previewPlaceholder')}</p>
           </div>
         )}
       </div>
@@ -148,4 +145,4 @@ const ReportPreview = ({
   );
 };
 
-export default ReportPreview;
+export default memo(ReportPreview);

@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../../config/api';
+import { registerLazyReducer } from '../lazyReducers';
 
 // Teacher/Admin shared
 export const ensureIssue = createAsyncThunk(
@@ -442,4 +443,4 @@ export const selectTeacherNewsletter = (state) => state.newsletters.teacher;
 export const selectAdminNewsletter = (state) => state.newsletters.admin;
 export const selectParentNewsletter = (state) => state.newsletters.parent;
 
-export default newsletterSlice.reducer;
+export default registerLazyReducer('newsletters', newsletterSlice.reducer);

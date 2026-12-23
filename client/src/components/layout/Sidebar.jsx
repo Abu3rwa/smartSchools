@@ -13,6 +13,7 @@ import {
 } from "../../store/slices/uiSlice";
 import { selectSchoolFeatures } from "../../store/slices/schoolFeaturesSlice";
 import { fetchSubPendingCountThunk } from "../../store/slices/substitutionsSlice";
+import { afterFirstContent } from "../../utils/afterFirstContent";
 import { PERMISSIONS } from "../../constants/permissions";
 import { actsAsAdmin, hasRoleFor, isAdminOnly } from "../../utils/adminAccess.js";
 import {
@@ -168,11 +169,12 @@ const Sidebar = () => {
       }
     };
 
-    loadUnreadCount();
+    const cancelFirstLoad = afterFirstContent(loadUnreadCount);
     const intervalId = window.setInterval(loadUnreadCount, 60000);
 
     return () => {
       isMounted = false;
+      cancelFirstLoad();
       window.clearInterval(intervalId);
     };
   }, [canSeeMessages]);
@@ -180,12 +182,15 @@ const Sidebar = () => {
   useEffect(() => {
     if (!isTeacher) return undefined;
 
-    dispatch(fetchSubPendingCountThunk());
+    const cancelFirstLoad = afterFirstContent(() =>
+      dispatch(fetchSubPendingCountThunk()),
+    );
     const intervalId = window.setInterval(() => {
       dispatch(fetchSubPendingCountThunk());
     }, 60000);
 
     return () => {
+      cancelFirstLoad();
       window.clearInterval(intervalId);
     };
   }, [dispatch, isTeacher]);

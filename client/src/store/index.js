@@ -9,40 +9,30 @@ import notificationReducer from './slices/notificationSlice';
 import lessonReducer from './slices/lessonSlice';
 import dashboardReducer from './slices/dashboardSlice';
 import schoolReducer from './slices/schoolSlice';
-import subscriptionReducer from './slices/subscriptionSlice';
-import newsletterReducer from './slices/newsletterSlice';
 import standardReducer from './slices/standardSlice';
 import practiceReducer from './slices/practiceSlice';
 import revisionReducer from './slices/revisionSlice';
-import readingReducer from './slices/readingSlice';
 import departmentReducer from './slices/departmentSlice';
 import substitutionsReducer from './slices/substitutionsSlice';
-import calendarReducer from './slices/calendarSlice';
 import studentPromotionReducer from './slices/studentPromotionSlice';
 import standardAssignmentReducer from './slices/standardAssignmentSlice';
 import sbGradebookReducer from './slices/sbGradebookSlice';
 import practiceHistoryReducer from './slices/practiceHistorySlice';
 import messagesReducer from './slices/messagesSlice';
 import studentGroupingReducer from './slices/studentGroupingSlice';
-import newsletterTemplatesReducer from './slices/newsletterTemplateSlice';
 import gradebookConfigReducer from './slices/gradebookConfigSlice';
 import gradebookColumnsReducer from './slices/gradebookColumnsSlice';
 import formulaReducer from './slices/formulaSlice';
-import reportCardReducer from './slices/reportCardSlice';
 import spreadsheetReducer from './slices/spreadsheetSlice';
 import analyticsReducer from './slices/analyticsSlice';
-import financeReducer from './slices/financeSlice';
-import hrReducer from './slices/hrSlice';
-import plpReducer from './slices/plpSlice';
 import standardAssessmentReducer from './slices/standardAssessmentSlice';
-import grammarTestReducer from './slices/grammarTestSlice';
-import socialStudiesReducer from './slices/socialStudiesSlice';
-import spellingReducer from './slices/spellingSlice';
 import uiReducer, {
     fetchSchoolAcademicYear,
     updateSchoolAcademicYear
 } from './slices/uiSlice';
 import schoolFeaturesReducer from './slices/schoolFeaturesSlice';
+import { connectLazyReducers } from './lazyReducers';
+
 const YEAR_SCOPED_SLICE_KEYS = [
     'classes',
     'students',
@@ -70,7 +60,7 @@ const YEAR_SCOPED_SLICE_KEYS = [
     'analytics',
 ];
 
-const appReducer = combineReducers({
+const staticReducers = {
     auth: authReducer,
     departments: departmentReducer,
     classes: classReducer,
@@ -81,38 +71,28 @@ const appReducer = combineReducers({
     notifications: notificationReducer,
     ui: uiReducer,
     lessons: lessonReducer,
-    newsletters: newsletterReducer,
     dashboard: dashboardReducer,
     schools: schoolReducer,
     schoolFeatures: schoolFeaturesReducer,
-    subscriptions: subscriptionReducer,
     standards: standardReducer,
     practice: practiceReducer,
     revision: revisionReducer,
-    reading: readingReducer,
     substitutions: substitutionsReducer,
-    calendar: calendarReducer,
     studentPromotion: studentPromotionReducer,
     standardAssignments: standardAssignmentReducer,
     sbGradebook: sbGradebookReducer,
     practiceHistory: practiceHistoryReducer,
     messages: messagesReducer,
     studentGrouping: studentGroupingReducer,
-    newsletterTemplates: newsletterTemplatesReducer,
     gradebookConfig: gradebookConfigReducer,
     gradebookColumns: gradebookColumnsReducer,
     formulas: formulaReducer,
-    reportCards: reportCardReducer,
     spreadsheet: spreadsheetReducer,
     analytics: analyticsReducer,
-    finance: financeReducer,
-    hr: hrReducer,
-    plp: plpReducer,
     standardAssessment: standardAssessmentReducer,
-    grammarTests: grammarTestReducer,
-    socialStudies: socialStudiesReducer,
-    spelling: spellingReducer,
-});
+};
+
+let appReducer = combineReducers(staticReducers);
 
 const hasAcademicYearChanged = (state, action) => {
     const currentAcademicYear = state?.ui?.currentAcademicYear;
@@ -153,6 +133,16 @@ export const store = configureStore({
                 ignoredActions: ['persist/PERSIST', 'persist/REHYDRATE']
             }
         })
+});
+
+const activeReducers = { ...staticReducers };
+
+connectLazyReducers((key, reducer) => {
+    if (activeReducers[key] === reducer) return;
+    activeReducers[key] = reducer;
+    appReducer = combineReducers(activeReducers);
+    // Same root reducer, but this runs it once so the new slice has its state.
+    store.replaceReducer(rootReducer);
 });
 
 export default store;

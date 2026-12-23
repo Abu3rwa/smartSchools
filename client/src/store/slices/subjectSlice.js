@@ -1,18 +1,29 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import api from '../../config/api';
+import api, { sharedGet } from '../../config/api';
+import { isListCurrent, listOwner, startListRequest } from '../../utils/listRequest';
 
 // Async thunks
 export const fetchSubjects = createAsyncThunk(
     'subjects/fetchSubjects',
     async (params = {}, { rejectWithValue }) => {
         try {
-            const response = await api.get('/subjects', { params });
+            const response = await sharedGet('/subjects', { params });
             return response.data.data;
         } catch (error) {
             return rejectWithValue(error.response?.data?.message || 'Failed to fetch subjects');
         }
+    },
+    {
+        getPendingMeta: (_, { getState }) => ({ owner: listOwner(getState()) })
     }
 );
+
+/** Loads the subject list only when the store does not already hold (or await) it. */
+export const ensureSubjects = (params) => (dispatch, getState) => {
+    const state = getState();
+    if (isListCurrent(state.subjects.listRequest, { owner: listOwner(state), params })) return;
+    dispatch(fetchSubjects(params));
+};
 
 export const fetchSubjectsByGrade = createAsyncThunk(
     'subjects/fetchByGrade',
@@ -62,12 +73,17 @@ export const deleteSubject = createAsyncThunk(
     }
 );
 
+const SUBJECT_WRITES = new Set(
+    [createSubject, updateSubject, deleteSubject].map((thunk) => thunk.fulfilled.type)
+);
+
 const subjectSlice = createSlice({
     name: 'subjects',
     initialState: {
         subjects: [],
         pagination: null,
         gradeSubjects: [],
+        listRequest: null,
         loading: false,
         error: null
     },
@@ -79,18 +95,23 @@ const subjectSlice = createSlice({
     extraReducers: (builder) => {
         builder
             // Fetch subjects
-            .addCase(fetchSubjects.pending, (state) => {
+            .addCase(fetchSubjects.pending, (state, action) => {
                 state.loading = true;
                 state.error = null;
+                state.listRequest = startListRequest(action.meta);
             })
             .addCase(fetchSubjects.fulfilled, (state, action) => {
                 state.loading = false;
                 state.subjects = action.payload?.subjects || [];
                 state.pagination = action.payload?.pagination || null;
+                if (state.listRequest?.requestId === action.meta.requestId) {
+                    state.listRequest.loadedAt = Date.now();
+                }
             })
             .addCase(fetchSubjects.rejected, (state, action) => {
                 state.loading = false;
                 state.error = action.payload;
+                state.listRequest = null;
             })
             // Fetch by grade
             .addCase(fetchSubjectsByGrade.fulfilled, (state, action) => {
@@ -110,6 +131,10 @@ const subjectSlice = createSlice({
             // Delete subject
             .addCase(deleteSubject.fulfilled, (state, action) => {
                 state.subjects = state.subjects.filter(s => s._id !== action.payload);
+            })
+            // A saved subject makes the stored list out of date.
+            .addMatcher((action) => SUBJECT_WRITES.has(action.type), (state) => {
+                state.listRequest = null;
             });
     }
 });

@@ -1,17 +1,16 @@
+import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
+import useDraftText from '../utils/useDraftText';
+import OptionalPanel from './OptionalPanel';
 
 const MAX_LENGTH = 1200;
 
-const TeacherRemarkSection = ({ value, onChange, onBlur, locked }) => {
+const TeacherRemarkSection = ({ value, onSave, locked }) => {
   const { t } = useTranslation(['reportGenerator']);
-  const length = (value || '').length;
+  const [text, setText] = useDraftText(value);
 
   return (
-    <div className="rg-panel">
-      <div className="rg-panel-head">
-        <h3>{t('remarkTitle')}</h3>
-        <span className="rg-hint">{locked ? t('remarkLockedHint') : t('optional')}</span>
-      </div>
+    <OptionalPanel title={t('remarkTitle')} hint={locked ? t('remarkLockedHint') : t('optional')} filled={value}>
       <div className="rg-field">
         <label className="rg-label" htmlFor="teacherRemark">
           {t('remarkLabel')}
@@ -20,9 +19,9 @@ const TeacherRemarkSection = ({ value, onChange, onBlur, locked }) => {
           id="teacherRemark"
           name="teacherRemark"
           className="rg-textarea"
-          value={value || ''}
-          onChange={onChange}
-          onBlur={onBlur}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onBlur={() => onSave(text)}
           maxLength={MAX_LENGTH}
           disabled={locked}
           placeholder={t('remarkPlaceholder')}
@@ -33,11 +32,11 @@ const TeacherRemarkSection = ({ value, onChange, onBlur, locked }) => {
           <span>
             {locked ? t('remarkLockedFoot') : t('remarkFoot')}
           </span>
-          <span>{t('remarkCount', { length, max: MAX_LENGTH })}</span>
+          <span>{t('remarkCount', { length: text.length, max: MAX_LENGTH })}</span>
         </div>
       </div>
-    </div>
+    </OptionalPanel>
   );
 };
 
-export default TeacherRemarkSection;
+export default memo(TeacherRemarkSection);

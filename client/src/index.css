@@ -485,6 +485,16 @@
 html {
   font-size: 16px;
   scroll-behavior: smooth;
+  /* The header must not move when a page grows long enough to scroll. */
+  scrollbar-gutter: stable;
+}
+
+/* MUI pads the body by the scrollbar's width while a dialog or menu is open.
+   The gutter already keeps that space, so the padding would shift the page. */
+@supports (scrollbar-gutter: stable) {
+  body[style*="padding-right"] {
+    padding-right: 0 !important;
+  }
 }
 
 body {

@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import useBodyScrollLock from '../utils/useBodyScrollLock';
 import useModalFocus from '../utils/useModalFocus';
 
 // A small accessible confirmation. Escape cancels, the cancel button holds the
@@ -15,6 +16,8 @@ const ConfirmDialog = ({
 }) => {
   const cancelRef = useRef(null);
   const containerRef = useModalFocus({ open, onClose: onCancel, initialFocusRef: cancelRef });
+
+  useBodyScrollLock(open);
 
   if (!open) return null;
 

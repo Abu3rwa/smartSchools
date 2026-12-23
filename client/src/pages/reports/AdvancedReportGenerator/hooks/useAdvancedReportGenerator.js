@@ -3,11 +3,13 @@ import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
-import { fetchClasses, selectClasses } from '@/store/slices/classSlice';
-import { fetchSubjects, selectSubjects } from '@/store/slices/subjectSlice';
+import { ensureClasses, selectClasses } from '@/store/slices/classSlice';
+import { ensureSubjects, selectSubjects } from '@/store/slices/subjectSlice';
+import { selectCurrentAcademicYear } from '@/store/slices/uiSlice';
 import api from '../../../../config/api';
 import { printEndpoint, printableErrorText } from '../../../../utils/printDocument';
 import { createDefaultFormData, DRAFT_STATUSES } from '../constants';
+import { sameRecipients } from '../utils/recipientList';
 import { buildRequestedLanguages, toLegacyLanguageValue } from '../../../../constants/aiLanguages';
 
 // One generation can make up to three sequential AI calls (content, Arabic
@@ -70,8 +72,15 @@ const useAdvancedReportGenerator = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const classes = useSelector(selectClasses);
   const subjects = useSelector(selectSubjects);
+  const academicYear = useSelector(selectCurrentAcademicYear);
 
-  const [formData, setFormData] = useState(createDefaultFormData());
+  const [formData, setFormData] = useState(createDefaultFormData);
+  const [step, setStep] = useState(1);
+  // Counts arrivals at a step, so the page can scroll up and move focus even
+  // when the step number stays the same (opening a draft from the review step).
+  const [arrival, setArrival] = useState(0);
+  // A draft named in the address opens on review; nothing else shows until then.
+  const [openingDraft, setOpeningDraft] = useState(() => Boolean(searchParams.get('draft')));
   const [generating, setGenerating] = useState(false);
   const [report, setReport] = useState(null);
   const [error, setError] = useState(null);
@@ -84,6 +93,7 @@ const useAdvancedReportGenerator = () => {
   const [regenerateOpen, setRegenerateOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [emailPreview, setEmailPreview] = useState(null);
+  const [emailPreviewLoading, setEmailPreviewLoading] = useState(false);
   const [sendError, setSendError] = useState(null);
   const [deliveryInfo, setDeliveryInfo] = useState(null);
   const [draftSettings, setDraftSettings] = useState('recorded');
@@ -98,21 +108,35 @@ const useAdvancedReportGenerator = () => {
   const [evidencePreview, setEvidencePreview] = useState(null);
   const [previewing, setPreviewing] = useState(false);
   const [previewError, setPreviewError] = useState(null);
-  // The roster is searched on the server; the browser keeps one page of
-  // matches plus the name of whichever student is selected.
-  const [studentOptions, setStudentOptions] = useState([]);
-  const [studentNames, setStudentNames] = useState({});
-  const [studentSearching, setStudentSearching] = useState(false);
-  const [studentSearchError, setStudentSearchError] = useState(null);
-  const studentRequestRef = useRef(0);
+  // Students this page has met, by id: the picker returns names only, the full
+  // record (with the family's addresses) is read when the review step needs it.
+  const [studentRecords, setStudentRecords] = useState({});
   // Tracks the server revision so a stale tab cannot overwrite newer edits.
   const revisionRef = useRef(0);
   // The last complete request, so a timeout retry cannot create a second draft.
   const idempotencyKeyRef = useRef(null);
   // The form as it was when the on-screen draft was generated or opened.
   const draftFormRef = useRef(null);
-  const suppressResetRef = useRef(false);
   const bootstrappedRef = useRef(false);
+  // Set in the same tick as the click, before the disabled buttons are drawn.
+  const busyRef = useRef(false);
+
+  const begin = useCallback(() => {
+    if (busyRef.current) return false;
+    busyRef.current = true;
+    setGenerating(true);
+    return true;
+  }, []);
+
+  const finish = useCallback(() => {
+    busyRef.current = false;
+    setGenerating(false);
+  }, []);
+
+  const arriveAt = useCallback((target) => {
+    setStep(target);
+    setArrival((count) => count + 1);
+  }, []);
 
   const writeDraftParam = useCallback((draftId) => {
     const next = new URLSearchParams(window.location.search);
@@ -122,9 +146,10 @@ const useAdvancedReportGenerator = () => {
   }, [setSearchParams]);
 
   useEffect(() => {
-    dispatch(fetchClasses());
-    dispatch(fetchSubjects({ limit: 'all' }));
-  }, [dispatch]);
+    // The layout asks for the same lists; these only send what is missing.
+    dispatch(ensureClasses(academicYear ? { academicYear } : undefined));
+    dispatch(ensureSubjects({ limit: 'all' }));
+  }, [dispatch, academicYear]);
 
   useEffect(() => {
     let active = true;
@@ -138,15 +163,15 @@ const useAdvancedReportGenerator = () => {
       } else {
         // A refused request is not "no templates": say so and drop the stale list.
         setProfiles([]);
-        setProfilesError(res.data?.message || t('requestFailed'));
+        setProfilesError(res.data?.message || '');
       }
     }).catch((err) => {
       if (!active) return;
       setProfiles([]);
-      setProfilesError(err.response?.data?.message || err.message || t('requestFailed'));
+      setProfilesError(err.response?.data?.message || err.message || '');
     });
     return () => { active = false; };
-  }, [formData.classId, t]);
+  }, [formData.classId]);
 
   // The server resolves which template applies to this class (class > teacher >
   // school). Its values pre-fill the form, but an explicit template choice
@@ -185,39 +210,9 @@ const useAdvancedReportGenerator = () => {
     return () => { active = false; };
   }, [formData.classId]);
 
-  // A school can have thousands of students, so the picker asks the server for
-  // one page of matches instead of loading every student into the browser.
-  const searchStudents = useCallback(async (term = '') => {
-    const requestId = studentRequestRef.current + 1;
-    studentRequestRef.current = requestId;
-    setStudentSearching(true);
-    setStudentSearchError(null);
-    try {
-      const params = { limit: 20 };
-      const query = String(term || '').trim();
-      if (query) params.search = query;
-      if (formData.classId) params.classId = formData.classId;
-      const response = await api.get('/students', { params, skipErrorToast: true });
-      if (studentRequestRef.current !== requestId) return;
-      if (response.data?.success) {
-        setStudentOptions(response.data.data?.students || []);
-      } else {
-        setStudentOptions([]);
-        setStudentSearchError(response.data?.message || t('requestFailed'));
-      }
-    } catch (err) {
-      if (studentRequestRef.current !== requestId) return;
-      // A refused request is not "no students".
-      setStudentOptions([]);
-      setStudentSearchError(err.response?.data?.message || err.message || t('requestFailed'));
-    } finally {
-      if (studentRequestRef.current === requestId) setStudentSearching(false);
-    }
-  }, [formData.classId, t]);
-
   const rememberStudent = useCallback((student) => {
     if (!student?._id) return;
-    setStudentNames((prev) => ({
+    setStudentRecords((prev) => ({
       ...prev,
       [String(student._id)]: { ...prev[String(student._id)], ...student }
     }));
@@ -228,12 +223,30 @@ const useAdvancedReportGenerator = () => {
     try {
       const response = await api.get(`/students/${studentId}`, { skipErrorToast: true });
       const found = response.data?.success ? response.data.data?.student : null;
-      if (found) rememberStudent(found);
+      if (found) rememberStudent({ ...found, complete: true });
       return found;
     } catch {
       return null;
     }
   }, [rememberStudent]);
+
+  const studentRecord = formData.studentId
+    ? (studentRecords[String(formData.studentId)] || null)
+    : null;
+  const needsFullRecord = step === 3 && !draft && Boolean(formData.studentId) && !studentRecord?.complete;
+  const [recordFailedFor, setRecordFailedFor] = useState(null);
+
+  // The review step names every address, which the picker's list leaves out.
+  useEffect(() => {
+    if (!needsFullRecord) return undefined;
+    let active = true;
+    const studentId = formData.studentId;
+    setRecordFailedFor(null);
+    fetchStudentById(studentId).then((found) => {
+      if (active && !found) setRecordFailedFor(studentId);
+    });
+    return () => { active = false; };
+  }, [needsFullRecord, formData.studentId, fetchStudentById]);
 
   const handlePickStudent = useCallback((student) => {
     if (!student?._id) return;
@@ -244,11 +257,6 @@ const useAdvancedReportGenerator = () => {
   const handleClearStudent = useCallback(() => {
     setFormData((prev) => ({ ...prev, studentId: '' }));
   }, []);
-
-  // The first page, and the class-scoped first page whenever the class changes.
-  useEffect(() => {
-    searchStudents('');
-  }, [searchStudents]);
 
   // Everything that shapes a generated report. When any of it changes, the
   // draft on screen no longer describes the report the teacher is asking for,
@@ -279,19 +287,17 @@ const useAdvancedReportGenerator = () => {
 
   useEffect(() => {
     if (lastGenerationKey.current === generationKey) return;
-    if (suppressResetRef.current) {
-      suppressResetRef.current = false;
-      lastGenerationKey.current = generationKey;
-      return;
-    }
     // Settings changed while a draft is on screen: the draft would be orphaned
     // and its unsaved edits lost, so ask first and keep the old form if refused.
     const snapshot = draftFormRef.current;
     if (snapshot) {
       if (!window.confirm(t('discardDraftConfirm'))) {
-        suppressResetRef.current = true;
-        setFormData(snapshot.formData);
         lastGenerationKey.current = snapshot.key;
+        setFormData((prev) => ({
+          ...snapshot.formData,
+          recipients: prev.recipients,
+          teacherRemark: prev.teacherRemark
+        }));
         return;
       }
     }
@@ -385,11 +391,14 @@ const useAdvancedReportGenerator = () => {
       setEmailPreview(null);
       return;
     }
+    setEmailPreviewLoading(true);
     try {
       const response = await api.get(`/reports/drafts/${draftId}/email-preview`);
       setEmailPreview(response.data?.success ? response.data.data : null);
     } catch {
       setEmailPreview(null);
+    } finally {
+      setEmailPreviewLoading(false);
     }
   }, []);
 
@@ -424,9 +433,11 @@ const useAdvancedReportGenerator = () => {
       teacherRemark: loaded?.teacherRemark || ''
     };
 
-    suppressResetRef.current = true;
+    const nextKey = buildGenerationKey(nextForm);
+    // This form belongs to the draft being opened, so it is not a change to ask about.
+    lastGenerationKey.current = nextKey;
     rememberStudent(loadedStudent);
-    draftFormRef.current = { formData: nextForm, key: buildGenerationKey(nextForm) };
+    draftFormRef.current = { formData: nextForm, key: nextKey };
     setFormData(nextForm);
     setPrefilledProfile(null);
     setReport({ report: loaded?.content || '', evidence: loaded?.evidenceSnapshot || null });
@@ -437,8 +448,9 @@ const useAdvancedReportGenerator = () => {
     setDeliveryInfo(null);
     setError(null);
     revisionRef.current = loaded?.revision || 0;
+    arriveAt(3);
     loadEmailPreview(loaded?._id);
-  }, [loadEmailPreview, rememberStudent]);
+  }, [arriveAt, loadEmailPreview, rememberStudent]);
 
   const openDraft = useCallback(async (draftId) => {
     setDraftsError(null);
@@ -470,6 +482,8 @@ const useAdvancedReportGenerator = () => {
     } catch (err) {
       toast.error(err.response?.data?.message || err.message || t('loadDraftFailed'));
       return false;
+    } finally {
+      setOpeningDraft(false);
     }
   }, [applyDraftToWorkspace, fetchStudentById, t, writeDraftParam]);
 
@@ -477,7 +491,7 @@ const useAdvancedReportGenerator = () => {
     setDraftsLoading(true);
     setDraftsError(null);
     try {
-      const params = {};
+      const params = { fields: 'list' };
       if (filters.status) params.status = filters.status;
       if (filters.studentId) params.studentId = filters.studentId;
       const response = await api.get('/reports/drafts', { params });
@@ -497,11 +511,10 @@ const useAdvancedReportGenerator = () => {
   }, [draftFilters, t]);
 
   const handleToggleDrafts = useCallback(() => {
-    setShowDrafts((open) => {
-      if (!open) loadDrafts();
-      return !open;
-    });
-  }, [loadDrafts]);
+    // Not inside the state updater: React may run an updater twice.
+    if (!showDrafts) loadDrafts();
+    setShowDrafts(!showDrafts);
+  }, [loadDrafts, showDrafts]);
 
   const handleDraftFiltersChange = useCallback((nextFilters) => {
     setDraftFilters(nextFilters);
@@ -618,14 +631,14 @@ const useAdvancedReportGenerator = () => {
   }, [draft, t]);
 
   const handleGenerateDraft = useCallback(async ({ regenerateFrom } = {}) => {
-    if (generating) return;
+    if (busyRef.current) return;
     if (!formData.sources.length) {
       const message = t('sourcesRequired');
       setError(message);
       toast.error(message);
       return;
     }
-    setGenerating(true);
+    if (!begin()) return;
     setError(null);
     setReport(null);
     setDraft(null);
@@ -657,6 +670,7 @@ const useAdvancedReportGenerator = () => {
       draftFormRef.current = { formData, key: generationKey };
       toast.success(t('draftGenerated'));
       writeDraftParam(data.draft?._id);
+      arriveAt(3);
       loadEmailPreview(data.draft?._id);
     };
 
@@ -698,13 +712,12 @@ const useAdvancedReportGenerator = () => {
       setError(message);
       toast.error(message);
     } finally {
-      setGenerating(false);
+      finish();
     }
-  }, [buildGenerationPayload, formData, generating, generationKey, loadEmailPreview, t, writeDraftParam]);
+  }, [arriveAt, begin, buildGenerationPayload, finish, formData, generationKey, loadEmailPreview, t, writeDraftParam]);
 
   const handleApproveDraft = useCallback(async () => {
-    if (!draft?._id || generating) return;
-    setGenerating(true);
+    if (!draft?._id || !begin()) return;
 
     try {
       // Approval is the moment the draft freezes, so the recipient checkboxes
@@ -725,13 +738,12 @@ const useAdvancedReportGenerator = () => {
     } catch (err) {
       toast.error(err.response?.data?.message || t('serverUnreachable'));
     } finally {
-      setGenerating(false);
+      finish();
     }
-  }, [draft, generating, formData.recipients, loadEmailPreview, t]);
+  }, [begin, draft, finish, formData.recipients, loadEmailPreview, t]);
 
   const handleSendDraft = useCallback(async () => {
-    if (!draft?._id || generating) return;
-    setGenerating(true);
+    if (!draft?._id || !begin()) return;
     setSendError(null);
     setDeliveryInfo(null);
 
@@ -771,9 +783,9 @@ const useAdvancedReportGenerator = () => {
       setSendError(message);
       toast.error(message);
     } finally {
-      setGenerating(false);
+      finish();
     }
-  }, [draft, generating, t]);
+  }, [begin, draft, finish, t]);
 
   // Reload the server's copy of the draft: used after a conflict, a retry, or
   // any action whose response we cannot trust to be the latest state.
@@ -830,11 +842,12 @@ const useAdvancedReportGenerator = () => {
 
   // The remark belongs to the draft once it exists: sync on blur rather than
   // requesting on every keystroke, and only while the draft is still editable.
-  const handleTeacherRemarkBlur = useCallback(async () => {
+  const handleTeacherRemarkBlur = useCallback(async (teacherRemark) => {
+    setFormData((prev) => (prev.teacherRemark === teacherRemark ? prev : { ...prev, teacherRemark }));
     if (!draft?._id || draftStatus !== DRAFT_STATUSES.DRAFT) return;
     try {
       const response = await api.patch(`/reports/drafts/${draft._id}`, {
-        teacherRemark: formData.teacherRemark,
+        teacherRemark,
         revision: revisionRef.current
       });
       if (response.data.success) {
@@ -849,13 +862,48 @@ const useAdvancedReportGenerator = () => {
       }
       toast.error(err.response?.data?.message || t('remarkSaveFailed'));
     }
-  }, [draft, draftStatus, formData.teacherRemark, loadEmailPreview, refreshDraft, t]);
+  }, [draft, draftStatus, loadEmailPreview, refreshDraft, t]);
+
+  // The recipients of an open draft can change on step 2. Saving them on the way
+  // back to review keeps the "To" line of the preview true before approval.
+  const saveDraftRecipients = useCallback(async () => {
+    if (!draft?._id || draftStatus !== DRAFT_STATUSES.DRAFT) return;
+    if (sameRecipients(draft.recipients, formData.recipients)) return;
+    if (!begin()) return;
+    try {
+      const response = await api.patch(`/reports/drafts/${draft._id}`, {
+        recipients: formData.recipients,
+        revision: revisionRef.current
+      });
+      if (response.data.success) {
+        revisionRef.current = response.data.data?.revision ?? revisionRef.current;
+        setDraft((prev) => (prev ? { ...prev, recipients: formData.recipients } : prev));
+        loadEmailPreview(draft._id);
+      } else {
+        toast.error(response.data.message || t('updateFailed'));
+      }
+    } catch (err) {
+      if (err.response?.data?.code === 'REVISION_CONFLICT') await refreshDraft(draft._id);
+      toast.error(err.response?.data?.message || t('updateFailed'));
+    } finally {
+      finish();
+    }
+  }, [begin, draft, draftStatus, finish, formData.recipients, loadEmailPreview, refreshDraft, t]);
+
+  const goToStep = useCallback((target) => {
+    arriveAt(target);
+    if (target === 3) saveDraftRecipients();
+  }, [arriveAt, saveDraftRecipients]);
+
+  const startNewReport = useCallback(() => {
+    resetGeneratedReport();
+    arriveAt(1);
+  }, [arriveAt, resetGeneratedReport]);
 
   // Reopen puts the draft back into editing so a typo found after approval can
   // be fixed without regenerating (regenerating would spend AI credits again).
   const handleReopenDraft = useCallback(async () => {
-    if (!draft?._id || generating) return;
-    setGenerating(true);
+    if (!draft?._id || !begin()) return;
     try {
       const response = await api.post(`/reports/drafts/${draft._id}/reopen`);
       if (response.data.success) {
@@ -872,9 +920,9 @@ const useAdvancedReportGenerator = () => {
     } catch (err) {
       toast.error(err.response?.data?.message || t('serverUnreachable'));
     } finally {
-      setGenerating(false);
+      finish();
     }
-  }, [draft, generating, loadEmailPreview, t]);
+  }, [begin, draft, finish, loadEmailPreview, t]);
 
   // 'unknown' means the provider may already have delivered: the teacher reads
   // the recorded status instead of us guessing (and possibly double-sending).
@@ -903,8 +951,7 @@ const useAdvancedReportGenerator = () => {
   // Only definitely-failed addresses are resent; the server never re-sends an
   // address whose acceptance is unconfirmed.
   const handleRetryFailedEmails = useCallback(async () => {
-    if (!draft?._id || generating) return;
-    setGenerating(true);
+    if (!draft?._id || !begin()) return;
     try {
       const response = await api.post(`/reports/retry-emails/${draft._id}`);
       const r = response.data?.data || {};
@@ -927,9 +974,9 @@ const useAdvancedReportGenerator = () => {
     } catch (err) {
       toast.error(err.response?.data?.message || t('retryFailedToast'));
     } finally {
-      setGenerating(false);
+      finish();
     }
-  }, [draft, generating, refreshDraft, handleCheckDelivery, t]);
+  }, [begin, draft, finish, refreshDraft, handleCheckDelivery, t]);
 
   // R11: the previous draft stays in history as cancelled, pointing at this one.
   const handleRegenerate = useCallback(async () => {
@@ -941,22 +988,19 @@ const useAdvancedReportGenerator = () => {
     loadEmailPreview(draft?._id);
   }, [loadEmailPreview, draft]);
 
-  const selectedStudent = formData.studentId
-    ? (studentNames[String(formData.studentId)] || null)
-    : null;
-
   return {
-    students: studentOptions,
-    selectedStudent,
-    studentSearching,
-    studentSearchError,
-    searchStudents,
+    step,
+    arrival,
+    goToStep,
+    startNewReport,
+    openingDraft,
+    selectedStudent: studentRecord,
+    studentRecordFailed: Boolean(formData.studentId) && recordFailedFor === formData.studentId,
     handlePickStudent,
     handleClearStudent,
     classes,
     subjects,
     formData,
-    setFormData,
     generating,
     report,
     error,
@@ -983,8 +1027,8 @@ const useAdvancedReportGenerator = () => {
     handleRetryFailedEmails,
     handleCheckDelivery,
     handleRegenerate,
-    resetGeneratedReport,
     emailPreview,
+    emailPreviewLoading,
     retryEmailPreview,
     sendError,
     deliveryInfo,

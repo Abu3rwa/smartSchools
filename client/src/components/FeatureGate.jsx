@@ -9,6 +9,7 @@ import {
 import { selectUser } from '../store/slices/authSlice';
 import UpgradePrompt from './UpgradePrompt';
 import PlanCheckPrompt from './PlanCheckPrompt';
+import PageSkeleton from './skeleton/PageSkeleton';
 
 const FeatureGate = ({ feature, children, fallback, showUpgradePrompt = false }) => {
     const dispatch = useDispatch();
@@ -30,9 +31,9 @@ const FeatureGate = ({ feature, children, fallback, showUpgradePrompt = false })
 
     if (!feature) return children;
     if (user?.role === 'super_admin') return children;
-    if (loading) return null;
-
+    // Checked before `loading`: refreshing the plan must not unmount an open page.
     if (hasFeature) return children;
+    if (loading) return showUpgradePrompt ? <PageSkeleton /> : null;
     if (!known && showUpgradePrompt) return <PlanCheckPrompt />;
     if (hasCustomFallback) return fallback;
     if (showUpgradePrompt) return <UpgradePrompt feature={feature} />;

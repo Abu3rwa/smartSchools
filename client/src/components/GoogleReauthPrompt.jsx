@@ -3,6 +3,7 @@ import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle } from
 import { useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import api from '../config/api';
+import { afterFirstContent } from '../utils/afterFirstContent';
 import { selectIsAuthenticated, selectUser } from '../store/slices/authSlice';
 
 const GoogleReauthPrompt = () => {
@@ -56,10 +57,11 @@ const GoogleReauthPrompt = () => {
         checking = false;
       }
     };
-    void checkGoogleAuthorization();
+    const cancelFirstCheck = afterFirstContent(() => void checkGoogleAuthorization());
     const intervalId = window.setInterval(() => void checkGoogleAuthorization(), 5 * 60 * 1000);
     document.addEventListener('visibilitychange', checkGoogleAuthorization);
     return () => {
+      cancelFirstCheck();
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', checkGoogleAuthorization);
     };

@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../../config/api';
+import { registerLazyReducer } from '../lazyReducers';
 
 // ─── Fee Structures ─────────────────────────────────────
 export const fetchFeeStructures = createAsyncThunk('finance/fetchFeeStructures', async (params = {}, { rejectWithValue }) => {
@@ -322,4 +323,4 @@ export const selectBulkResult = (state) => state.finance.bulkResult;
 export const selectFinanceLoading = (state) => state.finance.loading;
 export const selectFinanceError = (state) => state.finance.error;
 
-export default financeSlice.reducer;
+export default registerLazyReducer('finance', financeSlice.reducer);
