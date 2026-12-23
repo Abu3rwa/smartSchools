@@ -167,10 +167,28 @@ const bandsOf = (settings) => ({
     exceedsPercent: settings.advanced.exceedsPercent
 });
 
-const withDefaults = (settings = {}) => ({
+const withDefaults = (settings = {}) => (settings.pointsByRow ? settings : {
     basic: { ...DEFAULT_TEACHING_STATUS_BASIC, ...(settings.basic || {}) },
     advanced: { ...DEFAULT_TEACHING_STATUS_ADVANCED, ...(settings.advanced || {}) }
 });
+
+/**
+ * Settings for scoring many cells in one calculation: the defaults are filled
+ * in once, and each row's points are counted once. Make a new one for every
+ * calculation; the rows must not change while it is used.
+ */
+export const prepareScoreSettings = (settings = {}) => ({
+    ...withDefaults(settings),
+    pointsByRow: new WeakMap()
+});
+
+const pointsFor = (row, settings) => {
+    const known = settings.pointsByRow?.get(row);
+    if (known) return known;
+    const points = rowPoints(row, { weightQuestionTypes: settings.advanced.weightQuestionTypes !== false });
+    settings.pointsByRow?.set(row, points);
+    return points;
+};
 
 const assessmentKey = (row) => `${toId(row.sourceType)}:${toId(row.sourceId)}`;
 
@@ -215,11 +233,10 @@ const groupAssessments = (rows, settings) => {
         group.rows.push(row);
         group.time = Math.max(group.time, timeOf(row.date));
     }
-    const weightQuestionTypes = settings.advanced.weightQuestionTypes !== false;
     return [...groups.values()]
         .map((group) => {
             const totals = group.rows.reduce((sum, row) => {
-                const points = rowPoints(row, { weightQuestionTypes });
+                const points = pointsFor(row, settings);
                 return {
                     correct: sum.correct + points.correct,
                     possible: sum.possible + points.possible,
@@ -446,10 +463,9 @@ const roundPercent = (correct, possible) => (possible > 0
  */
 export const explainScoreCell = (rows = [], resolvedSettings = {}, options = {}) => {
     const settings = withDefaults(resolvedSettings);
-    const cell = scoreCell(rows, resolvedSettings, options);
+    const cell = scoreCell(rows, settings, options);
     const usedKeys = new Set((cell.sourceIds || []).map((source) => `${toId(source.sourceType)}:${toId(source.sourceId)}`));
     const resetTime = timeOf(options.resetAt);
-    const weightQuestionTypes = settings.advanced.weightQuestionTypes !== false;
 
     const groups = new Map();
     for (const row of Array.isArray(rows) ? rows : []) {
@@ -474,7 +490,7 @@ export const explainScoreCell = (rows = [], resolvedSettings = {}, options = {})
         const time = timeOf(row.date);
         if (time !== null && (group.time === null || time > group.time)) group.time = time;
         if (!group.sourceTitle && row.sourceTitle) group.sourceTitle = String(row.sourceTitle);
-        const points = rowPoints(row, { weightQuestionTypes });
+        const points = pointsFor(row, settings);
         group.correct += points.correct;
         group.possible += points.possible;
         group.questionCount += points.questionCount;

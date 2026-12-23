@@ -53,7 +53,8 @@ const AcademicExcellenceDecisionScreen = () => {
     }, { replace: true });
   }, [selectedClassId, selectedSubjectId, setSearchParams]);
 
-  if (loading) {
+  // A link that names the class and subject starts loading its results at once.
+  if (loading && !hasScope) {
     return (
       <div className="teacher-academic-excellence-page">
         <header className="ae-page-head"><h1>{t('screen.title')}</h1></header>
@@ -85,7 +86,7 @@ const AcademicExcellenceDecisionScreen = () => {
     );
   }
 
-  if (classOptions.length === 0) {
+  if (!loading && classOptions.length === 0) {
     return (
       <div className="teacher-academic-excellence-page">
         <header className="ae-page-head"><h1>{t('screen.title')}</h1></header>
@@ -120,6 +121,7 @@ const AcademicExcellenceDecisionScreen = () => {
         initialStandardId={requestedStandardId}
         initialStudentId={requestedStudentId}
         academicYear={requestedAcademicYear}
+        classesLoading={loading}
       />
     </div>
   );

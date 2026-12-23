@@ -167,6 +167,7 @@ test('the teacher summary route is for teachers and validated', async () => {
 const unitRoutes = [
     ['GET', '/units/:unitKey/hub'],
     ['GET', '/units/:unitKey/results'],
+    ['GET', '/workspace'],
     ['POST', '/units/:unitKey/assessments'],
     ['DELETE', '/units/:unitKey/assessments/:linkId'],
     ['POST', '/units/:unitKey/resources'],

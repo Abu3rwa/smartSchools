@@ -98,6 +98,8 @@ const GradebookRedirectPage = () => {
 
     // When filters change and the selected class is no longer in the filtered list, auto-select the first match
     useEffect(() => {
+        // Nothing chosen yet: the restore above is still picking the class.
+        if (!selectedClassId) return;
         if (filteredClasses.length > 0 && !filteredClasses.some((c) => c._id === selectedClassId)) {
             setSelectedClassId(filteredClasses[0]._id);
         }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGradebookCsv } from './gradebookCsvExport.js';
-import { processGradebookData } from './gradebookPresentation.js';
+import { getCategoryTone, processGradebookData } from './gradebookPresentation.js';
 
 const students = [{ _id: 's1', firstName: 'Amina', lastName: 'Beji' }];
 
@@ -88,4 +88,12 @@ test('exported columns are labelled with the scale their averages use', () => {
     assert.match(csv, /Exam \(\/25\)/);
     // 80% of a 25-mark exam is 20, not 8.
     assert.match(csv, /"Amina Beji","20","8"/);
+});
+
+test('a known category keeps its colour wherever it sits, and columns side by side differ', () => {
+    assert.equal(getCategoryTone('Quiz', 0), getCategoryTone('Quiz', 3));
+
+    const tones = ['Classwork', 'Exam', 'Homework', 'Quiz', 'Test', 'Project', 'Reading log', 'Behaviour']
+        .map(getCategoryTone);
+    assert.equal(new Set(tones).size, tones.length);
 });

@@ -17,7 +17,7 @@ import {
     getSchoolAcademicExcellenceSettings
 } from '../academicExcellenceSettingsService.js';
 import { resolveTeachingStatusSettings } from '../../utils/teachingStatusSettings.js';
-import { explainScoreCell, scoreCell, summarizeStandardCells } from './decisions/scoreCell.js';
+import { explainScoreCell, prepareScoreSettings, scoreCell, summarizeStandardCells } from './decisions/scoreCell.js';
 import { teachingStandardSummary } from './decisions/teachingDecisions.js';
 import { resolveAcademicYearDateRange } from '../../utils/academicYear.js';
 import { resolveTeacherProfile, isTeacherAuthorizedForClassSubject } from '../../helpers/teacherScoping.js';
@@ -213,8 +213,50 @@ export const createUnitResultsService = ({
                 return null;
             }
         };
-        const [teachingSettings, reteachThresholds, policy, overrides, thresholdById] = await Promise.all([
-            loadTeachingSettings(),
+        const loadingTeachingSettings = loadTeachingSettings();
+        const loadingPeriod = loadingTeachingSettings.then((settings) => periodLoader({
+            schoolId: req.schoolId,
+            academicYear: year,
+            school: req.school,
+            schoolAcademicYear: req.schoolAcademicYear,
+            // Support rounds compare old and new evidence, so they always see the full year.
+            requested: includeEvidenceRows ? 'full_year' : viewPeriod,
+            standardsPeriod: settings?.basic?.standardsPeriod
+        }));
+        const dateRange = allStandards || !unit
+            ? buildYearDateRange(year, req.school)
+            : buildUnitDateRange({ unit, academicYear: year, school: req.school });
+        const loadFlags = (students) => flagsLoader({
+            schoolId: req.schoolId,
+            classId,
+            academicYear: year,
+            studentIds: students.map((student) => student.id),
+            dateRange
+        });
+        // The students' flags load beside their evidence.
+        const loadEvidence = async () => {
+            let loadingFlags = null;
+            const evidence = await evidenceLoader({
+                schoolId: req.schoolId,
+                classId,
+                subjectId,
+                academicYear: year,
+                unit,
+                school: req.school,
+                includesDate: loadingPeriod.then((period) => period.includes),
+                onStudents: (students) => {
+                    loadingFlags = loadFlags(students);
+                    loadingFlags.catch(() => {}); // Reported by the await below.
+                }
+            });
+            return { evidence, flags: await (loadingFlags || loadFlags(evidence.students)) };
+        };
+        const [
+            teachingSettings, period, { evidence, flags }, reteachThresholds, policy, overrides, thresholdById
+        ] = await Promise.all([
+            loadingTeachingSettings,
+            loadingPeriod,
+            loadEvidence(),
             settingsLoader(req.schoolId),
             policyLoader(req.schoolId),
             overrideLoader({ schoolId: req.schoolId, classId, subjectId, academicYear: year }),
@@ -223,24 +265,6 @@ export const createUnitResultsService = ({
         const standards = thresholdById
             ? standardList.map((standard) => ({ ...standard, masteryThreshold: thresholdValue(thresholdById.get(standard.id)) }))
             : standardList;
-        const period = await periodLoader({
-            schoolId: req.schoolId,
-            academicYear: year,
-            school: req.school,
-            schoolAcademicYear: req.schoolAcademicYear,
-            // Support rounds compare old and new evidence, so they always see the full year.
-            requested: includeEvidenceRows ? 'full_year' : viewPeriod,
-            standardsPeriod: teachingSettings?.basic?.standardsPeriod
-        });
-        const evidence = await evidenceLoader({
-            schoolId: req.schoolId,
-            classId,
-            subjectId,
-            academicYear: year,
-            unit,
-            school: req.school,
-            ...(period.includes ? { includesDate: period.includes } : {})
-        });
 
         const newScoring = teachingSettings?.useNewScoring === true;
         const dropdown = teachingSettings?.basic?.teacherViewDropdown || {};
@@ -250,22 +274,12 @@ export const createUnitResultsService = ({
             : null;
         const now = new Date();
 
-        const dateRange = allStandards || !unit
-            ? buildYearDateRange(year, req.school)
-            : buildUnitDateRange({ unit, academicYear: year, school: req.school });
-        const flags = await flagsLoader({
-            schoolId: req.schoolId,
-            classId,
-            academicYear: year,
-            studentIds: evidence.students.map((student) => student.id),
-            dateRange
-        });
-
-        const rowsByStandard = new Map();
+        const cellKey = (studentId, standardId) => `${studentId}:${standardId}`;
+        const rowsByCell = new Map();
         for (const row of evidence.rows) {
-            const key = toId(row.standardId);
-            if (!rowsByStandard.has(key)) rowsByStandard.set(key, []);
-            rowsByStandard.get(key).push(row);
+            const key = cellKey(toId(row.studentId), toId(row.standardId));
+            if (!rowsByCell.has(key)) rowsByCell.set(key, []);
+            rowsByCell.get(key).push(row);
         }
 
         // Item analysis keeps flagged questions visible so the teacher can see
@@ -291,8 +305,34 @@ export const createUnitResultsService = ({
             }
         }
         const ruleCellsByStandard = new Map(standards.map((standard) => [standard.id, []]));
+        const scoreSettings = newScoring ? prepareScoreSettings(teachingSettings) : null;
 
-        const cellKey = (studentId, standardId) => `${studentId}:${standardId}`;
+        // The school rule drives counts and, later, support rounds; the
+        // teacher's dropdown changes only the view. The view also lists every
+        // source behind the cell, and why one was not used.
+        const scoreRows = (rows, standardId) => {
+            const latestLive = latestLiveByStandard.get(standardId);
+            const scoreOptions = {
+                standardId,
+                now,
+                classLatestLiveAt: latestLive ? new Date(latestLive) : null
+            };
+            const rule = scoreCell(rows, scoreSettings, scoreOptions);
+            const viewOptions = effectiveViewSources !== null
+                ? { ...scoreOptions, viewSources: effectiveViewSources }
+                : scoreOptions;
+            const explained = explainScoreCell(rows, scoreSettings, viewOptions);
+            return {
+                rule,
+                shown: {
+                    rule: publicScoreCell(rule),
+                    view: publicScoreCell(explained.cell),
+                    evidence: explained.sources.map(publicEvidenceSource)
+                }
+            };
+        };
+        // Without any work the score is the same for every student and standard.
+        const unscored = newScoring ? scoreRows([], '') : null;
         const cellByKey = new Map();
         const sourcesByStandard = new Map(standards.map((standard) => [standard.id, new Map()]));
         const countsByStandard = new Map(
@@ -308,8 +348,7 @@ export const createUnitResultsService = ({
 
         for (const student of evidence.students) {
             for (const standard of standards) {
-                const studentRows = (rowsByStandard.get(standard.id) || [])
-                    .filter((row) => toId(row.studentId) === student.id);
+                const studentRows = rowsByCell.get(cellKey(student.id, standard.id)) || [];
                 const { status, basis, evidenceCount, scoredPoints, occasions } = currentStatusFor({
                     evidenceRows: studentRows,
                     standard,
@@ -331,28 +370,9 @@ export const createUnitResultsService = ({
 
                 let teachingStatus;
                 if (newScoring) {
-                    const latestLive = latestLiveByStandard.get(standard.id);
-                    const scoreOptions = {
-                        standardId: standard.id,
-                        now,
-                        classLatestLiveAt: latestLive ? new Date(latestLive) : null
-                    };
-                    // The school rule drives counts and, later, support
-                    // rounds; the teacher's dropdown changes only the view.
-                    const rule = scoreCell(studentRows, teachingSettings, scoreOptions);
-                    const viewOptions = effectiveViewSources !== null
-                        ? { ...scoreOptions, viewSources: effectiveViewSources }
-                        : scoreOptions;
-                    // The list of every source behind the cell the teacher
-                    // sees, with right/total and why a source was not used.
-                    const explained = explainScoreCell(studentRows, teachingSettings, viewOptions);
-                    const view = explained.cell;
-                    ruleCellsByStandard.get(standard.id).push({ studentId: student.id, cell: rule, rows: studentRows });
-                    teachingStatus = {
-                        rule: publicScoreCell(rule),
-                        view: publicScoreCell(view),
-                        evidence: explained.sources.map(publicEvidenceSource)
-                    };
+                    const scored = studentRows.length > 0 ? scoreRows(studentRows, standard.id) : unscored;
+                    ruleCellsByStandard.get(standard.id).push({ studentId: student.id, cell: scored.rule, rows: studentRows });
+                    teachingStatus = scored.shown;
                 }
 
                 cellByKey.set(cellKey(student.id, standard.id), {

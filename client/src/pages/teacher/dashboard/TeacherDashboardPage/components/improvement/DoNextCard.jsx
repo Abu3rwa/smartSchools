@@ -3,12 +3,22 @@ import { useTranslation } from 'react-i18next';
 import { HiOutlineCheckCircle, HiOutlineFlag, HiOutlineLightBulb } from 'react-icons/hi';
 import CardLink from '../CardLink';
 import SectionCard from '../SectionCard';
-import { toneVar } from '../../constants';
 import { academicExcellenceLink } from '../../utils/improvementModel';
 import { EmptyNote } from './StatusBlocks';
 
 const TEACH_FIRST = 'whole_class';
-const DECISION_TONES = { whole_class: 'red', small_group: 'amber', individual: 'purple' };
+
+/** One seat per student who answered, filled for each one who is not there yet. */
+const Seats = ({ notYet, assessed, label }) => (
+    <span className="ti-seats" role="img" aria-label={label}>
+        <b>{notYet}</b>
+        <span className="ti-seats-plan">
+            {Array.from({ length: Math.max(assessed, notYet) }, (_, seat) => (
+                <i key={seat} className={seat < notYet ? 'filled' : undefined} />
+            ))}
+        </span>
+    </span>
+);
 
 const reasonText = (question, t) => {
     if (!question) return '';
@@ -47,15 +57,8 @@ const ResponseButtons = ({ item, isFirst, onRespond, t }) => {
 const DoNextItem = ({ item, isFirst, onRespond, t }) => {
     const reason = reasonText(item.question, t);
     return (
-        <li className="ti-next" style={{ '--tone': toneVar(DECISION_TONES[item.decision]) }}>
-            <span
-                className="ti-ring"
-                style={{ '--p': item.percent }}
-                role="img"
-                aria-label={t('notYet', { count: item.notYet })}
-            >
-                <i>{item.notYet}</i>
-            </span>
+        <li className="ti-next">
+            <Seats notYet={item.notYet} assessed={item.assessed} label={t('notYet', { count: item.notYet })} />
             <div className="ti-next-body">
                 <span className="ti-next-meta">
                     <bdi>{item.entry.className}</bdi>{' · '}<bdi>{item.entry.subjectName}</bdi>{' · '}

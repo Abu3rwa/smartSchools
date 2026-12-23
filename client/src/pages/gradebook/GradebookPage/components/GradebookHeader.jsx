@@ -3,27 +3,29 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
     HiOutlineArrowLeft,
-    HiOutlineBookOpen,
-    HiOutlineChatAlt2,
     HiOutlineClipboardList,
     HiOutlineDocumentDownload,
     HiOutlineDotsHorizontal,
     HiOutlineDownload,
     HiOutlinePaperAirplane,
     HiOutlinePlus,
-    HiOutlineSparkles,
-    HiOutlineTable,
-    HiOutlineViewGrid
+    HiOutlineSparkles
 } from 'react-icons/hi';
 import { CATEGORY_FILTER_OPTIONS } from '../constants';
 import GradebookMenu from './GradebookMenu';
 
 const MAX_EDIT_GRADE_ITEMS = 25;
 
+const FilterField = ({ label, wide = false, children }) => (
+    <label className={`gradebook-field${wide ? ' gradebook-field--wide' : ''}`}>
+        <span>{label}</span>
+        {children}
+    </label>
+);
+
 const GradebookHeader = ({
     classId,
     className,
-    academicYear,
     selectedCategoryFilter,
     onCategoryFilterChange,
     onSendReports,
@@ -33,17 +35,12 @@ const GradebookHeader = ({
     notificationSending,
     hasStudents,
     grades,
-    viewMode = 'table',
-    onViewModeChange,
-    hasSpreadsheet = false,
     isEmbedded = false,
     // Within-class filters (subject + month)
     selectedSubject,
     onSubjectChange,
     selectedMonth,
     onMonthChange,
-    selectedSemester,
-    onSemesterChange,
     subjects = [],
     months = [],
     // Class-level filters (grade, subject filter, class) — only when embedded
@@ -131,6 +128,10 @@ const GradebookHeader = ({
 
     const communicateItems = [
         {
+            id: 'communicateLabel',
+            render: () => <span className="gradebook-menu__label">{t('gradebook:header.communicate')}</span>
+        },
+        {
             id: 'sendReports',
             icon: HiOutlinePaperAirplane,
             label: notificationSending
@@ -147,7 +148,6 @@ const GradebookHeader = ({
             onSelect: onOpenDailyClasswork,
             disabled: notificationSending || !hasStudents
         },
-        { id: 'divider', divider: true },
         {
             id: 'summaryLanguage',
             render: () => (
@@ -197,7 +197,16 @@ const GradebookHeader = ({
         });
     }
 
-    const moreItems = [
+    const menuItems = [
+        {
+            id: 'addGrades',
+            icon: HiOutlinePlus,
+            label: t('gradebook:header.addGrades'),
+            to: '/portal/grades/entry'
+        },
+        { id: 'communicateDivider', divider: true },
+        ...communicateItems,
+        { id: 'reportsDivider', divider: true },
         {
             id: 'advancedReports',
             icon: HiOutlineSparkles,
@@ -213,7 +222,7 @@ const GradebookHeader = ({
                 disabled: !hasStudents
             }]
             : []),
-        ...(viewMode === 'table' && onExportGradebook
+        ...(onExportGradebook
             ? [{
                 id: 'export',
                 icon: HiOutlineDownload,
@@ -244,150 +253,84 @@ const GradebookHeader = ({
             )}
 
             <div className="gradebook-header">
-                <div className="gradebook-header__top">
-                    <div className="gradebook-header__title">
-                        <h1>
-                            <HiOutlineBookOpen />
-                            {t('gradebook:header.title')}
-                        </h1>
-                        {/* When embedded the Class select right below already names the class */}
-                        <span className="gradebook-header__context">
-                            {isEmbedded ? academicYear : `${className} • ${academicYear}`}
-                        </span>
-                    </div>
+                <div className="gradebook-header__bar">
+                    {/* The breadcrumb already shows the page name */}
+                    <h1 className="gradebook-sr-only">{t('gradebook:header.title')}</h1>
+                    {/* When embedded the Class filter names the class */}
+                    {!isEmbedded && <span className="gradebook-header__class">{className}</span>}
 
-                    <div className="header-actions">
-                        {hasSpreadsheet && onViewModeChange && (
-                            <div
-                                className="view-toggle"
-                                role="group"
-                                aria-label={t('gradebook:header.viewModeAria')}
-                            >
-                                <button
-                                    type="button"
-                                    className={`btn btn-sm ${viewMode === 'table' ? 'btn-primary' : 'btn-outline'}`}
-                                    onClick={() => onViewModeChange('table')}
-                                    aria-pressed={viewMode === 'table'}
-                                    aria-label={t('gradebook:header.tableView')}
-                                    title={t('gradebook:header.tableView')}
-                                >
-                                    <HiOutlineTable size={16} />
-                                </button>
-                                <button
-                                    type="button"
-                                    className={`btn btn-sm ${viewMode === 'spreadsheet' ? 'btn-primary' : 'btn-outline'}`}
-                                    onClick={() => onViewModeChange('spreadsheet')}
-                                    aria-pressed={viewMode === 'spreadsheet'}
-                                    aria-label={t('gradebook:header.spreadsheetView')}
-                                    title={t('gradebook:header.spreadsheetView')}
-                                >
-                                    <HiOutlineViewGrid size={16} />
-                                </button>
-                            </div>
+                    {/* Unified filter bar */}
+                    <div className="gradebook-header__filters">
+                        {isEmbedded && (
+                            <>
+                                <FilterField label={t('gradebook:classFilters.grade')}>
+                                    <select value={selectedGrade} onChange={(e) => onGradeChange(e.target.value)}>
+                                        <option value="">{t('gradebook:classFilters.allGrades')}</option>
+                                        {uniqueGrades.map((g) => (
+                                            <option key={g} value={g}>
+                                                {t('gradebook:classFilters.gradeN', { n: g })}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </FilterField>
+
+                                <FilterField label={t('gradebook:classFilters.class')}>
+                                    <select value={classId} onChange={(e) => onClassChange(e.target.value)}>
+                                        {filteredClasses.length === 0 && (
+                                            <option value="">{t('gradebook:classFilters.noClasses')}</option>
+                                        )}
+                                        {filteredClasses.map((c) => (
+                                            <option key={c._id} value={c._id}>
+                                                {classOptionLabels.get(c._id) || c.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </FilterField>
+                            </>
                         )}
 
-                        <GradebookMenu
-                            label={t('gradebook:header.communicate')}
-                            icon={HiOutlineChatAlt2}
-                            items={communicateItems}
-                            panelClassName="gradebook-menu__panel--wide"
-                        />
-
-                        <GradebookMenu
-                            label={t('gradebook:header.more')}
-                            icon={HiOutlineDotsHorizontal}
-                            items={moreItems}
-                            panelClassName="gradebook-menu__panel--wide"
-                        />
-
-                        <Link className="btn btn-primary" to="/portal/grades/entry">
-                            <HiOutlinePlus size={18} />
-                            {t('gradebook:header.addGrades')}
-                        </Link>
-                    </div>
-                </div>
-
-                {/* Unified filter bar */}
-                <div className="gradebook-header__filters">
-                    {isEmbedded && (
-                        <>
-                            <div className="form-group">
-                                <label>{t('gradebook:classFilters.grade')}</label>
-                                <select value={selectedGrade} onChange={(e) => onGradeChange(e.target.value)}>
-                                    <option value="">{t('gradebook:classFilters.allGrades')}</option>
-                                    {uniqueGrades.map((g) => (
-                                        <option key={g} value={g}>
-                                            {t('gradebook:classFilters.gradeN', { n: g })}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div className="form-group">
-                                <label>{t('gradebook:classFilters.class')}</label>
-                                <select value={classId} onChange={(e) => onClassChange(e.target.value)}>
-                                    {filteredClasses.length === 0 && (
-                                        <option value="">{t('gradebook:classFilters.noClasses')}</option>
-                                    )}
-                                    {filteredClasses.map((c) => (
-                                        <option key={c._id} value={c._id}>
-                                            {classOptionLabels.get(c._id) || c.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        </>
-                    )}
-
-                    <div className="form-group">
-                        <label>{t('gradebook:filters.subject')}</label>
-                        <select value={selectedSubject} onChange={(e) => onSubjectChange(e.target.value)}>
-                            <option value="">{t('gradebook:filters.selectSubject')}</option>
-                            {subjects.map((subject) => (
-                                <option key={subject._id} value={subject._id}>
-                                    {subject.name}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-
-                    {viewMode === 'spreadsheet' ? (
-                        <div className="form-group">
-                            <label>{t('gradebook:filters.semester')}</label>
-                            <select value={selectedSemester} onChange={(e) => onSemesterChange(Number(e.target.value))}>
-                                <option value={1}>{t('gradebook:filters.semester1')}</option>
-                                <option value={2}>{t('gradebook:filters.semester2')}</option>
+                        <FilterField label={t('gradebook:filters.subject')} wide>
+                            <select value={selectedSubject} onChange={(e) => onSubjectChange(e.target.value)}>
+                                <option value="">{t('gradebook:filters.selectSubject')}</option>
+                                {subjects.map((subject) => (
+                                    <option key={subject._id} value={subject._id}>
+                                        {subject.name}
+                                    </option>
+                                ))}
                             </select>
-                        </div>
-                    ) : (
-                        <>
-                            <div className="form-group">
-                                <label>{t('gradebook:filters.month')}</label>
-                                <select value={selectedMonth} onChange={(e) => onMonthChange(Number(e.target.value))}>
-                                    {months.map((month) => (
-                                        <option key={month.value} value={month.value}>
-                                            {t(`gradebook:months.${month.value}`, { defaultValue: month.label })}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
+                        </FilterField>
 
-                            <div className="form-group">
-                                <label>{t('gradebook:filters.category')}</label>
-                                <select
-                                    value={selectedCategoryFilter}
-                                    onChange={(event) => onCategoryFilterChange(event.target.value)}
-                                >
-                                    <option value="All">{t('gradebook:categories.all')}</option>
-                                    {categoryOptions.map((category) => (
-                                        <option key={category} value={category}>
-                                            {t(`gradebook:categories.${category}`, { defaultValue: category })}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        </>
-                    )}
+                        <FilterField label={t('gradebook:filters.month')}>
+                            <select value={selectedMonth} onChange={(e) => onMonthChange(Number(e.target.value))}>
+                                {months.map((month) => (
+                                    <option key={month.value} value={month.value}>
+                                        {t(`gradebook:months.${month.value}`, { defaultValue: month.label })}
+                                    </option>
+                                ))}
+                            </select>
+                        </FilterField>
+
+                        <FilterField label={t('gradebook:filters.category')}>
+                            <select
+                                value={selectedCategoryFilter}
+                                onChange={(event) => onCategoryFilterChange(event.target.value)}
+                            >
+                                <option value="All">{t('gradebook:categories.all')}</option>
+                                {categoryOptions.map((category) => (
+                                    <option key={category} value={category}>
+                                        {t(`gradebook:categories.${category}`, { defaultValue: category })}
+                                    </option>
+                                ))}
+                            </select>
+                        </FilterField>
+                    </div>
+
+                    <GradebookMenu
+                        label={t('gradebook:header.more')}
+                        icon={HiOutlineDotsHorizontal}
+                        items={menuItems}
+                        panelClassName="gradebook-menu__panel--wide"
+                    />
                 </div>
             </div>
         </>

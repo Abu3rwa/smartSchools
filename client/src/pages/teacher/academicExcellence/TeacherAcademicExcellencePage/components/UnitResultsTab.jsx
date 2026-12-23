@@ -99,7 +99,8 @@ const UnitResultsTab = ({
   initialUnitKey = '',
   initialStandardId = '',
   initialStudentId = '',
-  academicYear = ''
+  academicYear = '',
+  classesLoading = false
 }) => {
   const { t, i18n } = useTranslation('curriculumLoop');
   const [, setSearchParams] = useSearchParams();
@@ -139,6 +140,7 @@ const UnitResultsTab = ({
     allStandards,
     results,
     resultsLoading,
+    updating,
     resultsError,
     refresh
   } = useUnitResults({
@@ -969,6 +971,8 @@ const UnitResultsTab = ({
   const showStartHere = showGrid && hasEvidence && standards.length > 0 && students.length > 0;
 
   const renderContent = () => {
+    // A link can name a class this teacher does not have; the class list settles that first.
+    if (classesLoading && (unitsError || resultsError)) return <GridSkeleton t={t} />;
     if (unitsError) return <ErrorState message={unitsError} onRetry={refresh} t={t} />;
     if (resultsError) return <ErrorState message={resultsError} onRetry={refresh} t={t} />;
     if (showSkeleton) return <GridSkeleton t={t} />;
@@ -1091,7 +1095,7 @@ const UnitResultsTab = ({
           onSummaryList={allStandards ? undefined : () => setNarrativeOpen(true)}
           summariesDisabled={!resolvedUnitKey || resultsLoading}
           onRefresh={refresh}
-          refreshing={unitsLoading || resultsLoading}
+          refreshing={unitsLoading || resultsLoading || updating}
           onGuide={() => setGuideOpen(true)}
           focusMode={focusMode}
           onToggleFocus={() => setFocusMode((value) => !value)}
@@ -1118,7 +1122,8 @@ const UnitResultsTab = ({
         />
       </ResultsToolbar>
 
-      <section className="ae-surface">
+      <section className="ae-surface" aria-busy={updating}>
+        <p className="ae-updating-note" role="status">{updating ? t('unitResults.updating') : ''}</p>
         {showGrid && hasEvidence && emptyStandardCount > 0 && (
           <p className="ae-empty-note">
             <span>{t(showEmptyStandards ? 'unitResults.emptyStandards.shown' : 'unitResults.emptyStandards.hidden', { count: emptyStandardCount })}</span>

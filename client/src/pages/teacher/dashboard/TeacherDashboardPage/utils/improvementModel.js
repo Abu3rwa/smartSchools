@@ -6,7 +6,8 @@ import {
     notYetPercent,
     savedPlanFor,
     supportStage,
-    studentsNeedingHelp
+    studentsNeedingHelp,
+    summaryCounts
 } from '../../../academicExcellence/TeacherAcademicExcellencePage/utils/decisionQueue.js';
 import { oldResultDays } from '../../../../../utils/resultAge.js';
 import { resolveAnswerOption } from '../../../academicExcellence/TeacherAcademicExcellencePage/utils/itemAnalysisView.js';
@@ -83,6 +84,7 @@ const toDoNextItem = ({ entry, standard, summary, cycle }) => {
         notYet: studentIds.length,
         assessOthersFirst: summary.assessOthersFirst || null,
         oldDays: oldResultDays(summary.lastResultAt),
+        assessed: summaryCounts(summary).assessed,
         percent: notYetPercent(summary),
         question: presentMissedQuestion(summary.missedQuestion)
     };

@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import api from '../../../../../config/api';
 import teacherService from '../../../../../services/teacherService';
+import { recallRecent, rememberRecent } from '../../../../../services/recentCurriculumResults';
 import { selectUser } from '../../../../../store/slices/authSlice';
 import { selectCurrentAcademicYear } from '../../../../../store/slices/uiSlice';
 import { buildClassOptions, filterClassPairsByYear } from '../utils/classOptions';
+
+const RECENT_CLASSES = 'classes';
 
 const pairKey = (classId, subjectId) => `${classId}:${subjectId}`;
 
@@ -32,7 +35,8 @@ const dedupePairs = (pairs = []) => {
 const useDecisionScope = ({ initialClassId = '', initialSubjectId = '' } = {}) => {
   const user = useSelector(selectUser);
   const currentAcademicYear = useSelector(selectCurrentAcademicYear);
-  const [pairs, setPairs] = useState(null);
+  // Coming back to the page starts from the classes it had; the list is still read again.
+  const [pairs, setPairs] = useState(() => recallRecent(user, RECENT_CLASSES));
   const [error, setError] = useState(false);
   // A teacher account without a teacher profile gets 404 from my-classes;
   // that is a setup gap to explain, not a failure to retry.
@@ -40,6 +44,12 @@ const useDecisionScope = ({ initialClassId = '', initialSubjectId = '' } = {}) =
   const [reloadKey, setReloadKey] = useState(0);
   const [pickedClassId, setPickedClassId] = useState(initialClassId);
   const [pickedSubjectId, setPickedSubjectId] = useState(initialSubjectId);
+
+  // Editing the profile must not reload the class list.
+  const signedIn = useRef(user);
+  useEffect(() => {
+    signedIn.current = user;
+  }, [user]);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,7 +83,9 @@ const useDecisionScope = ({ initialClassId = '', initialSubjectId = '' } = {}) =
           ));
         }
         if (cancelled) return;
-        setPairs(dedupePairs(nextPairs));
+        const loadedPairs = dedupePairs(nextPairs);
+        setPairs(loadedPairs);
+        rememberRecent(signedIn.current, RECENT_CLASSES, loadedPairs);
         setError(false);
         setProfileMissing(false);
       } catch (loadError) {

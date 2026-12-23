@@ -242,6 +242,52 @@
 }
 
 /* ---------- Matrix container ---------- */
+/* Shown only when some standards are outside the table's visible width. */
+.gb-columns-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--text-secondary, #475467);
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.gb-columns-nav span {
+  margin-inline-end: auto;
+  font-weight: 600;
+}
+
+.gb-columns-nav button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border-color, #d7d7d7);
+  border-radius: 8px;
+  background: var(--bg-card, #fff);
+  color: var(--text-primary, #0f172a);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gb-columns-nav button:hover:not(:disabled) {
+  background: var(--bg-card-hover, #f8fafc);
+}
+
+.gb-columns-nav button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+[dir="rtl"] .gb-columns-nav svg {
+  transform: scaleX(-1);
+}
+
 .gb-matrix-wrap {
   border: 1px solid var(--border-color, #e5e7eb);
   border-radius: 10px;

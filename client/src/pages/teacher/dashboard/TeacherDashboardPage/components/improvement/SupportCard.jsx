@@ -22,7 +22,7 @@ const RoundChange = ({ before, now, t }) => (
         <small>{t('notYet')}</small>
         <span>{before}</span>
         <span className="td-flip"><HiOutlineArrowRight size={14} /></span>
-        <b>{now}</b>
+        <b className={now < before ? 'better' : undefined}>{now}</b>
     </span>
 );
 
@@ -50,7 +50,7 @@ const SupportCard = ({ support, hasRounds, addingId, onAddStudents, onShowRounds
             {rounds.length === 0 ? <EmptyNote icon={HiOutlineHeart}>{t('empty')}</EmptyNote> : (
                 <>
                     {supported > 0 && (
-                        <p className="ti-support-total">
+                        <p className={`ti-support-total${met > 0 ? ' met' : ''}`}>
                             <strong>{t('total', { met, supported })}</strong>
                             <span>{t('totalLabel')}</span>
                         </p>

@@ -1,5 +1,9 @@
 .gradebook-page {
   /* padding: 1.5rem; */
+  /* The page is a flex child: without these a wide table stretches it past the
+     screen, where both edges are cut off and cannot be scrolled to. */
+  width: 100%;
+  min-width: 0;
   max-width: 1400px;
   margin: 0 auto;
 }
@@ -428,63 +432,194 @@
   color: var(--primary);
 }
 
+/* One row: the filters, then one menu for everything else. It answers to its
+   own width, not the screen's, because the sidebar can take 150px more or less.
+   Raised so the menu opens over the grid's sticky cells. */
 .gradebook-header {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  margin-bottom: 1rem;
-  background: var(--surface);
-  padding: 0.7rem 0.9rem;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-color);
+  container: gradebook-header / inline-size;
+  position: relative;
+  z-index: 10;
+  margin-bottom: 0.5rem;
 }
 
-.gradebook-header__top {
+.gradebook-header__bar {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-}
-
-.gradebook-header__title {
-  display: flex;
-  align-items: baseline;
+  align-items: stretch;
   gap: 0.5rem;
 }
 
-.gradebook-header__context {
-  font-size: 0.78rem;
-  color: var(--text-secondary, #64748b);
-  white-space: nowrap;
+.gradebook-header__class {
+  align-self: center;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 .gradebook-header__filters {
   display: flex;
-  gap: 0.5rem;
-  align-items: flex-end;
-  flex-wrap: wrap;
-}
-
-.gradebook-header__filters .form-group {
-  margin: 0;
-  min-width: 112px;
   flex: 1;
-  max-width: 168px;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
 }
 
-.gradebook-header__filters label {
-  display: block;
-  font-size: 0.62rem;
+.gradebook-header .gradebook-menu__trigger {
+  padding: 0.4rem 0.85rem;
+  gap: 0.4rem;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.875rem;
+}
+
+.gradebook-header .gradebook-menu__trigger:hover {
+  background: var(--bg-card-hover);
+}
+
+/* As tall as the screen allows below the row, so a short laptop shows most of it. */
+.gradebook-header .gradebook-menu__panel {
+  max-height: min(36rem, calc(100vh - var(--header-height) - 90px));
+}
+
+.gradebook-field {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.gradebook-field--wide {
+  flex-grow: 1.8;
+}
+
+.gradebook-field:last-child {
+  flex-grow: 1.3;
+}
+
+.gradebook-field + .gradebook-field {
+  border-inline-start: 1px solid var(--border-color);
+}
+
+.gradebook-field:hover {
+  background: var(--bg-card-hover);
+}
+
+/* The label sits over the select, so the whole cell opens it. */
+.gradebook-field > span {
+  position: absolute;
+  inset-block-start: 5px;
+  inset-inline: 0.75rem;
+  overflow: hidden;
+  font-size: 0.72rem;
+  font-weight: 400;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.gradebook-field select {
+  width: 100%;
+  height: 42px;
+  padding-block: 16px 1px;
+  padding-inline: calc(0.75rem - 4px) 0.35rem;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+  font-size: 0.875rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: var(--text-secondary, #64748b);
-  margin-bottom: 0.15rem;
+  text-overflow: ellipsis;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.gradebook-field select option {
+  font-weight: 400;
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+
+.gradebook-field select:focus {
+  box-shadow: none;
+}
+
+.gradebook-field select:focus-visible {
+  outline: 2px solid var(--primary-400);
+  outline-offset: -2px;
+}
+
+/* Phone: a two-column block with the menu as its last cell. */
+@container gradebook-header (max-width: 639px) {
+  .gradebook-header__bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    position: relative;
+    gap: 0;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+  }
+
+  .gradebook-header__class {
+    grid-column: 1 / -1;
+    justify-self: start;
+    padding: 0.6rem 0.75rem;
+  }
+
+  .gradebook-header__filters {
+    display: contents;
+  }
+
+  .gradebook-field,
+  .gradebook-header .gradebook-menu {
+    border-block-end: 1px solid var(--border-color);
+  }
+
+  .gradebook-field:nth-child(odd) {
+    border-inline-start: 0;
+  }
+
+  .gradebook-field:last-child,
+  .gradebook-header .gradebook-menu {
+    border-block-end: 0;
+  }
+
+  .gradebook-header .gradebook-menu {
+    position: static;
+    border-inline-start: 1px solid var(--border-color);
+  }
+
+  .gradebook-header .gradebook-menu__trigger {
+    width: 100%;
+    border: 0;
+    background: none;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  /* The open menu spans the block instead of hanging off its own cell. */
+  .gradebook-header .gradebook-menu__panel {
+    inset-inline: 0;
+    min-width: 0;
+    max-width: none;
+    max-height: 60vh;
+  }
+
+  /* 16px stops iOS from zooming in when a select is tapped. */
+  .gradebook-field select {
+    height: 50px;
+    font-size: 1rem;
+  }
 }
 
 /* Arabic labels must not be letter-spaced: it breaks cursive joining */
-html:lang(ar) .gradebook-header__filters label,
 html:lang(ar) .table-toolbar__toggle,
 html:lang(ar) .gradebook-table th,
 html:lang(ar) .gradebook-menu__label {
@@ -492,66 +627,11 @@ html:lang(ar) .gradebook-menu__label {
   text-transform: none;
 }
 
-.gradebook-header__filters select {
-  width: 100%;
-  padding: 0.34rem 0.5rem;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-input);
-  color: var(--text-primary);
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
-.gradebook-header__filters select:focus {
-  border-color: var(--primary-500);
-  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
-}
-
-.gradebook-header h1 {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 1.05rem;
-  color: var(--text-primary);
-}
-
-.gradebook-header h1 svg {
-  width: 17px;
-  height: 17px;
-  color: var(--primary);
-}
-
-/* Header actions sit above the grade table, so they carry a denser scale than the global .btn */
-.gradebook-header .btn {
-  padding: 0.4rem 0.7rem;
-  font-size: 0.8rem;
-  gap: 0.35rem;
-}
-
-.gradebook-header .btn svg {
-  width: 15px;
-  height: 15px;
-}
-
 .header-actions {
   display: flex;
   gap: 0.5rem;
   align-items: center;
   flex-wrap: wrap;
-}
-
-.gradebook-page .header-actions > select {
-  width: auto;
-  min-width: 120px;
-  max-width: 145px;
-  flex: 0 0 auto;
-  padding: 0.65rem 2rem 0.65rem 0.75rem;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-input);
-  color: var(--text-primary);
-  font-size: 0.875rem;
 }
 
 .gradebook-menu {
@@ -575,7 +655,7 @@ html:lang(ar) .gradebook-menu__label {
   min-width: 260px;
   max-width: 340px;
   padding: 0.4rem;
-  background: var(--surface, #fff);
+  background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg, 0 12px 28px rgba(15, 23, 42, 0.16));
@@ -624,6 +704,7 @@ html:lang(ar) .gradebook-menu__label {
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-primary);
+  font-family: inherit;
   font-size: 0.9rem;
   font-weight: 500;
   text-align: start;
@@ -1146,7 +1227,7 @@ html:lang(ar) .gradebook-menu__label {
 }
 
 .gradebook-table tbody td:first-child {
-  background: var(--surface, #fff);
+  background: var(--bg-card);
 }
 
 .gradebook-table tbody tr:hover td:first-child {
@@ -1215,8 +1296,248 @@ html:lang(ar) .gradebook-menu__label {
   background: var(--bg-secondary);
 }
 
-.gradebook-table__date {
+/* ---------- grid cells ---------- */
+.card.gradebook-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.gradebook-card .gradebook-table-container {
+  /* Fills the screen under the top bar once the page is scrolled to it, and
+     never more, so the column titles and class average can both be in view. */
+  max-height: max(420px, calc(100vh - var(--header-height) - 16px));
+  max-height: max(420px, calc(100dvh - var(--header-height) - 16px));
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.gradebook-table thead th {
+  font-size: 0.8125rem;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.gradebook-table .sortable-header button {
+  flex-wrap: wrap;
+  gap: 0 0.35rem;
+  padding: 0.35rem 0.75rem;
+  line-height: 1.25;
+}
+
+.gradebook-table .gradebook-header-cell > button:first-child {
+  flex-direction: column;
+  padding: 0.35rem 0.5rem;
+}
+
+.gradebook-table .gradebook-overall button {
+  flex-direction: column;
+}
+
+.gradebook-table .sortable-header:first-child button {
+  justify-content: flex-start;
+}
+
+.gradebook-table .sortable-header small {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.gradebook-table tbody td,
+.gradebook-table tfoot td {
+  height: 36px;
+  padding: 0.1rem 0.75rem;
+  line-height: 1.15;
+}
+
+.gradebook-table th:first-child,
+.gradebook-table td:first-child {
+  /* As narrow as the longest name on show, which leaves the marks the room. */
+  width: 1px;
+  text-align: start;
+  white-space: nowrap;
+}
+
+.gradebook-cell {
+  text-align: center;
+}
+
+/* Two fixed slots, so marks and letters line up down the column. */
+.gradebook-cell__mark {
+  display: inline-grid;
+  grid-template-columns: 3.2rem 1.6rem;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.gradebook-cell__mark > :first-child {
+  font-weight: 600;
+  text-align: end;
+}
+
+.gradebook-cell__letter {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: start;
+  /* Darkened a little: the school's own colours can be faint on a tinted column. */
+  color: color-mix(in srgb, var(--band, var(--text-secondary)) 78%, #000);
+}
+
+[data-theme="dark"] .gradebook-cell__letter {
+  color: color-mix(in srgb, var(--band, var(--text-secondary)) 55%, #fff);
+}
+
+.gradebook-cell__missing {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+
+.gradebook-cell.is-empty .gradebook-cell__mark {
+  color: var(--text-secondary);
+}
+
+/* The whole cell opens the card: the button's hit area is stretched over it. */
+.gradebook-table tbody .gradebook-col:not(.gradebook-overall) {
+  position: relative;
+}
+
+.gradebook-cell__open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.gradebook-cell__open::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 6px;
+}
+
+.gradebook-cell__open:hover::after {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--col) 75%, transparent);
+}
+
+.gradebook-table .gradebook-cell__open:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.gradebook-cell__open:focus-visible::after {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+/* A light tint per column, so the eye can follow one category down the page. */
+.gradebook-table .gradebook-col {
+  background: color-mix(in srgb, var(--col) var(--col-tint, 9%), var(--bg-card));
+}
+
+.gradebook-table tbody tr:hover .gradebook-col {
+  --col-tint: 17%;
+}
+
+.gradebook-table thead .gradebook-col,
+.gradebook-table tfoot .gradebook-col {
+  --col-tint: 22%;
+}
+
+[data-theme="dark"] .gradebook-table .gradebook-col {
+  --col-tint: 14%;
+}
+
+[data-theme="dark"] .gradebook-table tbody tr:hover .gradebook-col {
+  --col-tint: 22%;
+}
+
+[data-theme="dark"] .gradebook-table thead .gradebook-col,
+[data-theme="dark"] .gradebook-table tfoot .gradebook-col {
+  --col-tint: 34%;
+}
+
+/* No column is red, so the bottom band is still what the eye finds first. */
+.gradebook-table tbody .gradebook-col.is-low {
+  background: color-mix(in srgb, var(--error-500) 20%, var(--bg-card));
+}
+
+[data-theme="dark"] .gradebook-table tbody .gradebook-col.is-low {
+  background: color-mix(in srgb, var(--error-500) 34%, var(--bg-card));
+}
+
+/* Overall stays in view while the categories scroll under it. */
+.gradebook-table .gradebook-overall {
+  position: sticky;
+  inset-inline-end: 0;
+  z-index: 2;
+  border-inline-start: 1px solid var(--border-color);
+}
+
+.gradebook-table thead .gradebook-overall {
+  z-index: 4;
+}
+
+.gradebook-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  border-top: 1px solid var(--border-color);
+  font-weight: 600;
+}
+
+.gradebook-table tfoot td:first-child,
+.gradebook-table tfoot .gradebook-overall {
+  z-index: 4;
+}
+
+.gradebook-table .student-cell {
+  gap: 0.15rem;
+}
+
+/* A long full name takes a second line: cut short, two students could look the same. */
+.gradebook-table .student-name-link {
+  width: max-content;
+  max-width: 190px;
+  font-size: 0.875rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The row menu stays reachable but quiet until the row is in use. */
+.gradebook-table .btn-icon {
+  color: var(--text-secondary);
+}
+
+.gradebook-table tr:hover .btn-icon,
+.gradebook-table .btn-icon:focus-visible {
+  color: var(--primary);
+}
+
+@media (max-width: 899px) {
+  .gradebook-table .student-name-link {
+    max-width: 120px;
+  }
+
+  .gradebook-table tbody td,
+  .gradebook-table tfoot td {
+    height: 44px;
+  }
+
+  .gradebook-table .gradebook-overall {
+    position: static;
+  }
+
+  .gradebook-table tbody .gradebook-overall {
+    position: relative;
+    z-index: auto;
+  }
 }
 
 .gradebook-sr-only {
@@ -1272,12 +1593,6 @@ html:lang(ar) .gradebook-menu__label {
   font-style: italic;
 }
 
-.student-cell__actions {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
 .gradebook-table__skeleton-group {
   display: flex;
   flex-direction: column;
@@ -1296,7 +1611,6 @@ html:lang(ar) .gradebook-menu__label {
     animation: none;
   }
 
-  .gradebook-row-toggle svg,
   .gradebook-menu__trigger svg {
     transition: none;
   }
@@ -1312,80 +1626,229 @@ html:lang(ar) .gradebook-menu__label {
   color: var(--text-secondary);
 }
 
-.gradebook-row-toggle {
+/* ---------- one student's assessments ---------- */
+.assessments-card {
+  max-width: 600px;
+  max-height: min(85vh, 46rem);
+  max-height: min(85dvh, 46rem);
+  overflow: hidden;
+}
+
+.assessments-card__header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.6rem 0.75rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border-color);
+  background: color-mix(in srgb, var(--col) var(--col-tint, 16%), var(--bg-card));
+}
+
+[data-theme="dark"] .assessments-card__header {
+  --col-tint: 30%;
+}
+
+.assessments-card__heading h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.3;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.assessments-card__heading p {
+  margin: 0.15rem 0 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.assessments-card__heading p strong {
+  color: var(--text-primary);
+}
+
+.assessments-card__close {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 36px;
+  height: 36px;
   padding: 0;
-  border: 1px solid var(--border-color);
+  border: 0;
   border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text-secondary);
+  background: transparent;
+  color: var(--text-primary);
   cursor: pointer;
 }
 
-.gradebook-row-toggle svg {
-  transition: transform var(--transition-fast);
+.assessments-card__close:hover {
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
 }
 
-.gradebook-row-toggle[aria-expanded="true"] svg {
-  transform: rotate(90deg);
-}
-
-.gradebook-table tbody .gradebook-detail-row > td {
-  padding: 0;
-  position: static;
-  background: var(--surface-secondary);
-}
-
-.gradebook-table tbody .gradebook-detail-row.is-ungraded > td {
-  padding: 0.75rem 1rem;
-}
-
-.gradebook-detail__list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.75rem 1rem;
-  font-size: 0.85rem;
-}
-
-.gradebook-detail__heading {
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.gradebook-detail__row {
+.assessments-card__summary {
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.assessments-card__average {
+  display: inline-flex;
   align-items: baseline;
-  padding-bottom: 0.25rem;
-  border-bottom: 1px dashed var(--border-color);
-}
-
-.gradebook-detail__row:last-child {
-  border-bottom: none;
-}
-
-.gradebook-detail__marks {
-  font-family: "Monaco", "Menlo", monospace;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.gradebook-detail__remarks {
-  flex: 1 1 100%;
-  color: var(--text-secondary);
-  font-size: 0.8rem;
-}
-
-.gradebook-detail__empty {
-  padding: 0.75rem 1rem;
-  color: var(--text-secondary);
+  gap: 0.45rem;
   font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.assessments-card__average strong {
+  font-size: 1.15rem;
+  color: var(--text-primary);
+}
+
+.assessments-card__average .gradebook-cell__letter {
+  font-size: 1rem;
+}
+
+.assessments-card__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 34px;
+  margin-inline-start: auto;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.assessments-card__copy:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+}
+
+.assessments-card__copy:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.assessments-card__list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 1.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.assessments-card__list:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.assessments-card__list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.35rem 1rem;
+  padding: 0.75rem 0;
+}
+
+.assessments-card__list li + li {
+  border-top: 1px solid var(--border-color);
+}
+
+.assessments-card__title strong {
+  display: block;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.assessments-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+  margin-top: 0.15rem;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.assessments-card__category {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--col) 20%, var(--bg-card));
+  color: var(--text-primary);
+  font-size: 0.75rem;
+}
+
+.assessments-card__marks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.assessments-card__marks strong {
+  font-size: 0.9375rem;
+  color: var(--text-primary);
+}
+
+.assessments-card__comment {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-inline-start: 0.65rem;
+  border-inline-start: 3px solid color-mix(in srgb, var(--col) 55%, var(--bg-card));
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.assessments-card__empty {
+  margin: 0;
+  padding: 1.5rem 1.25rem;
+  color: var(--text-secondary);
+}
+
+/* Phone: almost the full screen, with the edge of the page still showing. */
+@media (max-width: 639px) {
+  .modal-overlay.assessments-overlay {
+    padding: 0.5rem;
+  }
+
+  .assessments-card {
+    height: 100%;
+    max-height: none;
+  }
+
+  .assessments-card__header {
+    padding: 0.85rem 1rem;
+  }
+
+  .assessments-card__list {
+    padding: 0 1rem;
+  }
+
+  .assessments-card__close {
+    width: 44px;
+    height: 44px;
+    margin: -0.25rem;
+    margin-inline-start: 0;
+  }
+
+  .assessments-card__copy {
+    min-height: 44px;
+  }
 }
 
 .gradebook-table__skeleton {
@@ -1416,8 +1879,7 @@ html:lang(ar) .gradebook-menu__label {
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
-  justify-content: flex-end;
-  padding: 0.75rem 1rem;
+  padding: 0.35rem 0.75rem;
   border-bottom: 1px solid var(--border-color);
 }
 
@@ -1438,7 +1900,7 @@ html:lang(ar) .gradebook-menu__label {
 
 .table-toolbar__search input {
   width: 100%;
-  padding: 0.5rem 0.75rem 0.5rem 2.1rem;
+  padding: 0.35rem 0.75rem 0.35rem 2.1rem;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   background: var(--bg-input);
@@ -1447,7 +1909,7 @@ html:lang(ar) .gradebook-menu__label {
 }
 
 html[dir="rtl"] .table-toolbar__search input {
-  padding: 0.5rem 2.1rem 0.5rem 0.75rem;
+  padding: 0.35rem 2.1rem 0.35rem 0.75rem;
 }
 
 .table-toolbar__search input:focus {
@@ -1460,15 +1922,13 @@ html[dir="rtl"] .table-toolbar__search input {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.45rem 0.7rem;
+  padding: 0.3rem 0.7rem;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-full, 999px);
   background: var(--surface);
   color: var(--text-secondary);
   font-size: 0.8rem;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
   cursor: pointer;
 }
 
@@ -1484,6 +1944,7 @@ html[dir="rtl"] .table-toolbar__search input {
 }
 
 .table-toolbar__count {
+  margin-inline-start: auto;
   font-size: 0.8rem;
   color: var(--text-secondary);
 }
@@ -1541,6 +2002,11 @@ html[dir="rtl"] .table-toolbar__search input {
   color: var(--border-color);
 }
 
+.empty-state .gradebook-empty__cta svg {
+  margin: 0;
+  color: inherit;
+}
+
 .empty-state h3 {
   margin-bottom: 0.5rem;
   color: var(--text-primary);
@@ -1554,47 +2020,15 @@ html[dir="rtl"] .table-toolbar__search input {
 }
 
 /* Responsive */
+@media (min-width: 900px) {
+  /* Less page gap above and below: the grid needs the height more. */
+  .gradebook-page {
+    margin-top: calc(0.75rem - var(--spacing-xl));
+    margin-bottom: calc(0.75rem - var(--spacing-xl));
+  }
+}
+
 @media (max-width: 899px) {
-  .gradebook-header {
-    flex-direction: column;
-    gap: 1rem;
-  }
-
-  .gradebook-header__filters {
-    flex-direction: column;
-  }
-
-  .gradebook-header__filters .form-group {
-    flex: 1 1 100%;
-    max-width: 100%;
-    min-width: 0;
-  }
-
-  .gradebook-page .header-actions {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
-  }
-
-  .gradebook-page .header-actions > select {
-    width: 100%;
-    max-width: none;
-    grid-column: 1 / -1;
-  }
-
-  .gradebook-page .header-actions > .btn,
-  .gradebook-page .header-actions > a.btn,
-  .gradebook-page .header-actions > .dropdown {
-    width: 100%;
-    min-width: 0;
-  }
-
-  .gradebook-page .header-actions > .btn,
-  .gradebook-page .header-actions > a.btn {
-    justify-content: center;
-  }
-
   .assessment-tabs {
     overflow-x: auto;
     flex-wrap: nowrap;
@@ -1622,36 +2056,7 @@ html[dir="rtl"] .table-toolbar__search input {
   }
 }
 
-@media (max-width: 520px) {
-  .gradebook-page .header-actions {
-    grid-template-columns: 1fr;
-  }
-
-  .gradebook-page .header-actions > select {
-    grid-column: auto;
-  }
-}
-
 @media (max-width: 899px) {
-  .gradebook-page .header-actions > .gradebook-menu,
-  .gradebook-page-embedded .header-actions > .gradebook-menu {
-    width: 100%;
-  }
-
-  .gradebook-page .header-actions > .gradebook-menu .gradebook-menu__trigger,
-  .gradebook-page-embedded
-    .header-actions
-    > .gradebook-menu
-    .gradebook-menu__trigger {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .gradebook-menu__panel {
-    min-width: 0;
-    width: 100%;
-  }
-
   .gradebook-table-container {
     max-height: none;
   }

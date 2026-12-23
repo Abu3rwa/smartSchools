@@ -6,55 +6,6 @@
     gap: var(--ti-gap);
 }
 
-/* The glow stays behind the cards by paint order alone: a stacking context
-   here would trap the fixed live group window. */
-.ti-header,
-.ti-grid,
-.ti-links {
-    position: relative;
-}
-
-.ti-glow {
-    position: absolute;
-    inset: 0 -12px;
-    overflow: hidden;
-    mask-image: linear-gradient(transparent, #000 140px, #000 calc(100% - 140px), transparent);
-    pointer-events: none;
-}
-
-.ti-glow i {
-    position: absolute;
-    width: 460px;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: radial-gradient(circle, color-mix(in srgb, var(--ti-glow) 22%, transparent), transparent 68%);
-    animation: tiDrift 22s ease-in-out infinite alternate;
-}
-
-.ti-glow i:nth-child(1) {
-    --ti-glow: var(--accent-amber);
-    top: -160px;
-    inset-inline-start: 4%;
-}
-
-.ti-glow i:nth-child(2) {
-    --ti-glow: var(--accent-pink);
-    top: -60px;
-    inset-inline-end: 0;
-    animation-duration: 26s;
-}
-
-.ti-glow i:nth-child(3) {
-    --ti-glow: var(--accent-cyan);
-    bottom: -160px;
-    inset-inline-start: 24%;
-    animation-duration: 30s;
-}
-
-@keyframes tiDrift {
-    to { transform: translate3d(28px, 22px, 0); }
-}
-
 /* ---------- header ---------- */
 .ti-header {
     display: flex;
@@ -146,10 +97,13 @@
 /* ---------- layout ---------- */
 .ti-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    align-items: start;
     gap: var(--ti-gap);
 }
 
+.ti-hero,
+.ti-today,
 .ti-wide,
 .ti-pair,
 .ti-failed,
@@ -159,18 +113,31 @@
 
 .ti-pair {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    align-items: start;
     gap: var(--ti-gap);
 }
 
-.ti-today,
-.ti-today > .td-card {
-    min-width: 0;
-    height: 100%;
+/* Only the next class is raised. Every other card lies flat, so the page has
+   one clear starting point. */
+.ti .td-card {
+    padding: 18px 20px;
+    border-radius: 16px;
+    box-shadow: none;
+}
+
+.ti .td-head {
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.ti .td-head .td-plate {
+    display: none;
 }
 
 .ti .td-title {
-    font-size: 17px;
+    font-size: 18px;
+    letter-spacing: -.3px;
 }
 
 .ti .td-sub,
@@ -187,6 +154,76 @@
     background: transparent;
     font-family: inherit;
     cursor: pointer;
+}
+
+/* ---------- today, as a strip of periods ---------- */
+.ti-today .td-slots {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 8px;
+}
+
+.ti-today .td-slot {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 0;
+    border-top: 3px solid var(--td-line-2);
+    border-radius: 0 0 10px 10px;
+    background: var(--td-sub);
+}
+
+.ti-today .td-slot.next {
+    border-top-color: var(--primary-400);
+    background: color-mix(in srgb, var(--primary-400) 13%, var(--td-card));
+}
+
+.ti-today .td-rail,
+.ti-today .td-slotmeta svg,
+.ti-today .td-slot.untimed .td-time {
+    display: none;
+}
+
+.ti-today .td-time {
+    padding: 0;
+}
+
+.ti-today .td-time bdi {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+}
+
+/* The period reads first, then the subject it holds. */
+.ti-today .td-slotline {
+    flex-flow: column-reverse nowrap;
+    align-items: flex-start;
+    gap: 2px;
+}
+
+.ti-today .td-slotsubject {
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.ti-today .td-chip {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 13px;
+    color: var(--td-tx2);
+}
+
+.ti-today .td-slotmeta {
+    margin-top: 2px;
+    font-size: 13px;
+}
+
+.ti-today .td-slotmeta b {
+    font-weight: 400;
 }
 
 /* ---------- buttons ---------- */
@@ -274,9 +311,10 @@
 
 .ti-hero h3 {
     margin: 4px 0;
-    font-size: 23px;
-    line-height: 1.25;
+    font-size: 26px;
+    line-height: 1.2;
     font-weight: 700;
+    letter-spacing: -.5px;
     color: #fff;
 }
 
@@ -303,8 +341,9 @@
 .ti-preps {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-    gap: 12px;
-    margin-top: 16px;
+    gap: 0 32px;
+    margin-top: 18px;
+    border-top: 1px solid rgba(255, 255, 255, .16);
 }
 
 .ti-preps-loading {
@@ -317,10 +356,7 @@
     flex-direction: column;
     gap: 7px;
     min-width: 0;
-    padding: 13px 15px;
-    border: 1px solid rgba(255, 255, 255, .1);
-    border-radius: 14px;
-    background: rgba(255, 255, 255, .06);
+    padding-top: 14px;
 }
 
 .ti-prep-label,
@@ -400,41 +436,61 @@
     list-style: none;
 }
 
-.ti-list {
-    display: grid;
-    gap: 10px;
-}
-
 .ti-next {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 14px;
-    padding: 13px 15px;
-    border: 1px solid var(--td-line);
-    border-radius: 14px;
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 12px 16px;
+    padding-block: 16px;
 }
 
-.ti-ring {
-    display: grid;
-    place-items: center;
-    width: 54px;
-    height: 54px;
-    border-radius: 50%;
-    background: conic-gradient(var(--tone) calc(var(--p) * 1%), var(--td-line) 0);
+.ti-next:first-child {
+    padding-top: 4px;
 }
 
-.ti-ring i {
+.ti-next:last-child {
+    padding-bottom: 0;
+}
+
+.ti-next + .ti-next {
+    border-top: 1px solid var(--td-line);
+}
+
+.ti-next > .ti-btn,
+.ti-next-actions {
+    grid-column: 2;
+    justify-self: start;
+}
+
+/* The class as its seats: filled ones are the students still to reach. */
+.ti-seats {
     display: grid;
-    place-items: center;
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
-    background: var(--td-card);
-    font-size: 16px;
-    font-style: normal;
+    align-content: start;
+    gap: 8px;
+}
+
+.ti-seats b {
+    font-size: 34px;
+    line-height: 1;
     font-weight: 700;
-    color: var(--tone);
+    letter-spacing: -1px;
+    font-variant-numeric: tabular-nums;
+    color: var(--td-red);
+}
+
+.ti-seats-plan {
+    display: grid;
+    grid-template-columns: repeat(5, 11px);
+    gap: 4px;
+}
+
+.ti-seats-plan i {
+    height: 11px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--td-tx3) 28%, transparent);
+}
+
+.ti-seats-plan i.filled {
+    background: var(--td-red);
 }
 
 .ti-next-body {
@@ -445,7 +501,7 @@
 }
 
 .ti-next-body strong {
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 600;
     color: var(--td-tx);
 }
@@ -457,11 +513,13 @@
 }
 
 .ti-next-meta b {
-    color: var(--tone);
+    font-weight: 600;
+    color: var(--td-tx);
 }
 
 .ti-next-actions {
-    display: grid;
+    display: flex;
+    flex-wrap: wrap;
     gap: 8px;
 }
 
@@ -500,8 +558,8 @@
     width: 38px;
     height: 38px;
     font-size: 14px;
-    color: color-mix(in srgb, var(--tone) var(--td-tone-text), var(--td-tone-mix));
-    background: color-mix(in srgb, var(--tone) 14%, transparent);
+    color: var(--td-tx2);
+    background: var(--td-sub);
 }
 
 .ti-person {
@@ -563,15 +621,22 @@
     gap: 4px 12px;
     margin: 0 0 6px;
     padding: 12px 16px;
-    border: 1px solid color-mix(in srgb, var(--td-emerald) 30%, transparent);
-    border-radius: 14px;
-    background: color-mix(in srgb, var(--td-emerald) 10%, transparent);
+    border-radius: 12px;
+    background: var(--td-sub);
     font-size: 14px;
     color: var(--td-tx);
 }
 
 .ti-support-total strong {
     font-size: 23px;
+}
+
+/* Green is earned: it appears once support has moved a student. */
+.ti-support-total.met {
+    background: color-mix(in srgb, var(--td-emerald) 10%, transparent);
+}
+
+.ti-support-total.met strong {
     color: color-mix(in srgb, var(--td-emerald) var(--td-tone-text), var(--td-tone-mix));
 }
 
@@ -618,7 +683,7 @@
     font-size: 13px;
 }
 
-.ti-change b {
+.ti-change b.better {
     color: var(--td-emerald);
 }
 
@@ -666,11 +731,14 @@
 }
 
 .ti-class-note {
-    padding: 6px 12px;
-    border-radius: 8px;
-    background: var(--td-sub);
     font-size: 13px;
-    color: var(--td-tx2);
+    color: var(--td-tx3);
+}
+
+/* A class with nothing to show yet takes one line, not an empty bar. */
+.ti-class:has(.ti-class-note) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
 }
 
 .ti-levels {
@@ -765,9 +833,9 @@
 
 /* ---------- quick links ---------- */
 .ti-links {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
 .ti-links a,
@@ -776,13 +844,14 @@
     align-items: center;
     justify-content: center;
     gap: 9px;
-    min-height: 48px;
+    flex: 1 1 auto;
+    min-height: 44px;
     padding: 8px 12px;
     border: 1px solid var(--td-line);
-    border-radius: 14px;
+    border-radius: 12px;
     background: var(--td-card);
     font: inherit;
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 600;
     text-align: center;
     color: var(--td-tx);
@@ -806,7 +875,7 @@
 }
 
 /* ---------- responsive ---------- */
-@media (max-width: 1023px) {
+@media (max-width: 899px) {
     .ti-grid,
     .ti-pair {
         grid-template-columns: minmax(0, 1fr);
@@ -819,6 +888,22 @@
 
     .ti-pair {
         order: 2;
+    }
+
+    .ti-today .td-slots {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ti-today .td-slot {
+        border-top: 0;
+        border-inline-start: 3px solid var(--td-line-2);
+        border-radius: 0;
+        border-start-end-radius: 10px;
+        border-end-end-radius: 10px;
+    }
+
+    .ti-today .td-slot.next {
+        border-inline-start-color: var(--primary-400);
     }
 
     .ti .td-link,
@@ -846,15 +931,17 @@
         flex: 1 1 140px;
     }
 
-    .ti-next {
-        grid-template-columns: auto minmax(0, 1fr);
-    }
-
-    .ti-next .ti-btn {
+    .ti-next > .ti-btn,
+    .ti-next-actions {
         grid-column: 1 / -1;
+        justify-self: stretch;
     }
 
-    .ti-links {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+    .ti-next-actions .ti-btn {
+        flex: 1 1 120px;
+    }
+
+    .ti-links > * {
+        flex-basis: 40%;
     }
 }

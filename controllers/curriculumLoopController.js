@@ -10,6 +10,7 @@ import { assessmentStandardsService } from '../services/curriculumLoop/assessmen
 import { unitResultsService } from '../services/curriculumLoop/unitResultsService.js';
 import { misconceptionSummaryService } from '../services/curriculumLoop/misconceptionSummaryService.js';
 import { loadResultsWithRounds } from '../services/curriculumLoop/resultsWithRounds.js';
+import { unitWorkspaceService } from '../services/curriculumLoop/unitWorkspaceService.js';
 import { reteachCycleService } from '../services/curriculumLoop/reteachCycleService.js';
 import { respondService } from '../services/curriculumLoop/respondService.js';
 import { mistakeQuestionService } from '../services/curriculumLoop/mistakeQuestionService.js';
@@ -81,6 +82,7 @@ export const createCurriculumLoopController = ({
     formTagsService = formQuestionTagsService,
     standardsService = assessmentStandardsService,
     resultsService = unitResultsService,
+    workspaceService = unitWorkspaceService,
     misconceptionService = misconceptionSummaryService,
     reteachService = reteachCycleService,
     responses = respondService,
@@ -158,6 +160,14 @@ export const createCurriculumLoopController = ({
         const { unitResults, cycles } = await loadResultsWithRounds({ results: resultsService, cycles: { listCycles }, scope });
         return { ...unitResults, cycles };
     }),
+    openUnitWorkspaceController: createJsonHandler(200, ({ req }) => workspaceService.open({
+        req,
+        ...unitScope(req),
+        unitKey: req.query.unitKey,
+        allStandards: req.query.allStandards === 'true',
+        viewSources: req.query.sources,
+        viewPeriod: req.query.period
+    })),
     getClassResultsController: createJsonHandler(200, ({ req }) => resultsService.getClassResults({
         req,
         ...unitScope(req),
@@ -448,6 +458,7 @@ export const {
     removeUnitResourceController: removeUnitResource,
     listGradebookAssessmentsController: listGradebookAssessments,
     getUnitResultsController: getUnitResults,
+    openUnitWorkspaceController: openUnitWorkspace,
     getClassResultsController: getClassResults,
     getAdminSummaryController: getAdminSummary,
     getTeacherSummaryController: getTeacherSummary,

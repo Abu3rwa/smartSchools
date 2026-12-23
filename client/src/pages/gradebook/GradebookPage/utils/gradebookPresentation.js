@@ -97,6 +97,30 @@ export const getScaleBandForPercentage = (value, gradingScale = null) => {
     return bands.find((band) => percentage >= band.min && percentage <= band.max) || null;
 };
 
+/** True for the bottom band of the school's own scale, whatever letter it uses. */
+export const isLowestBand = (band, gradingScale = null) => {
+    if (!band) return false;
+    const bands = normalizeGradingScaleBands(gradingScale?.bands || gradingScale);
+    return band.grade === bands[bands.length - 1].grade;
+};
+
+// No reds: a red cell means the lowest band.
+const CATEGORY_TONES = {
+    Classwork: '#3b82f6',
+    Exam: '#8b5cf6',
+    Homework: '#10b981',
+    Quiz: '#f59e0b',
+    Test: '#06b6d4',
+    Project: '#84cc16'
+};
+const CUSTOM_CATEGORY_TONES = ['#6366f1', '#a16207', '#0f766e', '#a855f7'];
+
+export const OVERALL_TONE = '#475569';
+
+/** A known category keeps its colour every month; a school's own category takes one by position. */
+export const getCategoryTone = (category, index = 0) =>
+    CATEGORY_TONES[category] || CUSTOM_CATEGORY_TONES[index % CUSTOM_CATEGORY_TONES.length];
+
 export const formatAverageOutOfScale = (value, scale = 10) => {
     const average = Number(String(value ?? '').replace('%', '').trim());
     const max = Number(scale);

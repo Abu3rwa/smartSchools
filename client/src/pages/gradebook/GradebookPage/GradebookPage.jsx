@@ -11,10 +11,8 @@ import { selectSubjects } from '../../../store/slices/subjectSlice';
 import { selectTeacherProfile, selectUser } from '../../../store/slices/authSlice';
 import { selectCurrentAcademicYear } from '../../../store/slices/uiSlice';
 import { selectNotificationSending, sendClassDailyClassworkUpdate } from '../../../store/slices/notificationSlice';
-import { selectHasFeature } from '../../../store/slices/schoolFeaturesSlice';
 import GradebookHeader from './components/GradebookHeader';
 import GradebookTable from './components/GradebookTable';
-import GradebookSpreadsheet from './components/GradebookSpreadsheet';
 import AddGradesModal from './components/AddGradesModal';
 import ReteachTaskModal from './components/ReteachTaskModal';
 import DailyClassworkEmailModal from './components/DailyClassworkEmailModal';
@@ -56,9 +54,7 @@ const GradebookPage = ({
     const teacherProfile = useSelector(selectTeacherProfile);
     const academicYear = useSelector(selectCurrentAcademicYear);
     const notificationSending = useSelector(selectNotificationSending);
-    const hasSpreadsheet = useSelector((state) => selectHasFeature(state, 'gradebookSpreadsheet'));
 
-    const [viewMode, setViewMode] = useState('table');
     const [showDailyClassworkModal, setShowDailyClassworkModal] = useState(false);
     const [showQuickSchoolsModal, setShowQuickSchoolsModal] = useState(false);
     const [summaryLanguage, setSummaryLanguage] = useState(() => {
@@ -71,7 +67,6 @@ const GradebookPage = ({
         selectedMonth,
         setSelectedMonth,
         selectedSemester,
-        setSelectedSemester,
         grades,
         setGrades,
         gradingScale,
@@ -253,16 +248,11 @@ const GradebookPage = ({
                 notificationSending={notificationSending}
                 hasStudents={students.length > 0}
                 grades={grades}
-                viewMode={viewMode}
-                onViewModeChange={setViewMode}
-                hasSpreadsheet={hasSpreadsheet}
                 isEmbedded={isEmbedded}
                 selectedSubject={selectedSubject}
                 onSubjectChange={setSelectedSubject}
                 selectedMonth={selectedMonth}
                 onMonthChange={setSelectedMonth}
-                selectedSemester={selectedSemester}
-                onSemesterChange={setSelectedSemester}
                 subjects={availableSubjects}
                 months={MONTHS}
                 availableClasses={availableClasses}
@@ -276,32 +266,24 @@ const GradebookPage = ({
                 hasGrades={grades.length > 0}
             />
 
-            {viewMode === 'spreadsheet' && hasSpreadsheet ? (
-                <GradebookSpreadsheet
-                    selectedSubject={selectedSubject}
-                    selectedSemester={selectedSemester}
+            <div className="grades-content">
+                <GradebookTable
+                    loading={loading}
+                    error={loadError}
+                    students={students}
+                    grades={grades}
+                    gradingScale={gradingScale}
+                    dynamicCategories={dynamicCategories}
+                    categoryScales={categoryScales}
+                    processedData={processedData}
+                    selectedCategoryFilter={selectedCategoryFilter}
+                    selectedMonth={selectedMonth}
+                    onOpenAIModal={handleOpenAIModal}
+                    onOpenLearningTrace={handleOpenLearningTrace}
+                    onAddGrades={handleOpenAddModal}
+                    onRetry={fetchGrades}
                 />
-            ) : (
-                <>
-                    <div className="grades-content">
-                        <GradebookTable
-                            loading={loading}
-                            error={loadError}
-                            students={students}
-                            grades={grades}
-                            gradingScale={gradingScale}
-                            dynamicCategories={dynamicCategories}
-                            categoryScales={categoryScales}
-                            processedData={processedData}
-                            selectedCategoryFilter={selectedCategoryFilter}
-                            onOpenAIModal={handleOpenAIModal}
-                            onOpenLearningTrace={handleOpenLearningTrace}
-                            onAddGrades={handleOpenAddModal}
-                            onRetry={fetchGrades}
-                        />
-                    </div>
-                </>
-            )}
+            </div>
 
             <AddGradesModal
                 open={showAddModal}

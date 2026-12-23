@@ -1,5 +1,6 @@
 import { createEvidenceRow } from './evidenceRow.js';
 import { deriveAssessmentKind, ASSESSMENT_KIND } from '../../../utils/assessmentKind.js';
+import { shareStandardAssignments } from './standardAssignmentsLoader.js';
 import { evidenceModeForType, rowFlagsForMode } from './evidenceSettings.js';
 import StandardAssignment from '../../../models/StandardAssignment.js';
 import PracticeAttempt from '../../../models/PracticeAttempt.js';
@@ -71,7 +72,8 @@ export const createStandardsPracticeEvidenceSource = ({
         academicYear,
         standardIds = [],
         studentIds = [],
-        evidence = null
+        evidence = null,
+        readAssignments = null
     }) => {
         const standardIdSet = new Set(standardIds.map(toId).filter(Boolean));
         const studentIdSet = new Set(studentIds.map(toId).filter(Boolean));
@@ -79,23 +81,9 @@ export const createStandardsPracticeEvidenceSource = ({
             return { rows: [], sources: [] };
         }
 
-        const assignments = await models.StandardAssignment.find({
-            school: schoolId,
-            class: classId,
-            subject: subjectId,
-            academicYear
-        })
-            .select('_id standard title assignedDate createdAt gradebookCategory generalTest practiceConfig')
-            .lean();
+        const { assignments, standardById } = await (readAssignments
+            || shareStandardAssignments({ models, schoolId, classId, subjectId, academicYear }))();
         if (assignments.length === 0) return { rows: [], sources: [] };
-
-        const standardRefs = [...new Set(assignments.map((assignment) => toId(assignment.standard)).filter(Boolean))];
-        const standardDocs = standardRefs.length
-            ? await models.Standard.find({ _id: { $in: standardRefs }, school: schoolId })
-                .select('_id category')
-                .lean()
-            : [];
-        const standardById = new Map(standardDocs.map((doc) => [toId(doc._id), doc]));
 
         const practices = [];
         const flagsByAssignmentId = new Map();

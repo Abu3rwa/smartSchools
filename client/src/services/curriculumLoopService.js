@@ -1,7 +1,21 @@
 import api from '../config/api';
 import { printEndpoint } from '../utils/printDocument';
+import { forgetRecentResults } from './recentCurriculumResults';
 
 const toData = (response) => response?.data?.data ?? {};
+
+// Results remembered before a change no longer hold after it.
+const savesChange = (method) => async (...request) => {
+    const response = await api[method](...request);
+    forgetRecentResults();
+    return response;
+};
+const write = {
+    post: savesChange('post'),
+    put: savesChange('put'),
+    patch: savesChange('patch'),
+    delete: savesChange('delete')
+};
 
 const scopeParams = ({ classId, subjectId, academicYear }) => {
     const params = { classId, subjectId };
@@ -23,7 +37,7 @@ export const curriculumLoopService = {
     },
 
     async linkUnitAssessment({ classId, subjectId, academicYear, unitKey, payload }) {
-        const response = await api.post(
+        const response = await write.post(
             `/curriculum-loop/units/${encodeURIComponent(unitKey)}/assessments`,
             payload,
             { params: scopeParams({ classId, subjectId, academicYear }) }
@@ -32,14 +46,14 @@ export const curriculumLoopService = {
     },
 
     async unlinkUnitAssessment({ unitKey, linkId }) {
-        const response = await api.delete(
+        const response = await write.delete(
             `/curriculum-loop/units/${encodeURIComponent(unitKey)}/assessments/${encodeURIComponent(linkId)}`
         );
         return toData(response);
     },
 
     async addUnitResource({ classId, subjectId, academicYear, unitKey, payload }) {
-        const response = await api.post(
+        const response = await write.post(
             `/curriculum-loop/units/${encodeURIComponent(unitKey)}/resources`,
             payload,
             { params: scopeParams({ classId, subjectId, academicYear }) }
@@ -48,7 +62,7 @@ export const curriculumLoopService = {
     },
 
     async removeUnitResource({ unitKey, resourceId }) {
-        const response = await api.delete(
+        const response = await write.delete(
             `/curriculum-loop/units/${encodeURIComponent(unitKey)}/resources/${encodeURIComponent(resourceId)}`
         );
         return toData(response);
@@ -77,7 +91,7 @@ export const curriculumLoopService = {
     },
 
     async setFormQuestionTags({ classId, subjectId, academicYear, assignmentId, tags }) {
-        const response = await api.put(
+        const response = await write.put(
             `/curriculum-loop/form-assessments/${encodeURIComponent(assignmentId)}/standards`,
             { tags },
             { params: scopeParams({ classId, subjectId, academicYear }) }
@@ -101,11 +115,23 @@ export const curriculumLoopService = {
     },
 
     async setAssessmentTags({ classId, subjectId, academicYear, assessmentGroupId, standards }) {
-        const response = await api.put(
+        const response = await write.put(
             `/curriculum-loop/gradebook-assessments/${encodeURIComponent(assessmentGroupId)}/standards`,
             { standards },
             { params: scopeParams({ classId, subjectId, academicYear }) }
         );
+        return toData(response);
+    },
+
+    /** The unit list and one unit's results together; `openResults` reads the answer. */
+    async openWorkspace({ classId, subjectId, academicYear, unitKey = '', allStandards = false, sources = null, period = '' }) {
+        const params = scopeParams({ classId, subjectId, academicYear });
+        if (unitKey) params.unitKey = unitKey;
+        if (allStandards) params.allStandards = true;
+        if (sources) params.sources = sources;
+        if (period) params.period = period;
+        // Its caller tries again in two steps, which report their own errors.
+        const response = await api.get('/curriculum-loop/workspace', { params, skipErrorToast: true });
         return toData(response);
     },
 
@@ -159,7 +185,7 @@ export const curriculumLoopService = {
     },
 
     async getLiveGroupMembers({ classId, subjectId, academicYear, unitKey, standardId, studentIds }) {
-        const response = await api.post(
+        const response = await write.post(
             `/curriculum-loop/units/${encodeURIComponent(unitKey)}/standards/${encodeURIComponent(standardId)}/live-group-members`,
             { studentIds },
             { params: scopeParams({ classId, subjectId, academicYear }) }
@@ -175,7 +201,7 @@ export const curriculumLoopService = {
     },
 
     async setCurrentUnit({ mapId, unitKey }) {
-        const response = await api.put(
+        const response = await write.put(
             `/curriculum-loop/maps/${encodeURIComponent(mapId)}/current-unit`,
             { unitKey }
         );
@@ -183,7 +209,7 @@ export const curriculumLoopService = {
     },
 
     async createReteachCycle({ classId, subjectId, academicYear, payload }) {
-        const response = await api.post('/curriculum-loop/reteach-cycles', payload, {
+        const response = await write.post('/curriculum-loop/reteach-cycles', payload, {
             params: scopeParams({ classId, subjectId, academicYear })
         });
         return toData(response);
@@ -206,7 +232,7 @@ export const curriculumLoopService = {
     },
 
     async sendStudentMessages({ cycleId, kind, studentIds }) {
-        const response = await api.post(
+        const response = await write.post(
             `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}/student-messages`,
             { kind, studentIds },
             { skipErrorToast: true }
@@ -232,7 +258,7 @@ export const curriculumLoopService = {
     },
 
     async writeQuestions({ scope, studentIds, count, language, avoid }) {
-        const response = await api.post(
+        const response = await write.post(
             '/curriculum-loop/respond/questions',
             { studentIds, count, language, avoid },
             { params: scope, skipErrorToast: true, timeout: 120000 }
@@ -241,7 +267,7 @@ export const curriculumLoopService = {
     },
 
     async writeTeaching({ scope, studentIds, language }) {
-        const response = await api.post(
+        const response = await write.post(
             '/curriculum-loop/respond/teaching',
             { studentIds, language },
             { params: scope, skipErrorToast: true, timeout: 120000 }
@@ -250,7 +276,7 @@ export const curriculumLoopService = {
     },
 
     async sendPractice({ scope, payload }) {
-        const response = await api.post('/curriculum-loop/respond', payload, {
+        const response = await write.post('/curriculum-loop/respond', payload, {
             params: scope,
             skipErrorToast: true,
             timeout: 60000
@@ -259,7 +285,7 @@ export const curriculumLoopService = {
     },
 
     async assessStudents({ scope, payload }) {
-        const response = await api.post('/curriculum-loop/respond/assess', payload, {
+        const response = await write.post('/curriculum-loop/respond/assess', payload, {
             params: scope,
             skipErrorToast: true,
             timeout: 60000
@@ -268,7 +294,7 @@ export const curriculumLoopService = {
     },
 
     async saveSupportLesson({ scope, payload }) {
-        const response = await api.post('/curriculum-loop/respond/live-lesson', payload, {
+        const response = await write.post('/curriculum-loop/respond/live-lesson', payload, {
             params: scope,
             skipErrorToast: true,
             timeout: 60000
@@ -277,7 +303,7 @@ export const curriculumLoopService = {
     },
 
     async addQuickCheck({ roundId, questions, title }) {
-        const response = await api.post(
+        const response = await write.post(
             `/curriculum-loop/reteach-cycles/${encodeURIComponent(roundId)}/quick-check`,
             { questions, title },
             { skipErrorToast: true }
@@ -286,7 +312,7 @@ export const curriculumLoopService = {
     },
 
     async withdrawPractice({ roundId, closeForOthers = false }) {
-        const response = await api.post(
+        const response = await write.post(
             `/curriculum-loop/reteach-cycles/${encodeURIComponent(roundId)}/withdraw`,
             { closeForOthers },
             { skipErrorToast: true }
@@ -295,7 +321,7 @@ export const curriculumLoopService = {
     },
 
     async addRoundStudents({ roundId, studentIds }) {
-        const response = await api.post(
+        const response = await write.post(
             `/curriculum-loop/reteach-cycles/${encodeURIComponent(roundId)}/students`,
             { studentIds },
             { skipErrorToast: true }
@@ -319,7 +345,7 @@ export const curriculumLoopService = {
     async attachReteachAction({ cycleId, type, refId, refModel }) {
         const action = { type, refId };
         if (refModel) action.refModel = refModel;
-        const response = await api.patch(
+        const response = await write.patch(
             `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}`,
             { action }
         );
@@ -341,7 +367,7 @@ export const curriculumLoopService = {
     },
 
     async closeReteachCycle({ cycleId }) {
-        const response = await api.patch(
+        const response = await write.patch(
             `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}`,
             { status: 'closed' }
         );
@@ -352,7 +378,7 @@ export const curriculumLoopService = {
         const payload = {};
         if (note !== undefined) payload.note = note;
         if (followUpDate !== undefined) payload.followUpDate = followUpDate;
-        const response = await api.patch(
+        const response = await write.patch(
             `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}`,
             payload
         );
@@ -360,7 +386,7 @@ export const curriculumLoopService = {
     },
 
     async undoReteachCycle({ cycleId }) {
-        const response = await api.patch(
+        const response = await write.patch(
             `/curriculum-loop/reteach-cycles/${encodeURIComponent(cycleId)}`,
             { status: 'undone' }
         );
@@ -368,7 +394,7 @@ export const curriculumLoopService = {
     },
 
     async setAsideStandardEvidence({ classId, subjectId, academicYear, payload }) {
-        const response = await api.post(
+        const response = await write.post(
             '/curriculum-loop/set-asides',
             payload,
             { params: scopeParams({ classId, subjectId, academicYear }) }
@@ -377,12 +403,12 @@ export const curriculumLoopService = {
     },
 
     async restoreStandardEvidence({ id }) {
-        const response = await api.delete(`/curriculum-loop/set-asides/${encodeURIComponent(id)}`);
+        const response = await write.delete(`/curriculum-loop/set-asides/${encodeURIComponent(id)}`);
         return toData(response);
     },
 
     async flagStandardQuestion({ classId, subjectId, academicYear, payload }) {
-        const response = await api.post(
+        const response = await write.post(
             '/curriculum-loop/question-flags',
             payload,
             { params: scopeParams({ classId, subjectId, academicYear }) }
@@ -391,12 +417,12 @@ export const curriculumLoopService = {
     },
 
     async unflagStandardQuestion({ id }) {
-        const response = await api.delete(`/curriculum-loop/question-flags/${encodeURIComponent(id)}`);
+        const response = await write.delete(`/curriculum-loop/question-flags/${encodeURIComponent(id)}`);
         return toData(response);
     },
 
     async acceptStandardAnswer({ classId, subjectId, academicYear, standardId, questionKey, questionText, answer, reason }) {
-        const response = await api.post(
+        const response = await write.post(
             `/curriculum-loop/standards/${encodeURIComponent(standardId)}/accept-answer`,
             { questionKey, questionText, answer, ...(reason ? { reason } : {}) },
             { params: scopeParams({ classId, subjectId, academicYear }) }
@@ -405,7 +431,7 @@ export const curriculumLoopService = {
     },
 
     async saveTeacherCheck({ classId, subjectId, academicYear, payload }) {
-        const response = await api.put(
+        const response = await write.put(
             '/curriculum-loop/teacher-checks',
             payload,
             { params: scopeParams({ classId, subjectId, academicYear }) }
@@ -421,19 +447,19 @@ export const curriculumLoopService = {
 
     async polishUnitNarrative({ classId, subjectId, academicYear, unitKey, lang = 'en' }) {
         const params = { ...scopeParams({ classId, subjectId, academicYear }), unitKey, lang };
-        const response = await api.post('/curriculum-loop/narrative/polish', {}, { params });
+        const response = await write.post('/curriculum-loop/narrative/polish', {}, { params });
         return toData(response);
     },
 
     async acceptUnitNarrative({ classId, subjectId, academicYear, unitKey, lang = 'en', template }) {
         const params = { ...scopeParams({ classId, subjectId, academicYear }), unitKey, lang };
-        const response = await api.post('/curriculum-loop/narrative/accept', { template }, { params });
+        const response = await write.post('/curriculum-loop/narrative/accept', { template }, { params });
         return toData(response);
     },
 
     async saveStudentNarrative({ classId, subjectId, academicYear, unitKey, lang = 'en', studentId, nextStep, phraseKey }) {
         const params = { ...scopeParams({ classId, subjectId, academicYear }), unitKey, lang };
-        const response = await api.put(
+        const response = await write.put(
             `/curriculum-loop/narrative/students/${encodeURIComponent(studentId)}`,
             { nextStep, phraseKey },
             { params }
@@ -469,7 +495,7 @@ export const curriculumLoopService = {
     },
 
     async setLevelOverride({ classId, subjectId, academicYear, standardId, studentId, level, reason }) {
-        const response = await api.put(
+        const response = await write.put(
             `/curriculum-loop/standards/${encodeURIComponent(standardId)}/students/${encodeURIComponent(studentId)}/level-override`,
             { level, reason },
             { params: scopeParams({ classId, subjectId, academicYear }) }
@@ -478,7 +504,7 @@ export const curriculumLoopService = {
     },
 
     async clearLevelOverride({ classId, subjectId, academicYear, standardId, studentId }) {
-        const response = await api.delete(
+        const response = await write.delete(
             `/curriculum-loop/standards/${encodeURIComponent(standardId)}/students/${encodeURIComponent(studentId)}/level-override`,
             { params: scopeParams({ classId, subjectId, academicYear }) }
         );
@@ -494,7 +520,7 @@ export const curriculumLoopService = {
     },
 
     async setAssessmentScores({ classId, subjectId, academicYear, assessmentGroupId, entries }) {
-        const response = await api.put(
+        const response = await write.put(
             `/curriculum-loop/gradebook-assessments/${encodeURIComponent(assessmentGroupId)}/scores`,
             { entries },
             { params: scopeParams({ classId, subjectId, academicYear }) }
@@ -503,12 +529,12 @@ export const curriculumLoopService = {
     },
 
     async previewMapCsvImport(mapId, payload) {
-        const response = await api.post(`/curriculum-maps/${mapId}/import/csv/preview`, payload);
+        const response = await write.post(`/curriculum-maps/${mapId}/import/csv/preview`, payload);
         return toData(response);
     },
 
     async applyMapCsvImport(mapId, payload) {
-        const response = await api.post(`/curriculum-maps/${mapId}/import/csv/apply`, payload);
+        const response = await write.post(`/curriculum-maps/${mapId}/import/csv/apply`, payload);
         return toData(response);
     }
 };

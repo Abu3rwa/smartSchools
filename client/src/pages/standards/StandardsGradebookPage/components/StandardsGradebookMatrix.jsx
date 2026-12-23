@@ -1,5 +1,7 @@
+import { HiOutlineChevronLeft, HiOutlineChevronRight } from 'react-icons/hi2';
 import { useTranslation } from 'react-i18next';
 import GradebookCell from './GradebookCell';
+import useStandardsColumnScroll from '../hooks/useStandardsColumnScroll';
 import { getScaleBgColor, getScaleColor } from '../../../../utils/sbrScaleUtils';
 
 const StandardsGradebookMatrix = ({
@@ -12,6 +14,8 @@ const StandardsGradebookMatrix = ({
   onPageChange,
 }) => {
   const { t } = useTranslation(['standardsGradebook']);
+  const { scrollerRef, range, scrollStandards } = useStandardsColumnScroll(standards);
+  const hasHiddenStandards = range.hasPrevious || range.hasNext;
 
   if (!standards.length && !students.length) {
     return (
@@ -37,7 +41,27 @@ const StandardsGradebookMatrix = ({
   }
 
   return (
-    <section className="gb-matrix-wrap">
+    <>
+      {hasHiddenStandards && (
+        <div className="gb-columns-nav">
+          <span aria-live="polite">
+            {t('standardsGradebook:matrix.standardsRange', {
+              from: range.first,
+              to: range.last,
+              total: standards.length,
+            })}
+          </span>
+          <button type="button" onClick={() => scrollStandards(-1)} disabled={!range.hasPrevious}>
+            <HiOutlineChevronLeft aria-hidden="true" />
+            {t('standardsGradebook:matrix.previousStandards')}
+          </button>
+          <button type="button" onClick={() => scrollStandards(1)} disabled={!range.hasNext}>
+            {t('standardsGradebook:matrix.nextStandards')}
+            <HiOutlineChevronRight aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      <section className="gb-matrix-wrap" ref={scrollerRef}>
       <div className="gb-matrix-scroll">
         <table
           className="gb-matrix"
@@ -164,7 +188,8 @@ const StandardsGradebookMatrix = ({
           </button>
         </div>
       )}
-    </section>
+      </section>
+    </>
   );
 };
 

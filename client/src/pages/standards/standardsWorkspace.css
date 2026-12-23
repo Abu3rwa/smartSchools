@@ -100,6 +100,20 @@
     white-space: nowrap;
 }
 
+.standards-controls__export {
+    display: flex;
+    gap: 6px;
+}
+
+.standards-controls__export .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px;
+    white-space: nowrap;
+}
+
 /* Shared cell primitives. */
 .standards-pill {
     display: inline-flex;

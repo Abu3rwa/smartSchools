@@ -13,6 +13,7 @@ import {
     removeUnitResource,
     listGradebookAssessments,
     getUnitResults,
+    openUnitWorkspace,
     getClassResults,
     getAdminSummary,
     getTeacherSummary,
@@ -143,6 +144,13 @@ router.get(
     '/units/:unitKey/results',
     validateRequestSchema({ paramsSchema: unitKeyParamSchema, querySchema: curriculumUnitsQuerySchema }),
     getUnitResults
+);
+
+// The unit list and one unit's results together, for opening Academic Excellence.
+router.get(
+    '/workspace',
+    validateRequestSchema({ querySchema: curriculumUnitsQuerySchema }),
+    openUnitWorkspace
 );
 
 // "All standards" view (Q2): the same evidence engine without a unit filter.

@@ -3830,6 +3830,17 @@ tbody .ae-student-col {
   outline-offset: 2px;
 }
 
+.ae-updating-note {
+  margin: 0;
+  padding: 0.4rem 0.9rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.ae-updating-note:empty {
+  padding: 0;
+}
+
 .ae-empty-note {
   display: flex;
   flex-wrap: wrap;

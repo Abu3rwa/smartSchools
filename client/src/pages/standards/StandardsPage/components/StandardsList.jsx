@@ -9,6 +9,7 @@ import LoadingState from './LoadingState';
 const StandardsList = ({
     loading,
     filteredStandards,
+    pageStandards,
     isAdmin,
     onEdit,
     onDelete,
@@ -21,8 +22,13 @@ const StandardsList = ({
 }) => {
     const { t } = useTranslation(['standards']);
     const selectedSet = new Set(selectedStandardIds.map(String));
-    const visibleIds = filteredStandards.map((standard) => String(standard._id));
+    const visibleIds = pageStandards.map((standard) => String(standard._id));
     const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedSet.has(id));
+
+    const matchingIds = filteredStandards.map((standard) => String(standard._id));
+    const canSelectAllMatching = allVisibleSelected
+        && matchingIds.length > visibleIds.length
+        && !matchingIds.every((id) => selectedSet.has(id));
 
     const toggleStandard = (id) => {
         const idString = String(id);
@@ -39,6 +45,17 @@ const StandardsList = ({
     const bulkActions = isAdmin && selectedStandardIds.length > 0 && (
         <div className="standards-bulk-actions">
             <span>{t('standards:list.selectedCount', { count: selectedStandardIds.length })}</span>
+            {canSelectAllMatching && (
+                <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => onSelectedStandardIdsChange([
+                        ...new Set([...selectedStandardIds.map(String), ...matchingIds])
+                    ])}
+                >
+                    {t('standards:list.selectAllMatching', { count: matchingIds.length })}
+                </button>
+            )}
             <button type="button" className="btn btn-danger" onClick={onBulkDelete} disabled={bulkDeleting}>
                 <HiOutlineTrash />
                 {t(bulkDeleting ? 'standards:toasts.deletingBulk' : 'standards:actions.deleteSelected')}
@@ -98,10 +115,10 @@ const StandardsList = ({
                     </tr>
                 </thead>
                 <tbody>
-                    {filteredStandards.map((standard) => (
+                    {pageStandards.map((standard) => (
                         <tr key={standard._id}>
                             {isAdmin && (
-                                <td>
+                                <td className="standards-table__check">
                                     <input
                                         type="checkbox"
                                         checked={selectedSet.has(String(standard._id))}
@@ -115,13 +132,13 @@ const StandardsList = ({
                                 <div className="standards-table__standard">
                                     <span className="standards-table__name">{standard.name}</span>
                                     {standard.description ? (
-                                        <span className="standards-table__desc" title={standard.description}>
+                                        <span className="standards-table__desc">
                                             {standard.description}
                                         </span>
                                     ) : null}
                                 </div>
                             </td>
-                            <td>
+                            <td className="standards-table__meta">
                                 <div className="standards-meta-cell">
                                     <span>{standard.subject?.name || t('standards:common.empty')}</span>
                                     <span className="standards-meta-cell__sub">

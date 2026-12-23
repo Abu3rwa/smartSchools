@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useState } from 'react';
+import { lazy, Suspense, useCallback, useRef, useState } from 'react';
 import { HiOutlinePlus } from 'react-icons/hi2';
 import { useTranslation } from 'react-i18next';
 import StandardsPageHeader from './components/StandardsPageHeader';
@@ -8,7 +8,11 @@ import StandardsList from './components/StandardsList';
 import LoadingState from './components/LoadingState';
 import StandardModal from './components/StandardModal';
 import StandardsImportTab from './components/StandardsImportTab';
+import TablePagination from '../../../components/common/TablePagination';
 import useStandardsPageData from './hooks/useStandardsPageData';
+import useStandardsPaging from './hooks/useStandardsPaging';
+import useStandardsExport from './hooks/useStandardsExport';
+import { STANDARDS_PAGE_SIZE_OPTIONS } from './utils/standardsPaging';
 import { STANDARDS_PAGE_TABS } from './constants';
 import '../standardsWorkspace.css';
 import './StandardsPage.css';
@@ -68,6 +72,17 @@ const StandardsPage = () => {
     } = useStandardsPageData();
 
     const hasActiveFilters = Boolean(searchTerm || filterClass || filterSubject || filterGrade);
+    const listTopRef = useRef(null);
+    const paging = useStandardsPaging(
+        filteredStandards,
+        JSON.stringify([searchTerm, filterClass, filterSubject, filterGrade])
+    );
+    const { handleExportCsv, handlePrint, printing } = useStandardsExport(filteredStandards);
+
+    const handlePageChange = (page) => {
+        paging.setPage(page);
+        listTopRef.current?.scrollIntoView({ block: 'start' });
+    };
 
     const tabSubtitles = {
         [STANDARDS_PAGE_TABS.list]: t('standards:header.subtitle'),
@@ -133,10 +148,16 @@ const StandardsPage = () => {
                         onClearFilters={handleClearFilters}
                         shownCount={filteredStandards.length}
                         totalCount={totalStandards}
+                        onExportCsv={handleExportCsv}
+                        onPrint={handlePrint}
+                        exportDisabled={loading || filteredStandards.length === 0}
+                        printing={printing}
                     />
+                    <div ref={listTopRef} className="standards-list-top" />
                     <StandardsList
                         loading={loading}
                         filteredStandards={filteredStandards}
+                        pageStandards={paging.pageStandards}
                         isAdmin={isAdmin}
                         onEdit={handleEdit}
                         onDelete={handleDelete}
@@ -147,6 +168,18 @@ const StandardsPage = () => {
                         hasActiveFilters={hasActiveFilters}
                         onClearFilters={handleClearFilters}
                     />
+                    {!loading && (
+                        <TablePagination
+                            idPrefix="standards-list-pagination"
+                            page={paging.page}
+                            pageSize={paging.pageSize}
+                            totalItems={filteredStandards.length}
+                            totalPages={paging.totalPages}
+                            pageSizeOptions={STANDARDS_PAGE_SIZE_OPTIONS}
+                            onPageChange={handlePageChange}
+                            onPageSizeChange={paging.setPageSize}
+                        />
+                    )}
                 </>
             )}
 

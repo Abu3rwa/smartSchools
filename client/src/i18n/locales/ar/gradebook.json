@@ -46,6 +46,7 @@
     "Homework": "واجب",
     "Test": "اختبار",
     "Quiz": "اختبار قصير",
+    "Exam": "امتحان",
     "Project": "مشروع",
     "Custom": "مخصص"
   },
@@ -62,7 +63,9 @@
     "columns": {
       "student": "الطالب",
       "categoryAvg": "{{category}} (متوسط /{{max}})",
-      "overallAvg": "الإجمالي (متوسط /10)"
+      "overallAvg": "الإجمالي (متوسط /10)",
+      "overall": "الإجمالي",
+      "outOf": "من {{max}}"
     },
     "generateProgressReport": "إنشاء تقرير التقدم",
     "openLearningTrace": "فتح أثر التعلم",
@@ -79,7 +82,16 @@
     "loadError": "تعذّر تحميل درجات هذا الفصل.",
     "noGradesHint": "لم تُسجَّل أي درجات لهذه المادة في هذا الشهر بعد.",
     "assessmentsCount": "عدد التقييمات: {{n}}",
-    "showAssessments": "عرض تقييمات {{name}}",
+    "partlyAssessed": "{{n}} من {{total}}",
+    "studentActions": "إجراءات {{name}}",
+    "viewAssessments": "عرض التقييمات",
+    "openAssessments": "{{name}}، {{category}}: {{average}}. عرض التقييمات",
+    "allAssessments": "كل التقييمات",
+    "assessmentsList": "التقييمات",
+    "average": "المتوسط",
+    "closeAssessments": "إغلاق",
+    "copyComments": "نسخ التعليقات",
+    "commentsCopied": "تم نسخ التعليقات",
     "noAssessments": "لا توجد تقييمات مسجلة لهذا الطالب في هذا الشهر.",
     "untitledAssessment": "بدون عنوان",
     "noMatches": "لا يوجد طلاب مطابقون لهذه التصفية.",

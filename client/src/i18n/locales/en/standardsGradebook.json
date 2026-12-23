@@ -115,6 +115,9 @@
     "counts": "Standards: {{standards}} · Students: {{students}}"
   },
   "matrix": {
+    "standardsRange": "Showing standards {{from}}–{{to}} of {{total}}",
+    "previousStandards": "Previous standards",
+    "nextStandards": "Next standards",
     "classAverage": "Class Average",
     "notAssessed": "Not assessed",
     "selectClassSubject": "Select a class and subject to view the gradebook.",

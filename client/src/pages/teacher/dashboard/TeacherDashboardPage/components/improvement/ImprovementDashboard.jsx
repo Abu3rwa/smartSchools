@@ -118,8 +118,6 @@ const ImprovementDashboard = () => {
 
     return (
         <div className="tdash ti">
-            <div className="ti-glow" aria-hidden="true"><i /><i /><i /></div>
-
             <ImprovementHeader
                 firstName={user?.firstName || tFallback('teacherName')}
                 dateLabel={getTodayLabel(locale)}

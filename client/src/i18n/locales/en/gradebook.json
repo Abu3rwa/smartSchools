@@ -46,6 +46,7 @@
     "Homework": "Homework",
     "Test": "Test",
     "Quiz": "Quiz",
+    "Exam": "Exam",
     "Project": "Project",
     "Custom": "Custom"
   },
@@ -62,7 +63,9 @@
     "columns": {
       "student": "Student",
       "categoryAvg": "{{category}} (Avg /{{max}})",
-      "overallAvg": "Overall (Avg /10)"
+      "overallAvg": "Overall (Avg /10)",
+      "overall": "Overall",
+      "outOf": "out of {{max}}"
     },
     "generateProgressReport": "Generate Progress Report",
     "openLearningTrace": "Open learning trace",
@@ -79,7 +82,16 @@
     "loadError": "Could not load grades for this class.",
     "noGradesHint": "No grades have been recorded for this subject and month yet.",
     "assessmentsCount": "{{n}} assessed",
-    "showAssessments": "Show assessments for {{name}}",
+    "partlyAssessed": "{{n}} of {{total}} marked",
+    "studentActions": "Actions for {{name}}",
+    "viewAssessments": "Show assessments",
+    "openAssessments": "{{name}}, {{category}}: {{average}}. Show assessments",
+    "allAssessments": "All assessments",
+    "assessmentsList": "Assessments",
+    "average": "Average",
+    "closeAssessments": "Close",
+    "copyComments": "Copy comments",
+    "commentsCopied": "Comments copied",
     "noAssessments": "No assessments recorded for this student this month.",
     "untitledAssessment": "Untitled",
     "noMatches": "No students match this filter.",

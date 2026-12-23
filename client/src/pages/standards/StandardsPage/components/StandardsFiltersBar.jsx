@@ -1,4 +1,4 @@
-import { HiOutlineSearch, HiOutlineXCircle } from 'react-icons/hi';
+import { HiOutlineDownload, HiOutlinePrinter, HiOutlineSearch, HiOutlineXCircle } from 'react-icons/hi';
 import { useTranslation } from 'react-i18next';
 import { GRADE_LEVEL_OPTIONS } from '../constants';
 
@@ -16,7 +16,11 @@ const StandardsFiltersBar = ({
     hasActiveFilters = false,
     onClearFilters,
     shownCount = 0,
-    totalCount = 0
+    totalCount = 0,
+    onExportCsv,
+    onPrint,
+    exportDisabled = false,
+    printing = false
 }) => {
     const { t } = useTranslation(['standards']);
 
@@ -77,6 +81,28 @@ const StandardsFiltersBar = ({
             <span className="standards-controls__count" aria-live="polite">
                 {t('standards:filters.resultCount', { shown: shownCount, total: totalCount })}
             </span>
+            <div className="standards-controls__export" role="group" aria-label={t('standards:export.label')}>
+                <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={onExportCsv}
+                    disabled={exportDisabled}
+                    title={t('standards:export.csvHint', { count: shownCount })}
+                >
+                    <HiOutlineDownload aria-hidden="true" />
+                    {t('standards:export.csv')}
+                </button>
+                <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={onPrint}
+                    disabled={exportDisabled || printing}
+                    title={t('standards:export.printHint', { count: shownCount })}
+                >
+                    <HiOutlinePrinter aria-hidden="true" />
+                    {t('standards:export.print')}
+                </button>
+            </div>
         </div>
     );
 };

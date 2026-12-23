@@ -11,10 +11,13 @@ import { googleFormEvidenceSource } from './googleFormEvidenceSource.js';
 import { inAppQuizEvidenceSource } from './inAppQuizEvidenceSource.js';
 import { liveLessonEvidenceSource } from './liveLessonEvidenceSource.js';
 import { teacherCheckEvidenceSource } from './teacherCheckEvidenceSource.js';
+import { shareStandardAssignments } from './standardAssignmentsLoader.js';
 import { setAsideKeyOf } from '../setAsideKey.js';
 import { applyQuestionFlagsToRow } from './questionFlags.js';
 import StandardEvidenceSetAside from '../../../models/StandardEvidenceSetAside.js';
 import StandardQuestionFlag from '../../../models/StandardQuestionFlag.js';
+import StandardAssignment from '../../../models/StandardAssignment.js';
+import Standard from '../../../models/Standard.js';
 
 const toId = (value) => (value ? String(value) : '');
 
@@ -58,8 +61,13 @@ export const createCollectUnitEvidence = ({
     teacherCheckSource = teacherCheckEvidenceSource,
     loadRoster = listClassStudents,
     evidenceSettingsLoader = getEffectiveEvidenceSettings,
-    models = { CurriculumUnitAssessment, StandardEvidenceSetAside, StandardQuestionFlag }
+    models = { CurriculumUnitAssessment, StandardEvidenceSetAside, StandardQuestionFlag, StandardAssignment, Standard }
 } = {}) => {
+    /**
+     * `includesDate` keeps only the work of one period, and may be a promise.
+     * `onStudents` is told the class list as soon as it is known, so the caller
+     * can load more about those students while the evidence is read.
+     */
     const collectUnitEvidence = async ({
         schoolId,
         classId,
@@ -68,7 +76,8 @@ export const createCollectUnitEvidence = ({
         unit,
         school = null,
         studentIds: onlyStudentIds = null,
-        includesDate = null
+        includesDate: periodFilter = null,
+        onStudents = null
     }) => {
         const standards = getUnitStandards(unit);
         const standardIds = standards.map((standard) => toId(standard.id)).filter(Boolean);
@@ -88,6 +97,7 @@ export const createCollectUnitEvidence = ({
                 name: [student.firstName, student.lastName].filter(Boolean).join(' ').trim()
             }));
         const studentIds = students.map((student) => student.id).filter(Boolean);
+        onStudents?.(students);
 
         if (standardIds.length === 0 || studentIds.length === 0) {
             return { standards, students, rows: [], analysisRows: [], sources: [], questionFlags: [] };
@@ -103,10 +113,12 @@ export const createCollectUnitEvidence = ({
             standardIds,
             studentIds,
             evidence,
-            academicYearDateRange
+            academicYearDateRange,
+            readAssignments: shareStandardAssignments({ models, schoolId, classId, subjectId, academicYear })
         };
 
-        const [testResult, practiceResult, quizResult, formResult, inAppQuizResult, liveLessonResult, teacherCheckResult, setAsides, links, questionFlags] = await Promise.all([
+        const [includesDate, testResult, practiceResult, quizResult, formResult, inAppQuizResult, liveLessonResult, teacherCheckResult, setAsides, links, questionFlags] = await Promise.all([
+            periodFilter,
             testSource.collect(scope),
             practiceSource.collect(scope),
             quizSource.collect(scope),

@@ -95,7 +95,9 @@ export const buildUnitSummaries = (map = {}) => (Array.isArray(map?.sections) ? 
  * Units of the current map for (class, subject, year), applying the same
  * visibility rule as GET /api/curriculum-maps/:mapId.
  */
-const loadCurrentMapForRequest = async ({ req, classId, subjectId, academicYear, unitKey = null, repository }) => {
+export const loadCurrentMapForRequest = async ({
+    req, classId, subjectId, academicYear, unitKey = null, repository = curriculumRepository
+}) => {
     const [map, teacherScope] = await Promise.all([
         repository.findCurrentMapUnits({ schoolId: req.schoolId, academicYear, classId, subjectId, unitKey }),
         req.user?.role === 'teacher'
@@ -116,12 +118,19 @@ const loadCurrentMapForRequest = async ({ req, classId, subjectId, academicYear,
     return map;
 };
 
+export const describeUnits = (map, academicYear) => (map
+    ? {
+        mapId: map._id,
+        academicYear: map.academicYear,
+        units: buildUnitSummaries(map),
+        currentUnitKey: String(map.currentUnitKey || '')
+    }
+    : { mapId: null, academicYear, units: [] });
+
 export const listCurrentUnits = async ({ req, repository = curriculumRepository }) => {
     const { classId, subjectId, academicYear } = req.query;
     const map = await loadCurrentMapForRequest({ req, classId, subjectId, academicYear, repository });
-    if (!map) return { mapId: null, academicYear, units: [] };
-
-    return { mapId: map._id, academicYear: map.academicYear, units: buildUnitSummaries(map), currentUnitKey: String(map.currentUnitKey || '') };
+    return describeUnits(map, academicYear);
 };
 
 export const findUnit = (map, unitKey) => (Array.isArray(map?.sections) ? map.sections : [])

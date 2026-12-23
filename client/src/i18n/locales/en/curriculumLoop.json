@@ -260,6 +260,7 @@
     "subjectLabel": "Subject"
   },
   "unitResults": {
+    "updating": "Showing your last results. Updating…",
     "tab": "Unit results",
     "title": "Unit results",
     "subtitle": "Standards mastery for this unit, with a suggested next step per standard.",

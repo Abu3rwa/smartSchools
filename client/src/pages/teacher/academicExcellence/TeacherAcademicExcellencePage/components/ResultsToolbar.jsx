@@ -51,6 +51,9 @@ const ResultsToolbar = ({
           aria-label={t('screen.classLabel')}
           title={t('screen.classLabel')}
         >
+          {classOptions.length === 0 && (
+            <option value={selectedClassId}>{t('screen.loadingClasses')}</option>
+          )}
           {classOptions.map((option) => (
             <option key={option.id} value={option.id}>{option.label || option.name}</option>
           ))}

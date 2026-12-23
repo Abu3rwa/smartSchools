@@ -33,7 +33,8 @@
     }
   },
   "list": {
-    "selectAll": "تحديد جميع المعايير الظاهرة",
+    "selectAll": "تحديد جميع المعايير في هذه الصفحة",
+    "selectAllMatching": "تحديد كل النتائج المطابقة ({{count}})",
     "selectStandard": "تحديد المعيار {{code}}",
     "selectedCount": "تم تحديد {{count}} معايير",
     "empty": "لم يتم العثور على معايير",
@@ -52,6 +53,16 @@
     },
     "masteryValue": "{{threshold}}% / {{questions}} س",
     "tableLabel": "قائمة المعايير"
+  },
+  "export": {
+    "label": "تصدير المعايير",
+    "csv": "تصدير CSV",
+    "print": "طباعة / PDF",
+    "csvHint": "تنزيل المعايير المطابقة لعوامل التصفية ({{count}})",
+    "printHint": "طباعة المعايير المطابقة لعوامل التصفية أو حفظها بصيغة PDF ({{count}})",
+    "printSummary": "عدد المعايير: {{count}} · {{date}}",
+    "done": "تم تصدير المعايير ({{count}})",
+    "failed": "تعذر تصدير المعايير. يرجى المحاولة مرة أخرى."
   },
   "modal": {
     "editTitle": "تعديل المعيار",

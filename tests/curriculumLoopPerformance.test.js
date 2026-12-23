@@ -221,3 +221,68 @@ test('evidence collection merges a full year of rows under one second', async ()
     assert.deepEqual(callCounts, { loadRoster: 1, test: 1, practice: 1, quiz: 1, form: 1, inApp: 1, live: 1, teacherCheck: 1, settings: 1 });
     assert.ok(duration < TIME_BUDGET_MS, `evidence merge took ${duration.toFixed(1)} ms`);
 });
+
+test('tests, practice and quizzes share one read of the class assignments', async () => {
+    const reads = { assignments: 0, categories: 0 };
+    const noRows = { find: () => chain([]) };
+    const { collectUnitEvidence } = createCollectUnitEvidence({
+        formSource: { collect: async () => ({ rows: [], sources: [] }) },
+        quizSource: { collect: async () => ({ rows: [], sources: [] }) },
+        liveLessonSource: { collect: async () => ({ rows: [], sources: [] }) },
+        teacherCheckSource: { collect: async () => ({ rows: [], sources: [] }) },
+        evidenceSettingsLoader: async () => ({}),
+        loadRoster: async () => [{ _id: 'student-01', firstName: 'Student', lastName: 'One' }],
+        models: {
+            StandardAssignment: {
+                find: () => {
+                    reads.assignments += 1;
+                    return chain([{ _id: 'other', standard: 'standard-of-another-unit', practiceConfig: { sessionType: 'assessment' } }]);
+                }
+            },
+            Standard: {
+                find: () => {
+                    reads.categories += 1;
+                    return chain([{ _id: 'standard-of-another-unit', category: null }]);
+                }
+            },
+            StandardEvidenceSetAside: noRows,
+            CurriculumUnitAssessment: noRows,
+            StandardQuestionFlag: noRows
+        }
+    });
+
+    const collected = await collectUnitEvidence({
+        schoolId: 'school-1', classId: 'class-1', subjectId: 'subject-1', academicYear: '2026-2027', unit
+    });
+
+    assert.deepEqual(reads, { assignments: 1, categories: 1 });
+    assert.deepEqual(collected.rows, [], 'work on another unit stays out');
+});
+
+test('student flags load beside the evidence, for the same students', async () => {
+    let flaggedStudents = null;
+    const service = createUnitResultsService({
+        teachingStatusLoader: async () => null,
+        periodLoader: async () => ({ key: 'full_year', includes: null }),
+        models: { Standard: { find: () => chain([]) } },
+        loadUnit: async () => ({ map: { academicYear: '2026-2027' }, unit }),
+        evidenceLoader: async ({ onStudents }) => {
+            onStudents(students);
+            assert.deepEqual(flaggedStudents, students.map((student) => student.id));
+            return { students, rows: evidenceRows, sources: [] };
+        },
+        settingsLoader: async () => ({ wholeClassPercent: 50, individualMaxStudents: 3 }),
+        policyLoader: async () => ({}),
+        overrideLoader: async () => new Map(),
+        flagsLoader: async ({ studentIds }) => {
+            flaggedStudents = studentIds;
+            return new Map();
+        }
+    });
+    const scope = {
+        req: { schoolId: 'school-1', user: { _id: 'admin-1', role: 'admin' } },
+        classId: 'class-1', subjectId: 'subject-1', academicYear: '2026-2027', unitKey: 'unit-perf'
+    };
+    await service.getUnitResults(scope);
+    assert.equal(flaggedStudents.length, STUDENT_COUNT);
+});

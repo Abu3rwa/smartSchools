@@ -1,5 +1,6 @@
 import { createEvidenceRow } from './evidenceRow.js';
 import { deriveAssessmentKind, ASSESSMENT_KIND } from '../../../utils/assessmentKind.js';
+import { shareStandardAssignments } from './standardAssignmentsLoader.js';
 import StandardAssignment from '../../../models/StandardAssignment.js';
 import StandardsGradebookEntry from '../../../models/StandardsGradebookEntry.js';
 import PracticeAttempt from '../../../models/PracticeAttempt.js';
@@ -92,7 +93,8 @@ export const createStandardsTestEvidenceSource = ({
         subjectId,
         academicYear,
         standardIds = [],
-        studentIds = []
+        studentIds = [],
+        readAssignments = null
     }) => {
         const standardIdSet = new Set(standardIds.map(toId).filter(Boolean));
         const studentIdSet = new Set(studentIds.map(toId).filter(Boolean));
@@ -100,22 +102,9 @@ export const createStandardsTestEvidenceSource = ({
             return { rows: [], sources: [] };
         }
 
-        const assignments = await models.StandardAssignment.find({
-            school: schoolId,
-            class: classId,
-            subject: subjectId,
-            academicYear,
-            standard: { $in: [...standardIdSet] }
-        })
-            .select('_id standard title assignedDate createdAt practiceConfig generalTest')
-            .lean();
-
+        const { assignments, standardById } = await (readAssignments
+            || shareStandardAssignments({ models, schoolId, classId, subjectId, academicYear }))();
         if (assignments.length === 0) return { rows: [], sources: [] };
-
-        const standardDocs = await models.Standard.find({ _id: { $in: [...standardIdSet] }, school: schoolId })
-            .select('_id category')
-            .lean();
-        const standardById = new Map(standardDocs.map((doc) => [toId(doc._id), doc]));
 
         const tests = assignments
             .filter((assignment) => deriveKind(assignment, standardById.get(toId(assignment.standard)))

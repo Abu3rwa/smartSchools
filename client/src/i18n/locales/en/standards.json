@@ -33,7 +33,8 @@
     }
   },
   "list": {
-    "selectAll": "Select all visible standards",
+    "selectAll": "Select all standards on this page",
+    "selectAllMatching": "Select all {{count}} matching",
     "selectStandard": "Select standard {{code}}",
     "selectedCount": "{{count}} standards selected",
     "empty": "No standards found",
@@ -52,6 +53,16 @@
     },
     "masteryValue": "{{threshold}}% / {{questions}}q",
     "tableLabel": "Standards list"
+  },
+  "export": {
+    "label": "Export standards",
+    "csv": "Export CSV",
+    "print": "Print / PDF",
+    "csvHint": "Download the {{count}} standards that match your filters",
+    "printHint": "Print or save as PDF the {{count}} standards that match your filters",
+    "printSummary": "{{count}} standards · {{date}}",
+    "done": "{{count}} standards exported",
+    "failed": "Could not export the standards. Please try again."
   },
   "modal": {
     "editTitle": "Edit Standard",

@@ -11,8 +11,8 @@ import {
 } from 'react-icons/hi';
 import SectionCard from './SectionCard';
 import CardLink from './CardLink';
-import { SLOT_TONES, toneVar } from '../constants';
-import { WEEKDAY_KEYS, formatTime, getSlotState } from '../utils/teacherDashboardPresentation';
+import { subjectTones } from '../constants';
+import { WEEKDAY_KEYS, formatTime, getNextClass, getSlotState } from '../utils/teacherDashboardPresentation';
 
 const ScheduleSkeleton = () => (
     <div>
@@ -29,57 +29,66 @@ const ScheduleSkeleton = () => (
     </div>
 );
 
-const TodaySlots = ({ rows, nowMinutes, locale, t }) => (
-    <ul className="td-slots">
-        {rows.map((row, index) => {
-            const state = getSlotState(row, nowMinutes);
-            const tone = toneVar(SLOT_TONES[index % SLOT_TONES.length]);
-            const periodName = row._periodObj?.name
-                || row.period?.name
-                || t('dashboard:teacherDashboard.todaySchedule.periodFallback', { index: index + 1 });
-            const roomName = row.room?.name || row.room;
+const slotClass = (row, state, nextRow) => [
+    'td-slot',
+    state !== 'upcoming' && state,
+    row === nextRow && 'next',
+    !row.startTime && 'untimed'
+].filter(Boolean).join(' ');
 
-            return (
-                <li
-                    key={row._id || index}
-                    className={`td-slot${state === 'now' ? ' now' : ''}${state === 'past' ? ' past' : ''}`}
-                    style={{ '--tone': tone }}
-                >
-                    <div className="td-time">
-                        <bdi dir="ltr">
-                            <b>{formatTime(row.startTime, locale)}</b>
-                            <span>{formatTime(row.endTime, locale)}</span>
-                        </bdi>
-                    </div>
-                    <div className="td-rail">
-                        <i />
-                    </div>
-                    <div className="td-slotbody">
-                        <div className="td-slotline">
-                            <span className="td-slotsubject">{row.subject?.name || '—'}</span>
-                            <span className="td-chip">{periodName}</span>
-                            {state === 'now' && (
-                                <span className="td-nowtag">{t('dashboard:teacherDashboard.todaySchedule.now')}</span>
-                            )}
-                        </div>
-                        <div className="td-slotmeta">
-                            <HiOutlineAcademicCap size={12} />
-                            <b>{row.class?.name || '—'}</b>
-                            {roomName && (
-                                <>
-                                    <HiOutlineOfficeBuilding size={12} />
-                                    <span>{`${t('dashboard:teacherDashboard.todaySchedule.room')} ${roomName}`}</span>
-                                </>
-                            )}
-                        </div>
-                    </div>
-                </li>
-            );
-        })}
-    </ul>
-);
+const TodaySlots = ({ rows, nowMinutes, locale, toneOf, t }) => {
+    const nextRow = getNextClass(rows, nowMinutes)?.row;
+    return (
+        <ul className="td-slots">
+            {rows.map((row, index) => {
+                const state = getSlotState(row, nowMinutes);
+                const periodName = row._periodObj?.name
+                    || row.period?.name
+                    || t('dashboard:teacherDashboard.todaySchedule.periodFallback', { index: index + 1 });
+                const roomName = row.room?.name || row.room;
 
-const WeekStrip = ({ weekSchedule, today, locale, t }) => (
+                return (
+                    <li
+                        key={row._id || index}
+                        className={slotClass(row, state, nextRow)}
+                        style={{ '--tone': toneOf(row) }}
+                    >
+                        <div className="td-time">
+                            <bdi dir="ltr">
+                                <b>{formatTime(row.startTime, locale)}</b>
+                                <span>{formatTime(row.endTime, locale)}</span>
+                            </bdi>
+                        </div>
+                        <div className="td-rail">
+                            <i />
+                        </div>
+                        <div className="td-slotbody">
+                            <div className="td-slotline">
+                                <span className="td-slotsubject">{row.subject?.name || '—'}</span>
+                                <span className="td-chip">{periodName}</span>
+                                {state === 'now' && (
+                                    <span className="td-nowtag">{t('dashboard:teacherDashboard.todaySchedule.now')}</span>
+                                )}
+                            </div>
+                            <div className="td-slotmeta">
+                                <HiOutlineAcademicCap size={12} />
+                                <b>{row.class?.name || '—'}</b>
+                                {roomName && (
+                                    <>
+                                        <HiOutlineOfficeBuilding size={12} />
+                                        <span>{`${t('dashboard:teacherDashboard.todaySchedule.room')} ${roomName}`}</span>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    </li>
+                );
+            })}
+        </ul>
+    );
+};
+
+const WeekStrip = ({ weekSchedule, today, locale, toneOf, t }) => (
     <div className="td-week">
         {weekSchedule.map(({ day, rows }) => (
             <div className={`td-day${day === today ? ' today' : ''}`} key={day}>
@@ -95,7 +104,7 @@ const WeekStrip = ({ weekSchedule, today, locale, t }) => (
                             <div
                                 className="td-mini"
                                 key={row._id || index}
-                                style={{ '--tone': toneVar(SLOT_TONES[index % SLOT_TONES.length]) }}
+                                style={{ '--tone': toneOf(row) }}
                                 title={`${row.subject?.name || '—'} · ${row.class?.name || '—'} · ${formatTime(row.startTime, locale)}`}
                             >
                                 {`${row.subject?.name || '—'} · ${row.class?.name || '—'}`}
@@ -113,6 +122,7 @@ const TodayScheduleCard = ({ todaySchedule, weekSchedule, timetableLoading, time
     const [view, setView] = useState('today');
     const locale = i18n.resolvedLanguage || i18n.language;
     const today = new Date().getDay();
+    const toneOf = subjectTones(weekSchedule.flatMap(({ rows }) => rows));
 
     const tabs = (
         <div className="td-tabs" role="group" aria-label={t('dashboard:teacherDashboard.todaySchedule.title')}>
@@ -140,7 +150,7 @@ const TodayScheduleCard = ({ todaySchedule, weekSchedule, timetableLoading, time
             </div>
         );
     } else if (view === 'week') {
-        body = <WeekStrip weekSchedule={weekSchedule} today={today} locale={locale} t={t} />;
+        body = <WeekStrip weekSchedule={weekSchedule} today={today} locale={locale} toneOf={toneOf} t={t} />;
     } else if (todaySchedule.length === 0) {
         body = (
             <div className="td-empty">
@@ -153,7 +163,7 @@ const TodayScheduleCard = ({ todaySchedule, weekSchedule, timetableLoading, time
             </div>
         );
     } else {
-        body = <TodaySlots rows={todaySchedule} nowMinutes={nowMinutes} locale={locale} t={t} />;
+        body = <TodaySlots rows={todaySchedule} nowMinutes={nowMinutes} locale={locale} toneOf={toneOf} t={t} />;
     }
 
     const subtitle = timetableLoading || timetableError

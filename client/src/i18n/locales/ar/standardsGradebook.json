@@ -115,6 +115,9 @@
     "counts": "المعايير: {{standards}} · الطلاب: {{students}}"
   },
   "matrix": {
+    "standardsRange": "عرض المعايير {{from}}–{{to}} من {{total}}",
+    "previousStandards": "المعايير السابقة",
+    "nextStandards": "المعايير التالية",
     "classAverage": "متوسط الصف",
     "notAssessed": "لم يُقيَّم",
     "selectClassSubject": "اختر صفًا ومادة لعرض دفتر المعايير.",

@@ -21,6 +21,14 @@ export const SLOT_TONES = ['teal', 'blue', 'purple', 'amber', 'pink', 'cyan'];
 
 export const toneVar = (tone) => TONE_VAR[tone] || TONE_VAR.teal;
 
+const subjectKey = (row) => String(row.subject?._id || row.subject?.name || '');
+
+/** One tone per subject, so the same subject keeps its colour all day and all week. */
+export const subjectTones = (rows) => {
+    const subjects = [...new Set(rows.map(subjectKey))];
+    return (row) => toneVar(SLOT_TONES[Math.max(0, subjects.indexOf(subjectKey(row))) % SLOT_TONES.length]);
+};
+
 export const QUICK_ACTIONS = [
     { labelKey: 'quickActions.enterGrades', path: '/portal/grades/entry', icon: HiOutlineClipboardList, tone: 'teal' },
     { labelKey: 'quickActions.lessonPlans', path: '/portal/lessons', icon: HiOutlineDocumentText, tone: 'purple' },

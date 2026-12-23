@@ -1,18 +1,26 @@
-import { Fragment, memo, useMemo, useState } from 'react';
-import { HiOutlineChartBar, HiOutlineChevronRight, HiOutlineClipboardCopy, HiOutlinePlus, HiOutlineRefresh, HiOutlineSearch, HiOutlineSparkles, HiOutlineUsers, HiOutlineX } from 'react-icons/hi';
+import { memo, useMemo, useState } from 'react';
+import { HiOutlineClipboardCopy, HiOutlineDotsVertical, HiOutlinePlus, HiOutlineRefresh, HiOutlineSearch, HiOutlineUsers, HiOutlineX } from 'react-icons/hi';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
+import StudentActionsMenu from './StudentActionsMenu';
+import StudentAssessmentsCard from './StudentAssessmentsCard';
 import {
+    OVERALL_TONE,
+    getCategoryTone,
     getClassCategoryAverage,
     getClassOverallAverage,
     formatAverageOutOfScale,
     getScaleBandForPercentage,
     getStudentCategoryAverage,
     getStudentOverallAverage,
+    isLowestBand,
     normalizeCategory
 } from '../utils/gradebookPresentation';
+import { gradePercentage } from '../utils/gradeAverage';
+import { buildCommentsText, sortByDate } from '../utils/gradebookComments';
 import { buildNegativeRemarksText } from '../utils/gradebookRemarks';
+import { buildStudentDisplayNames, getStudentFullName } from '../utils/studentNames';
 
 const NAME_SORT = '__name';
 const OVERALL_SORT = '__overall';
@@ -22,8 +30,6 @@ const toNumericAverage = (value) => {
     const numeric = Number(String(value).replace('%', '').trim());
     return Number.isFinite(numeric) ? numeric : null;
 };
-
-const studentFullName = (student) => `${student?.firstName || ''} ${student?.lastName || ''}`.trim();
 
 const GradebookTable = ({
     loading,
@@ -35,6 +41,7 @@ const GradebookTable = ({
     categoryScales = {},
     processedData,
     selectedCategoryFilter = 'All',
+    selectedMonth,
     onOpenAIModal,
     onOpenLearningTrace,
     onAddGrades,
@@ -45,7 +52,9 @@ const GradebookTable = ({
     const [sortKey, setSortKey] = useState(NAME_SORT);
     const [sortDirection, setSortDirection] = useState('asc');
     const [ungradedOnly, setUngradedOnly] = useState(false);
-    const [expandedIds, setExpandedIds] = useState(() => new Set());
+    // The open card: { student, category }, where a null category means all of them.
+    const [card, setCard] = useState(null);
+    const [actionsMenu, setActionsMenu] = useState({ anchorEl: null, student: null });
 
     const assessmentsByStudent = useMemo(() => {
         const map = new Map();
@@ -53,15 +62,32 @@ const GradebookTable = ({
             const studentId = grade.student?._id;
             if (!studentId) continue;
             const category = normalizeCategory(grade.category || grade.gradeType);
-            if (selectedCategoryFilter !== 'All' && category !== selectedCategoryFilter) continue;
             if (!map.has(studentId)) map.set(studentId, []);
             map.get(studentId).push({ ...grade, category });
         }
-        for (const list of map.values()) {
-            list.sort((a, b) => new Date(a.date || 0) - new Date(b.date || 0));
-        }
+        for (const [studentId, list] of map) map.set(studentId, sortByDate(list));
         return map;
-    }, [grades, selectedCategoryFilter]);
+    }, [grades]);
+
+    const displayNames = useMemo(() => buildStudentDisplayNames(students), [students]);
+
+    const getAssessments = (student, category = null) => (assessmentsByStudent.get(student?._id) || [])
+        .filter((assessment) => !category || assessment.category === category);
+
+    const getCommentsText = (student, category = null) => buildCommentsText({
+        assessments: getAssessments(student, category),
+        language: i18n.language,
+        untitledLabel: t('gradebook:table.untitledAssessment')
+    });
+
+    const copyComments = async (student, category = null) => {
+        try {
+            await navigator.clipboard.writeText(getCommentsText(student, category));
+            toast.success(t('gradebook:table.commentsCopied'));
+        } catch {
+            toast.error(t('gradebook:table.negativeRemarksCopyFailed'));
+        }
+    };
 
     const negativeRemarksByCategory = useMemo(() => {
         const labels = new Map();
@@ -92,6 +118,12 @@ const GradebookTable = ({
         }
     };
 
+    // The most marks any student has in a category this month.
+    const expectedCounts = useMemo(() => new Map(dynamicCategories.map((category) => [
+        category,
+        Math.max(0, ...students.map((student) => processedData[student._id]?.categories?.[category]?.count || 0))
+    ])), [dynamicCategories, processedData, students]);
+
     const ungradedStudents = useMemo(
         () => students.filter((student) => !processedData[student._id]?.overallCount),
         [students, processedData]
@@ -102,7 +134,9 @@ const GradebookTable = ({
         let list = students;
 
         if (needle) {
-            list = list.filter((student) => studentFullName(student).toLowerCase().includes(needle));
+            // The name on screen can leave out a middle name, so either form is a match.
+            list = list.filter((student) => [getStudentFullName(student), displayNames.get(student._id)]
+                .some((name) => name.toLowerCase().includes(needle)));
         }
         if (ungradedOnly) {
             const ungradedIds = new Set(ungradedStudents.map((student) => student._id));
@@ -120,25 +154,25 @@ const GradebookTable = ({
 
         const sorted = [...list].sort((a, b) => {
             if (sortKey === NAME_SORT) {
-                return studentFullName(a).localeCompare(studentFullName(b), undefined, { sensitivity: 'base' });
+                return getStudentFullName(a).localeCompare(getStudentFullName(b), undefined, { sensitivity: 'base' });
             }
             const left = averageFor(a);
             const right = averageFor(b);
             if (left === null && right === null) {
-                return studentFullName(a).localeCompare(studentFullName(b), undefined, { sensitivity: 'base' });
+                return getStudentFullName(a).localeCompare(getStudentFullName(b), undefined, { sensitivity: 'base' });
             }
             // Students without a grade for this column always sort last
             if (left === null) return 1;
             if (right === null) return -1;
             if (left === right) {
-                return studentFullName(a).localeCompare(studentFullName(b), undefined, { sensitivity: 'base' });
+                return getStudentFullName(a).localeCompare(getStudentFullName(b), undefined, { sensitivity: 'base' });
             }
             return sortDirection === 'asc' ? left - right : right - left;
         });
 
         if (sortKey === NAME_SORT && sortDirection === 'desc') sorted.reverse();
         return sorted;
-    }, [processedData, query, sortDirection, sortKey, students, ungradedOnly, ungradedStudents]);
+    }, [displayNames, processedData, query, sortDirection, sortKey, students, ungradedOnly, ungradedStudents]);
 
     const applySort = (key) => {
         if (key === sortKey) {
@@ -154,58 +188,109 @@ const GradebookTable = ({
         return sortDirection === 'asc' ? 'ascending' : 'descending';
     };
 
-    const toggleExpanded = (studentId) => {
-        setExpandedIds((current) => {
-            const next = new Set(current);
-            if (next.has(studentId)) next.delete(studentId);
-            else next.add(studentId);
-            return next;
-        });
+    const closeActionsMenu = () => setActionsMenu((current) => ({ ...current, anchorEl: null }));
+
+    const runStudentAction = (action) => () => {
+        closeActionsMenu();
+        action(actionsMenu.student);
     };
 
-    const renderAverageCell = (averageValue, count, scale = 10) => {
-        if (averageValue === '-' || averageValue === null || averageValue === undefined) {
-            return '-';
-        }
+    const describeAverage = (average, scale) => {
+        const percentage = toNumericAverage(average);
+        if (percentage === null) return null;
+        return {
+            mark: formatAverageOutOfScale(percentage, scale),
+            scale,
+            band: getScaleBandForPercentage(percentage, gradingScale)
+        };
+    };
 
-        const numericAverage = toNumericAverage(averageValue);
-        if (numericAverage === null) {
-            return averageValue;
-        }
+    const toneFor = (category) => getCategoryTone(category, Math.max(0, dynamicCategories.indexOf(category)));
 
-        const band = getScaleBandForPercentage(numericAverage, gradingScale);
-        const averageOutOfScale = formatAverageOutOfScale(numericAverage, scale);
-        const chipLabel = `${averageOutOfScale}/${scale}`;
+    const renderCard = () => {
+        const { student, category } = card;
+        const assessments = getAssessments(student, category);
+        // All categories count here, even while the grid is filtered to one.
+        const average = category
+            ? getStudentCategoryAverage(processedData[student._id], category)
+            : getStudentOverallAverage({ overallPercentages: assessments.map(gradePercentage) });
         return (
-            <>
-                <span
-                    className="gradebook-average-chip"
-                    style={{
-                        backgroundColor: `${band?.color || '#64748b'}22`,
-                        color: band?.color || 'var(--text-primary)'
-                    }}
-                    title={band?.grade ? `${band.grade} (${chipLabel})` : chipLabel}
-                >
-                    {chipLabel}
-                    {band?.grade ? ` (${band.grade})` : ''}
-                </span>
-                {count ? (
-                    <span className="gradebook-table__count">
-                        {t('gradebook:table.assessmentsCount', { n: count, defaultValue: `${count} assessed` })}
-                    </span>
-                ) : null}
-            </>
+            <StudentAssessmentsCard
+                studentName={getStudentFullName(student)}
+                category={category}
+                monthLabel={t(`gradebook:months.${selectedMonth}`)}
+                average={describeAverage(average, category ? categoryScales[category] || 10 : 10)}
+                tone={category ? toneFor(category) : OVERALL_TONE}
+                assessments={assessments}
+                getTone={toneFor}
+                canCopyComments={Boolean(getCommentsText(student, category))}
+                onCopyComments={() => copyComments(student, category)}
+                onClose={() => setCard(null)}
+            />
         );
     };
 
-    const renderSortableHeader = (key, label, alignCenter = false) => (
+    const renderAverageCell = ({ key, average, tone, count = 0, expected = 0, scale = 10, className = '', opens = null }) => {
+        const described = describeAverage(average, scale);
+        const cellClass = (...names) => ['gradebook-cell gradebook-col', className, ...names].filter(Boolean).join(' ');
+        if (!described) {
+            return (
+                <td key={key} className={cellClass('is-empty')} style={{ '--col': tone }}>
+                    <span className="gradebook-cell__mark"><span>–</span></span>
+                </td>
+            );
+        }
+
+        const { band, mark } = described;
+        const cellTitle = [
+            `${mark}/${scale}${band ? ` (${band.grade})` : ''}`,
+            count > 0 && t('gradebook:table.assessmentsCount', { n: count })
+        ].filter(Boolean).join(', ');
+        const averageMark = (
+            <span className="gradebook-cell__mark" title={cellTitle}>
+                <strong>{mark}</strong>
+                <span className="gradebook-cell__letter" dir="ltr" style={{ '--band': band?.color }}>{band?.grade}</span>
+            </span>
+        );
+        return (
+            <td key={key} className={cellClass(isLowestBand(band, gradingScale) && 'is-low')} style={{ '--col': tone }}>
+                {opens ? (
+                    <button
+                        type="button"
+                        className="gradebook-cell__open"
+                        aria-haspopup="dialog"
+                        aria-label={t('gradebook:table.openAssessments', {
+                            name: getStudentFullName(opens.student),
+                            category: opens.category
+                                ? t(`gradebook:categories.${opens.category}`, { defaultValue: opens.category })
+                                : t('gradebook:table.allAssessments'),
+                            average: cellTitle
+                        })}
+                        onClick={() => setCard(opens)}
+                    >
+                        {averageMark}
+                    </button>
+                ) : averageMark}
+                {/* Said only when this student has fewer marks than the class. */}
+                {count < expected && (
+                    <span className="gradebook-cell__missing">
+                        {t('gradebook:table.partlyAssessed', { n: count, total: expected })}
+                    </span>
+                )}
+            </td>
+        );
+    };
+
+    const renderSortableHeader = (key, label, { className = '', max, tone } = {}) => (
         <th
             scope="col"
-            className={`sortable-header${alignCenter ? ' text-center' : ''}`}
+            className={`sortable-header ${className}`.trim()}
+            style={tone && { '--col': tone }}
             aria-sort={sortState(key)}
         >
             <button type="button" onClick={() => applySort(key)}>
                 {label}
+                {max && <small>{t('gradebook:table.columns.outOf', { max })}</small>}
             </button>
         </th>
     );
@@ -271,7 +356,7 @@ const GradebookTable = ({
     const isFiltered = Boolean(query.trim()) || ungradedOnly;
 
     return (
-        <div className="card">
+        <div className="card gradebook-card">
             <div className="table-toolbar">
                 <div className="table-toolbar__search">
                     <HiOutlineSearch size={16} />
@@ -327,17 +412,23 @@ const GradebookTable = ({
                     <thead>
                         <tr>
                             {renderSortableHeader(NAME_SORT, t('gradebook:table.columns.student'))}
-                            {dynamicCategories.map((category) => {
+                            {dynamicCategories.map((category, index) => {
                                 const categoryLabel = negativeRemarksByCategory.labels.get(category) || category;
                                 const hasNegativeRemarks = negativeRemarksByCategory.text.has(category);
                                 return (
-                                    <th key={category} scope="col" className="sortable-header text-center" aria-sort={sortState(category)}>
+                                    <th
+                                        key={category}
+                                        scope="col"
+                                        className="sortable-header gradebook-col"
+                                        style={{ '--col': getCategoryTone(category, index) }}
+                                        aria-sort={sortState(category)}
+                                    >
                                         <div className="gradebook-header-cell">
                                             <button type="button" onClick={() => applySort(category)}>
-                                                {t('gradebook:table.columns.categoryAvg', {
-                                                    category: categoryLabel,
-                                                    max: categoryScales[category] || 10
-                                                })}
+                                                {categoryLabel}
+                                                <small>
+                                                    {t('gradebook:table.columns.outOf', { max: categoryScales[category] || 10 })}
+                                                </small>
                                             </button>
                                             {hasNegativeRemarks && (
                                                 <button
@@ -354,7 +445,7 @@ const GradebookTable = ({
                                     </th>
                                 );
                             })}
-                            {renderSortableHeader(OVERALL_SORT, t('gradebook:table.columns.overallAvg'), true)}
+                            {renderSortableHeader(OVERALL_SORT, t('gradebook:table.columns.overall'), { className: 'gradebook-overall gradebook-col', max: 10, tone: OVERALL_TONE })}
                         </tr>
                     </thead>
 
@@ -362,119 +453,45 @@ const GradebookTable = ({
                         {visibleStudents.map((student) => {
                             const studentData = processedData[student._id] || { categories: {}, overallTotal: 0, overallCount: 0 };
                             const overallAverage = getStudentOverallAverage(studentData);
-                            const expanded = expandedIds.has(student._id);
-                            const assessments = assessmentsByStudent.get(student._id) || [];
 
                             return (
-                                <Fragment key={student._id}>
-                                    <tr>
-                                        <td>
-                                            <div className="student-cell" style={{ justifyContent: 'space-between' }}>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                    <button
-                                                        type="button"
-                                                        className="gradebook-row-toggle"
-                                                        aria-expanded={expanded}
-                                                        aria-label={t('gradebook:table.showAssessments', {
-                                                            name: studentFullName(student),
-                                                            defaultValue: `Show assessments for ${studentFullName(student)}`
-                                                        })}
-                                                        onClick={() => toggleExpanded(student._id)}
-                                                    >
-                                                        <HiOutlineChevronRight size={14} />
-                                                    </button>
-                                                    <div className="avatar-sm">
-                                                        {student.firstName?.charAt(0)}
-                                                        {student.lastName?.charAt(0)}
-                                                    </div>
-                                                    <Link to={`/portal/grades/student/${student._id}`} className="student-name-link">
-                                                        {student.firstName} {student.lastName}
-                                                    </Link>
-                                                </div>
+                                <tr key={student._id}>
+                                    <td>
+                                        <div className="student-cell">
+                                            <Link to={`/portal/grades/student/${student._id}`} className="student-name-link" dir="auto" title={getStudentFullName(student)}>
+                                                {displayNames.get(student._id)}
+                                            </Link>
+                                            <button
+                                                type="button"
+                                                className="btn-icon"
+                                                aria-haspopup="menu"
+                                                aria-label={t('gradebook:table.studentActions', { name: getStudentFullName(student) })}
+                                                onClick={(event) => setActionsMenu({ anchorEl: event.currentTarget, student })}
+                                            >
+                                                <HiOutlineDotsVertical size={18} />
+                                            </button>
+                                        </div>
+                                    </td>
 
-                                                <div className="student-cell__actions">
-                                                    <button
-                                                        type="button"
-                                                        className="btn-icon"
-                                                        aria-label={t('gradebook:table.generateProgressReport') + ` — ${studentFullName(student)}`}
-                                                        title={t('gradebook:table.generateProgressReport')}
-                                                        onClick={() => onOpenAIModal(student)}
-                                                        style={{ color: 'var(--accent-purple)' }}
-                                                    >
-                                                        <HiOutlineSparkles size={18} />
-                                                    </button>
+                                    {dynamicCategories.map((category, index) => renderAverageCell({
+                                        key: category,
+                                        tone: getCategoryTone(category, index),
+                                        average: getStudentCategoryAverage(studentData, category),
+                                        count: studentData.categories?.[category]?.count,
+                                        expected: expectedCounts.get(category),
+                                        scale: categoryScales[category] || 10,
+                                        opens: { student, category }
+                                    }))}
 
-                                                    <button
-                                                        type="button"
-                                                        className="btn-icon"
-                                                        aria-label={t('gradebook:table.openLearningTrace', { defaultValue: 'Open learning trace' }) + ` — ${studentFullName(student)}`}
-                                                        title={t('gradebook:table.openLearningTrace', { defaultValue: 'Open learning trace' })}
-                                                        onClick={() => onOpenLearningTrace(student)}
-                                                        style={{ color: 'var(--primary)' }}
-                                                    >
-                                                        <HiOutlineChartBar size={18} />
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        </td>
-
-                                        {dynamicCategories.map((category) => {
-                                            const average = getStudentCategoryAverage(studentData, category);
-                                            const count = studentData.categories?.[category]?.count || 0;
-                                            return (
-                                                <td key={category} className="text-center font-mono">
-                                                    {renderAverageCell(average, count, categoryScales[category] || 10)}
-                                                </td>
-                                            );
-                                        })}
-
-                                        <td className="text-center font-bold font-mono">
-                                            {renderAverageCell(overallAverage, studentData.overallCount)}
-                                        </td>
-                                    </tr>
-
-                                    {expanded && (
-                                        <tr className={`gradebook-detail-row${assessments.length === 0 ? ' is-ungraded' : ''}`}>
-                                            <td colSpan={dynamicCategories.length + 2}>
-                                                {assessments.length === 0 ? (
-                                                    <p className="gradebook-detail__empty">
-                                                        {t('gradebook:table.noAssessments', {
-                                                            defaultValue: 'No assessments recorded for this student this month.'
-                                                        })}
-                                                    </p>
-                                                ) : (
-                                                    <div className="gradebook-detail__list">
-                                                        {assessments.map((grade) => (
-                                                            <div
-                                                                key={grade._id || `${grade.category}-${grade.title}-${grade.date}`}
-                                                                className="gradebook-detail__row"
-                                                            >
-                                                                <strong>
-                                                                    {t(`gradebook:categories.${grade.category}`, { defaultValue: grade.category })}
-                                                                </strong>
-                                                                <span>{grade.title || t('gradebook:table.untitledAssessment', { defaultValue: 'Untitled' })}</span>
-                                                                <span className="gradebook-detail__marks">
-                                                                    {grade.marks}/{grade.maxMarks}
-                                                                    {Number.isFinite(Number(grade.percentage))
-                                                                        ? ` (${Number(grade.percentage).toFixed(1)}%)`
-                                                                        : ''}
-                                                                </span>
-                                                                {grade.date && (
-                                                                    <time className="gradebook-table__date" dateTime={new Date(grade.date).toISOString()}>
-                                                                        {new Date(grade.date).toLocaleDateString()}
-                                                                    </time>
-                                                                )}
-                                                                {grade.remarks && (
-                                                                    <span className="gradebook-detail__remarks">{grade.remarks}</span>
-                                                                )}
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                )}
-                                            </td>
-                                        </tr>
-                                    )}
-                                </Fragment>
+                                    {renderAverageCell({
+                                        average: overallAverage,
+                                        count: studentData.overallCount,
+                                        tone: OVERALL_TONE,
+                                        className: 'gradebook-overall',
+                                        // With a category chosen above, this average covers only that category.
+                                        opens: { student, category: selectedCategoryFilter === 'All' ? null : selectedCategoryFilter }
+                                    })}
+                                </tr>
                             );
                         })}
 
@@ -490,23 +507,35 @@ const GradebookTable = ({
                     </tbody>
 
                     <tfoot>
-                        <tr className="class-average-row" style={{ fontWeight: 'bold' }}>
-                            <td style={{ padding: '12px' }}>{t('gradebook:table.classAverage')}</td>
-                            {dynamicCategories.map((category) => {
-                                const average = getClassCategoryAverage({ students, processedData, category });
-                                return (
-                                    <td key={category} className="text-center">
-                                        {renderAverageCell(average, null, categoryScales[category] || 10)}
-                                    </td>
-                                );
+                        <tr className="class-average-row">
+                            <td>{t('gradebook:table.classAverage')}</td>
+                            {dynamicCategories.map((category, index) => renderAverageCell({
+                                key: category,
+                                tone: getCategoryTone(category, index),
+                                average: getClassCategoryAverage({ students, processedData, category }),
+                                scale: categoryScales[category] || 10
+                            }))}
+                            {renderAverageCell({
+                                average: getClassOverallAverage({ students, processedData }),
+                                tone: OVERALL_TONE,
+                                className: 'gradebook-overall'
                             })}
-                            <td className="text-center">
-                                {renderAverageCell(getClassOverallAverage({ students, processedData }), null)}
-                            </td>
                         </tr>
                     </tfoot>
                 </table>
             </div>
+
+            <StudentActionsMenu
+                anchorEl={actionsMenu.anchorEl}
+                canCopyComments={Boolean(getCommentsText(actionsMenu.student))}
+                onClose={closeActionsMenu}
+                onShowAssessments={runStudentAction((student) => setCard({ student, category: null }))}
+                onCopyComments={runStudentAction(copyComments)}
+                onProgressReport={runStudentAction(onOpenAIModal)}
+                onLearningTrace={runStudentAction(onOpenLearningTrace)}
+            />
+
+            {card && renderCard()}
         </div>
     );
 };

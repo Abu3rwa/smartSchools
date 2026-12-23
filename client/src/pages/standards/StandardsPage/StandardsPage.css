@@ -1,5 +1,21 @@
 .standards-page {
+    --standards-accent: var(--primary-400);
     animation: fadeIn 0.4s ease;
+}
+
+[data-theme="light"] .standards-page {
+    --standards-accent: var(--primary-700);
+}
+
+.standards-list-top {
+    scroll-margin-top: 80px;
+}
+
+.standards-page .table-pagination {
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-radius: var(--radius-lg);
+    font-variant-numeric: tabular-nums;
 }
 
 .standards-bulk-actions {
@@ -36,8 +52,7 @@
     background: var(--bg-card);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
-    overflow: auto;
-    max-height: min(70vh, 760px);
+    overflow-x: auto;
 }
 
 .standards-table table {
@@ -55,9 +70,6 @@
 }
 
 .standards-table th {
-    position: sticky;
-    top: 0;
-    z-index: 2;
     background: var(--bg-secondary);
     font-weight: 600;
     font-size: 0.78rem;
@@ -97,8 +109,8 @@
 .standard-code {
     font-family: var(--font-mono);
     font-weight: 600;
-    color: var(--primary-600);
-    font-size: 0.78rem;
+    color: var(--standards-accent);
+    font-size: 0.8rem;
     white-space: nowrap;
 }
 
@@ -106,7 +118,7 @@
     display: grid;
     gap: 3px;
     min-width: 240px;
-    max-width: 560px;
+    max-width: 68ch;
 }
 
 .standards-table__name {
@@ -116,13 +128,9 @@
 }
 
 .standards-table__desc {
-    color: var(--text-muted);
-    font-size: 0.8rem;
-    line-height: 1.4;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 0.82rem;
+    line-height: 1.5;
 }
 
 .standard-actions {
@@ -241,7 +249,7 @@
 
 .standards-page .tab-btn.active {
     background: var(--bg-card);
-    color: var(--primary-700, var(--primary-600));
+    color: var(--standards-accent);
     border-color: var(--border-color);
     box-shadow: var(--shadow-sm);
 }
@@ -301,8 +309,54 @@
         width: 100%;
     }
 
-    .standards-table {
-        max-height: none;
+}
+
+/* On phones each standard is a card, so nothing scrolls sideways. */
+@media (max-width: 640px) {
+    .standards-table table {
+        min-width: 0;
+    }
+
+    .standards-table table,
+    .standards-table tbody {
+        display: block;
+    }
+
+    .standards-table thead tr {
+        display: flex;
+    }
+
+    .standards-table thead th:not(.standards-table__check-col) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .standards-table tbody tr {
+        display: grid;
+        gap: 6px;
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .standards-table tbody tr:last-child {
+        border-bottom: none;
+    }
+
+    .standards-table tbody td,
+    .standards-table tbody tr:nth-child(even) td,
+    .standards-table tbody tr:hover td {
+        padding: 0;
+        border: none;
+        background: transparent;
+    }
+
+    .standards-table__standard {
+        min-width: 0;
+        max-width: none;
     }
 }
 

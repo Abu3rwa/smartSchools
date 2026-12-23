@@ -120,25 +120,26 @@ export const createGoogleFormEvidenceSource = ({
             );
         }
 
-        const submissions = await models.GoogleFormSubmission.find({
-            school: schoolId,
-            assignment: { $in: assignmentIds },
-            student: { $in: [...studentIdSet] }
-        })
-            .select('assignment student submittedAt answers')
-            .lean();
+        const [submissions, gradings] = await Promise.all([
+            models.GoogleFormSubmission.find({
+                school: schoolId,
+                assignment: { $in: assignmentIds },
+                student: { $in: [...studentIdSet] }
+            })
+                .select('assignment student submittedAt answers')
+                .lean(),
+            // Only teacher-approved short answers count; a suggestion or a
+            // stale grading is not a mark yet.
+            models.GoogleFormGrading.find({
+                school: schoolId,
+                assignment: { $in: assignmentIds },
+                student: { $in: [...studentIdSet] },
+                status: 'approved'
+            })
+                .select('assignment student questions.questionId questions.approvedScore questions.maxPoints')
+                .lean()
+        ]);
         if (submissions.length === 0) return { rows: [], sources: [] };
-
-        // Only teacher-approved short answers count; a suggestion or a stale
-        // grading is not a mark yet.
-        const gradings = await models.GoogleFormGrading.find({
-            school: schoolId,
-            assignment: { $in: assignmentIds },
-            student: { $in: [...studentIdSet] },
-            status: 'approved'
-        })
-            .select('assignment student questions.questionId questions.approvedScore questions.maxPoints')
-            .lean();
 
         const approvedScores = new Map();
         for (const grading of gradings) {
