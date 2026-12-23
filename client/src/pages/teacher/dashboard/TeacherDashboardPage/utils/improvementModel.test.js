@@ -162,6 +162,14 @@ test('check in lists each student once with the right next step', () => {
     assert.equal(items[1].cycleId, 'round-1');
 });
 
+test('check in lists a student behind on one standard, below those behind on more, across classes', () => {
+    const one = classEntry({ standardSummaries: [summary('a', ['s1'])] });
+    const two = classEntry({ classId: 'c2', standardSummaries: [summary('a', ['s2']), summary('b', ['s2'])] });
+    assert.deepEqual(selectCheckIns([one, two]).map((item) => [item.studentId, item.kind, item.count]), [
+        ['s2', 'support', 2], ['s1', 'support', 1]
+    ]);
+});
+
 test('students already messaged are not suggested again', () => {
     const entry = classEntry({ cycles: [cycle({ remindedStudentIds: ['s1'], praisedStudentIds: ['s3'] })] });
     assert.deepEqual(selectCheckIns([entry]).map((item) => item.studentId), ['s2']);

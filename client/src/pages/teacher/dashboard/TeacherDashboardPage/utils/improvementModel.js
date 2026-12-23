@@ -111,10 +111,11 @@ const rankNotYetStudents = (entry, summaries = entry.standardSummaries) => {
         .sort((a, b) => b.standardIds.length - a.standardIds.length || a.name.localeCompare(b.name));
 };
 
+// One standard is enough to be listed; students behind on more come first.
 const studentsToSupport = (entry) => {
     const supported = new Set(runningRounds(entry).flatMap((cycle) => cycle.studentIds));
     return rankNotYetStudents(entry)
-        .filter((student) => student.standardIds.length >= MANY_STANDARDS && !supported.has(student.studentId))
+        .filter((student) => !supported.has(student.studentId))
         .map((student) => ({
             kind: 'support',
             entry,
@@ -155,10 +156,10 @@ const deservesPraise = (cycle) => without(
 );
 
 const CHECK_IN_SOURCES = [
-    studentsToSupport,
-    (entry) => studentsInRounds(entry, 'remind', owesPractice),
-    (entry) => studentsInRounds(entry, 'recheck', readyForRecheck),
-    (entry) => studentsInRounds(entry, 'praise', deservesPraise)
+    (classes) => classes.flatMap(studentsToSupport).sort((a, b) => b.count - a.count),
+    (classes) => classes.flatMap((entry) => studentsInRounds(entry, 'remind', owesPractice)),
+    (classes) => classes.flatMap((entry) => studentsInRounds(entry, 'recheck', readyForRecheck)),
+    (classes) => classes.flatMap((entry) => studentsInRounds(entry, 'praise', deservesPraise))
 ];
 
 // One of each kind in turn, so good news and reminders are not buried under a
@@ -174,7 +175,7 @@ const interleave = (lists) => {
 export const selectCheckIns = (classes) => {
     const ready = classes.filter(hasResults);
     const seen = new Set();
-    return interleave(CHECK_IN_SOURCES.map((source) => ready.flatMap(source)))
+    return interleave(CHECK_IN_SOURCES.map((source) => source(ready)))
         .map((item) => ({
             ...item,
             key: `${item.entry.classId}:${item.entry.subjectId}:${item.studentId}`,
