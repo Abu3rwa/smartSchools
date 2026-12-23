@@ -27,6 +27,9 @@ export const TREND_COLORS = {
     declining: 'error.main'
 };
 
+/** A standard is worth a row once at least one student has a status on it. */
+export const hasResults = (row) => LEVELS_ORDERED.some((level) => row.counts?.[level] > 0);
+
 export function getLevelColor(level) {
     return LEVEL_COLORS[level] || 'default';
 }

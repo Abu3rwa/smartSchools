@@ -6,5 +6,6 @@
   "results_two": "{{count}} results",
   "results_few": "{{count}} results",
   "results_many": "{{count}} results",
-  "results_other": "{{count}} results"
+  "results_other": "{{count}} results",
+  "noResults": "No student has a result yet in this class and subject."
 }

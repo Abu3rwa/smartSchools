@@ -6,5 +6,6 @@
   "results_two": "نتيجتان",
   "results_few": "{{count}} نتائج",
   "results_many": "{{count}} نتيجة",
-  "results_other": "{{count}} نتيجة"
+  "results_other": "{{count}} نتيجة",
+  "noResults": "لا توجد نتيجة لأي طالب بعد في هذا الصف وهذه المادة."
 }
