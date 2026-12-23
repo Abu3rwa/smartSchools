@@ -1134,7 +1134,7 @@ const UnitResultsTab = ({
 
       <CellDrawer
         target={drawerTarget}
-        supportStage={runningStage(cycleByStandard.get(String(drawerTarget.standard.id)))}
+        supportStage={drawerTarget ? runningStage(cycleByStandard.get(String(drawerTarget.standard.id))) : ''}
         mode={levelMode}
         levelCount={levelCount}
         policy={results?.policy}
