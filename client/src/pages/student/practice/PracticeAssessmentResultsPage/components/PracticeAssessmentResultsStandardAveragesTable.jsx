@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { formatStandardLabel } from "../../../../../utils/standardLabel";
+import { formatStandardName } from "../../../../../utils/standardLabel";
 
 export default function PracticeAssessmentResultsStandardAveragesTable({
   standardAverages,
@@ -36,7 +36,7 @@ export default function PracticeAssessmentResultsStandardAveragesTable({
             standardAverages.map((item) => (
               <tr key={item.standardId}>
                 <td>
-                  {formatStandardLabel(item.standardCode, item.standardName)}
+                  {formatStandardName({ code: item.standardCode, name: item.standardName }) || t("results.notAvailable")}
                 </td>
                 <td>{item.totalAssessments}</td>
                 <td>{formatNumber(item.averagePercentage)}%</td>

@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { HiOutlinePlay, HiOutlineRefresh } from "react-icons/hi";
 import { formatTaskDate } from "../utils/practiceDashboardPresentation";
-import { formatStandardLabel } from "../../../../../utils/standardLabel";
+import { formatStandardName } from "../../../../../utils/standardLabel";
 
 const PracticeReviewQueueCard = ({
   reviewFeatureEnabled,
@@ -81,7 +81,7 @@ const PracticeReviewQueueCard = ({
                     wordBreak: "break-word",
                   }}
                 >
-                  {formatStandardLabel(task.standard) || t("dashboard.review.standardFallback")}
+                  {formatStandardName(task.standard) || t("dashboard.review.standardFallback")}
                 </div>
                 <div className="text-muted" style={{ fontSize: "0.82rem" }}>
                   {t("dashboard.review.roundDue", {

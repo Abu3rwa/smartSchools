@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import AssessmentKindBadge from '../../../../../components/shared/AssessmentKindBadge';
 import { isHiddenStandardKind } from '../../../../../utils/assessmentKind';
+import { formatStandardName } from '../../../../../utils/standardLabel';
 
 /**
  * Assignment header with standard info and mastery stats. Uses CSS class: history-header.
@@ -11,6 +12,9 @@ export default function PracticeHistoryAssignmentHeader({ assignment, mastery })
     if (!assignment) return null;
 
     const hidesStandard = isHiddenStandardKind(assignment.assessmentKind);
+    const { code, name } = assignment.standard || {};
+    const skillName = formatStandardName({ code, name });
+    const skillDetails = formatStandardName(assignment.standard);
 
     return (
         <div className="history-header">
@@ -21,16 +25,7 @@ export default function PracticeHistoryAssignmentHeader({ assignment, mastery })
                 </>
             ) : (
                 <>
-                    <span
-                        style={{
-                            fontFamily: 'var(--font-mono)',
-                            fontSize: '0.78rem',
-                            color: 'var(--primary-600)',
-                        }}
-                    >
-                        {assignment.standard?.code}
-                    </span>
-                    <h2>{assignment.standard?.name}</h2>
+                    <h2>{skillName || assignment.title}</h2>
                     <p
                         style={{
                             fontSize: '0.85rem',
@@ -38,7 +33,7 @@ export default function PracticeHistoryAssignmentHeader({ assignment, mastery })
                             marginTop: 4,
                         }}
                     >
-                        {assignment.standard?.description}
+                        {skillDetails === skillName ? '' : skillDetails}
                     </p>
                 </>
             )}

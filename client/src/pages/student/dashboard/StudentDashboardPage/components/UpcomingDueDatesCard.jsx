@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { HiOutlineClock } from 'react-icons/hi';
 import { formatDueDate } from '../utils/studentDashboardPresentation';
-import { formatStandardLabel } from '../../../../../utils/standardLabel';
+import { formatStandardName } from '../../../../../utils/standardLabel';
 
 const UpcomingDueDatesCard = ({ upcomingAssignments, todayStart }) => {
     return (
@@ -16,7 +16,7 @@ const UpcomingDueDatesCard = ({ upcomingAssignments, todayStart }) => {
                             <div className="due-item-main">
                                 <span className="due-code">
                                     {assignment.source === 'practice'
-                                        ? formatStandardLabel(assignment.standard) || assignment.standard?.code
+                                        ? formatStandardName(assignment.standard) || assignment.title || 'Practice assignment'
                                         : assignment.assignmentType?.name || 'Assignment'}
                                 </span>
                                 <span className="due-date">{formatDueDate(assignment.due, todayStart)}</span>

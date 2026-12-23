@@ -1,7 +1,10 @@
 import { Link } from 'react-router-dom';
 import { HiOutlineLightningBolt, HiOutlinePlay } from 'react-icons/hi';
 import { MAX_ASSIGNMENTS_DISPLAY } from '../constants';
-import { formatStandardLabel } from '../../../../../utils/standardLabel';
+import { formatStandardName } from '../../../../../utils/standardLabel';
+
+const getPracticeName = (assignment) =>
+    formatStandardName(assignment.standard) || assignment.title || 'Practice assignment';
 
 const PracticeProgressCard = ({ 
     assignments, 
@@ -23,7 +26,7 @@ const PracticeProgressCard = ({
                         <li key={assignment._id} className="practice-item">
                             <div className="practice-item-main">
                                 <span className="practice-code">
-                                    {formatStandardLabel(assignment.standard) || assignment.standard?.code}
+                                    {getPracticeName(assignment)}
                                 </span>
                                 <div className="practice-progress-container">
                                     <div className="practice-progress-bar">
@@ -33,7 +36,7 @@ const PracticeProgressCard = ({
                                             aria-valuenow={assignment.mastery?.percentage ?? 0}
                                             aria-valuemin={0}
                                             aria-valuemax={100}
-                                            aria-label={`${formatStandardLabel(assignment.standard) || assignment.standard?.code} — ${assignment.mastery?.percentage ?? 0}% complete`}
+                                            aria-label={`${getPracticeName(assignment)} — ${assignment.mastery?.percentage ?? 0}% complete`}
                                             style={{ width: `${assignment.mastery?.percentage || 0}%` }}
                                         />
                                     </div>

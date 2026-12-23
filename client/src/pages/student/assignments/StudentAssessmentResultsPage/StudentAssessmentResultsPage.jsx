@@ -5,6 +5,7 @@ import useStudentAssessmentResultData from './hooks/useStudentAssessmentResultDa
 import AssessmentKindBadge from '../../../../components/shared/AssessmentKindBadge';
 import QuizQuestionResults from '../../../../components/shared/QuizQuestionResults';
 import { isHiddenStandardKind } from '../../../../utils/assessmentKind';
+import { formatStandardName } from '../../../../utils/standardLabel';
 import './StudentAssessmentResultsPage.css';
 
 const formatNumber = (value, locale) => {
@@ -73,16 +74,14 @@ const StudentAssessmentResultsPage = () => {
         <>
           <header className="result-card result-header">
             <p className="result-eyebrow">
-              {result.standard?.code
-                ? t('student.results.title') + ` · ${result.standard.code}`
-                : t('student.results.title')}
+              {t('student.results.title')}
               {result.assessmentKind ? <AssessmentKindBadge kind={result.assessmentKind} /> : null}
             </p>
             <h1>{result.title}</h1>
             <p className="result-meta">
               {[
                 !isHiddenStandardKind(result.assessmentKind)
-                  ? result.standard?.name
+                  ? formatStandardName({ code: result.standard?.code, name: result.standard?.name })
                   : '',
                 result.subject?.name,
                 result.submittedAt

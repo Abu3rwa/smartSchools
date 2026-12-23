@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { HiOutlineClipboardList } from 'react-icons/hi';
 import { MAX_ASSIGNMENTS_DISPLAY } from '../constants';
-import { formatStandardLabel } from '../../../../../utils/standardLabel';
+import { formatStandardName } from '../../../../../utils/standardLabel';
 
 const getAssignmentDate = (assignment) => {
     const value = assignment?.assignedDate || assignment?.publishedAt || assignment?.createdAt;
@@ -32,7 +32,7 @@ const getRecentAssignments = (practiceAssignments, classAssignments) => {
         ...assignment,
         id: assignment?._id || assignment?.id,
         source: 'practice',
-        displayTitle: assignment?.title || formatStandardLabel(assignment?.standard) || 'Practice assignment',
+        displayTitle: assignment?.title || formatStandardName(assignment?.standard) || 'Practice assignment',
         displayType: getPracticeType(assignment?.practiceConfig?.sessionType),
     }));
     const classItems = classAssignments.map((assignment) => ({

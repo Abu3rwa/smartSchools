@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { formatStandardLabel } from "../../../../../utils/standardLabel";
+import { formatStandardName } from "../../../../../utils/standardLabel";
 import AssessmentKindBadge from "../../../../../components/shared/AssessmentKindBadge";
 import { isHiddenStandardKind } from "../../../../../utils/assessmentKind";
 
@@ -46,7 +46,7 @@ export default function PracticeAssessmentResultsTable({ items }) {
                 <td>
                   {isHiddenStandardKind(item.assessmentKind)
                     ? "—"
-                    : formatStandardLabel(item.standard) || t("results.notAvailable")}
+                    : formatStandardName(item.standard) || t("results.notAvailable")}
                 </td>
                 <td>{translateStatus(item.status)}</td>
                 <td>
