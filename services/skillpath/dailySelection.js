@@ -8,31 +8,35 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /**
  * questions: [{ key, standardId, passage, otherGrade }], one per question key.
  * lastTry:   Map key -> { correct, at } with the newest first try.
+ * notYet, almost: ids of the standards the student still needs help with.
  */
 export const chooseDailyQuestions = ({
-    questions, lastTry = new Map(), unitStandardIds = [], now = new Date(), rng = Math.random, size = DAILY_QUESTIONS, mix = DAILY_MIX
+    questions, lastTry = new Map(), notYet = [], almost = [], now = new Date(), rng = Math.random, size = DAILY_QUESTIONS, mix = DAILY_MIX
 }) => {
-    const unit = new Set(unitStandardIds.map(String));
+    const rank = new Map([...almost.map((standard) => [String(standard), 1]), ...notYet.map((standard) => [String(standard), 0])]);
+    const rankOf = (question) => rank.get(String(question.standardId));
     const restUntil = now.getTime() - REST_DAYS * DAY_MS;
     const at = (question) => new Date(lastTry.get(question.key)?.at || 0).getTime();
     const oldestFirst = (list) => shuffleGameItems(list, rng).sort((a, b) => at(a) - at(b));
 
-    const groups = { missed: [], unitNew: [], unitSeen: [], review: [], other: [], resting: [], otherGrade: [] };
+    const groups = { missed: [], focusNew: [], focusSeen: [], review: [], other: [], resting: [], otherGrade: [] };
     for (const question of questions) {
         const last = lastTry.get(question.key);
-        // Without a current unit every standard counts as the unit's.
-        const inUnit = unit.size === 0 || unit.has(String(question.standardId));
+        const inFocus = rank.has(String(question.standardId));
         if (last && !last.correct) groups.missed.push(question);
         else if (last && new Date(last.at).getTime() > restUntil) groups.resting.push(question);
         else if (question.otherGrade) groups.otherGrade.push(question);
-        else if (last && inUnit) groups.unitSeen.push(question);
+        else if (last && inFocus) groups.focusSeen.push(question);
         else if (last) groups.review.push(question);
-        else if (inUnit) groups.unitNew.push(question);
+        else if (inFocus) groups.focusNew.push(question);
         else groups.other.push(question);
     }
     const missed = oldestFirst(groups.missed);
-    const unitQuestions = [...oldestFirst(groups.unitNew), ...oldestFirst(groups.unitSeen)];
-    const older = [...oldestFirst([...groups.review, ...groups.unitSeen])];
+    // "Not yet" comes before "Almost"; inside each, new questions come first.
+    const focusSeen = oldestFirst(groups.focusSeen);
+    const focus = [...oldestFirst(groups.focusNew), ...focusSeen].sort((a, b) => rankOf(a) - rankOf(b));
+    const review = [...oldestFirst(groups.review), ...focusSeen];
+    const other = oldestFirst(groups.other);
 
     const chosen = new Map();
     const take = (list, count, reason) => {
@@ -45,13 +49,11 @@ export const chooseDailyQuestions = ({
         }
     };
     take(missed, mix.missed, 'missed');
-    // The two review places go first to questions from other units, so the
-    // unit's own older questions are still there for its four places.
-    take(oldestFirst(groups.review), mix.review, 'review');
-    take(unitQuestions, mix.unit, 'unit');
-    take(older, mix.review - [...chosen.values()].filter((question) => question.reason === 'review').length, 'review');
-    // A short group is filled from the others; resting questions come last.
-    [[unitQuestions, 'unit'], [missed, 'missed'], [older, 'review'], [oldestFirst(groups.other), 'other'],
+    take(focus, mix.focus, 'focus');
+    take(review, mix.review, 'review');
+    // A short group is filled from the others. The mixed questions go first, so
+    // a practice is not all about what is hard; resting questions come last.
+    [[other, 'other'], [review, 'review'], [missed, 'missed'], [focus, 'focus'],
         [oldestFirst(groups.otherGrade), 'other'], [oldestFirst(groups.resting), 'resting']]
         .forEach(([list, reason]) => take(list, size - chosen.size, reason));
 

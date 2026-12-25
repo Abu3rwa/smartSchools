@@ -1,6 +1,25 @@
 // A made-up school for SkillPath tests: one Grade 5 class with a teacher, two
 // subjects and a few standards. No real names, codes or questions.
 import Class from '../../models/Class.js';
+import AssessmentStandardMap from '../../models/AssessmentStandardMap.js';
+import AssessmentStandardScore from '../../models/AssessmentStandardScore.js';
+import Assignment from '../../models/Assignment.js';
+import CurriculumUnitAssessment from '../../models/CurriculumUnitAssessment.js';
+import GoogleFormGrading from '../../models/GoogleFormGrading.js';
+import GoogleFormQuestionStandard from '../../models/GoogleFormQuestionStandard.js';
+import GoogleFormSubmission from '../../models/GoogleFormSubmission.js';
+import Grade from '../../models/Grade.js';
+import LiveResponse from '../../models/LiveResponse.js';
+import LiveSession from '../../models/LiveSession.js';
+import PracticeAttempt from '../../models/PracticeAttempt.js';
+import PracticeSession from '../../models/PracticeSession.js';
+import School from '../../models/School.js';
+import StandardEvidenceSetAside from '../../models/StandardEvidenceSetAside.js';
+import StandardLevelOverride from '../../models/StandardLevelOverride.js';
+import StandardQuestionFlag from '../../models/StandardQuestionFlag.js';
+import StandardQuestionPool from '../../models/StandardQuestionPool.js';
+import StandardTeacherCheck from '../../models/StandardTeacherCheck.js';
+import StandardsGradebookEntry from '../../models/StandardsGradebookEntry.js';
 import CurriculumMap from '../../models/CurriculumMap.js';
 import GameAssignment from '../../models/GameAssignment.js';
 import GameAttempt from '../../models/GameAttempt.js';
@@ -22,12 +41,21 @@ import Subject from '../../models/Subject.js';
 import Teacher from '../../models/Teacher.js';
 import { createMemoryDb, id } from './memoryDb.js';
 
+// What the current status of a student is read from: today's practice follows it.
+const EVIDENCE_MODELS = [
+    AssessmentStandardMap, AssessmentStandardScore, Assignment, CurriculumUnitAssessment,
+    GoogleFormGrading, GoogleFormQuestionStandard, GoogleFormSubmission, Grade,
+    LiveResponse, LiveSession, PracticeAttempt, PracticeSession,
+    School, StandardEvidenceSetAside, StandardLevelOverride, StandardQuestionFlag,
+    StandardQuestionPool, StandardTeacherCheck, StandardsGradebookEntry
+];
+
 export const createSkillpathSchool = (extraModels = []) => {
-    const db = createMemoryDb([
+    const db = createMemoryDb([...new Set([
         Class, CurriculumMap, GameAssignment, GameAttempt, GameClassSetting, GamePack, GameProfile, GameRewardEvent,
         GameSchoolSetting, GameSession, GameSkill, GameSkillProgress, GameStandardProgress, SchoolCalendarConfig, SkillpathDraft,
-        Standard, StandardAssignment, Student, Subject, Teacher, ...extraModels
-    ]);
+        Standard, StandardAssignment, Student, Subject, Teacher, ...EVIDENCE_MODELS, ...extraModels
+    ])]);
     const ids = {
         school: id(), teacherUser: id(), teacher: id(), otherTeacherUser: id(), otherTeacher: id(), adminUser: id(),
         ela: id(), science: id(), five: id(), three: id(),

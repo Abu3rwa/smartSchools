@@ -17,8 +17,10 @@ import { isAssessmentResultVisible } from './assessment/resultVisibility.js';
 import { googleFormResultState } from './assessment/studentFormResult.js';
 import { collectUnitEvidence } from './curriculumLoop/evidence/collectUnitEvidence.js';
 import { resolveResultsPeriod } from './curriculumLoop/evidence/resultsPeriod.js';
-import { reportedLevelFor } from './curriculumLoop/decisions/standardLevelPolicy.js';
-import { loadTeachingStatus } from './curriculumLoop/unitResultsService.js';
+import { countsSkillpath, prepareScoreSettings, scoreCell } from './curriculumLoop/decisions/scoreCell.js';
+import { currentStatusFor, reportedLevelFor } from './curriculumLoop/decisions/standardLevelPolicy.js';
+import { defaultViewSources, loadTeachingStatus } from './curriculumLoop/unitResultsService.js';
+import { loadSkillpathPractice } from './skillpath/practiceFigures.js';
 
 const TEST_SOURCES = ['standards_test', 'in_app_quiz'];
 const HANDED_IN = ['submitted', 'released'];
@@ -76,7 +78,8 @@ export const createStudentSkillsService = ({
     evidenceLoader = collectUnitEvidence,
     policyLoader = getEffectiveAssessmentPolicy,
     teachingStatusLoader = loadTeachingStatus,
-    periodLoader = resolveResultsPeriod
+    periodLoader = resolveResultsPeriod,
+    skillpathLoader = loadSkillpathPractice
 } = {}) => {
     /** The class's subjects that have skills, the ones with the most skill work first. */
     const loadSubjects = async ({ schoolId, classId, academicYear }) => {
@@ -182,7 +185,8 @@ export const createStudentSkillsService = ({
         });
     };
 
-    const loadSkills = async ({ schoolId, school, schoolAcademicYear, studentId, classId, subjectId, academicYear, now }) => {
+    /** One student's work on each standard of a subject, without results they may not see yet. */
+    const loadOwnWork = async ({ schoolId, school, schoolAcademicYear, studentId, classId, subjectId, academicYear, now }) => {
         const standards = await models.Standard.find({ school: schoolId, subject: subjectId })
             .select('_id code name masteryThreshold')
             .lean();
@@ -195,7 +199,7 @@ export const createStudentSkillsService = ({
             requested: null,
             standardsPeriod: value?.basic?.standardsPeriod
         }));
-        const [evidence, policy, overrides] = await Promise.all([
+        const [evidence, policy] = await Promise.all([
             evidenceLoader({
                 schoolId,
                 classId,
@@ -206,10 +210,7 @@ export const createStudentSkillsService = ({
                 studentIds: [toId(studentId)],
                 includesDate: period.then((value) => value.includes)
             }),
-            policyLoader(schoolId),
-            models.StandardLevelOverride.find({
-                school: schoolId, class: classId, subject: subjectId, academicYear, student: studentId
-            }).select('standard level').lean()
+            policyLoader(schoolId)
         ]);
         const rows = await onlyShownRows({
             schoolId,
@@ -217,7 +218,17 @@ export const createStudentSkillsService = ({
             rows: evidence.rows.filter((row) => toId(row.studentId) === toId(studentId)),
             now
         });
-        const rowsByStandard = groupBy(rows, 'standardId');
+        return { standards, policy, rowsByStandard: groupBy(rows, 'standardId'), settings: await settings, period: await period };
+    };
+
+    const loadSkills = async (scope) => {
+        const { schoolId, classId, subjectId, academicYear, studentId } = scope;
+        const [{ standards, policy, rowsByStandard }, overrides] = await Promise.all([
+            loadOwnWork(scope),
+            models.StandardLevelOverride.find({
+                school: schoolId, class: classId, subject: subjectId, academicYear, student: studentId
+            }).select('standard level').lean()
+        ]);
         const overrideByStandard = new Map(overrides.map((row) => [toId(row.standard), Number(row.level)]));
 
         const skills = [];
@@ -253,7 +264,46 @@ export const createStudentSkillsService = ({
         return { subjects, subjectId: chosen.id, ...result };
     };
 
-    return { getMySkills };
+    /**
+     * The standards one student needs to practise: the ones the teacher's
+     * "Current status" view calls "Not yet", and the ones it calls "Almost".
+     * The same rules decide both; only results the student may see are used.
+     */
+    const getStandardsToPractise = async ({ schoolId, studentId, now = new Date(), ...scope }) => {
+        const { standards, policy, rowsByStandard, settings, period } = await loadOwnWork({ schoolId, studentId, now, ...scope });
+        const worked = standards.filter((standard) => rowsByStandard.has(toId(standard)));
+        const newScoring = settings?.useNewScoring === true;
+        const scoreSettings = newScoring ? prepareScoreSettings(settings) : null;
+        const viewSources = defaultViewSources(settings);
+        const practice = newScoring && countsSkillpath(scoreSettings)
+            ? await skillpathLoader({
+                schoolId, studentIds: [toId(studentId)], standardIds: worked.map(toId), includes: period.includes
+            })
+            : new Map();
+
+        const statusOf = (standard) => {
+            const id = toId(standard);
+            const rows = rowsByStandard.get(id);
+            if (newScoring) {
+                return scoreCell(rows, scoreSettings, {
+                    standardId: id,
+                    now,
+                    ...(viewSources !== null ? { viewSources } : {}),
+                    ...(practice.has(`${toId(studentId)}:${id}`) ? { skillpath: practice.get(`${toId(studentId)}:${id}`) } : {})
+                }).status;
+            }
+            const { status, basis } = currentStatusFor({
+                evidenceRows: rows, standard: { id, masteryThreshold: standard.masteryThreshold }
+            });
+            // The grid calls it "Almost" from the school's own Developing cut.
+            return status === 'not_yet' && Number(basis.percent) >= (Number(policy?.developingPercent) || 50) ? 'approaching' : status;
+        };
+        const statuses = worked.map((standard) => [toId(standard), statusOf(standard)]);
+        const idsWith = (wanted) => statuses.filter(([, status]) => status === wanted).map(([id]) => id);
+        return { notYet: idsWith('not_yet'), almost: idsWith('approaching') };
+    };
+
+    return { getMySkills, getStandardsToPractise };
 };
 
-export const { getMySkills } = createStudentSkillsService();
+export const { getMySkills, getStandardsToPractise } = createStudentSkillsService();

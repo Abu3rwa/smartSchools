@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import CurriculumMap from '../models/CurriculumMap.js';
 import GameAttempt from '../models/GameAttempt.js';
 import GamePack from '../models/GamePack.js';
 import GameProfile from '../models/GameProfile.js';
@@ -13,6 +12,7 @@ import ReteachCycle from '../models/ReteachCycle.js';
 import Standard from '../models/Standard.js';
 import StandardAssignment from '../models/StandardAssignment.js';
 import StandardQuestionPool from '../models/StandardQuestionPool.js';
+import StandardTeacherCheck from '../models/StandardTeacherCheck.js';
 import { answerSession, completeSession, getHome, getSession, getToday, startToday } from '../controllers/languageGameStudentController.js';
 import { chooseDailyQuestions, describeChoice } from '../services/skillpath/dailySelection.js';
 import { questionKeyOf } from '../services/skillpath/questionFields.js';
@@ -49,43 +49,61 @@ const leaks = (body) => SECRETS.filter((secret) => JSON.stringify(body).includes
 
 /* ---------------- the choice of questions ---------------- */
 
-const q = (number, standardId = 'unit', extra = {}) => ({ key: `k${number}`, standardId, ...extra });
+const q = (number, standardId = 'hard', extra = {}) => ({ key: `k${number}`, standardId, ...extra });
 const many = (from, to, standardId) => Array.from({ length: to - from + 1 }, (_, index) => q(from + index, standardId));
 const now = new Date('2026-12-25T10:00:00Z');
 const tried = (rows) => new Map(rows.map(([number, correct, days]) => [`k${number}`, { correct, at: new Date(now - days * DAY) }]));
 const rng = () => 0.42;
 const reasons = (chosen) => chosen.reduce((counts, row) => ({ ...counts, [row.reason]: (counts[row.reason] || 0) + 1 }), {});
 
-test('ten questions: 4 missed, 4 from the unit and 2 older ones', () => {
-    const questions = [...many(1, 8, 'old'), ...many(9, 20, 'unit'), ...many(21, 26, 'old')];
+test('ten questions: 4 missed, 4 on what the student needs and 2 older ones', () => {
+    const questions = [...many(1, 8, 'old'), ...many(9, 20, 'hard'), ...many(21, 26, 'old')];
     const lastTry = tried([...[1, 2, 3, 4, 5, 6].map((number) => [number, false, 1]), ...[21, 22, 23, 24].map((number) => [number, true, 9])]);
-    const chosen = chooseDailyQuestions({ questions, lastTry, unitStandardIds: ['unit'], now, rng });
-    assert.deepEqual(reasons(chosen), { missed: 4, unit: 4, review: 2 });
+    const chosen = chooseDailyQuestions({ questions, lastTry, notYet: ['hard'], now, rng });
+    assert.deepEqual(reasons(chosen), { missed: 4, focus: 4, review: 2 });
     assert.deepEqual(describeChoice(chosen, lastTry), { total: 10, again: 4, fresh: 4, before: 2 });
 });
 
 test('a short group is filled from the others, without repeats', () => {
-    const questions = [...many(1, 1, 'old'), ...many(9, 20, 'unit')];
-    const chosen = chooseDailyQuestions({ questions, lastTry: tried([[1, false, 1]]), unitStandardIds: ['unit'], now, rng });
+    const questions = [...many(1, 1, 'old'), ...many(9, 20, 'hard')];
+    const chosen = chooseDailyQuestions({ questions, lastTry: tried([[1, false, 1]]), notYet: ['hard'], now, rng });
     assert.equal(chosen.length, 10);
     assert.equal(new Set(chosen.map((row) => row.key)).size, 10);
-    assert.deepEqual(reasons(chosen), { missed: 1, unit: 9 });
+    assert.deepEqual(reasons(chosen), { missed: 1, focus: 9 });
+});
+
+test('"Not yet" comes before "Almost", and only four questions are about what is hard', () => {
+    const questions = [...many(1, 3, 'hard'), ...many(11, 30, 'almost'), ...many(31, 50, 'fine')];
+    const chosen = chooseDailyQuestions({ questions, notYet: ['hard'], almost: ['almost'], now, rng });
+    const count = (standard) => chosen.filter((row) => row.standardId === standard).length;
+    assert.deepEqual([count('hard'), count('almost'), count('fine')], [3, 1, 6]);
+});
+
+test('a new student gets a mix of every standard', () => {
+    const questions = ['a', 'b', 'c'].flatMap((standard, index) => many(index * 20 + 1, index * 20 + 15, standard));
+    let seed = 7;
+    const chosen = chooseDailyQuestions({ questions, now, rng: () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; } });
+    assert.equal(chosen.length, 10);
+    assert.equal(new Set(chosen.map((row) => row.standardId)).size, 3);
+    // Older questions still come back, although nothing is hard.
+    const seen = tried([1, 2, 3].map((number) => [number, true, 9]));
+    assert.equal(reasons(chooseDailyQuestions({ questions, lastTry: seen, now, rng })).review, 2);
 });
 
 test('a question answered right in the last 3 days waits, unless there is nothing else', () => {
-    const questions = many(1, 14, 'unit');
+    const questions = many(1, 14, 'hard');
     const recent = tried([1, 2, 3, 4].map((number) => [number, true, 1]));
-    const chosen = chooseDailyQuestions({ questions, lastTry: recent, unitStandardIds: ['unit'], now, rng });
+    const chosen = chooseDailyQuestions({ questions, lastTry: recent, notYet: ['hard'], now, rng });
     assert.equal(chosen.some((row) => recent.has(row.key)), false);
     const all = tried(questions.map((_, index) => [index + 1, true, 1]));
-    assert.equal(chooseDailyQuestions({ questions, lastTry: all, unitStandardIds: ['unit'], now, rng }).length, 10);
+    assert.equal(chooseDailyQuestions({ questions, lastTry: all, notYet: ['hard'], now, rng }).length, 10);
     // Rested for more than three days, it may come back.
     const rested = tried([[1, true, 4]]);
-    assert.deepEqual(reasons(chooseDailyQuestions({ questions: many(1, 1), lastTry: rested, unitStandardIds: ['other'], now, rng })), { review: 1 });
+    assert.deepEqual(reasons(chooseDailyQuestions({ questions: many(1, 1), lastTry: rested, notYet: ['other'], now, rng })), { review: 1 });
 });
 
 test('questions about the same text come one after the other', () => {
-    const questions = [q(1, 'unit', { passage: 'A' }), q(2), q(3, 'unit', { passage: 'A' }), q(4), q(5, 'unit', { passage: 'A' })];
+    const questions = [q(1, 'hard', { passage: 'A' }), q(2), q(3, 'hard', { passage: 'A' }), q(4), q(5, 'hard', { passage: 'A' })];
     const places = chooseDailyQuestions({ questions, now }).map((row, index) => (row.passage ? index : -1)).filter((index) => index >= 0);
     assert.equal(places[2] - places[0], 2);
 });
@@ -229,20 +247,37 @@ test('one skill can be practised on its own', async () => {
     assert.ok(session.items.every((entry) => entry.skillName === 'Past tense verbs'));
 });
 
-test('the unit being taught now leads, and the subject practised least recently comes first', async () => {
-    await setUp(pack([...range(1, 8, ids.nouns), ...range(9, 16, ids.verbs)]), pack(range(30, 40, ids.plants), { subject: ids.science }));
-    db.seedRaw(CurriculumMap, {
-        _id: id(), school: ids.school, academicYear: '2026-2027', classId: ids.five, subject: ids.ela, isCurrent: true, currentUnitKey: 'u2',
-        sections: [{ unitKey: 'u1', items: [{ standards: [{ standardId: ids.nouns, code: 'DEMO.5.N.1' }] }] }, { unitKey: 'u2', items: [{ standards: [{ standardId: ids.verbs, code: 'DEMO.5.V.1' }] }] }]
-    });
+const check = (standard, percent, student = students[0]) => ({
+    _id: id(), school: ids.school, class: ids.five, subject: ids.ela, academicYear: '2026-2027', standard, student: student._id,
+    score: percent / 25, date: new Date(), createdAt: new Date(), updatedAt: new Date()
+});
+
+test('what the student needs leads, without units, and the subject practised least recently comes first', async () => {
+    await setUp(
+        pack([...range(1, 20, ids.nouns), ...range(21, 40, ids.verbs), ...range(41, 60, ids.commas)]),
+        pack(range(70, 80, ids.plants), { subject: ids.science })
+    );
+    db.seedRaw(StandardTeacherCheck, check(ids.verbs, 25), check(ids.nouns, 100), check(ids.commas, 50), check(ids.nouns, 0, students[1]));
     let home = (await call(getToday, as())).body.data;
     const english = home.subjects.find((row) => row._id === ELA);
-    assert.deepEqual(english.skills.map((row) => [row.name, row.inUnit]), [['Past tense verbs', true], ['Nouns', false]]);
+    assert.deepEqual(english.skills.map((row) => [row.name, row.practiseMore]), [['Past tense verbs', true], ['Commas in a list', true], ['Nouns', false]]);
+    assert.equal(/not_yet|percent|almost/i.test(JSON.stringify(english)), false);
     const { session } = (await start()).body.data;
-    assert.ok(session.items.filter((entry) => entry.skillName === 'Past tense verbs').length >= 8);
+    assert.equal(session.items.filter((entry) => entry.skillName === 'Past tense verbs').length, 4);
     await answerItem(session, session.items[0], true);
     home = (await call(getToday, as())).body.data;
     assert.deepEqual(home.subjects.map((row) => row.name), ['Science', 'English']);
+    // Another student has their own needs.
+    const other = (await call(getToday, school.student(1)())).body.data.subjects.find((row) => row._id === ELA);
+    assert.deepEqual(other.skills.filter((row) => row.practiseMore).map((row) => row.name), ['Nouns']);
+});
+
+test('practice still opens when the results cannot be read', async (t) => {
+    await setUp(pack(range(1, 12, ids.nouns)));
+    t.mock.method(StandardTeacherCheck, 'find', () => { throw new Error('down'); });
+    const home = (await call(getToday, as())).body.data;
+    assert.deepEqual(home.subjects[0].skills.map((row) => row.practiseMore), [false]);
+    assert.equal((await start()).body.data.session.items.length, 10);
 });
 
 test('a question kept for a quick check stays out of SkillPath', async () => {

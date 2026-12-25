@@ -1,6 +1,8 @@
 // Every number SkillPath uses, in one place.
 export const DAILY_QUESTIONS = 10;
-export const DAILY_MIX = Object.freeze({ missed: 4, unit: 4, review: 2 });
+export const DAILY_MIX = Object.freeze({ missed: 4, focus: 4, review: 2 });
+// At most this many skills carry the words "Let's practise this more".
+export const SKILLS_TO_SUGGEST = 3;
 // A question answered right rests this long before it can come back.
 export const REST_DAYS = 3;
 // A standard has enough questions for practice that does not repeat itself.

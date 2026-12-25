@@ -108,6 +108,8 @@ test('only cells without any work are packed away', () => {
     const packed = packCells({ cells });
     assert.deepEqual(packed.cells, [worked, levelSetByTeacher]);
     assert.equal('studentId' in packed.emptyCell, false);
+    const practised = { ...cells.find((cell) => cell.evidenceCount === 0 && !cell.reported?.overridden), skillpath: { answered: 3, right: 2 } };
+    assert.deepEqual(packCells({ cells: [...cells, practised] }).cells, [worked, levelSetByTeacher, practised], 'free practice is kept');
     const full = { cells: [worked] };
     assert.equal(packCells(full), full);
 });
