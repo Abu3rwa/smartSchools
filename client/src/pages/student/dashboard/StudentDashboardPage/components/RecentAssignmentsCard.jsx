@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { HiOutlineClipboardList } from 'react-icons/hi';
 import { MAX_ASSIGNMENTS_DISPLAY } from '../constants';
 import { formatStandardName } from '../../../../../utils/standardLabel';
+import SupportLockNotice from '../../../../../components/shared/SupportLockNotice';
 
 const getAssignmentDate = (assignment) => {
     const value = assignment?.assignedDate || assignment?.publishedAt || assignment?.createdAt;
@@ -28,6 +29,10 @@ const getRecentAssignments = (practiceAssignments, classAssignments) => {
             .map((assignment) => String(assignment?.practiceAssignmentId || ''))
             .filter(Boolean)
     );
+    // A class item can stand in for a practice one, so it carries the same lock.
+    const locksById = new Map(
+        practiceAssignments.map((assignment) => [String(assignment?._id || ''), assignment?.supportLock])
+    );
     const practiceItems = practiceAssignments.map((assignment) => ({
         ...assignment,
         id: assignment?._id || assignment?.id,
@@ -39,6 +44,7 @@ const getRecentAssignments = (practiceAssignments, classAssignments) => {
         ...assignment,
         id: assignment?.id || assignment?._id,
         source: assignment?.practiceAssignmentId ? 'practice' : 'class_assignment',
+        supportLock: locksById.get(String(assignment?.practiceAssignmentId || '')) || null,
         displayTitle: assignment?.title || 'Class assignment',
         displayType: assignment?.assignmentType?.name || 'Assignment',
     }));
@@ -82,10 +88,13 @@ const RecentAssignmentsCard = ({ practiceAssignments = [], classAssignments = []
                                         {assignment.displayType}
                                         {assignedDate ? ` · Assigned ${assignedDate.toLocaleDateString()}` : ''}
                                     </span>
+                                    <SupportLockNotice supportLock={assignment.supportLock} compact />
                                 </div>
-                                <Link to={destination} className="link-sm">
-                                    Open
-                                </Link>
+                                {assignment.supportLock?.locked ? null : (
+                                    <Link to={destination} className="link-sm">
+                                        Open
+                                    </Link>
+                                )}
                             </li>
                         );
                     })}

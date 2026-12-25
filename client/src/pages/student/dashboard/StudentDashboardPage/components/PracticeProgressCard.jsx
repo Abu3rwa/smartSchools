@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { HiOutlineLightningBolt, HiOutlinePlay } from 'react-icons/hi';
 import { MAX_ASSIGNMENTS_DISPLAY } from '../constants';
 import { formatStandardName } from '../../../../../utils/standardLabel';
+import SupportLockNotice from '../../../../../components/shared/SupportLockNotice';
 
 const getPracticeName = (assignment) =>
     formatStandardName(assignment.standard) || assignment.title || 'Practice assignment';
@@ -42,9 +43,13 @@ const PracticeProgressCard = ({
                                     </div>
                                     <span className="practice-pct">{assignment.mastery?.percentage ?? 0}%</span>
                                 </div>
+                                <SupportLockNotice supportLock={assignment.supportLock} compact />
                             </div>
                             <div className="practice-item-action">
                                 {(() => {
+                                    // The notice has its own link, to the practice.
+                                    if (assignment.supportLock?.locked) return null;
+
                                     const isAssessment = assignment.practiceConfig?.sessionType === 'assessment';
                                     const assessmentComplete = Boolean(assignment.assessmentProgress?.isComplete);
 

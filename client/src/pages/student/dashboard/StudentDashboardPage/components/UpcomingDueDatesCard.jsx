@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { HiOutlineClock } from 'react-icons/hi';
 import { formatDueDate } from '../utils/studentDashboardPresentation';
 import { formatStandardName } from '../../../../../utils/standardLabel';
+import SupportLockNotice from '../../../../../components/shared/SupportLockNotice';
 
 const UpcomingDueDatesCard = ({ upcomingAssignments, todayStart }) => {
     return (
@@ -20,9 +21,10 @@ const UpcomingDueDatesCard = ({ upcomingAssignments, todayStart }) => {
                                         : assignment.assignmentType?.name || 'Assignment'}
                                 </span>
                                 <span className="due-date">{formatDueDate(assignment.due, todayStart)}</span>
+                                <SupportLockNotice supportLock={assignment.supportLock} compact />
                             </div>
                             <div className="due-item-action">
-                                {assignment.source === 'practice' ? (
+                                {assignment.supportLock?.locked ? null : assignment.source === 'practice' ? (
                                     <Link to={`/portal/practice/${assignment._id}`} className="link-sm">
                                         Practice
                                     </Link>
