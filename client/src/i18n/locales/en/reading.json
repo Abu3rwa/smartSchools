@@ -220,7 +220,7 @@
     }
   },
   "my": {
-    "title": "My readings",
+    "title": "My reading",
     "subtitle": "Read at your level, learn the words, then check what you understood.",
     "academicYearNote": "Academic Year: {{year}}.",
     "emptyTitle": "No readings yet",
@@ -232,7 +232,55 @@
     "scoreBadge": "Score {{correct}}/{{total}}",
     "viewLabel": "View as",
     "bookView": "Book",
-    "listView": "List"
+    "listView": "List",
+    "bookTitle": "My reading book",
+    "loading": "Loading your readings",
+    "wasDue": "Was due {{date}}",
+    "lead": {
+      "page": "Keep reading. You are on page {{page}} of {{total}}.",
+      "continue": "Keep reading. You already started this one.",
+      "start": "Read this one next.",
+      "readAloud": "You finished every chapter. Now read this one aloud."
+    },
+    "action": {
+      "continue": "Keep reading",
+      "start": "Start reading",
+      "readAloud": "Read aloud",
+      "seeAnswers": "See my answers",
+      "readAgain": "Read it again"
+    },
+    "stepsLabel": "Steps for this reading",
+    "steps": {
+      "read": "Read",
+      "think": "Think",
+      "check": "Check",
+      "aloud": "Read aloud"
+    },
+    "stepDone": "Done",
+    "notDone": "Not done yet",
+    "inProgress": "In progress",
+    "parts": "{{done}} of {{total}} parts",
+    "questions_zero": "{{count}} questions",
+    "questions_one": "{{count}} question",
+    "questions_two": "{{count}} questions",
+    "questions_few": "{{count}} questions",
+    "questions_many": "{{count}} questions",
+    "questions_other": "{{count}} questions",
+    "finishedTitle": "You finished every chapter",
+    "waitingTitle": "Your next chapter is not open yet",
+    "nextShowsHere": "Your next chapter will show here.",
+    "status": {
+      "new": "New",
+      "inProgress": "Reading now",
+      "completed": "Finished",
+      "locked": "Locked"
+    },
+    "scoreLine": "Score: {{correct}} of {{total}}",
+    "aloudLine": "Read aloud: {{done}} of {{total}} parts",
+    "nextChapter": "Your next chapter",
+    "noTitle": "This chapter",
+    "teacherOpens": "Your teacher opens it.",
+    "notOpen": "Not open yet"
   },
   "book": {
     "title": "Reading book",

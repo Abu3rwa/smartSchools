@@ -35,8 +35,8 @@ const MainLayout = () => {
     const isStudent = user?.role === 'student';
     const showSidebarForRole = Boolean(user) && !isStudent;
     const path = location.pathname.replace(/\/+$/, '') || '/';
-    // The reading screen trades the app header for a floating home button.
-    const isReadingScreen = path === '/portal/reading' || path.startsWith('/portal/reading/view/');
+    // The story screen trades the app header for a floating home button.
+    const isReadingScreen = path.startsWith('/portal/reading/view/');
     const hideHeader = isStudent && !isImpersonating && isReadingScreen;
     const normalizedStatus = String(subscriptionStatus || '').toLowerCase();
     const isExpired = ['inactive', 'cancelled', 'suspended', 'expired'].includes(normalizedStatus);

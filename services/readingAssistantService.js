@@ -1807,7 +1807,7 @@ export async function getBookForStudent(studentId, schoolId, academicYear = null
   const published = assignments.filter((assignment) => !isAssignmentLocked(assignment, now));
   const publishedIds = published.map((assignment) => assignment._id);
 
-  const [completions, progressStates, fluencyRows] = publishedIds.length
+  const [completions, progressStates, fluencyRows, draftRows] = publishedIds.length
     ? await Promise.all([
       ReadingCompletion.find({
         school: schoolId,
@@ -1830,8 +1830,15 @@ export async function getBookForStudent(studentId, schoolId, academicYear = null
       })
         .select("assignment blockKey readings")
         .lean(),
+      ReadingAnswerDraft.find({
+        school: schoolId,
+        student: studentId,
+        assignment: { $in: publishedIds },
+      })
+        .select("assignment")
+        .lean(),
     ])
-    : [[], [], []];
+    : [[], [], [], []];
 
   const completionByAssignment = new Map(
     completions.map((completion) => [String(completion.assignment), completion])
@@ -1839,6 +1846,7 @@ export async function getBookForStudent(studentId, schoolId, academicYear = null
   const stateByAssignment = new Map(
     progressStates.map((state) => [String(state.assignment), state])
   );
+  const draftAssignments = new Set(draftRows.map((draft) => String(draft.assignment)));
   const fluencyByAssignment = new Map();
   for (const row of fluencyRows) {
     const key = String(row.assignment);
@@ -1900,6 +1908,8 @@ export async function getBookForStudent(studentId, schoolId, academicYear = null
         criticalThinking: 0,
       },
       completed: Boolean(completion?.completedAt),
+      // Without a reading gate, saved answers are the only sign a chapter was started.
+      hasSavedAnswers: draftAssignments.has(String(assignment._id)),
       score: completion?.completedAt && completion.totalCount > 0
         ? { correctCount: completion.correctCount, totalCount: completion.totalCount }
         : null,

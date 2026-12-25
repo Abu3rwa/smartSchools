@@ -59,8 +59,24 @@
   background: rgba(255, 255, 255, 0.55);
 }
 
+/* This window opens outside .reading-view-page, so it brings its own colours. */
 .book-qm-content .quiz-option {
+  border-color: #8b7c66;
   color: var(--qm-ink);
+}
+
+.book-qm-content .quiz-option.selected {
+  border-color: #7a4d10;
+  background: #f3dcae;
+  color: var(--qm-ink);
+  font-weight: 700;
+}
+
+.book-qm-content .quiz-option input { border-color: #6a5c48; }
+
+.book-qm-content .quiz-option.selected input {
+  border-color: #7a4d10;
+  background: radial-gradient(circle, #7a4d10 0 42%, transparent 46%);
 }
 
 .book-qm-progress {

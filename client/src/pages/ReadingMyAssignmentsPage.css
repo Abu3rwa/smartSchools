@@ -1,252 +1,140 @@
-.reading-my-assignments-page {
-  animation: fadeIn 0.3s ease;
-  padding: var(--spacing-lg);
-  padding-top: 1px;
-  max-width: 760px;
-  margin: 0 auto;
-  margin-top: 0;
-}
+/* My reading */
+.rd-home { display: flex; flex-direction: column; }
+.rd-home ol { margin: 0; padding: 0; list-style: none; }
+.rd-home img { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
 
-.reading-my-assignments-page .page-header {
-  margin: 2px;
-  padding: 3pz;
-}
-
-.reading-my-assignments-page .page-header h1 {
-  font-size: 1.65rem;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  margin: 0 0 8px 0;
-  color: var(--text-primary);
-}
-
-.reading-my-assignments-page .subtitle {
-  color: var(--text-muted);
-  font-size: 0.9rem;
-  margin: 0;
-  line-height: 1.5;
-}
-
-.reading-my-assignments-page.is-book {
-  max-width: 1180px;
-}
-
-.reading-home-header {
+/* Keep reading */
+.rd-keep {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--spacing-md);
+  align-items: stretch;
+  gap: 16px 28px;
+  padding: 16px var(--sp-gutter) 18px;
+  color: var(--rd-navy);
+  background: var(--rd-yellow);
 }
 
-.reading-home-heading {
-  flex: 1 1 320px;
-  min-width: 0;
+.rd-keep--note { flex-direction: column; gap: 4px; }
+
+.rd-keep-cover {
+  position: relative;
+  flex: 0 0 210px;
+  min-block-size: 170px;
+  border-radius: 16px;
+  overflow: hidden;
 }
 
-.reading-view-toggle {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-full);
-}
+.rd-keep-cover img,
+.rd-card-cover img { position: absolute; inset: 0; }
 
-.reading-view-toggle button {
+.rd-keep-body { flex: 1 1 460px; display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; }
+.rd-keep-lead { font-weight: 700; }
+
+.rd-page .rd-keep h2 { font-size: clamp(1.875rem, 3.4vw, 2.625rem); line-height: 1.08; overflow-wrap: anywhere; }
+[dir='rtl'] .rd-page :is(.rd-keep h2, .rd-card h3) { text-align: right; }
+[dir='ltr'] .rd-page :is(.rd-keep h2, .rd-card h3) { text-align: left; }
+
+.rd-keep-bar { max-inline-size: 520px; block-size: 14px; border-radius: 7px; background: #fff3cd; overflow: hidden; }
+.rd-keep-bar > span { display: block; block-size: 100%; border-radius: inherit; background: var(--rd-teal); }
+
+.rd-keep-action { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-block-start: 2px; font-weight: 700; }
+
+.rd-page .rd-keep-action a {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  border: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 0.82rem;
-  font-weight: 600;
-  padding: 6px 13px;
-  border-radius: var(--radius-full);
-  cursor: pointer;
-  transition:
-    background 0.18s ease,
-    color 0.18s ease;
+  min-block-size: 52px;
+  padding-inline: 30px;
+  border-radius: 26px;
+  color: #ffffff;
+  background: var(--rd-navy);
+  font-size: 1.125rem;
+  text-decoration: none;
 }
 
-.reading-view-toggle button:hover {
-  color: var(--text-primary);
+.rd-page .rd-keep a:focus-visible { outline-color: var(--rd-navy); }
+
+.rd-steps { display: flex; flex-wrap: wrap; gap: 10px 14px; }
+.rd-page .rd-steps { margin-block-start: 6px; }
+.rd-steps li { flex: 1 1 130px; display: flex; align-items: center; gap: 10px; line-height: 1.2; }
+.rd-steps li strong { display: block; font-weight: 700; }
+.rd-steps li > span:last-child > span { font-size: 0.875rem; }
+
+.rd-step-number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 50%;
+  color: var(--rd-navy);
+  background: #ffffff;
+  font-weight: 700;
 }
 
-.reading-view-toggle button:focus-visible {
-  outline: 2px solid var(--focus-ring, var(--accent-500));
-  outline-offset: 2px;
+.rd-steps .is-current .rd-step-number { color: #ffffff; background: var(--rd-teal); }
+.rd-steps .is-done .rd-step-number { background: #bfe3c9; font-size: 1.25rem; }
+
+/* My reading book */
+.rd-book { flex: 1; padding: 14px var(--sp-gutter) 18px; color: #ffffff; background: var(--rd-teal); }
+.rd-page .rd-book h2 { margin-block-end: 12px; font-size: 1.75rem; line-height: 1.15; }
+
+.rd-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 370px), 1fr)); gap: 16px; }
+
+.rd-card {
+  display: flex;
+  border-radius: 20px;
+  color: var(--sp-ink);
+  overflow: hidden;
 }
 
-.reading-view-toggle button.is-active {
-  background: var(--bg-card);
-  color: var(--text-primary);
-  box-shadow: var(--shadow-sm);
-}
+.rd-card.is-just-opened { outline: 4px solid var(--rd-yellow); }
+.rd-card-cover { position: relative; flex: 0 0 146px; }
 
-.reading-assignments-list {
+.rd-card-body {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-md);
+  gap: 2px;
+  min-inline-size: 0;
+  padding: 12px 18px 14px;
+  background: var(--sp-surface);
+  font-size: 0.9375rem;
 }
 
-.reading-assignment-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  padding: var(--spacing-md) var(--spacing-lg);
+.rd-card-top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--spacing-md);
-  transition:
-    box-shadow 0.2s ease,
-    border-color 0.2s ease,
-    transform 0.2s ease;
-}
-
-.reading-assignment-card:hover {
-  box-shadow: var(--shadow-md);
-  border-color: var(--border-color-hover);
-  transform: translateY(-1px);
-}
-
-.reading-assignment-card.completed {
-  border-color: color-mix(in srgb, var(--success-400) 40%, var(--border-color));
-}
-
-.reading-assignment-card .card-main {
-  flex: 1;
-  min-width: 0;
-}
-
-.reading-assignment-card .card-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--spacing-sm);
-}
-
-.reading-assignment-card .card-title {
-  font-size: 1.08rem;
-  font-weight: 600;
-  margin: 0;
-  color: var(--text-primary);
-  line-height: 1.35;
-}
-
-.card-fluency-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
-  border-radius: var(--radius-full);
-  border: 1px solid rgba(178, 128, 44, 0.32);
-  background: rgba(226, 171, 95, 0.14);
-  color: #8a6222;
-  font-size: 0.74rem;
-  font-weight: 600;
-}
-
-.card-fluency-sep {
-  opacity: 0.55;
-}
-
-.reading-assignment-card .card-meta-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--spacing-xs);
-  margin-top: 6px;
-}
-
-.reading-assignment-card .card-meta,
-.reading-assignment-card .card-due,
-.reading-assignment-card .card-score {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  background: var(--bg-secondary);
-  border-radius: var(--radius-full);
-  padding: 3px 9px;
-}
-
-.reading-assignment-card .card-due {
-  color: var(--status-warning);
-  background: var(--status-warning-bg);
-}
-
-.reading-assignment-card.completed .card-due {
-  color: var(--text-muted);
-  background: var(--bg-secondary);
-}
-
-.reading-assignment-card .card-score {
-  color: var(--status-success);
-  background: var(--status-success-bg);
-}
-
-.reading-assignment-card .card-instructions {
-  font-size: 0.88rem;
-  color: var(--text-secondary);
-  margin: var(--spacing-sm) 0 0 0;
-  line-height: 1.5;
-}
-
-.reading-assignment-card .card-footer {
-  flex-shrink: 0;
-}
-
-.reading-assignment-card .completed-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.76rem;
+  gap: 4px 10px;
+  color: var(--sp-muted);
+  font-size: 0.875rem;
   font-weight: 700;
-  color: var(--status-success);
-  background: var(--status-success-bg);
-  border-radius: var(--radius-full);
-  padding: 3px 9px;
 }
 
-.reading-empty {
-  text-align: center;
-  padding: var(--spacing-2xl) var(--spacing-xl);
-  background: var(--bg-card);
-  border: 1px dashed var(--border-color);
-  border-radius: var(--radius-lg);
+.rd-card-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 12px;
+  border-radius: 12px;
+  color: #0d2b45;
+  background: #e4eef1;
 }
 
-.reading-empty .empty-icon {
-  color: var(--text-muted);
-  margin-bottom: var(--spacing-md);
-}
+.is-inProgress .rd-card-status { color: #5c3a00; background: #ffe39a; }
+.is-completed .rd-card-status { color: #1f5a37; background: #d7f0dd; }
+.is-new .rd-card-status { color: #0d2b45; background: #dff3ee; }
 
-.reading-empty h3 {
-  margin: 0 0 8px 0;
-  font-size: 1.15rem;
-  color: var(--text-primary);
-}
+.rd-page .rd-card h3 { font-size: 1.125rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.rd-page .rd-card-quiet { color: var(--sp-muted); }
 
-.reading-empty p {
-  color: var(--text-muted);
-  margin: 0;
-  font-size: 0.9rem;
-}
+.rd-card-note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
-@media (max-width: 600px) {
-  .reading-my-assignments-page {
-    padding: var(--spacing-md);
-  }
-  .reading-assignment-card {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .reading-assignment-card .card-footer .btn {
-    width: 100%;
-    justify-content: center;
-  }
+.rd-card-action { margin-block-start: auto; padding-block-start: 6px; }
+.rd-card-action > span { display: flex; align-items: center; min-block-size: 44px; font-weight: 700; }
+
+@media (max-width: 560px) {
+  .rd-keep-cover { flex-basis: 100%; min-block-size: 120px; }
+  .rd-card-cover { flex-basis: 96px; }
 }

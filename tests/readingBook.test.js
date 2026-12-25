@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import ReadingAnswerDraft from "../models/ReadingAnswerDraft.js";
 import ReadingAssignment from "../models/ReadingAssignment.js";
 import ReadingCompletion from "../models/ReadingCompletion.js";
 import ReadingModelAudio from "../models/ReadingModelAudio.js";
@@ -111,6 +112,7 @@ test("the book hides every locked chapter behind a stub", async (t) => {
     readFinishedAt: new Date("2026-09-04T08:10:00.000Z")
   }]));
   t.mock.method(ReadingFluencyProgress, "find", () => query([]));
+  t.mock.method(ReadingAnswerDraft, "find", () => query([]));
   t.mock.method(SimplifiedText, "find", () => query([{
     _id: "t-open",
     comprehensionQuestions: [{ _id: "q1" }, { _id: "q2" }],
@@ -139,6 +141,31 @@ test("the book hides every locked chapter behind a stub", async (t) => {
   assert.deepEqual(openChapter.questionCounts, { comprehension: 2, criticalThinking: 1 });
   assert.equal(openChapter.readingGate.unlocked, true);
   assert.equal(openChapter.readingGate.minReadSeconds, 45);
+  assert.equal(openChapter.hasSavedAnswers, false);
+});
+
+test("the book says which chapters have saved answers, and nothing more about them", async (t) => {
+  const started = assignment({ _id: "a-started", text: { _id: "t-1", title: "One" } });
+  const fresh = assignment({ _id: "a-fresh", text: { _id: "t-2", title: "Two" } });
+  let asked = null;
+  t.mock.method(ReadingAssignment, "find", () => query([started, fresh]));
+  t.mock.method(ReadingCompletion, "find", () => query([]));
+  t.mock.method(ReadingProgressState, "find", () => query([]));
+  t.mock.method(ReadingFluencyProgress, "find", () => query([]));
+  t.mock.method(SimplifiedText, "find", () => query([]));
+  t.mock.method(ReadingAnswerDraft, "find", (filter) => {
+    asked = filter;
+    return query([{ assignment: "a-started", answers: { q1: "my private words" } }]);
+  });
+
+  const chapters = await getBookForStudent(studentId, schoolId, "2026-2027");
+  assert.deepEqual(chapters.map((chapter) => chapter.hasSavedAnswers), [true, false]);
+  assert.deepEqual(asked, {
+    school: schoolId,
+    student: studentId,
+    assignment: { $in: ["a-started", "a-fresh"] }
+  });
+  assert.doesNotMatch(JSON.stringify(chapters), /private words/);
 });
 
 const lockedGateAssignment = (overrides = {}) => assignment({
