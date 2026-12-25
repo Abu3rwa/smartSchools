@@ -661,8 +661,8 @@
     "listen": "Listen",
     "stop": "Stop",
     "resultScore": "You answered {{correct}} of {{total}} correctly.",
-    "resultGreat": "Great reading — you understood this text well.",
-    "resultGood": "Good work. Look back at the words you missed and take the next one.",
+    "resultGreat": "Great reading. You understood this story well.",
+    "resultGood": "Good work. Look at the questions you missed.",
     "resultKeepGoing": "Read the story again and look at the questions you missed.",
     "quizProgress": "{{answered}} of {{total}} answered",
     "thinkingProgress": "{{answered}} of {{total}} written",
@@ -794,6 +794,12 @@
     "nextAloud": "Next: read it aloud",
     "backToMine": "Back to my reading",
     "noResultTitle": "No result yet",
-    "noResultYet": "Finish the steps before this one. Then your result shows here."
+    "noResultYet": "Finish the steps before this one. Then your result shows here.",
+    "missedLabel": "Questions you missed",
+    "questionNumber": "Question {{number}}",
+    "yourAnswer": "Your answer",
+    "lookInStory": "Look for the answer in the story",
+    "right": "Your answer is correct.",
+    "wrong": "This is not correct. Look for the answer in the story."
   }
 }

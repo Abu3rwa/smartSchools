@@ -42,3 +42,20 @@ export const cleanTextSize = (value) => {
   const stepped = TEXT_SIZES.min + Math.round((size - TEXT_SIZES.min) / TEXT_SIZES.step) * TEXT_SIZES.step;
   return Math.min(TEXT_SIZES.max, Math.max(TEXT_SIZES.min, stepped));
 };
+
+/**
+ * The questions the student missed, with their own answer. The server sends only right or
+ * wrong for each question, and nothing at all when the teacher changed the questions.
+ */
+export const missedQuestions = (quiz = [], answers = {}, results = null) => {
+  if (!results) return [];
+  const wrong = new Set(results.filter(({ isCorrect }) => !isCorrect).map(({ questionId }) => String(questionId)));
+  return quiz
+    .map((question, index) => ({
+      key: String(question._id),
+      index,
+      question: question.question,
+      answer: question.options?.[Number(answers[String(question._id)])] ?? '',
+    }))
+    .filter(({ key }) => wrong.has(key));
+};

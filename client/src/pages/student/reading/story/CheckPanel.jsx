@@ -1,13 +1,15 @@
 import { useTranslation } from 'react-i18next';
+import { HiCheck, HiX } from 'react-icons/hi';
 import { QuestionTitle, SaveMark } from './QuestionParts.jsx';
 
 const LETTERS = { ltr: 'ABCDEFGHIJ', rtl: 'أبجدهوزحطي' };
 
-const CheckPanel = ({ questions, index, answers, onAnswer, draftStatus, submitted, textDirection, onBack, onNext, isLast }) => {
+const CheckPanel = ({ questions, index, answers, onAnswer, draftStatus, submitted, results, textDirection, onBack, onNext, isLast }) => {
   const { t } = useTranslation(['reading']);
   const question = questions[index];
   const key = String(question._id);
   const chosen = String(answers[key] ?? '');
+  const result = submitted ? results?.find(({ questionId }) => String(questionId) === key) : null;
   const position = t('reading:questions.stepOf', { current: index + 1, total: questions.length });
 
   return (
@@ -25,7 +27,10 @@ const CheckPanel = ({ questions, index, answers, onAnswer, draftStatus, submitte
           {(question.options || []).map((option, optionIndex) => {
             const value = String(optionIndex);
             return (
-              <label key={value} className={`rs-option${chosen === value ? ' is-chosen' : ''}`}>
+              <label
+                key={value}
+                className={`rs-option${chosen === value ? ' is-chosen' : ''}${chosen === value && result && !result.isCorrect ? ' is-wrong' : ''}`}
+              >
                 <input
                   type="radio"
                   name={`rs-check-${key}`}
@@ -39,6 +44,12 @@ const CheckPanel = ({ questions, index, answers, onAnswer, draftStatus, submitte
             );
           })}
         </div>
+        {result ? (
+          <p className={`rs-verdict${result.isCorrect ? ' is-right' : ''}`}>
+            {result.isCorrect ? <HiCheck aria-hidden="true" /> : <HiX aria-hidden="true" />}
+            <span>{t(result.isCorrect ? 'reading:story.right' : 'reading:story.wrong')}</span>
+          </p>
+        ) : null}
       </div>
       <div className="rs-panel-foot">
         <button type="button" className="rs-button" onClick={onBack}>{t('reading:questions.back')}</button>

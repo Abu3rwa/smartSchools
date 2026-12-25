@@ -309,6 +309,15 @@
 /* Result */
 .rs-screen .rs-panel .rs-score { font-size: 2.5rem; line-height: 1.05; }
 .rs-result-item { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 14px; background: var(--sp-surface); }
+.rs-missed { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rs-missed button { inline-size: 100%; border: 0; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.rs-look { color: var(--sp-link); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.rs-option.is-wrong { border-color: #a3201b; border-style: dashed; }
+.rs-screen .rs-verdict { display: flex; align-items: flex-start; gap: 8px; color: #a3201b; font-weight: 700; }
+.rs-screen .rs-verdict.is-right { color: #1f5a37; }
+.rs-verdict svg { flex: none; inline-size: 22px; block-size: 22px; }
+:root:not([data-theme='light']) .rs-screen .rs-verdict { color: #ffb4ab; }
+:root:not([data-theme='light']) .rs-screen .rs-verdict.is-right { color: #9fe0b6; }
 .rs-feedback { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .rs-link { display: flex; align-items: center; justify-content: center; min-block-size: 44px; font-weight: 700; }
 

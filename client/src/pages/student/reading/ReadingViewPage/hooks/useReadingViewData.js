@@ -54,7 +54,7 @@ export function useReadingViewData(options = {}) {
   const [progressSubmitting, setProgressSubmitting] = useState(false);
   const [submittedScore, setSubmittedScore] = useState(null);
   const [completedAt, setCompletedAt] = useState(null);
-  const [savedAnswersMatched, setSavedAnswersMatched] = useState(null);
+  const [questionResults, setQuestionResults] = useState(null);
   const [loadErrorCode, setLoadErrorCode] = useState(null);
   const [readingGate, setReadingGate] = useState(null);
   const [gateBaselineSeconds, setGateBaselineSeconds] = useState(0);
@@ -86,7 +86,7 @@ export function useReadingViewData(options = {}) {
     setQuizSubmitted(false);
     setSubmittedScore(null);
     setCompletedAt(null);
-    setSavedAnswersMatched(null);
+    setQuestionResults(null);
     setLoadErrorCode(null);
     setReadingGate(null);
     setGateBaselineSeconds(0);
@@ -123,7 +123,7 @@ export function useReadingViewData(options = {}) {
           setQuizSubmitted(Boolean(payload.completed));
           submittedRef.current = Boolean(payload.completed);
           setCompletedAt(payload.completedAt || null);
-          setSavedAnswersMatched(payload.savedAnswersMatched || null);
+          setQuestionResults(payload.questionResults || null);
           setLoadErrorCode(null);
           setGateBaselineSeconds(Number(payload.readingGate?.readSeconds) || 0);
           setGateRequiredSeconds(Number.isFinite(Number(payload.readingGate?.requiredSeconds))
@@ -144,10 +144,6 @@ export function useReadingViewData(options = {}) {
       active = false;
     };
   }, [dispatch, enabled, textId, routeAssignmentId, reloadToken, userId]);
-
-  useEffect(() => {
-    if (error) toast.error(error);
-  }, [error]);
 
   const assignmentId = routeAssignmentId || content?.assignmentId;
   const draftKey = draftKeyFor(userId, assignmentId);
@@ -278,12 +274,10 @@ export function useReadingViewData(options = {}) {
         .then((res) => {
           const feedback = res.data?.data?.feedback || t('reading:view.toasts.noFeedback');
           setCtFeedback((prev) => ({ ...prev, [index]: { feedback, loading: false } }));
-          toast.success(t('reading:view.toasts.feedbackReady'));
         })
         .catch((err) => {
           const message = err.response?.data?.message || t('reading:view.toasts.feedbackFailed');
           setCtFeedback((prev) => ({ ...prev, [index]: { feedback: message, loading: false } }));
-          toast.error(message);
         });
     },
     [assignmentId, content, ctAnswers, t]
@@ -319,6 +313,7 @@ export function useReadingViewData(options = {}) {
           draftStore.close(draftKey);
           setQuizSubmitted(true);
           setSubmittedScore(result.payload?.score || null);
+          setQuestionResults(result.payload?.questionResults || null);
           return true;
         }
         draftStore.release(draftKey);
@@ -339,7 +334,6 @@ export function useReadingViewData(options = {}) {
             message: inlineMessage,
             missing: payload?.data?.missing || [],
           });
-          toast.error(inlineMessage);
         }
         return false;
       })
@@ -416,7 +410,8 @@ export function useReadingViewData(options = {}) {
     flushDraft,
     questionState,
     completedAt,
-    savedAnswersMatched,
+    questionResults,
+    questionsUpdated: Boolean(content?.questionsUpdated),
     readingGate,
     gateElapsedSeconds: gateEnabled ? gateBaselineSeconds + gateVisibleSeconds : 0,
     gateRequiredSeconds,

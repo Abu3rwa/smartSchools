@@ -6,6 +6,7 @@ import ReadingAssignment from "../models/ReadingAssignment.js";
 import ReadingCompletion from "../models/ReadingCompletion.js";
 import ReadingAnswerDraft from "../models/ReadingAnswerDraft.js";
 import { stripLockedQuestions } from "../services/readingGate/response.js";
+import { checkQuestionsOf, readingResults } from "../services/readingResults.js";
 import { resolveAcademicYearForRequest } from "../helpers/academicYearScope.js";
 
 /**
@@ -166,10 +167,6 @@ export const getSimplifiedForCurrentStudent = asyncHandler(async (req, res) => {
     assignment: result.assignmentId,
   }).select("responses completedAt correctCount totalCount").lean();
   const savedResponses = completion?.responses || [];
-  const currentQuestionIds = new Set([
-    ...(result.comprehensionQuestions || []).map((question) => String(question._id)),
-    ...(result.criticalThinkingQuestions || []).map((question) => String(question._id)),
-  ]);
   result.savedAnswers = Object.fromEntries(
     savedResponses.map(({ questionId, answer }) => [questionId, answer])
   );
@@ -177,10 +174,13 @@ export const getSimplifiedForCurrentStudent = asyncHandler(async (req, res) => {
   result.completedAt = completion?.completedAt
     ? new Date(completion.completedAt).toISOString()
     : null;
-  result.savedAnswersMatched = {
-    matched: savedResponses.filter(({ questionId }) => currentQuestionIds.has(String(questionId))).length,
-    total: currentQuestionIds.size,
-  };
+  const { questionResults, questionsUpdated, savedAnswersMatched } = readingResults(
+    result.comprehensionQuestions,
+    completion
+  );
+  result.savedAnswersMatched = savedAnswersMatched;
+  result.questionsUpdated = questionsUpdated;
+  if (questionResults) result.questionResults = questionResults;
   let draftAnswers = {};
   if (!completion?.completedAt) {
     const draft = await ReadingAnswerDraft.findOne({
@@ -453,9 +453,7 @@ export const updateProgress = asyncHandler(async (req, res) => {
     return res.status(404).json({ success: false, message: "Active reading assignment not found" });
   }
 
-  const questions = (text.comprehensionQuestions || []).filter((question) =>
-    ["multiple_choice", "true_false"].includes(question.type || "multiple_choice")
-  );
+  const questions = checkQuestionsOf(text.comprehensionQuestions);
   const expectedIds = new Set(questions.map((question) => String(question._id)));
   const providedIds = Object.keys(answers);
   const missing = [...expectedIds].filter((id) => !providedIds.includes(id));
@@ -498,12 +496,19 @@ export const updateProgress = asyncHandler(async (req, res) => {
     effectiveAcademicYear,
     { ...shortAnswers, ...answers }
   );
+  const { questionResults } = readingResults(questions, {
+    completedAt: new Date(),
+    correctCount,
+    totalCount: questions.length,
+    responses: Object.entries(answers).map(([questionId, answer]) => ({ questionId, answer })),
+  });
   res.status(200).json({
     success: true,
     message: "Progress updated",
     data: {
       ...(typeof profile.toObject === "function" ? profile.toObject() : profile),
       score: { correctCount, totalCount: questions.length },
+      ...(questionResults ? { questionResults } : {}),
     },
   });
 });

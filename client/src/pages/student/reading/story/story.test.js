@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { paginateStory } from '../ReadingViewPage/book/bookPagination.js';
 import { pageClips } from './pageClips.js';
-import { cleanTextSize, gateProgress, lockedSteps, nextStep, previousStep, resultMessageKey, storySteps } from './storySteps.js';
+import { cleanTextSize, gateProgress, lockedSteps, missedQuestions, nextStep, previousStep, resultMessageKey, storySteps } from './storySteps.js';
 import {
   levelChoices,
   pageIndexOf,
@@ -178,4 +178,16 @@ test('a text with only its original version shows no grade', () => {
     { index: 0, grade: 3, forYou: false },
     { index: 1, grade: 5, forYou: true },
   ]);
+});
+
+test('the result lists only the missed questions, with the student\'s own answer', () => {
+  const quiz = [
+    { _id: 'a', question: 'One?', options: ['Yes', 'No'] },
+    { _id: 'b', question: 'Two?', options: ['Red', 'Blue'] },
+  ];
+  const results = [{ questionId: 'a', isCorrect: true }, { questionId: 'b', isCorrect: false }];
+  assert.deepEqual(missedQuestions(quiz, { a: '0', b: '1' }, results), [
+    { key: 'b', index: 1, question: 'Two?', answer: 'Blue' },
+  ]);
+  assert.deepEqual(missedQuestions(quiz, { a: '0', b: '1' }, null), []);
 });

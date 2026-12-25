@@ -271,8 +271,10 @@ const ReadingStory = ({ textId, assignmentId: routeAssignmentId }) => {
     question,
     paragraphs.map((paragraph) => paragraph.text).join('\n\n'),
   );
-  const updated = data.savedAnswersMatched?.total > 0
-    && data.savedAnswersMatched.matched < data.savedAnswersMatched.total;
+  const openQuestion = (index) => {
+    setCheckIndex(index);
+    moveOn('check');
+  };
 
   const renderQuestions = () => {
     if (questionState.state === 'closed') {
@@ -331,6 +333,7 @@ const ReadingStory = ({ textId, assignmentId: routeAssignmentId }) => {
         onAnswer={data.changeAnswer}
         draftStatus={data.draftStatus}
         submitted={submitted}
+        results={data.questionResults}
         textDirection={textDirection}
         isLast={isLast}
         onBack={() => (checkIndex > 0 ? setCheckIndex(checkIndex - 1) : moveOn(previousStep(steps, 'check')))}
@@ -367,7 +370,10 @@ const ReadingStory = ({ textId, assignmentId: routeAssignmentId }) => {
       return submitted ? (
         <ResultPanel
           score={data.score}
-          updated={updated}
+          updated={data.questionsUpdated}
+          quiz={quiz}
+          results={data.questionResults}
+          onOpenQuestion={openQuestion}
           thinking={thinking}
           answers={answers}
           feedback={data.ctFeedback}

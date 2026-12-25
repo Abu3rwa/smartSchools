@@ -1014,7 +1014,6 @@ const BookShell = ({
             questionState={chapterData.questionState}
             completedAt={chapterData.completedAt}
             score={chapterData.score}
-            savedAnswersMatched={chapterData.savedAnswersMatched}
             onAnswerChange={(key, value) => changeAnswer(key, value, "thinking")}
             onGetFeedback={chapterData.handleGetFeedback}
             onAnswerQuestions={() => openQuestionsModal()}
@@ -1049,7 +1048,6 @@ const BookShell = ({
             questionState={chapterData.questionState}
             completedAt={chapterData.completedAt}
             score={chapterData.score}
-            savedAnswersMatched={chapterData.savedAnswersMatched}
             onAnswerChange={(key, value) => changeAnswer(key, value, "quiz")}
             onAnswerQuestions={() => openQuestionsModal()}
             onSubmit={handleSubmit}
@@ -1249,7 +1247,6 @@ const BookShell = ({
           onReload={chapterData.reload}
           result={chapterData.score}
           completedAt={chapterData.completedAt}
-          savedAnswersMatched={chapterData.savedAnswersMatched}
           passageText={passageText}
           onBackToStory={backToStoryFromQuestions}
         />
