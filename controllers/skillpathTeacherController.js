@@ -15,6 +15,7 @@ import {
     removePublishedQuestion,
     teacherHome
 } from '../services/skillpath/teacherHomeService.js';
+import { addFinishedWork, listFinishedWork } from '../services/skillpath/finishedWorkService.js';
 import { buildQuestionPrompt, buildQuestionTemplate } from '../services/skillpath/questionCsv.js';
 import { listStandards } from '../services/skillpath/standardMatcher.js';
 
@@ -52,6 +53,11 @@ export const teachTemplate = answer(async (req, res) => {
 
 export const createDraft = answer(async (req, res) => {
     const result = await createDraftFromCsv(req, req.body || {});
+    await sendDraft(res, result, { reopened: result.reopened }, result.reopened ? 200 : 201);
+});
+export const finishedWork = answer(async (req, res) => send(res, { work: await listFinishedWork(req, req.query) }));
+export const createDraftFromFinishedWork = answer(async (req, res) => {
+    const result = await addFinishedWork(req, req.body || {});
     await sendDraft(res, result, { reopened: result.reopened }, result.reopened ? 200 : 201);
 });
 export const getDraft = answer(async (req, res) => sendDraft(res, await loadDraft(req, req.params.id)));
