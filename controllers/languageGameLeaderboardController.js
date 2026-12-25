@@ -14,7 +14,6 @@ import { studentRace } from '../services/skillpath/raceService.js';
 import { getTeacherClassIds, resolveTeacherProfile } from '../helpers/teacherScoping.js';
 import {
     accuracyFor,
-    compareLeaderboardRows,
     displayNameFor,
     leaderboardMatch,
     leaderboardPipeline,
