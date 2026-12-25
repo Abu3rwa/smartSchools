@@ -40,10 +40,14 @@ import {
   loadPracticeSessions,
   summarizePracticeSessions,
 } from "../services/practicePlan.js";
+import { loadSupportLocks } from "../services/curriculumLoop/supportRecheckLock.js";
+import { withoutCode } from "../utils/questionQuality.js";
+import StandardQuestionPool from "../models/StandardQuestionPool.js";
 import StandardsGradebookEntry from "../models/StandardsGradebookEntry.js";
 import WritingAssignment from "../models/WritingAssignment.js";
 import WritingProject from "../models/WritingProject.js";
 import { isAssessmentResultVisible } from "../services/assessment/resultVisibility.js";
+import { getAssessmentConfig } from "../services/assessment/gradebookTotals.js";
 import { getCategories, resolveSemesterForDate } from "../services/gradebookConfigService.js";
 import { normalizeGradebookCategoryKey } from "../utils/gradebookCategories.js";
 import { getClassIdsForAcademicYear } from "../helpers/academicYearScope.js";
@@ -1162,6 +1166,7 @@ const buildPracticeFeedSummary = (row) => {
       }
     : null;
   const config = row.practiceConfig || {};
+  const resultsConfig = sessionType === "assessment" ? getAssessmentConfig(row) : null;
   // General tests carry the gradebook category their released score lands in.
   const gradebookCategory = normalizeGradebookCategoryKey(row.gradebookCategory);
   const gradebookMarks = sessionType === "assessment"
@@ -1210,8 +1215,8 @@ const buildPracticeFeedSummary = (row) => {
     practiceConfig: {
       sessionType,
       questionLimit: config.questionLimit ?? null,
-      resultsVisibility: config.resultsVisibility || null,
-      resultsReleaseAt: config.resultsReleaseAt || null,
+      resultsVisibility: resultsConfig?.resultsVisibility || null,
+      resultsReleaseAt: resultsConfig?.resultsReleaseAt || null,
     },
   };
 };
@@ -1355,9 +1360,10 @@ const buildClassAssignmentProgress = ({
   };
 };
 
-const buildPracticeProgress = ({
+export const buildPracticeProgress = ({
   sessionType,
   practiceConfig = {},
+  assessmentConfig = {},
   entry,
   stats,
   standard,
@@ -1368,11 +1374,14 @@ const buildPracticeProgress = ({
   const base = emptyStudentProgress(dueDate);
 
   if (sessionType === "assessment") {
-    const visible = isAssessmentResultVisible(practiceConfig, entry, now);
     const status = entry?.status || "not_started";
+    const isHandedIn = status === "submitted" || status === "released";
+    // A test the student is still taking never shows a score, whatever the
+    // results setting says.
+    const visible =
+      isHandedIn && isAssessmentResultVisible(assessmentConfig, entry, now);
     let state = "not_started";
-    if (status === "released" || (entry && visible)) state = "released";
-    else if (status === "submitted") state = "awaiting_release";
+    if (isHandedIn) state = visible ? "released" : "awaiting_release";
     else if (status === "in_progress") state = "in_progress";
 
     return {
@@ -1409,9 +1418,79 @@ const buildPracticeProgress = ({
     ...base,
     state,
     answeredCount: answered,
+    correctCount: correct,
     questionLimit: practiceConfig.questionLimit ?? null,
     masteryPercent: answered > 0 ? percentage : null,
   };
+};
+
+// What the student work list reads. The stored rows also hold question texts,
+// answer keys and long instructions, which stay in the database.
+const LIST_ASSIGNMENT_FIELDS =
+  "-instructions -attachments -driveAttachments -links -lessonPlanIds -metadata.googleForm.questions";
+const LIST_PRACTICE_FIELDS =
+  "title standard class subject semester createdAt assignedDate isActive academicYear practiceConfig assessmentConfig gradebookCategory supportLink";
+
+/**
+ * One row of the whole-list answer. The full assignment is loaded when the
+ * student opens it.
+ */
+export const toWorkListItem = (item) => ({
+  id: item.id,
+  title: item.title,
+  feedType: item.feedType,
+  assignmentType: item.assignmentType,
+  subject: item.subject ? { id: item.subject.id, name: item.subject.name } : null,
+  // Students see the skill's name, never its code.
+  skill: item.standard?.name || "",
+  assignedDate: item.assignedDate,
+  dueDate: item.dueDate,
+  closesAt: item.closesAt || null,
+  status: item.status,
+  timeLimitSeconds: item.timeLimitSeconds ?? null,
+  assessmentKind: item.assessmentKind || null,
+  gradebookCategory: item.gradebookCategory || null,
+  gradebookMarks: item.gradebookMarks ?? null,
+  practiceAssignmentId: item.practiceAssignmentId || null,
+  practiceConfig: item.practiceConfig || null,
+  practiceProgress: item.practiceProgress || null,
+  supportLock: item.supportLock || null,
+  ...(item.googleForm
+    ? { googleForm: { responderUri: item.googleForm.responderUri } }
+    : {}),
+  ...(item.feedType === "writing"
+    ? { writingProjectId: item.writingProjectId, writingStage: item.writingStage }
+    : {}),
+  studentProgress: item.studentProgress,
+});
+
+/**
+ * How many questions each open practice asks. The database counts them, so no
+ * question text is read for the list.
+ */
+const loadPracticeQuestionCounts = async ({ schoolId, practices }) => {
+  if (practices.length === 0) return new Map();
+  const pools = await StandardQuestionPool.aggregate([
+    {
+      $match: {
+        school: schoolId,
+        assignment: { $in: practices.map((row) => row._id) },
+        status: "published",
+        isActive: true,
+      },
+    },
+    { $project: { assignment: 1, size: { $size: { $ifNull: ["$questions", []] } } } },
+  ]);
+  const sizes = new Map(pools.map((pool) => [toId(pool.assignment), pool.size]));
+  return new Map(
+    practices.map((row) => {
+      const counts = [
+        Number(row.practiceConfig?.questionLimit),
+        sizes.get(toId(row._id)),
+      ].filter((count) => count > 0);
+      return [toId(row._id), counts.length > 0 ? Math.min(...counts) : null];
+    }),
+  );
 };
 
 export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
@@ -1424,7 +1503,10 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
     ? requestedSemester
     : null;
 
-  const page = parsePageParam(req.query?.page);
+  // One request for the student's whole list. The answer repeats `view`, so the
+  // client can tell a server that does not know it yet and page instead.
+  const wantsAll = req.query?.view === "all";
+  const page = wantsAll ? 1 : parsePageParam(req.query?.page);
   const limit = parseLimitParam(req.query?.limit);
   const sort = ["assignedDate", "dueDate", "title"].includes(req.query?.sort)
     ? req.query.sort
@@ -1463,6 +1545,7 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
         facets: { subjects: [], categories: [] },
         academicYear,
         semester,
+        ...(wantsAll ? { view: "all" } : {}),
       },
     });
   }
@@ -1478,7 +1561,7 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
   ).map(toId);
   const practiceClassIds = yearClassIds.length > 0 ? yearClassIds : [classId];
 
-  const assignmentQuery = Assignment.find({
+  const classWorkQuery = Assignment.find({
     school: req.schoolId,
     academicYear,
     class: classId,
@@ -1492,9 +1575,12 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
     .populate("assignmentType", "key name")
     .populate("class", "name grade section")
     .populate("subject", "name code")
-    .populate("lessonPlanIds", "title date")
-    .sort({ dueDate: 1, assignedDate: -1, createdAt: -1 })
-    .lean();
+    .sort({ dueDate: 1, assignedDate: -1, createdAt: -1 });
+  const assignmentQuery = (
+    wantsAll
+      ? classWorkQuery.select(LIST_ASSIGNMENT_FIELDS)
+      : classWorkQuery.populate("lessonPlanIds", "title date")
+  ).lean();
 
   const grammarQuery = GrammarTest.find({
     school: req.schoolId,
@@ -1528,10 +1614,11 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
   })
     .populate("class", "name grade section")
     .populate("subject", "name code")
+    .select("-questions")
     .sort({ "practiceConfig.availability.endAt": 1, createdAt: -1 })
     .lean();
 
-  const practiceQuery = StandardAssignment.find({
+  const practiceWorkQuery = StandardAssignment.find({
     isActive: true,
     class: { $in: practiceClassIds },
     academicYear,
@@ -1561,8 +1648,10 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
     )
     .populate("subject", "name code")
     .populate("class", "name grade section")
-    .sort({ createdAt: -1 })
-    .lean();
+    .sort({ createdAt: -1 });
+  const practiceQuery = (
+    wantsAll ? practiceWorkQuery.select(LIST_PRACTICE_FIELDS) : practiceWorkQuery
+  ).lean();
 
   // Writing tasks ride in the same hub; the workspace itself is unchanged.
   const writingQuery = WritingAssignment.find({
@@ -1746,7 +1835,7 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
               assignment: { $in: practiceAssignmentIds },
             })
               .select(
-                "assignment status score maxScore totalAnswered submittedAt releasedAt",
+                "assignment status score maxScore totalAnswered submittedAt releasedAt metadata.pendingReviewCount",
               )
               .lean(),
             [],
@@ -1764,10 +1853,11 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
           )
         : [],
     ]);
-  const isPracticeFinished = (id) =>
+  const sessionSummaryOf = (id) =>
     summarizePracticeSessions(
       practiceSessions.filter((session) => toId(session.assignment) === id),
-    ).isComplete;
+    );
+  const isPracticeFinished = (id) => sessionSummaryOf(id).isComplete;
 
   const submissionByAssignment = new Map(
     submissions.map((row) => [toId(row.assignment), row]),
@@ -1787,6 +1877,60 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
     assessmentEntries.map((row) => [toId(row.assignment), row]),
   );
   const practiceById = new Map(practiceRows.map((row) => [toId(row._id), row]));
+
+  const openPractices = practiceRows.filter(
+    (row) =>
+      practiceTypeKeyOf(row) !== "assessment" &&
+      !isPracticeFinished(toId(row._id)),
+  );
+  const [questionCounts, supportLocks] = wantsAll
+    ? await Promise.all([
+        settle(
+          "practice_questions",
+          loadPracticeQuestionCounts({
+            schoolId: req.schoolId,
+            practices: openPractices,
+          }),
+          new Map(),
+        ),
+        settle(
+          "practice_locks",
+          loadSupportLocks({
+            schoolId: req.schoolId,
+            student,
+            assignments: practiceRows,
+          }),
+          new Map(),
+        ),
+      ])
+    : [new Map(), new Map()];
+
+  // The same counts the practice page shows: a finished practice keeps the
+  // result of its first full round.
+  const practiceProgressOf = (row) => {
+    const id = toId(row._id);
+    if (practiceTypeKeyOf(row) === "assessment") return null;
+    const finished = sessionSummaryOf(id);
+    const stats = statsByAssignment.get(id);
+    const answered = finished.isComplete
+      ? finished.answered
+      : Number(stats?.answered || 0) + Number(stats?.pendingReview || 0);
+    return {
+      isComplete: finished.isComplete,
+      answered,
+      correct: finished.isComplete ? finished.correct : Number(stats?.correct || 0),
+      questionCount: finished.isComplete ? answered : questionCounts.get(id) || null,
+    };
+  };
+  const supportLockOf = (row) => {
+    const lock = supportLocks.get(toId(row._id));
+    if (!lock?.practice) return lock || null;
+    const code = practiceById.get(lock.practiceAssignmentId)?.standard?.code || row.standard?.code;
+    return {
+      ...lock,
+      practice: { ...lock.practice, title: withoutCode(lock.practice.title, code) },
+    };
+  };
 
   const excusedIds = new Set();
   for (const row of assignmentRows) {
@@ -1813,6 +1957,9 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
       const progress = buildPracticeProgress({
         sessionType: "assessment",
         practiceConfig: linkedQuiz?.practiceConfig || {},
+        assessmentConfig: linkedQuiz
+          ? getAssessmentConfig(linkedQuiz)
+          : { resultsVisibility: summary.inAppQuiz?.resultsVisibility },
         entry: entryByAssignment.get(linkedQuizId) || null,
         stats: statsByAssignment.get(linkedQuizId) || null,
         standard: null,
@@ -1865,6 +2012,7 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
     const progress = buildPracticeProgress({
       sessionType,
       practiceConfig,
+      assessmentConfig: linkedPractice ? getAssessmentConfig(linkedPractice) : {},
       entry: entryByAssignment.get(linkedPracticeId) || null,
       stats: statsByAssignment.get(linkedPracticeId) || null,
       standard: linkedPractice?.standard || null,
@@ -1890,6 +2038,7 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
     const progress = buildPracticeProgress({
       sessionType,
       practiceConfig: row.practiceConfig || {},
+      assessmentConfig: getAssessmentConfig(row),
       entry: entryByAssignment.get(id) || null,
       stats: statsByAssignment.get(id) || null,
       standard: summary.standard,
@@ -1899,6 +2048,13 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
     });
     items.push({
       ...summary,
+      ...(wantsAll
+        ? {
+            title: withoutCode(summary.title, row.standard?.code) || row.standard?.name || "Practice",
+            practiceProgress: practiceProgressOf(row),
+            supportLock: supportLockOf(row),
+          }
+        : {}),
       studentProgress: progress,
       feedType: feedTypeKeyOf({ source: "practice", sessionType }),
     });
@@ -1980,18 +2136,19 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
   const { items: pageItems, pagination } = paginateFeedItems(
     filtered,
     page,
-    limit,
+    wantsAll ? Math.max(filtered.length, 1) : limit,
   );
 
   res.json({
     success: true,
     data: {
-      items: pageItems,
+      items: wantsAll ? pageItems.map(toWorkListItem) : pageItems,
       pagination,
       sourceErrors,
       facets: { subjects: subjectFacets, categories: categoryFacets },
       academicYear,
       semester,
+      ...(wantsAll ? { view: "all" } : {}),
     },
   });
 });
