@@ -17,7 +17,6 @@ const gameStandardProgressSchema = new mongoose.Schema({
     firstTries: { type: Number, default: 0 },
     firstTriesRight: { type: Number, default: 0 },
     differentQuestions: { type: Number, default: 0 },
-    questionKeys: { type: [String], default: [] },
     // Newest last; the skill word is worked out from these.
     recent: { type: [recentAnswerSchema], default: [] },
     lastPractisedAt: { type: Date, default: null }

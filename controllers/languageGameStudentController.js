@@ -10,22 +10,21 @@ import GameSkill from '../models/GameSkill.js';
 import GameSkillProgress from '../models/GameSkillProgress.js';
 import GameProfile from '../models/GameProfile.js';
 import GameRewardEvent from '../models/GameRewardEvent.js';
-import SchoolCalendarConfig from '../models/SchoolCalendarConfig.js';
-import { DEFAULT_SCHOOL_TIMEZONE, resolveTimeZone } from '../utils/schoolTimezone.js';
 import { canonicalizeGameItems, publicSessionItem, revealForItem } from '../services/languageGameItems.js';
 import {
-    awardedXpForDay,
     dateKeyFor,
-    earnedBadges,
     gradeGameItem,
     levelForXp,
-    mergeBadges,
-    registerPracticeDay,
     selectSessionItems,
-    weekKeyForDateKey,
-    xpForAttempt
+    weekKeyForDateKey
 } from '../services/languageGameScoring.js';
-import { packFitsGrades, studentGrades } from '../services/skillpath/gradeAccess.js';
+import { answerDailyQuestion, dailySessionView, finishDailyPractice } from '../services/skillpath/dailyAnswers.js';
+import { packFitsGrades, packNeedsGrade, studentGrades } from '../services/skillpath/gradeAccess.js';
+import { awardPracticeAnswer } from '../services/skillpath/practiceAwards.js';
+import { loadSchoolRules } from '../services/skillpath/schoolRules.js';
+import { schoolTimeZone } from '../services/skillpath/schoolWeek.js';
+import { startDailyPractice, studentToday } from '../services/skillpath/todayService.js';
+import { answer } from './skillpathTeacherController.js';
 
 const RECENT_EVENTS_KEPT = 50;
 const RECENT_ITEM_IDS_KEPT = 200;
@@ -36,9 +35,16 @@ const studentForRequest = async (req) => Student.findOne({ user: req.user._id, s
     .sort({ createdAt: -1 })
     .lean();
 
-const schoolTimeZone = async () => {
-    const config = await SchoolCalendarConfig.findOne().select('timezone').lean();
-    return resolveTimeZone(config?.timezone) || DEFAULT_SCHOOL_TIMEZONE;
+// Which free packs this student may see and start. A pack with no grade is
+// never one of them, whatever the school's rule.
+const packFilterFor = async (req, student) => {
+    const [grades, rules] = await Promise.all([
+        studentGrades(student, { schoolId: req.schoolId }),
+        loadSchoolRules(req.schoolId)
+    ]);
+    return rules.ownGradeOnly
+        ? (pack) => packFitsGrades(pack, grades)
+        : (pack) => !packNeedsGrade(pack);
 };
 
 const profileView = (profile) => {
@@ -142,13 +148,13 @@ export const getHome = asyncHandler(async (req, res) => {
 
     // Grades are free text on old packs, so the match happens here and only
     // the packs that fit are loaded with their questions.
-    const grades = await studentGrades(student, { schoolId: req.schoolId });
+    const fits = await packFilterFor(req, student);
     const schoolPackGrades = await GamePack.find({ status: 'published', visibility: 'school' })
         .select('gradeLevels')
         .sort({ updatedAt: -1 })
         .lean();
     const ownGradePackIds = schoolPackGrades
-        .filter((pack) => packFitsGrades(pack, grades))
+        .filter(fits)
         .slice(0, 20)
         .map((pack) => pack._id);
     const schoolPacks = ownGradePackIds.length
@@ -159,7 +165,7 @@ export const getHome = asyncHandler(async (req, res) => {
             .lean()
         : [];
 
-    const inProgressSessions = await GameSession.find({ student: student._id, status: 'in_progress' })
+    const inProgressSessions = await GameSession.find({ student: student._id, status: 'in_progress', mode: { $ne: 'daily' } })
         .sort({ updatedAt: -1 })
         .limit(3)
         .select('pack assignment items answeredCount correctCount updatedAt')
@@ -197,7 +203,7 @@ export const getHome = asyncHandler(async (req, res) => {
     const inProgressPackIds = [...new Set(resumableSessions.map((session) => String(session.pack)))];
     const inProgressPacks = await GamePack.find({ _id: { $in: inProgressPackIds } }).select('title gradeLevels').lean();
     const otherGradePackIds = new Set(
-        inProgressPacks.filter((pack) => !packFitsGrades(pack, grades)).map((pack) => String(pack._id))
+        inProgressPacks.filter((pack) => !fits(pack)).map((pack) => String(pack._id))
     );
     const continueSessions = resumableSessions.filter((session) => (
         session.assignment || !otherGradePackIds.has(String(session.pack))
@@ -259,6 +265,23 @@ export const getHome = asyncHandler(async (req, res) => {
             })
         }
     });
+});
+
+/* ------------------------------------------------------------------ */
+/* Today's practice                                                    */
+/* ------------------------------------------------------------------ */
+
+export const getToday = answer(async (req, res) => {
+    const student = await studentForRequest(req);
+    if (!student) return res.status(404).json({ success: false, message: 'Student profile not found.' });
+    res.json({ success: true, data: await studentToday(req, student) });
+});
+
+export const startToday = answer(async (req, res) => {
+    const student = await studentForRequest(req);
+    if (!student) return res.status(404).json({ success: false, message: 'Student profile not found.' });
+    const { session, resumed } = await startDailyPractice(req, student, req.body || {});
+    res.status(resumed ? 200 : 201).json({ success: true, data: { session: await dailySessionView(session), resumed } });
 });
 
 /* ------------------------------------------------------------------ */
@@ -326,8 +349,8 @@ export const startSession = asyncHandler(async (req, res) => {
         }
         const found = await GamePack.findOne({ _id: body.packId, status: 'published', visibility: 'school' });
         if (!found) return res.status(404).json({ success: false, message: 'Pack not found.' });
-        const grades = await studentGrades(student, { schoolId: req.schoolId });
-        if (!packFitsGrades(found, grades)) {
+        const fits = await packFilterFor(req, student);
+        if (!fits(found)) {
             return res.status(404).json({ success: false, message: 'Pack not found.' });
         }
         pack = found;
@@ -390,6 +413,9 @@ export const getSession = asyncHandler(async (req, res) => {
     if (!student) return res.status(404).json({ success: false, message: 'Student profile not found.' });
     const session = await GameSession.findOne({ _id: req.params.id, student: student._id });
     if (!session) return res.status(404).json({ success: false, message: 'Session not found.' });
+    if (session.mode === 'daily') {
+        return res.json({ success: true, data: { session: await dailySessionView(session) } });
+    }
     if (session.status === 'in_progress') {
         const blocked = await assignmentBlockedMessage(session, student);
         if (blocked) return res.status(409).json({ success: false, message: blocked });
@@ -421,88 +447,44 @@ const attemptResult = (session, item, attempt) => ({
     ...(session.showAnswersAfter ? revealForItem(item) : {})
 });
 
-// One award per answered item, so practice shows on the board and in the
-// level while the session is still running. The unique key makes retries and
-// duplicate submissions incapable of paying twice, and the daily subject cap
-// still applies across every award of the day.
-const awardPracticeAnswer = async (req, student, session, itemId, graded) => {
-    const pack = await GamePack.findOne({ _id: session.pack, school: req.schoolId }).select('subject').lean();
-    const subject = pack?.subject || null;
-    const timeZone = await schoolTimeZone();
-    const dayKey = dateKeyFor(new Date(), timeZone);
-    // A pack the student already finished earns the later-attempt rate.
-    const replay = Boolean(await GameSession.exists({
-        student: student._id,
-        pack: session.pack,
-        status: 'completed',
-        _id: { $ne: session._id }
-    }));
-    const earned = xpForAttempt({ correct: graded.correct, firstAttempt: !replay });
-    const usedTodayRows = await GameRewardEvent.aggregate([
-        { $match: { school: new mongoose.Types.ObjectId(String(req.schoolId)), student: student._id, subject, dayKey } },
-        { $group: { _id: null, total: { $sum: '$amount' } } }
-    ]);
-    const awarded = awardedXpForDay(earned, usedTodayRows[0]?.total || 0);
-
-    let classes = [];
-    if (session.assignment) {
-        const assignment = await GameAssignment.findOne({ _id: session.assignment }).select('classIds').lean();
-        classes = assignment?.classIds || [];
-    }
-    if (classes.length === 0) {
-        classes = [student.currentClass, ...(student.enrolledClasses || [])].filter(Boolean);
-    }
-    classes = [...new Set(classes.map(String))];
-
-    try {
-        await GameRewardEvent.create({
-            school: req.schoolId,
-            student: student._id,
-            source: 'practice',
-            ruleKey: 'game-answer',
-            amount: awarded,
-            uniqueKey: `practice:${session._id}:${itemId}`,
-            subject,
-            classes,
-            dayKey,
-            attempts: 1,
-            correct: graded.correct ? 1 : 0
-        });
-    } catch (error) {
-        // This item was already paid (a retry, a duplicate submission, or the
-        // completion catch-up); nothing new is owed.
-        if (error?.code === 11000) return { xpEarned: 0 };
-        throw error;
-    }
-
-    let profile = await GameProfile.findOne({ student: student._id });
-    if (!profile) {
-        profile = new GameProfile({ school: req.schoolId, student: student._id });
-    }
-    profile.xp += awarded;
-    const dayState = registerPracticeDay(profile, dayKey);
-    profile.practiceDays = dayState.practiceDays;
-    profile.weeklyGoalDays = dayState.weeklyGoalDays;
-    profile.lastQualifiedWeek = dayState.lastQualifiedWeek;
-    profile.streakWeeks = dayState.streakWeeks;
-    profile.longestStreakWeeks = dayState.longestStreakWeeks;
-    const totalAttempts = await GameAttempt.countDocuments({ student: student._id });
-    profile.badges = mergeBadges(profile.badges, earnedBadges({
-        xp: profile.xp,
-        streakWeeks: profile.streakWeeks,
-        totalAttempts
-    }));
-    await profile.save();
-    return { xpEarned: awarded };
+const updateSkillProgress = async (req, student, item, itemId, graded) => {
+    const newestItem = !(await GameSkillProgress.exists({ student: student._id, skillId: item.skillId, recentItemIds: itemId }));
+    await GameSkillProgress.findOneAndUpdate(
+        { student: student._id, skillId: item.skillId },
+        {
+            $set: { lastPracticedAt: new Date() },
+            $inc: {
+                attempts: 1,
+                correct: graded.correct ? 1 : 0,
+                firstAttemptCorrect: graded.correct ? 1 : 0,
+                ...(newestItem ? { distinctItems: 1 } : {})
+            },
+            $push: {
+                recent: {
+                    $each: [{ itemId, correct: graded.correct, firstAttempt: true, at: new Date() }],
+                    $slice: -RECENT_EVENTS_KEPT
+                },
+                recentItemIds: {
+                    $each: [itemId],
+                    $slice: -RECENT_ITEM_IDS_KEPT
+                }
+            },
+            $setOnInsert: { school: req.schoolId, student: student._id, skillId: item.skillId }
+        },
+        { upsert: true, new: true }
+    );
 };
 
-export const answerSession = asyncHandler(async (req, res) => {
+export const answerSession = answer(async (req, res) => {
     const student = await studentForRequest(req);
     if (!student) return res.status(404).json({ success: false, message: 'Student profile not found.' });
     const session = await GameSession.findOne({ _id: req.params.id, student: student._id });
     if (!session) return res.status(404).json({ success: false, message: 'Session not found.' });
     if (session.status !== 'in_progress') {
         return res.status(409).json({ success: false, message: 'This session is already finished.' });
+    }
+    if (session.mode === 'daily') {
+        return res.json({ success: true, data: await answerDailyQuestion({ req, student, session, body: req.body }) });
     }
     const blocked = await assignmentBlockedMessage(session, student);
     if (blocked) return res.status(409).json({ success: false, message: blocked });
@@ -566,41 +548,20 @@ export const answerSession = asyncHandler(async (req, res) => {
     if (graded.correct) session.correctCount += 1;
     await session.save();
 
-    const newestItem = !(await GameSkillProgress.exists({ student: student._id, skillId: item.skillId, recentItemIds: itemId }));
-    await GameSkillProgress.findOneAndUpdate(
-        { student: student._id, skillId: item.skillId },
-        {
-            $set: { lastPracticedAt: new Date() },
-            $inc: {
-                attempts: 1,
-                correct: graded.correct ? 1 : 0,
-                firstAttemptCorrect: graded.correct ? 1 : 0,
-                ...(newestItem ? { distinctItems: 1 } : {})
-            },
-            $push: {
-                recent: {
-                    $each: [{ itemId, correct: graded.correct, firstAttempt: true, at: new Date() }],
-                    $slice: -RECENT_EVENTS_KEPT
-                },
-                recentItemIds: {
-                    $each: [itemId],
-                    $slice: -RECENT_ITEM_IDS_KEPT
-                }
-            },
-            $setOnInsert: { school: req.schoolId, student: student._id, skillId: item.skillId }
-        },
-        { upsert: true, new: true }
-    );
+    if (item.skillId) await updateSkillProgress(req, student, item, itemId, graded);
 
     const { xpEarned } = await awardPracticeAnswer(req, student, session, itemId, graded);
     res.json({ success: true, data: { ...attemptResult(session, item, attempt), xpEarned } });
 });
 
-export const completeSession = asyncHandler(async (req, res) => {
+export const completeSession = answer(async (req, res) => {
     const student = await studentForRequest(req);
     if (!student) return res.status(404).json({ success: false, message: 'Student profile not found.' });
     const session = await GameSession.findOne({ _id: req.params.id, student: student._id });
     if (!session) return res.status(404).json({ success: false, message: 'Session not found.' });
+    if (session.mode === 'daily') {
+        return res.json({ success: true, data: await finishDailyPractice({ req, student, session }) });
+    }
 
     if (session.status !== 'completed') {
         if (session.answeredCount < session.items.length) {

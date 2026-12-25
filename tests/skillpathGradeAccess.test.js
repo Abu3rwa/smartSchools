@@ -5,6 +5,7 @@ import GameAssignment from '../models/GameAssignment.js';
 import GameAttempt from '../models/GameAttempt.js';
 import GamePack from '../models/GamePack.js';
 import GameProfile from '../models/GameProfile.js';
+import GameSchoolSetting from '../models/GameSchoolSetting.js';
 import GameSession from '../models/GameSession.js';
 import GameSkill from '../models/GameSkill.js';
 import GameSkillProgress from '../models/GameSkillProgress.js';
@@ -15,7 +16,7 @@ import { gradesFromText, packFitsGrades, packNeedsGrade } from '../services/skil
 import { call, createMemoryDb, id } from './helpers/memoryDb.js';
 
 const db = createMemoryDb([
-    Class, GameAssignment, GameAttempt, GamePack, GameProfile, GameSession, GameSkill, GameSkillProgress,
+    Class, GameAssignment, GameAttempt, GamePack, GameProfile, GameSchoolSetting, GameSession, GameSkill, GameSkillProgress,
     SchoolCalendarConfig, Student
 ]);
 const school = id();
@@ -91,4 +92,14 @@ test('work a teacher assigned still opens, whatever grade its pack has', async (
     const home = await call(getHome, student());
     assert.equal(home.body.data.assignments.length, 1);
     assert.equal((await call(startSession, student({ assignmentId: String(assignment._id) }))).statusCode, 201);
+});
+
+test('when the school opens other grades, a pack with no grade still stays hidden', async () => {
+    await setUp();
+    db.seedRaw(GameSchoolSetting, { _id: id(), school, ownGradeOnly: false });
+    const [third, none] = await db.seed(GamePack, pack('Third', ['3']), pack('No grade', []));
+    const res = await call(getHome, student());
+    assert.deepEqual(res.body.data.practicePacks.map((row) => row.title), ['Third']);
+    assert.equal((await call(startSession, student({ packId: String(third._id) }))).statusCode, 201);
+    assert.equal((await call(startSession, student({ packId: String(none._id) }))).statusCode, 404);
 });

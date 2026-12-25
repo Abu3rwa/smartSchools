@@ -8,6 +8,7 @@ import GameClassSetting from '../../models/GameClassSetting.js';
 import GamePack from '../../models/GamePack.js';
 import GameProfile from '../../models/GameProfile.js';
 import GameRewardEvent from '../../models/GameRewardEvent.js';
+import GameSchoolSetting from '../../models/GameSchoolSetting.js';
 import GameSession from '../../models/GameSession.js';
 import GameSkill from '../../models/GameSkill.js';
 import GameSkillProgress from '../../models/GameSkillProgress.js';
@@ -24,7 +25,7 @@ import { createMemoryDb, id } from './memoryDb.js';
 export const createSkillpathSchool = (extraModels = []) => {
     const db = createMemoryDb([
         Class, CurriculumMap, GameAssignment, GameAttempt, GameClassSetting, GamePack, GameProfile, GameRewardEvent,
-        GameSession, GameSkill, GameSkillProgress, GameStandardProgress, SchoolCalendarConfig, SkillpathDraft,
+        GameSchoolSetting, GameSession, GameSkill, GameSkillProgress, GameStandardProgress, SchoolCalendarConfig, SkillpathDraft,
         Standard, StandardAssignment, Student, Subject, Teacher, ...extraModels
     ]);
     const ids = {

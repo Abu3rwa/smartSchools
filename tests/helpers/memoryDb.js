@@ -350,6 +350,11 @@ export const createMemoryDb = (models) => {
             model[name] = method;
         }
     }
+    // `new Model(...).save()` on a record that is not stored yet.
+    const saves = models.map((model) => [model, model.prototype.save]);
+    models.forEach((model) => {
+        model.prototype.save = async function save() { await insert(model, this); return this; };
+    });
     const startSession = mongoose.startSession;
     // One transaction at a time, which is how two that touch the same record
     // end up in the database (the later one runs again). A failed one puts
@@ -377,6 +382,7 @@ export const createMemoryDb = (models) => {
         clear: () => stores.forEach((rows) => rows.splice(0)),
         restore: () => {
             originals.forEach(([model, name, method]) => { model[name] = method; });
+            saves.forEach(([model, save]) => { model.prototype.save = save; });
             mongoose.startSession = startSession;
         }
     };

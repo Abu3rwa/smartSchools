@@ -6,6 +6,7 @@ import Student from '../models/Student.js';
 import Class from '../models/Class.js';
 import GamePack from '../models/GamePack.js';
 import GameAssignment from '../models/GameAssignment.js';
+import GameSchoolSetting from '../models/GameSchoolSetting.js';
 import GameSession from '../models/GameSession.js';
 import GameAttempt from '../models/GameAttempt.js';
 import GameSkill from '../models/GameSkill.js';
@@ -38,6 +39,9 @@ const chain = (value) => {
     };
     return q;
 };
+
+// No saved rules: the school keeps the defaults.
+GameSchoolSetting.findOne = () => chain(null);
 
 const makeRes = () => ({
     statusCode: 200,

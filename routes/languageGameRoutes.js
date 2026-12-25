@@ -33,8 +33,10 @@ import {
     getHome,
     getProgress,
     getSession,
+    getToday,
     myClasses,
-    startSession
+    startSession,
+    startToday
 } from '../controllers/languageGameStudentController.js';
 import { getLeaderboard, setClassLeaderboard } from '../controllers/languageGameLeaderboardController.js';
 import {
@@ -112,6 +114,8 @@ router.post('/assignments', staff, createAssignment);
 router.post('/assignments/:id/close', staff, closeAssignment);
 
 // Student practice
+router.get('/student/today', authorize('student'), getToday);
+router.post('/student/today', authorize('student'), startToday);
 router.get('/student/home', authorize('student'), getHome);
 router.get('/student/classes', authorize('student'), myClasses);
 router.post('/student/sessions', authorize('student'), startSession);

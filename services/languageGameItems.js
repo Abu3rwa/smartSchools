@@ -314,7 +314,7 @@ export const publicSessionItem = (item, seed = '') => {
         externalId: item.externalId,
         type: WIRE_LEGACY_TYPES[type] || type,
         prompt: item.prompt,
-        skillId: String(item.skillId),
+        skillId: item.skillId ? String(item.skillId) : '',
         difficulty: item.difficulty
     };
     if (type === 'multiple_choice' || type === 'multiple_select') {
