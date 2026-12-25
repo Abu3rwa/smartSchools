@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { HiOutlineEmojiHappy, HiOutlineUsers } from 'react-icons/hi';
 import SectionCard from '../SectionCard';
 import { studentTone, toneVar } from '../../constants';
-import { academicExcellenceLink } from '../../utils/improvementModel';
+import { academicExcellenceLink, countUncovered } from '../../utils/improvementModel';
 import { getInitial } from '../../utils/teacherDashboardPresentation';
-import { EmptyNote } from './StatusBlocks';
+import { EmptyLine } from './StatusBlocks';
 
 const SHORT_LIST = 5;
+const BLOCK_LIMIT = 8;
 const TONES = { support: 'red', remind: 'amber', recheck: 'blue', praise: 'emerald' };
 const MESSAGE_KINDS = { remind: 'practice_reminder', praise: 'well_done' };
 
-const CheckInAction = ({ item, sendingKey, onSend, onRespond, t }) => {
+const CheckInAction = ({ item, isFirst, sendingKey, onSend, onRespond, t }) => {
+    const className = `ti-btn small ${isFirst && item.kind === 'support' ? 'primary' : 'outline'}`;
     const label = t(`actions.${item.kind}`);
     const accessibleLabel = `${label}: ${item.name}`;
     const kind = MESSAGE_KINDS[item.kind];
@@ -21,7 +22,7 @@ const CheckInAction = ({ item, sendingKey, onSend, onRespond, t }) => {
         return (
             <button
                 type="button"
-                className="ti-btn tint small"
+                className={className}
                 aria-label={accessibleLabel}
                 onClick={() => onRespond(item.kind === 'recheck' ? 'check' : 'student', item)}
             >
@@ -31,7 +32,7 @@ const CheckInAction = ({ item, sendingKey, onSend, onRespond, t }) => {
     }
     if (!kind) {
         return (
-            <Link className="ti-btn tint small" to={academicExcellenceLink(item)} aria-label={accessibleLabel}>
+            <Link className={className} to={academicExcellenceLink(item)} aria-label={accessibleLabel}>
                 {label}
             </Link>
         );
@@ -39,7 +40,7 @@ const CheckInAction = ({ item, sendingKey, onSend, onRespond, t }) => {
     return (
         <button
             type="button"
-            className="ti-btn tint small"
+            className={className}
             aria-label={accessibleLabel}
             disabled={Boolean(sendingKey)}
             onClick={() => onSend({
@@ -53,7 +54,74 @@ const CheckInAction = ({ item, sendingKey, onSend, onRespond, t }) => {
     );
 };
 
-const CheckInCard = ({ items, sendingKey, onSend, onRespond }) => {
+/** One block for each standard not met yet. The text beside them says the number. */
+const StandardBlocks = ({ count }) => (
+    <span className="ti-blocks" aria-hidden="true">
+        {Array.from({ length: Math.min(count, BLOCK_LIMIT) }, (_, block) => <i key={block} />)}
+    </span>
+);
+
+const supportText = ({ rounds, supported, met }, t) => {
+    if (rounds.length === 0) return t('empty');
+    if (supported > 0) return `${t('total', { met, supported })} ${t('totalLabel')}`;
+    return t('running', { count: rounds.length });
+};
+
+/** Whether the help already given is working, in one line over the students who need it. */
+const SupportLine = ({ support, hasRounds, onShowRounds }) => {
+    const { t } = useTranslation('dashboard', { keyPrefix: 'teacherDashboard.improvement.support' });
+    const uncovered = countUncovered(support.rounds);
+    return (
+        <div className="ti-support">
+            <p>{supportText(support, t)}</p>
+            {uncovered > 0 && (
+                <button type="button" className="ti-link" onClick={onShowRounds}>
+                    {t('moreNeedHelp', { count: uncovered })}
+                </button>
+            )}
+            {hasRounds && (
+                <button type="button" className="ti-link" onClick={onShowRounds}>{t('all')}</button>
+            )}
+        </div>
+    );
+};
+
+const CheckInRow = ({ item, isFirst, showsClass, sendingKey, onSend, onRespond, t }) => {
+    const reason = t(`reasons.${item.kind}`, { count: item.count });
+    return (
+        <li style={{ '--tone': toneVar(TONES[item.kind]) }}>
+            <span className="td-init" style={{ '--avatar': studentTone(item.studentId) }} aria-hidden="true">
+                {getInitial(item.name)}
+            </span>
+            <div className="ti-person">
+                {item.entry.unitKey ? (
+                    <button type="button" className="ti-name" onClick={() => onRespond('student', item)}>
+                        <bdi>{item.name}</bdi>
+                    </button>
+                ) : <strong><bdi>{item.name}</bdi></strong>}
+                <span className="ti-person-line">
+                    {showsClass && <bdi>{item.entry.className}</bdi>}
+                    {item.kind === 'support' ? (
+                        <>
+                            <StandardBlocks count={item.count} />
+                            <span>{reason}</span>
+                        </>
+                    ) : <b className="ti-pill">{reason}</b>}
+                </span>
+            </div>
+            <CheckInAction
+                item={item}
+                isFirst={isFirst}
+                sendingKey={sendingKey}
+                onSend={onSend}
+                onRespond={onRespond}
+                t={t}
+            />
+        </li>
+    );
+};
+
+const CheckInCard = ({ items, support, hasRounds, showsClass, sendingKey, onSend, onRespond, onShowRounds }) => {
     const { t } = useTranslation('dashboard', { keyPrefix: 'teacherDashboard.improvement.checkIn' });
     const [showAll, setShowAll] = useState(false);
     const visible = showAll ? items : items.slice(0, SHORT_LIST);
@@ -61,8 +129,6 @@ const CheckInCard = ({ items, sendingKey, onSend, onRespond }) => {
     return (
         <SectionCard
             title={t('title')}
-            icon={HiOutlineUsers}
-            tone="pink"
             action={items.length > SHORT_LIST && (
                 <button
                     type="button"
@@ -74,30 +140,20 @@ const CheckInCard = ({ items, sendingKey, onSend, onRespond }) => {
                 </button>
             )}
         >
-            {items.length === 0 ? <EmptyNote icon={HiOutlineEmojiHappy}>{t('empty')}</EmptyNote> : (
+            <SupportLine support={support} hasRounds={hasRounds} onShowRounds={onShowRounds} />
+            {items.length === 0 ? <EmptyLine>{t('empty')}</EmptyLine> : (
                 <ul className="ti-people">
-                    {visible.map((item) => (
-                        <li key={item.key} style={{ '--tone': toneVar(TONES[item.kind]) }}>
-                            <span
-                                className="td-init"
-                                style={{ '--avatar': studentTone(item.studentId) }}
-                                aria-hidden="true"
-                            >
-                                {getInitial(item.name)}
-                            </span>
-                            <div className="ti-person">
-                                {item.entry.unitKey ? (
-                                    <button type="button" className="ti-name" onClick={() => onRespond('student', item)}>
-                                        <bdi>{item.name}</bdi>
-                                    </button>
-                                ) : <strong><bdi>{item.name}</bdi></strong>}
-                                <span className="ti-person-line">
-                                    <bdi>{item.entry.className}</bdi>
-                                    <b className="ti-pill">{t(`reasons.${item.kind}`, { count: item.count })}</b>
-                                </span>
-                            </div>
-                            <CheckInAction item={item} sendingKey={sendingKey} onSend={onSend} onRespond={onRespond} t={t} />
-                        </li>
+                    {visible.map((item, index) => (
+                        <CheckInRow
+                            key={item.key}
+                            item={item}
+                            isFirst={index === 0}
+                            showsClass={showsClass}
+                            sendingKey={sendingKey}
+                            onSend={onSend}
+                            onRespond={onRespond}
+                            t={t}
+                        />
                     ))}
                 </ul>
             )}

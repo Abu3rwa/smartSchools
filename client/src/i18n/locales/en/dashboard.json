@@ -165,11 +165,14 @@
         "someFailed": "Could not load results for {{classes}}.",
         "retry": "Try again"
       },
+      "day": {
+        "show": "Show my day",
+        "hide": "Hide my day"
+      },
       "nextClass": {
         "title": "Get ready for your next class",
         "runningTitle": "Your class right now",
         "noneForClass": "{{name}} has no more classes with you today",
-        "noneForClassHint": "Choose “All classes” to see your next class.",
         "sitWith": "Sit with these students first",
         "severalStandards": "Not yet on 2 or more standards",
         "oneStandard": "Not yet on 1 standard",
@@ -205,7 +208,7 @@
         "noResults": "No scores for this class yet. A short quiz will show who needs help."
       },
       "doNext": {
-        "title": "Do next",
+        "title": "Skills to teach again",
         "subtitle": "Most students who need help first",
         "all": "Academic Excellence",
         "empty": "Nothing is waiting for a decision. Well done!",
@@ -248,7 +251,7 @@
         "again_other": "{{count}} still not there after practice"
       },
       "checkIn": {
-        "title": "Check in with",
+        "title": "Students to support",
         "showAll": "Show all {{total}}",
         "showLess": "Show less",
         "empty": "No one needs a check-in right now.",
@@ -272,12 +275,22 @@
         "sending": "Sending…"
       },
       "support": {
-        "title": "Is my support working?",
         "all": "All rounds",
-        "empty": "No support is running in your current units.",
+        "empty": "No support is running yet.",
+        "running_zero": "{{count}} support rounds are running",
+        "running_one": "{{count}} support round is running",
+        "running_two": "{{count}} support rounds are running",
+        "running_few": "{{count}} support rounds are running",
+        "running_many": "{{count}} support rounds are running",
+        "running_other": "{{count}} support rounds are running",
+        "moreNeedHelp_zero": "{{count}} more students need help",
+        "moreNeedHelp_one": "{{count}} more student needs help",
+        "moreNeedHelp_two": "{{count}} more students need help",
+        "moreNeedHelp_few": "{{count}} more students need help",
+        "moreNeedHelp_many": "{{count}} more students need help",
+        "moreNeedHelp_other": "{{count}} more students need help",
         "total": "{{met}} of {{supported}}",
         "totalLabel": "supported students have now met the standard",
-        "notYet": "Not yet",
         "change": "Not yet: {{before}} before, {{now}} now",
         "status": {
           "ready_to_close": "Ready to close",
@@ -315,10 +328,10 @@
         }
       },
       "classLevels": {
-        "title": "Where my classes stand",
+        "title": "Class level",
         "subtitle": "Report card levels from quizzes, on this unit's standards",
-        "there": "{{percent}}% there",
-        "noQuizzes": "No quiz results yet",
+        "ofLevels": "of levels are Meets or Exceeds",
+        "noQuizzes": "{{classes}}: no quiz results yet",
         "failed": "Could not load",
         "levels": {
           "beginning": "Beginning",

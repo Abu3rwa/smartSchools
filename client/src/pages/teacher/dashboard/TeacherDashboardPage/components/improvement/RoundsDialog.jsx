@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import Sheet from '../../../../../../components/curriculumLoop/respond/Sheet';
 import useSentActions from '../../../../../../components/curriculumLoop/respond/useSentActions';
 import { academicExcellenceLink } from '../../utils/improvementModel';
-import { AddStudents } from './SupportCard';
+import AddStudents from './AddStudents';
 
 const UndoRound = ({ round, onChanged }) => {
     const { t } = useTranslation('respond');

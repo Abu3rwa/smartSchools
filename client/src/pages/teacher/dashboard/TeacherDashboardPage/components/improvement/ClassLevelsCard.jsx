@@ -1,11 +1,14 @@
+import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { HiOutlineChartBar } from 'react-icons/hi';
 import SectionCard from '../SectionCard';
-import { academicExcellenceLink, classLevels } from '../../utils/improvementModel';
+import { academicExcellenceLink, splitClassLevels } from '../../utils/improvementModel';
 import QuizEvidence from './QuizEvidence';
 
 const LEVELS = ['beginning', 'developing', 'meets', 'exceeds'];
+const NAMES_SLOT = '\u0000';
+
+const entryKey = (entry) => `${entry.classId}:${entry.subjectId}`;
 
 const LevelsBar = ({ levels, t }) => (
     <span
@@ -19,43 +22,93 @@ const LevelsBar = ({ levels, t }) => (
     </span>
 );
 
-const ClassRow = ({ entry, t }) => {
-    const { levels, scored, therePercent } = classLevels(entry);
-    const hasLevels = entry.status !== 'failed' && scored > 0;
+/** The class and subject, linked to its results. The link covers the whole row. */
+const ClassName = ({ entry, showsClass }) => (
+    <Link className="ti-class-link" to={academicExcellenceLink({ entry })}>
+        {showsClass && <strong><bdi>{entry.className}</bdi></strong>}
+        <span><bdi>{[entry.subjectName, entry.unitTitle].filter(Boolean).join(' · ')}</bdi></span>
+    </Link>
+);
+
+const Percent = ({ value, t }) => (
+    <span className="ti-class-there"><b>{`${value}%`}</b> <span>{t('ofLevels')}</span></span>
+);
+
+const ClassRow = ({ item, isOnly, showsClass, t }) => {
+    const { entry, levels, therePercent } = item;
     return (
-        <div className="ti-class">
-            <Link className="ti-class-link" to={academicExcellenceLink({ entry })}>
-                <span className="ti-class-line">
-                    <strong><bdi>{entry.className}</bdi></strong>
-                    <span className="ti-class-unit">
-                        <bdi>{[entry.subjectName, entry.unitTitle].filter(Boolean).join(' · ')}</bdi>
-                    </span>
-                    {hasLevels && <span className="ti-class-there">{t('there', { percent: therePercent })}</span>}
-                </span>
-                {hasLevels
-                    ? <LevelsBar levels={levels} t={t} />
-                    : <span className="ti-class-note">{t(entry.status === 'failed' ? 'failed' : 'noQuizzes')}</span>}
-            </Link>
-            {hasLevels && <QuizEvidence report={entry.report} className={entry.className} />}
+        <div className={`ti-class${isOnly ? ' only' : ''}`}>
+            <Percent value={therePercent} t={t} />
+            <ClassName entry={entry} showsClass={showsClass} />
+            <QuizEvidence report={entry.report} className={entry.className} />
+            <LevelsBar levels={levels} t={t} />
         </div>
     );
 };
 
-const ClassLevelsCard = ({ classes }) => {
-    const { t } = useTranslation('dashboard', { keyPrefix: 'teacherDashboard.improvement.classLevels' });
+const FailedRow = ({ entry, showsClass, t }) => (
+    <div className="ti-class failed">
+        <ClassName entry={entry} showsClass={showsClass} />
+        <span className="ti-class-note">{t('failed')}</span>
+    </div>
+);
+
+/** All classes still without a result, in one line. Each name opens its class. */
+const NoResultsLine = ({ entries, showsClass, separator, t }) => {
+    const [before, after] = t('noQuizzes', { classes: NAMES_SLOT }).split(NAMES_SLOT);
+    return (
+        <p className="ti-class-note">
+            {before}
+            {entries.map((entry, index) => (
+                <Fragment key={entryKey(entry)}>
+                    {index > 0 && separator}
+                    <Link to={academicExcellenceLink({ entry })}>
+                        <bdi>{[showsClass && entry.className, entry.subjectName].filter(Boolean).join(' · ')}</bdi>
+                    </Link>
+                </Fragment>
+            ))}
+            {after}
+        </p>
+    );
+};
+
+const ClassLevelsCard = ({ classes, showsClass }) => {
+    const { t, i18n } = useTranslation('dashboard', { keyPrefix: 'teacherDashboard.improvement.classLevels' });
+    const { withLevels, withoutResults, failed } = splitClassLevels(classes);
 
     return (
-        <SectionCard title={t('title')} subtitle={t('subtitle')} icon={HiOutlineChartBar} tone="blue">
+        <SectionCard className="ti-level-card" title={t('title')} subtitle={t('subtitle')}>
             <div className="ti-classes">
-                {classes.map((entry) => (
-                    <ClassRow key={`${entry.classId}:${entry.subjectId}`} entry={entry} t={t} />
+                {withLevels.map((item) => (
+                    <ClassRow
+                        key={entryKey(item.entry)}
+                        item={item}
+                        isOnly={withLevels.length === 1}
+                        showsClass={showsClass}
+                        t={t}
+                    />
                 ))}
+                {failed.map((entry) => (
+                    <FailedRow key={entryKey(entry)} entry={entry} showsClass={showsClass} t={t} />
+                ))}
+                <div className="ti-classes-foot">
+                    {withLevels.length > 0 && (
+                        <ul className="ti-legend">
+                            {LEVELS.map((level) => (
+                                <li key={level}><i data-level={level} aria-hidden="true" />{t(`levels.${level}`)}</li>
+                            ))}
+                        </ul>
+                    )}
+                    {withoutResults.length > 0 && (
+                        <NoResultsLine
+                            entries={withoutResults}
+                            showsClass={showsClass}
+                            separator={i18n.resolvedLanguage === 'ar' ? '، ' : ', '}
+                            t={t}
+                        />
+                    )}
+                </div>
             </div>
-            <ul className="ti-legend">
-                {LEVELS.map((level) => (
-                    <li key={level}><i data-level={level} aria-hidden="true" />{t(`levels.${level}`)}</li>
-                ))}
-            </ul>
         </SectionCard>
     );
 };
