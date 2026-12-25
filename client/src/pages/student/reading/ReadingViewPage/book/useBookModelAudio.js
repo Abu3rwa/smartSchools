@@ -89,7 +89,8 @@ export const useBookModelAudio = ({ assignmentId, textId, enabled }) => {
     (clips || []).forEach((clip) => { ensureUrl(clip).catch(() => {}); });
   }, [ensureUrl]);
 
-  const play = useCallback(async (clips, { onEnd } = {}) => {
+  // A clip may carry `from` and `to` seconds when a page holds only part of a recording.
+  const play = useCallback(async (clips, { onEnd, rate = 1 } = {}) => {
     if (!textId || !clips?.length) return false;
     stop();
     if (!audioRef.current) {
@@ -118,7 +119,9 @@ export const useBookModelAudio = ({ assignmentId, textId, enabled }) => {
       }
       if (chain.cancelled) return true;
       const finished = await new Promise((resolve) => {
+        let watch = 0;
         const cleanup = () => {
+          clearInterval(watch);
           audio.removeEventListener('ended', done);
           audio.removeEventListener('error', failed);
           chain.abort = null;
@@ -129,6 +132,16 @@ export const useBookModelAudio = ({ assignmentId, textId, enabled }) => {
         audio.addEventListener('ended', done);
         audio.addEventListener('error', failed);
         audio.src = url;
+        audio.defaultPlaybackRate = rate;
+        audio.playbackRate = rate;
+        if (clip.from > 0) audio.currentTime = clip.from;
+        if (clip.to > 0) {
+          watch = setInterval(() => {
+            if (audio.currentTime < clip.to) return;
+            audio.pause();
+            done();
+          }, 40);
+        }
         const started = audio.play();
         if (started?.catch) started.catch(failed);
       });

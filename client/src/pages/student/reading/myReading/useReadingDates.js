@@ -11,7 +11,8 @@ const format = (value, locale, options) => {
 /** Short dates in the student's language. */
 const useReadingDates = () => {
   const { t, i18n } = useTranslation(['reading']);
-  const locale = localeOf(i18n.language);
+  // Page numbers and scores use 1, 2, 3 in Arabic too, so dates do the same.
+  const locale = `${localeOf(i18n.language)}-u-nu-latn`;
   const day = { day: 'numeric', month: 'short' };
   return {
     due: (chapter) => {

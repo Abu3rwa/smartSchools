@@ -129,6 +129,11 @@
 .rd-page .rd-card h3 { font-size: 1.125rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 .rd-page .rd-card-quiet { color: var(--sp-muted); }
 
+/* Taller than its line, so a finger can hit it, without moving the lines around it. */
+.rd-card-aloud { align-self: flex-start; margin-block: -11px; padding-block: 11px; font-weight: 600; }
+.rd-page .rd-steps a { position: relative; color: inherit; }
+.rd-steps a::after { content: ''; position: absolute; inset-block: -14px -26px; inset-inline: -46px -10px; }
+
 .rd-card-note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
 .rd-card-action { margin-block-start: auto; padding-block-start: 6px; }

@@ -51,3 +51,9 @@ export const writeReadingPlace = (assignmentId, studentId, { page, total } = {})
   if (!Number.isInteger(page) || !Number.isInteger(total) || page < 1 || page > total) return;
   write(placeKey(assignmentId, studentId), `${page}/${total}`);
 };
+
+const TEXT_SIZE_KEY = 'gb.reading.textSize';
+
+export const readTextSize = () => read(TEXT_SIZE_KEY);
+
+export const writeTextSize = (size) => write(TEXT_SIZE_KEY, String(size));

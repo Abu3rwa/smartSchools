@@ -10,7 +10,6 @@ import { selectSubscriptionStatus } from '../../store/slices/schoolFeaturesSlice
 import useAppData from '../../hooks/useAppData';
 import Sidebar from './Sidebar';
 import Header from './Header';
-import StudentHomeButton from './StudentHomeButton';
 import PageSkeleton from '../skeleton/PageSkeleton';
 import SubscriptionExpiredWall from '../SubscriptionExpiredWall';
 import SubscriptionExpiredBanner from '../SubscriptionExpiredBanner';
@@ -35,7 +34,7 @@ const MainLayout = () => {
     const isStudent = user?.role === 'student';
     const showSidebarForRole = Boolean(user) && !isStudent;
     const path = location.pathname.replace(/\/+$/, '') || '/';
-    // The story screen trades the app header for a floating home button.
+    // The story screen has its own header, with My reading as the way back.
     const isReadingScreen = path.startsWith('/portal/reading/view/');
     const hideHeader = isStudent && !isImpersonating && isReadingScreen;
     const normalizedStatus = String(subscriptionStatus || '').toLowerCase();
@@ -101,7 +100,6 @@ const MainLayout = () => {
                     </main>
                 </div>
             </div>
-            {hideHeader && <StudentHomeButton />}
             {isStudent &&
                 import.meta.env.VITE_LIVE_LESSONS_ENABLED === 'true' && (
                     <StudentLiveLessonPopup />

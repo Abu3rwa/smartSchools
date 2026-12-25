@@ -25,7 +25,11 @@ const StepList = ({ chapter, place, started }) => {
         >
           <span className="rd-step-number" aria-hidden="true">{step.done ? <HiCheck /> : index + 1}</span>
           <span>
-            <strong>{t(`reading:my.steps.${step.id}`)}</strong>
+            <strong>
+              {step.id === 'aloud'
+                ? <Link to={readAloudPath(chapter)}>{t('reading:my.steps.aloud')}</Link>
+                : t(`reading:my.steps.${step.id}`)}
+            </strong>
             <span>{detail(step)}</span>
           </span>
         </li>

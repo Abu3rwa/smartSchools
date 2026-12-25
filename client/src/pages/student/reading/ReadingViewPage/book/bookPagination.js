@@ -103,3 +103,69 @@ export const paginateBlocks = (blocks, measure, { pageHeight } = {}) => {
   newPage();
   return pages;
 };
+
+const SENTENCE_END = /[.!?؟۔…]+[”’"')\]»]*(?=\s|$)/gu;
+
+/**
+ * Lay the story out so that every page is as full as it can be. Pages hold slices of the
+ * numbered paragraphs ({ paragraph, start, end }), so no character is dropped or joined.
+ * A sentence moves to the next page whole; only one that is taller than a page is split,
+ * and then between words, never inside a range listed in `paragraph.keep`.
+ * `measure` receives a slice and returns its height in pixels.
+ */
+export const paginateStory = (paragraphs, measure, { pageHeight, gap = 0 } = {}) => {
+  const limit = Number(pageHeight) > 0 ? Number(pageHeight) : Infinity;
+  const pages = [];
+  let items = [];
+  let used = 0;
+  const flush = () => {
+    if (items.length) pages.push(items);
+    items = [];
+    used = 0;
+  };
+
+  (paragraphs || []).forEach((paragraph) => {
+    const { text, keep = [] } = paragraph;
+    const free = (end) => !keep.some(([from, to]) => end > from && end < to);
+    const wordEnds = [...text.matchAll(/\S+/gu)].map((match) => match.index + match[0].length).filter(free);
+    const sentenceEnds = new Set([...text.matchAll(SENTENCE_END)]
+      .map((match) => match.index + match[0].length).filter(free));
+    const last = wordEnds[wordEnds.length - 1] || 0;
+    const nextStart = (end) => end + (text.slice(end).match(/^\s*/u)?.[0].length || 0);
+    const height = (start, end) => Number(measure({ paragraph, start, end })) || 0;
+    const add = (start, end) => {
+      used += height(start, end) + (items.length ? gap : 0);
+      items.push({ paragraph, start, end });
+    };
+
+    let start = nextStart(0);
+    while (start < last) {
+      const room = limit - used - (items.length ? gap : 0);
+      if (height(start, last) <= room) {
+        add(start, last);
+        break;
+      }
+      const ends = wordEnds.filter((end) => end > start);
+      let low = -1;
+      let high = ends.length - 1;
+      while (low < high) {
+        const middle = Math.ceil((low + high) / 2);
+        if (height(start, ends[middle]) <= room) low = middle;
+        else high = middle - 1;
+      }
+      let sentence = low;
+      while (sentence >= 0 && !sentenceEnds.has(ends[sentence])) sentence -= 1;
+      if (sentence < 0 && items.length) {
+        flush();
+        continue;
+      }
+      const end = ends[sentence >= 0 ? sentence : Math.max(0, low)];
+      add(start, end);
+      flush();
+      start = nextStart(end);
+    }
+  });
+
+  flush();
+  return pages;
+};

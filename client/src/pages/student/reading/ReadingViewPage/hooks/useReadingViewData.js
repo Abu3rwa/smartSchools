@@ -64,6 +64,9 @@ export function useReadingViewData(options = {}) {
   const [submitError, setSubmitError] = useState(null);
   const [draftStatus, setDraftStatus] = useState('idle');
   const submittedRef = useRef(false);
+  // The words arrive after the first paint; that must not load the reading again.
+  const loadFailedText = useRef('');
+  loadFailedText.current = t('reading:view.loadFailed');
 
   const reload = useCallback(() => setReloadToken((token) => token + 1), []);
 
@@ -130,7 +133,7 @@ export function useReadingViewData(options = {}) {
           const message = typeof action.payload === 'string'
             ? action.payload
             : action.payload?.message;
-          setError(message || t('reading:view.loadFailed'));
+          setError(message || loadFailedText.current);
           setLoadErrorCode(typeof action.payload === 'object' ? action.payload?.code || null : null);
         }
       })
@@ -140,7 +143,7 @@ export function useReadingViewData(options = {}) {
     return () => {
       active = false;
     };
-  }, [dispatch, enabled, textId, routeAssignmentId, reloadToken, t, userId]);
+  }, [dispatch, enabled, textId, routeAssignmentId, reloadToken, userId]);
 
   useEffect(() => {
     if (error) toast.error(error);
@@ -316,7 +319,6 @@ export function useReadingViewData(options = {}) {
           draftStore.close(draftKey);
           setQuizSubmitted(true);
           setSubmittedScore(result.payload?.score || null);
-          toast.success(t('reading:view.answersSaved'));
           return true;
         }
         draftStore.release(draftKey);

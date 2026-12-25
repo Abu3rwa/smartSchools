@@ -45,6 +45,7 @@ import {
   sanitizePublishPatch,
   sanitizePublishSettings
 } from "./readingGate/publish.js";
+import { mergeVocabularyEntries } from "./readingVocabulary.js";
 import {
   getLanguageLabel,
   resolveRequestedLanguages,
@@ -560,6 +561,7 @@ export async function getSimplifiedForStudent(
 
   let assignmentFluency = null;
   let readingGate = null;
+  let instructions = "";
   if (requireAssignment) {
     const assignmentQuery = {
       school: schoolId,
@@ -582,15 +584,17 @@ export async function getSimplifiedForStudent(
       ];
     }
     const assignment = await ReadingAssignment.findOne(assignmentQuery)
-      .select("_id fluency readingGate isPublished publishAt")
+      .select("_id fluency readingGate isPublished publishAt instructions")
       .lean();
     if (!assignment) {
       const error = new Error("No active assignment found for this reading");
       error.statusCode = 403;
+      error.code = "READING_ASSIGNMENT_NOT_FOUND";
       throw error;
     }
     if (isAssignmentLocked(assignment)) throw readingLockedError();
     options.assignmentId = assignment._id;
+    instructions = assignment.instructions || "";
     const fluency = mergeFluencySettings(assignment.fluency);
     if (fluency.enabled) {
       assignmentFluency = {
@@ -648,27 +652,9 @@ export async function getSimplifiedForStudent(
       vocabularyWords.push(...await VocabWord.find({
         school: schoolId,
         normalizedWord: { $in: terms.slice(index, index + 1000) },
-      }).select("_id word normalizedWord meaning arabicMeaning form baseWord").lean());
+      }).select("_id word normalizedWord meaning arabicMeaning exampleSentence form baseWord").lean());
     }
-    const mergedVocabulary = new Map();
-    for (const word of vocabularyWords) {
-      const key = String(word.normalizedWord || word.word).normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").trim();
-      if (!key) continue;
-      mergedVocabulary.set(key, {
-        original: word.word,
-        simple: "",
-        definition: word.meaning || "",
-        meaning: word.meaning || "",
-        arabicMeaning: word.arabicMeaning || "",
-        form: word.form || "",
-        baseWord: word.baseWord || "",
-      });
-    }
-    for (const item of lessonVocabulary) {
-      const key = String(item.original || "").normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").trim();
-      if (key && !mergedVocabulary.has(key)) mergedVocabulary.set(key, item);
-    }
-    const substitutions = [...mergedVocabulary.values()];
+    const substitutions = mergeVocabularyEntries(vocabularyWords, lessonVocabulary);
     if (!terms.length) return substitutions;
     const audioTerms = [...new Set([
       ...vocabularyWords.map((word) => word.normalizedWord),
@@ -763,6 +749,7 @@ export async function getSimplifiedForStudent(
       comprehensionQuestions: text.comprehensionQuestions || [],
       assignmentId: options.assignmentId || undefined,
       fluency: assignmentFluency,
+      instructions,
       readingGate,
     };
   }
@@ -811,6 +798,7 @@ export async function getSimplifiedForStudent(
     comprehensionQuestions: text.comprehensionQuestions || [],
     assignmentId: options.assignmentId || undefined,
     fluency: assignmentFluency,
+    instructions,
     readingGate,
   };
 }

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { HiCheck, HiLockClosed } from 'react-icons/hi';
 import ChapterCover from './ChapterCover.jsx';
 import useReadingDates from './useReadingDates.js';
-import { hasQuestions, statusOf, storyPath } from './myReading.js';
+import { hasQuestions, readAloudPath, statusOf, storyPath } from './myReading.js';
 
 const ChapterCard = ({ chapter, place, justOpened }) => {
   const { t } = useTranslation(['reading']);
@@ -47,9 +47,9 @@ const ChapterCard = ({ chapter, place, justOpened }) => {
         {line ? <p>{line}</p> : null}
         {chapter.locked ? <p className="rd-card-quiet">{t('reading:my.teacherOpens')}</p> : null}
         {fluency?.enabled && fluency.parts > 0 ? (
-          <p className="rd-card-quiet">
+          <Link className="rd-card-aloud" to={readAloudPath(chapter)}>
             {t('reading:my.aloudLine', { done: fluency.partsDone, total: fluency.parts })}
-          </p>
+          </Link>
         ) : null}
         {chapter.instructions ? (
           <p className="rd-card-note" title={chapter.instructions}>
