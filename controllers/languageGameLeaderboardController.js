@@ -10,6 +10,7 @@ import GameClassSetting from '../models/GameClassSetting.js';
 import SchoolCalendarConfig from '../models/SchoolCalendarConfig.js';
 import { DEFAULT_SCHOOL_TIMEZONE, resolveTimeZone } from '../utils/schoolTimezone.js';
 import { leaderboardIsOn, loadSchoolRules } from '../services/skillpath/schoolRules.js';
+import { studentRace } from '../services/skillpath/raceService.js';
 import { getTeacherClassIds, resolveTeacherProfile } from '../helpers/teacherScoping.js';
 import {
     accuracyFor,
@@ -17,6 +18,8 @@ import {
     displayNameFor,
     leaderboardMatch,
     leaderboardPipeline,
+    rankRows,
+    rowsForStudent,
     settlePreviousPodium,
     windowBoundsFor
 } from '../services/languageGameLeaderboard.js';
@@ -118,7 +121,7 @@ export const getLeaderboard = asyncHandler(async (req, res) => {
     const streakMap = new Map(profiles.map((profile) => [String(profile.student), profile.streakWeeks || 0]));
 
     const masked = !staff;
-    const ranked = grouped
+    let ranked = grouped
         .filter((row) => studentMap.has(String(row._id)))
         .map((row) => ({
             studentId: String(row._id),
@@ -128,44 +131,41 @@ export const getLeaderboard = asyncHandler(async (req, res) => {
             correct: row.correct,
             accuracy: accuracyFor(row.correct, row.attempts),
             streakWeeks: streakMap.get(String(row._id)) || 0
-        }))
-        .sort(compareLeaderboardRows)
-        .map((row, index) => ({ rank: index + 1, ...row }));
+        }));
+    let totalRanked = ranked.length;
 
-    // A class board lists every student in the class, so each student sees
-    // themselves and their classmates even before anyone has practiced.
-    if (scope === 'class') {
-        const roster = await Student.find({
-            $or: [{ currentClass: classId }, { enrolledClasses: classId }],
-            status: 'active'
-        }).select('_id firstName lastName').lean();
-        const known = new Set(ranked.map((row) => row.studentId));
+    // Every board counts the active students who have not practiced yet, so
+    // "All classes" can never hold fewer students than one of its classes.
+    const notYet = {
+        school: req.schoolId,
+        status: 'active',
+        _id: { $nin: ranked.map((row) => row.studentId) },
+        ...(scope === 'class' ? { $or: [{ currentClass: classId }, { enrolledClasses: classId }] } : {})
+    };
+    if (scope === 'school' && !staff) {
+        // A student is told how many, and never who.
+        totalRanked += await Student.countDocuments(notYet);
+    } else {
+        const roster = await Student.find(notYet).select('_id firstName lastName').lean();
         const rosterProfiles = await GameProfile.find({
             student: { $in: roster.map((student) => student._id) }
         }).select('student streakWeeks').lean();
         const rosterStreak = new Map(rosterProfiles.map((profile) => [String(profile.student), profile.streakWeeks || 0]));
-        for (const student of roster) {
-            const id = String(student._id);
-            if (known.has(id)) continue;
-            ranked.push({
-                studentId: id,
-                displayName: displayNameFor(student, masked),
-                xp: 0,
-                attempts: 0,
-                correct: 0,
-                accuracy: null,
-                streakWeeks: rosterStreak.get(id) || 0
-            });
-        }
-        ranked.sort(compareLeaderboardRows);
-        ranked.forEach((row, index) => { row.rank = index + 1; });
+        ranked.push(...roster.map((student) => ({
+            studentId: String(student._id),
+            displayName: displayNameFor(student, masked),
+            xp: 0,
+            attempts: 0,
+            correct: 0,
+            accuracy: null,
+            streakWeeks: rosterStreak.get(String(student._id)) || 0
+        })));
+        totalRanked = ranked.length;
     }
+    ranked = rankRows(ranked);
 
-    let myRow = null;
-    if (viewerStudent) {
-        const mine = ranked.find((row) => row.studentId === String(viewerStudent._id));
-        if (mine) myRow = mine;
-    }
+    const viewerId = viewerStudent ? String(viewerStudent._id) : null;
+    const myRow = ranked.find((row) => row.studentId === viewerId) || null;
 
     await settlePreviousPodium({
         schoolId: req.schoolId,
@@ -178,9 +178,11 @@ export const getLeaderboard = asyncHandler(async (req, res) => {
         timeZone
     });
 
-    const rows = ranked.slice(0, limit).map((row) => (staff ? row : {
+    // Browsers that still hold the old student page read this route. They get
+    // the same few rows as the new page, and no classmate's id.
+    const rows = staff ? ranked.slice(0, limit) : rowsForStudent(ranked, viewerId).map((row) => ({
         rank: row.rank,
-        studentId: row.studentId,
+        studentId: row.studentId === viewerId ? viewerId : `place-${row.rank}`,
         displayName: row.displayName,
         xp: row.xp,
         attempts: row.attempts,
@@ -199,9 +201,23 @@ export const getLeaderboard = asyncHandler(async (req, res) => {
             subjectId: subjectId === undefined ? null : subjectId,
             rows,
             myRow: myRow ? { ...myRow, inTop: myRow.rank <= limit } : null,
-            totalRanked: ranked.length
+            totalRanked
         }
     });
+});
+
+/** The student's own page: their class, this week, and only the rows it shows. */
+export const getMyRace = asyncHandler(async (req, res) => {
+    const student = await Student.findOne({ user: req.user._id, school: req.schoolId })
+        .select('_id firstName lastName currentClass enrolledClasses')
+        .sort({ createdAt: -1 })
+        .lean();
+    if (!student) return res.status(404).json({ success: false, message: 'Student profile not found.' });
+    const featureContext = await resolveSchoolFeatureContext(req.schoolId);
+    if (featureContext?.features?.skillpathLeaderboard !== true) {
+        return res.json({ success: true, data: { available: false, reason: 'feature_locked' } });
+    }
+    res.json({ success: true, data: await studentRace(req, student) });
 });
 
 export const setClassLeaderboard = asyncHandler(async (req, res) => {

@@ -38,7 +38,7 @@ import {
     startSession,
     startToday
 } from '../controllers/languageGameStudentController.js';
-import { getLeaderboard, setClassLeaderboard } from '../controllers/languageGameLeaderboardController.js';
+import { getLeaderboard, getMyRace, setClassLeaderboard } from '../controllers/languageGameLeaderboardController.js';
 import { getSchoolOverview, patchSchoolRules } from '../controllers/skillpathSchoolController.js';
 import {
     acceptDraftSuggestions,
@@ -130,7 +130,10 @@ router.post('/student/sessions/:id/answer', authorize('student'), answerSession)
 router.post('/student/sessions/:id/complete', authorize('student'), completeSession);
 router.get('/student/progress', authorize('student'), getProgress);
 
-// Leaderboards (students see masked names; staff see full names)
+// Leaderboards. A student's page finds the class from the login; the shared
+// route is the teachers' and admins' board, and also serves browsers that still
+// hold the old student page.
+router.get('/student/leaderboard', authorize('student'), getMyRace);
 router.get('/leaderboard', authorize('student', 'teacher', 'admin', 'super_admin'), getLeaderboard);
 router.put('/classes/:classId/leaderboard-setting', staff, setClassLeaderboard);
 

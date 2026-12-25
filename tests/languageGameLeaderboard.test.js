@@ -202,7 +202,10 @@ const stubBoard = (t, { board = BOARD_ROWS, previous = [], setting = null, roste
         calls.push(pipeline);
         return calls.length === 1 ? board : previous;
     });
-    t.mock.method(Student, 'find', (query) => chain(query.$or ? roster : NAMES));
+    t.mock.method(Student, 'find', (query) => chain(query.status
+        ? roster.filter((student) => !query._id.$nin.includes(student._id))
+        : NAMES));
+    t.mock.method(Student, 'countDocuments', async (query) => roster.filter((student) => !query._id.$nin.includes(student._id)).length);
     t.mock.method(GameProfile, 'find', () => chain([{ student: STUDENT, streakWeeks: 2 }]));
     t.mock.method(GameClassSetting, 'findOne', () => chain(setting));
     t.mock.method(GameSchoolSetting, 'findOne', () => chain(null));
@@ -270,47 +273,58 @@ test('a student cannot read a class they are not in', async (t) => {
     assert.equal(res.statusCode, 403);
 });
 
-test('students see masked names and their own row pinned outside the limit', async (t) => {
+test('students see masked names and no classmate id', async (t) => {
     stubGate(t);
     stubViewerStudent(t);
     stubBoard(t);
     t.mock.method(GameRewardEvent, 'create', async (payload) => payload);
     t.mock.method(GameProfile, 'updateOne', async () => ({ modifiedCount: 1 }));
     const res = makeRes();
-    await invoke(getLeaderboard, reqAs('student', { scope: 'class', classId: CLASS, window: 'week', limit: '1' }), res);
+    await invoke(getLeaderboard, reqAs('student', { scope: 'class', classId: CLASS, window: 'week' }), res);
     assert.equal(res.statusCode, 200, JSON.stringify(res.body));
     const data = res.body.data;
-    assert.equal(data.rows.length, 1);
-    assert.equal(data.rows[0].displayName, 'Omar K.');
+    assert.deepEqual(data.rows.map((row) => [row.rank, row.studentId, row.displayName]), [
+        [1, 'place-1', 'Omar K.'],
+        [2, STUDENT, 'Sara A.']
+    ]);
     assert.equal(data.rows[0].attempts, 12, 'answer counts are visible so the tie-break is explainable');
     assert.equal(data.myRow.displayName, 'Sara A.');
     assert.equal(data.myRow.rank, 2);
-    assert.equal(data.myRow.inTop, false);
     assert.equal(data.myRow.streakWeeks, 2);
     assert.equal(data.myRow.accuracy, 67);
     assert.equal(data.periodKey, currentPeriodKey());
     assert.equal(JSON.stringify(data).includes('Khalid'), false);
+    assert.equal(JSON.stringify(data).includes(OTHER_STUDENT), false);
 });
 
-test('a class board lists classmates who have not practiced yet', async (t) => {
+test('students who have not practiced yet are listed for staff and only counted for a student', async (t) => {
     const IDLE = 'eeeeeeeeeeeeeeeeeeeeee02';
     stubGate(t);
     stubViewerStudent(t);
+    stubTeacher(t, [CLASS]);
     stubBoard(t, { roster: [...NAMES, { _id: IDLE, firstName: 'Lina', lastName: 'Hassan' }] });
     t.mock.method(GameRewardEvent, 'create', async (payload) => payload);
     t.mock.method(GameProfile, 'updateOne', async () => ({ modifiedCount: 1 }));
-    const res = makeRes();
-    await invoke(getLeaderboard, reqAs('student', { scope: 'class', classId: CLASS }), res);
-    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
-    const data = res.body.data;
-    assert.equal(data.rows.length, 3);
-    assert.equal(data.totalRanked, 3);
-    const idle = data.rows.find((row) => row.studentId === IDLE);
-    assert.equal(idle.displayName, 'Lina H.');
-    assert.equal(idle.xp, 0);
-    assert.equal(idle.accuracy, null);
-    assert.equal(idle.rank, 3);
-    assert.equal(data.myRow.rank, 2);
+    t.mock.method(GameRewardEvent, 'aggregate', async () => BOARD_ROWS);
+
+    const mine = makeRes();
+    await invoke(getLeaderboard, reqAs('student', { scope: 'class', classId: CLASS }), mine);
+    assert.equal(mine.body.data.rows.length, 2);
+    assert.equal(mine.body.data.totalRanked, 3);
+    assert.equal(JSON.stringify(mine.body).includes('Lina'), false);
+
+    // "All classes" once left Lina out, so it held fewer students than her class.
+    for (const query of [{ scope: 'class', classId: CLASS }, { scope: 'school' }]) {
+        const staff = makeRes();
+        await invoke(getLeaderboard, reqAs('admin', query), staff);
+        assert.equal(staff.statusCode, 200, JSON.stringify(staff.body));
+        assert.equal(staff.body.data.totalRanked, 3, query.scope);
+        const idle = staff.body.data.rows.find((row) => row.studentId === IDLE);
+        assert.equal(idle.displayName, 'Lina Hassan');
+        assert.equal(idle.xp, 0);
+        assert.equal(idle.accuracy, null);
+        assert.equal(idle.rank, 3);
+    }
 });
 
 test('teachers see full names with attempts, but only for their classes', async (t) => {

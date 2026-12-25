@@ -28,10 +28,10 @@ import { loadTeacherPractice } from './teacherPractice.js';
 const id = (value) => String(value?._id || value || '');
 
 /** Only classes the student is in now: the current one, or else the active ones. */
-const classesOf = async (student, schoolId) => {
+export const classesOf = async (student, schoolId) => {
     const ids = studentClassIds(student);
     if (ids.length === 0) return [];
-    const classes = await Class.find({ _id: { $in: ids }, school: schoolId }).select('name grade academicYear isActive createdAt').lean();
+    const classes = await Class.find({ _id: { $in: ids }, school: schoolId }).select('name section grade academicYear isActive createdAt').lean();
     const current = classes.filter((row) => id(row) === id(student.currentClass));
     return current.length > 0 ? current : classes.filter((row) => row.isActive !== false);
 };

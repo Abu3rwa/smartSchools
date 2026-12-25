@@ -98,6 +98,24 @@ export const compareLeaderboardRows = (a, b) => {
   return String(a?.displayName ?? a?._id ?? '').localeCompare(String(b?.displayName ?? b?._id ?? ''));
 };
 
+/** Puts the rows in board order and numbers them, 1 at the top. */
+export const rankRows = (rows) => [...rows]
+    .sort(compareLeaderboardRows)
+    .map((row, index) => ({ ...row, rank: index + 1 }));
+
+/**
+ * The only rows a student may see: the top three, then the student just ahead,
+ * themselves and the student just behind. Classmates with no points stay out.
+ */
+export const rowsForStudent = (ranked, studentId) => {
+    const isMe = (row) => row.studentId === String(studentId);
+    const placed = ranked.filter((row) => row.xp > 0);
+    const mine = placed.findIndex(isMe);
+    const shown = placed.filter((row, index) => index < 3 || (mine >= 0 && Math.abs(index - mine) <= 1));
+    const me = ranked.find(isMe);
+    return mine >= 0 || !me ? shown : [...shown, me];
+};
+
 // Students see first name + last initial only; staff see full names.
 export const displayNameFor = (student, masked) => {
     const first = String(student?.firstName || '').trim();
