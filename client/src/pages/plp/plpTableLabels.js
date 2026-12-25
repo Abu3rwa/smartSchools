@@ -28,18 +28,6 @@ export const GOAL_STATUS_LABELS = {
     archived: 'Archived',
 };
 
-export const MILESTONE_STATUS_LABELS = {
-    pending: 'To do',
-    achieved: 'Achieved',
-    adjusted: 'Adjusted',
-};
-
-export const REVIEW_OUTCOME_LABELS = {
-    continue: 'Keep going',
-    revise: 'Revised',
-    complete: 'Completed',
-};
-
 export const TASK_STATUS_LABELS = {
     assigned: 'Assigned',
     in_progress: 'In progress',
@@ -47,13 +35,6 @@ export const TASK_STATUS_LABELS = {
     reviewed: 'Reviewed',
     completed: 'Completed',
     needs_revision: 'Needs revision',
-};
-
-export const EVIDENCE_TYPE_LABELS = {
-    observation: 'Observation',
-    positive_example: 'Positive example',
-    reflection: 'Reflection',
-    incident: 'Incident',
 };
 
 export const studentInitials = (student) => {

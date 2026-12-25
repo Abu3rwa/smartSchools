@@ -57,7 +57,7 @@
 
 .sp-page a { color: var(--sp-link); }
 
-.sp-page :is(a, button, input, select, summary):focus-visible {
+.sp-page :is(a, button, input, select, textarea, summary):focus-visible {
   outline: 3px solid var(--sp-link);
   outline-offset: 3px;
 }

@@ -799,7 +799,6 @@ export const selectPlpActivities = (recordId) => (s) => s.plp.activitiesByRecord
 export const selectPlpTasks = (goalId) => (s) => s.plp.tasksByGoal[goalId] || [];
 export const selectPlpTaskDrafts = (goalId) => (s) => s.plp.taskDraftsByGoal[goalId] || [];
 export const selectMyPlpStudentTasks = (s) => s.plp.myStudentTasks;
-export const selectMyPlpRecord = (s) => s.plp.myRecord;
 export const selectMyPlpRecordHistory = (s) => s.plp.myRecordHistory;
 export const selectMyPlpRecordHistoryPagination = (s) => s.plp.myRecordHistoryPagination;
 export const selectPlpLoading = (s) => s.plp.loading;

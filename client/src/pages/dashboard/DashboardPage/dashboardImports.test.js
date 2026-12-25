@@ -74,9 +74,9 @@ test('the student dashboard loads no charts and no other role dashboard', () => 
 
 test('the PLP page loads no tab until it is opened', () => {
   const hub = loadedWith(page('plp/PlpHubPage.jsx'));
-  const tabs = ['PlpTeacherClassboardPage', 'PlpAwardsPage', 'PlpSupervisorDashboard', 'PlpAdminConfigPage', 'PlpSupervisorAssignmentsPage', 'PlpMyRecordPage'];
-  for (const tab of tabs) {
-    const file = page(`plp/${tab}.jsx`);
+  const tabs = ['PlpTeacherClassboardPage', 'PlpAwardsPage', 'PlpSupervisorDashboard', 'PlpAdminConfigPage', 'PlpSupervisorAssignmentsPage'].map((tab) => `plp/${tab}`);
+  for (const tab of [...tabs, 'student/plp/StudentPlpPage/StudentPlpPage']) {
+    const file = page(`${tab}.jsx`);
     assert.ok(isFile(file), tab);
     assert.ok(!hub.files.has(file), `${tab} must stay lazy`);
   }

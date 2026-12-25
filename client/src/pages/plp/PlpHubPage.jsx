@@ -11,7 +11,7 @@ const PlpAwardsPage = lazy(() => import('./PlpAwardsPage'));
 const PlpSupervisorDashboard = lazy(() => import('./PlpSupervisorDashboard'));
 const PlpAdminConfigPage = lazy(() => import('./PlpAdminConfigPage'));
 const PlpSupervisorAssignmentsPage = lazy(() => import('./PlpSupervisorAssignmentsPage'));
-const PlpMyRecordPage = lazy(() => import('./PlpMyRecordPage'));
+const StudentPlpPage = lazy(() => import('../student/plp/StudentPlpPage/StudentPlpPage'));
 
 const TAB_DEFINITIONS = [
     { id: 'classboard', label: 'Character', roles: ['admin', 'teacher', 'department_principal'], component: PlpTeacherClassboardPage },
@@ -19,7 +19,6 @@ const TAB_DEFINITIONS = [
     { id: 'supervisor', label: 'Supervisor View', roles: ['admin', 'department_principal'], component: PlpSupervisorDashboard },
     { id: 'config', label: 'PLP Config', roles: ['admin'], component: PlpAdminConfigPage },
     { id: 'assignments', label: 'Supervisor Assignments', roles: ['admin'], component: PlpSupervisorAssignmentsPage },
-    { id: 'my-portfolio', label: 'My Portfolio', roles: ['student'], component: PlpMyRecordPage },
 ];
 
 export default function PlpHubPage() {
@@ -36,6 +35,11 @@ export default function PlpHubPage() {
     const selectTab = (tabId) => {
         setSearchParams({ tab: tabId });
     };
+
+    // Students have their own page, with their own tabs.
+    if (user?.role === 'student') {
+        return <Suspense fallback={<PageSkeleton />}><StudentPlpPage /></Suspense>;
+    }
 
     if (!ActivePage) {
         return <div className="plp-empty">You do not have access to PLP.</div>;

@@ -39,10 +39,6 @@
 .plp-badge-needs_revision, .plp-badge-adjusted, .plp-badge-carried_forward, .plp-badge-pending { background: var(--status-warning-bg); color: var(--status-warning); }
 .plp-badge-incident { background: var(--status-error-bg); color: var(--status-error); }
 .plp-past-due { display: inline-block; margin-top: 4px; font-size: 0.72rem; font-weight: 700; color: var(--status-error); }
-.plp-stat-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 20px; }
-.plp-stat { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md, 8px); padding: 12px 14px; }
-.plp-stat span { display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-muted); margin-bottom: 4px; }
-.plp-stat strong { font-size: 1.05rem; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .plp-plan-card { background: var(--bg-card); border: 1px solid var(--border-color); border-left: 3px solid var(--status-success); border-radius: var(--radius-md, 8px); padding: 14px; }
 .plp-plan-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
 .plp-plan-card h3 { margin: 0; font-size: 0.95rem; color: var(--text-primary); }

@@ -191,5 +191,131 @@
     "filteredEmpty": "Nothing matches this search.",
     "clearFilters": "Clear search and filters",
     "logAnother": "Log another"
+  },
+  "student": {
+    "title": "My goals and tasks",
+    "intro": "See your goals, do your tasks and read what your teacher says.",
+    "tabs": {
+      "label": "Goals and tasks",
+      "my-goals": "My goals",
+      "my-tasks": "My tasks"
+    },
+    "loading": "Loading",
+    "retry": "Try again",
+    "month": "Month {{number}}",
+    "due": "Due {{date}}",
+    "seeTasks": "See my tasks",
+    "tasksToDo_zero": "No tasks to do",
+    "tasksToDo_one": "{{count}} task to do",
+    "tasksToDo_two": "{{count}} tasks to do",
+    "tasksToDo_few": "{{count}} tasks to do",
+    "tasksToDo_many": "{{count}} tasks to do",
+    "tasksToDo_other": "{{count}} tasks to do",
+    "noRecord": "You have no goals yet. Your teacher will add them.",
+    "history": {
+      "label": "Show goals from",
+      "pages": "Pages of older goals",
+      "page": "Page {{page}} of {{pages}}",
+      "previous": "Back",
+      "next": "Next"
+    },
+    "facts": {
+      "level": "My level",
+      "status": "Status",
+      "focus": "I am working on",
+      "active": "Goals in progress",
+      "checkIn": "Next check-in",
+      "noCheckIn": "No date yet",
+      "seen": "Good things seen"
+    },
+    "goals": {
+      "title": "My goals",
+      "empty": "No goals yet.",
+      "error": "Your goals did not load.",
+      "success": "I reach this goal when:",
+      "steps": "Steps",
+      "checkIn": "Check-in {{date}}",
+      "feedback": "From my teacher"
+    },
+    "seen": {
+      "title": "Good things my teachers saw",
+      "empty": "Nothing here yet."
+    },
+    "email": {
+      "title": "Emails about my goals",
+      "agree": "Yes, send me emails at",
+      "on": "You said yes on {{date}}.",
+      "off": "You said no on {{date}}. Your teacher will not send these emails to this address.",
+      "none": "You have not chosen yet. Your teacher may still send emails to this address. To stop them, tick the box and then untick it.",
+      "loadError": "Your email choice did not load.",
+      "saveError": "Your choice was not saved. Try again."
+    },
+    "tasks": {
+      "empty": "You have no tasks.",
+      "error": "Your tasks did not load.",
+      "groups": {
+        "late": "Late",
+        "todo": "To do",
+        "sent": "Sent or finished"
+      },
+      "wasDue": "Was due {{date}}",
+      "noDue": "No due date",
+      "goal": "Goal:",
+      "from": "From:",
+      "instructions": "What to do:",
+      "note": "My note",
+      "noteHint": "What did you do? What happened?",
+      "comment": "My comment (you can leave this empty)",
+      "commentHint": "What was hard? Do you need help?",
+      "words": "{{words}} of {{max}} words",
+      "tooLong": "{{words}} words. Use {{max}} words or fewer.",
+      "needsNote": "Write your note first.",
+      "submit": "Submit to my teacher",
+      "submitted": "Your task was sent to your teacher.",
+      "submitError": "Your task was not sent. Try again."
+    },
+    "level": {
+      "emerging": "Emerging",
+      "developing": "Developing",
+      "strong": "Strong"
+    },
+    "recordStatus": {
+      "in_progress": "In progress",
+      "submitted": "Sent for review",
+      "locked": "Locked"
+    },
+    "goalType": {
+      "character": "Character goal",
+      "academic": "Learning goal"
+    },
+    "goalStatus": {
+      "active": "In progress",
+      "completed": "Completed",
+      "carried_forward": "Continues next time",
+      "archived": "Closed"
+    },
+    "stepStatus": {
+      "pending": "To do",
+      "achieved": "Done",
+      "adjusted": "Changed"
+    },
+    "review": {
+      "continue": "Keep going",
+      "revise": "This goal was changed",
+      "complete": "You finished this goal"
+    },
+    "taskStatus": {
+      "assigned": "To do",
+      "in_progress": "In progress",
+      "submitted_by_student": "Submitted",
+      "reviewed": "Checked",
+      "completed": "Completed",
+      "needs_revision": "Needs revision"
+    },
+    "seenType": {
+      "observation": "My teacher saw",
+      "positive_example": "Good example",
+      "reflection": "I thought about"
+    }
   }
 }
