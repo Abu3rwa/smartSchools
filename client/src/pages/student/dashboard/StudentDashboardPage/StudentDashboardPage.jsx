@@ -42,7 +42,7 @@ const StudentDashboardPage = () => {
   const today = new Date().toLocaleDateString(localeOf(i18n.language), { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
-    <div className="sp-page student-home">
+    <div className="sp-page sp-headings student-home">
       <header className="sp-hero">
         <SeasideScene />
         <div className="sp-hero-body">

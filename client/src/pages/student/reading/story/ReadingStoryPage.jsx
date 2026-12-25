@@ -47,7 +47,7 @@ const inOrder = (questions) => [...questions].sort((a, b) => (a.order || 0) - (b
 const StoryMessage = ({ title, children }) => {
   const { t } = useTranslation(['reading']);
   return (
-    <div className="sp-page rd-page rs-screen rs-screen--message">
+    <div className="sp-page sp-headings rd-page rs-screen rs-screen--message">
       <h1>{title}</h1>
       {children}
       <Link className="rs-button rs-button--main" to="/portal/reading">{t('reading:story.backToMine')}</Link>
@@ -397,7 +397,7 @@ const ReadingStory = ({ textId, assignmentId: routeAssignmentId }) => {
   const marks = { read: submitted, think: submitted, check: submitted, result: false };
 
   return (
-    <div className="sp-page rd-page rs-screen">
+    <div className="sp-page sp-headings rd-page rs-screen">
       <header className="rs-head">
         <Link className="rs-back" to="/portal/reading"><HiChevronLeft aria-hidden="true" />{t('reading:my.title')}</Link>
         <h1 title={content?.text?.title}><bdi>{content?.text?.title || t('reading:book.opening')}</bdi></h1>

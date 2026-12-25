@@ -76,7 +76,7 @@ const ReadingMyAssignmentsPage = () => {
   }
 
   return (
-    <div className="sp-page rd-page rd-home">
+    <div className="sp-page sp-headings rd-page rd-home">
       <h1 className="rd-sr-only">{t('reading:my.title')}</h1>
       {body}
     </div>

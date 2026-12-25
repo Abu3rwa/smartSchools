@@ -1,14 +1,10 @@
 /* Shared look of the student reading screens. Colours come from .sp-page. */
 .rd-page {
-  --rd-heading: 'Baloo 2', 'Tajawal', var(--font-sans);
+  --rd-heading: var(--sp-heading);
   --rd-yellow: #ffd25e;
   --rd-navy: #0d2b45;
   --rd-teal: #0e5a72;
 }
-
-[dir='rtl'] .rd-page { --rd-heading: 'Tajawal', var(--font-sans); }
-
-.rd-page :is(h1, h2) { font-family: var(--rd-heading); font-weight: 700; letter-spacing: 0; }
 
 .rd-sr-only {
   position: absolute;

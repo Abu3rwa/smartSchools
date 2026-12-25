@@ -37,7 +37,7 @@ const StudentSkillsPage = () => {
   };
 
   return (
-    <div className="sp-page my-skills">
+    <div className="sp-page sp-headings my-skills">
       <header className="my-skills-head">
         <h1>{t('work.skills.title')}</h1>
         <p>{t('work.skills.text')}</p>

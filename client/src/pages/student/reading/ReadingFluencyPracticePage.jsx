@@ -26,7 +26,7 @@ const ReadingFluencyPracticePage = () => {
   const partName = ready ? t('reading:fluency.partNumber', { n: activeIndex + 1 }) : '';
 
   return (
-    <div className="sp-page rd-page rs-screen ra-screen">
+    <div className="sp-page sp-headings rd-page rs-screen ra-screen">
       <header className="rs-head">
         <Link className="rs-back" to="/portal/reading"><HiChevronLeft aria-hidden="true" />{t('reading:my.title')}</Link>
         <h1>

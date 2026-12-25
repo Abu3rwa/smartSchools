@@ -138,7 +138,7 @@ const StudentMyAssignmentsPage = () => {
   };
 
   return (
-    <div className="sp-page my-work">
+    <div className="sp-page sp-headings my-work">
       <header className="sp-hero my-work-hero">
         <div className="sp-hero-body sp-hero-title">
           <h1>{t('work.title')}</h1>
