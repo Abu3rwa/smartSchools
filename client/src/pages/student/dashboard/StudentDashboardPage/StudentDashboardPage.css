@@ -102,8 +102,9 @@
 }
 
 .student-progress-panel {
-  flex: 1 1 280px;
+  flex: 1 1 320px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   box-sizing: border-box;
   min-inline-size: 0;
@@ -113,7 +114,22 @@
   background: #ffd25e;
 }
 
-.student-progress-panel p { margin-block-end: 8px; font-weight: 600; }
+.student-progress-panel p { font-weight: 600; }
+
+/* The panel stays yellow in both themes, so its colours do not change. */
+.student-progress-panel .sp-chips { margin-block-start: 4px; }
+.student-progress-panel .sp-chip { border-color: #0d2b45; color: #0d2b45; }
+.student-progress-panel .sp-chip[aria-pressed='true'] { color: #ffffff; background: #0d2b45; }
+.sp-page .student-progress-panel :is(a, button):focus-visible { outline-color: #0d2b45; }
+.student-progress-skills { margin: 0 0 10px; padding: 0; list-style: none; }
+.student-progress-skills .my-skill { padding: 8px 0; border: 0; }
+.student-progress-skills .my-skill-steps span { background: #fff3cd; }
+.student-progress-skills .my-skill-steps .is-reached { background: #0e5a72; }
+.student-progress-note { display: grid; justify-items: start; gap: 8px; padding: 10px 0 14px; }
+
+/* As high as four skills, so the page does not move when they arrive. */
+.student-progress-loading { display: grid; gap: 14px; padding: 12px 0 18px; }
+.student-progress-loading > span { block-size: 46px; border-radius: 12px; background: #fff3cd; opacity: 0.7; }
 
 .sp-page .student-progress-panel a {
   display: flex;

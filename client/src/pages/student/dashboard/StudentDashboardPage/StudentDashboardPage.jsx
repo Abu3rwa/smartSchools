@@ -65,7 +65,7 @@ const StudentDashboardPage = () => {
           error={error}
           onRetry={reload}
         />
-        <ProgressPanel />
+        <ProgressPanel ready={hasList || error} />
       </div>
 
       <section className="student-explore" ref={sectionRef} aria-labelledby="student-explore-title">

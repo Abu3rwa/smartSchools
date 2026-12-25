@@ -5,7 +5,7 @@ import { readSkills } from '../utils/studentSkills.js';
 import { mapPracticeRows, plpTaskRows, readingRows, skillPathRows } from '../utils/studentExtraWork.js';
 
 const scope = () => localStorage.getItem('token') || '';
-const read = async (url, params) => (await api.get(url, { params })).data?.data;
+const read = async (url, params, options) => (await api.get(url, { params, ...options })).data?.data;
 
 /** The student's whole work list, shared by the dashboard, My work and results. */
 export const studentWork = createKeptLoader({
@@ -26,7 +26,12 @@ export const extraWork = createKeptLoader({ fetch: (kind) => EXTRA_WORK[kind](),
 
 /** Report levels by skill. The key is a subject id, or '' for the first subject. */
 export const studentSkills = createKeptLoader({
-  fetch: (subjectId) => readSkills(() => read('/practice/my-skills', subjectId ? { subjectId } : undefined)),
+  // The pages that show skills have their own message and retry button.
+  fetch: (subjectId) => readSkills(() => read(
+    '/practice/my-skills',
+    subjectId ? { subjectId } : undefined,
+    { skipErrorToast: true },
+  )),
   scope,
   changedSince,
 });

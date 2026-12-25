@@ -54,8 +54,8 @@ export const useExtraWork = (kind, enabled) => {
 };
 
 /** Skill levels of the picked subject; the first answer also names the subjects. */
-export const useStudentSkills = (pickedId) => {
-  const first = useKeptList(studentSkills, '');
+export const useStudentSkills = (pickedId, enabled = true) => {
+  const first = useKeptList(studentSkills, '', enabled);
   const isOther = Boolean(pickedId) && pickedId !== first.data?.subjectId;
   const other = useKeptList(studentSkills, pickedId, isOther);
   const { data, loading, error, reload } = isOther ? other : first;

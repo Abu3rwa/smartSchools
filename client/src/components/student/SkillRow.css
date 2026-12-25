@@ -1,0 +1,16 @@
+.my-skill {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--sp-line);
+}
+
+.my-skill-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.my-skill-top strong { flex: none; }
+.my-skill-name { min-inline-size: 0; font-size: 1.0625rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+
+.my-skill-steps { display: flex; gap: 5px; }
+.my-skill-steps span { flex: 1; block-size: 14px; border-radius: 7px; background: var(--sp-track); }
+.my-skill-steps .is-reached { background: var(--sp-brand); }
