@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { buildBoardParams, climbStatus, splitPodium } from "./skillpathBoard.js";
+import { buildBoardParams, splitPodium } from "./skillpathBoard.js";
 
 test("buildBoardParams sends the class id only in class scope", () => {
   assert.deepEqual(
@@ -51,30 +51,4 @@ test("splitPodium removes podium students from the list even with tied XP", () =
 test("splitPodium handles an empty board", () => {
   assert.deepEqual(splitPodium([]), { podium: [], rest: [] });
   assert.deepEqual(splitPodium(), { podium: [], rest: [] });
-});
-
-test("climbStatus reports the gap to the row above", () => {
-  const rows = [
-    { rank: 1, displayName: "Omar A.", xp: 400 },
-    { rank: 2, displayName: "Sara M.", xp: 365 }
-  ];
-  assert.deepEqual(climbStatus(rows, { rank: 2, xp: 365 }), {
-    kind: "gap",
-    gap: 35,
-    aboveName: "Omar A."
-  });
-});
-
-test("climbStatus reports a tie at the same XP", () => {
-  const rows = [
-    { rank: 4, displayName: "Yousef A.", xp: 400 },
-    { rank: 5, displayName: "Sara M.", xp: 400 }
-  ];
-  assert.equal(climbStatus(rows, { rank: 5, xp: 400 }).kind, "tie");
-});
-
-test("climbStatus handles the leader and unknown neighbours", () => {
-  assert.deepEqual(climbStatus([], { rank: 1, xp: 400 }), { kind: "top" });
-  assert.deepEqual(climbStatus([{ rank: 9, xp: 10 }], { rank: 12, xp: 5 }), { kind: "none" });
-  assert.equal(climbStatus([], null), null);
 });

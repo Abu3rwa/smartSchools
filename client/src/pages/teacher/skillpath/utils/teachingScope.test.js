@@ -20,5 +20,9 @@ test("a subject the new class does not have falls back to one it has", () => {
 
 test("a section is added only when the name does not say it", () => {
   assert.equal(classLabel({ name: "5-Z", section: "Z" }), "5-Z");
+  assert.equal(classLabel({ name: "Grade 5-Z", section: "Z" }), "Grade 5-Z");
+  assert.equal(classLabel({ name: "5R", section: "R" }), "5R");
   assert.equal(classLabel({ name: "Grade 5", section: "Red" }), "Grade 5 Red");
+  assert.equal(classLabel({ name: "Grade 5", section: "A" }), "Grade 5 A");
+  assert.equal(classLabel({ name: "Grade 5" }), "Grade 5");
 });

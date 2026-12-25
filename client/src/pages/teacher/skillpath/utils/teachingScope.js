@@ -29,6 +29,8 @@ export const pickScope = (classes, wanted = {}, last = {}) => {
 
 export const classLabel = (row) => {
   const name = row?.name || row?.className || "";
-  // "5-R" already says the section.
-  return row?.section && !name.toLowerCase().includes(String(row.section).toLowerCase()) ? `${name} ${row.section}` : name;
+  const section = String(row?.section || "").toLowerCase();
+  // "Grade 5-R" and "5R" already say the section; "Grade 5" does not say "A".
+  const said = name.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((part) => part.replace(/^\d+(?=\p{L})/u, "") === section);
+  return section && !said ? `${name} ${row.section}` : name;
 };

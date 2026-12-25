@@ -38,12 +38,11 @@ const skillpathService = {
   startAssigned: (assignmentId) => read(api.post(`${BASE}/student/sessions`, { assignmentId })),
 
   // Leaderboard
-  getMyClasses: () => read(api.get(`${BASE}/student/classes`)),
+  getMyRace: () => read(api.get(`${BASE}/student/leaderboard`)),
   getLeaderboard: (params = {}) => read(api.get(`${BASE}/leaderboard`, { params })),
   setClassLeaderboard: (classId, enabled) => read(api.put(`${BASE}/classes/${classId}/leaderboard-setting`, { enabled })),
   giveReward: (classId, payload) => read(api.post(`${BASE}/classes/${classId}/rewards`, payload)),
-  getClassRewards: (classId) => read(api.get(`${BASE}/classes/${classId}/rewards`)),
-  getMyRewards: () => read(api.get(`${BASE}/rewards/mine`))
+  getClassRewards: (classId) => read(api.get(`${BASE}/classes/${classId}/rewards`))
 };
 
 export default skillpathService;

@@ -1,0 +1,174 @@
+/* The student's leaderboard: this week's race in their own class. */
+.sp-page.lb-page {
+  --lb-me: #ffe39a;
+  --lb-on-me: #0d2b45;
+  --lb-water: #d9eef1;
+  --lb-wake: #58c3cf;
+}
+
+:root:not([data-theme='light']) .sp-page.lb-page {
+  --lb-water: #29414f;
+  --lb-wake: #1787a3;
+}
+
+.sp-page.lb-page .lb-sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Banner */
+.sp-page.lb-page .lb-hero .sp-hero-body { padding-block: 20px 24px; }
+.sp-page.lb-page .lb-card {
+  box-sizing: border-box;
+  max-inline-size: 540px;
+  padding: 20px 26px 22px;
+  border-radius: 24px;
+  color: var(--sp-ink);
+  background: var(--sp-surface);
+}
+.sp-page.lb-page .lb-class { color: var(--sp-link); font-weight: 700; }
+.sp-page.lb-page h1 { font-size: 2.5rem; line-height: 1.15; }
+.sp-page.lb-page .lb-next { margin-block-start: 2px; font-size: 1.125rem; font-weight: 600; }
+.sp-page.lb-page .lb-none { margin-block-start: 8px; color: var(--sp-muted); font-weight: 600; }
+.sp-page.lb-page .lb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-block-start: 16px; }
+.sp-page.lb-page .lb-go { inline-size: auto; min-block-size: 52px; padding: 4px 32px; border-radius: 26px; font-size: 1.125rem; }
+.sp-page.lb-page .lb-go:disabled { opacity: 0.7; cursor: default; }
+.sp-page.lb-page .lb-back { display: inline-flex; align-items: center; min-block-size: 44px; font-weight: 700; }
+.sp-page.lb-page .lb-card .skp-error { margin-block-start: 12px; }
+.sp-page.lb-page .lb-card .skp-week { justify-content: flex-start; margin-block-start: 16px; font-weight: 700; }
+.sp-page.lb-page .lb-waiting { display: grid; gap: 12px; margin-block-start: 16px; }
+.sp-page.lb-page .lb-waiting span { block-size: 22px; border-radius: 11px; background: var(--sp-track); }
+.sp-page.lb-page .lb-waiting span:nth-child(2) { inline-size: 75%; }
+.sp-page.lb-page .lb-waiting span:nth-child(3) { inline-size: 45%; }
+
+/* From your teacher */
+.sp-page.lb-page .lb-reward {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+  min-block-size: 56px;
+  padding: 8px var(--sp-gutter);
+  background: var(--sp-soft);
+}
+.sp-page.lb-page .lb-reward svg { flex: none; }
+.sp-page.lb-page .lb-reward p { min-inline-size: 0; overflow-wrap: anywhere; }
+.sp-page.lb-page .lb-reward__date { color: var(--sp-muted); font-weight: 600; }
+
+/* The race */
+.sp-page.lb-page .lb-body { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 28px 48px; padding: 22px var(--sp-gutter) 32px; }
+.sp-page.lb-page .lb-main { flex: 999 1 600px; min-inline-size: 0; }
+.sp-page.lb-page .lb-body h2 { font-size: 1.875rem; line-height: 1.1; }
+.sp-page.lb-page .lb-help { margin-block: 2px 10px; color: var(--sp-muted); font-weight: 600; }
+.sp-page.lb-page .lb-race { margin: 0; padding: 0; list-style: none; }
+.sp-page.lb-page .lb-gap > span:first-child { display: flex; gap: 8px; padding-block: 10px; padding-inline-start: 30px; }
+.sp-page.lb-page .lb-gap i { inline-size: 8px; block-size: 8px; border-radius: 4px; background: var(--sp-field-line); }
+.sp-page.lb-page .lb-row {
+  display: grid;
+  grid-template-columns: 46px minmax(116px, 150px) 92px minmax(0, 1fr);
+  align-items: center;
+  gap: 0 16px;
+  padding: 5px 16px 7px;
+  border-radius: 20px;
+}
+.sp-page.lb-page .lb-row.is-me { --lb-water: #ffffff; --lb-wake: #58c3cf; color: var(--lb-on-me); background: var(--lb-me); }
+.sp-page.lb-page .lb-row__place { font-family: var(--sp-heading); font-size: 1.375rem; font-weight: 700; }
+.sp-page.lb-page .lb-row__name { min-inline-size: 0; font-size: 1.125rem; font-weight: 700; overflow-wrap: anywhere; }
+.sp-page.lb-page .lb-row__points { font-weight: 700; white-space: nowrap; }
+.sp-page.lb-page .lb-water { --lb-start: calc((100% - 36px) * var(--lb-at)); position: relative; block-size: 54px; }
+.sp-page.lb-page .lb-water::before,
+.sp-page.lb-page .lb-water__wake {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-end: 3px;
+  block-size: 14px;
+  border-radius: 7px;
+}
+.sp-page.lb-page .lb-water::before { content: ''; inline-size: 100%; background: var(--lb-water); }
+.sp-page.lb-page .lb-water__wake { inline-size: calc(var(--lb-start) + 18px); background: var(--lb-wake); }
+.sp-page.lb-page .lb-water__wake.is-still { inline-size: 0; }
+.sp-page.lb-page .lb-boat { position: absolute; inset-inline-start: var(--lb-start); inset-block-end: 4px; }
+[dir='rtl'] .sp-page.lb-page .lb-boat { transform: scaleX(-1); }
+
+/* My points: yellow in the light and the dark look, so its ink stays dark. */
+.sp-page.lb-page .lb-mine {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  align-self: flex-start;
+  gap: 16px;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: 20px 24px 22px;
+  border-radius: 24px;
+  color: #0d2b45;
+  background: #ffd25e;
+}
+.sp-page.lb-page .lb-mine p { margin-block-start: 4px; font-weight: 600; }
+.sp-page.lb-page .lb-mine ul { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.sp-page.lb-page .lb-mine__subject { display: flex; justify-content: space-between; gap: 12px; font-size: 1.0625rem; font-weight: 700; }
+.sp-page.lb-page .lb-mine__bar { display: block; block-size: 14px; margin-block-start: 6px; border-radius: 7px; background: #fff3cd; overflow: hidden; }
+.sp-page.lb-page .lb-mine__bar > span { display: block; block-size: 100%; border-radius: inherit; background: #0e5a72; }
+.sp-page.lb-page .lb-mine dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  gap: 6px 12px;
+  margin: 0;
+  padding-block-start: 14px;
+  border-block-start: 2px solid #e0ab2c;
+  font-weight: 700;
+}
+.sp-page.lb-page .lb-mine dd { margin: 0; text-align: end; }
+
+.sp-page.lb-page .skp-goal { flex: 1 1 100%; box-sizing: border-box; padding: 18px 24px; border-radius: 24px; }
+.sp-page.lb-page .skp-goal h2 { font-size: 1.5rem; line-height: 1.2; }
+
+/* How do I get points? */
+.sp-page.lb-page .lb-rules { padding: 18px var(--sp-gutter) 22px; color: #ffffff; background: #0e5a72; }
+.sp-page.lb-page .lb-rules__open {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 48px;
+  padding: 0 22px;
+  border: 2px solid #ffffff;
+  border-radius: 24px;
+  color: #ffffff;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sp-page.lb-page .lb-rules__open:focus-visible { outline-color: #ffd25e; }
+.sp-page.lb-page .lb-rules__open svg { flex: none; inline-size: 18px; block-size: 18px; transition: transform 0.2s ease; }
+.sp-page.lb-page .lb-rules__open[aria-expanded='true'] svg { transform: rotate(180deg); }
+.sp-page.lb-page .lb-rules > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px 40px; padding-block-start: 18px; }
+.sp-page.lb-page .lb-rules > div[hidden] { display: none; }
+.sp-page.lb-page .lb-rules h3 { font-size: 1.125rem; font-weight: 700; }
+
+/* On a phone the picture sits on top and the card starts on the sand. */
+@media (max-width: 800px) {
+  .sp-page.lb-page .lb-hero { background: #f8d98c; }
+  .sp-page.lb-page .lb-hero > svg { display: block; inset-block-end: auto; block-size: 230px; }
+  .sp-page.lb-page .lb-hero .sp-hero-body { padding-block-start: 142px; }
+  .sp-page.lb-page .lb-card { max-inline-size: none; }
+  .sp-page.lb-page .lb-main { flex-basis: 100%; }
+}
+
+/* The water takes a line of its own under the name. */
+@media (max-width: 620px) {
+  .sp-page.lb-page .lb-row { display: flex; flex-wrap: wrap; column-gap: 12px; }
+  .sp-page.lb-page .lb-row__place { flex: none; inline-size: 46px; }
+  .sp-page.lb-page .lb-row__name { flex: 1 1 0; }
+  .sp-page.lb-page .lb-row__points { flex: none; }
+  .sp-page.lb-page .lb-water { flex: 1 0 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-page.lb-page .lb-rules__open svg { transition: none; }
+}

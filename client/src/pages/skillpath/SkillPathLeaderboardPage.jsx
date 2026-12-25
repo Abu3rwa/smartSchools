@@ -11,7 +11,8 @@ import classService from "../../services/classService";
 import studentService from "../../services/studentService";
 import OceanBackdrop from "../../components/skillpath/OceanBackdrop";
 import Medal3D from "../../components/skillpath/Medal3D";
-import { buildBoardParams, climbStatus, splitPodium } from "./utils/skillpathBoard";
+import { classLabel } from "../teacher/skillpath/utils/teachingScope";
+import { buildBoardParams, splitPodium } from "./utils/skillpathBoard";
 import "./skillpath.css";
 
 const PERIODS = ["week", "month", "all"];
@@ -40,52 +41,24 @@ const Crown = ({ rank }) => (
   </span>
 );
 
-const Podium = ({ rows, myStudentId, t }) => (
+const Podium = ({ rows, t }) => (
   <div className="sp-board__podium">
     {rows.map((row, index) => (
       <div
         key={row.studentId}
-        className={`sp-board__spot sp-board__spot--${row.rank}${row.studentId === myStudentId ? " is-me" : ""}`}
+        className={`sp-board__spot sp-board__spot--${row.rank}`}
         style={{ "--i": index }}
       >
         <Crown rank={row.rank} />
         <span className="sp-board__avatar" aria-hidden="true">{row.displayName.trim().charAt(0)}</span>
         <span className="sp-board__spot-id">
           <strong dir="auto">{row.displayName}</strong>
-          {row.studentId === myStudentId ? <span className="sp-board__you">{t("board.you")}</span> : null}
         </span>
         <span className="sp-board__xp" dir="ltr">{row.xp} {t("board.xp")}</span>
         <span className="sp-board__acc">{row.accuracy === null ? "—" : `${row.accuracy}%`}</span>
       </div>
     ))}
   </div>
-);
-
-const HowToClimb = ({ t }) => (
-  <section className="sp-board__rules" aria-label={t("board.howTitle")}>
-    <div className="sp-board__rules-head">
-      <span className="sp-board__rules-badge" aria-hidden="true">?</span>
-      <h2>{t("board.howTitle")}</h2>
-    </div>
-    <ul className="sp-board__rules-list">
-      <li>
-        <strong>{t("board.howXpTitle")}</strong>
-        <span>{t("board.howXp")}</span>
-      </li>
-      <li>
-        <strong>{t("board.howCapTitle")}</strong>
-        <span>{t("board.howCap")}</span>
-      </li>
-      <li>
-        <strong>{t("board.howTieTitle")}</strong>
-        <span>{t("board.howTie")}</span>
-      </li>
-      <li>
-        <strong>{t("board.howStreakTitle")}</strong>
-        <span>{t("board.howStreak")}</span>
-      </li>
-    </ul>
-  </section>
 );
 
 const PillSelect = ({ label, value, onChange, children }) => (
@@ -163,7 +136,8 @@ const normalizeStaffClasses = (response) => {
   return Array.from(byId.values());
 };
 
-const SkillPathLeaderboardPage = ({ staff = false }) => {
+/** The board for teachers and admins. Students have their own page. */
+const SkillPathLeaderboardPage = () => {
   const { t, i18n } = useFeatureNamespaces(["skillpath"]);
   const user = useSelector(selectUser);
   const isAdmin = ["admin", "super_admin"].includes(user?.role)
@@ -187,24 +161,18 @@ const SkillPathLeaderboardPage = ({ staff = false }) => {
     let cancelled = false;
     const load = async () => {
       try {
-        const classesPromise = staff
-          ? (isAdmin ? classService.getClasses({ limit: "all" }) : teacherService.getMyClasses())
-          : skillpathService.getMyClasses();
-        const [classData, subjectData, rewardData] = await Promise.all([
-          classesPromise,
-          subjectService.getSubjects({ limit: "all", isActive: true }).catch(() => null),
-          staff ? null : skillpathService.getMyRewards().catch(() => null)
+        const [classData, subjectData] = await Promise.all([
+          isAdmin ? classService.getClasses({ limit: "all" }) : teacherService.getMyClasses(),
+          subjectService.getSubjects({ limit: "all", isActive: true }).catch(() => null)
         ]);
         if (cancelled) return;
-        const classes = staff ? normalizeStaffClasses(classData) : classData?.classes || [];
+        const classes = normalizeStaffClasses(classData);
         setMeta({
           loading: false,
           error: null,
           classes,
           subjects: subjectData?.data?.subjects || []
         });
-        // Staff rewards are fetched per class by the class-scope effect below.
-        if (!staff) setRewards(rewardData?.rewards || []);
         if (classes.length) {
           setClassId(String(classes[0]._id));
         } else {
@@ -221,7 +189,7 @@ const SkillPathLeaderboardPage = ({ staff = false }) => {
     };
     load();
     return () => { cancelled = true; };
-  }, [staff, isAdmin, t]);
+  }, [isAdmin, t]);
 
   useEffect(() => {
     if (meta.loading || (scope === "class" && !classId)) return undefined;
@@ -238,7 +206,7 @@ const SkillPathLeaderboardPage = ({ staff = false }) => {
           period,
           subjectKey,
           classId,
-          limit: staff ? 100 : undefined
+          limit: 100
         });
         const data = await skillpathService.getLeaderboard(params);
         if (cancelled) return;
@@ -280,12 +248,11 @@ const SkillPathLeaderboardPage = ({ staff = false }) => {
       stopPolling();
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [meta.loading, scope, period, subjectKey, classId, refresh, staff, t]);
+  }, [meta.loading, scope, period, subjectKey, classId, refresh, t]);
 
   const available = board.data?.available === true;
 
   useEffect(() => {
-    if (!staff) return undefined;
     if (scope !== "class" || !classId || !available) {
       setRewards([]);
       return undefined;
@@ -295,18 +262,15 @@ const SkillPathLeaderboardPage = ({ staff = false }) => {
       .then((data) => { if (!cancelled) setRewards(data?.rewards || []); })
       .catch(() => { if (!cancelled) setRewards([]); });
     return () => { cancelled = true; };
-  }, [staff, scope, classId, available, refresh]);
+  }, [scope, classId, available, refresh]);
 
   const data = board.data;
   const classDisabled = scope === "class" && data?.available === false && data?.reason === "class_disabled";
   const featureLocked = data?.available === false && data?.reason === "feature_locked";
   const classEnabled = !classDisabled;
   const rows = useMemo(() => (available ? data.rows || [] : []), [available, data]);
-  const myRow = staff ? null : data?.myRow || null;
-  const myStudentId = myRow?.studentId || null;
   const leaderXp = rows.length ? rows[0].xp : 0;
   const { podium, rest: listRows } = useMemo(() => splitPodium(rows), [rows]);
-  const climb = useMemo(() => climbStatus(rows, myRow), [rows, myRow]);
   const hasPractice = rows.some((row) => row.xp > 0);
   const periodLabel = (value) => t(`board.window${value.charAt(0).toUpperCase()}${value.slice(1)}`);
 
@@ -379,7 +343,6 @@ const SkillPathLeaderboardPage = ({ staff = false }) => {
           <Medal3D />
           <div className="sp-board__brand-text">
             <h1>{t("board.title")}</h1>
-            {staff ? null : <p>{t("board.subtitle")}</p>}
           </div>
         </div>
         <div className="sp-board__tools">
@@ -400,7 +363,7 @@ const SkillPathLeaderboardPage = ({ staff = false }) => {
             >
               {meta.classes.map((cls) => (
                 <option key={cls._id} value={String(cls._id)}>
-                  {cls.name}{cls.section ? ` ${cls.section}` : ""}
+                  {classLabel(cls)}
                 </option>
               ))}
               <option value="__all">{t("board.scopeAll")}</option>
@@ -421,7 +384,7 @@ const SkillPathLeaderboardPage = ({ staff = false }) => {
             <option value="general">{t("board.subjectGeneral")}</option>
           </PillSelect>
 
-          {staff && scope === "class" && meta.classes.length && !featureLocked ? (
+          {scope === "class" && meta.classes.length && !featureLocked ? (
             <Switch
               checked={classEnabled}
               disabled={toggling || board.loading}
@@ -431,14 +394,14 @@ const SkillPathLeaderboardPage = ({ staff = false }) => {
             />
           ) : null}
 
-          {staff && scope === "class" && available ? (
+          {scope === "class" && available ? (
             <button type="button" className="sp-board__reward-btn" onClick={openReward}>
               {t("board.giveReward")}
             </button>
           ) : null}
 
-          <Link className="sp-btn sp-btn--ghost sp-board__back" to={staff ? "/portal/skillpath-studio" : "/portal/skillpath"}>
-            {staff ? t("board.backStudio") : t("board.backHome")}
+          <Link className="sp-btn sp-btn--ghost sp-board__back" to="/portal/skillpath-studio">
+            {t("board.backStudio")}
           </Link>
         </div>
       </header>
@@ -446,7 +409,7 @@ const SkillPathLeaderboardPage = ({ staff = false }) => {
       {meta.error ? <div className="sp-error">{meta.error}</div> : null}
 
       {!meta.classes.length ? (
-        <p className="sp-board__note">{staff ? t("board.noClassesStaff") : t("board.noClasses")}</p>
+        <p className="sp-board__note">{t("board.noClassesStaff")}</p>
       ) : null}
 
       {board.error ? <div className="sp-error">{board.error}</div> : null}
@@ -458,36 +421,15 @@ const SkillPathLeaderboardPage = ({ staff = false }) => {
       ) : null}
 
       {!board.loading && featureLocked ? (
-        <div className="sp-empty">{staff ? t("board.offFeatureStaff") : t("board.offFeature")}</div>
+        <div className="sp-empty">{t("board.offFeatureStaff")}</div>
       ) : null}
       {!board.loading && classDisabled ? (
-        <div className="sp-empty">{staff ? t("board.offClassStaff") : t("board.offClass")}</div>
+        <div className="sp-empty">{t("board.offClassStaff")}</div>
       ) : null}
-
-      {!board.loading && available && !staff ? <HowToClimb t={t} /> : null}
 
       {!board.loading && available ? (
         <section className="sp-board__arena">
-          {podium.length ? <Podium rows={podium} myStudentId={myStudentId} t={t} /> : null}
-
-          {myRow ? (
-            <div className="sp-board__mine">
-              <strong>{t("board.myRank", { rank: myRow.rank, total: data.totalRanked })}</strong>
-              <span dir="ltr">{myRow.xp} {t("board.xp")}</span>
-              <span>{myRow.accuracy === null ? "—" : `${myRow.accuracy}%`}</span>
-              {climb?.kind === "gap" ? (
-                <span className="sp-board__climb">
-                  {t("board.climbGap", { gap: climb.gap, name: climb.aboveName })}
-                </span>
-              ) : null}
-              {climb?.kind === "tie" ? (
-                <span className="sp-board__climb">{t("board.climbTie", { name: climb.aboveName })}</span>
-              ) : null}
-              {climb?.kind === "top" ? (
-                <span className="sp-board__climb">{t("board.climbTop")}</span>
-              ) : null}
-            </div>
-          ) : null}
+          {podium.length ? <Podium rows={podium} t={t} /> : null}
 
           {rows.length ? (
             <>
@@ -496,23 +438,26 @@ const SkillPathLeaderboardPage = ({ staff = false }) => {
                 {listRows.map((row, index) => (
                   <li
                     key={row.studentId}
-                    className={`sp-board__row${row.studentId === myStudentId ? " is-me" : ""}`}
+                    className="sp-board__row"
                     style={{ "--i": index }}
                   >
                     <span className="sp-board__rank" dir="ltr">{row.rank}</span>
                     <span className="sp-board__avatar" aria-hidden="true">{row.displayName.trim().charAt(0)}</span>
                     <span className="sp-board__name" dir="auto">
                       {row.displayName}
-                      {row.studentId === myStudentId ? <span className="sp-board__you">{t("board.you")}</span> : null}
                     </span>
                     <span className="sp-board__meter" aria-hidden="true">
                       <span style={{ width: `${leaderXp > 0 ? Math.round((row.xp / leaderXp) * 100) : 0}%` }} />
                     </span>
                     <span className="sp-board__xp" dir="ltr">{row.xp} {t("board.xp")}</span>
                     <span className="sp-board__acc">{row.accuracy === null ? "—" : `${row.accuracy}%`}</span>
-                    <span className="sp-board__attempts" dir="ltr" title={t("report.answered")}>{row.attempts}</span>
-                    <span className="sp-board__streak" title={t("home.streakWeeks")}>
-                      <Flame />{row.streakWeeks}
+                    <span className="sp-board__attempts" title={t("board.answered", { count: row.attempts })}>
+                      <span aria-hidden="true" dir="ltr">{row.attempts}</span>
+                      <span className="sp-board__sr">{t("board.answered", { count: row.attempts })}</span>
+                    </span>
+                    <span className="sp-board__streak" title={t("board.streak", { count: row.streakWeeks })}>
+                      <Flame /><span aria-hidden="true">{row.streakWeeks}</span>
+                      <span className="sp-board__sr">{t("board.streak", { count: row.streakWeeks })}</span>
                     </span>
                   </li>
                 ))}
@@ -524,17 +469,17 @@ const SkillPathLeaderboardPage = ({ staff = false }) => {
         </section>
       ) : null}
 
-      {available || !staff ? (
+      {available ? (
         <section className="sp-board__rewards">
-          <h2>{staff ? t("board.rewardsClassTitle") : t("board.rewardsTitle")}</h2>
+          <h2>{t("board.rewardsClassTitle")}</h2>
           {rewards.length ? (
             <div className="sp-board__reward-list">
               {rewards.map((reward) => (
                 <div key={reward._id} className="sp-board__reward">
-                  {staff ? <strong dir="auto">{reward.studentName}</strong> : null}
+                  <strong dir="auto">{reward.studentName}</strong>
                   <p dir="auto">{reward.note}</p>
                   <span>
-                    {t("board.rewardFrom", { name: staff ? reward.issuedByName : reward.teacherName })}
+                    {t("board.rewardFrom", { name: reward.issuedByName })}
                     {" · "}
                     {t(`board.rewardPeriod.${reward.periodType}`, { defaultValue: reward.periodKey })}
                     {" · "}
@@ -544,7 +489,7 @@ const SkillPathLeaderboardPage = ({ staff = false }) => {
               ))}
             </div>
           ) : (
-            <p className="sp-board__note">{t(staff ? "board.rewardsEmptyStaff" : "board.rewardsEmpty")}</p>
+            <p className="sp-board__note">{t("board.rewardsEmptyStaff")}</p>
           )}
         </section>
       ) : null}

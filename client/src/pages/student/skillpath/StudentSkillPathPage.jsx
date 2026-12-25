@@ -4,21 +4,12 @@ import { useFeatureNamespaces } from "../../../i18n/useFeatureNamespaces";
 import skillpathService from "../../../services/skillpathService";
 import SeasideScene from "../../../components/student/SeasideScene";
 import { skillpathError } from "../../skillpath/utils/skillpathErrors";
+import ClassGoal from "./components/ClassGoal";
 import SkillIslands from "./components/SkillIslands";
-import { dueDay, goalPercent, joinParts, mixParts, openAssigned, weekDots } from "./utils/todayView";
+import WeekDays from "./components/WeekDays";
+import { dueDay, joinParts, mixParts, openAssigned } from "./utils/todayView";
 import "../../../components/student/studentPortal.css";
 import "./skillpathStudent.css";
-
-const Day = ({ done }) => (
-  <svg width="28" height="28" viewBox="0 0 28 28">
-    {done ? (
-      <>
-        <circle cx="14" cy="14" r="14" fill="#1d7a4f" />
-        <path d="M8 14.5l4 4 8-9" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      </>
-    ) : <circle cx="14" cy="14" r="12.5" fill="#ffffff" stroke="#6f8f9c" strokeWidth="3" />}
-  </svg>
-);
 
 const TeacherWork = ({ work, busy, onStart, t, language }) => {
   const questions = t("questions", { count: work.questions || 0 });
@@ -141,12 +132,7 @@ const StudentSkillPathPage = () => {
                 <p className="skp-today__line">{t("today.noneHelp")}</p>
               </>
             )}
-            <div className="skp-week">
-              <span aria-hidden="true">{weekDots(week).map((done, index) => <Day key={index} done={done} />)}</span>
-              <span>
-                {week.days >= week.goal ? t("today.goalMet") : t("today.days", { done: week.days, goal: week.goal })}
-              </span>
-            </div>
+            <WeekDays week={week} t={t} />
           </div>
         </div>
       </section>
@@ -184,24 +170,7 @@ const StudentSkillPathPage = () => {
           </section>
         ) : null}
 
-        {classGoal ? (
-          <section className="skp-goal" aria-labelledby="skp-goal">
-            <div>
-              <h2 id="skp-goal">{t("goal.title")}</h2>
-              <p>{t(classGoal.answered >= classGoal.goal ? "goal.met" : "goal.line", classGoal)}</p>
-            </div>
-            <div
-              className="skp-goal__bar"
-              role="progressbar"
-              aria-label={t("goal.short", classGoal)}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={goalPercent(classGoal)}
-            >
-              <span style={{ inlineSize: `${goalPercent(classGoal)}%` }} />
-            </div>
-          </section>
-        ) : null}
+        {classGoal ? <ClassGoal goal={classGoal} t={t} /> : null}
 
         {data.leaderboard ? <Link className="skp-quiet" to="/portal/skillpath/leaderboard">{t("leaderboardLink")}</Link> : null}
       </div>

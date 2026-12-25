@@ -509,10 +509,6 @@
     border-color: rgba(180, 120, 60, 0.45);
 }
 
-.sp-board__spot.is-me {
-    box-shadow: 0 0 0 2px var(--primary-400), 0 10px 30px rgba(245, 158, 11, 0.25);
-}
-
 .sp-board__crown {
     position: absolute;
     top: -13px;
@@ -581,18 +577,6 @@
     color: var(--text-secondary);
 }
 
-.sp-board__you {
-    margin-inline-start: 6px;
-    padding: 1px 8px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.02em;
-    background: linear-gradient(135deg, #fbbf24, #f59e0b);
-    color: #451a03;
-    vertical-align: middle;
-}
-
 .sp-board__list {
     list-style: none;
     margin: 0;
@@ -618,12 +602,6 @@
 .sp-board__row:hover {
     transform: translateY(-1px);
     border-color: var(--border-color-hover);
-}
-
-.sp-board__row.is-me {
-    border-color: rgba(245, 158, 11, 0.6);
-    background: linear-gradient(90deg, rgba(245, 158, 11, 0.14), color-mix(in srgb, var(--bg-secondary) 65%, transparent));
-    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25);
 }
 
 .sp-board__rank {
@@ -730,89 +708,6 @@
     to { opacity: 1; transform: translateY(0); }
 }
 
-.sp-board__mine {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
-    margin: var(--spacing-sm) 0 var(--spacing-md);
-    padding: 12px 16px;
-    border-radius: 12px;
-    border: 1px solid var(--primary-400);
-    background: rgba(245, 158, 11, 0.12);
-    font-size: 0.88rem;
-}
-
-.sp-board__climb {
-    font-weight: 800;
-    color: var(--text-accent);
-}
-
-.sp-board__rules {
-    position: relative;
-    z-index: 1;
-    display: grid;
-    gap: 10px;
-    padding: 14px 16px;
-    border-radius: 14px;
-    border: 1px solid var(--border-color);
-    background: color-mix(in srgb, var(--bg-secondary) 70%, transparent);
-}
-
-.sp-board__rules-head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.sp-board__rules-head h2 {
-    margin: 0;
-    font-size: 0.95rem;
-}
-
-.sp-board__rules-badge {
-    display: grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 999px;
-    background: linear-gradient(135deg, #fbbf24, #f59e0b);
-    color: #451a03;
-    font-size: 12px;
-    font-weight: 800;
-}
-
-.sp-board__rules-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
-}
-
-.sp-board__rules-list li {
-    display: grid;
-    gap: 2px;
-    padding: 10px 12px;
-    border-radius: 10px;
-    border: 1px solid var(--border-color);
-    background: color-mix(in srgb, var(--bg-card) 60%, transparent);
-}
-
-.sp-board__rules-list strong {
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--text-secondary);
-}
-
-.sp-board__rules-list span {
-    font-size: 12px;
-    line-height: 1.45;
-}
-
 .sp-board ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
@@ -909,9 +804,6 @@
         gap: 8px;
         padding: 8px 10px;
     }
-    .sp-board__rules-list {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
     .sp-board__meter,
     .sp-board__row .sp-board__acc {
         display: none;
@@ -972,10 +864,6 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-    }
-    .sp-board__spot-id .sp-board__you {
-        flex: none;
-        margin-inline-start: 0;
     }
     .sp-board__spot .sp-board__xp {
         font-size: 0.85rem;
@@ -1240,9 +1128,6 @@
 
 /* ---------- responsive ---------- */
 
-@media (max-width: 380px) {
-}
-
 /* The board fills the space under the fixed header edge to edge. The
    negative margin equals the page-content gutter on each side. */
 .sp-board--full {
@@ -1263,7 +1148,6 @@
 }
 
 .sp-board--full .sp-board__top,
-.sp-board--full .sp-board__rules,
 .sp-board--full .sp-board__arena,
 .sp-board--full .sp-board__rewards,
 .sp-board--full .sp-board__note,
@@ -1501,4 +1385,15 @@
     .sp-board__attempts {
         display: none;
     }
+}
+
+/* Words for screen readers beside a bare number. */
+
+.sp-board__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }

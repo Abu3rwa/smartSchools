@@ -118,6 +118,7 @@ const PracticeHistoryPage = lazy(() => import("./pages/student/practice/Practice
 const PracticeAssessmentResultsPage = lazy(() => import("./pages/student/practice/PracticeAssessmentResultsPage"));
 const StudentSkillPathPage = lazy(() => import("./pages/student/skillpath/StudentSkillPathPage"));
 const SkillPathPlayPage = lazy(() => import("./pages/student/skillpath/SkillPathPlayPage"));
+const StudentLeaderboardPage = lazy(() => import("./pages/student/skillpath/StudentLeaderboardPage"));
 const SkillPathLeaderboardPage = lazy(() => import("./pages/skillpath/SkillPathLeaderboardPage"));
 const SkillPathTeacherPage = lazy(() => import("./pages/teacher/skillpath/SkillPathTeacherPage"));
 const SkillPathCheckPage = lazy(() => import("./pages/teacher/skillpath/SkillPathCheckPage"));
@@ -1324,7 +1325,7 @@ function App() {
               path="skillpath/leaderboard"
               element={
                 <RoleRoute roles={["student"]}>
-                  <SkillPathLeaderboardPage />
+                  <StudentLeaderboardPage />
                 </RoleRoute>
               }
             />
@@ -1357,7 +1358,7 @@ function App() {
               path="skillpath-studio/board"
               element={
                 <RoleRoute roles={["admin", "teacher"]}>
-                  <SkillPathLeaderboardPage staff />
+                  <SkillPathLeaderboardPage />
                 </RoleRoute>
               }
             />
