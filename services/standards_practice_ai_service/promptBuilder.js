@@ -1,6 +1,20 @@
 import { getLanguageLabel, normalizeRequestedLanguages } from "../../utils/aiLanguageUtils.js";
 import { CONTENT_RULES, PRIVACY_RULES } from "../aiPromptSafety.js";
 
+// Shared by both prompts, so a true/false item is held to the same standard.
+const STUDENT_WORDING_RULES = `STUDENT WORDING RULES:
+- The standard above tells YOU what to test. Never mention a standard, its code, its name or its description in any field a student reads.
+- Test the skill in use, not its definition. The student applies the skill to something concrete.
+- For language skills (grammar, punctuation, spelling, vocabulary), put a real, short sentence in the question and ask about that sentence.
+- Never write statements about the skill itself, such as "Conjunctions are mainly used to..." or "A conjunction is always...".
+- Many students are English language learners. Use short sentences and common words that fit the grade, and ask one thing at a time.
+- Every wrong option or false statement must be a believable mistake a student at this grade really makes, never a silly or unrelated one.`;
+
+const listPreviousQuestions = (questions) =>
+  (questions || [])
+    .map((question, index) => `${index + 1}. ${question}`)
+    .join("\n") || "none";
+
 export default {
   _resolveRequestedLanguages(requestedLanguages) {
     return normalizeRequestedLanguages(requestedLanguages, {
@@ -63,10 +77,6 @@ Write one clear factual statement that is definitely true or definitely false.
 Avoid ambiguous or opinion-based wording.`,
     };
 
-    const avoidExamples = questionMemory.recentQuestions
-      .slice(0, 8)
-      .map((q, index) => `${index + 1}. ${q}`)
-      .join("\n");
     const recentAttemptSummary = recentAttempts
       .slice(0, 6)
       .map((a, index) => {
@@ -122,7 +132,9 @@ REPEAT AVOIDANCE:
 - Do not produce exact or near-duplicate wording of any previous question.
 - Avoid reusing the same scenario/context if only numbers or names change.
 - Prior question stems:
-${avoidExamples || "none"}
+${listPreviousQuestions(questionMemory.recentQuestions)}
+
+${STUDENT_WORDING_RULES}
 
 REQUIRED OUTPUT BEHAVIOR:
 - Do not include a student name in questionText.
@@ -272,6 +284,7 @@ Output JSON:
     subjectName,
     requestedLanguages = ["en"],
     difficulty,
+    questionMemory = {},
     recentAttempts = [],
     contextHints = {},
     retryNotes = [],
@@ -309,12 +322,20 @@ REQUESTED DIFFICULTY: ${difficulty}
 ${this._buildPromptLanguageRule(requestedLanguages)}
 
 TASK:
-- Produce one objectively TRUE statement and one objectively FALSE statement about the same concept in this standard.
+- Produce one objectively TRUE statement and one objectively FALSE statement that use the same skill from this standard.
+- For language skills, each statement quotes a short sentence and says something about it, for example: In "I was tired, but I finished my work", the word "but" joins two ideas.
 - Keep each statement clear, direct, and student-friendly.
 - FALSE statement must be wrong because of one specific incorrect detail.
 - Avoid trick wording, ambiguity, and legalistic phrasing.
 - Avoid phrases like "regardless of whether", "unless", or double negatives.
 - Do not mention AI.
+
+${STUDENT_WORDING_RULES}
+
+REPEAT AVOIDANCE:
+- Do not repeat or closely reword any previous question, and do not reuse its sentence.
+- Previous questions:
+${listPreviousQuestions(questionMemory.recentQuestions)}
 
 SESSION CONTEXT:
 - Recent topics: ${topicHints}

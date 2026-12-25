@@ -512,7 +512,14 @@
       "questionTextRequired": "السؤال {{index}}: نص السؤال مطلوب.",
       "validCorrectOption": "السؤال {{index}}: اختر خيارًا صحيحًا صالحًا."
     },
-    "workflow": "سير العمل"
+    "workflow": "سير العمل",
+    "replaceBeforePublishing": "استبدل هذه الأسئلة قبل النشر.",
+    "hiddenFromStudents": "لا تظهر هذه الأسئلة للطلاب. يُرجى استبدالها.",
+    "problems": {
+      "standard_code": "يعرض رمز المعيار. استخدم كلمات بسيطة لوصف المهارة.",
+      "stock_wording": "يستخدم صياغة جاهزة لا تختبر المهارة.",
+      "no_question": "يعطي تعليمات دون أن يطرح سؤالًا."
+    }
   },
   "questionTypes": {
     "multiple_choice": "اختيار من متعدد",

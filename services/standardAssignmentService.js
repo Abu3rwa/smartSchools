@@ -17,6 +17,7 @@ import {
     normalizeGrammarLevels
 } from './grammarAssessmentService.js';
 import logger from '../utils/logger.js';
+import { uniqueQuestions } from '../utils/questionIdentity.js';
 
 export const DEFAULT_PREGENERATED_QUESTION_COUNT = 10;
 export const MAX_PREGENERATED_QUESTION_COUNT = 50;
@@ -623,7 +624,8 @@ export async function createStandardAssignmentWithPool(opts = {}) {
         questions: generatedQuestions,
         createdBy: actorUserId,
     });
-    generatedQuestions = passages.questions;
+    // After the passages are attached, so two questions on different texts both stay.
+    generatedQuestions = uniqueQuestions(passages.questions);
     generationSummaries.push(...passages.warnings.map((warning) => `Passage warning: ${warning}`));
 
     const pool = await StandardQuestionPool.findOneAndUpdate(

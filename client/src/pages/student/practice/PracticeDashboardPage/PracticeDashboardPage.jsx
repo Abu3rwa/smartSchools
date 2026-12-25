@@ -6,11 +6,13 @@ import PracticeErrorState from "./components/PracticeErrorState";
 import PracticeLoadingState from "./components/PracticeLoadingState";
 import PracticeReviewQueueCard from "./components/PracticeReviewQueueCard";
 import PracticeStatsGrid from "./components/PracticeStatsGrid";
+import { useTranslation } from "react-i18next";
 import usePracticeDashboardData from "./hooks/usePracticeDashboardData";
 import "./PracticeDashboardPage.css";
 
 const PracticeDashboardPage = () => {
   const navigate = useNavigate();
+  const { t } = useTranslation("studentPractice");
   const {
     assignments,
     loading,
@@ -19,7 +21,8 @@ const PracticeDashboardPage = () => {
     reviewFeatureEnabled,
     reviewQueueLoading,
     reviewQueueError,
-    mastered,
+    active,
+    completed,
     needsReview,
     inProgress,
     notStarted,
@@ -28,13 +31,21 @@ const PracticeDashboardPage = () => {
     refreshReviewQueue,
   } = usePracticeDashboardData();
 
+  const renderAssignments = (items) => (
+    <PracticeAssignmentsTable
+      assignments={items}
+      onOpenPractice={(assignmentId) => navigate(`/portal/practice/${assignmentId}`)}
+      onOpenHistory={(assignmentId) => navigate(`/portal/practice/${assignmentId}/history`)}
+    />
+  );
+
   return (
     <div className="practice-dashboard">
       <PracticeDashboardHeader loading={loading} onRefresh={refreshAssignments} />
 
       <PracticeStatsGrid
         assignmentsCount={assignments.length}
-        masteredCount={mastered.length}
+        completedCount={completed.length}
         needsReviewCount={needsReview.length}
         inProgressCount={inProgress.length}
         notStartedCount={notStarted.length}
@@ -57,11 +68,17 @@ const PracticeDashboardPage = () => {
       ) : assignments.length === 0 ? (
         <PracticeEmptyState />
       ) : (
-        <PracticeAssignmentsTable
-          assignments={assignments}
-          onOpenPractice={(assignmentId) => navigate(`/portal/practice/${assignmentId}`)}
-          onOpenHistory={(assignmentId) => navigate(`/portal/practice/${assignmentId}/history`)}
-        />
+        <>
+          {active.length > 0
+            ? renderAssignments(active)
+            : <p className="practice-all-done">{t("dashboard.completedSection.allDone")}</p>}
+          {completed.length > 0 ? (
+            <details className="practice-completed">
+              <summary>{t("dashboard.completedSection.title", { total: completed.length })}</summary>
+              {renderAssignments(completed)}
+            </details>
+          ) : null}
+        </>
       )}
     </div>
   );

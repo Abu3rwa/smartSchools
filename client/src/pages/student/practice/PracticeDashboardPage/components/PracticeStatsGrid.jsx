@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 
-const PracticeStatsGrid = ({ assignmentsCount, masteredCount, needsReviewCount, inProgressCount, notStartedCount }) => {
+const PracticeStatsGrid = ({ assignmentsCount, completedCount, needsReviewCount, inProgressCount, notStartedCount }) => {
   const { t } = useTranslation("studentPractice");
 
   return (
@@ -10,7 +10,7 @@ const PracticeStatsGrid = ({ assignmentsCount, masteredCount, needsReviewCount, 
         <div className="stat-label">{t("dashboard.stats.assigned")}</div>
       </div>
       <div className="practice-stat-card mastered">
-        <div className="stat-value">{masteredCount}</div>
+        <div className="stat-value">{completedCount}</div>
         <div className="stat-label">{t("dashboard.stats.completed")}</div>
       </div>
       <div className="practice-stat-card not-started">

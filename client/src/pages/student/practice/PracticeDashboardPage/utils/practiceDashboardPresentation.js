@@ -49,11 +49,28 @@ export const getMasteryColor = (confidenceOrPct) => {
   return "gray";
 };
 
+/** Nothing is left to answer. Finished does not mean the skill is mastered. */
+export const isFinished = (assignment) => Boolean(
+  assignment.assessmentProgress?.isComplete ||
+  assignment.practiceProgress?.isComplete ||
+  (assignment.mastery?.isMastered && !assignment.mastery?.needsReview)
+);
+
+/**
+ * How far a student is: the questions answered out of the ones the server will
+ * really ask, which can be fewer than the teacher's limit.
+ */
+export const getQuestionProgress = (assignment) => {
+  const practice = assignment.practiceProgress;
+  const lifetime = assignment.mastery?.lifetimeStats?.totalAttempts ?? assignment.mastery?.totalAttempts ?? 0;
+  const total = Number(practice ? practice.questionCount : assignment.practiceConfig?.questionLimit) || 0;
+  const answered = practice ? practice.answered : lifetime;
+  const done = total > 0 ? Math.min(answered, total) : answered;
+  return { total, done, percent: total > 0 ? Math.round((done / total) * 100) : null };
+};
+
 export const getStatusBadge = (assignment) => {
-  if (assignment.assessmentProgress?.isComplete) {
-    return { labelKey: "dashboard.status.completed", className: "status-mastered-gold" };
-  }
-  if (assignment.mastery?.isMastered && !assignment.mastery?.needsReview) {
+  if (isFinished(assignment)) {
     return { labelKey: "dashboard.status.completed", className: "status-mastered-gold" };
   }
   if (
@@ -69,34 +86,17 @@ export const getStatusBadge = (assignment) => {
 };
 
 export const buildPracticeBuckets = (assignments) => {
-  const mastered = assignments.filter(
-    (assignment) =>
-      assignment.assessmentProgress?.isComplete ||
-      (assignment.mastery?.isMastered && !assignment.mastery?.needsReview),
-  );
-  const needsReview = assignments.filter(
-    (assignment) =>
-      assignment.mastery?.masteryStatus === "needs_review" ||
-      (assignment.mastery?.isMastered && assignment.mastery?.needsReview),
-  );
-  const inProgress = assignments.filter(
-    (assignment) =>
-      !assignment.assessmentProgress?.isComplete &&
-      (
-        assignment.mastery?.masteryStatus === "in_progress" ||
-        !assignment.mastery?.isMastered &&
-        assignment.mastery?.totalAttempts > 0 &&
-        assignment.mastery?.masteryStatus !== "needs_review"
-      ),
-  );
-  const notStarted = assignments.filter(
-    (assignment) =>
-      !assignment.assessmentProgress?.isComplete &&
-      (
-        assignment.mastery?.masteryStatus === "not_started" ||
-        (!assignment.mastery?.isMastered && assignment.mastery?.totalAttempts === 0)
-      ),
-  );
+  const completed = assignments.filter(isFinished);
+  const active = assignments.filter((assignment) => !isFinished(assignment));
+  const isNeedingReview = (assignment) =>
+    assignment.mastery?.masteryStatus === "needs_review" ||
+    (assignment.mastery?.isMastered && assignment.mastery?.needsReview);
+  const needsReview = active.filter(isNeedingReview);
+  const started = active.filter((assignment) => !isNeedingReview(assignment));
+  const isStarted = (assignment) =>
+    assignment.mastery?.masteryStatus === "in_progress" || assignment.mastery?.totalAttempts > 0;
+  const inProgress = started.filter(isStarted);
+  const notStarted = started.filter((assignment) => assignment.mastery && !isStarted(assignment));
 
-  return { mastered, needsReview, inProgress, notStarted };
+  return { active, completed, needsReview, inProgress, notStarted };
 };

@@ -26,7 +26,6 @@ const PracticeSessionPage = () => {
         statusMessage,
         assignmentInstructions,
         suggestRemediation,
-        sessionContext,
         practiceError,
         selectedAnswer,
         setSelectedAnswer,
@@ -44,6 +43,7 @@ const PracticeSessionPage = () => {
         handleFinalizeAssessment,
         isMasteredResult,
         isSessionComplete,
+        isUpdating,
         isAssessmentSession,
         assessmentAutoClosed,
         showQuestion,
@@ -55,8 +55,6 @@ const PracticeSessionPage = () => {
         sessionAccuracy,
         streakValue,
         streakLabel,
-        usableTopics,
-        showContextHints,
         questionLimit,
         currentSessionStep,
         activeQuestionGuidance,
@@ -86,7 +84,11 @@ const PracticeSessionPage = () => {
                 />
             )}
 
-            {!currentQuestion && !lastResult && !generating && !practiceError && !isSessionComplete && !isMasteredResult && (
+            {isUpdating && !generating && !practiceError && (
+                <PracticeErrorState error={t('session.errors.updating')} showRetry={false} />
+            )}
+
+            {!currentQuestion && !lastResult && !generating && !practiceError && !isSessionComplete && !isMasteredResult && !isUpdating && (
                 <PracticeInitialState
                     displayName={displayName}
                     difficulty={difficulty}
@@ -137,9 +139,6 @@ const PracticeSessionPage = () => {
                     streakValue={streakValue}
                     sessionAccuracy={sessionAccuracy}
                     suggestRemediation={suggestRemediation}
-                    showContextHints={showContextHints}
-                    usableTopics={usableTopics}
-                    recentMistakes={sessionContext?.recentMistakes}
                     secondsRemaining={sessionInfo?.timeRemainingSeconds}
                 >
                     <PracticeAnswerForm

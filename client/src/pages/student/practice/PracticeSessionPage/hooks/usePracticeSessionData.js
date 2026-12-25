@@ -17,7 +17,7 @@ import { selectUser } from '../../../../../store/slices/authSlice';
 import toast from 'react-hot-toast';
 import api from '../../../../../config/api';
 import { QUESTION_TYPE_GUIDANCE } from '../constants';
-import { getStreakLabelKey, getUsableTopics } from '../utils/practiceSessionPresentation';
+import { getStreakLabelKey } from '../utils/practiceSessionPresentation';
 import { isAnswerReady, isObjectiveAnswerType } from '../utils/practiceAnswerDraft';
 import { shouldShowPracticeFeedback } from '../../../../../utils/practiceFeedbackState';
 
@@ -177,8 +177,8 @@ const usePracticeSessionData = () => {
             if (result.payload.question && resumeKey) {
                 sessionStorage.setItem(resumeKey, '1');
             }
-            if (result.payload.status === 'session_complete' || result.payload.status === 'mastered') {
-                if (resumeKey) sessionStorage.removeItem(resumeKey);
+            if (result.payload.status !== 'question' && resumeKey) {
+                sessionStorage.removeItem(resumeKey);
             }
         } else {
             toast.error(t('session.messages.loadFailed'));
@@ -303,9 +303,6 @@ const usePracticeSessionData = () => {
         const streakValue = Math.max(sessionContext?.correctStreak || 0, sessionContext?.incorrectStreak || 0);
         const streakLabel = t(getStreakLabelKey(sessionContext));
         
-        const usableTopics = getUsableTopics(sessionContext);
-        const showContextHints = usableTopics.length > 0 || (sessionContext?.recentMistakes?.length || 0) > 0;
-        
         const questionLimit = Number(sessionInfo?.questionLimit || 0);
         const answeredCount = Number(sessionInfo?.questionsAnswered || 0);
         const currentSessionStep = questionLimit > 0 ? Math.min(questionLimit, answeredCount + 1) : null;
@@ -316,6 +313,7 @@ const usePracticeSessionData = () => {
         return {
             isMasteredResult,
             isSessionComplete,
+            isUpdating: practiceStatus === 'practice_updating',
             isAssessmentSession,
             assessmentAutoClosed,
             showQuestion,
@@ -327,8 +325,6 @@ const usePracticeSessionData = () => {
             sessionAccuracy,
             streakValue,
             streakLabel,
-            usableTopics,
-            showContextHints,
             questionLimit,
             currentSessionStep,
             activeQuestionGuidance
@@ -348,7 +344,6 @@ const usePracticeSessionData = () => {
         statusMessage,
         assignmentInstructions,
         suggestRemediation,
-        sessionContext,
         practiceError,
         selectedAnswer,
         setSelectedAnswer,

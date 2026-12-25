@@ -1,5 +1,5 @@
 import ReviewTask from '../models/ReviewTask.js';
-import PracticeAttempt from '../models/PracticeAttempt.js';
+import PracticeSession from '../models/PracticeSession.js';
 import MasteryRecord from '../models/MasteryRecord.js';
 import { computeReviewPriority } from './reviewScoringService.js';
 
@@ -173,8 +173,16 @@ export async function scheduleForDecayScan({ schoolId, studentId = null }) {
 export async function getStudentReviewQueue({ studentId, limit = 20, now = new Date() }) {
   if (!REVIEW_QUEUE_ENABLED()) return [];
 
+  // A finished practice has nothing new to answer, so it is not offered again;
+  // its answers stay under View Result.
+  const finishedAssignments = await PracticeSession.distinct('assignment', {
+    student: studentId,
+    status: 'completed',
+  });
+
   const queue = await ReviewTask.find({
     student: studentId,
+    assignment: { $nin: finishedAssignments },
     status: { $in: ['scheduled', 'in_progress'] },
     scheduledFor: { $lte: new Date(now) },
   })

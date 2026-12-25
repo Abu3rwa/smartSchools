@@ -48,7 +48,12 @@ export function usePracticeHistoryData() {
         dispatch(
           fetchPracticeHistory({
             standardId: found.standard._id,
-            params: { academicYear, semester: selectedSemester },
+            params: {
+              academicYear,
+              semester: selectedSemester,
+              // The result of this practice, not of every practice on the skill.
+              ...(found.practiceProgress?.isComplete ? { assignmentId } : {}),
+            },
           }),
         );
       }

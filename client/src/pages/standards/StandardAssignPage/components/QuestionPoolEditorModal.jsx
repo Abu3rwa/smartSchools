@@ -62,6 +62,8 @@ const normalizeIncomingQuestion = (question = {}, index = 0) => {
     const questionType = normalizeQuestionType(question.questionType);
     const base = {
         localId: `${question._id || 'q'}-${index}-${Date.now()}`,
+        // Kept so a corrected question is not asked again to students who answered it.
+        _id: question._id,
         instruction: toNonEmptyString(question.instruction),
         questionText: toNonEmptyString(question.questionText),
         questionType,
@@ -210,6 +212,8 @@ const QuestionPoolEditorModal = ({
         [data, t]
     );
 
+    const questionProblems = Array.isArray(data?.questionProblems) ? data.questionProblems : [];
+    const isAssessment = data?.assignment?.practiceConfig?.sessionType === 'assessment';
     const workflowStatus = data?.questionWorkflow?.status || 'draft';
     const canRegenerateQuestions = Boolean(data?.questionWorkflow?.requireApprovalBeforeStudentAccess);
     const workflowStatusLabel = t(`standardAssign:workflowStatus.${workflowStatus}`, {
@@ -289,6 +293,7 @@ const QuestionPoolEditorModal = ({
             const questionType = normalizeQuestionType(item.questionType);
             const difficulty = normalizeDifficulty(item.difficulty);
             const carriedFields = {
+                ...(item._id ? { _id: item._id } : {}),
                 instruction: toNonEmptyString(item.instruction),
                 explanation,
                 difficulty,
@@ -498,6 +503,25 @@ const QuestionPoolEditorModal = ({
                                     {t('standardAssign:questionPool.workflow')}: {workflowStatusLabel}
                                 </span>
                             </div>
+
+                            {questionProblems.length > 0 ? (
+                                <div className="question-pool-editor-error" role="alert">
+                                    <strong>
+                                        {t(isAssessment
+                                            ? 'standardAssign:questionPool.replaceBeforePublishing'
+                                            : 'standardAssign:questionPool.hiddenFromStudents')}
+                                    </strong>
+                                    <ul style={{ margin: '6px 0 0', paddingInlineStart: 20 }}>
+                                        {questionProblems.map(({ index, problem }) => (
+                                            <li key={index}>
+                                                {t('standardAssign:questionPool.questionIndex', { index: index + 1 })}
+                                                {': '}
+                                                {t(`standardAssign:questionPool.problems.${problem}`)}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            ) : null}
 
                             {localError ? (
                                 <div className="question-pool-editor-error">{localError}</div>

@@ -540,6 +540,7 @@ class StandardsPracticeAIService {
           requestedLanguages,
           difficulty,
           studentFirstName,
+          questionMemory,
           recentAttempts,
           contextHints,
           retryNotes: previousFailureNotes,
@@ -632,7 +633,7 @@ class StandardsPracticeAIService {
         const explanation = this._sanitizeText(
           explanationRaw ||
             (resolvedAnswer === "True"
-              ? "This statement is true based on the target standard."
+              ? "This statement is correct."
               : "This statement is false because one key detail is incorrect."),
           {
             // Keep full explanation text for question-pool editing and review.

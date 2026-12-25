@@ -512,7 +512,14 @@
       "questionTextRequired": "Question {{index}}: question text is required.",
       "validCorrectOption": "Question {{index}}: select a valid correct option."
     },
-    "workflow": "Workflow"
+    "workflow": "Workflow",
+    "replaceBeforePublishing": "Replace these questions before publishing.",
+    "hiddenFromStudents": "Students do not see these questions. Please replace them.",
+    "problems": {
+      "standard_code": "It shows a standard code. Use plain words for the skill.",
+      "stock_wording": "It uses stock wording that does not test the skill.",
+      "no_question": "It gives directions but asks nothing."
+    }
   },
   "questionTypes": {
     "multiple_choice": "Multiple Choice",

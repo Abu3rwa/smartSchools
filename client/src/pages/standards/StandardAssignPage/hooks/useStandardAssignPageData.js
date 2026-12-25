@@ -1079,6 +1079,8 @@ const useStandardAssignPageData = (options = {}) => {
             toast.error(
                 error?.response?.data?.message || t('standardAssign:toasts.failedToUpdateQuestionPool')
             );
+            // The editor marks the questions that stopped the publishing.
+            if (error?.response?.data?.code === 'POOL_HAS_FILLER') handleManageQuestionPool(assignmentId);
         } finally {
             setPoolActionLoadingId(null);
         }
@@ -1140,6 +1142,8 @@ const useStandardAssignPageData = (options = {}) => {
             toast.error(
                 error?.response?.data?.message || t('standardAssign:toasts.failedToUpdateQuestionPool')
             );
+            // The editor marks the questions that stopped the publishing.
+            if (error?.response?.data?.code === 'POOL_HAS_FILLER') handleManageQuestionPool(assignmentId);
         } finally {
             setPoolActionLoadingId(null);
         }

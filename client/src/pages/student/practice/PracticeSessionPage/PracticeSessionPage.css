@@ -354,30 +354,6 @@
     font-size: 0.85rem;
 }
 
-.context-hints {
-    margin-bottom: var(--spacing-md);
-    padding: var(--spacing-sm) var(--spacing-md);
-    border-radius: var(--radius-md);
-    border: 1px solid rgba(59, 130, 246, 0.3);
-    background: rgba(59, 130, 246, 0.08);
-}
-
-.context-hints-title {
-    margin: 0 0 4px;
-    font-size: 0.77rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    color: var(--text-muted);
-}
-
-.context-hints-line {
-    margin: 0;
-    color: var(--text-secondary);
-    font-size: 0.83rem;
-    line-height: 1.4;
-}
-
 /* Options */
 .options-list {
     display: flex;

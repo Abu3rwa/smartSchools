@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import AssessmentKindBadge from '../../../../../components/shared/AssessmentKindBadge';
 import { isHiddenStandardKind } from '../../../../../utils/assessmentKind';
-import { formatStandardName } from '../../../../../utils/standardLabel';
+import { formatSkillUnderTitle, formatStandardName, formatStudentTitle } from '../../../../../utils/standardLabel';
 
 /**
  * Assignment header with standard info and mastery stats. Uses CSS class: history-header.
@@ -12,9 +12,20 @@ export default function PracticeHistoryAssignmentHeader({ assignment, mastery })
     if (!assignment) return null;
 
     const hidesStandard = isHiddenStandardKind(assignment.assessmentKind);
-    const { code, name } = assignment.standard || {};
-    const skillName = formatStandardName({ code, name });
-    const skillDetails = formatStandardName(assignment.standard);
+    const finished = assignment.practiceProgress?.isComplete ? assignment.practiceProgress : null;
+    const title = formatStudentTitle(assignment.title, assignment.standard) || formatStandardName(assignment.standard);
+    const skill = formatSkillUnderTitle(title, assignment.standard);
+    const statusLabel = mastery?.isMastered
+        ? t('history.mastered')
+        : finished
+            ? t('dashboard.status.completed')
+            : t('history.inProgress');
+    const score = finished
+        ? { correct: finished.correct, total: finished.answered }
+        : { correct: mastery?.correctCount, total: mastery?.totalAttempts };
+    const accuracy = finished?.answered > 0
+        ? Math.round((finished.correct / finished.answered) * 100)
+        : mastery?.percentage;
 
     return (
         <div className="history-header">
@@ -25,7 +36,7 @@ export default function PracticeHistoryAssignmentHeader({ assignment, mastery })
                 </>
             ) : (
                 <>
-                    <h2>{skillName || assignment.title}</h2>
+                    <h2>{title}</h2>
                     <p
                         style={{
                             fontSize: '0.85rem',
@@ -33,7 +44,7 @@ export default function PracticeHistoryAssignmentHeader({ assignment, mastery })
                             marginTop: 4,
                         }}
                     >
-                        {skillDetails === skillName ? '' : skillDetails}
+                        {skill}
                     </p>
                 </>
             )}
@@ -52,19 +63,19 @@ export default function PracticeHistoryAssignmentHeader({ assignment, mastery })
                         {t('history.status')}:{' '}
                         <strong
                             style={{
-                                color: mastery.isMastered
+                                color: mastery.isMastered || finished
                                     ? 'var(--success-600, #059669)'
                                     : 'var(--warning-600, #d97706)',
                             }}
                         >
-                            {mastery.isMastered ? t('history.mastered') : t('history.inProgress')}
+                            {statusLabel}
                         </strong>
                     </span>
                     <span>
-                        {t('history.score')}: <strong>{mastery.correctCount}/{mastery.totalAttempts}</strong>
+                        {t('history.score')}: <strong>{score.correct}/{score.total}</strong>
                     </span>
                     <span>
-                        {t('history.accuracy')}: <strong>{mastery.percentage}%</strong>
+                        {t('history.accuracy')}: <strong>{accuracy}%</strong>
                     </span>
                 </div>
             )}

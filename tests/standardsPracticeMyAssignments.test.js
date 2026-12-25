@@ -9,6 +9,7 @@ import Class from "../models/Class.js";
 import PracticeAttempt from "../models/PracticeAttempt.js";
 import PracticeSession from "../models/PracticeSession.js";
 import StandardAssignment from "../models/StandardAssignment.js";
+import StandardQuestionPool from "../models/StandardQuestionPool.js";
 import StandardsGradebookEntry from "../models/StandardsGradebookEntry.js";
 import Student from "../models/Student.js";
 import logger from "../utils/logger.js";
@@ -34,7 +35,10 @@ const populatedStandard = {
   masteryMinQuestions: 5,
 };
 
-const stubSources = (t, rows) => {
+const leanRows = (rows) => ({ select: () => ({ lean: async () => rows }) });
+
+const stubSources = (t, rows, { sessions = [], pools = [], attempts = [] } = {}) => {
+  const queries = { sessions: 0, pools: 0, attempts: 0 };
   const masteryStandardIds = [];
   const warnings = [];
 
@@ -55,6 +59,14 @@ const stubSources = (t, rows) => {
   t.mock.method(StandardsGradebookEntry, "find", () => ({
     select: () => ({ lean: async () => [] }),
   }));
+  const answerWith = (name, model, result) =>
+    t.mock.method(model, "find", () => {
+      queries[name] += 1;
+      return leanRows(result);
+    });
+  answerWith("sessions", PracticeSession, sessions);
+  answerWith("pools", StandardQuestionPool, pools);
+  answerWith("attempts", PracticeAttempt, attempts);
   t.mock.method(PracticeAttempt, "calculateMastery", async (sid, standard) => {
     masteryStandardIds.push(String(standard));
     return { totalAttempts: 4, isMastered: false };
@@ -63,7 +75,7 @@ const stubSources = (t, rows) => {
     warnings.push({ message, meta }),
   );
 
-  return { masteryStandardIds, warnings };
+  return { masteryStandardIds, warnings, queries };
 };
 
 const requestMyAssignments = () =>
@@ -101,9 +113,6 @@ test("a support re-check is listed with a lock until its practice is finished", 
     },
   };
   stubSources(t, [recheckRow]);
-  t.mock.method(PracticeSession, "find", () => ({
-    select: () => ({ lean: async () => [] }),
-  }));
 
   const payload = await requestMyAssignments();
 
@@ -112,6 +121,37 @@ test("a support re-check is listed with a lock until its practice is finished", 
     locked: true,
     practiceAssignmentId: "507f1f77bcf86cd799439061",
   });
+});
+
+test("practice progress comes from one query per collection, and finished is not mastered", async (t) => {
+  const finishedId = "507f1f77bcf86cd799439051";
+  const openId = "507f1f77bcf86cd799439053";
+  const question = (questionText) => ({
+    questionText, questionType: "short_answer", options: [], correctAnswer: "and", instruction: "", explanation: "",
+  });
+  const filler = question("Which option best matches the key idea in READ-1: Reading?");
+  const { queries } = stubSources(
+    t,
+    [assignmentRow(finishedId, populatedStandard), assignmentRow(openId, populatedStandard)],
+    {
+      sessions: [
+        { assignment: finishedId, status: "completed", questionsAnswered: 6, correctCount: 4, createdAt: "2026-12-01" },
+        { assignment: openId, status: "active", questionsAnswered: 1, correctCount: 1, createdAt: "2026-12-01" },
+      ],
+      pools: [{ assignment: openId, questions: [question("One?"), filler, question("Two?"), question("Two?")] }],
+      attempts: [{ assignment: openId, isCorrect: true, ...question("One?") }],
+    },
+  );
+
+  const { data } = await requestMyAssignments();
+  const [finished, open] = data.assignments;
+
+  assert.deepEqual(finished.practiceProgress, { isComplete: true, answered: 6, correct: 4, questionCount: 6 });
+  assert.equal(finished.progressStatus, "in_progress");
+  assert.equal(finished.mastery.isMastered, false);
+  // Filler and the repeated question do not count: 2 good questions are left of 4.
+  assert.deepEqual(open.practiceProgress, { isComplete: false, answered: 1, correct: 1, questionCount: 2 });
+  assert.deepEqual(queries, { sessions: 1, pools: 1, attempts: 1 });
 });
 
 test("an assignment whose standard was deleted is skipped, not served broken", async (t) => {

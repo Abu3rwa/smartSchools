@@ -34,9 +34,31 @@ export const formatStandardTitle = ({ code, name, description } = {}) => {
   return [...new Set(parts)].join(' · ');
 };
 
-/** The skill in words, for students: they never see the standard's code. */
+const trimmed = (text) => String(text ?? '').trim();
+
+/**
+ * The short skill name, for students. They never see the standard's code or its
+ * long official description, so a standard with only a code shows nothing.
+ */
 export const formatStandardName = (standard) => {
-  const code = String(standard?.code ?? '').trim().toLowerCase();
-  const words = [standard?.description, standard?.name].map((text) => String(text ?? '').trim());
-  return words.find((text) => text && text.toLowerCase() !== code) || '';
+  const name = trimmed(standard?.name);
+  return name.toLowerCase() === trimmed(standard?.code).toLowerCase() ? '' : name;
+};
+
+/** An assignment title for students: the standard's code is left out of it. */
+export const formatStudentTitle = (title, standard) => {
+  const text = trimmed(title);
+  const code = trimmed(standard?.code);
+  const position = code.length >= 4 ? text.toLowerCase().indexOf(code.toLowerCase()) : -1;
+  if (position < 0) return text;
+  return `${text.slice(0, position)} ${text.slice(position + code.length)}`
+    .replace(/\(\s*\)|\[\s*\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s:;,.·|–—-]+|[\s:;,·|–—-]+$/g, '');
+};
+
+/** The skill to show under a title, or nothing when the title already says it. */
+export const formatSkillUnderTitle = (title, standard) => {
+  const name = formatStandardName(standard);
+  return trimmed(title).toLowerCase().includes(name.toLowerCase()) ? '' : name;
 };

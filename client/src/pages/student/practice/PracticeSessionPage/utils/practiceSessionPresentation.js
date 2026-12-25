@@ -19,18 +19,6 @@ export const getStreakLabelKey = (sessionContext) => {
 };
 
 /**
- * Gets usable topics from session context.
- * @param {object} sessionContext 
- * @returns {string[]}
- */
-export const getUsableTopics = (sessionContext) => {
-    const rawTopics = sessionContext?.recentTopics || [];
-    return rawTopics.filter(
-        (t) => typeof t === 'string' && t.length > 0 && !t.toLowerCase().includes(' is reading ')
-    );
-};
-
-/**
  * Gets the display text for a question type.
  * @param {string} type
  * @returns {string}

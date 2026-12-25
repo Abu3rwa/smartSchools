@@ -120,9 +120,9 @@ const practiceCoreSlice = createSlice({
                 state.assignmentInstructions = action.payload.assignmentInstructions || state.assignmentInstructions;
                 state.suggestRemediation = Boolean(action.payload.suggestRemediation);
                 state.currentQuestion = action.payload.question || null;
-                if (state.currentQuestion) {
-                    state.lastResult = null;
-                }
+                // Also when no question came back: the finished screen replaces the
+                // old feedback, whose "Next Question" would lead nowhere.
+                state.lastResult = null;
             })
             .addCase(generateQuestion.rejected, (state, action) => {
                 state.generating = false;

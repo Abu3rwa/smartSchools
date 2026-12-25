@@ -47,6 +47,18 @@ const buildPendingAttempt = () => ({
   },
 });
 
+const answeredAttempt = (questionText) => ({
+  questionId: null,
+  questionText,
+  questionType: "multiple_choice",
+  options: [
+    { label: "A", text: "First" },
+    { label: "B", text: "Second" },
+  ],
+  status: "answered",
+  isCorrect: true,
+});
+
 const poolQuestion = (text, correctLabel) => ({
   instruction: "Choose the best answer.",
   questionText: text,
@@ -69,12 +81,12 @@ const invoke = async (
     sessionType = "practice",
     pendingAttempt = null,
     pool = null,
-    consumedCount = 0,
+    consumed = [],
     supportLink = null,
     sessionCompleted = false,
   } = {},
 ) => {
-  const captures = { findOneFilter: null, countFilter: null, creates: [] };
+  const captures = { findOneFilter: null, consumedFilter: null, creates: [] };
 
   t.mock.method(Student, "findOne", () =>
     leanChain({ _id: studentId, firstName: "Areen", currentClass: classId }),
@@ -109,6 +121,7 @@ const invoke = async (
     correctCount: 0,
     percentage: 0,
   }));
+  t.mock.method(PracticeSession, "find", () => leanChain([]));
   t.mock.method(PracticeSession, "findOne", () =>
     leanChain({
       _id: sessionId,
@@ -116,7 +129,7 @@ const invoke = async (
       sessionType,
       questionLimit: null,
       timeLimitSeconds: null,
-      questionsAnswered: consumedCount,
+      questionsAnswered: consumed.length,
       correctCount: 0,
       startedAt: new Date(),
     }),
@@ -128,10 +141,10 @@ const invoke = async (
     captures.findOneFilter = filter;
     return leanChain(pendingAttempt);
   });
-  t.mock.method(PracticeAttempt, "find", () => leanChain([]));
-  t.mock.method(PracticeAttempt, "countDocuments", async (filter) => {
-    captures.countFilter = filter;
-    return consumedCount;
+  t.mock.method(PracticeAttempt, "find", (filter) => {
+    if (!filter.status?.$in) return leanChain([]);
+    captures.consumedFilter = filter;
+    return leanChain(consumed);
   });
   t.mock.method(PracticeAttempt, "create", async (doc) => {
     captures.creates.push(doc);
@@ -177,7 +190,7 @@ const invoke = async (
 test("a refresh re-serves the pending attempt instead of minting a new one", async (t) => {
   const { response, captures } = await invoke(t, {
     pendingAttempt: buildPendingAttempt(),
-    consumedCount: 2,
+    consumed: [answeredAttempt("Earlier one"), answeredAttempt("Earlier two")],
   });
 
   assert.equal(response.statusCode, 200);
@@ -192,28 +205,31 @@ test("a refresh re-serves the pending attempt instead of minting a new one", asy
   assert.equal(captures.findOneFilter.session, sessionId);
 });
 
-test("only consumed answers advance the pool index; pending rows never do", async (t) => {
+// This test used to expect the first questions again once the pool was used up
+// (3 answers in a pool of 2 gave "index 3 % 2 = 1"). That restart was the bug:
+// the next question is now the first one the student has not answered.
+test("only answered questions are used up; pending rows never are", async (t) => {
   const { response, captures } = await invoke(t, {
     sessionType: "assessment",
     pendingAttempt: null,
-    consumedCount: 3,
+    consumed: [answeredAttempt("Pool question one")],
     pool: {
       questions: [
         poolQuestion("Pool question one", "A"),
         poolQuestion("Pool question two", "B"),
+        poolQuestion("Pool question three", "A"),
       ],
     },
   });
 
   assert.equal(response.statusCode, 200);
-  assert.deepEqual(captures.countFilter.status, {
+  assert.deepEqual(captures.consumedFilter.status, {
     $in: ["answered", "pending_review"],
   });
   assert.equal(captures.creates.length, 1);
-  // 3 consumed answers -> index 3 % 2 = 1 -> second pool question
   assert.equal(captures.creates[0].questionText, "Pool question two");
-  assert.equal(captures.creates[0].attemptNumber, 4);
-  assert.equal(response.body.data.question.attemptNumber, 4);
+  assert.equal(captures.creates[0].attemptNumber, 2);
+  assert.equal(response.body.data.question.attemptNumber, 2);
 });
 
 test("a support re-check refuses to open before its practice is finished", async (t) => {

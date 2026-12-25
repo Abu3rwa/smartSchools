@@ -49,7 +49,8 @@
       "reviewResult": "يمكنك مراجعة نتيجتك",
       "recentCorrect": "{{correct}}/{{attempts}} صحيحة مؤخرًا",
       "left": "بقي {{remaining}}",
-      "startWhenReady": "ابدأ عندما تكون جاهزًا"
+      "startWhenReady": "ابدأ عندما تكون جاهزًا",
+      "score": "{{correct}}/{{total}} إجابة صحيحة"
     },
     "actions": {
       "reviewNow": "راجع الآن",
@@ -70,6 +71,10 @@
       "standardFallback": "معيار",
       "roundDue": "جولة المراجعة {{round}} · مستحقة {{date}}",
       "start": "ابدأ المراجعة"
+    },
+    "completedSection": {
+      "title": "المكتمل ({{total}})",
+      "allDone": "لقد أنهيت كل ما هو مطلوب منك هنا."
     }
   },
   "results": {
@@ -163,9 +168,6 @@
       "confidence": "الثقة: {{percent}}%",
       "instructions": "التعليمات:",
       "quickTip": "نصيحة سريعة: لنقوِّ الأساس أولًا. ركّز على الدقة، ثم ارفع الصعوبة.",
-      "recentFocus": "التركيز الأخير",
-      "topics": "الموضوعات: {{topics}}",
-      "improveNext": "حسّن لاحقًا: {{topics}}",
       "correctStreak": "سلسلة صحيحة",
       "learningStreak": "سلسلة تعلم"
     },
@@ -229,7 +231,8 @@
     },
     "errors": {
       "tryAgain": "إعادة المحاولة",
-      "withdrawn": "سحب معلمك هذا التدريب. لا تحتاج إلى حله."
+      "withdrawn": "سحب معلمك هذا التدريب. لا تحتاج إلى حله.",
+      "updating": "يعمل معلمك على تحديث هذا التدريب."
     },
     "messages": {
       "loadFailed": "تعذر تحميل السؤال. حاول مرة أخرى.",

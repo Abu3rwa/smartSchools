@@ -71,6 +71,20 @@ export const showsCode = (value, standardCode) => {
     return code.length >= 4 && /\d/.test(code) && value.toLowerCase().includes(code);
 };
 
+/** A title or skill tag with the standard's code taken out, for text shown beside a question. */
+export const withoutCode = (value, standardCode) => {
+    const code = text(standardCode);
+    const source = text(value);
+    if (code.length < 4 || !/\d/.test(code)) return source;
+    const escaped = code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (!new RegExp(escaped, 'i').test(source)) return source;
+    return source
+        .replace(new RegExp(escaped, 'gi'), ' ')
+        .replace(/\(\s*\)|\[\s*\]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .replace(/^[\s:;,.·|–—-]+|[\s:;,·|–—-]+$/g, '');
+};
+
 const isStock = (question, options) => {
     const stem = text(question.questionText);
     return [stem, text(question.instruction)].some((value) => STOCK_STEMS.some((pattern) => pattern.test(value)))
@@ -95,16 +109,15 @@ export const findQuestionProblem = (question, { standardCode = '' } = {}) => {
 
 const problemMessage = (index, problem) => `Question ${index + 1} cannot be used: ${PROBLEM_MESSAGES[problem]}.`;
 
-/** The first unusable question of a list, with a message a teacher can act on. */
-export const findFirstQuestionProblem = (questions, context) => {
-    for (const [index, question] of (Array.isArray(questions) ? questions : []).entries()) {
+/** Every unusable question of a list, with a message a teacher can act on. */
+export const listQuestionProblems = (questions, context) => (Array.isArray(questions) ? questions : [])
+    .flatMap((question, index) => {
         const problem = findQuestionProblem(question, context);
-        if (problem) {
-            return { index, problem, message: problemMessage(index, problem) };
-        }
-    }
-    return null;
-};
+        return problem ? [{ index, problem, message: problemMessage(index, problem) }] : [];
+    });
+
+/** The first unusable question of a list. */
+export const findFirstQuestionProblem = (questions, context) => listQuestionProblems(questions, context)[0] || null;
 
 /**
  * Checks a saved list being edited. Questions already stored are left alone, so

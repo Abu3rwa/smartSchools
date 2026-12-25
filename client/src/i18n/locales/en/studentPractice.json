@@ -49,7 +49,8 @@
       "reviewResult": "You can review your result",
       "recentCorrect": "{{correct}}/{{attempts}} correct recently",
       "left": "{{remaining}} left",
-      "startWhenReady": "Start when ready"
+      "startWhenReady": "Start when ready",
+      "score": "{{correct}}/{{total}} correct"
     },
     "actions": {
       "reviewNow": "Review Now",
@@ -70,6 +71,10 @@
       "standardFallback": "Standard",
       "roundDue": "Review round {{round}} · Due {{date}}",
       "start": "Start Review"
+    },
+    "completedSection": {
+      "title": "Completed ({{total}})",
+      "allDone": "You have finished all your work here."
     }
   },
   "results": {
@@ -163,9 +168,6 @@
       "confidence": "Confidence: {{percent}}%",
       "instructions": "Instructions:",
       "quickTip": "Quick Tip: Let's strengthen the foundation first. Focus on accuracy, then move up in difficulty.",
-      "recentFocus": "Recent Focus",
-      "topics": "Topics: {{topics}}",
-      "improveNext": "Improve next: {{topics}}",
       "correctStreak": "Correct Streak",
       "learningStreak": "Learning Streak"
     },
@@ -229,7 +231,8 @@
     },
     "errors": {
       "tryAgain": "Try Again",
-      "withdrawn": "Your teacher took this practice back. You don't need to do it."
+      "withdrawn": "Your teacher took this practice back. You don't need to do it.",
+      "updating": "Your teacher is updating this practice."
     },
     "messages": {
       "loadFailed": "Failed to load question. Please try again.",

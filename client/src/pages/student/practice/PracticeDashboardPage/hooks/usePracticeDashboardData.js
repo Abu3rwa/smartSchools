@@ -41,7 +41,7 @@ const usePracticeDashboardData = () => {
     dispatch(fetchReviewQueue({ limit: REVIEW_QUEUE_LIMIT }));
   };
 
-  const { mastered, needsReview, inProgress, notStarted } = buildPracticeBuckets(assignments);
+  const { active, completed, needsReview, inProgress, notStarted } = buildPracticeBuckets(assignments);
   const dueNowCount = reviewQueue.filter((task) => task.status === "scheduled").length;
 
   return {
@@ -52,7 +52,8 @@ const usePracticeDashboardData = () => {
     reviewFeatureEnabled,
     reviewQueueLoading,
     reviewQueueError,
-    mastered,
+    active,
+    completed,
     needsReview,
     inProgress,
     notStarted,

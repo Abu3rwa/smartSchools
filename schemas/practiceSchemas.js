@@ -92,8 +92,6 @@ export const sessionSchema = z.object({
 });
 
 export const sessionContextSchema = z.object({
-    recentTopics: z.array(z.string()).optional(),
-    recentMistakes: z.array(z.string()).optional(),
     confidenceHint: z.string().optional(),
     recentAccuracy: z.number().optional(),
     correctStreak: z.number().optional(),
@@ -156,7 +154,7 @@ export const sessionAssignmentSchema = z.object({
 }).optional();
 
 export const generateQuestionResponseSchema = z.object({
-    status: z.enum(['mastered', 'question', 'session_complete']),
+    status: z.enum(['mastered', 'question', 'session_complete', 'practice_updating']),
     message: z.string().nullable().optional(),
     studentFirstName: z.string().nullable().optional(),
     assignmentInstructions: z.string().nullable().optional(),

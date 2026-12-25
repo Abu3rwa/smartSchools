@@ -12,9 +12,6 @@ const PracticeQuestionCard = ({
     streakValue, 
     sessionAccuracy, 
     suggestRemediation, 
-    showContextHints, 
-    usableTopics, 
-    recentMistakes,
     secondsRemaining,
     children 
 }) => {
@@ -81,28 +78,6 @@ const PracticeQuestionCard = ({
                 </div>
             )}
             
-            {showContextHints && (
-                <div className="context-hints">
-                    <p className="context-hints-title">{t('session.card.recentFocus')}</p>
-                    {usableTopics.length > 0 && (
-                        <p className="context-hints-line">
-                            {t('session.card.topics', {
-                                topics: usableTopics.slice(0, 3)
-                                    .map((topic) => topic.charAt(0).toUpperCase() + topic.slice(1).trim())
-                                    .join(', ')
-                            })}
-                        </p>
-                    )}
-                    {recentMistakes?.length > 0 && (
-                        <p className="context-hints-line">
-                            {t('session.card.improveNext', {
-                                topics: recentMistakes.slice(0, 2).join(', ')
-                            })}
-                        </p>
-                    )}
-                </div>
-            )}
-
             {children}
         </div>
     );

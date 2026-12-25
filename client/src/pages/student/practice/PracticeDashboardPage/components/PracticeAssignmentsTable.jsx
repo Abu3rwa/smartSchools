@@ -1,71 +1,75 @@
 import { HiOutlineCalendar, HiOutlineEye, HiOutlinePlay, HiOutlineRefresh } from "react-icons/hi";
 import { useTranslation } from "react-i18next";
 import { PRACTICE_TABLE_HEADERS } from "../constants";
-import { getMasteryColor, getScheduleView, getStatusBadge } from "../utils/practiceDashboardPresentation";
-import { formatStandardName } from "../../../../../utils/standardLabel";
+import { getMasteryColor, getQuestionProgress, getScheduleView, getStatusBadge, isFinished } from "../utils/practiceDashboardPresentation";
+import { formatSkillUnderTitle, formatStudentTitle } from "../../../../../utils/standardLabel";
 import AssessmentKindBadge from "../../../../../components/shared/AssessmentKindBadge";
 import { isHiddenStandardKind } from "../../../../../utils/assessmentKind";
 import { buildAssessmentExpectation } from "../../../../../utils/assessmentExpectation";
 
 const getAssignmentViewModel = (assignment, onOpenPractice, onOpenHistory, now, t, locale) => {
   const badge = getStatusBadge(assignment);
+  const finished = isFinished(assignment);
   const assessmentComplete = Boolean(assignment.assessmentProgress?.isComplete);
-  const isReview = assignment.mastery?.masteryStatus === "needs_review" || assignment.mastery?.needsReview;
+  const practice = assignment.practiceProgress;
+  const isReview = !finished &&
+    (assignment.mastery?.masteryStatus === "needs_review" || assignment.mastery?.needsReview);
   const isMastered = assignment.mastery?.isMastered && !assignment.mastery?.needsReview;
-  const lifetimeTotal = assignment.mastery?.lifetimeStats?.totalAttempts ?? assignment.mastery?.totalAttempts ?? 0;
   const windowCorrect = assignment.mastery?.rollingWindowStats?.windowCorrect ?? assignment.mastery?.correctCount ?? 0;
   const windowAttempts = assignment.mastery?.rollingWindowStats?.windowAttempts ?? 0;
   const confidence = assignment.mastery?.confidenceScore ?? assignment.mastery?.percentage ?? 0;
-  const assignmentQuestionLimit = Number(assignment.practiceConfig?.questionLimit || 0);
-  const hasAssignmentLimit = Number.isFinite(assignmentQuestionLimit) && assignmentQuestionLimit > 0;
-  const completedCount = hasAssignmentLimit
-    ? Math.min(lifetimeTotal, assignmentQuestionLimit)
-    : lifetimeTotal;
+  const { total, done, percent } = getQuestionProgress(assignment);
 
-  const progressPercent = hasAssignmentLimit
-    ? Math.min(100, Math.round((completedCount / assignmentQuestionLimit) * 100))
-    : Math.min(100, confidence);
+  const progressPercent = Math.min(100, percent ?? confidence);
 
   const progressText = assessmentComplete
     ? t("dashboard.progress.assessmentSubmitted")
-    : hasAssignmentLimit
-      ? t("dashboard.progress.questionsDone", { done: completedCount, total: assignmentQuestionLimit })
-      : lifetimeTotal > 0
-        ? t("dashboard.progress.questionsAnswered", { answered: lifetimeTotal })
+    : total > 0
+      ? t("dashboard.progress.questionsDone", { done, total })
+      : done > 0
+        ? t("dashboard.progress.questionsAnswered", { answered: done })
         : t("dashboard.progress.noQuestions");
 
   const progressHint = assessmentComplete
     ? t("dashboard.progress.reviewResult")
-    : windowAttempts > 0
-      ? t("dashboard.progress.recentCorrect", { correct: windowCorrect, attempts: windowAttempts })
-      : hasAssignmentLimit
-        ? t("dashboard.progress.left", { remaining: assignmentQuestionLimit - completedCount })
-        : t("dashboard.progress.startWhenReady");
+    : practice?.isComplete
+      ? t("dashboard.progress.score", { correct: practice.correct, total: practice.answered })
+      : practice?.isUpdating
+        ? t("session.errors.updating")
+        : windowAttempts > 0
+          ? t("dashboard.progress.recentCorrect", { correct: windowCorrect, attempts: windowAttempts })
+          : total > 0
+            ? t("dashboard.progress.left", { remaining: total - done })
+            : t("dashboard.progress.startWhenReady");
 
-  const schedule = assessmentComplete ? null : getScheduleView(assignment, now, locale);
+  const schedule = assessmentComplete || practice?.isComplete ? null : getScheduleView(assignment, now, locale);
   const supportLocked = Boolean(assignment.supportLock?.locked);
 
   const actionLabel = supportLocked
     ? t("dashboard.actions.supportLocked")
     : isReview
       ? t("dashboard.actions.reviewNow")
-      : assessmentComplete || (isMastered && !isReview)
+      : finished
         ? t("dashboard.actions.viewResult")
-        : lifetimeTotal > 0
+        : done > 0
           ? t("dashboard.actions.continue")
           : t("dashboard.actions.start");
 
   const actionIcon = isReview
     ? HiOutlineRefresh
-    : assessmentComplete || (isMastered && !isReview)
+    : finished
       ? HiOutlineEye
       : HiOutlinePlay;
 
-  const onPrimaryAction = assessmentComplete || (isMastered && !isReview)
-    ? onOpenHistory
-    : onOpenPractice;
+  const onPrimaryAction = finished ? onOpenHistory : onOpenPractice;
+
+  const title = formatStudentTitle(assignment.title, assignment.standard) || t("dashboard.untitled");
 
   return {
+    title,
+    skill: isHiddenStandardKind(assignment.assessmentKind)
+      ? ""
+      : formatSkillUnderTitle(title, assignment.standard),
     badge: { ...badge, label: t(badge.labelKey) },
     schedule,
     progressPercent,
@@ -155,11 +159,9 @@ const PracticeAssignmentsTable = ({ assignments, onOpenPractice, onOpenHistory }
                 <td>
                   <div className="standard-cell">
                     <span className="standard-name" style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                      {assignment.title || t("dashboard.untitled")}
+                      {view.title}
                     </span>
-                    {!isHiddenStandardKind(assignment.assessmentKind) ? (
-                      <span className="standard-code">{formatStandardName(assignment.standard)}</span>
-                    ) : null}
+                    {view.skill ? <span className="standard-code">{view.skill}</span> : null}
                     <AssessmentKindBadge kind={assignment.assessmentKind} />
                     {renderSchedule(view)}
                     {renderSupportLock(view)}
@@ -205,11 +207,9 @@ const PracticeAssignmentsTable = ({ assignments, onOpenPractice, onOpenHistory }
             <div className="assignment-card-top">
               <div className="standard-cell">
                 <span className="standard-name" style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                  {assignment.title || t("dashboard.untitled")}
+                  {view.title}
                 </span>
-                {!isHiddenStandardKind(assignment.assessmentKind) ? (
-                  <span className="standard-code">{formatStandardName(assignment.standard)}</span>
-                ) : null}
+                {view.skill ? <span className="standard-code">{view.skill}</span> : null}
               </div>
               <AssessmentKindBadge kind={assignment.assessmentKind} />
             </div>

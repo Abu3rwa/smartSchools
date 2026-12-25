@@ -36,6 +36,10 @@ import {
   deriveAssessmentKind,
 } from "../utils/assessmentKind.js";
 import PracticeAttempt from "../models/PracticeAttempt.js";
+import {
+  loadPracticeSessions,
+  summarizePracticeSessions,
+} from "../services/practicePlan.js";
 import StandardsGradebookEntry from "../models/StandardsGradebookEntry.js";
 import WritingAssignment from "../models/WritingAssignment.js";
 import WritingProject from "../models/WritingProject.js";
@@ -1166,11 +1170,7 @@ const buildPracticeFeedSummary = (row) => {
 
   return {
     id: toId(row._id),
-    title:
-      row.title ||
-      (standard?.code
-        ? `${standard.code} - ${standard.name || "Practice"}`
-        : "Practice assignment"),
+    title: row.title || standard?.name || "Practice assignment",
     instructions: row.instructions || "",
     assignmentType: {
       id: "",
@@ -1363,6 +1363,7 @@ const buildPracticeProgress = ({
   standard,
   dueDate,
   now,
+  isFinished = false,
 }) => {
   const base = emptyStudentProgress(dueDate);
 
@@ -1398,9 +1399,11 @@ const buildPracticeProgress = ({
       ? "not_started"
       : mastered
         ? "mastered"
-        : pendingReview > 0
-          ? "needs_review"
-          : "in_progress";
+        : isFinished
+          ? "completed"
+          : pendingReview > 0
+            ? "needs_review"
+            : "in_progress";
 
   return {
     ...base,
@@ -1643,8 +1646,14 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
     writingProjects.map((row) => [toId(row.assignment), row]),
   );
 
-  const [submissions, gradings, grades, attemptStats, assessmentEntries] =
-    await Promise.all([
+  const [
+    submissions,
+    gradings,
+    grades,
+    attemptStats,
+    assessmentEntries,
+    practiceSessions,
+  ] = await Promise.all([
       googleFormAssignmentIds.length > 0
         ? settle(
             "google_form_submissions",
@@ -1743,7 +1752,22 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
             [],
           )
         : [],
+      practiceAssignmentIds.length > 0
+        ? settle(
+            "practice_sessions",
+            loadPracticeSessions({
+              schoolId: req.schoolId,
+              studentId: student._id,
+              assignmentIds: practiceAssignmentIds,
+            }),
+            [],
+          )
+        : [],
     ]);
+  const isPracticeFinished = (id) =>
+    summarizePracticeSessions(
+      practiceSessions.filter((session) => toId(session.assignment) === id),
+    ).isComplete;
 
   const submissionByAssignment = new Map(
     submissions.map((row) => [toId(row.assignment), row]),
@@ -1871,6 +1895,7 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
       standard: summary.standard,
       dueDate: summary.dueDate,
       now,
+      isFinished: isPracticeFinished(id),
     });
     items.push({
       ...summary,

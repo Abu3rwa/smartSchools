@@ -376,3 +376,28 @@
     color: var(--error-500);
     border: 1px solid rgba(239, 68, 68, 0.3);
 }
+
+.practice-all-done {
+    margin: 0;
+    padding: var(--spacing-md);
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    color: var(--text-secondary);
+}
+
+.practice-completed {
+    margin-top: var(--spacing-lg);
+}
+
+.practice-completed > summary {
+    width: fit-content;
+    padding: var(--spacing-sm) 0;
+    font-weight: 600;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.practice-completed[open] > summary {
+    margin-bottom: var(--spacing-sm);
+}

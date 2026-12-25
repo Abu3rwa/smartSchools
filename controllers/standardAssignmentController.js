@@ -60,7 +60,9 @@ import standardsPracticeAIService from "../services/standardsPracticeAiService.j
 import {
   findFirstQuestionProblem,
   findNewQuestionProblem,
+  listQuestionProblems,
 } from "../utils/questionQuality.js";
+import { uniqueQuestions } from "../utils/questionIdentity.js";
 import {
   generateGrammarQuestion,
   hasGrammarLevelingEnabled,
@@ -1208,6 +1210,14 @@ export const updateAssignment = asyncHandler(async (req, res) => {
   });
 });
 
+/** Which questions a teacher should replace, and why. */
+const findPoolProblems = async (assignment, pool) => {
+  const standard = assignment.standard?.code
+    ? assignment.standard
+    : await Standard.findById(assignment.standard).select("code").lean();
+  return listQuestionProblems(pool?.questions, { standardCode: standard?.code });
+};
+
 /**
  * @desc    Get assignment question pool
  * @route   GET /api/standard-assignments/:id/question-pool
@@ -1244,6 +1254,7 @@ export const getAssignmentQuestionPool = asyncHandler(async (req, res) => {
       assignment,
       questionWorkflow: assignment.questionWorkflow || null,
       questionPool: pool || null,
+      questionProblems: await findPoolProblems(assignment, pool),
     },
   });
 });
@@ -1270,7 +1281,10 @@ export const updateAssignmentQuestionPool = asyncHandler(async (req, res) => {
       errors: definitionErrors,
     });
   }
-  const poolQuestions = normalizeQuestionPoolDefinitions(questions);
+  const poolQuestions = uniqueQuestions(
+    normalizeQuestionPoolDefinitions(questions),
+  );
+  const removedCount = questions.length - poolQuestions.length;
 
   const assignment = await StandardAssignment.findById(req.params.id);
   if (!assignment || !assignment.isActive) {
@@ -1309,7 +1323,7 @@ export const updateAssignmentQuestionPool = asyncHandler(async (req, res) => {
       standard: assignment.standard,
       class: assignment.class,
       subject: assignment.subject,
-      generatedQuestionCount: questions.length,
+      generatedQuestionCount: poolQuestions.length,
       currentVersion: 1,
       status: "draft",
       questions: poolQuestions,
@@ -1326,7 +1340,7 @@ export const updateAssignmentQuestionPool = asyncHandler(async (req, res) => {
     const nextVersion = Number(pool.currentVersion || 1) + 1;
     keepOpen = staysOpenAfterEdit({ assignment, pool });
     pool.questions = poolQuestions;
-    pool.generatedQuestionCount = questions.length;
+    pool.generatedQuestionCount = poolQuestions.length;
     pool.currentVersion = nextVersion;
     if (!keepOpen) Object.assign(pool, UNPUBLISHED_WORKFLOW);
     pool.editHistory.push({
@@ -1342,7 +1356,7 @@ export const updateAssignmentQuestionPool = asyncHandler(async (req, res) => {
     ...(assignment.questionWorkflow?.toObject?.() ||
       assignment.questionWorkflow ||
       {}),
-    preGeneratedQuestionCount: questions.length,
+    preGeneratedQuestionCount: poolQuestions.length,
     currentPoolVersion: pool.currentVersion,
     ...(keepOpen ? {} : UNPUBLISHED_WORKFLOW),
   };
@@ -1350,7 +1364,10 @@ export const updateAssignmentQuestionPool = asyncHandler(async (req, res) => {
 
   res.json({
     success: true,
-    message: "Question pool updated successfully",
+    message:
+      removedCount > 0
+        ? `Question pool updated. ${removedCount} repeated question${removedCount === 1 ? " was" : "s were"} removed.`
+        : "Question pool updated successfully",
     data: {
       questionPool: pool,
       questionWorkflow: assignment.questionWorkflow,
@@ -1766,6 +1783,21 @@ export const publishAssignmentQuestionPool = asyncHandler(async (req, res) => {
       success: false,
       message:
         "The question pool has no questions. Add or regenerate questions before publishing.",
+    });
+  }
+
+  // Leaving a question out of an assessment would change scores, so the teacher
+  // replaces it before students see it. Practice skips it when it is served.
+  const questionProblems =
+    assignment.practiceConfig?.sessionType === "assessment"
+      ? await findPoolProblems(assignment, pool)
+      : [];
+  if (questionProblems.length > 0) {
+    return res.status(400).json({
+      success: false,
+      code: "POOL_HAS_FILLER",
+      message: `Replace these questions before publishing: ${questionProblems.map(({ index }) => index + 1).join(", ")}.`,
+      data: { questionProblems },
     });
   }
 
