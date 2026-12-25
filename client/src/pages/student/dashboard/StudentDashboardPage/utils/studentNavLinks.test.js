@@ -19,7 +19,7 @@ test('every page the old dashboard opened can still be reached from it', () => {
     .map((file) => readFileSync(new URL(file, import.meta.url), 'utf8')).join('\n');
   const paths = studentNavLinks.map((item) => item.path);
   for (const path of [
-    '/portal/my-grades', '/portal/social-studies/student', '/portal/my-assignments', '/portal/games',
+    '/portal/my-grades', '/portal/my-assignments', '/portal/games',
     '/portal/skillpath', '/portal/practice/sb-results', '/portal/map-test-prep/student',
     '/portal/spelling/student', '/portal/vocabulary/student', '/portal/reading', '/portal/writing',
     '/portal/tutor', '/portal/plp', '/portal/live-lessons/join',

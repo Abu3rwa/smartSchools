@@ -23,7 +23,7 @@ if (width) {
   document.documentElement.dataset.theme = params.get('theme') || 'light';
   await i18n.changeLanguage(language);
   await i18n.loadNamespaces(['layout.sidebar', 'skillpath']);
-  const features = params.has('locked') ? { socialStudies: false, mapTestPrep: false, readingAssistant: false, writingAssistant: false, studentAiTutor: false } : {};
+  const features = params.has('locked') ? { mapTestPrep: false, readingAssistant: false, writingAssistant: false, studentAiTutor: false } : {};
   const store = configureStore({ reducer: () => ({ auth: { user: { role: 'student', firstName: 'Demo' } }, schoolFeatures: { features } }) });
   function RouteProbe() {
     const location = useLocation();

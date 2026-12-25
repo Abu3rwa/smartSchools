@@ -46,8 +46,6 @@
     "grammarAssessments": "اختبارات القواعد",
     "games": "الألعاب التعليمية",
     "gamesTeacher": "الألعاب التعليمية",
-    "socialStudies": "الدراسات الاجتماعية",
-    "socialStudiesStudent": "الدراسات الاجتماعية الخاصة بي",
     "assignStandards": "تعيين المعايير",
     "standardsGradebook": "سجل المعايير",
     "curriculumPlanning": "التخطيط المنهجي",
@@ -139,7 +137,6 @@
     },
     "descriptions": {
       "myGrades": "الدرجات وملاحظات المعلمين وتقارير التقدم.",
-      "socialStudiesStudent": "مقرر الدراسات الاجتماعية ودروسه وواجباته.",
       "assignments": "ما هو مستحق قريبًا وما تم إعادته.",
       "games": "رحلات ومحاكاة ثلاثية الأبعاد لصفّك.",
       "practice": "أسئلة متكيفة على معايير موادك.",

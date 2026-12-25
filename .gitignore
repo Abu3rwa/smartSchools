@@ -32,3 +32,6 @@ Thumbs.db
 # Test coverage and files users upload at runtime
 coverage/
 uploads/
+
+# Copies of removed data, made by cleanup scripts (student records)
+backups/

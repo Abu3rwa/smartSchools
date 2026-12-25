@@ -94,8 +94,6 @@ const PAGE_CATALOG = [
     { path: "/portal/school-settings", labelKey: "schoolSettings", section: "admin" },
     { path: "/portal/settings", labelKey: "settings", section: "account" },
     { path: "/portal/settings/subscription", labelKey: "subscription", section: "admin" },
-    { path: "/portal/social-studies", labelKey: "socialStudies", section: "teaching" },
-    { path: "/portal/social-studies/student", labelKey: "socialStudiesStudent", section: "assessment" },
     { path: "/portal/spelling", labelKey: "spelling", section: "assessment" },
     { path: "/portal/spelling-analysis", labelKey: "spellingAnalysis", section: "assessment" },
     { path: "/portal/spelling/student", labelKey: "spelling", section: "assessment" },

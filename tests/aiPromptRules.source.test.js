@@ -31,8 +31,7 @@ const NEEDS_CONTENT_RULES = [
     '../services/lessonPlanEvaluationService.js',
     '../services/curriculum/curriculumAiImportService.js',
     '../services/standards_practice_ai_service/promptBuilder.js',
-    '../services/curriculumLoop/misconceptionSummaryService.js',
-    '../controllers/socialStudiesLessonController.js'
+    '../services/curriculumLoop/misconceptionSummaryService.js'
 ];
 
 // Prompts that judge or write about one identifiable student.

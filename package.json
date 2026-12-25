@@ -21,6 +21,7 @@
     "test:reminder": "node scripts/test-attendance-reminder.js",
     "test:newsletter": "node scripts/test-newsletter-utils.js",
     "cleanup:remove-pacing-feature": "node scripts/removePacingFeatureData.js",
+    "cleanup:social-studies": "node scripts/removeSocialStudiesData.js",
     "pl": "node  scripts/playground.js",
     "lint": "eslint .",
     "lint:maintainability": "eslint routes/communicationEmailRoutes.js controllers/communicationEmailController.js controllers/communicationEmailAttachmentController.js services/communicationEmailDispatchService.js services/communicationEmail/dispatchFormatting.js services/communicationEmail/dispatchPersistence.js validators/communicationEmailValidators.js middleware/schemaValidator.js middleware/errorHandler.js --max-warnings=0 --rule \"complexity:[2,10]\" --rule \"max-lines-per-function:[2,40]\"",

@@ -16,12 +16,6 @@ export const studentNavLinks = [
     labelKey: "myGrades",
   },
   {
-    path: "/portal/social-studies/student",
-    icon: HiOutlineBookOpen,
-    labelKey: "socialStudiesStudent",
-    feature: "socialStudies",
-  },
-  {
     path: "/portal/games",
     icon: HiOutlineStar,
     labelKey: "games",

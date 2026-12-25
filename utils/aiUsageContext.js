@@ -15,7 +15,6 @@ const FEATURES = [
     ['/api/standard-assessment', 'standards_practice'],
     ['/api/student-grouping', 'student_grouping'],
     ['/api/map-test-prep', 'map_test_prep'],
-    ['/api/social-studies', 'social_studies'],
     ['/api/newsletters', 'newsletter'],
     ['/api/writing', 'writing_assistant'],
     ['/api/inbox-assistant', 'inbox_assistant'],

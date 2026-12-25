@@ -176,12 +176,6 @@ export const FEATURES = {
         description: 'Read-only gradebook and progress dashboard for parents.',
         plans: ['starter', 'professional', 'enterprise']
     },
-    socialStudies: {
-        key: 'socialStudies',
-        label: 'Social Studies',
-        description: 'Standalone Social Studies curriculum with units, block-based lessons, questions, and class assignments that auto-post to the gradebook.',
-        plans: ['starter', 'professional', 'enterprise']
-    },
     mapTestPrep: {
         key: 'mapTestPrep',
         label: 'MAP Test Prep',

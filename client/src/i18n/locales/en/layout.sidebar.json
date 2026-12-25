@@ -46,8 +46,6 @@
     "grammarAssessments": "Assess Grammar",
     "games": "Learning Games",
     "gamesTeacher": "Learning Games",
-    "socialStudies": "Social Studies",
-    "socialStudiesStudent": "My Social Studies",
     "assignStandards": "Assign Standards",
     "standardsGradebook": "Standards Gradebook",
     "curriculumPlanning": "Curriculum Planning",
@@ -139,7 +137,6 @@
     },
     "descriptions": {
       "myGrades": "Marks, teacher feedback, and report cards.",
-      "socialStudiesStudent": "Your Social Studies course, lessons, and work.",
       "assignments": "What is due soon and what has been returned.",
       "games": "Three-dimensional journeys and simulations for your class.",
       "practice": "Adaptive questions on your subject standards.",

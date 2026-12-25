@@ -484,16 +484,6 @@ const Sidebar = () => {
       feature: "interactiveGames",
       section: "assessment",
     },
-    // Social Studies — teacher
-    // {
-    //   path: "/portal/social-studies",
-    //   icon: NavBook,
-    //   labelKey: "socialStudies",
-    //   roles: ["admin", "teacher", "department_principal"],
-    //   feature: "socialStudies",
-    //   section: "teaching",
-    // },
-
     {
       path: "/portal/curriculum",
       icon: NavBook,
@@ -817,15 +807,6 @@ const Sidebar = () => {
       icon: NavGrad,
       labelKey: "myGrades",
       roles: ["student"],
-      section: "assessment",
-    },
-    // Social Studies — student
-    {
-      path: "/portal/social-studies/student",
-      icon: NavBook,
-      labelKey: "socialStudiesStudent",
-      roles: ["student"],
-      feature: "socialStudies",
       section: "assessment",
     },
     {
