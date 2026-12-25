@@ -34,8 +34,8 @@ const MainLayout = () => {
     const isStudent = user?.role === 'student';
     const showSidebarForRole = Boolean(user) && !isStudent;
     const path = location.pathname.replace(/\/+$/, '') || '/';
-    // The story screen has its own header, with My reading as the way back.
-    const isReadingScreen = path.startsWith('/portal/reading/view/');
+    // The story and read-aloud screens have their own header, with My reading as the way back.
+    const isReadingScreen = /^\/portal\/reading\/(view\/.+|[^/]+\/practice)$/.test(path);
     const hideHeader = isStudent && !isImpersonating && isReadingScreen;
     const normalizedStatus = String(subscriptionStatus || '').toLowerCase();
     const isExpired = ['inactive', 'cancelled', 'suspended', 'expired'].includes(normalizedStatus);
