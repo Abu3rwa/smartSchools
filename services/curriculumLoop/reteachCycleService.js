@@ -33,6 +33,8 @@ const REF_MODEL_BY_ACTION = {
     recheck: 'StandardAssignment'
 };
 
+const MAX_LISTED_CYCLES = 50;
+
 const CORRECTIVE_ACTION_TYPES = ['reteach_lesson', 'live_lesson', 'practice'];
 
 // Completion records for the practice and re-check items a cycle points at,
@@ -247,16 +249,17 @@ export const createReteachCycleService = ({
     // leave any other open round for the standard; a round is closed only
     // when it has no students left. A standard-wide decision with no
     // students (move on / extend for the whole class) closes every open round.
+    // Rounds of every unit count: a skill taught in two units still has one
+    // open round per student.
     // Returns what was taken over, so an undone round can give it back.
     const releaseFromOpenCycles = async ({
-        req, classId, subjectId, academicYear, unitKey, standardId, studentIds = [], exceptId = null
+        req, classId, subjectId, academicYear, standardId, studentIds = [], exceptId = null
     }) => {
         const openCycles = await models.ReteachCycle.find({
             school: req.schoolId,
             class: classId,
             subject: subjectId,
             academicYear,
-            unitKey,
             standard: standardId,
             status: 'open'
         }).lean();
@@ -387,7 +390,6 @@ export const createReteachCycleService = ({
             classId,
             subjectId,
             academicYear: year,
-            unitKey,
             standardId,
             studentIds: targetIds,
             exceptId
@@ -440,7 +442,27 @@ export const createReteachCycleService = ({
         return serializeCycle(cycle);
     };
 
-    /** `unitResults` may carry this same unit's results, already calculated with their evidence. */
+    const findNewestCycles = (query) => models.ReteachCycle.find(query)
+        .sort({ createdAt: -1 })
+        .limit(MAX_LISTED_CYCLES)
+        .lean();
+
+    // Across all units an old round can still be open, so every open one is
+    // listed next to the newest rounds.
+    const findCyclesOfAllUnits = async (query) => {
+        const [open, newest] = await Promise.all([
+            models.ReteachCycle.find({ ...query, status: 'open' }).sort({ createdAt: -1 }).lean(),
+            findNewestCycles(query)
+        ]);
+        const listed = new Map([...newest, ...open].map((cycle) => [toId(cycle._id), cycle]));
+        return [...listed.values()].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    };
+
+    /**
+     * The rounds of one unit, or of all units when no unit is named.
+     * `unitResults` may carry the results they belong to, already calculated
+     * with their evidence.
+     */
     const listCycles = async ({ req, classId, subjectId, academicYear, unitKey, standardId, unitResults = null }) => {
         await authorize({ req, classId, subjectId });
 
@@ -449,10 +471,7 @@ export const createReteachCycleService = ({
         if (unitKey) query.unitKey = unitKey;
         if (standardId) query.standard = standardId;
 
-        const cycles = await models.ReteachCycle.find(query)
-            .sort({ createdAt: -1 })
-            .limit(50)
-            .lean();
+        const cycles = await (unitKey ? findNewestCycles(query) : findCyclesOfAllUnits(query));
 
         const outcomesById = await loadOutcomesForCycles({ req, cycles, unitResults });
 
@@ -676,7 +695,6 @@ export const createReteachCycleService = ({
             classId,
             subjectId,
             academicYear: year,
-            unitKey: cycle.unitKey,
             standardId: toId(cycle.standard),
             studentIds: newIds
         });

@@ -47,11 +47,11 @@ const makeStore = (initial = []) => {
             };
         },
         find(query) {
-            const rows = docs.filter(matches(query));
+            let rows = docs.filter(matches(query));
             return {
-                sort() { return this; },
-                limit(count) { this.count = count; return this; },
-                lean: async () => rows.slice(0, this.count || rows.length)
+                sort() { rows = [...rows].sort((a, b) => b.createdAt - a.createdAt); return this; },
+                limit(count) { rows = rows.slice(0, count); return this; },
+                lean: async () => rows
             };
         }
     };
@@ -756,4 +756,44 @@ test('addStudents refuses a closed round and students outside the class', async 
         () => service.addStudents({ req, id: cycle.id, studentIds: ['s4'] }),
         (error) => error.code === 'RETEACH_CYCLE_CLOSED'
     );
+});
+
+// All standards on one page: rounds of every unit.
+
+const allUnits = { req, classId: CLASS, subjectId: SUBJECT, academicYear: '2026-2027' };
+
+test('without a unit, the open rounds of every unit are listed', async () => {
+    const { service } = makeService();
+    const first = await service.createCycle({ req, ...scope, studentIds: ['s2'] });
+    const second = await service.createCycle({ req, ...scope, unitKey: 'u2', studentIds: ['s3'] });
+
+    const { cycles } = await service.listCycles(allUnits);
+    assert.deepEqual(cycles.map((cycle) => cycle.id).sort(), [first.id, second.id].sort());
+    assert.deepEqual(cycles.map((cycle) => cycle.unitKey).sort(), ['u1', 'u2']);
+});
+
+test('an old round that is still open is listed behind 60 newer closed ones, once', async () => {
+    const { service, cycleStore } = makeService();
+    const base = { school: SCHOOL, class: CLASS, subject: SUBJECT, academicYear: '2026-2027', standard: STANDARD, decision: 'individual' };
+    for (let day = 0; day < 60; day += 1) {
+        await cycleStore.create({ ...base, unitKey: 'u2', students: ['s2'], status: 'closed', createdAt: new Date(2026, 9, 1 + day) });
+    }
+    const old = await cycleStore.create({ ...base, unitKey: 'u1', students: ['s3'], status: 'open', createdAt: new Date(2026, 7, 1) });
+
+    const { cycles } = await service.listCycles(allUnits);
+    assert.equal(cycles.length, 51);
+    assert.equal(cycles.at(-1).id, old._id);
+    assert.equal(cycles.filter((cycle) => cycle.id === old._id).length, 1);
+});
+
+test('a new round in another unit takes its students from the open round, so nobody is in two', async () => {
+    const { service, cycleStore } = makeService();
+    const first = await service.createCycle({ req, ...scope });
+    const second = await service.createCycle({ req, ...scope, unitKey: 'u2', studentIds: ['s3'], decision: 'individual' });
+
+    const stored = (id) => cycleStore.docs.find((doc) => doc._id === id);
+    assert.deepEqual(stored(first.id).students, ['s2']);
+    assert.equal(stored(first.id).status, 'open');
+    assert.equal(stored(first.id).unitKey, 'u1', 'a saved round keeps its unit');
+    assert.deepEqual(stored(second.id).students, ['s3']);
 });

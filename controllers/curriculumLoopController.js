@@ -45,6 +45,20 @@ const unitScope = (req) => ({
     academicYear: req.query.academicYear
 });
 
+const resultsScope = (req) => ({
+    req,
+    ...unitScope(req),
+    viewSources: req.query.sources,
+    viewPeriod: req.query.period
+});
+
+// The grid still opens when its rounds cannot be read; the page then asks for them itself.
+const resultsAndRounds = async ({ resultsService, reteachService, scope }) => {
+    const listCycles = (options) => reteachService.listCycles(options).catch(() => ({ cycles: null }));
+    const { unitResults, cycles } = await loadResultsWithRounds({ results: resultsService, cycles: { listCycles }, scope });
+    return { ...unitResults, cycles };
+};
+
 const respondScope = (req) => ({
     ...unitScope(req),
     unitKey: req.query.unitKey,
@@ -146,19 +160,11 @@ export const createCurriculumLoopController = ({
         unitKey: req.params.unitKey,
         resourceId: req.params.resourceId
     })),
-    getUnitResultsController: createJsonHandler(200, async ({ req }) => {
-        const scope = {
-            req,
-            ...unitScope(req),
-            unitKey: req.params.unitKey,
-            viewSources: req.query.sources,
-            viewPeriod: req.query.period
-        };
-        if (req.query.rounds !== 'true') return resultsService.getUnitResults(scope);
-        // The grid still opens when its rounds cannot be read; the page then asks for them itself.
-        const listCycles = (options) => reteachService.listCycles(options).catch(() => ({ cycles: null }));
-        const { unitResults, cycles } = await loadResultsWithRounds({ results: resultsService, cycles: { listCycles }, scope });
-        return { ...unitResults, cycles };
+    getUnitResultsController: createJsonHandler(200, ({ req }) => {
+        const scope = { ...resultsScope(req), unitKey: req.params.unitKey };
+        return req.query.rounds === 'true'
+            ? resultsAndRounds({ resultsService, reteachService, scope })
+            : resultsService.getUnitResults(scope);
     }),
     openUnitWorkspaceController: createJsonHandler(200, ({ req }) => workspaceService.open({
         req,
@@ -168,12 +174,11 @@ export const createCurriculumLoopController = ({
         viewSources: req.query.sources,
         viewPeriod: req.query.period
     })),
-    getClassResultsController: createJsonHandler(200, ({ req }) => resultsService.getClassResults({
-        req,
-        ...unitScope(req),
-        viewSources: req.query.sources,
-        viewPeriod: req.query.period
-    })),
+    getClassResultsController: createJsonHandler(200, ({ req }) => (
+        req.query.rounds === 'true'
+            ? resultsAndRounds({ resultsService, reteachService, scope: resultsScope(req) })
+            : resultsService.getClassResults(resultsScope(req))
+    )),
     getAdminSummaryController: createJsonHandler(200, ({ req }) => summaryService.getSummary({
         req,
         academicYear: req.query.academicYear,

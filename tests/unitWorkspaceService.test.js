@@ -32,7 +32,7 @@ const setup = ({ loadMap = async () => map, listCycles = async () => ({ cycles: 
             }),
             getClassResults: async (options) => {
                 calls.push({ ...options, all: true });
-                return { cells };
+                return { cells, evidence: { rows: ['private'] } };
             }
         }
     });
@@ -74,6 +74,25 @@ test('all standards open when asked for, or when the class has no units', async 
     const answer = await none.service.open(scope);
     assert.deepEqual(answer.units, []);
     assert.equal(none.calls[1].all, true);
+});
+
+test('all standards come with the support rounds of every unit', async () => {
+    const asked = [];
+    const { calls, service } = setup({
+        listCycles: async (options) => {
+            asked.push(options);
+            return { cycles: [{ id: 'c1', unitKey: 'u1' }, { id: 'c2', unitKey: 'u2' }] };
+        }
+    });
+    const answer = await service.open({ ...scope, unitKey: 'u1', allStandards: true });
+
+    assert.equal(asked[0].unitKey, undefined);
+    assert.deepEqual(answer.results.cycles.map((cycle) => cycle.unitKey), ['u1', 'u2']);
+    assert.equal(calls[1].evidenceRowsIfFullYear, true, 'rounds reuse this calculation');
+    assert.equal('evidence' in answer.results, false);
+
+    const failed = setup({ listCycles: async () => { throw new Error('timeout'); } });
+    assert.equal((await failed.service.open({ ...scope, allStandards: true })).results.cycles, null);
 });
 
 test('a refused or failed read is an error, and only failed rounds are left for the page to ask for', async () => {

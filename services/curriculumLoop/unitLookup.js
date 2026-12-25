@@ -7,6 +7,7 @@ import {
     isTeacherLimited
 } from '../curriculum/curriculumMapServiceHelpers.js';
 import { curriculumRepository } from '../curriculum/curriculumRepository.js';
+import { resolveAcademicYearDateRange } from '../../utils/academicYear.js';
 import { resolveTeacherProfile, isTeacherAuthorizedForClassSubject } from '../../helpers/teacherScoping.js';
 
 const STAFF_ROLES = new Set(['admin', 'super_admin', 'department_principal']);
@@ -118,19 +119,28 @@ export const loadCurrentMapForRequest = async ({
     return map;
 };
 
-export const describeUnits = (map, academicYear) => (map
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Which week of the school year it is, counted like the weeks of a unit; null when the year has no dates. */
+export const schoolWeekOf = ({ academicYear, school, now = new Date() }) => {
+    const range = resolveAcademicYearDateRange(academicYear, school);
+    return range ? Math.max(0, Math.floor((now - range.startDate) / WEEK_MS) + 1) : null;
+};
+
+export const describeUnits = (map, academicYear, school) => (map
     ? {
         mapId: map._id,
         academicYear: map.academicYear,
         units: buildUnitSummaries(map),
-        currentUnitKey: String(map.currentUnitKey || '')
+        currentUnitKey: String(map.currentUnitKey || ''),
+        currentWeek: schoolWeekOf({ academicYear: map.academicYear, school })
     }
     : { mapId: null, academicYear, units: [] });
 
 export const listCurrentUnits = async ({ req, repository = curriculumRepository }) => {
     const { classId, subjectId, academicYear } = req.query;
     const map = await loadCurrentMapForRequest({ req, classId, subjectId, academicYear, repository });
-    return describeUnits(map, academicYear);
+    return describeUnits(map, academicYear, req.school);
 };
 
 export const findUnit = (map, unitKey) => (Array.isArray(map?.sections) ? map.sections : [])

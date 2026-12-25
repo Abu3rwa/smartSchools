@@ -643,7 +643,7 @@ export const createUnitResultsService = ({
      */
     const getClassResults = async ({
         req, classId, subjectId, academicYear, viewSources = null, viewPeriod = null, includeEvidenceRows = false,
-        standardIds = null
+        evidenceRowsIfFullYear = false, standardIds = null
     }) => {
         await assertAccess({ req, classId, subjectId, resolveTeacher, canTeach });
         const year = String(academicYear || '');
@@ -680,6 +680,7 @@ export const createUnitResultsService = ({
             unit,
             allStandards: true,
             includeEvidenceRows,
+            evidenceRowsIfFullYear,
             viewSources,
             viewPeriod
         });
@@ -702,7 +703,7 @@ export const createUnitResultsService = ({
             period: result.period,
             teachingStatus: result.teachingStatus
         };
-        if (includeEvidenceRows) {
+        if (includeEvidenceRows || result.evidenceRows) {
             payload.evidence = { rows: result.evidenceRows || [] };
         }
         return payload;

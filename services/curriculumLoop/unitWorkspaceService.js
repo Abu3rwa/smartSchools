@@ -23,8 +23,8 @@ const pickUnit = (map, unitKey) => (
 
 /**
  * Everything Academic Excellence needs to open: the unit list and the results
- * of one unit with its support rounds, or of all standards when the class has
- * no units or the teacher asked for them all.
+ * of one unit with its support rounds, or of all standards with the rounds of
+ * every unit when the class has no units or the teacher asked for them all.
  */
 export const createUnitWorkspaceService = ({
     results = unitResultsService,
@@ -40,8 +40,8 @@ export const createUnitWorkspaceService = ({
         const scope = { req, classId, subjectId, academicYear, viewSources, viewPeriod };
 
         if (!unit) {
-            const classResults = await results.getClassResults(scope);
-            return { ...describeUnits(map, academicYear), unitKey: '', results: packCells(classResults) };
+            const { unitResults, cycles: list } = await loadResultsWithRounds({ results, cycles: rounds, scope });
+            return { ...describeUnits(map, academicYear, req.school), unitKey: '', results: { ...packCells(unitResults), cycles: list } };
         }
 
         const key = String(unit.unitKey || '');
@@ -50,7 +50,7 @@ export const createUnitWorkspaceService = ({
             cycles: rounds,
             scope: { ...scope, unitKey: key, loadedUnit: { map, unit } }
         });
-        return { ...describeUnits(map, academicYear), unitKey: key, results: { ...packCells(unitResults), cycles: list } };
+        return { ...describeUnits(map, academicYear, req.school), unitKey: key, results: { ...packCells(unitResults), cycles: list } };
     };
 
     return { open };

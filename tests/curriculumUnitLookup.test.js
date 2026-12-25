@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { buildUnitSummaries, getUnitStandards, listCurrentUnits, loadUnitForRequest, assertClassSubjectStaffAccess } from '../services/curriculumLoop/unitLookup.js';
+import { buildUnitSummaries, getUnitStandards, listCurrentUnits, loadUnitForRequest, assertClassSubjectStaffAccess, schoolWeekOf } from '../services/curriculumLoop/unitLookup.js';
 import { normalizeSections } from '../services/curriculum/curriculumMapServiceHelpers.js';
 
 const buildStandard = (overrides = {}) => ({
@@ -192,4 +192,13 @@ test('a department scoped user cannot read another department map', async () => 
         }),
         (error) => error.statusCode === 403
     );
+});
+
+test('the school week is counted from the first day of the year, like the weeks of a unit', () => {
+    const school = { settings: { academicYearDateOverrides: { '2026-2027': { startDate: '2026-08-31', endDate: '2027-06-30' } } } };
+    const weekOn = (date) => schoolWeekOf({ academicYear: '2026-2027', school, now: new Date(date) });
+    assert.equal(weekOn('2026-08-31T08:00:00Z'), 1);
+    assert.equal(weekOn('2026-09-06T08:00:00Z'), 1);
+    assert.equal(weekOn('2026-09-07T08:00:00Z'), 2);
+    assert.equal(weekOn('2026-08-01T08:00:00Z'), 0, 'no unit has started before the year does');
 });
