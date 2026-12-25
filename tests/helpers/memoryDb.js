@@ -351,14 +351,21 @@ export const createMemoryDb = (models) => {
         }
     }
     const startSession = mongoose.startSession;
-    // A failed transaction puts every store back, as the database would.
+    // One transaction at a time, which is how two that touch the same record
+    // end up in the database (the later one runs again). A failed one puts
+    // every store back.
+    let queue = Promise.resolve();
     mongoose.startSession = async () => ({
-        withTransaction: async (run) => {
-            const before = new Map([...stores].map(([name, rows]) => [name, rows.map(plain)]));
-            try { return await run(); } catch (error) {
-                before.forEach((rows, name) => { stores.get(name).splice(0, Infinity, ...rows); });
-                throw error;
-            }
+        withTransaction: (run) => {
+            const turn = queue.then(async () => {
+                const before = new Map([...stores].map(([name, rows]) => [name, rows.map(plain)]));
+                try { return await run(); } catch (error) {
+                    before.forEach((rows, name) => { stores.get(name).splice(0, Infinity, ...rows); });
+                    throw error;
+                }
+            });
+            queue = turn.catch(() => {});
+            return turn;
         },
         endSession: async () => {}
     });

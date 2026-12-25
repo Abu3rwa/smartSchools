@@ -11,7 +11,14 @@ const gameOptionSchema = new mongoose.Schema({
     text: { type: String, required: true, trim: true, maxlength: 500 }
 }, { _id: false });
 
-export const gameItemSchema = new mongoose.Schema({
+// Where a question was copied from, so the same work is never added twice.
+export const questionSourceSchema = new mongoose.Schema({
+    kind: { type: String, enum: ['csv', 'in_app', 'google_form', 'live_lesson'], required: true },
+    workId: { type: String, trim: true, maxlength: 80, default: '' },
+    questionId: { type: String, trim: true, maxlength: 120, default: '' }
+}, { _id: false });
+
+export const gameItemFields = {
     externalId: { type: String, required: true, trim: true, maxlength: 80 },
     // Canonical shared type names. Legacy 'mcq'/'fill_blank' documents are
     // normalized by resolvePracticeQuestionType on every read/write path.
@@ -23,18 +30,27 @@ export const gameItemSchema = new mongoose.Schema({
     acceptedAnswers: { type: [String], default: [] },
     ...objectiveAnswerDefinitionSchemas,
     explanation: { type: String, trim: true, maxlength: 1000, default: '' },
-    skillId: { type: mongoose.Schema.Types.ObjectId, ref: 'GameSkill', required: true },
+    // The school standard this question practises. Questions made before the
+    // standards work only carry a skill.
+    standardId: { type: mongoose.Schema.Types.ObjectId, ref: 'Standard', default: null },
+    skillId: { type: mongoose.Schema.Types.ObjectId, ref: 'GameSkill', default: undefined },
+    passage: { type: String, trim: true, maxlength: 6000, default: undefined },
+    hint: { type: String, trim: true, maxlength: 500, default: undefined },
+    sourceRef: { type: questionSourceSchema, default: undefined },
     difficulty: { type: Number, min: 1, max: 3, default: 2 }
-}, { _id: false });
+};
 
 // Documents written before the canonical type names still hold `mcq`/`fill_blank`.
 // Normalise during validation so any save of a parent document (closing an
 // assignment, archiving a pack, pinning a revision) passes the enum check and
 // repairs the stored value instead of rejecting the whole document.
-gameItemSchema.pre('validate', function canonicalizeLegacyType(next) {
+export function canonicalizeLegacyType(next) {
     if (this.type) this.type = resolvePracticeQuestionType(this.type);
     next();
-});
+}
+
+export const gameItemSchema = new mongoose.Schema(gameItemFields, { _id: false });
+gameItemSchema.pre('validate', canonicalizeLegacyType);
 
 const gameSkillSnapshotSchema = new mongoose.Schema({
     skillId: { type: mongoose.Schema.Types.ObjectId, ref: 'GameSkill', required: true },
@@ -118,7 +134,11 @@ const gamePackSchema = new mongoose.Schema({
         default: 'draft'
     },
     items: { type: [gameItemSchema], default: [] },
-    publishedRevision: { type: gamePackRevisionSchema, default: null }
+    publishedRevision: { type: gamePackRevisionSchema, default: null },
+    // 'publish' packs are the hidden containers one press of Publish makes.
+    // Teachers never see them as packs; they belong to the classes below.
+    origin: { type: String, enum: ['studio', 'publish'], default: 'studio' },
+    classIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Class' }]
 }, { timestamps: true });
 
 gamePackSchema.plugin(tenantIsolationPlugin);
@@ -126,5 +146,6 @@ gamePackSchema.index({ school: 1, key: 1 }, { unique: true });
 gamePackSchema.index({ school: 1, status: 1, owner: 1 });
 gamePackSchema.index({ school: 1, defaultSkillId: 1 });
 gamePackSchema.index({ school: 1, subject: 1, status: 1 });
+gamePackSchema.index({ school: 1, classIds: 1, origin: 1, status: 1 });
 
 export default mongoose.model('GamePack', gamePackSchema);

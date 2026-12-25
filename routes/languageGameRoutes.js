@@ -37,6 +37,21 @@ import {
     startSession
 } from '../controllers/languageGameStudentController.js';
 import { getLeaderboard, setClassLeaderboard } from '../controllers/languageGameLeaderboardController.js';
+import {
+    acceptDraftSuggestions,
+    createDraft,
+    deleteDraft,
+    deletePublishedQuestion,
+    getDraft,
+    publishDraftQuestions,
+    publishedQuestions,
+    teachHome,
+    teachingClasses,
+    teachPrompt,
+    teachTemplate,
+    updateDraftRow,
+    updatePublishedQuestion
+} from '../controllers/skillpathTeacherController.js';
 
 const router = express.Router();
 
@@ -45,7 +60,23 @@ router.use(requireSchoolContext);
 
 const staff = authorize('teacher', 'admin', 'super_admin');
 
-// Teacher authoring
+// The one-step teacher pages: drop a file, check, publish.
+router.get('/teach/classes', staff, teachingClasses);
+router.get('/teach/home', staff, teachHome);
+router.get('/teach/prompt', staff, teachPrompt);
+router.get('/teach/template', staff, teachTemplate);
+router.post('/teach/drafts', staff, createDraft);
+router.get('/teach/drafts/:id', staff, getDraft);
+router.delete('/teach/drafts/:id', staff, deleteDraft);
+router.patch('/teach/drafts/:id/rows/:rowId', staff, updateDraftRow);
+router.post('/teach/drafts/:id/accept-suggestions', staff, acceptDraftSuggestions);
+router.post('/teach/drafts/:id/publish', staff, publishDraftQuestions);
+router.get('/teach/questions', staff, publishedQuestions);
+router.patch('/teach/questions/:packId/:itemId', staff, updatePublishedQuestion);
+router.delete('/teach/questions/:packId/:itemId', staff, deletePublishedQuestion);
+
+// Skills, packs, imports and assignments made before the one-step pages. The
+// app no longer calls these; they stay for browsers that still hold the old app.
 router.get('/skills', staff, listSkills);
 router.post('/skills', staff, createSkill);
 router.patch('/skills/:id', staff, updateSkill);

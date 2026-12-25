@@ -26,7 +26,7 @@ const gameAttemptSchema = new mongoose.Schema({
     pack: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'GamePack',
-        required: true
+        default: null
     },
     itemId: {
         type: String,
@@ -36,8 +36,20 @@ const gameAttemptSchema = new mongoose.Schema({
     skillId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'GameSkill',
-        required: true
+        default: undefined
     },
+    standardId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Standard',
+        default: null
+    },
+    subject: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Subject',
+        default: undefined
+    },
+    // The same question has the same key in every pack and every session.
+    questionKey: { type: String, default: undefined },
     // Client-generated; a transport retry with the same id is the same attempt.
     submissionId: {
         type: String,
@@ -54,6 +66,11 @@ const gameAttemptSchema = new mongoose.Schema({
         type: Boolean,
         required: true
     },
+    // The second try after a hint. It never changes `correct`, which is the
+    // first try and the only one that counts.
+    secondSubmissionId: { type: String, trim: true, maxlength: 80, default: undefined },
+    secondResponse: { type: String, maxlength: 2000, default: undefined },
+    secondCorrect: { type: Boolean, default: undefined },
     firstAttempt: {
         type: Boolean,
         default: true
@@ -68,5 +85,6 @@ gameAttemptSchema.plugin(tenantIsolationPlugin);
 gameAttemptSchema.index({ school: 1, session: 1, itemId: 1 }, { unique: true });
 gameAttemptSchema.index({ school: 1, student: 1, skillId: 1, answeredAt: -1 });
 gameAttemptSchema.index({ school: 1, student: 1, answeredAt: -1 });
+gameAttemptSchema.index({ school: 1, standardId: 1, student: 1, answeredAt: -1 });
 
 export default mongoose.model('GameAttempt', gameAttemptSchema);

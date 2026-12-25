@@ -125,9 +125,11 @@ const assertFieldLengths = (values, limits) => {
 // everyone on staff can see published school-wide packs. Applied in the
 // query so pagination cannot hide accessible packs.
 const packVisibilityQuery = (req) => (isAdmin(req)
-    ? { school: req.schoolId }
+    ? { school: req.schoolId, origin: { $ne: 'publish' } }
     : {
         school: req.schoolId,
+        // The hidden containers of the one-step pages are not packs to edit.
+        origin: { $ne: 'publish' },
         $or: [
             { owner: req.user._id },
             { visibility: 'school', status: 'published' }
@@ -460,7 +462,7 @@ export const listPacks = asyncHandler(async (req, res) => {
 });
 
 export const getPack = asyncHandler(async (req, res) => {
-    const pack = await GamePack.findOne({ _id: req.params.id, school: req.schoolId }).lean();
+    const pack = await GamePack.findOne({ _id: req.params.id, school: req.schoolId, origin: { $ne: 'publish' } }).lean();
     if (!pack) return res.status(404).json({ success: false, message: 'Pack not found.' });
     const authorized = canManage(req, pack) || (pack.visibility === 'school' && pack.status === 'published');
     if (!authorized) return res.status(403).json({ success: false, message: 'This pack is private.' });

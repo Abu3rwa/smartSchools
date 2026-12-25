@@ -266,6 +266,7 @@ app.use("/api/live", express.json({ limit: "3mb" }));
 // SkillPath CSV imports carry up to 5 MiB of text inside JSON; must parse
 // before the 1mb global parser below or the body is rejected early.
 app.use("/api/language-games/import", express.json({ limit: "8mb" }));
+app.use("/api/language-games/teach/drafts", express.json({ limit: "8mb" }));
 app.use("/api/learning-games/admin/upload", express.text({ type: ["text/html", "text/plain", "application/octet-stream"], limit: "6mb" }));
 // Curriculum CSV imports send up to 1 MiB of CSV text inside JSON.
 app.use("/api/curriculum-maps/:mapId/import/csv", express.json({ limit: "3mb" }));
