@@ -20,7 +20,9 @@ export const buildAssessmentExpectation = (assignment, t, locale = 'en-GB') => {
         );
     }
 
-    const questionLimit = Number(practice.questionLimit);
+    // The server knows how many questions it will really ask in a practice.
+    const progress = assignment?.practiceProgress;
+    const questionLimit = Number(progress ? progress.questionCount : practice.questionLimit);
     if (Number.isFinite(questionLimit) && questionLimit > 0) {
         parts.push(t('assessmentExpectation.questions', { value: questionLimit }));
     }

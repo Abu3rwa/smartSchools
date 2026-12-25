@@ -1,5 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { useParams } from 'react-router-dom';
+import SupportLockNotice from '../../../../components/shared/SupportLockNotice';
 import { PRACTICE_WITHDRAWN } from '../../../../store/slices/practiceSlice';
 import usePracticeSessionData from './hooks/usePracticeSessionData';
 import PracticeSessionHeader from './components/PracticeSessionHeader';
@@ -13,7 +15,7 @@ import PracticeResultFeedback from './components/PracticeResultFeedback';
 import PracticeLoadingState from './components/PracticeLoadingState';
 import './PracticeSessionPage.css';
 
-const PracticeSessionPage = () => {
+const PracticeSession = () => {
     const {
         navigate,
         currentQuestion,
@@ -27,6 +29,7 @@ const PracticeSessionPage = () => {
         assignmentInstructions,
         suggestRemediation,
         practiceError,
+        supportLock,
         selectedAnswer,
         setSelectedAnswer,
         shortAnswer,
@@ -70,13 +73,22 @@ const PracticeSessionPage = () => {
                 categoryMeta={gradebookCategoryMeta}
             />
 
-            <StudentGuidanceCard
-                activeQuestionGuidance={activeQuestionGuidance}
-                assignmentInstructions={assignmentInstructions}
-            />
+            {/* There is nothing to answer while the check is locked. */}
+            {!supportLock && (
+                <StudentGuidanceCard
+                    activeQuestionGuidance={activeQuestionGuidance}
+                    assignmentInstructions={assignmentInstructions}
+                />
+            )}
             {generating && !currentQuestion && <PracticeLoadingState />}
 
-            {practiceError && !generating && (
+            {supportLock && !generating && (
+                <div role="status">
+                    <SupportLockNotice supportLock={supportLock} />
+                </div>
+            )}
+
+            {practiceError && !supportLock && !generating && (
                 <PracticeErrorState
                     error={isWithdrawn ? t('session.errors.withdrawn') : practiceError}
                     onRetry={handleGenerate}
@@ -160,6 +172,16 @@ const PracticeSessionPage = () => {
 
         </div>
     );
+};
+
+/**
+ * A locked quick check links to its practice, which changes only the id in the
+ * address. The key starts the page again for the new assignment, so nothing
+ * from the last one stays on screen.
+ */
+const PracticeSessionPage = () => {
+    const { assignmentId } = useParams();
+    return <PracticeSession key={assignmentId} />;
 };
 
 export default PracticeSessionPage;

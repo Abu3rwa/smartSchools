@@ -51,10 +51,7 @@ import {
 import { describeChoiceAnswer } from "../services/assessment/attemptReviewView.js";
 import { isAssessmentResultVisible } from "../services/assessment/resultVisibility.js";
 import { syncGeneralTestGrade } from "../services/generalTestGradebookService.js";
-import {
-  isSupportRecheckLocked,
-  loadSupportLocks,
-} from "../services/curriculumLoop/supportRecheckLock.js";
+import { loadSupportLocks } from "../services/curriculumLoop/supportRecheckLock.js";
 import {
   approveInAppQuizStudent,
   approveSuggestedInAppQuizStudents,
@@ -101,6 +98,7 @@ import {
   loadConsumedAttempts,
   loadPracticeProgress,
   loadPracticeSessions,
+  matchLocksToPractice,
   nextAssessmentQuestion,
   summarizePracticeSessions,
 } from "../services/practicePlan.js";
@@ -111,6 +109,7 @@ import {
   deriveAssessmentKind,
 } from "../utils/assessmentKind.js";
 import { normalizeGradebookCategoryKey } from "../utils/gradebookCategories.js";
+import { isWithinAvailability } from "../utils/practiceAvailability.js";
 
 const DEFAULT_PRACTICE_CONFIG = {
   sessionType: "practice",
@@ -235,15 +234,6 @@ const getAssignmentScopedMasteryMinQuestions = (assignment) => {
   }
 
   return 5;
-};
-
-const isWithinAvailability = (availability) => {
-  if (!availability) return true;
-  const now = new Date();
-  if (availability.startAt && now < new Date(availability.startAt))
-    return false;
-  if (availability.endAt && now > new Date(availability.endAt)) return false;
-  return true;
 };
 
 const calculateTimeRemaining = (session) => {
@@ -1349,21 +1339,30 @@ export const getMyAssignments = asyncHandler(async (req, res) => {
   // finishes the practice it points at. One batched read for the whole page.
   const supportLocks = await loadSupportLocks({
     schoolId: req.schoolId,
-    studentId: student._id,
+    student,
     assignments: practiceableAssignments,
   });
 
+  const practices = practiceableAssignments
+    .map((a) => ({ a, config: getAssignmentPracticeConfig(a) }))
+    .filter(({ config }) => config.sessionType !== "assessment")
+    .map(({ a, config }) => ({
+      id: a._id,
+      questionLimit: config.questionLimit,
+      standardCode: a.standard.code,
+    }));
   const practiceProgress = await loadPracticeProgress({
     schoolId: req.schoolId,
     studentId: student._id,
-    practices: practiceableAssignments
-      .map((a) => ({ a, config: getAssignmentPracticeConfig(a) }))
-      .filter(({ config }) => config.sessionType !== "assessment")
-      .map(({ a, config }) => ({
-        id: a._id,
-        questionLimit: config.questionLimit,
-        standardCode: a.standard.code,
-      })),
+    practices,
+  });
+
+  await matchLocksToPractice({
+    schoolId: req.schoolId,
+    studentId: student._id,
+    locks: supportLocks,
+    practices,
+    progress: practiceProgress,
   });
 
   // Calculate mastery for each assignment
@@ -1529,16 +1528,23 @@ export const generateQuestion = asyncHandler(async (req, res) => {
 
   // A support-pack re-check opens only after the practice is finished. This
   // covers both starting the session and opening an item in it.
-  const recheckLocked = await isSupportRecheckLocked({
+  const supportLocks = await loadSupportLocks({
     schoolId: req.schoolId,
-    assignment,
-    studentId: student._id,
+    student,
+    assignments: [assignment],
   });
-  if (recheckLocked) {
+  const supportLock = supportLocks.get(assignment._id.toString());
+  if (supportLock?.locked) {
+    await matchLocksToPractice({
+      schoolId: req.schoolId,
+      studentId: student._id,
+      locks: supportLocks,
+    });
     return res.status(403).json({
       success: false,
       code: "SUPPORT_RECHECK_LOCKED",
       message: "Opens after your practice",
+      data: { supportLock },
     });
   }
 

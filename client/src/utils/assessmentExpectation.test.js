@@ -77,3 +77,9 @@ test('a distinct close time is shown after the due date', () => {
     assert.ok(parts.some((part) => part.startsWith('assessmentExpectation.due')));
     assert.ok(parts.some((part) => part.startsWith('assessmentExpectation.closes')));
 });
+
+test('a practice tells the number of questions it will really ask', () => {
+    const t = (key, params) => (params ? `${key}:${Object.values(params)}` : key);
+    const assignment = { practiceConfig: { questionLimit: 10 }, practiceProgress: { questionCount: 4 } };
+    assert.deepEqual(buildAssessmentExpectation(assignment, t), ['assessmentExpectation.questions:4']);
+});

@@ -59,7 +59,6 @@
       "start": "ابدأ",
       "supportLocked": "مغلق"
     },
-    "supportLockHint": "يُفتح بعد إكمال التدريب",
     "review": {
       "title": "قائمة المراجعة",
       "dueAndUpcoming": "المستحق الآن: {{due}} · القادم: {{upcoming}}",
@@ -76,6 +75,13 @@
       "title": "المكتمل ({{total}})",
       "allDone": "لقد أنهيت كل ما هو مطلوب منك هنا."
     }
+  },
+  "supportLock": {
+    "finishFirst": "أكمل هذا التدريب أولًا: {{title}}",
+    "progress": "أُنجز {{done}} من {{total}} من الأسئلة",
+    "start": "ابدأ التدريب",
+    "continue": "تابع التدريب",
+    "askTeacher": "هذا التحقق السريع مغلق. اطلب المساعدة من معلمك."
   },
   "results": {
     "title": "نتائج تقييم المعايير",

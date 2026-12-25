@@ -14,6 +14,7 @@ const standardId = "507f1f77bcf86cd799439031";
 const classId = "507f1f77bcf86cd799439061";
 const sessionId = "507f1f77bcf86cd799439071";
 const pendingAttemptId = "507f1f77bcf86cd799439051";
+const practiceId = "507f1f77bcf86cd799439092";
 
 const leanChain = (value) => {
   const proxy = {
@@ -83,7 +84,7 @@ const invoke = async (
     pool = null,
     consumed = [],
     supportLink = null,
-    sessionCompleted = false,
+    practiceSessions = [],
   } = {},
 ) => {
   const captures = { findOneFilter: null, consumedFilter: null, creates: [] };
@@ -110,10 +111,23 @@ const invoke = async (
       supportLink,
     }),
   );
-  t.mock.method(PracticeSession, "exists", async () =>
-    sessionCompleted ? { _id: sessionId } : null,
+  t.mock.method(PracticeSession, "find", () => leanChain(practiceSessions));
+  t.mock.method(StandardAssignment, "find", () =>
+    leanChain([
+      {
+        _id: practiceId,
+        title: "Conjunctions, prepositions, interjections",
+        isActive: true,
+        class: classId,
+        students: [],
+        questionWorkflow: { status: "published" },
+        practiceConfig: { questionLimit: 6 },
+        questions: [{ correctAnswer: "A" }],
+      },
+    ]),
   );
   t.mock.method(StandardQuestionPool, "findOne", () => leanChain(pool));
+  t.mock.method(StandardQuestionPool, "find", () => leanChain([]));
   t.mock.method(StandardsGradebookEntry, "findOne", () => leanChain(null));
   t.mock.method(PracticeAttempt, "calculateMastery", async () => ({
     isMastered: false,
@@ -121,7 +135,6 @@ const invoke = async (
     correctCount: 0,
     percentage: 0,
   }));
-  t.mock.method(PracticeSession, "find", () => leanChain([]));
   t.mock.method(PracticeSession, "findOne", () =>
     leanChain({
       _id: sessionId,
@@ -232,16 +245,49 @@ test("only answered questions are used up; pending rows never are", async (t) =>
   assert.equal(response.body.data.question.attemptNumber, 2);
 });
 
-test("a support re-check refuses to open before its practice is finished", async (t) => {
-  const { response } = await invoke(t, {
+test("a support re-check refuses to open and says which practice opens it", async (t) => {
+  const { response, captures } = await invoke(t, {
     sessionType: "assessment",
     supportLink: {
       reteachCycle: "507f1f77bcf86cd799439091",
-      unlockAfter: "507f1f77bcf86cd799439092",
+      unlockAfter: practiceId,
     },
-    sessionCompleted: false,
+    practiceSessions: [
+      { assignment: practiceId, status: "active", questionsAnswered: 4 },
+    ],
   });
 
   assert.equal(response.statusCode, 403);
   assert.equal(response.body.code, "SUPPORT_RECHECK_LOCKED");
+  assert.deepEqual(response.body.data, {
+    supportLock: {
+      locked: true,
+      practiceAssignmentId: practiceId,
+      practice: {
+        title: "Conjunctions, prepositions, interjections",
+        questionsDone: 4,
+        questionsTotal: 6,
+        canOpen: true,
+      },
+    },
+  });
+  assert.equal(captures.creates.length, 0);
+});
+
+test("a support re-check opens once its practice is finished", async (t) => {
+  const { response } = await invoke(t, {
+    sessionType: "assessment",
+    supportLink: {
+      reteachCycle: "507f1f77bcf86cd799439091",
+      unlockAfter: practiceId,
+    },
+    practiceSessions: [
+      { assignment: practiceId, status: "completed", questionsAnswered: 6 },
+    ],
+    pendingAttempt: buildPendingAttempt(),
+    pool: { questions: [poolQuestion("Pool question one", "A")] },
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.data.status, "question");
 });

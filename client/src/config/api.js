@@ -152,6 +152,12 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    // A quick check that waits for its practice is a next step, not a refusal:
+    // the page names the practice, so no error message pops up over it.
+    if (error.response?.data?.code === "SUPPORT_RECHECK_LOCKED") {
+      return Promise.reject(error);
+    }
+
     if (status === 401 && localStorage.getItem("supportPreview") === "true") {
       return Promise.reject(error);
     }

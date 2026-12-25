@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import logger from "../utils/logger.js";
-import { isSupportRecheckLocked } from "../services/curriculumLoop/supportRecheckLock.js";
+import StandardAssignment from "../models/StandardAssignment.js";
+import StandardQuestionPool from "../models/StandardQuestionPool.js";
+import { loadSupportLocks } from "../services/curriculumLoop/supportRecheckLock.js";
+import { matchLocksToPractice } from "../services/practicePlan.js";
 import {
   answeredAttempt,
   choiceQuestion,
@@ -9,11 +12,26 @@ import {
   fillerQuestion,
   ids,
   practiceSession,
+  query,
   STANDARD_CODE,
 } from "./fixtures/practiceStore.js";
 
 const numbered = (count) =>
   Array.from({ length: count }, (_, index) => choiceQuestion(`Question number ${index + 1}?`));
+
+/** The lock of a quick check that waits for this practice. */
+const readLock = async (t, { store, assignment }) => {
+  t.mock.method(StandardAssignment, "find", () => query([{ ...assignment, class: ids.class, questionWorkflow: { status: "published" } }]));
+  t.mock.method(StandardQuestionPool, "find", () => query([{ ...store.pool, assignment: ids.assignment }]));
+  const student = { _id: ids.student, currentClass: ids.class };
+  const locks = await loadSupportLocks({
+    schoolId: ids.school,
+    student,
+    assignments: [{ _id: "check", supportLink: { unlockAfter: ids.assignment } }],
+  });
+  await matchLocksToPractice({ schoolId: ids.school, studentId: ids.student, locks });
+  return locks.get("check");
+};
 
 /** Opens and answers until the practice ends, and returns the texts shown. */
 const playThrough = async ({ open, answer }, isCorrect = () => true) => {
@@ -64,18 +82,17 @@ test("a pool smaller than the limit ends without a repeat and unlocks its quick 
   const first = await practice.open();
   assert.equal(first.data.session.questionLimit, 3);
 
+  // The locked quick check gives the count the practice screen gives.
+  const waiting = await readLock(t, practice);
+  assert.equal(waiting.locked, true);
+  assert.equal(waiting.practice.questionsDone, 0);
+  assert.equal(waiting.practice.questionsTotal, 3);
+
   const { shown, last } = await playThrough(practice);
   assert.equal(shown.length, 3);
   assert.equal(new Set(shown).size, 3);
   assert.equal(last.status, "session_complete");
-  assert.equal(
-    await isSupportRecheckLocked({
-      schoolId: ids.school,
-      studentId: ids.student,
-      assignment: { supportLink: { unlockAfter: ids.assignment } },
-    }),
-    false,
-  );
+  assert.equal((await readLock(t, practice)).locked, false);
 });
 
 test("a practice whose questions run out after an edit is closed, so its quick check opens", async (t) => {

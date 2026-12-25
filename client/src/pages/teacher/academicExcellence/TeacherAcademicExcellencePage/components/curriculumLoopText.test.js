@@ -13,8 +13,18 @@ const isFilled = (value) => typeof value === 'string' && value.trim().length > 0
 test('the student practice lock label exists in both languages', () => {
   assert.ok(isFilled(enPractice.dashboard.actions.supportLocked), 'en supportLocked is missing');
   assert.ok(isFilled(arPractice.dashboard.actions.supportLocked), 'ar supportLocked is missing');
-  assert.ok(isFilled(enPractice.dashboard.supportLockHint), 'en supportLockHint is missing');
-  assert.ok(isFilled(arPractice.dashboard.supportLockHint), 'ar supportLockHint is missing');
+});
+
+test('the locked quick check notice has every string and placeholder in both languages', () => {
+  for (const key of ['finishFirst', 'progress', 'start', 'continue', 'askTeacher']) {
+    assert.ok(isFilled(enPractice.supportLock[key]), `en supportLock.${key} is missing`);
+    assert.ok(isFilled(arPractice.supportLock[key]), `ar supportLock.${key} is missing`);
+    assert.notEqual(arPractice.supportLock[key], enPractice.supportLock[key], `ar supportLock.${key} is still English`);
+  }
+  for (const { supportLock } of [enPractice, arPractice]) {
+    assert.match(supportLock.finishFirst, /\{\{title\}\}/);
+    assert.match(supportLock.progress, /\{\{done\}\}.*\{\{total\}\}/);
+  }
 });
 
 const PROMPT_KEYS = [

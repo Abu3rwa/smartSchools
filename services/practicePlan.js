@@ -1,8 +1,9 @@
 import PracticeAttempt from '../models/PracticeAttempt.js';
 import PracticeSession from '../models/PracticeSession.js';
+import StandardAssignment from '../models/StandardAssignment.js';
 import StandardQuestionPool from '../models/StandardQuestionPool.js';
 import { uniqueQuestions, wasAskedIn } from '../utils/questionIdentity.js';
-import { findQuestionProblem } from '../utils/questionQuality.js';
+import { findQuestionProblem, withoutCode } from '../utils/questionQuality.js';
 
 /**
  * What a student still has to do in one assignment. The practice screen and the
@@ -142,4 +143,35 @@ export const loadPracticeProgress = async ({ schoolId, studentId, practices = []
             ...(plan.hasUsable ? {} : { isUpdating: true })
         }];
     }));
+};
+
+/**
+ * Gives a locked quick check the same question count as the practice itself.
+ * Whether it is locked is decided before this and never changed here.
+ * The caller passes the practices it already loaded, and their progress.
+ */
+export const matchLocksToPractice = async ({ schoolId, studentId, locks, practices = [], progress = new Map() }) => {
+    const locked = [...locks.values()].filter((lock) => lock.locked && lock.practice);
+    const missingIds = locked.map((lock) => lock.practiceAssignmentId).filter((id) => !progress.has(id));
+    const missing = missingIds.length === 0 ? [] : (await StandardAssignment.find({
+        _id: { $in: missingIds }, school: schoolId
+    }).select('standard practiceConfig.questionLimit').populate('standard', 'code').lean()).map((practice) => ({
+        id: practice._id,
+        questionLimit: practice.practiceConfig?.questionLimit,
+        standardCode: practice.standard?.code
+    }));
+    const allProgress = new Map([
+        ...progress,
+        ...(missing.length === 0 ? [] : await loadPracticeProgress({ schoolId, studentId, practices: missing }))
+    ]);
+    const codes = new Map([...practices, ...missing].map(({ id, standardCode }) => [toId(id), standardCode]));
+
+    for (const { practice, practiceAssignmentId } of locked) {
+        practice.title = withoutCode(practice.title, codes.get(practiceAssignmentId));
+        const counted = allProgress.get(practiceAssignmentId);
+        if (!counted) continue;
+        practice.questionsTotal = counted.questionCount || null;
+        practice.questionsDone = Math.min(counted.answered, counted.questionCount || counted.answered);
+    }
+    return locks;
 };

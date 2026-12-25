@@ -9,7 +9,8 @@ import {
     selectPracticeStudentFirstName, selectPracticeAssignmentInstructions,
     selectPracticeSessionAssignment, selectPracticeSuggestRemediation,
     selectPracticeSessionContext,
-    selectPracticeError,
+    selectPracticeError, selectPracticeSupportLock,
+    SUPPORT_RECHECK_LOCKED,
     clearCurrentQuestion, clearLastResult
 } from '../../../../../store/slices/practiceSlice';
 import gradebookConfigService from '../../../../../services/gradebookConfigService';
@@ -48,6 +49,7 @@ const usePracticeSessionData = () => {
     const suggestRemediation = useSelector(selectPracticeSuggestRemediation);
     const sessionContext = useSelector(selectPracticeSessionContext);
     const practiceError = useSelector(selectPracticeError);
+    const supportLock = useSelector(selectPracticeSupportLock);
     const user = useSelector(selectUser);
 
     const [selectedAnswer, setSelectedAnswer] = useState('');
@@ -180,7 +182,7 @@ const usePracticeSessionData = () => {
             if (result.payload.status !== 'question' && resumeKey) {
                 sessionStorage.removeItem(resumeKey);
             }
-        } else {
+        } else if (result.payload !== SUPPORT_RECHECK_LOCKED) {
             toast.error(t('session.messages.loadFailed'));
         }
     };
@@ -345,6 +347,7 @@ const usePracticeSessionData = () => {
         assignmentInstructions,
         suggestRemediation,
         practiceError,
+        supportLock,
         selectedAnswer,
         setSelectedAnswer,
         shortAnswer,

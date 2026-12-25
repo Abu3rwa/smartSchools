@@ -1,6 +1,8 @@
 import PracticeSession from '../../models/PracticeSession.js';
+import StandardAssignment from '../../models/StandardAssignment.js';
+import { isWithinAvailability } from '../../utils/practiceAvailability.js';
 
-const toId = (value) => (value ? String(value) : '');
+const toId = (value) => (value ? String(value?._id || value) : '');
 
 /**
  * A support-pack re-check stays closed until its practice is finished. The
@@ -10,58 +12,91 @@ const toId = (value) => (value ? String(value) : '');
 
 export const supportPracticeIdFor = (assignment) => toId(assignment?.supportLink?.unlockAfter);
 
-export const isSupportRecheckLocked = async ({
-    schoolId,
-    assignment,
-    studentId,
-    models = { PracticeSession }
-}) => {
-    const practiceId = supportPracticeIdFor(assignment);
-    if (!practiceId) return false;
-    const completed = await models.PracticeSession.exists({
-        school: schoolId,
-        assignment: practiceId,
-        student: studentId,
-        status: 'completed'
-    });
-    return !completed;
+// An empty students list means the whole class.
+const isStudentOnPractice = (practice, student) => {
+    const named = Array.isArray(practice.students) ? practice.students : [];
+    if (named.length > 0) return named.some((id) => toId(id) === toId(student));
+    const classId = toId(student?.currentClass);
+    return Boolean(classId) && classId === toId(practice.class);
+};
+
+const canOpenPractice = (practice, student) => Boolean(
+    practice?.isActive
+    && practice.questionWorkflow?.status === 'published'
+    && isWithinAvailability(practice.practiceConfig?.availability)
+    && isStudentOnPractice(practice, student)
+);
+
+/** What the student is told about the practice. Never questions or answers. */
+const describePractice = ({ practice, session, student }) => {
+    const questionsTotal = Number(practice?.practiceConfig?.questionLimit) || null;
+    const answered = Number(session?.questionsAnswered) || 0;
+    return {
+        title: practice?.title || '',
+        questionsDone: questionsTotal ? Math.min(answered, questionsTotal) : answered,
+        questionsTotal,
+        canOpen: canOpenPractice(practice, student)
+    };
 };
 
 /**
- * Batch form for the student assignment list: one read for every re-check on
- * screen. Returns a map keyed by the re-check assignment id.
+ * The lock of every re-check on the page, keyed by the re-check assignment id.
+ * One read of the sessions, and one of the practices that are still unfinished.
+ * Used by both the assignment list and the question request, so a student is
+ * told the same thing in both places.
  */
 export const loadSupportLocks = async ({
     schoolId,
-    studentId,
+    student,
     assignments = [],
-    models = { PracticeSession }
+    models = { PracticeSession, StandardAssignment }
 }) => {
     const locks = new Map();
-    const practiceIds = [];
-    for (const assignment of assignments) {
-        const practiceId = supportPracticeIdFor(assignment);
-        if (practiceId) practiceIds.push(practiceId);
-    }
-    if (practiceIds.length === 0) return locks;
+    const linked = assignments
+        .map((assignment) => ({ id: toId(assignment), practiceId: supportPracticeIdFor(assignment) }))
+        .filter(({ practiceId }) => practiceId);
+    if (linked.length === 0) return locks;
 
-    const completed = await models.PracticeSession.find({
+    const practiceIds = [...new Set(linked.map(({ practiceId }) => practiceId))];
+    const sessions = await models.PracticeSession.find({
         school: schoolId,
-        student: studentId,
+        student: student._id,
         assignment: { $in: practiceIds },
-        status: 'completed'
-    }).select('assignment').lean();
-    const completedIds = new Set(completed.map((session) => toId(session.assignment)));
+        status: { $in: ['completed', 'active'] }
+    }).select('assignment status questionsAnswered').sort({ createdAt: -1 }).lean();
 
-    for (const assignment of assignments) {
-        const practiceId = supportPracticeIdFor(assignment);
-        if (!practiceId) continue;
-        locks.set(toId(assignment._id), {
-            locked: !completedIds.has(practiceId),
-            practiceAssignmentId: practiceId
+    const completedIds = new Set();
+    const activeSessions = new Map();
+    for (const session of sessions) {
+        const practiceId = toId(session.assignment);
+        if (session.status === 'completed') completedIds.add(practiceId);
+        else if (!activeSessions.has(practiceId)) activeSessions.set(practiceId, session);
+    }
+
+    const lockedPracticeIds = practiceIds.filter((practiceId) => !completedIds.has(practiceId));
+    const practices = lockedPracticeIds.length === 0 ? [] : await models.StandardAssignment.find({
+        _id: { $in: lockedPracticeIds },
+        school: schoolId
+    }).select(
+        'title isActive class students questionWorkflow.status practiceConfig.questionLimit practiceConfig.availability'
+    ).lean();
+    const practicesById = new Map(practices.map((practice) => [toId(practice), practice]));
+
+    for (const { id, practiceId } of linked) {
+        const locked = !completedIds.has(practiceId);
+        locks.set(id, {
+            locked,
+            practiceAssignmentId: practiceId,
+            ...(locked ? {
+                practice: describePractice({
+                    practice: practicesById.get(practiceId),
+                    session: activeSessions.get(practiceId),
+                    student
+                })
+            } : {})
         });
     }
     return locks;
 };
 
-export default isSupportRecheckLocked;
+export default loadSupportLocks;
