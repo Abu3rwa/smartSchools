@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
     academicExcellenceLink,
     classLevels,
+    countUncovered,
     filterByClass,
     listClassFilters,
     prepareNextClass,
@@ -11,6 +12,7 @@ import {
     selectCheckIns,
     selectDoNext,
     selectRounds,
+    splitClassLevels,
     studentNeeds,
     summarizeSupport
 } from './improvementModel.js';
@@ -221,6 +223,47 @@ test('a class without a report card picture has no levels', () => {
     assert.deepEqual(classLevels(classEntry()), {
         levels: { beginning: 0, developing: 0, meets: 0, exceeds: 0 }, scored: 0, therePercent: 0
     });
+});
+
+const reportOf = (beginning, developing, meets, exceeds) => ({
+    levels: { beginning, developing, meets, exceeds }, scored: beginning + developing + meets + exceeds
+});
+
+const social = classEntry({ subjectId: 'soc', subjectName: 'Social Studies', status: 'no_results', report: reportOf(0, 0, 0, 0) });
+
+test('class level: one subject with levels stands apart from those without results', () => {
+    const english = classEntry({ report: reportOf(4, 22, 24, 2) });
+    const { withLevels, withoutResults, failed } = splitClassLevels([social, english]);
+    assert.deepEqual(withLevels.map((item) => [item.entry.subjectId, item.scored, item.therePercent]), [['eng', 52, 50]]);
+    assert.deepEqual(withoutResults.map((entry) => entry.subjectId), ['soc']);
+    assert.deepEqual(failed, []);
+});
+
+test('class level: each class and subject keeps its own percent', () => {
+    const { withLevels } = splitClassLevels([
+        classEntry({ report: reportOf(1, 1, 1, 1) }),
+        classEntry({ subjectId: 'sci', report: reportOf(0, 1, 2, 1) }),
+        classEntry({ classId: 'c2', report: reportOf(9, 1, 0, 0) })
+    ]);
+    assert.deepEqual(withLevels.map((item) => item.therePercent), [50, 75, 0]);
+});
+
+test('class level: no levels at all leaves only the classes without results', () => {
+    const { withLevels, withoutResults } = splitClassLevels([classEntry(), social]);
+    assert.deepEqual(withLevels, []);
+    assert.equal(withoutResults.length, 2);
+});
+
+test('class level: a class that failed to load is not shown as a class without results', () => {
+    const { withLevels, withoutResults, failed } = splitClassLevels([classEntry({ report: reportOf(0, 0, 3, 0) }), failedEntry]);
+    assert.equal(withLevels.length, 1);
+    assert.deepEqual(withoutResults, []);
+    assert.deepEqual(failed, [failedEntry]);
+});
+
+test('students who need more help are counted once across the running rounds', () => {
+    assert.equal(countUncovered([{ uncovered: ['s1', 's2'] }, { uncovered: ['s2', 's3'] }, { uncovered: [] }]), 3);
+    assert.equal(countUncovered([]), 0);
 });
 
 test('the next class follows the class filter', () => {

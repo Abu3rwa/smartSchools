@@ -4,6 +4,7 @@ import {
     buildClassChips,
     buildDaySchedule,
     buildWeekSchedule,
+    getDayState,
     getInitial,
     getNextClass,
     getPerformanceTone,
@@ -181,4 +182,50 @@ test('getInitial takes the first character and survives an empty name', () => {
     assert.equal(getInitial('ليلى'), 'ل');
     assert.equal(getInitial(''), '—');
     assert.equal(getInitial(null), '—');
+});
+
+const dayRow = (classId, startTime, endTime) => ({ class: { _id: classId }, startTime, endTime });
+
+/** The day line as the page asks for it: `next` follows the chosen class. */
+const dayStateAt = (nowMinutes, { rows = [], classId = '', ...load } = {}) => getDayState({
+    loading: false,
+    error: null,
+    ...load,
+    next: getNextClass(classId ? rows.filter((row) => row.class._id === classId) : rows, nowMinutes),
+    todaySchedule: rows,
+    classId
+});
+
+const dayRows = [dayRow('c1', '07:30', '08:15'), dayRow('c2', '09:10', '09:55')];
+
+test('the day line waits for the timetable, and says when it failed', () => {
+    assert.equal(dayStateAt(400, { loading: true }), 'loading');
+    assert.equal(dayStateAt(400, { loading: true, error: 'offline' }), 'loading');
+    assert.equal(dayStateAt(400, { error: 'offline' }), 'error');
+});
+
+test('the day line shows the next class, or the one running now', () => {
+    assert.equal(dayStateAt(7 * 60, { rows: dayRows }), 'next');
+    assert.equal(dayStateAt(7 * 60 + 40, { rows: dayRows }), 'now');
+    assert.equal(dayStateAt(7 * 60, { rows: dayRows, classId: 'c2' }), 'next');
+    assert.equal(dayStateAt(9 * 60 + 20, { rows: dayRows, classId: 'c2' }), 'now');
+});
+
+test('the day line shows a class without times as the next one', () => {
+    assert.equal(dayStateAt(600, { rows: [dayRow('c1', null, null)] }), 'next');
+});
+
+test('the day line says when there are no classes at all today', () => {
+    assert.equal(dayStateAt(600), 'no_classes');
+    assert.equal(dayStateAt(600, { classId: 'c1' }), 'no_classes');
+});
+
+test('the day line says when only the chosen class has no more classes', () => {
+    assert.equal(dayStateAt(8 * 60 + 30, { rows: dayRows, classId: 'c1' }), 'none_for_class');
+    assert.equal(dayStateAt(7 * 60, { rows: dayRows, classId: 'c3' }), 'none_for_class');
+});
+
+test('the day line says when the teaching day is complete', () => {
+    assert.equal(dayStateAt(10 * 60, { rows: dayRows }), 'day_done');
+    assert.equal(dayStateAt(9 * 60, { rows: [dayRows[0]], classId: 'c1' }), 'day_done');
 });

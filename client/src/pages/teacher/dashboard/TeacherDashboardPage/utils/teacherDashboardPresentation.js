@@ -130,6 +130,21 @@ export const getNextClass = (rows = [], nowMinutes) => {
     };
 };
 
+const isOtherClass = (row, classId) => String(row.class?._id || '') !== classId;
+
+/**
+ * What the one-line day bar says. `next` is the next or running class of the
+ * chosen class, or of the whole day when `classId` is empty.
+ */
+export const getDayState = ({ loading, error, next, todaySchedule = [], classId = '' }) => {
+    if (loading) return 'loading';
+    if (error) return 'error';
+    if (next) return next.live ? 'now' : 'next';
+    if (todaySchedule.length === 0) return 'no_classes';
+    if (classId && todaySchedule.some((row) => isOtherClass(row, classId))) return 'none_for_class';
+    return 'day_done';
+};
+
 export const buildClassChips = (assignedClasses = [], limit = 4) => {
     const seen = new Set();
     const chips = [];
