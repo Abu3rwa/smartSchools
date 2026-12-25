@@ -232,7 +232,55 @@
     "scoreBadge": "النتيجة {{correct}}/{{total}}",
     "viewLabel": "اعرض كـ",
     "bookView": "كتاب",
-    "listView": "قائمة"
+    "listView": "قائمة",
+    "bookTitle": "كتاب قراءاتي",
+    "loading": "جارٍ تحميل قراءاتك",
+    "wasDue": "كان موعده {{date}}",
+    "lead": {
+      "page": "تابع القراءة. أنت في الصفحة {{page}} من {{total}}.",
+      "continue": "تابع القراءة. لقد بدأت هذا الفصل.",
+      "start": "اقرأ هذا الفصل الآن.",
+      "readAloud": "أنهيت كل الفصول. اقرأ هذا الفصل بصوت عالٍ."
+    },
+    "action": {
+      "continue": "تابع القراءة",
+      "start": "ابدأ القراءة",
+      "readAloud": "اقرأ بصوت عالٍ",
+      "seeAnswers": "شاهد إجاباتي",
+      "readAgain": "اقرأه مرة أخرى"
+    },
+    "stepsLabel": "خطوات هذه القراءة",
+    "steps": {
+      "read": "اقرأ",
+      "think": "فكّر",
+      "check": "تحقّق",
+      "aloud": "اقرأ بصوت عالٍ"
+    },
+    "stepDone": "تم",
+    "notDone": "لم يتم بعد",
+    "inProgress": "قيد القراءة",
+    "parts": "{{done}} من {{total}} أجزاء",
+    "questions_zero": "لا أسئلة",
+    "questions_one": "سؤال واحد",
+    "questions_two": "سؤالان",
+    "questions_few": "{{count}} أسئلة",
+    "questions_many": "{{count}} سؤالًا",
+    "questions_other": "{{count}} سؤال",
+    "finishedTitle": "أنهيت كل الفصول",
+    "waitingTitle": "الفصل التالي لم يُفتح بعد",
+    "nextShowsHere": "سيظهر الفصل التالي هنا.",
+    "status": {
+      "new": "جديد",
+      "inProgress": "أقرؤه الآن",
+      "completed": "مكتمل",
+      "locked": "مغلق"
+    },
+    "scoreLine": "النتيجة: {{correct}} من {{total}}",
+    "aloudLine": "القراءة بصوت عالٍ: {{done}} من {{total}}",
+    "nextChapter": "الفصل التالي",
+    "noTitle": "هذا الفصل",
+    "teacherOpens": "معلمك سيفتحه.",
+    "notOpen": "لم يُفتح بعد"
   },
   "book": {
     "title": "كتاب القراءة",

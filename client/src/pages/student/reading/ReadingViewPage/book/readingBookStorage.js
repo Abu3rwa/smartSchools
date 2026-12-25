@@ -33,3 +33,21 @@ export const writeLastPage = (assignmentId, pageIndex) => {
   if (!assignmentId || !Number.isInteger(pageIndex) || pageIndex < 0) return;
   write(`${LAST_PAGE_PREFIX}${assignmentId}`, String(pageIndex));
 };
+
+// Chromebooks are shared, so a student's place carries their id. It also keeps the
+// number of pages, because the page alone cannot say "Page 2 of 6".
+const placeKey = (assignmentId, studentId) => `${LAST_PAGE_PREFIX}${assignmentId}.${studentId}`;
+
+/** The student's place on this device: { page, total }, page counted from 1, or null. */
+export const readReadingPlace = (assignmentId, studentId) => {
+  if (!assignmentId || !studentId) return null;
+  const [page, total] = String(read(placeKey(assignmentId, studentId)) || '').split('/').map(Number);
+  if (!Number.isInteger(page) || !Number.isInteger(total) || page < 1 || page > total) return null;
+  return { page, total };
+};
+
+export const writeReadingPlace = (assignmentId, studentId, { page, total } = {}) => {
+  if (!assignmentId || !studentId) return;
+  if (!Number.isInteger(page) || !Number.isInteger(total) || page < 1 || page > total) return;
+  write(placeKey(assignmentId, studentId), `${page}/${total}`);
+};
