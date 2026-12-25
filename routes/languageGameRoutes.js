@@ -39,6 +39,7 @@ import {
     startToday
 } from '../controllers/languageGameStudentController.js';
 import { getLeaderboard, setClassLeaderboard } from '../controllers/languageGameLeaderboardController.js';
+import { getSchoolOverview, patchSchoolRules } from '../controllers/skillpathSchoolController.js';
 import {
     acceptDraftSuggestions,
     createDraft,
@@ -80,6 +81,11 @@ router.post('/teach/drafts/:id/publish', staff, publishDraftQuestions);
 router.get('/teach/questions', staff, publishedQuestions);
 router.patch('/teach/questions/:packId/:itemId', staff, updatePublishedQuestion);
 router.delete('/teach/questions/:packId/:itemId', staff, deletePublishedQuestion);
+
+// The whole school: classes and rules.
+const schoolAdmin = authorize('admin', 'super_admin');
+router.get('/school/overview', schoolAdmin, getSchoolOverview);
+router.patch('/school/rules', schoolAdmin, patchSchoolRules);
 
 // Skills, packs, imports and assignments made before the one-step pages. The
 // app no longer calls these; they stay for browsers that still hold the old app.

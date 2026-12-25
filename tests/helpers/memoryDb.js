@@ -326,7 +326,11 @@ export const createMemoryDb = (models) => {
             findOne: (query) => queryFor(model, () => filter(query), { single: true }),
             findById: (id) => queryFor(model, () => filter({ _id: id }), { single: true }),
             exists: async (query) => { const [row] = filter(query); return row ? { _id: row._id } : null; },
-            countDocuments: async (query) => filter(query).length,
+            countDocuments: (query) => {
+                const run = async () => filter(query).length;
+                const counted = { setOptions: () => counted, then: (resolve, reject) => run().then(resolve, reject) };
+                return counted;
+            },
             distinct: async (path, query) => [...new Map(filter(query).flatMap((row) => valuesAt(row, path)).filter((value) => value !== undefined && !Array.isArray(value)).map((value) => [String(value), value])).values()],
             create: async (input) => {
                 if (Array.isArray(input)) { const out = []; for (const entry of input) out.push(hydrate(model, await insert(model, entry))); return out; }

@@ -12,6 +12,7 @@ import TeacherPeriodAssignment from '../models/TeacherPeriodAssignment.js';
 import GameProfile from '../models/GameProfile.js';
 import GameRewardEvent from '../models/GameRewardEvent.js';
 import GameClassSetting from '../models/GameClassSetting.js';
+import GameSchoolSetting from '../models/GameSchoolSetting.js';
 import SchoolCalendarConfig from '../models/SchoolCalendarConfig.js';
 import { invalidateSchoolFeatureContext } from '../middleware/featureGate.js';
 import { getLeaderboard, setClassLeaderboard } from '../controllers/languageGameLeaderboardController.js';
@@ -204,7 +205,8 @@ const stubBoard = (t, { board = BOARD_ROWS, previous = [], setting = null, roste
     t.mock.method(Student, 'find', (query) => chain(query.$or ? roster : NAMES));
     t.mock.method(GameProfile, 'find', () => chain([{ student: STUDENT, streakWeeks: 2 }]));
     t.mock.method(GameClassSetting, 'findOne', () => chain(setting));
-    t.mock.method(Class, 'findOne', () => chain({ _id: CLASS, classTeacher: TEACHER_PROFILE }));
+    t.mock.method(GameSchoolSetting, 'findOne', () => chain(null));
+    t.mock.method(Class, 'findOne', () => chain({ _id: CLASS, classTeacher: TEACHER_PROFILE, createdAt: new Date('2026-09-01') }));
     t.mock.method(SchoolCalendarConfig, 'findOne', () => chain({ timezone: 'UTC' }));
     return calls;
 };

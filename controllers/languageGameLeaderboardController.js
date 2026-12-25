@@ -9,6 +9,7 @@ import GameRewardEvent from '../models/GameRewardEvent.js';
 import GameClassSetting from '../models/GameClassSetting.js';
 import SchoolCalendarConfig from '../models/SchoolCalendarConfig.js';
 import { DEFAULT_SCHOOL_TIMEZONE, resolveTimeZone } from '../utils/schoolTimezone.js';
+import { leaderboardIsOn, loadSchoolRules } from '../services/skillpath/schoolRules.js';
 import { getTeacherClassIds, resolveTeacherProfile } from '../helpers/teacherScoping.js';
 import {
     accuracyFor,
@@ -65,12 +66,13 @@ export const getLeaderboard = asyncHandler(async (req, res) => {
     }
 
     let classId = null;
+    let classDoc = null;
     if (scope === 'class') {
         classId = String(req.query.classId || '').trim();
         if (!mongoose.isValidObjectId(classId)) {
             return res.status(400).json({ success: false, message: 'Choose a class.' });
         }
-        const classDoc = await Class.findOne({ _id: classId, school: req.schoolId }).select('_id').lean();
+        classDoc = await Class.findOne({ _id: classId, school: req.schoolId }).select('_id createdAt').lean();
         if (!classDoc) return res.status(404).json({ success: false, message: 'Class not found.' });
     }
 
@@ -96,12 +98,12 @@ export const getLeaderboard = asyncHandler(async (req, res) => {
         }
     }
 
-    if (scope === 'class') {
-        const setting = await GameClassSetting.findOne({ school: req.schoolId, class: classId }).lean();
-        if (setting && setting.leaderboardEnabled === false) {
-            return unavailable(res, 'class_disabled', { scope, window });
-        }
-    }
+    const rules = await loadSchoolRules(req.schoolId);
+    const classSetting = scope === 'class'
+        ? await GameClassSetting.findOne({ school: req.schoolId, class: classId }).lean()
+        : null;
+    const isOn = scope === 'class' ? leaderboardIsOn({ rules, classSetting, classDoc }) : rules.leaderboard !== false;
+    if (!isOn) return unavailable(res, 'class_disabled', { scope, window });
 
     const now = new Date();
     const timeZone = await schoolTimeZone();
