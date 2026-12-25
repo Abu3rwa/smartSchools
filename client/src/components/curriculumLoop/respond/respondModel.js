@@ -49,11 +49,20 @@ export const toEntries = (questions, source) => (questions || []).map(({ reason 
 
 export const toQuestions = (entries) => entries.map((entry) => entry.question);
 
-export const splitReady = ({ questions, practiceTarget, checkTarget }) => {
+/** Questions these students already met in SkillPath, by their words. */
+export const seenTexts = (texts) => new Set((texts || []).map((text) => clean(text).toLowerCase()));
+const isSeen = (entry, seen) => seen.has(clean(entry.question.questionText).toLowerCase());
+
+/**
+ * A quick check only shows new questions, so anything met in SkillPath can be
+ * practised again but never lands in the check.
+ */
+export const splitReady = ({ questions, practiceTarget, checkTarget, seen = new Set(), checkOnly = false }) => {
     const entries = toEntries(questions, 'ready');
+    const usable = checkOnly ? entries.filter((entry) => !isSeen(entry, seen)) : entries;
     return {
-        practice: entries.slice(0, practiceTarget),
-        check: entries.slice(practiceTarget, practiceTarget + checkTarget)
+        practice: usable.slice(0, practiceTarget),
+        check: usable.slice(practiceTarget).filter((entry) => !isSeen(entry, seen)).slice(0, checkTarget)
     };
 };
 
@@ -262,13 +271,14 @@ const hasRepeats = (practice, check) => {
 };
 
 /** Why Send is not possible yet, as a text key; empty when everything is ready. */
-export const sendProblem = ({ tickedCount, practice, check, wantsCheck, blocked, checkBlocked }) => {
+export const sendProblem = ({ tickedCount, practice, check, wantsCheck, blocked, checkBlocked, seen = new Set(), checkOnly = false }) => {
     if (tickedCount === 0) return 'chooseStudent';
     if (blocked) return blocked;
     if (wantsCheck && checkBlocked) return checkBlocked;
     if (practice.length === 0) return 'addQuestions';
     if (wantsCheck && check.length === 0) return 'addCheckQuestions';
     if (wantsCheck && hasRepeats(practice, check)) return 'repeated';
+    if ((checkOnly ? practice : wantsCheck ? check : []).some((entry) => isSeen(entry, seen))) return 'seenInSkillpath';
     if (practice.length > MAX_QUESTIONS || (wantsCheck && check.length > MAX_QUESTIONS)) return 'tooMany';
     return '';
 };
@@ -303,6 +313,7 @@ const KNOWN_ERRORS = [
     'RESPOND_INVALID_QUESTION',
     'RESPOND_WEAK_QUESTION',
     'RESPOND_REPEATED_QUESTION',
+    'RESPOND_SEEN_IN_SKILLPATH',
     'RESPOND_LIVE_QUESTION',
     'RESPOND_TEACHING_SHOWS_CODE',
     'RETEACH_CYCLE_UNKNOWN_STUDENT'

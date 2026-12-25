@@ -131,7 +131,7 @@ export const Field = ({ id, badge = null }) => {
           <>
             <span className="ae-set-number">
               <NumberInput id={id} controlId={uid} describedBy={describedBy} disabled={disabled} />
-              <span className="ae-set-unit">{t(`settings.units.${field.unit}`)}</span>
+              {field.unit && <span className="ae-set-unit">{t(`settings.units.${field.unit}`)}</span>}
             </span>
             <span className="ae-set-range">{t("settings.range", { min: field.min, max: field.max })}</span>
             <FieldError id={id} errorId={errorId} />

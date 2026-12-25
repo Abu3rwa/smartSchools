@@ -57,6 +57,7 @@
     "noAccountLesson_other": "{{count}} students have no app account and cannot join: {{names}}"
   },
   "question": {
+    "seenInSkillpath": "Your students already met some of the ready questions in SkillPath, so the check needs new ones. Add a few here.",
     "practice": "Questions",
     "check": "Quick check questions",
     "answer": "Answer:",
@@ -287,6 +288,7 @@
     "addQuestions": "Add questions first",
     "addCheckQuestions": "Add quick check questions first",
     "repeated": "The check repeats a practice question",
+    "seenInSkillpath": "The check has a question from SkillPath",
     "tooMany": "Too many questions",
     "chooseSkill": "Choose a skill",
     "loading": "Getting questions…",
@@ -308,6 +310,7 @@
     "RESPOND_INVALID_QUESTION": "One question cannot be marked. Open the questions and check their answers.",
     "RESPOND_WEAK_QUESTION": "One question shows a standard code, uses stock wording or asks nothing. Edit or remove it, then send again.",
     "RESPOND_REPEATED_QUESTION": "The quick check repeats a practice question. Change or remove it, then send again.",
+    "RESPOND_SEEN_IN_SKILLPATH": "Students already met one of the quick check questions in SkillPath. Change or remove it, then send again.",
     "RESPOND_TEACHING_SHOWS_CODE": "The explanation or example shows a standard code. Use plain words, then save again.",
     "RESPOND_LIVE_QUESTION": "One question is too long for a live lesson. Shorten it or remove it.",
     "RETEACH_CYCLE_UNKNOWN_STUDENT": "One of these students has left the class. Close this window and open it again."

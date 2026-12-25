@@ -58,6 +58,7 @@ import { withoutTarget } from '../utils/pageLink';
 import { buildSinceLastLook } from '../utils/sinceLastLook';
 import curriculumLoopService from '../../../../../services/curriculumLoopService';
 import { copyPromptText } from '../utils/standardPrompt';
+import { practiceNoteKey, practiceOf } from '../utils/skillpathPractice';
 
 const ErrorState = ({ message, onRetry, t }) => (
   <div className="ae-state ae-state-error" role="alert">
@@ -282,6 +283,10 @@ const UnitResultsTab = ({
   const hiddenSet = useMemo(() => new Set(hiddenStrands), [hiddenStrands]);
   const practiceOnlyIds = useMemo(() => practiceOnlyStandardIds(cells), [cells]);
   const hidePracticeOnly = levelMode === 'reported' && !showPracticeOnly;
+  const practiceByCell = useMemo(() => new Map((results?.cells || [])
+    .filter((cell) => cell.skillpath)
+    .map((cell) => [`${cell.studentId}:${cell.standardId}`, practiceOf(cell)])), [results?.cells]);
+
   const gridModel = useMemo(() => buildGridRows({
     students,
     standards,
@@ -990,7 +995,7 @@ const UnitResultsTab = ({
       );
     }
 
-    return narrow ? (
+    const table = narrow ? (
       <MasteryCardList
         rows={gridModel.rows}
         standards={gridModel.visibleStandards}
@@ -1024,6 +1029,12 @@ const UnitResultsTab = ({
         lastResultDates={lastResultDates}
         language={i18n.language}
       />
+    );
+    return (
+      <>
+        {table}
+        <p className="ae-practice-note">{t(practiceNoteKey(results?.teachingStatus))}</p>
+      </>
     );
   };
 
@@ -1173,6 +1184,7 @@ const UnitResultsTab = ({
           narrow={narrow}
           cards={queueCards}
           students={students}
+          practiceFor={(studentId, standardId) => practiceByCell.get(`${studentId}:${standardId}`)}
           units={units || []}
           currentUnitKey={currentUnitKey}
           homeUnits={homeUnits}

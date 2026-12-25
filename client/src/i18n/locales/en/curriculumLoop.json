@@ -837,6 +837,23 @@
       "shown_few": "Showing {{count}} standards with practice only",
       "shown_many": "Showing {{count}} standards with practice only",
       "shown_other": "Showing {{count}} standards with practice only"
+    },
+    "skillpath": {
+      "column": "SkillPath practice",
+      "none": "No practice yet",
+      "few": "too few answers for a percent",
+      "right": "{{percent}}% right first time",
+      "inChip": "SkillPath: {{text}}",
+      "hint": "Free practice on the standards shown, in the period shown.",
+      "note": "Free SkillPath practice does not change the status unless your school turns that on in settings. It never changes the report level. Practice you give counts on the first try only.",
+      "noteCounts": "Your school counts free SkillPath practice in the status, with a small weight and only beside real work. It never changes the report level. Practice you give counts on the first try only.",
+      "questions_zero": "{{count}} questions",
+      "questions_one": "{{count}} question",
+      "questions_two": "{{count}} questions",
+      "questions_few": "{{count}} questions",
+      "questions_many": "{{count}} questions",
+      "questions_other": "{{count}} questions",
+      "joined": "{{done}}, {{how}}"
     }
   },
   "responses": {
@@ -1236,7 +1253,9 @@
         "liveOff": "No effect now: live lesson answers are not used above."
       },
       "periodHeading": "Time period",
-      "periodHelp": "Semester dates come from School Settings, Gradebook Config."
+      "periodHelp": "Semester dates come from School Settings, Gradebook Config.",
+      "skillpathHeading": "SkillPath practice",
+      "skillpathHelp": "Free practice students choose themselves. It never changes report levels, and it never makes a status on its own."
     },
     "teaching": {
       "currentHeading": "How it works now",
@@ -1331,7 +1350,9 @@
       "roundsBeforeFlag": "Support rounds before a flag",
       "flagReminderDays": "Remind about an open flag after",
       "escalateToCoordinator": "Send open flags to a coordinator",
-      "escalateAfterDays": "Send to the coordinator after"
+      "escalateAfterDays": "Send to the coordinator after",
+      "skillpathCounts": "Count free practice in teaching status",
+      "skillpathWeight": "Weight of free practice"
     },
     "fullFields": {
       "teachingNotYet": "Teaching status, Not yet below",
@@ -1361,7 +1382,9 @@
       "wholeClassMinStudents": "In a smaller class, every student must be assessed.",
       "weightQuestionTypes": "Also applies to true or false, because these are easier to guess.",
       "preChecks": "Short checks given before teaching starts.",
-      "standardsPeriod": "Teachers can still switch between the full year and each semester."
+      "standardsPeriod": "Teachers can still switch between the full year and each semester.",
+      "skillpathCounts": "Off to start with. Practice a teacher gives always counts on the first try, whatever you choose here.",
+      "skillpathWeight": "1 is as much as a question in class work. 0.5 is half of that."
     },
     "disabled": {
       "latestWeight": "Only used with “Recent scores count more”.",
@@ -1370,7 +1393,9 @@
       "teacherViewDefault": "Turn on the setting above to use this.",
       "roundCloseSharePercent": "Only used when a share of students must meet.",
       "escalateAfterDays": "Turn on the coordinator setting to use this.",
-      "sourceWeights": "Turn this source on to set its weight."
+      "sourceWeights": "Turn this source on to set its weight.",
+      "skillpathCounts": "Not available, because the new scoring is off. Turn it on under Scoring version first.",
+      "skillpathWeight": "Turn on the setting above to set its weight."
     },
     "options": {
       "countMode": {

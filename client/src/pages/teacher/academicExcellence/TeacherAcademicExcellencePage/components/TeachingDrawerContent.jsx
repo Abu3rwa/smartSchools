@@ -20,6 +20,7 @@ import {
   promptGroupFor,
   trendSeries
 } from '../utils/teachingDrawer';
+import { practiceOf, practiceSentence } from '../utils/skillpathPractice';
 import './TeachingDrawer.css';
 
 const isRtl = (language) => (typeof document !== 'undefined' && document.documentElement.dir
@@ -187,6 +188,12 @@ const TeachingDrawerContent = ({
         reported={cell?.reported || null}
         language={language}
       />
+
+      {practiceOf(cell).answered > 0 && (
+        <p className="ae-drawer-muted ae-drawer-practice">
+          {t('unitResults.skillpath.column')}: {practiceSentence(practiceOf(cell), t)}
+        </p>
+      )}
 
       {gap && (
         <details className="ae-td-more ae-td-gap">

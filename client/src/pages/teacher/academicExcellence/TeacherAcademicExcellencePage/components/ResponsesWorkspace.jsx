@@ -97,6 +97,7 @@ const ResponsesWorkspace = ({
   narrow,
   cards = [],
   students = [],
+  practiceFor,
   units = [],
   currentUnitKey = '',
   homeUnits,
@@ -357,6 +358,7 @@ const ResponsesWorkspace = ({
           standard={standard}
           summary={summary}
           students={students}
+          practiceFor={practiceFor ? (studentId) => practiceFor(studentId, standard.id) : undefined}
           t={t}
           cycle={cycle}
           lane={lane}

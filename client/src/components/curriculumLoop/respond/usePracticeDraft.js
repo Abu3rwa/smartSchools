@@ -3,6 +3,7 @@ import curriculumLoopService from '../../../services/curriculumLoopService';
 import {
     createKey,
     missingCount,
+    seenTexts,
     sendProblem,
     shareOut,
     splitReady,
@@ -15,9 +16,10 @@ const NOTHING = [];
 /**
  * One practice being prepared for one skill: who gets it and which questions.
  * Nothing is saved until `send`. The send key stays the same for this window, so
- * a second try can never create a second practice.
+ * a second try can never create a second practice. With `checkOnly` the questions
+ * are a quick check, so none of them may be known from SkillPath.
  */
-const usePracticeDraft = ({ scope, students, wantsCheck, sizes = null, tickAll = false, roundId = '', purpose = '' }) => {
+const usePracticeDraft = ({ scope, students, wantsCheck, sizes = null, tickAll = false, roundId = '', purpose = '', checkOnly = false }) => {
     const [attempt, setAttempt] = useState(0);
     const [loaded, setLoaded] = useState({ attempt: -1, preview: null, error: false });
     const [choices, setChoices] = useState(NOTHING);
@@ -37,7 +39,9 @@ const usePracticeDraft = ({ scope, students, wantsCheck, sizes = null, tickAll =
                 const ready = splitReady({
                     questions: preview.readyQuestions,
                     practiceTarget: practiceCount,
-                    checkTarget: preview.checkLimitReached ? 0 : recheckCount
+                    checkTarget: preview.checkLimitReached ? 0 : recheckCount,
+                    seen: seenTexts(preview.seenInSkillpath),
+                    checkOnly
                 });
                 setChoices(toStudentChoices({ students, preview, tickAll }));
                 setPractice(ready.practice);
@@ -46,7 +50,7 @@ const usePracticeDraft = ({ scope, students, wantsCheck, sizes = null, tickAll =
             })
             .catch(() => { if (!cancelled) setLoaded({ attempt, preview: null, error: true }); });
         return () => { cancelled = true; };
-    }, [scope, students, attempt, sizes, tickAll, roundId, purpose]);
+    }, [scope, students, attempt, sizes, tickAll, roundId, purpose, checkOnly]);
 
     const isCurrent = loaded.attempt === attempt;
     const preview = isCurrent ? loaded.preview : null;
@@ -62,6 +66,8 @@ const usePracticeDraft = ({ scope, students, wantsCheck, sizes = null, tickAll =
         () => [...practice, ...check].map((entry) => entry.question.questionText),
         [practice, check]
     );
+
+    const seen = useMemo(() => seenTexts(preview?.seenInSkillpath), [preview]);
 
     const change = (apply) => (value) => {
         setChanged(true);
@@ -114,8 +120,10 @@ const usePracticeDraft = ({ scope, students, wantsCheck, sizes = null, tickAll =
         missing: missingCount({ practice, check, practiceTarget, checkTarget }),
         changed: changed || Boolean(blocked) || Boolean(checkBlocked),
         problem: sendProblem({
-            tickedCount: ticked.length, practice, check, wantsCheck: usesCheck, blocked, checkBlocked
+            tickedCount: ticked.length, practice, check, wantsCheck: usesCheck, blocked, checkBlocked, seen, checkOnly
         }),
+        // Too few new questions are left for the check, and SkillPath is why.
+        checkShortOfNew: seen.size > 0 && (checkOnly ? practice.length < practiceTarget : usesCheck && check.length < checkTarget),
         setPractice: change(setPractice),
         setCheck: change(setCheck),
         addToPractice,

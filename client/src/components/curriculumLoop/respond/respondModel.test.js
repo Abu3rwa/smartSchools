@@ -18,6 +18,7 @@ import {
     removeChoice,
     sendProblem,
     shareOut,
+    seenTexts,
     splitReady,
     toEntries,
     toQuestions,
@@ -39,6 +40,21 @@ test('ready questions fill the practice first, then the quick check', () => {
     const { practice, check } = splitReady({ questions: many(8), practiceTarget: 6, checkTarget: 4 });
     assert.deepEqual([practice.length, check.length], [6, 2]);
     assert.equal(missingCount({ practice, check, practiceTarget: 6, checkTarget: 4 }), 2);
+});
+
+test('questions met in SkillPath can be practised again but never land in the quick check', () => {
+    const seen = seenTexts(['q1', ' Q7 ', 'Q8']);
+    const { practice, check } = splitReady({ questions: many(10), practiceTarget: 5, checkTarget: 4, seen });
+    assert.deepEqual(texts(practice), ['Q1', 'Q2', 'Q3', 'Q4', 'Q5']);
+    assert.deepEqual(texts(check), ['Q6', 'Q9', 'Q10']);
+    assert.deepEqual(texts(splitReady({ questions: many(4), practiceTarget: 4, checkTarget: 0, seen, checkOnly: true }).practice), ['Q2', 'Q3', 'Q4']);
+
+    const ready = { tickedCount: 1, practice, check, wantsCheck: true, blocked: '', checkBlocked: '', seen };
+    assert.equal(sendProblem(ready), '');
+    const [known] = toEntries([choiceQuestion('Q8')], 'ready');
+    assert.equal(sendProblem({ ...ready, check: [known] }), 'seenInSkillpath');
+    assert.equal(sendProblem({ ...ready, practice: [known], check: [], wantsCheck: false }), '');
+    assert.equal(sendProblem({ ...ready, practice: [known], check: [], wantsCheck: false, checkOnly: true }), 'seenInSkillpath');
 });
 
 test('new questions are shared out, and extra ones become practice', () => {

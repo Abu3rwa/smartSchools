@@ -14,7 +14,7 @@ const CheckSheet = ({ target, onClose, onSent, onSeeDetails }) => {
     const { t } = useTranslation('respond');
     const draft = usePracticeDraft({
         scope: target.scope, students: target.students, wantsCheck: false, sizes: CHECK_ONLY, tickAll: true,
-        roundId: target.roundId
+        roundId: target.roundId, checkOnly: true
     });
     const [sending, setSending] = useState(false);
     const [failure, setFailure] = useState('');
@@ -58,6 +58,7 @@ const CheckSheet = ({ target, onClose, onSent, onSeeDetails }) => {
             {isReady && (
                 <>
                     <p>{t('check.text')}</p>
+                    {draft.checkShortOfNew && <p className="rs-hint" role="note">{t('question.seenInSkillpath')}</p>}
                     <QuestionsEditor
                         title={t('question.check')}
                         entries={draft.practice}

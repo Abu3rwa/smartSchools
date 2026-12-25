@@ -91,6 +91,7 @@ const PracticeSheet = ({ target, onClose, onSent, onSeeDetails }) => {
                     >
                         <details className="rs-more" open={draft.check.length === 0 || undefined}>
                             <summary>{t('options.seeCheck', { count: draft.check.length })}</summary>
+                            {draft.checkShortOfNew && <p className="rs-hint" role="note">{t('question.seenInSkillpath')}</p>}
                             <QuestionsEditor
                                 {...editor}
                                 title={t('question.check')}

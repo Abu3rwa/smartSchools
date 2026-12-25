@@ -13,6 +13,7 @@ import {
   supportOutcomeLabelKey
 } from '../utils/unitResultsPresentation';
 import { reportedTally } from '../utils/classSummary';
+import { practiceOf, practiceSentence } from '../utils/skillpathPractice';
 
 /**
  * Phone layout: one card per student with a chip per visible standard. The
@@ -66,6 +67,10 @@ const MasteryCardList = ({
             )}
           </div>
         )}
+
+        <p className="ae-card-practice">
+          {t('unitResults.skillpath.column')}: {practiceSentence(practiceOf(row.cells), t)}
+        </p>
 
         <div className="ae-card-chips">
           {standards.map((standard, index) => {

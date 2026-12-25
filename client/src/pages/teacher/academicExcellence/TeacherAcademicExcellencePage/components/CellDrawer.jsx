@@ -6,6 +6,7 @@ import NextStepCard from './NextStepCard';
 import InfoTip from './InfoTip';
 import TeacherCheckControl from './TeacherCheckControl';
 import EvidenceHistory from './EvidenceHistory';
+import { practiceOf, practiceSentence } from '../utils/skillpathPractice';
 import TeachingDrawerContent from './TeachingDrawerContent';
 import {
   currentLevelOf,
@@ -326,6 +327,12 @@ const CellDrawerBody = ({
                 ].join(' ')}
                 label={t('unitResults.drawer.infoLabel', { name: t('unitResults.drawer.stats.label') })}
               />
+            </p>
+          )}
+
+          {practiceOf(cell).answered > 0 && (
+            <p className="ae-drawer-muted ae-drawer-practice">
+              {t('unitResults.skillpath.column')}: {practiceSentence(practiceOf(cell), t)}
             </p>
           )}
 

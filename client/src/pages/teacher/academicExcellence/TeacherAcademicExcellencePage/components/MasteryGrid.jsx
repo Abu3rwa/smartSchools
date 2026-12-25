@@ -5,6 +5,7 @@ import { currentLevelOf, isAlmostThere, meetsAnchor } from '../utils/unitResults
 import { reportedTally } from '../utils/classSummary';
 import { shortCodes } from '../../../../../utils/standardCodes';
 import { formatDrawerDate } from '../utils/cellDrawerPresentation';
+import { practiceLines, practiceOf, practiceSentence } from '../utils/skillpathPractice';
 
 const COLUMN_MOVES = {
   ArrowRight: [0, 1],
@@ -210,7 +211,7 @@ const MasteryGrid = ({
 
   const reportedMode = mode === 'reported';
   const teachingOn = teachingStatus?.enabled === true;
-  const columnCount = visibleStandards.length + 2;
+  const columnCount = visibleStandards.length + 3;
   const thereKey = levelCount > meetsAnchor(levelCount) ? 'unitResults.grid.there' : 'unitResults.grid.thereMeets';
   const codes = useMemo(() => shortCodes(visibleStandards), [visibleStandards]);
 
@@ -291,6 +292,7 @@ const MasteryGrid = ({
             {visibleStandards.map((standard) => (
               <col key={standard.id} className="ae-col-standard" />
             ))}
+            <col className="ae-col-practice" />
             <col className="ae-col-met" />
           </colgroup>
           <thead>
@@ -322,6 +324,16 @@ const MasteryGrid = ({
                   </button>
                 </th>
               ))}
+              <th
+                scope="col"
+                rowSpan={2}
+                className="ae-practice-col"
+                role="columnheader"
+                aria-colindex={columnCount - 1}
+                title={t('unitResults.skillpath.hint')}
+              >
+                {t('unitResults.skillpath.column')}
+              </th>
               <th
                 scope="col"
                 rowSpan={2}
@@ -388,6 +400,8 @@ const MasteryGrid = ({
             )}
             {rows.map((row, rowIndex) => {
               const total = rowTotal(row);
+              const practice = practiceOf(row.cells);
+              const practiceShown = practiceLines(practice, t);
               return (
               <tr key={row.student.id} role="row" aria-rowindex={rowIndex + 3}>
                 <th scope="row" className="ae-student-col" role="rowheader">
@@ -450,6 +464,16 @@ const MasteryGrid = ({
                 })}
 
                 <td
+                  className={`ae-practice-col${practice.answered === 0 ? ' is-none' : ''}`}
+                  role="gridcell"
+                  aria-colindex={columnCount - 1}
+                  aria-label={`${row.student.name || row.student.id}: ${t('unitResults.skillpath.column')}, ${practiceSentence(practice, t)}`}
+                >
+                  <span className="ae-practice-done">{practiceShown.done}</span>
+                  {practiceShown.how && <span className="ae-practice-how">{practiceShown.how}</span>}
+                </td>
+
+                <td
                   className="ae-met-col"
                   role="gridcell"
                   aria-colindex={columnCount}
@@ -494,6 +518,7 @@ const MasteryGrid = ({
                   </td>
                 );
               })}
+              <td className="ae-practice-col" role="gridcell" aria-colindex={columnCount - 1} />
               <td className="ae-met-col" role="gridcell" aria-colindex={columnCount} />
             </tr>
           </tfoot>

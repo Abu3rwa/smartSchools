@@ -69,6 +69,10 @@ const SettingsSections = ({ active, history }) => {
           <Group title={t("settings.counts.sourcesHeading")} scope="new" help={t("settings.counts.sourcesHelp")}>
             <SourcesMatrix />
           </Group>
+          <Group title={t("settings.counts.skillpathHeading")} scope="new" help={t("settings.counts.skillpathHelp")}>
+            <Field id="skillpathCounts" />
+            <Field id="skillpathWeight" />
+          </Group>
         </Section>
       )}
 

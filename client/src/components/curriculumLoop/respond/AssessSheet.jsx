@@ -14,7 +14,7 @@ const CHECK_ONLY = { practiceCount: 4, recheckCount: 0 };
 const AssessSheet = ({ target, onClose, onSent, onSeeDetails }) => {
     const { t, i18n } = useTranslation('respond');
     const draft = usePracticeDraft({
-        scope: target.scope, students: target.students, wantsCheck: false, sizes: CHECK_ONLY, tickAll: true
+        scope: target.scope, students: target.students, wantsCheck: false, sizes: CHECK_ONLY, tickAll: true, checkOnly: true
     });
     const [sending, setSending] = useState(false);
     const [failure, setFailure] = useState('');

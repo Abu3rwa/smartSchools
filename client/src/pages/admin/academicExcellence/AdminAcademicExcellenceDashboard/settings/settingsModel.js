@@ -39,6 +39,10 @@ export const FIELDS = {
   ...sourceFields(BASIC, "reportSources", (path) => toggle(path, { unused: true })),
   ...sourceFields(ADVANCED, "sourceWeights", (path) => number(path, 0, 5, { step: 0.5, integer: false })),
 
+  // Free practice is no source of its own and has no report-level switch.
+  skillpathCounts: toggle(`${BASIC}.sources.skillpath`),
+  skillpathWeight: number(`${ADVANCED}.sourceWeights.skillpath`, 0, 5, { step: 0.5, integer: false }),
+
   evidenceRule: choice(`${BASIC}.evidenceRule`, ["live_plus_assignment", "last_n_questions"]),
   minQuestions: number(`${BASIC}.minQuestions`, 1, 50, { unit: "questions" }),
   minSources: number(`${BASIC}.minSources`, 1, 5, { unit: "pieces" }),
@@ -176,6 +180,8 @@ export const validateSettings = (settings) => {
 export const disabledReason = (settings, id) => {
   const value = (fieldId) => fieldValue(settings, fieldId);
   const field = FIELDS[id];
+  if (id === "skillpathCounts" && value("useNewScoring") !== true) return "skillpathCounts";
+  if (id === "skillpathWeight" && (value("useNewScoring") !== true || value("skillpathCounts") !== true)) return "skillpathWeight";
   if (id === "latestWeight" && value("aggregation") !== "decaying_average") return "latestWeight";
   if (id === "reassessmentScoring" && value("aggregation") !== "latest") return "reassessmentScoring";
   if (id === "minSources" && value("evidenceRule") === "last_n_questions") return "minSources";
