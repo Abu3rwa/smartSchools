@@ -92,18 +92,49 @@ test("a live standard reference still reports mastery progress", async (t) => {
   assert.deepEqual(warnings, []);
 });
 
-test("a support re-check is listed with a lock until its practice is finished", async (t) => {
-  const recheckRow = {
-    ...assignmentRow("507f1f77bcf86cd799439052", populatedStandard),
-    supportLink: {
-      reteachCycle: "507f1f77bcf86cd799439091",
-      unlockAfter: "507f1f77bcf86cd799439061",
-    },
+const recheckRow = {
+  ...assignmentRow("507f1f77bcf86cd799439052", populatedStandard),
+  supportLink: {
+    reteachCycle: "507f1f77bcf86cd799439091",
+    unlockAfter: "507f1f77bcf86cd799439061",
+  },
+};
+
+// The page list and the practice lookup both read StandardAssignment; only the
+// lookup asks by id.
+const stubSupportPractice = (t, { sessions = [], practice = {} } = {}) => {
+  const listAssignments = StandardAssignment.find;
+  t.mock.method(StandardAssignment, "find", (filter) => {
+    if (!filter._id) return listAssignments(filter);
+    const rows = [
+      {
+        _id: "507f1f77bcf86cd799439061",
+        title: "Conjunctions, prepositions, interjections",
+        isActive: true,
+        class: classId,
+        students: [studentId],
+        questionWorkflow: { status: "published" },
+        practiceConfig: { questionLimit: 6 },
+        ...practice,
+      },
+    ];
+    return { select: () => ({ lean: async () => rows }) };
+  });
+  const chain = {
+    select: () => chain,
+    sort: () => chain,
+    lean: async () =>
+      sessions.map((row) => ({
+        assignment: "507f1f77bcf86cd799439061",
+        ...row,
+      })),
   };
+  t.mock.method(PracticeSession, "find", () => chain);
+};
+
+test("a support re-check is listed with the practice that opens it", async (t) => {
   stubSources(t, [recheckRow]);
-  t.mock.method(PracticeSession, "find", () => ({
-    select: () => ({ lean: async () => [] }),
-  }));
+  stubSupportPractice(t);
 
   const payload = await requestMyAssignments();
 
@@ -111,7 +142,72 @@ test("a support re-check is listed with a lock until its practice is finished", 
   assert.deepEqual(payload.data.assignments[0].supportLock, {
     locked: true,
     practiceAssignmentId: "507f1f77bcf86cd799439061",
+    practice: {
+      title: "Conjunctions, prepositions, interjections",
+      questionsDone: 0,
+      questionsTotal: 6,
+      canOpen: true,
+    },
   });
+});
+
+test("a started practice shows its real count on the locked re-check", async (t) => {
+  stubSources(t, [recheckRow]);
+  stubSupportPractice(t, {
+    sessions: [{ status: "active", questionsAnswered: 4 }],
+  });
+
+  const payload = await requestMyAssignments();
+  const { supportLock } = payload.data.assignments[0];
+
+  assert.equal(supportLock.locked, true);
+  assert.equal(supportLock.practice.questionsDone, 4);
+  assert.equal(supportLock.practice.questionsTotal, 6);
+});
+
+test("a finished practice unlocks the re-check", async (t) => {
+  stubSources(t, [recheckRow]);
+  stubSupportPractice(t, {
+    sessions: [{ status: "completed", questionsAnswered: 6 }],
+  });
+
+  const payload = await requestMyAssignments();
+
+  assert.deepEqual(payload.data.assignments[0].supportLock, {
+    locked: false,
+    practiceAssignmentId: "507f1f77bcf86cd799439061",
+  });
+});
+
+test("a re-check whose practice this student cannot open stays locked", async (t) => {
+  for (const practice of [
+    { isActive: false },
+    { students: ["507f1f77bcf86cd799439022"] },
+  ]) {
+    stubSources(t, [recheckRow]);
+    stubSupportPractice(t, { practice });
+
+    const payload = await requestMyAssignments();
+    const { supportLock } = payload.data.assignments[0];
+
+    assert.equal(supportLock.locked, true);
+    assert.equal(supportLock.practice.canOpen, false);
+    t.mock.restoreAll();
+  }
+});
+
+test("no linked re-check means no lock and no extra reads", async (t) => {
+  stubSources(t, [
+    assignmentRow("507f1f77bcf86cd799439051", populatedStandard),
+  ]);
+  const sessionReads = t.mock.method(PracticeSession, "find", () => {
+    throw new Error("should not read sessions when nothing is linked");
+  });
+
+  const payload = await requestMyAssignments();
+
+  assert.equal(payload.data.assignments[0].supportLock, null);
+  assert.equal(sessionReads.mock.callCount(), 0);
 });
 
 test("an assignment whose standard was deleted is skipped, not served broken", async (t) => {
