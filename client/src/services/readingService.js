@@ -30,9 +30,6 @@ export const readingService = {
   removeAssignment: (assignmentId) =>
     api.delete(`/reading/assignments/${assignmentId}`),
 
-  // Student: my assignments
-  getMyAssignments: () => api.get("/reading/assignments"),
-
   // Student: the whole reading book, chapters in order (locked chapters are stubs)
   getBook: () => api.get("/reading/book"),
 

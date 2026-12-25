@@ -370,6 +370,7 @@ const ReadingStory = ({ textId, assignmentId: routeAssignmentId }) => {
       return submitted ? (
         <ResultPanel
           score={data.score}
+          completedAt={data.completedAt}
           updated={data.questionsUpdated}
           quiz={quiz}
           results={data.questionResults}

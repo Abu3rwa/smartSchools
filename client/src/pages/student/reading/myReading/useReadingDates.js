@@ -15,6 +15,7 @@ const useReadingDates = () => {
   const locale = `${localeOf(i18n.language)}-u-nu-latn`;
   const day = { day: 'numeric', month: 'short' };
   return {
+    day: (value) => format(value, locale, day),
     due: (chapter) => {
       const date = format(chapter.dueDate, locale, day);
       if (!date) return '';

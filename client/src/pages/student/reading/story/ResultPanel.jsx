@@ -1,19 +1,21 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import useReadingDates from '../myReading/useReadingDates.js';
 import { ThinkFeedback } from './ThinkPanel.jsx';
 import { missedQuestions, resultMessageKey } from './storySteps.js';
 
 const ResultPanel = ({
-  score, updated, quiz, results, onOpenQuestion, thinking, answers, feedback, onFeedback, readAloudTo,
+  score, completedAt, updated, quiz, results, onOpenQuestion, thinking, answers, feedback, onFeedback, readAloudTo,
 }) => {
   const { t } = useTranslation(['reading']);
+  const finishedOn = useReadingDates().day(completedAt);
   const missed = missedQuestions(quiz, answers, results);
   const written = thinking.filter((question) => String(answers[String(question._id)] || '').trim());
 
   return (
     <>
       <div className="rs-scroll">
-        <p className="rs-kicker">{t('reading:story.finished')}</p>
+        <p className="rs-kicker">{finishedOn ? t('reading:story.finishedOn', { date: finishedOn }) : t('reading:story.finished')}</p>
         {score?.totalCount > 0 ? (
           <>
             <h2 className="rs-score">

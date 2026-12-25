@@ -93,19 +93,6 @@ export const removeAssignment = createAsyncThunk(
   }
 );
 
-// Student: my assignments
-export const fetchMyAssignments = createAsyncThunk(
-  'reading/fetchMyAssignments',
-  async (_, { rejectWithValue }) => {
-    try {
-      const res = await readingService.getMyAssignments();
-      return res.data.data;
-    } catch (err) {
-      return rejectWithValue(err.response?.data?.message || 'Failed to fetch assignments');
-    }
-  }
-);
-
 // Get simplified content (student or teacher for student)
 export const fetchSimplified = createAsyncThunk(
   'reading/fetchSimplified',
@@ -147,7 +134,6 @@ const readingSlice = createSlice({
     texts: [],
     currentText: null,
     assignments: [],
-    myAssignments: [],
     simplifiedContent: null,
     assignmentResults: null,
     loading: false,
@@ -228,18 +214,6 @@ const readingSlice = createSlice({
         state.assignmentResults = null;
         state.error = payload;
       })
-      .addCase(fetchMyAssignments.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
-      .addCase(fetchMyAssignments.fulfilled, (state, { payload }) => {
-        state.loading = false;
-        state.myAssignments = payload || [];
-      })
-      .addCase(fetchMyAssignments.rejected, (state, { payload }) => {
-        state.loading = false;
-        state.error = payload;
-      })
       .addCase(fetchSimplified.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -261,7 +235,6 @@ export const selectCurrentReadingText = (state) => state.reading.currentText;
 export const selectReadingAssignments = (state) => state.reading.assignments;
 export const selectReadingAssignmentResults = (state) => state.reading.assignmentResults;
 export const selectReadingResultsLoading = (state) => state.reading.resultsLoading;
-export const selectMyReadingAssignments = (state) => state.reading.myAssignments;
 export const selectSimplifiedContent = (state) => state.reading.simplifiedContent;
 export const selectReadingLoading = (state) => state.reading.loading;
 export const selectReadingUploading = (state) => state.reading.uploading;
