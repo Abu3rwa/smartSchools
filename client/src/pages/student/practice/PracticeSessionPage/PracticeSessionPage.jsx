@@ -75,10 +75,13 @@ const PracticeSession = () => {
                 categoryMeta={gradebookCategoryMeta}
             />
 
-            <StudentGuidanceCard
-                activeQuestionGuidance={activeQuestionGuidance}
-                assignmentInstructions={assignmentInstructions}
-            />
+            {/* There is nothing to answer while the check is locked. */}
+            {!supportLock && (
+                <StudentGuidanceCard
+                    activeQuestionGuidance={activeQuestionGuidance}
+                    assignmentInstructions={assignmentInstructions}
+                />
+            )}
             {generating && !currentQuestion && <PracticeLoadingState />}
 
             {supportLock && !generating && (

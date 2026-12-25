@@ -42,6 +42,10 @@
     color: var(--text-secondary);
 }
 
+.support-lock-action svg {
+    flex-shrink: 0;
+}
+
 /* A link gets its own hover colour, which is unreadable on the button. */
 .btn.support-lock-action,
 .btn.support-lock-action:hover {
