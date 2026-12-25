@@ -186,3 +186,13 @@ test('the newest result date is found per standard', () => {
   assert.equal(new Date(dates.get('s1')).toISOString().slice(0, 10), '2026-12-17');
   assert.equal(dates.has('s2'), false);
 });
+
+test('every row keeps the first and last name, and search finds either', () => {
+  const people = [{ id: 's1', name: 'Test Student One' }, { id: 's2', name: 'Sample Learner Two' }];
+  const namesFor = (query) => buildGridRows({ students: people, standards, cells: [], query })
+    .rows.map((row) => row.student.name);
+  assert.deepEqual(namesFor(''), ['Sample Learner Two', 'Test Student One']);
+  assert.deepEqual(namesFor('test'), ['Test Student One']);
+  assert.deepEqual(namesFor('two'), ['Sample Learner Two']);
+  assert.deepEqual(namesFor('Learner Two'), ['Sample Learner Two']);
+});

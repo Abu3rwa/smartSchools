@@ -84,16 +84,20 @@ export const buildGridRows = ({
   supportByCell = new Map(),
   query = '',
   sortKey = 'name',
-  hideEmpty = false
+  hideEmpty = false,
+  hiddenStandardIds = new Set()
 }) => {
   const allStrands = buildStrands(standards);
   const withResults = hideEmpty ? standardIdsWithResults(cells) : null;
   const visibleStrands = allStrands
     .filter((strand) => !hiddenStrands.has(strand.key))
     .filter((strand) => strandFilter === 'all' || strand.key === strandFilter)
-    .map((strand) => (withResults
-      ? { ...strand, standards: strand.standards.filter((standard) => withResults.has(String(standard.id))) }
-      : strand))
+    .map((strand) => ({
+      ...strand,
+      standards: strand.standards.filter(({ id }) => (
+        (!withResults || withResults.has(String(id))) && !hiddenStandardIds.has(String(id))
+      ))
+    }))
     .filter((strand) => strand.standards.length > 0);
   const visibleStandards = visibleStrands.flatMap((strand) => strand.standards);
   const cellMap = indexCells(cells);

@@ -1,17 +1,14 @@
 import { useEffect, useState } from 'react';
 import {
   HiOutlineDotsVertical,
-  HiOutlineInformationCircle,
   HiSearch
 } from 'react-icons/hi';
 import {
-  levelBands,
-  startHereChipParts,
   VIEW_SOURCE_OPTIONS
 } from '../utils/unitResultsPresentation';
 import Legend from './Legend';
 import UnitSelect from './UnitSelect';
-import PeriodSelect from '../../../../../components/common/PeriodSelect';
+import PeriodButtons from '../../../../../components/common/PeriodButtons';
 
 const STATUS_LEVELS = [
   ['met', 'met'],
@@ -63,11 +60,9 @@ const CurrentUnitPicker = ({ t, units, unitKey = '', busy, onSet }) => {
 const GridTools = ({
   t,
   mode,
-  onModeChange,
   period,
   onPeriodChange,
   showMode,
-  startHere,
   onResponses,
   responsesDisabled,
   onSummaryList,
@@ -105,18 +100,8 @@ const GridTools = ({
   const focusLabel = focusMode
     ? t('unitResults.tools.exitFocusMode')
     : t('unitResults.tools.focusMode');
-  const startItems = startHere?.items || [];
-  const bands = levelBands(policy);
-  const bandsText = t('unitResults.mode.bands', {
-    developing: bands.developing,
-    developingTop: bands.developingTop,
-    meets: bands.meets
-  });
-  const modeInfo = [
-    t('unitResults.mode.currentExplain'),
-    t('unitResults.mode.reportedExplain'),
-    bandsText
-  ].join('\n');
+  const activeFilters = [statusFilter !== 'all', needsSupportOnly, inSupportOnly].filter(Boolean).length
+    + allStrands.filter((strand) => hiddenStrands.includes(strand.key)).length;
 
   useEffect(() => {
     const clampPanels = () => {
@@ -169,33 +154,7 @@ const GridTools = ({
     <>
     {showMode && (
       <>
-        <div className="ae-mode-group">
-          <select
-            className="ae-select"
-            value={mode}
-            onChange={(event) => onModeChange(event.target.value)}
-            aria-label={t('unitResults.mode.label')}
-            title={t('unitResults.mode.label')}
-          >
-            <option value="current">{t('unitResults.mode.currentShort')}</option>
-            <option value="reported">{t('unitResults.mode.reported')}</option>
-          </select>
-          <span
-            className="ae-mode-info"
-            title={modeInfo}
-            aria-label={modeInfo}
-            role="img"
-          >
-            <HiOutlineInformationCircle aria-hidden="true" />
-          </span>
-        </div>
-        <PeriodSelect
-          className="ae-period-field"
-          selectClassName="ae-compact-select"
-          value={period}
-          onChange={onPeriodChange}
-          hideLabel
-        />
+        <PeriodButtons className="ae-switch ae-period-switch" value={period} onChange={onPeriodChange} />
         {showSourcesDropdown && (
           <label className="ae-sources-field" title={t('unitResults.teaching.sourcesHint')}>
             <span>{t('unitResults.teaching.sourcesShort')}</span>
@@ -227,62 +186,14 @@ const GridTools = ({
       />
     </label>
 
-    {startHere && (
-      <details className="ae-menu ae-start-menu">
-        <summary className="ae-menu-trigger" title={t('unitResults.startHere.title')}>
-          <span>{t('unitResults.startHere.title')}</span>
-          {startItems.length > 0 && (
-            <span className="ae-menu-badge">{startItems.length}</span>
-          )}
-        </summary>
-        <div className="ae-menu-panel ae-start-panel">
-          {startHere.hint && <p className="ae-start-here-hint">{startHere.hint}</p>}
-          {startItems.length === 0 ? (
-            <p className="ae-start-here-empty">{t('unitResults.startHere.empty')}</p>
-          ) : (
-            <ul className="ae-start-here-list">
-              {startItems.map((item) => {
-                const { standard } = item;
-                const { code, notYet, assessed, ratio, decision } = startHereChipParts(item);
-                const shortAction = t(`unitResults.responseTag.${decision}`, {
-                  defaultValue: t('unitResults.responseTag.none')
-                });
-                const fullText = [
-                  standard.name || code,
-                  t('unitResults.startHere.line', { notYet, assessed }),
-                  t(`unitResults.startHere.action.${decision}`, { defaultValue: shortAction })
-                ].filter(Boolean).join(' · ');
-                return (
-                  <li key={standard.id}>
-                    <button
-                      type="button"
-                      className="ae-start-here-item"
-                      onClick={(event) => {
-                        closeDetails(event);
-                        startHere.onOpen(standard.id);
-                      }}
-                      title={fullText}
-                    >
-                      <span className="ae-start-here-head">
-                        <span className="ae-start-here-code">{code}</span>
-                        <span className="ae-start-here-stat">{ratio}</span>
-                        <span className="ae-start-here-stat">{shortAction}</span>
-                      </span>
-                      {standard.name && (
-                        <span className="ae-start-here-name" dir="auto">{standard.name}</span>
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      </details>
-    )}
-
     <details className="ae-menu ae-filter-menu">
-      <summary className="ae-menu-trigger">{t('unitResults.tools.filters')}</summary>
+      <summary
+        className="ae-menu-trigger"
+        aria-label={activeFilters > 0 ? t('unitResults.tools.filtersOn', { count: activeFilters }) : undefined}
+      >
+        {t('unitResults.tools.filters')}
+        {activeFilters > 0 && <span className="ae-menu-badge">{activeFilters}</span>}
+      </summary>
       <div className="ae-menu-panel ae-filter-panel">
         {!reportedMode && (
           <label className="ae-menu-field">

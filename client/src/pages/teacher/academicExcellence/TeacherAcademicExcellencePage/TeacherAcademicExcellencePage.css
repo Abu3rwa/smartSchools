@@ -1962,85 +1962,6 @@
 }
 
 /* ── Start here menu ─────────────────────────── */
-.ae-start-panel {
-  width: min(24rem, calc(100vw - 16px));
-  max-height: min(22rem, calc(100dvh - 96px));
-}
-
-.ae-start-here-hint {
-  margin: 0 0 0.35rem;
-  font-size: 0.74rem;
-  color: var(--text-secondary);
-}
-
-.ae-start-here-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.ae-start-here-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  width: 100%;
-  min-width: 0;
-  padding: 0.35rem 0.45rem;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: var(--bg-card);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 0.74rem;
-  text-align: start;
-  cursor: pointer;
-  transition: border-color var(--transition-fast), background var(--transition-fast);
-}
-
-.ae-start-here-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.3rem;
-  min-width: 0;
-}
-
-.ae-start-here-item:hover {
-  border-color: var(--border-color-hover);
-  background: var(--bg-card-hover);
-}
-
-.ae-start-here-item:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
-}
-
-.ae-start-here-code {
-  font-weight: 700;
-  color: var(--primary);
-}
-
-.ae-start-here-stat {
-  font-size: 0.72rem;
-  color: var(--text-secondary);
-}
-
-.ae-start-here-name {
-  font-size: 0.74rem;
-  line-height: 1.35;
-  color: var(--text-secondary);
-  overflow-wrap: anywhere;
-}
-
-.ae-start-here-empty {
-  margin: 0;
-  font-size: 0.76rem;
-  color: var(--text-muted);
-}
-
 /* ── Toolbar (title · scope · tools in one row) ─ */
 .ae-toolbar {
   display: flex;
@@ -2099,8 +2020,6 @@
 
 /* The global `select` rule is full width; header selects fit their content. */
 .ae-toolbar-scope .ae-select,
-.ae-mode-group .ae-select,
-.ae-period-field .ae-compact-select,
 .ae-sources-field .ae-compact-select {
   width: auto;
 }
@@ -2513,12 +2432,12 @@
 
 /* ── Grid shell: the only scroll container ────── */
 .ae-page {
-  --ae-student-w: 176px;
-  --ae-standard-w: 68px;
-  --ae-met-w: 48px;
+  --ae-student-w: 200px;
+  --ae-standard-w: 92px;
+  --ae-met-w: 72px;
   --ae-row-h: 36px;
   --ae-group-h: 24px;
-  --ae-code-h: 40px;
+  --ae-code-h: 56px;
 }
 
 .ae-grid-region {
@@ -2649,6 +2568,7 @@
 
 .ae-col-decide {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
@@ -2677,16 +2597,28 @@
 }
 
 .ae-col-code {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ae-col-name {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
-  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
-  overflow-wrap: anywhere;
-  line-height: 1.05;
+  font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: break-word;
 }
 
-.ae-col-head.is-priority {
+.ae-col-head.is-priority .ae-col-code {
   color: var(--primary);
 }
 
@@ -2949,7 +2881,7 @@
 .ae-grid tfoot td {
   position: sticky;
   bottom: 0;
-  height: 26px;
+  height: 32px;
   padding: 0 2px;
   text-align: center;
   background: var(--bg-card);
@@ -3509,7 +3441,8 @@ body.ae-drawer-open .messages-fab {
   }
 
   .ae-page {
-    --ae-standard-w: 64px;
+    --ae-student-w: 176px;
+    --ae-standard-w: 84px;
   }
 }
 
@@ -3622,7 +3555,10 @@ body.ae-focus-mode .teacher-academic-excellence-page {
   .header,
   .bg-grid-inset,
   .ae-toolbar-scope,
-  .ae-mode-group,
+  .ae-period-switch,
+  .ae-sources-field,
+  .ae-overview,
+  .ae-results-head,
   .ae-search,
   .ae-menu,
   .ae-tools-legend,
@@ -3758,7 +3694,6 @@ body.ae-focus-mode .teacher-academic-excellence-page {
   opacity: 0.5;
 }
 
-.ae-period-field,
 .ae-sources-field {
   display: inline-flex;
   align-items: center;
@@ -3823,8 +3758,7 @@ tbody .ae-student-col {
   align-items: center;
   gap: 0.25rem 0.75rem;
   margin: 0;
-  padding: 0.5rem 0.9rem;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   color: var(--text-secondary);
 }
 
@@ -3854,4 +3788,306 @@ tbody .ae-student-col {
 .ae-current-unit .ae-compact-select {
   width: 100%;
   max-width: 15rem;
+}
+
+/* ── One choice of a few, all in view ─────────── */
+.ae-switch {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--surface-bg);
+}
+
+.ae-switch button {
+  min-height: 28px;
+  padding: 0 0.6rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ae-switch button:hover {
+  color: var(--text-primary);
+}
+
+.ae-switch button[aria-pressed="true"] {
+  background: var(--text-primary);
+  color: var(--bg-card);
+}
+
+.ae-switch button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+/* ── Class summary and Start here ─────────────── */
+.ae-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.ae-overview-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+
+.ae-overview-panel h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.ae-overview-panel h2 small {
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.ae-overview-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.ae-overview-line b {
+  color: var(--text-primary);
+}
+
+.ae-overview-line small {
+  display: block;
+  font-size: 0.74rem;
+}
+
+.ae-overview-percent {
+  color: var(--text-primary);
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.ae-level-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-bg);
+}
+
+.ae-level-bar > .tone-exceeds,
+.ae-overview-dot.tone-exceeds { background: color-mix(in srgb, var(--mastery-mastered) 65%, var(--text-primary)); }
+.ae-level-bar > .tone-meets,
+.ae-overview-dot.tone-meets { background: var(--mastery-mastered); }
+.ae-level-bar > .tone-developing,
+.ae-overview-dot.tone-developing { background: var(--mastery-developing); }
+.ae-level-bar > .tone-beginning,
+.ae-overview-dot.tone-beginning { background: var(--mastery-at-risk); }
+
+.ae-overview-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.ae-overview-counts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ae-overview-counts b {
+  color: var(--text-primary);
+}
+
+.ae-overview-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.ae-start-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ae-start-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--surface-bg);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.76rem;
+  line-height: 1.3;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ae-start-card:hover {
+  border-color: var(--primary);
+}
+
+.ae-start-card:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.ae-start-card b,
+.ae-start-card-title {
+  color: var(--text-primary);
+}
+
+.ae-start-card-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+
+/* ── The grid's own header ────────────────────── */
+.ae-results-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.ae-results-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.ae-foot-bar {
+  display: block;
+  height: 4px;
+  margin: 2px 10px 0;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border-color);
+}
+
+.ae-foot-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--mastery-mastered);
+}
+
+/* A short window scrolls instead of squeezing the grid to a few rows. */
+@media (min-width: 769px) {
+  .teacher-academic-excellence-page {
+    min-height: 560px;
+  }
+}
+
+/* Focus mode is for the grid alone. */
+body.ae-focus-mode .ae-overview {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  .ae-overview {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+
+  .ae-overview-panel {
+    padding-inline: 10px;
+  }
+
+  .ae-start-cards {
+    gap: 6px;
+  }
+
+  .ae-start-card {
+    padding-inline: 8px;
+  }
+
+  .ae-overview-line b {
+    font-size: 0.78rem;
+  }
+
+  .ae-overview-panel h2 small {
+    display: none;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1100px) {
+  .ae-period-switch button {
+    padding-inline: 0.35rem;
+  }
+
+  .ae-search {
+    max-width: 104px;
+  }
+
+  .ae-toolbar-scope .ae-select {
+    max-width: 118px;
+  }
+}
+
+@media (max-width: 768px) {
+  .ae-overview,
+  .ae-start-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ae-switch {
+    flex: 1 1 auto;
+  }
+
+  .ae-switch button {
+    flex: 1 1 auto;
+    min-height: 40px;
+  }
+
+  .ae-results-head {
+    padding: 6px 0;
+    border-bottom: 0;
+  }
 }

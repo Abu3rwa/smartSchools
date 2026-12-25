@@ -323,7 +323,12 @@
       "metCountHint": "Standards met out of the standards this student has been assessed on.",
       "metOfAssessed": "{{met}} of {{assessed}} met",
       "metOfAssessedLong": "{{met}} met of {{assessed}} assessed ({{total}} standards shown)",
-      "openStudent": "See everything {{name}} needs"
+      "openStudent": "See everything {{name}} needs",
+      "there": "Meets or Exceeds",
+      "thereMeets": "Meets",
+      "thereOf": "{{there}} of {{total}} levels are Meets or higher",
+      "thereHint": "This student's quiz levels that are Meets or higher.",
+      "therePercentHint": "Share of the quiz levels on each standard that are Meets or higher."
     },
     "tools": {
       "filters": "Filters",
@@ -347,7 +352,13 @@
       "responses": "Responses",
       "noMatches": "No students match these filters.",
       "noColumns": "No standards are shown.",
-      "noColumnsHint": "Every strand is hidden. Show all strands to bring the standards back."
+      "noColumnsHint": "Every strand is hidden. Show all strands to bring the standards back.",
+      "filtersOn_zero": "Filters, {{count}} on",
+      "filtersOn_one": "Filters, {{count}} on",
+      "filtersOn_two": "Filters, {{count}} on",
+      "filtersOn_few": "Filters, {{count}} on",
+      "filtersOn_many": "Filters, {{count}} on",
+      "filtersOn_other": "Filters, {{count}} on"
     },
     "mode": {
       "label": "Level view",
@@ -766,6 +777,65 @@
       "shown_other": "Showing {{count}} standards with no results.",
       "show": "Show them",
       "hide": "Hide them"
+    },
+    "overview": {
+      "title": "Class summary",
+      "reported": {
+        "there": "of quiz levels are Meets or Exceeds",
+        "thereMeets": "of quiz levels are Meets",
+        "none": "No quiz levels in this period yet",
+        "noneHint": "Levels appear here after the first quiz is marked.",
+        "count_zero": "{{there}} of {{count}} levels",
+        "count_one": "{{there}} of {{count}} level",
+        "count_two": "{{there}} of {{count}} levels",
+        "count_few": "{{there}} of {{count}} levels",
+        "count_many": "{{there}} of {{count}} levels",
+        "count_other": "{{there}} of {{count}} levels",
+        "tooFew_zero": "Only {{count}} levels so far. Too few to show a class level.",
+        "tooFew_one": "Only {{count}} level so far. Too few to show a class level.",
+        "tooFew_two": "Only {{count}} levels so far. Too few to show a class level.",
+        "tooFew_few": "Only {{count}} levels so far. Too few to show a class level.",
+        "tooFew_many": "Only {{count}} levels so far. Too few to show a class level.",
+        "tooFew_other": "Only {{count}} levels so far. Too few to show a class level."
+      },
+      "current": {
+        "there": "of results show the standard is met",
+        "none": "No scores in this period yet",
+        "count_zero": "{{there}} of {{count}} results",
+        "count_one": "{{there}} of {{count}} result",
+        "count_two": "{{there}} of {{count}} results",
+        "count_few": "{{there}} of {{count}} results",
+        "count_many": "{{there}} of {{count}} results",
+        "count_other": "{{there}} of {{count}} results",
+        "tooFew_zero": "Only {{count}} results so far. Too few to show a class level.",
+        "tooFew_one": "Only {{count}} result so far. Too few to show a class level.",
+        "tooFew_two": "Only {{count}} results so far. Too few to show a class level.",
+        "tooFew_few": "Only {{count}} results so far. Too few to show a class level.",
+        "tooFew_many": "Only {{count}} results so far. Too few to show a class level.",
+        "tooFew_other": "Only {{count}} results so far. Too few to show a class level."
+      },
+      "standards_zero": "{{count}} standards",
+      "standards_one": "{{count}} standard",
+      "standards_two": "{{count}} standards",
+      "standards_few": "{{count}} standards",
+      "standards_many": "{{count}} standards",
+      "standards_other": "{{count}} standards"
+    },
+    "practiceOnly": {
+      "show": "Show them",
+      "hide": "Show quizzed only",
+      "hidden_zero": "{{count}} more standards have practice only, no quiz",
+      "hidden_one": "{{count}} more standard has practice only, no quiz",
+      "hidden_two": "{{count}} more standards have practice only, no quiz",
+      "hidden_few": "{{count}} more standards have practice only, no quiz",
+      "hidden_many": "{{count}} more standards have practice only, no quiz",
+      "hidden_other": "{{count}} more standards have practice only, no quiz",
+      "shown_zero": "Showing {{count}} standards with practice only",
+      "shown_one": "Showing {{count}} standard with practice only",
+      "shown_two": "Showing {{count}} standards with practice only",
+      "shown_few": "Showing {{count}} standards with practice only",
+      "shown_many": "Showing {{count}} standards with practice only",
+      "shown_other": "Showing {{count}} standards with practice only"
     }
   },
   "responses": {

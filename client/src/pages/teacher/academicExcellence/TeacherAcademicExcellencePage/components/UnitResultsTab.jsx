@@ -13,6 +13,8 @@ import useViewSources from '../hooks/useViewSources';
 import useStandardHistory from '../hooks/useStandardHistory';
 import ResultsToolbar from './ResultsToolbar';
 import GridTools from './GridTools';
+import ClassOverview from './ClassOverview';
+import ResultsHeader from './ResultsHeader';
 import MasteryGrid from './MasteryGrid';
 import MasteryCardList from './MasteryCardList';
 import CellDrawer from './CellDrawer';
@@ -50,6 +52,7 @@ import {
   selectStartHere,
   studentsNeedingHelp
 } from '../utils/decisionQueue';
+import { classSummary, practiceOnlyStandardIds, reportedByStandard } from '../utils/classSummary';
 import { homeUnitsOf, withUnitStandards } from '../utils/homeUnit';
 import { withoutTarget } from '../utils/pageLink';
 import { buildSinceLastLook } from '../utils/sinceLastLook';
@@ -172,6 +175,7 @@ const UnitResultsTab = ({
   const [guideOpen, setGuideOpen] = useState(false);
   const [narrativeOpen, setNarrativeOpen] = useState(false);
   const [showEmptyStandards, setShowEmptyStandards] = useState(false);
+  const [showPracticeOnly, setShowPracticeOnly] = useState(false);
   const [promptTarget, setPromptTarget] = useState(null);
   const [standardPromptTarget, setStandardPromptTarget] = useState(null);
   const [aiExplainBusy, setAiExplainBusy] = useState(false);
@@ -275,6 +279,8 @@ const UnitResultsTab = ({
   );
 
   const hiddenSet = useMemo(() => new Set(hiddenStrands), [hiddenStrands]);
+  const practiceOnlyIds = useMemo(() => practiceOnlyStandardIds(cells), [cells]);
+  const hidePracticeOnly = levelMode === 'reported' && !showPracticeOnly;
   const gridModel = useMemo(() => buildGridRows({
     students,
     standards,
@@ -287,7 +293,8 @@ const UnitResultsTab = ({
     supportByCell,
     query: debouncedQuery,
     sortKey,
-    hideEmpty: !showEmptyStandards
+    hideEmpty: !showEmptyStandards,
+    hiddenStandardIds: hidePracticeOnly ? practiceOnlyIds : undefined
   }), [
     students,
     standards,
@@ -300,9 +307,17 @@ const UnitResultsTab = ({
     supportByCell,
     debouncedQuery,
     sortKey,
-    showEmptyStandards
+    showEmptyStandards,
+    hidePracticeOnly,
+    practiceOnlyIds
   ]);
 
+  // The whole class on all standards, whatever the grid is filtered to.
+  const overview = useMemo(
+    () => classSummary({ cells, mode: levelMode, levelCount, developingPercent: levelBands(results?.policy).developing }),
+    [cells, levelMode, levelCount, results]
+  );
+  const reportedStats = useMemo(() => reportedByStandard(cells, levelCount), [cells, levelCount]);
   const lastResultDates = useMemo(() => latestResultDates(cells), [cells]);
   const emptyStandardCount = useMemo(() => {
     const withResults = standardIdsWithResults(cells);
@@ -915,7 +930,7 @@ const UnitResultsTab = ({
   const showGrid = Boolean(results) && !unitsError && !resultsError;
   const showSkeleton = !unitsError && !resultsError
     && (unitsLoading || (resultsLoading && !results));
-  const showStartHere = showGrid && hasEvidence && standards.length > 0 && students.length > 0;
+  const showOverview = showGrid && hasEvidence && standards.length > 0 && students.length > 0;
 
   const renderContent = () => {
     // A link can name a class this teacher does not have; the class list settles that first.
@@ -957,6 +972,9 @@ const UnitResultsTab = ({
         </>
       );
     }
+    if (hidePracticeOnly && overview.total === 0) {
+      return <EmptyState title={t('unitResults.overview.reported.none')} hint={t('unitResults.overview.reported.noneHint')} />;
+    }
     if (gridModel.visibleStandards.length === 0) {
       return (
         <EmptyState
@@ -990,6 +1008,7 @@ const UnitResultsTab = ({
         visibleStandards={gridModel.visibleStandards}
         rows={gridModel.rows}
         standardsWithStats={gridModel.standardsWithStats}
+        reportedStats={reportedStats}
         mode={levelMode}
         levelCount={levelCount}
         developingPercent={levelBands(results?.policy).developing}
@@ -1020,15 +1039,9 @@ const UnitResultsTab = ({
         <GridTools
           t={t}
           mode={levelMode}
-          onModeChange={setLevelMode}
           showMode={Boolean(results)}
           period={results?.period || 'full_year'}
           onPeriodChange={setViewPeriod}
-          startHere={showStartHere ? {
-            items: startHereItems,
-            onOpen: openStartHere,
-            hint: t(narrow ? 'unitResults.decisions.hintNarrow' : 'unitResults.decisions.hintLine')
-          } : null}
           onResponses={openResponses}
           responsesDisabled={!showGrid || gridModel.rows.length === 0}
           onSummaryList={hasUnits ? () => setNarrativeOpen(true) : undefined}
@@ -1066,15 +1079,37 @@ const UnitResultsTab = ({
         />
       </ResultsToolbar>
 
+      {showOverview && (
+        <ClassOverview
+          t={t}
+          mode={levelMode}
+          levelCount={levelCount}
+          summary={overview}
+          startHere={startHereItems}
+          hint={t(narrow ? 'unitResults.decisions.hintNarrow' : 'unitResults.decisions.hintLine')}
+          onOpenStandard={openStartHere}
+        />
+      )}
+
       <section className="ae-surface" aria-busy={updating}>
         <p className="ae-updating-note" role="status">{updating ? t('unitResults.updating') : ''}</p>
-        {showGrid && hasEvidence && emptyStandardCount > 0 && (
-          <p className="ae-empty-note">
-            <span>{t(showEmptyStandards ? 'unitResults.emptyStandards.shown' : 'unitResults.emptyStandards.hidden', { count: emptyStandardCount })}</span>
-            <button type="button" className="ae-text-btn" onClick={() => setShowEmptyStandards((value) => !value)}>
-              {t(showEmptyStandards ? 'unitResults.emptyStandards.hide' : 'unitResults.emptyStandards.show')}
-            </button>
-          </p>
+        {showOverview && (
+          <ResultsHeader
+            t={t}
+            mode={levelMode}
+            onModeChange={setLevelMode}
+            policy={results.policy}
+            practiceOnly={{
+              count: levelMode === 'reported' ? practiceOnlyIds.size : 0,
+              shown: showPracticeOnly,
+              onToggle: () => setShowPracticeOnly((value) => !value)
+            }}
+            empty={{
+              count: emptyStandardCount,
+              shown: showEmptyStandards,
+              onToggle: () => setShowEmptyStandards((value) => !value)
+            }}
+          />
         )}
         <div className="ae-grid-region">
           {renderContent()}

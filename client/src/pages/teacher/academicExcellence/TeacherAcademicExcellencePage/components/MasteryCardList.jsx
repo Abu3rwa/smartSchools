@@ -11,6 +11,7 @@ import {
   statusPresentation,
   supportOutcomeLabelKey
 } from '../utils/unitResultsPresentation';
+import { reportedTally } from '../utils/classSummary';
 
 /**
  * Phone layout: one card per student with a chip per visible standard. The
@@ -47,7 +48,9 @@ const MasteryCardList = ({
             </strong>
           )}
           <span className="ae-student-card-met">
-            {t('unitResults.grid.metOfAssessed', { met: row.mastered, assessed: row.assessed })}
+            {mode === 'reported'
+              ? t('unitResults.grid.thereOf', reportedTally(row.cells, levelCount))
+              : t('unitResults.grid.metOfAssessed', { met: row.mastered, assessed: row.assessed })}
           </span>
         </header>
 

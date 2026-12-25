@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next';
-
-const PERIODS = ['full_year', 'semester_1', 'semester_2'];
+import { PERIODS } from './periods';
 
 /** Full year, semester 1 or semester 2, for any standards screen. */
 const PeriodSelect = ({ value, onChange, className, selectClassName, disabled = false, hideLabel = false }) => {
