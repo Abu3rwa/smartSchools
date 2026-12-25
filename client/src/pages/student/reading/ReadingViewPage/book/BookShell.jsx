@@ -703,20 +703,7 @@ const BookShell = ({
     if (lastPassage >= 0) setPageIndex(lastPassage);
   }, [closeQuestionsModal, pages, activeChapterId]);
 
-  const changeAnswer = useCallback(
-    (key, value, kind) => {
-      const nextQuiz = kind === "quiz"
-        ? { ...chapterData.quizAnswers, [key]: value }
-        : chapterData.quizAnswers;
-      const nextCt = kind === "thinking"
-        ? { ...chapterData.ctAnswers, [key]: value }
-        : chapterData.ctAnswers;
-      if (kind === "quiz") chapterData.setQuizAnswers(nextQuiz);
-      else chapterData.setCtAnswers(nextCt);
-      chapterData.saveDraft({ quizAnswers: nextQuiz, ctAnswers: nextCt });
-    },
-    [chapterData],
-  );
+  const { changeAnswer } = chapterData;
 
   useEffect(() => {
     if (deepLinkHandled.current || !chapters.length) return;
