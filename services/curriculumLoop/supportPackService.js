@@ -10,6 +10,7 @@ import {
     sanitizeImportedQuestions
 } from '../standardAssignmentService.js';
 import { balanceTrueFalse, findQuestionProblem, questionKey as normalizeText } from '../../utils/questionQuality.js';
+import { loadSkillpathQuestions, wasSeenInSkillpath } from '../skillpath/seenQuestions.js';
 import ReteachCycle from '../../models/ReteachCycle.js';
 import StandardAssignment from '../../models/StandardAssignment.js';
 import StandardQuestionPool from '../../models/StandardQuestionPool.js';
@@ -128,9 +129,21 @@ export const createSupportPackService = ({
     resolveTeacher = resolveTeacherProfile,
     canTeach = isTeacherAuthorizedForClassSubject,
     policyLoader = getEffectiveAssessmentPolicy,
+    loadSeenQuestions = loadSkillpathQuestions,
     now = () => new Date()
 } = {}) => {
     const authorize = (scope) => assertAccess({ ...scope, resolveTeacher, canTeach });
+
+    // A re-check proves nothing with a question the student has already met in
+    // SkillPath. The practice takes those first, so new ones stay for the check.
+    const loadSeenInSkillpath = ({ req, studentIds }) => loadSeenQuestions({ schoolId: req.schoolId, studentIds });
+    const splitReady = ({ reusable, seen, practiceCount, recheckCount }) => {
+        const isSeen = (question) => wasSeenInSkillpath(seen, question.questionText);
+        const fresh = reusable.filter((question) => !isSeen(question));
+        const practice = [...reusable.filter(isSeen), ...fresh].slice(0, practiceCount);
+        const taken = new Set(practice);
+        return { practice, recheck: fresh.filter((question) => !taken.has(question)).slice(0, recheckCount) };
+    };
 
     const loadCycle = async ({ req, id }) => {
         const cycle = await models.ReteachCycle.findOne({ _id: id, school: req.schoolId }).lean();
@@ -259,7 +272,11 @@ export const createSupportPackService = ({
             cycle,
             studentIds: (Array.isArray(cycle.students) ? cycle.students : []).map(toId)
         });
-        const reusable = await loadReusableQuestions({ req, cycle, missedTexts, standardCode: context.standard.code });
+        const [reusable, seen] = await Promise.all([
+            loadReusableQuestions({ req, cycle, missedTexts, standardCode: context.standard.code }),
+            loadSeenInSkillpath({ req, studentIds: cycle.students })
+        ]);
+        const reuse = splitReady({ reusable, seen, ...SUPPORT_PACK_DEFAULTS });
 
         return {
             cycleId: toId(cycle._id),
@@ -271,11 +288,7 @@ export const createSupportPackService = ({
             students,
             defaults: { ...SUPPORT_PACK_DEFAULTS },
             reuse: {
-                practice: reusable.slice(0, SUPPORT_PACK_DEFAULTS.practiceCount),
-                recheck: reusable.slice(
-                    SUPPORT_PACK_DEFAULTS.practiceCount,
-                    SUPPORT_PACK_DEFAULTS.practiceCount + SUPPORT_PACK_DEFAULTS.recheckCount
-                ),
+                ...reuse,
                 available: reusable.length
             },
             missedQuestionCount: missedTexts.size,
@@ -338,10 +351,12 @@ export const createSupportPackService = ({
         recheckCount,
         questionSource
     }) => {
-        const missedTexts = await loadMissedTexts({ req, cycle, studentIds });
+        const [missedTexts, seen] = await Promise.all([
+            loadMissedTexts({ req, cycle, studentIds }),
+            loadSeenInSkillpath({ req, studentIds })
+        ]);
         const reusable = await loadReusableQuestions({ req, cycle, missedTexts, standardCode: standard.code });
-        const practice = reusable.slice(0, practiceCount);
-        const recheck = reusable.slice(practiceCount, practiceCount + recheckCount);
+        const { practice, recheck } = splitReady({ reusable, seen, practiceCount, recheckCount });
 
         if (questionSource !== 'draft_rest') {
             assertCondition(practice.length >= practiceCount, 400, 'Not enough ready practice questions', {
@@ -350,7 +365,12 @@ export const createSupportPackService = ({
             });
             assertCondition(recheck.length >= recheckCount, 400, 'Not enough ready re-check questions', {
                 code: 'SUPPORT_PACK_NOT_ENOUGH_QUESTIONS',
-                details: { item: 'recheck', available: recheck.length, requested: recheckCount }
+                details: {
+                    item: 'recheck',
+                    available: recheck.length,
+                    requested: recheckCount,
+                    seenInSkillpath: reusable.filter((question) => wasSeenInSkillpath(seen, question.questionText)).length
+                }
             });
             return { practice, recheck, recheckDraftedByAi: false, practiceAiStart: practice.length, recheckAiStart: recheck.length };
         }
@@ -366,13 +386,18 @@ export const createSupportPackService = ({
             ...practice.map((question) => normalizeText(question.questionText)),
             ...recheck.map((question) => normalizeText(question.questionText))
         ]);
-        const generated = await generateMissing({
+        const drafted = await generateMissing({
             standard,
             subjectName,
             count: practiceMissing + recheckMissing,
             excludeTexts: exclude,
             practiceConfig: { allowedQuestionTypes: ['multiple_choice', 'true_false'] }
         });
+        // New drafts already seen in SkillPath may only join the practice.
+        const generated = [
+            ...drafted.filter((question) => wasSeenInSkillpath(seen, question.questionText)).slice(0, practiceMissing),
+            ...drafted.filter((question) => !wasSeenInSkillpath(seen, question.questionText))
+        ];
         assertCondition(
             generated.length >= practiceMissing + recheckMissing,
             502,
@@ -406,6 +431,16 @@ export const createSupportPackService = ({
         const reviewed = fromDraft ? pickReviewedDraft(cycle.draftPack, body) : null;
 
         const studentIds = resolvePackStudents({ cycle, body });
+        if (reviewed) {
+            // Students may have met a drafted question in SkillPath since.
+            const seen = await loadSeenInSkillpath({ req, studentIds });
+            const fresh = reviewed.recheck.filter((question) => !wasSeenInSkillpath(seen, question.questionText));
+            assertCondition(fresh.length > 0, 400, 'The students already met every re-check question in SkillPath', {
+                code: 'SUPPORT_PACK_NOT_ENOUGH_QUESTIONS',
+                details: { item: 'recheck', available: 0, requested: reviewed.recheck.length, seenInSkillpath: reviewed.recheck.length }
+            });
+            reviewed.recheck = fresh;
+        }
 
         assertCondition(!(await isCapReached({ req, cycle })), 409, 'The reassessment limit for this standard is reached', {
             code: 'REASSESSMENT_CAP_REACHED'
@@ -647,6 +682,7 @@ export const createSupportPackService = ({
         isCapReached,
         loadMissedTexts,
         loadReusableQuestions,
+        loadSeenInSkillpath,
         loadStandardContext,
         resolvePackTeacher
     };

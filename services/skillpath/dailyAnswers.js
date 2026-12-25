@@ -93,6 +93,7 @@ export const answerDailyQuestion = async ({ req, student, session, body = {} }) 
                 standardId: item.standardId,
                 subject: item.subject,
                 questionKey: item.questionKey,
+                questionType: item.type,
                 submissionId,
                 response,
                 correct,

@@ -15,8 +15,8 @@ const QUICK_CHECK_DAYS = 120;
  * as the question too.
  */
 export const loadSkillpathQuestions = async ({ schoolId, studentIds, SessionModel = GameSession }) => {
-    const ids = (studentIds || []).filter(Boolean);
-    if (ids.length === 0) return new Set();
+    const ids = (studentIds || []).filter((id) => mongoose.isValidObjectId(id));
+    if (ids.length === 0 || !mongoose.isValidObjectId(schoolId)) return new Set();
     const rows = await SessionModel.aggregate([
         { $match: { school: new mongoose.Types.ObjectId(String(schoolId)), student: { $in: ids.map((id) => new mongoose.Types.ObjectId(String(id))) } } },
         { $unwind: '$items' },

@@ -45,7 +45,7 @@ test('defaults follow the plan and keep the current engine in charge', () => {
     assert.equal(settings.basic.staleWeeks, 4);
     assert.equal(settings.basic.scoreDisplay, 'scale_0_4');
     assert.deepEqual(settings.basic.sources, {
-        live_lesson: true, in_app: true, google_form: true, homework: true, classwork: true, quiz: true
+        live_lesson: true, in_app: true, google_form: true, homework: true, classwork: true, quiz: true, skillpath: false
     });
     assert.equal(settings.basic.absentFromLive, 'last_two_assignments');
     assert.deepEqual(settings.basic.reportSources, {

@@ -17,7 +17,8 @@ import {
     getSchoolAcademicExcellenceSettings
 } from '../academicExcellenceSettingsService.js';
 import { resolveTeachingStatusSettings } from '../../utils/teachingStatusSettings.js';
-import { explainScoreCell, prepareScoreSettings, scoreCell, summarizeStandardCells } from './decisions/scoreCell.js';
+import { countsSkillpath, explainScoreCell, prepareScoreSettings, scoreCell, summarizeStandardCells } from './decisions/scoreCell.js';
+import { loadSkillpathPractice, practiceFigures } from '../skillpath/practiceFigures.js';
 import { teachingStandardSummary } from './decisions/teachingDecisions.js';
 import { resolveAcademicYearDateRange } from '../../utils/academicYear.js';
 import { resolveTeacherProfile, isTeacherAuthorizedForClassSubject } from '../../helpers/teacherScoping.js';
@@ -126,7 +127,9 @@ const publicScoreCell = (cell) => (cell
         newestDate: isoOrNull(cell.newestDate),
         ageDays: cell.ageDays,
         ageWeeks: cell.ageWeeks,
-        stale: cell.stale === true
+        stale: cell.stale === true,
+        // Free practice the school chose to count, on top of the work above.
+        ...(cell.skillpath ? { skillpath: cell.skillpath } : {})
     }
     : null);
 
@@ -171,6 +174,7 @@ export const createUnitResultsService = ({
     overrideLoader = loadOverrides,
     teachingStatusLoader = loadTeachingStatus,
     periodLoader = resolveResultsPeriod,
+    skillpathLoader = loadSkillpathPractice,
     flagsLoader = (payload) => studentContextFlags.getFlags(payload),
     models = { Standard },
     resolveTeacher = resolveTeacherProfile,
@@ -251,6 +255,22 @@ export const createUnitResultsService = ({
             });
             return { evidence, flags: await (loadingFlags || loadFlags(evidence.students)) };
         };
+        // Free practice is shown beside the status. It is loaded on its own
+        // and never joins the evidence rows, so the status engines and the
+        // report level cannot see it.
+        const loadPractice = async (students) => {
+            try {
+                const { includes } = await loadingPeriod;
+                return await skillpathLoader({
+                    schoolId: req.schoolId,
+                    studentIds: students.map((student) => student.id),
+                    standardIds: standardList.map((standard) => standard.id),
+                    includes
+                });
+            } catch {
+                return new Map();
+            }
+        };
         const [
             teachingSettings, period, { evidence, flags }, reteachThresholds, policy, overrides, thresholdById
         ] = await Promise.all([
@@ -262,6 +282,7 @@ export const createUnitResultsService = ({
             overrideLoader({ schoolId: req.schoolId, classId, subjectId, academicYear: year }),
             thresholds
         ]);
+        const practiceByCell = await loadPractice(evidence.students);
         const standards = thresholdById
             ? standardList.map((standard) => ({ ...standard, masteryThreshold: thresholdValue(thresholdById.get(standard.id)) }))
             : standardList;
@@ -310,12 +331,14 @@ export const createUnitResultsService = ({
         // The school rule drives counts and, later, support rounds; the
         // teacher's dropdown changes only the view. The view also lists every
         // source behind the cell, and why one was not used.
-        const scoreRows = (rows, standardId) => {
+        const practiceCounts = newScoring && countsSkillpath(scoreSettings);
+        const scoreRows = (rows, standardId, practice = null) => {
             const latestLive = latestLiveByStandard.get(standardId);
             const scoreOptions = {
                 standardId,
                 now,
-                classLatestLiveAt: latestLive ? new Date(latestLive) : null
+                classLatestLiveAt: latestLive ? new Date(latestLive) : null,
+                ...(practiceCounts && practice ? { skillpath: practice } : {})
             };
             const rule = scoreCell(rows, scoreSettings, scoreOptions);
             const viewOptions = effectiveViewSources !== null
@@ -349,6 +372,7 @@ export const createUnitResultsService = ({
         for (const student of evidence.students) {
             for (const standard of standards) {
                 const studentRows = rowsByCell.get(cellKey(student.id, standard.id)) || [];
+                const practice = practiceByCell.get(cellKey(student.id, standard.id)) || null;
                 const { status, basis, evidenceCount, scoredPoints, occasions } = currentStatusFor({
                     evidenceRows: studentRows,
                     standard,
@@ -370,7 +394,7 @@ export const createUnitResultsService = ({
 
                 let teachingStatus;
                 if (newScoring) {
-                    const scored = studentRows.length > 0 ? scoreRows(studentRows, standard.id) : unscored;
+                    const scored = studentRows.length > 0 ? scoreRows(studentRows, standard.id, practice) : unscored;
                     ruleCellsByStandard.get(standard.id).push({ studentId: student.id, cell: scored.rule, rows: studentRows });
                     teachingStatus = scored.shown;
                 }
@@ -379,6 +403,7 @@ export const createUnitResultsService = ({
                     studentId: student.id,
                     standardId: standard.id,
                     ...(teachingStatus ? { teachingStatus } : {}),
+                    ...(practice ? { skillpath: practiceFigures(practice) } : {}),
                     level: status,
                     latest: basis
                         ? {
@@ -546,6 +571,7 @@ export const createUnitResultsService = ({
                     minSources: teachingSettings.basic.minSources,
                     staleWeeks: teachingSettings.basic.staleWeeks,
                     scoreDisplay: teachingSettings.basic.scoreDisplay,
+                    countsSkillpath: practiceCounts,
                     bands: {
                         notYetPercent: teachingSettings.advanced.notYetPercent,
                         meetsPercent: teachingSettings.basic.meetsPercent,

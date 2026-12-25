@@ -18,6 +18,7 @@ import {
 } from '../standardAssignmentService.js';
 import notificationService from '../notificationService.js';
 import { assertClassSubjectStaffAccess, getUnitStandards, loadUnitForRequest } from './unitLookup.js';
+import { wasSeenInSkillpath } from '../skillpath/seenQuestions.js';
 import { reteachCycleService } from './reteachCycleService.js';
 import { buildSupportSlides, livePrompt } from './supportLessonSlides.js';
 import { MAX_SUPPORT_PACK_COUNT, SUPPORT_PACK_DEFAULTS, supportPackService } from './supportPackService.js';
@@ -184,14 +185,15 @@ export const createRespondService = ({
         await authorize({ req, classId, subjectId });
         const ids = uniqueIds(studentIds);
         const cycle = await loadUnitScope({ req, classId, subjectId, academicYear, unitKey, standardId });
-        const [context, capReached, missedTexts, accounts, openPractice, practised, used] = await Promise.all([
+        const [context, capReached, missedTexts, accounts, openPractice, practised, used, seen] = await Promise.all([
             materials.loadStandardContext({ req, cycle }),
             materials.isCapReached({ req, cycle }),
             materials.loadMissedTexts({ req, cycle, studentIds: ids }),
             models.Student.find({ _id: { $in: ids }, school: req.schoolId, currentClass: classId }).select('user').lean(),
             loadOpenPractice({ req, classId, subjectId, standardId, studentIds: ids }),
             roundId ? loadRound({ req, id: roundId }).then((round) => loadPracticeQuestions({ req, cycle: round })) : [],
-            loadUsedInSupport({ req, cycle, type: isLesson ? 'practice' : 'live_lesson' })
+            loadUsedInSupport({ req, cycle, type: isLesson ? 'practice' : 'live_lesson' }),
+            isLesson ? new Set() : loadSeen({ req, studentIds: ids })
         ]);
         const reusable = await materials.loadReusableQuestions({
             req,
@@ -202,13 +204,19 @@ export const createRespondService = ({
         const fresh = reusable.filter((question) => !used.has(questionKey(livePrompt(question))));
         const example = isLesson ? fresh.find(canBeExample) || null : null;
         const ready = fresh.filter((question) => question !== example);
+        // Questions met in SkillPath are fine to practise again, so they come
+        // first; the window keeps the new ones for the quick check.
+        const isSeen = (question) => wasSeenInSkillpath(seen, question.questionText);
+        const met = ready.filter(isSeen).slice(0, SUPPORT_PACK_DEFAULTS.practiceCount);
+        const readyQuestions = [...met, ...ready.filter((question) => !isSeen(question))].slice(0, MAX_SUPPORT_PACK_COUNT * 2);
 
         return {
             subject: context.subjectName,
             grade: String(context.classDoc.grade ?? ''),
             standardName: context.standard.name || '',
             ...(isLesson ? { example } : {}),
-            readyQuestions: ready.slice(0, MAX_SUPPORT_PACK_COUNT * 2),
+            readyQuestions,
+            seenInSkillpath: readyQuestions.filter(isSeen).map((question) => question.questionText),
             defaults: { ...SUPPORT_PACK_DEFAULTS },
             checkLimitReached: capReached,
             students: accounts.map((student) => ({
@@ -246,6 +254,21 @@ export const createRespondService = ({
         'The quick check repeats a practice question',
         { code: 'RESPOND_REPEATED_QUESTION' }
     );
+
+    const loadSeen = async ({ req, studentIds }) => (
+        await materials.loadSeenInSkillpath?.({ req, studentIds: uniqueIds(studentIds) })
+    ) || new Set();
+
+    // A quick check never asks what a student has already met in SkillPath.
+    const assertNewToStudents = async ({ req, studentIds, questions }) => {
+        if (questions.length === 0) return;
+        const seen = await loadSeen({ req, studentIds });
+        const met = questions.filter((question) => wasSeenInSkillpath(seen, question.questionText));
+        assertCondition(met.length === 0, 400, 'A student has already met a quick check question in SkillPath', {
+            code: 'RESPOND_SEEN_IN_SKILLPATH',
+            details: { questions: met.map((question) => question.questionText) }
+        });
+    };
 
     const createItem = async ({ req, cycle, teacherId, context, students, questions, sessionType, dueDate = null, title, sendKey, supportLink }) => {
         const { assignment } = await createAssignment({
@@ -386,6 +409,7 @@ export const createRespondService = ({
         const practice = cleanQuestions(body.practice, { required: true, standardCode });
         const check = cleanQuestions(body.check, { required: false, standardCode });
         assertNewToCheck({ practice, check });
+        await assertNewToStudents({ req, studentIds: body.studentIds, questions: check });
         const sessionType = body.sessionType === 'homework' ? 'homework' : 'classwork';
         assertCondition(!capReached, 409, 'The re-check limit for this skill is reached', {
             code: 'REASSESSMENT_CAP_REACHED'
@@ -464,6 +488,7 @@ export const createRespondService = ({
         assertCondition(enrolled.length === studentIds.length, 400, 'One of these students is not in this class', {
             code: 'RETEACH_CYCLE_UNKNOWN_STUDENT'
         });
+        await assertNewToStudents({ req, studentIds, questions });
         const teacherId = await materials.resolvePackTeacher({ req, cycle: scope, classDoc: context.classDoc });
 
         let assignment = null;
@@ -554,6 +579,7 @@ export const createRespondService = ({
         const context = await materials.loadStandardContext({ req, cycle });
         const clean = cleanQuestions(questions, { required: true, standardCode: context.standard.code });
         assertNewToCheck({ practice: await loadPracticeQuestions({ req, cycle }), check: clean });
+        await assertNewToStudents({ req, studentIds: cycle.students, questions: clean });
         assertCondition(!(await materials.isCapReached({ req, cycle })), 409, 'The re-check limit for this skill is reached', {
             code: 'REASSESSMENT_CAP_REACHED'
         });
@@ -650,6 +676,14 @@ export const createRespondService = ({
     const addStudents = async ({ req, id, studentIds }) => {
         const before = await loadRound({ req, id });
         const already = new Set(before.students.map(toId));
+        const recheck = before.actions.find((action) => action.type === 'recheck');
+        if (recheck) {
+            const pool = await models.StandardQuestionPool.findOne({ school: req.schoolId, assignment: recheck.refId })
+                .select('questions.questionText').lean();
+            await assertNewToStudents({
+                req, studentIds: uniqueIds(studentIds).filter((studentId) => !already.has(studentId)), questions: pool?.questions || []
+            });
+        }
         const round = await rounds.addStudents({ req, id, studentIds });
         const added = round.studentIds.filter((studentId) => !already.has(studentId));
         const practice = before.actions.find((action) => action.type === 'practice');

@@ -50,6 +50,7 @@ const gameAttemptSchema = new mongoose.Schema({
     },
     // The same question has the same key in every pack and every session.
     questionKey: { type: String, default: undefined },
+    questionType: { type: String, default: undefined },
     // Client-generated; a transport retry with the same id is the same attempt.
     submissionId: {
         type: String,
