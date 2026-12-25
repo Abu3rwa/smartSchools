@@ -36,6 +36,7 @@ import {
     touchReferencedSkills,
     uniqueSlugKey
 } from '../services/languageGameAuthoring.js';
+import { packNeedsGrade } from '../services/skillpath/gradeAccess.js';
 import { withTransaction } from '../utils/withTransaction.js';
 
 // Route authorization combines role + roles[]; the controller must agree.
@@ -403,6 +404,8 @@ const packSummary = (pack, skillNames = new Map()) => ({
     description: pack.description,
     language: pack.language,
     gradeLevels: pack.gradeLevels,
+    // Students never see a pack with no grade; its teacher has to choose one.
+    needsGrade: packNeedsGrade(pack),
     subject: pack.subject || null,
     visibility: pack.visibility,
     status: pack.status,

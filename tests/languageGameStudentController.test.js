@@ -26,6 +26,7 @@ const SCHOOL = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const STUDENT = 'eeeeeeeeeeeeeeeeeeeeeeee';
 const PACK = 'bbbbbbbbbbbbbbbbbbbbbbbb';
 const SKILL = 'cccccccccccccccccccccccc';
+const CLASS = 'dddddddddddddddddddddddd';
 
 const chain = (value) => {
     const q = {
@@ -87,7 +88,8 @@ const sessionDoc = (overrides = {}) => ({
 });
 
 const stubStudent = () => {
-    Student.findOne = () => chain({ _id: STUDENT, firstName: 'A', lastName: 'B' });
+    Student.findOne = () => chain({ _id: STUDENT, firstName: 'A', lastName: 'B', currentClass: CLASS });
+    Class.find = () => chain([{ _id: CLASS, grade: 5, isActive: true }]);
 };
 
 test('startSession strips answer keys and resumes an open session instead of starting another', async () => {
@@ -97,6 +99,7 @@ test('startSession strips answer keys and resumes an open session instead of sta
         _id: PACK,
         status: 'published',
         visibility: 'school',
+        gradeLevels: ['5'],
         publishedRevision: { version: 2, items: [item(), item({ externalId: 'Q2' })] }
     });
     const open = sessionDoc();
@@ -528,6 +531,7 @@ test('startSession normalizes legacy mcq items from a published revision before 
         _id: PACK,
         status: 'published',
         visibility: 'school',
+        gradeLevels: ['5'],
         publishedRevision: {
             version: 3,
             items: [

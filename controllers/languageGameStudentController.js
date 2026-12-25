@@ -25,6 +25,7 @@ import {
     weekKeyForDateKey,
     xpForAttempt
 } from '../services/languageGameScoring.js';
+import { packFitsGrades, studentGrades } from '../services/skillpath/gradeAccess.js';
 
 const RECENT_EVENTS_KEPT = 50;
 const RECENT_ITEM_IDS_KEPT = 200;
@@ -139,11 +140,24 @@ export const getHome = asyncHandler(async (req, res) => {
         };
     });
 
-    const schoolPacks = await GamePack.find({ status: 'published', visibility: 'school' })
-        .select('title description language gradeLevels subject publishedRevision')
+    // Grades are free text on old packs, so the match happens here and only
+    // the packs that fit are loaded with their questions.
+    const grades = await studentGrades(student, { schoolId: req.schoolId });
+    const schoolPackGrades = await GamePack.find({ status: 'published', visibility: 'school' })
+        .select('gradeLevels')
         .sort({ updatedAt: -1 })
-        .limit(20)
         .lean();
+    const ownGradePackIds = schoolPackGrades
+        .filter((pack) => packFitsGrades(pack, grades))
+        .slice(0, 20)
+        .map((pack) => pack._id);
+    const schoolPacks = ownGradePackIds.length
+        ? await GamePack.find({ _id: { $in: ownGradePackIds }, status: 'published', visibility: 'school' })
+            .select('title description language gradeLevels subject publishedRevision')
+            .sort({ updatedAt: -1 })
+            .limit(20)
+            .lean()
+        : [];
 
     const inProgressSessions = await GameSession.find({ student: student._id, status: 'in_progress' })
         .sort({ updatedAt: -1 })
@@ -181,7 +195,13 @@ export const getHome = asyncHandler(async (req, res) => {
         return (inProgressCompletedMap.get(String(session.assignment)) || 0) < (assignment.settings?.attemptsAllowed || 1);
     });
     const inProgressPackIds = [...new Set(resumableSessions.map((session) => String(session.pack)))];
-    const inProgressPacks = await GamePack.find({ _id: { $in: inProgressPackIds } }).select('title').lean();
+    const inProgressPacks = await GamePack.find({ _id: { $in: inProgressPackIds } }).select('title gradeLevels').lean();
+    const otherGradePackIds = new Set(
+        inProgressPacks.filter((pack) => !packFitsGrades(pack, grades)).map((pack) => String(pack._id))
+    );
+    const continueSessions = resumableSessions.filter((session) => (
+        session.assignment || !otherGradePackIds.has(String(session.pack))
+    ));
     const inProgressPackTitles = new Map(inProgressPacks.map((pack) => [String(pack._id), pack.title]));
 
     const profile = await GameProfile.findOne({ student: student._id }).lean();
@@ -205,7 +225,7 @@ export const getHome = asyncHandler(async (req, res) => {
                 daysThisWeek: (profile?.practiceDays || []).filter((day) => weekKeyForDateKey(day) === homeWeek).length
             },
             assignments: assigned,
-            inProgress: resumableSessions.map((session) => ({
+            inProgress: continueSessions.map((session) => ({
                 _id: session._id,
                 packId: session.pack,
                 packTitle: inProgressPackTitles.get(String(session.pack)) || '',
@@ -306,6 +326,10 @@ export const startSession = asyncHandler(async (req, res) => {
         }
         const found = await GamePack.findOne({ _id: body.packId, status: 'published', visibility: 'school' });
         if (!found) return res.status(404).json({ success: false, message: 'Pack not found.' });
+        const grades = await studentGrades(student, { schoolId: req.schoolId });
+        if (!packFitsGrades(found, grades)) {
+            return res.status(404).json({ success: false, message: 'Pack not found.' });
+        }
         pack = found;
         sourceItems = found.publishedRevision?.items || [];
         revisionVersion = found.publishedRevision?.version || 0;
