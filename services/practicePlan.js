@@ -12,7 +12,7 @@ import { findQuestionProblem, withoutCode } from '../utils/questionQuality.js';
 
 const CONSUMED_STATUSES = ['answered', 'pending_review'];
 const IDENTITY_FIELDS = 'questionText questionType options matchingPairs orderingItems blanks correctAnswer';
-const ATTEMPT_FIELDS = `assignment questionId isCorrect passageSnapshot.text ${IDENTITY_FIELDS}`;
+const ATTEMPT_FIELDS = `assignment questionId isCorrect status passageSnapshot.text ${IDENTITY_FIELDS}`;
 const POOL_FIELDS = ['assignment', ...`_id instruction explanation passageText ${IDENTITY_FIELDS}`.split(' ').map((field) => `questions.${field}`)].join(' ');
 
 const toId = (value) => String(value?._id || value || '');

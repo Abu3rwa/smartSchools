@@ -109,8 +109,7 @@ export const createInAppQuestion = (questionType) => {
     }
 };
 
-/** Read a stored question (authoring or already-sanitised) into the editor shape. */
-export const normalizeInAppQuestion = (question = {}) => {
+const readByType = (question) => {
     const questionType = IN_APP_QUIZ_TYPES.includes(question.questionType)
         ? question.questionType
         : 'multiple_choice';
@@ -185,6 +184,39 @@ export const normalizeInAppQuestion = (question = {}) => {
         standard: text(question.standard),
     };
 };
+
+/** Read a stored question (authoring or already-sanitised) into the editor shape. */
+export const normalizeInAppQuestion = (question = {}) => ({
+    ...readByType(question),
+    // The reading text is kept exactly as typed, so spaces and new lines stay.
+    ...(text(question.passageId) || text(question.passageText)
+        ? {
+            passageId: text(question.passageId),
+            passageTitle: String(question.passageTitle ?? ''),
+            passageText: String(question.passageText ?? ''),
+        }
+        : {}),
+});
+
+/** Gives one question a reading text, and keeps every question that shares it the same. */
+export const updatePassage = (questions, index, patch) => {
+    const current = normalizeInAppQuestion(questions[index]);
+    const used = new Set(questions.map((question) => text(question?.passageId)));
+    let number = index + 1;
+    while (used.has(`text-${number}`)) number += 1;
+    const passageId = current.passageId || `text-${number}`;
+    return questions.map((question, position) => (
+        position === index || text(question?.passageId) === passageId
+            ? { ...normalizeInAppQuestion(question), passageId, ...patch }
+            : question
+    ));
+};
+
+export const removePassage = (questions, index) => questions.map((question, position) => {
+    if (position !== index) return question;
+    const { passageId: _id, passageTitle: _title, passageText: _text, ...rest } = normalizeInAppQuestion(question);
+    return rest;
+});
 
 export const toggleMultipleChoiceAnswer = (correctAnswer, label) =>
     text(correctAnswer).toUpperCase() === label ? '' : label;

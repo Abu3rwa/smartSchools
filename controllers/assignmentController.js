@@ -1391,7 +1391,11 @@ export const buildPracticeProgress = ({
       score: visible ? (entry?.score ?? null) : null,
       maxScore: visible ? (entry?.maxScore ?? null) : null,
       isReleased: visible,
-      answeredCount: entry?.totalAnswered ?? 0,
+      // totalAnswered counts marked answers only. An answer waiting for the
+      // teacher is done for the student too.
+      answeredCount:
+        (entry?.totalAnswered || 0) +
+        (entry?.metadata?.pendingReviewCount || 0),
       questionLimit: practiceConfig.questionLimit ?? null,
     };
   }
@@ -2402,7 +2406,9 @@ export const getAssignmentDetail = asyncHandler(async (req, res) => {
       student: studentItems[0].id,
       assignment: inAppQuizId,
     })
-      .select("status score maxScore totalAnswered submittedAt releasedAt")
+      .select(
+        "status score maxScore totalAnswered submittedAt releasedAt metadata.pendingReviewCount",
+      )
       .lean();
     const visible = isAssessmentResultVisible(
       {

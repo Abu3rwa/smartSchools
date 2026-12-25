@@ -53,6 +53,7 @@ const practiceHistorySlice = createSlice({
         reviewQueueError: null,
         historyMastery: null,
         historyPagination: null,
+        historyResultsVisible: true,
         assessmentResults: [],
         assessmentStandardAverages: [],
         assessmentSummary: null,
@@ -83,6 +84,7 @@ const practiceHistorySlice = createSlice({
                 state.practiceHistory = action.payload.attempts;
                 state.historyMastery = action.payload.mastery;
                 state.historyPagination = action.payload.pagination;
+                state.historyResultsVisible = action.payload.resultsVisible !== false;
             })
             .addCase(fetchPracticeHistory.rejected, (state, action) => {
                 state.historyLoading = false;
@@ -128,6 +130,7 @@ export const selectReviewQueue = (state) => state.practiceHistory?.reviewQueue |
 export const selectReviewFeatureEnabled = (state) => state.practiceHistory?.reviewFeatureEnabled;
 export const selectReviewQueueLoading = (state) => state.practiceHistory?.reviewQueueLoading || false;
 export const selectReviewQueueError = (state) => state.practiceHistory?.reviewQueueError;
+export const selectHistoryResultsVisible = (state) => state.practiceHistory?.historyResultsVisible !== false;
 export const selectHistoryMastery = (state) => state.practiceHistory?.historyMastery;
 export const selectPracticeHistoryLoading = (state) => state.practiceHistory?.historyLoading || false;
 export const selectMyAssessmentResults = (state) => state.practiceHistory?.assessmentResults || [];

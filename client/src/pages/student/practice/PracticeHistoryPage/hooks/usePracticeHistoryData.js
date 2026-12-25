@@ -8,14 +8,10 @@ import {
   selectPracticeHistoryLoading,
   clearPracticeHistory,
 } from "../../../../../store/slices/practiceSlice.js";
-import {
-  selectCurrentAcademicYear,
-  selectSelectedSemester,
-} from "../../../../../store/slices/uiSlice.js";
+import { selectCurrentAcademicYear } from "../../../../../store/slices/uiSlice.js";
+import { selectHistoryResultsVisible } from "../../../../../store/slices/practiceHistorySlice.js";
 import useStudentWork from "../../../../../hooks/useStudentWork.js";
 import { skillOf, titleOf } from "../../../../../utils/studentWork.js";
-
-const FINISHED = ["completed", "mastered"];
 
 /** The answers of one practice. Which skill it is comes from the work list. */
 export function usePracticeHistoryData() {
@@ -24,30 +20,26 @@ export function usePracticeHistoryData() {
 
   const history = useSelector(selectPracticeHistory);
   const mastery = useSelector(selectHistoryMastery);
+  const resultsVisible = useSelector(selectHistoryResultsVisible);
   const historyLoading = useSelector(selectPracticeHistoryLoading);
   const academicYear = useSelector(selectCurrentAcademicYear) || "";
-  const semester = useSelector(selectSelectedSemester);
   const { items, hasList, loading, error, reload } = useStudentWork(academicYear);
 
   const item = useMemo(
     () => items.find((row) => String(row.practiceAssignmentId) === assignmentId),
     [items, assignmentId],
   );
-  const standardId = item?.standardId || item?.standard?.id || "";
-  // The result of this practice, not of every practice on the skill.
-  const isFinished = Boolean(item?.practiceProgress?.isComplete)
-    || FINISHED.includes(item?.studentProgress?.state);
-
   useEffect(() => {
-    if (!standardId) return undefined;
+    // My work counts this practice for the whole year, so its answers are asked
+    // for by the practice itself, whatever semester is chosen.
     dispatch(fetchPracticeHistory({
-      standardId,
-      params: { academicYear, semester, ...(isFinished ? { assignmentId } : {}) },
+      standardId: "assignment",
+      params: { academicYear, period: "full_year", assignmentId },
     }));
     return () => {
       dispatch(clearPracticeHistory());
     };
-  }, [dispatch, assignmentId, standardId, isFinished, academicYear, semester]);
+  }, [dispatch, assignmentId, academicYear]);
 
   const assignment = useMemo(() => (item ? {
     title: titleOf(item),
@@ -61,6 +53,7 @@ export function usePracticeHistoryData() {
     assignment,
     history,
     mastery,
+    resultsVisible,
     loading: historyLoading || (!hasList && loading),
     error: !hasList && error,
     reload,

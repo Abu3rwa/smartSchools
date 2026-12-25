@@ -533,7 +533,16 @@
     "releaseConfirm": "Release this quiz's results to students? Released scores are also recorded in the gradebook.",
     "releaseSuccess": "Quiz results released.",
     "releaseNothing": "No submitted results were pending release.",
-    "releaseFailed": "Could not release quiz results."
+    "releaseFailed": "Could not release quiz results.",
+    "passage": {
+      "add": "Add a text to read",
+      "same": "Use the text of question {{number}}",
+      "title": "Text title",
+      "text": "Text to read",
+      "help": "Leave an empty line between paragraphs. Questions with the same text change together.",
+      "remove": "Remove the text from this question",
+      "missing": "This question talks about a text or a paragraph, but it has no text. Students will not see one."
+    }
   },
   "bulk": {
     "confirmPublish": "Publish the selected drafts ({{count}})? Families will be emailed based on each assignment's notification settings.",

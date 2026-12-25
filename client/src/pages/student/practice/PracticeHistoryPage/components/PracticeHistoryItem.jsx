@@ -17,6 +17,8 @@ export default function PracticeHistoryItem({ item }) {
         <HiOutlineXCircle size={16} style={{ color: 'var(--danger-500, #ef4444)', ...iconStyle }} />
     );
 
+    // Not marked yet, so it is neither right nor wrong.
+    const waiting = item.status === 'pending_review';
     const explanation =
         item.feedbackParts?.explanation ||
         item.feedbackParts?.reasonSummary ||
@@ -25,12 +27,13 @@ export default function PracticeHistoryItem({ item }) {
     return (
         <div
             key={item._id}
-            className={`history-item ${item.isCorrect ? 'correct' : 'incorrect'}`}
+            className={`history-item ${waiting ? '' : item.isCorrect ? 'correct' : 'incorrect'}`}
         >
             <div className="history-item-header">
                 <span className="attempt-num">
-                    {item.isCorrect ? correctIcon : incorrectIcon}
-                    {t('history.attempt', { number: item.attemptNumber, difficulty: item.difficulty })}
+                    {waiting ? null : item.isCorrect ? correctIcon : incorrectIcon}
+                    {t('history.question', { number: item.attemptNumber })}
+                    {!waiting && ` · ${t(item.isCorrect ? 'history.right' : 'history.notRight')}`}
                 </span>
                 <span className="attempt-date">
                     {formatAttemptDate(item.answeredAt, locale)}
@@ -43,7 +46,7 @@ export default function PracticeHistoryItem({ item }) {
                     <span className="label">{t('history.yourAnswer')}: </span>
                     <span
                         style={{
-                            color: item.isCorrect
+                            color: waiting ? 'inherit' : item.isCorrect
                                 ? 'var(--success-600, #059669)'
                                 : 'var(--danger-600, #dc2626)',
                         }}
@@ -51,7 +54,8 @@ export default function PracticeHistoryItem({ item }) {
                         {item.studentAnswer}
                     </span>
                 </div>
-                {!item.isCorrect && (
+                {waiting && <div>{t('history.waiting')}</div>}
+                {!waiting && !item.isCorrect && (
                     <div>
                         <span className="label">{t('history.correctAnswer')}: </span>
                         <span style={{ color: 'var(--success-600, #059669)' }}>

@@ -1,3 +1,5 @@
+import { shareImportedPassages } from './questionPassages.js';
+
 export const CSV_HEADERS = [
     'question_type',
     'question_text',
@@ -560,10 +562,11 @@ export const parseQuestionImport = (rawText) => {
                 explanation,
                 difficulty: difficulty || 'medium',
                 ...definition,
-                ...(passageText ? { passageId, passageTitle, passageText } : {})
+                ...(passageText || passageId ? { passageId, passageTitle, passageText } : {})
             }
         };
     });
 
-    return { rows, fatal: null };
+    const shared = shareImportedPassages(rows.map((row) => row.question));
+    return { rows: rows.map((row, index) => ({ ...row, question: shared[index] })), fatal: null };
 };

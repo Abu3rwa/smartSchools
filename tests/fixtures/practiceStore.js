@@ -1,10 +1,11 @@
+import MasteryRecord from "../../models/MasteryRecord.js";
 import PracticeAttempt from "../../models/PracticeAttempt.js";
 import PracticeSession from "../../models/PracticeSession.js";
 import StandardAssignment from "../../models/StandardAssignment.js";
 import StandardQuestionPool from "../../models/StandardQuestionPool.js";
 import StandardsGradebookEntry from "../../models/StandardsGradebookEntry.js";
 import Student from "../../models/Student.js";
-import { generateQuestion } from "../../controllers/standardsPracticeController.js";
+import { generateQuestion, submitAnswer } from "../../controllers/standardsPracticeController.js";
 
 export const ids = {
   school: "507f1f77bcf86cd799439001",
@@ -124,10 +125,16 @@ export const createPracticeStore = (t, {
     }));
     return store.sessions.at(-1);
   });
-  t.mock.method(PracticeSession, "findOneAndUpdate", async (filter, { $set }) => {
+  t.mock.method(PracticeSession, "findOneAndUpdate", async (filter, { $set, $inc = {} }) => {
     const row = newest(store.sessions.filter((entry) => matches(entry, filter)));
-    return row ? Object.assign(row, $set) : null;
+    if (!row) return null;
+    for (const [field, by] of Object.entries($inc)) row[field] = (row[field] || 0) + by;
+    return Object.assign(row, $set);
   });
+  t.mock.method(PracticeSession, "findById", (id) =>
+    query(store.sessions.find((row) => same(row._id, id)) || null));
+  t.mock.method(MasteryRecord, "findOne", () => query(null));
+  t.mock.method(MasteryRecord, "findOneAndUpdate", async () => null);
 
   t.mock.method(PracticeAttempt, "find", (filter) =>
     query(store.attempts.filter((row) => matches(row, filter))));
@@ -135,6 +142,21 @@ export const createPracticeStore = (t, {
     query(newest(store.attempts.filter((row) => matches(row, filter)))));
   t.mock.method(PracticeAttempt, "updateOne", async (filter, { $set }) => {
     Object.assign(newest(store.attempts.filter((row) => matches(row, filter))) || {}, $set);
+  });
+  // A loaded attempt is a copy, and saving it obeys the "still pending" guard.
+  t.mock.method(PracticeAttempt, "findById", (id) => {
+    const row = store.attempts.find((entry) => same(entry._id, id));
+    if (!row) return query(null);
+    const { save: _save, toObject: _toObject, ...stored } = row;
+    const loaded = asDoc({ ...stored, standard: assignment.standard, assignment });
+    loaded.save = async () => {
+      if (loaded.$where && !matches(row, loaded.$where)) {
+        throw Object.assign(new Error("No document found"), { name: "DocumentNotFoundError" });
+      }
+      const { save, toObject, $where, standard, assignment: owner, ...changes } = loaded;
+      Object.assign(row, changes);
+    };
+    return query(loaded);
   });
   t.mock.method(PracticeAttempt, "create", async (doc) => {
     store.attempts.push(asDoc({ _id: newId(), ...doc }));
@@ -144,19 +166,22 @@ export const createPracticeStore = (t, {
     isMastered: false, totalAttempts: 0, correctCount: 0, percentage: 0,
   }));
 
-  const open = () => new Promise((resolve, reject) => {
+  const call = (handler, body) => new Promise((resolve, reject) => {
     const res = {
       statusCode: 200,
       status(code) { this.statusCode = code; return this; },
-      json(body) { resolve({ statusCode: this.statusCode, body, data: body.data }); return this; },
+      json(reply) { resolve({ statusCode: this.statusCode, body: reply, data: reply.data }); return this; },
     };
-    generateQuestion({
-      body: { assignmentId: ids.assignment },
+    handler({
+      body,
       schoolId: ids.school,
       academicYear: "2026/2027",
       user: { _id: newId(), role: "student" },
     }, res, reject);
   });
+  const open = () => call(generateQuestion, { assignmentId: ids.assignment });
+  /** Sends an answer the way the page does. */
+  const submit = (attemptId, response) => call(submitAnswer, { attemptId, answer: response });
 
   /** What submitting an answer leaves in the database. */
   const answer = (isCorrect = true) => {
@@ -169,7 +194,7 @@ export const createPracticeStore = (t, {
     return attempt;
   };
 
-  return { store, assignment, open, answer };
+  return { store, assignment, open, submit, answer };
 };
 
 export const answeredAttempt = (question, extra = {}) => ({

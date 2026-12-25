@@ -99,10 +99,12 @@ export const sanitizeImportedQuestions = (input) => {
         // Directions and a passage belong to any question type, so reading them stays outside the type branches.
         const instruction = str(item.instruction, 500);
         const passageText = str(item.passageText ?? item.passage_text, 12000);
+        const passageId = str(item.passageId ?? item.passage_id, 180);
         const sharedFields = {
             ...(instruction ? { instruction } : {}),
-            ...(passageText ? {
-                passageId: str(item.passageId ?? item.passage_id, 180),
+            // A row may only repeat the id of a text that another row holds.
+            ...(passageText || passageId ? {
+                passageId,
                 passageTitle: str(item.passageTitle ?? item.passage_title, 220),
                 passageText,
             } : {}),

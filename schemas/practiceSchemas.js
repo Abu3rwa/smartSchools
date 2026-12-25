@@ -153,6 +153,30 @@ export const sessionAssignmentSchema = z.object({
     academicYear: z.string().nullable().optional()
 }).optional();
 
+// What a student sees of one question. It has no answer key, explanation or
+// accepted answers, and unknown fields are removed.
+export const presentedQuestionSchema = z.object({
+    instruction: z.string().nullable().optional(),
+    questionText: z.string(),
+    questionType: z.enum(QUESTION_TYPES),
+    options: z.array(z.object({
+        label: z.string(),
+        text: z.string()
+    })).optional(),
+    difficulty: z.enum(DIFFICULTIES),
+    grammarLevel: z.enum(GRAMMAR_LEVELS).nullable().optional(),
+    skill: z.string().nullable().optional(),
+    subskill: z.string().nullable().optional(),
+    attemptNumber: z.number(),
+    // Presentation-only fields for the key-bearing types: shuffled columns and items,
+    // blank ids, the numeric answer format and the passage the student reads.
+    matchingColumns: studentMatchingColumnsSchema,
+    orderingItems: studentOrderingItemsSchema,
+    blankIds: z.array(z.string()).optional(),
+    numericHint: studentNumericHintSchema,
+    passage: studentPassageSchema
+});
+
 export const generateQuestionResponseSchema = z.object({
     status: z.enum(['mastered', 'question', 'session_complete', 'practice_updating']),
     message: z.string().nullable().optional(),
@@ -162,28 +186,9 @@ export const generateQuestionResponseSchema = z.object({
     mastery: masterySchema.optional(),
     suggestRemediation: z.boolean().optional(),
     sessionContext: sessionContextSchema,
-    question: z.object({
-        attemptId: z.string(),
-        instruction: z.string().nullable().optional(),
-        questionText: z.string(),
-        questionType: z.enum(QUESTION_TYPES),
-        options: z.array(z.object({
-            label: z.string(),
-            text: z.string()
-        })).optional(),
-        difficulty: z.enum(DIFFICULTIES),
-        grammarLevel: z.enum(GRAMMAR_LEVELS).nullable().optional(),
-        skill: z.string().nullable().optional(),
-        subskill: z.string().nullable().optional(),
-        attemptNumber: z.number(),
-        // Presentation-only fields for the key-bearing types: shuffled columns and items,
-        // blank ids, the numeric answer format and the passage the student reads.
-        matchingColumns: studentMatchingColumnsSchema,
-        orderingItems: studentOrderingItemsSchema,
-        blankIds: z.array(z.string()).optional(),
-        numericHint: studentNumericHintSchema,
-        passage: studentPassageSchema
-    }).nullable(),
+    question: presentedQuestionSchema.extend({ attemptId: z.string() }).nullable(),
+    // Only the next question, so it can open without waiting. Null when it is not certain.
+    upNext: presentedQuestionSchema.nullable().optional(),
     session: sessionSchema.nullable().optional(),
     resultsVisible: z.boolean().optional()
 });
@@ -201,6 +206,8 @@ export const submitAnswerResponseSchema = z.object({
     mastery: masterySchema.optional(),
     newlyMastered: z.boolean().optional(),
     sessionComplete: z.boolean().optional(),
+    // The next question in the same shape as /generate, saved and ready to answer.
+    next: generateQuestionResponseSchema.nullable().optional(),
     session: sessionSchema.nullable().optional(),
     resultsVisible: z.boolean().optional()
 });

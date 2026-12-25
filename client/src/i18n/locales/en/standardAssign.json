@@ -519,7 +519,8 @@
       "standard_code": "It shows a standard code. Use plain words for the skill.",
       "stock_wording": "It uses stock wording that does not test the skill.",
       "no_question": "It gives directions but asks nothing."
-    }
+    },
+    "missingPassage": "This question talks about a text or a paragraph, but it has no text. Students will not see one."
   },
   "questionTypes": {
     "multiple_choice": "Multiple Choice",

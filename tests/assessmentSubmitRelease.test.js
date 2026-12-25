@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import PracticeAttempt from "../models/PracticeAttempt.js";
 import PracticeSession from "../models/PracticeSession.js";
 import StandardAssignment from "../models/StandardAssignment.js";
+import StandardQuestionPool from "../models/StandardQuestionPool.js";
 import StandardsGradebookEntry from "../models/StandardsGradebookEntry.js";
 import MasteryRecord from "../models/MasteryRecord.js";
 import Student from "../models/Student.js";
@@ -84,6 +85,7 @@ const stubSources = (t, { sessionType = "assessment", resultsVisibility = "manua
       assessmentConfig: { resultsVisibility },
     }),
   );
+  t.mock.method(StandardQuestionPool, "findOne", () => leanChain(null));
   t.mock.method(StandardsGradebookEntry, "findOne", () => leanChain(null));
   t.mock.method(StandardsGradebookEntry, "findOneAndUpdate", async () => ({
     status: "in_progress",

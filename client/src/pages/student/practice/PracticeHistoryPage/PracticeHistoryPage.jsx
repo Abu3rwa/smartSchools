@@ -12,8 +12,8 @@ import './PracticeHistoryPage.css';
  */
 export default function PracticeHistoryPage() {
     const navigate = useNavigate();
-    const { t } = useTranslation('assignments');
-    const { assignmentId, assignment, history, mastery, loading, error, reload } = usePracticeHistoryData();
+    const { t } = useTranslation(['assignments', 'studentPractice']);
+    const { assignmentId, assignment, history, mastery, resultsVisible, loading, error, reload } = usePracticeHistoryData();
 
     const handleBack = () => navigate('/portal/my-assignments');
     const handleStartPracticing = (id) => navigate(`/portal/practice/${id}`);
@@ -32,6 +32,10 @@ export default function PracticeHistoryPage() {
                 <div className="history-empty" role="alert">
                     <p>{t('student.error.title')}</p>
                     <button type="button" className="btn btn-primary" onClick={reload}>{t('student.error.retry')}</button>
+                </div>
+            ) : !resultsVisible ? (
+                <div className="history-empty">
+                    <p>{t('studentPractice:history.hidden')}</p>
                 </div>
             ) : history.length === 0 ? (
                 <PracticeHistoryEmptyState

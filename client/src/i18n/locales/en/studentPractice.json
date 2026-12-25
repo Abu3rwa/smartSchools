@@ -122,16 +122,20 @@
   },
   "history": {
     "back": "Back to My work",
-    "empty": "No practice attempts yet for this standard.",
+    "empty": "You have not answered any questions here yet.",
     "startPracticing": "Start Practicing",
     "status": "Status",
     "mastered": "Mastered",
     "inProgress": "In Progress",
     "score": "Score",
     "accuracy": "Accuracy",
-    "attempt": "Attempt #{{number}} - {{difficulty}}",
     "yourAnswer": "Your Answer",
-    "correctAnswer": "Correct"
+    "correctAnswer": "Correct",
+    "hidden": "Your answers are saved. Your teacher will share your marks.",
+    "waiting": "Your teacher will read this answer.",
+    "question": "Question {{number}}",
+    "right": "Right",
+    "notRight": "Not right"
   },
   "session": {
     "header": {

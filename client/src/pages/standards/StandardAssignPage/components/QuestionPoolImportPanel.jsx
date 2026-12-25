@@ -1,4 +1,5 @@
-﻿import { useMemo, useRef, useState } from 'react';
+﻿import { needsPassage } from '../../../../utils/questionPassages';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import QuestionTypeGuide from '../../../../components/assessment/QuestionTypeGuide';
 import {
@@ -229,7 +230,11 @@ const QuestionPoolImportPanel = ({ context, disabled, onImport, onCancel, hideMo
                                                 <span className="badge badge-success">
                                                     {t('standardAssign:questionImport.table.ok')}
                                                 </span>
-                                            ) : (
+                                            ) : null}
+                                            {row.errors.length === 0 && needsPassage(row.question) && (
+                                                <p className="text-muted">{t('standardAssign:questionPool.missingPassage')}</p>
+                                            )}
+                                            {row.errors.length > 0 && (
                                                 <span style={{ color: 'var(--danger, #c0392b)' }}>
                                                     {row.errors
                                                         .map((error) =>

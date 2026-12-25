@@ -122,16 +122,20 @@
   },
   "history": {
     "back": "العودة إلى أعمالي",
-    "empty": "لا توجد محاولات تدريب لهذا المعيار بعد.",
+    "empty": "لم تجب عن أي سؤال هنا بعد.",
     "startPracticing": "ابدأ التدريب",
     "status": "الحالة",
     "mastered": "متقن",
     "inProgress": "قيد التقدم",
     "score": "النتيجة",
     "accuracy": "الدقة",
-    "attempt": "المحاولة رقم {{number}} - {{difficulty}}",
     "yourAnswer": "إجابتك",
-    "correctAnswer": "الصحيحة"
+    "correctAnswer": "الصحيحة",
+    "hidden": "تم حفظ إجاباتك. سيشارك معلمك درجاتك.",
+    "waiting": "سيقرأ معلمك هذه الإجابة.",
+    "question": "السؤال {{number}}",
+    "right": "صحيح",
+    "notRight": "غير صحيح"
   },
   "session": {
     "header": {

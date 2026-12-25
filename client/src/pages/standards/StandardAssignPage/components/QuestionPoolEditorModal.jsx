@@ -1,3 +1,4 @@
+import { needsPassage } from '../../../../utils/questionPassages';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import LoadingState from './LoadingState';
@@ -587,6 +588,12 @@ const QuestionPoolEditorModal = ({
                                                 }
                                             />
                                         </div>
+
+                                        {needsPassage(question) && (
+                                            <p className="question-pool-hint" role="note">
+                                                <strong>{t('standardAssign:questionPool.missingPassage')}</strong>
+                                            </p>
+                                        )}
 
                                         <div className="question-pool-grid">
                                             <div className="form-group">

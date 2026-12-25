@@ -12,6 +12,7 @@ import {
 } from 'react-icons/hi';
 import { useTranslation } from 'react-i18next';
 import InfoTip from '../../../../components/common/InfoTip';
+import { needsPassage } from '../../../../utils/questionPassages';
 import StandardPicker from '../../../../components/standards/StandardPicker';
 import {
     MAX_IN_APP_QUESTIONS,
@@ -22,7 +23,9 @@ import {
     IN_APP_QUIZ_TYPES,
     splitAcceptedAnswers,
     toggleMultipleChoiceAnswer,
-    toggleMultipleSelectAnswer
+    toggleMultipleSelectAnswer,
+    removePassage,
+    updatePassage
 } from '../utils/inAppQuizQuestions';
 import {
     MAX_IMPORT_FILE_BYTES,
@@ -130,7 +133,10 @@ const InAppQuizQuestionEditor = ({
         updateAt(index, {
             ...createEmpty(questionType),
             questionText: current.questionText,
-            standard: current.standard || ''
+            standard: current.standard || '',
+            ...(current.passageId
+                ? { passageId: current.passageId, passageTitle: current.passageTitle, passageText: current.passageText }
+                : {})
         });
     };
 
@@ -409,6 +415,67 @@ const InAppQuizQuestionEditor = ({
                                             onChange={(event) => patchAt(index, { questionText: event.target.value })}
                                         />
                                     </label>
+
+                                    {question.passageId ? (
+                                        <div className="quiz-short-answer">
+                                            <label className="quiz-field">
+                                                <span>{t('assignments:inAppQuiz.passage.title')}</span>
+                                                <input
+                                                    type="text"
+                                                    maxLength={220}
+                                                    value={question.passageTitle}
+                                                    onChange={(event) => onChange(updatePassage(questions, index, { passageTitle: event.target.value }))}
+                                                />
+                                            </label>
+                                            <label className="quiz-field">
+                                                <span>{t('assignments:inAppQuiz.passage.text')}</span>
+                                                <textarea
+                                                    rows={6}
+                                                    maxLength={12000}
+                                                    value={question.passageText}
+                                                    onChange={(event) => onChange(updatePassage(questions, index, { passageText: event.target.value }))}
+                                                />
+                                            </label>
+                                            <p className="quiz-options__hint">{t('assignments:inAppQuiz.passage.help')}</p>
+                                            <button
+                                                type="button"
+                                                className="btn btn-outline btn-sm quiz-options__add"
+                                                onClick={() => onChange(removePassage(questions, index))}
+                                            >
+                                                <HiOutlineTrash />
+                                                {t('assignments:inAppQuiz.passage.remove')}
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <div className="quiz-builder__actions">
+                                            <button
+                                                type="button"
+                                                className="btn btn-outline btn-sm quiz-options__add"
+                                                onClick={() => onChange(updatePassage(questions, index, { passageTitle: '', passageText: '' }))}
+                                            >
+                                                <HiOutlinePlus />
+                                                {t('assignments:inAppQuiz.passage.add')}
+                                            </button>
+                                            {view[index - 1]?.passageText && (
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-outline btn-sm quiz-options__add"
+                                                    onClick={() => {
+                                                        const { passageId, passageTitle, passageText } = view[index - 1];
+                                                        patchAt(index, { passageId, passageTitle, passageText });
+                                                    }}
+                                                >
+                                                    {t('assignments:inAppQuiz.passage.same', { number: index })}
+                                                </button>
+                                            )}
+                                        </div>
+                                    )}
+                                    {needsPassage(question) && (
+                                        <div className="quiz-callout" role="note">
+                                            <HiOutlineInformationCircle aria-hidden="true" />
+                                            <p>{t('assignments:inAppQuiz.passage.missing')}</p>
+                                        </div>
+                                    )}
 
                                     <div className="quiz-question__settings">
                                         <label className="quiz-field">

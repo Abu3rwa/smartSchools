@@ -1,5 +1,6 @@
 import { parseCsv } from '../../../../utils/questionImportCsv.js';
 import { PRACTICE_MAX_OPTIONS, PRACTICE_MIN_OPTIONS } from '../../../../constants/practiceQuestionTypes.js';
+import { shareImportedPassages } from '../../../../utils/questionPassages.js';
 import {
     IN_APP_OPTION_LABELS,
     MAX_IN_APP_QUESTIONS,
@@ -106,13 +107,13 @@ const splitOptions = (value) => splitList(value, PAIR_SEPARATOR);
  * it against the class's subject and grade so a typo is reported, never guessed.
  */
 export const buildInAppQuizQuestionCsvTemplate = () => toCsv([
-    ['question_type', 'question_text', 'options', 'correct_answer', 'accepted_answers', 'blank_answers', 'matching_pairs', 'model_answer', 'rubric', 'grading_mode', 'standard'],
-    ['multiple_choice', 'Which word is a noun?', 'run|table|happy', 'B', '', '', '', '', '', '', ''],
-    ['true_false', 'The sky is blue.', '', 'True', '', '', '', '', '', '', ''],
-    ['short_answer', 'Name the capital of France.', '', '', 'Paris~the capital of France', '', '', '', '', 'normalized_match', ''],
-    ['multiple_select', 'Tick the even numbers.', '2|3|4|5', 'A|C', '', '', '', '', '', '', ''],
-    ['fill_in_blank', 'The capital of France is {{b1}}.', '', '', '', 'b1::Paris~the capital of France', '', '', '', '', ''],
-    ['matching', 'Match each country to its capital.', '', '', '', '', 'France::Paris|Japan::Tokyo', '', '', '', '']
+    ['question_type', 'question_text', 'options', 'correct_answer', 'accepted_answers', 'blank_answers', 'matching_pairs', 'model_answer', 'rubric', 'grading_mode', 'standard', 'passage_id', 'passage_title', 'passage_text'],
+    ['multiple_choice', 'Which word is a noun?', 'run|table|happy', 'B', '', '', '', '', '', '', '', '', '', ''],
+    ['true_false', 'The sky is blue.', '', 'True', '', '', '', '', '', '', '', '', '', ''],
+    ['short_answer', 'Name the capital of France.', '', '', 'Paris~the capital of France', '', '', '', '', 'normalized_match', '', '', '', ''],
+    ['multiple_select', 'Tick the even numbers.', '2|3|4|5', 'A|C', '', '', '', '', '', '', '', '', '', ''],
+    ['fill_in_blank', 'The capital of France is {{b1}}.', '', '', '', 'b1::Paris~the capital of France', '', '', '', '', '', '', '', ''],
+    ['matching', 'Match each country to its capital.', '', '', '', '', 'France::Paris|Japan::Tokyo', '', '', '', '', '', '', '']
 ]);
 
 const readOptions = (get, rowNumber, min, max) => {
@@ -221,7 +222,7 @@ export const parseInAppQuizQuestionCsv = (csvText) => {
         return index < 0 ? '' : String(record[index] ?? '').trim();
     };
 
-    return dataRecords.map((record, index) => {
+    const questions = dataRecords.map((record, index) => {
         const rowNumber = index + 2;
         const cell = (name) => get(record, name);
         const questionText = cell(questionColumn);
@@ -334,4 +335,15 @@ export const parseInAppQuizQuestionCsv = (csvText) => {
             standard: standardCode
         });
     });
+    return shareImportedPassages(questions.map((question, index) => {
+        const passageId = get(dataRecords[index], 'passage_id');
+        const passageText = get(dataRecords[index], 'passage_text');
+        if (!passageId && !passageText) return question;
+        return {
+            ...question,
+            passageId: passageId || `text-${index + 1}`,
+            passageTitle: get(dataRecords[index], 'passage_title'),
+            passageText
+        };
+    }));
 };

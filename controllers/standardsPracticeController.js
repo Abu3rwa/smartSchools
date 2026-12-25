@@ -30,7 +30,12 @@ import { upsertInterventionCase } from "../services/interventionQueueService.js"
 import notificationService from "../services/notificationService.js";
 import { gradePracticeAnswer } from "../services/practiceAnswerGrading.js";
 import { renderStudentResultReportHtml } from "../services/studentResultReportService.js";
-import { buildPassageSnapshot } from "../services/assessment/passageService.js";
+import {
+  buildServedQuestion,
+  buildUpNext,
+  presentQuestion,
+  repairOptions,
+} from "../services/practiceServing.js";
 import { describeObjectiveAnswer } from "../services/assessment/answerFormat.js";
 import {
   buildAssessmentScore,
@@ -61,10 +66,7 @@ import {
 } from "../services/inAppQuizGradingService.js";
 import { getCategories, resolveCurrentSemester } from "../services/gradebookConfigService.js";
 import { getParentLinkedStudents } from "../services/parentDashboardService.js";
-import {
-  buildStudentPresentationFields,
-  describeStudentResponse,
-} from "../services/assessment/studentPresentationService.js";
+import { describeStudentResponse } from "../services/assessment/studentPresentationService.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
 import logger from "../utils/logger.js";
 import {
@@ -122,8 +124,6 @@ const DEFAULT_PRACTICE_CONFIG = {
   availability: { startAt: null, endAt: null },
   lockStudentOptions: false,
 };
-
-const MC_LABELS = ["A", "B", "C", "D"];
 
 // The taking screen shows where the assessment counts, so the header travels
 // with the question response instead of costing an extra read per question.
@@ -374,77 +374,6 @@ const buildQuestionFingerprint = (text = "") =>
     .filter((token) => token && !CONTEXT_STOP_WORDS.has(token))
     .slice(0, 40)
     .join(" ");
-
-const LEGACY_OPTION_SUFFIX_PATTERN =
-  /\s*\((?:choice|option)\s*[a-z]?\s*\d+\)\s*$/i;
-
-const stripLegacyOptionSuffix = (text = "") =>
-  String(text || "")
-    .replace(LEGACY_OPTION_SUFFIX_PATTERN, "")
-    .trim();
-
-const normalizeOptionCollisionKey = (text = "") =>
-  stripLegacyOptionSuffix(text).toLowerCase().replace(/\s+/g, " ").trim();
-
-const hasDuplicateMultipleChoiceOptions = (question) => {
-  if (question?.questionType !== "multiple_choice") return false;
-  const options = Array.isArray(question?.options) ? question.options : [];
-  if (options.length < 2) return false;
-
-  const seen = new Set();
-  for (const option of options) {
-    const key = normalizeOptionCollisionKey(option?.text || "");
-    if (!key) continue;
-    if (seen.has(key)) return true;
-    seen.add(key);
-  }
-  return false;
-};
-
-const sanitizeServedMultipleChoiceQuestion = (
-  question,
-  { seed = "practice-mcq" } = {},
-) => {
-  if (!question || question.questionType !== "multiple_choice") {
-    return question;
-  }
-
-  const options = Array.isArray(question.options) ? question.options : [];
-  try {
-    const normalized =
-      standardsPracticeAIService._normalizeMultipleChoicePayload({
-        options: options.map((option, index) => ({
-          label: String(option?.label || MC_LABELS[index] || "")
-            .trim()
-            .toUpperCase(),
-          text: stripLegacyOptionSuffix(option?.text || ""),
-        })),
-        correctAnswer: stripLegacyOptionSuffix(question.correctAnswer || ""),
-        seed,
-        asAuthored: true,
-      });
-    return {
-      ...question,
-      options: normalized.options,
-      correctAnswer: normalized.correctAnswer,
-    };
-  } catch (error) {
-    logger.warn("practice_pool_mcq_sanitize_failed", {
-      seed,
-      error: error?.message || String(error),
-    });
-    return {
-      ...question,
-      options: options.map((option, index) => ({
-        label: String(option?.label || MC_LABELS[index] || "")
-          .trim()
-          .toUpperCase(),
-        text: stripLegacyOptionSuffix(option?.text || ""),
-      })),
-      correctAnswer: stripLegacyOptionSuffix(question.correctAnswer || ""),
-    };
-  }
-};
 
 const tokenizeForSemanticCheck = (text = "") =>
   normalizeFingerprintSource(text)
@@ -910,22 +839,12 @@ const getYearScopedAssignmentIds = async ({
 };
 
 const upsertMasteryRecord = async (
-  schoolId,
-  studentId,
-  standardId,
+  query,
+  existing,
   mastery,
   recentDifficulty,
 ) => {
-  const query = {
-    school: schoolId,
-    student: studentId,
-    standard: standardId,
-  };
   const now = new Date();
-
-  const existing = await MasteryRecord.findOne(query)
-    .select("masteredAt highestDifficultyPassed")
-    .lean();
 
   const isMastered = Boolean(mastery?.isMastered);
   const needsReview = Boolean(mastery?.needsReview);
@@ -956,11 +875,7 @@ const upsertMasteryRecord = async (
         needsReview,
         reviewSuggestedAt: needsReview ? now : null,
       },
-      $setOnInsert: {
-        school: schoolId,
-        student: studentId,
-        standard: standardId,
-      },
+      $setOnInsert: query,
     },
     {
       new: true,
@@ -1145,12 +1060,15 @@ const resolveActiveSession = async ({
   config,
   schoolId,
   plan = null,
+  existing: knownSession = null,
 }) => {
-  const existing = await PracticeSession.findOne({
-    student: studentId,
-    assignment: assignment._id,
-    status: "active",
-  }).sort({ createdAt: -1 });
+  const existing =
+    knownSession ||
+    (await PracticeSession.findOne({
+      student: studentId,
+      assignment: assignment._id,
+      status: "active",
+    }).sort({ createdAt: -1 }));
 
   const now = new Date();
   if (existing) {
@@ -1201,7 +1119,7 @@ const resolveActiveSession = async ({
     school: schoolId,
     student: studentId,
     assignment: assignment._id,
-    standard: assignment.standard._id || assignment.standard,
+    standard: standardOf(assignment, assignment.standard)._id,
     sessionType: config.sessionType,
     questionLimit: plan ? plan.remaining || null : config.questionLimit,
     timeLimitSeconds: config.timeLimitSeconds,
@@ -1416,7 +1334,10 @@ export const getMyAssignments = asyncHandler(async (req, res) => {
         assessmentProgress: isAssessment
           ? {
               status: assessmentEntry?.status || "not_started",
-              totalAnswered: assessmentEntry?.totalAnswered || 0,
+              // An answer waiting for the teacher is done for the student.
+              totalAnswered:
+                (assessmentEntry?.totalAnswered || 0) +
+                (assessmentEntry?.metadata?.pendingReviewCount || 0),
               submittedAt: assessmentEntry?.submittedAt || null,
               releasedAt: assessmentEntry?.releasedAt || null,
               isComplete: assessmentIsComplete,
@@ -1443,48 +1364,85 @@ export const getMyAssignments = asyncHandler(async (req, res) => {
   });
 });
 
-/**
- * @desc    Generate a new practice question for a standard
- * @route   POST /api/practice/generate
- * @access  Private (Student)
- */
-export const generateQuestion = asyncHandler(async (req, res) => {
-  const { assignmentId, difficulty, questionType } = req.body;
-  const effectiveAcademicYear = resolveAcademicYearForRequest(req);
+const list = (value) => (Array.isArray(value) ? value : []);
 
-  // Student and assignment are independent reads; fetch them together so the
-  // two Atlas round-trips overlap instead of stacking on every question.
-  const [student, assignment] = await Promise.all([
-    Student.findOne({
-      user: req.user._id,
-      status: "active",
-    }),
-    StandardAssignment.findById(assignmentId)
-      .populate("standard")
-      .populate("class", "academicYear")
-      .populate("subject", "name code"),
-  ]);
+const refuse = (statusCode, body) => ({
+  statusCode,
+  body: { success: false, ...body },
+});
+
+/**
+ * The standard behind a practice. A standard can be deleted while its practices
+ * are still open, and the student must be able to finish them: the id stays on
+ * the assignment, and the usual mastery settings are used.
+ */
+const standardOf = (owner, standard) =>
+  standard || {
+    _id: owner.populated?.("standard") || null,
+    code: "",
+    name: "",
+    masteryThreshold: 80,
+    masteryMinQuestions: 5,
+  };
+
+/** Counts answers waiting for the teacher now, not when the entry was saved. */
+const withPendingReviews = (entry, attempts) => {
+  const pendingReviewCount = attempts.filter(
+    (attempt) => attempt.status === "pending_review",
+  ).length;
+  if (pendingReviewCount === 0) return entry;
+  return { ...entry, metadata: { ...entry?.metadata, pendingReviewCount } };
+};
+
+const loadSessionAttempts = ({ schoolId, studentId, assignmentId, sessionId }) =>
+  PracticeAttempt.find({
+    school: schoolId,
+    student: studentId,
+    assignment: assignmentId,
+    ...(sessionId ? { session: sessionId } : {}),
+  })
+    .select(
+      "questionText questionType difficulty isCorrect status feedbackParts correctAnswer",
+    )
+    .sort({ createdAt: -1 })
+    .limit(Math.max(ACCURACY_WINDOW, 25))
+    .lean();
+
+/** A preview only makes the next page faster, so it may never stop this one. */
+const readUpNext = (input) => {
+  try {
+    return buildUpNext(input);
+  } catch (error) {
+    logger.error("practice_up_next_failed", {
+      assignmentId: String(input.assignmentId),
+      error: error?.message || String(error),
+    });
+    return null;
+  }
+};
+
+/** Why this student may not open the practice now, or null when they may. */
+const checkPracticeAccess = async ({
+  schoolId,
+  effectiveAcademicYear,
+  student,
+  assignment,
+}) => {
   if (!student) {
-    return res
-      .status(404)
-      .json({ success: false, message: "Student profile not found" });
+    return refuse(404, { message: "Student profile not found" });
   }
 
   if (assignment && !assignment.isActive) {
-    return res.status(404).json({
-      success: false,
+    return refuse(404, {
       code: "PRACTICE_WITHDRAWN",
       message: "Your teacher took this practice back.",
     });
   }
   if (!assignment) {
-    return res
-      .status(404)
-      .json({ success: false, message: "Assignment not found" });
+    return refuse(404, { message: "Assignment not found" });
   }
   if (!isClassInAcademicYear(assignment.class, effectiveAcademicYear)) {
-    return res.status(404).json({
-      success: false,
+    return refuse(404, {
       message: `Assignment is not available in academic year ${effectiveAcademicYear}`,
     });
   }
@@ -1501,27 +1459,24 @@ export const generateQuestion = asyncHandler(async (req, res) => {
 
   if (!isAssigned) {
     const hadStarted = await PracticeSession.exists({
-      school: req.schoolId,
+      school: schoolId,
       assignment: assignment._id,
       student: student._id,
     });
     if (hadStarted) {
-      return res.status(404).json({
-        success: false,
+      return refuse(404, {
         code: "PRACTICE_WITHDRAWN",
         message: "Your teacher took this practice back.",
       });
     }
-    return res.status(403).json({
-      success: false,
+    return refuse(403, {
       message: "You are not assigned to this standard",
     });
   }
 
   const practiceConfig = getAssignmentPracticeConfig(assignment);
   if (!isWithinAvailability(practiceConfig.availability)) {
-    return res.status(403).json({
-      success: false,
+    return refuse(403, {
       message: "This practice window is currently closed",
     });
   }
@@ -1529,25 +1484,39 @@ export const generateQuestion = asyncHandler(async (req, res) => {
   // A support-pack re-check opens only after the practice is finished. This
   // covers both starting the session and opening an item in it.
   const supportLocks = await loadSupportLocks({
-    schoolId: req.schoolId,
+    schoolId: schoolId,
     student,
     assignments: [assignment],
   });
   const supportLock = supportLocks.get(assignment._id.toString());
   if (supportLock?.locked) {
     await matchLocksToPractice({
-      schoolId: req.schoolId,
+      schoolId: schoolId,
       studentId: student._id,
       locks: supportLocks,
     });
-    return res.status(403).json({
-      success: false,
+    return refuse(403, {
       code: "SUPPORT_RECHECK_LOCKED",
       message: "Opens after your practice",
       data: { supportLock },
     });
   }
+  return null;
+};
 
+/**
+ * Opens the student's question: the one already served, or the next unseen
+ * one. Answering uses it too, and passes what it has just read as `known`.
+ */
+const openQuestion = async ({
+  schoolId,
+  student,
+  assignment,
+  difficulty,
+  questionType,
+  known = null,
+}) => {
+  const practiceConfig = getAssignmentPracticeConfig(assignment);
   const isFormalAssessment = practiceConfig.sessionType === "assessment";
   const requiresPublishedPool = isFormalAssessment;
 
@@ -1555,10 +1524,11 @@ export const generateQuestion = asyncHandler(async (req, res) => {
   // reads off the same assignment/student; run them together. The early-exit
   // checks below stay in their original order so responses are unchanged.
   const studentWork = {
-    schoolId: req.schoolId,
+    schoolId,
     studentId: student._id,
     assignmentIds: [assignment._id],
   };
+  const standard = standardOf(assignment, assignment.standard);
   const [
     publishedQuestionPool,
     assessmentEntry,
@@ -1566,33 +1536,36 @@ export const generateQuestion = asyncHandler(async (req, res) => {
     practiceSessions,
     consumedAttempts,
   ] = await Promise.all([
-    getPublishedQuestionPool({
-      schoolId: req.schoolId,
-      assignmentId: assignment._id,
-    }),
-    isFormalAssessment
+    known?.pool ??
+      getPublishedQuestionPool({
+        schoolId,
+        assignmentId: assignment._id,
+      }),
+    isFormalAssessment && !known
       ? StandardsGradebookEntry.findOne({
-          school: req.schoolId,
+          school: schoolId,
           assignment: assignment._id,
           student: student._id,
         })
           .select("status score maxScore percentage")
           .lean()
-      : Promise.resolve(null),
-    PracticeAttempt.calculateMastery(
-      student._id,
-      assignment.standard._id,
-      assignment.standard.masteryThreshold,
-      getAssignmentScopedMasteryMinQuestions(assignment),
-      3,
-      req.schoolId,
-      [assignment._id],
-    ),
-    isFormalAssessment ? [] : loadPracticeSessions(studentWork),
-    loadConsumedAttempts(studentWork),
+      : known?.assessmentEntry || null,
+    known?.mastery ??
+      PracticeAttempt.calculateMastery(
+        student._id,
+        standard._id,
+        standard.masteryThreshold,
+        getAssignmentScopedMasteryMinQuestions(assignment),
+        3,
+        schoolId,
+        [assignment._id],
+      ),
+    // An answer was just counted in an open session, so none is finished.
+    isFormalAssessment || known ? [] : loadPracticeSessions(studentWork),
+    known?.consumedAttempts ?? loadConsumedAttempts(studentWork),
   ]);
   const poolQuestions = publishedQuestionPool?.questions || [];
-  const standardCode = assignment.standard.code || "";
+  const standardCode = standard.code || "";
 
   if (
     requiresPublishedPool &&
@@ -1600,8 +1573,7 @@ export const generateQuestion = asyncHandler(async (req, res) => {
       !Array.isArray(publishedQuestionPool.questions) ||
       publishedQuestionPool.questions.length === 0)
   ) {
-    return res.status(403).json({
-      success: false,
+    return refuse(403, {
       message:
         "This assessment is not released yet. Your teacher must publish the reviewed question pool.",
     });
@@ -1621,17 +1593,22 @@ export const generateQuestion = asyncHandler(async (req, res) => {
       question: null,
       session: null,
     });
-    return res.json({ success: true, data: payload });
+    return { statusCode: 200, body: { success: true, data: payload } };
   }
 
   // Withheld assessment results must not leak through correctness hints, the
   // mastery object or the session's running correct count either.
   const assessmentResultsHidden =
     isFormalAssessment &&
-    !isAssessmentResultVisible(getAssessmentConfig(assignment), assessmentEntry);
+    !isAssessmentResultVisible(
+      getAssessmentConfig(assignment),
+      withPendingReviews(assessmentEntry, consumedAttempts),
+    );
 
   const sendWithoutQuestion = (fields) =>
-    res.json({
+    ({
+      statusCode: 200,
+      body: {
       success: true,
       data: generateQuestionResponseSchema.parse({
         message: null,
@@ -1642,6 +1619,7 @@ export const generateQuestion = asyncHandler(async (req, res) => {
         session: null,
         ...fields,
       }),
+      },
     });
 
   // A finished practice stays finished, whatever the score. The page shows its
@@ -1673,7 +1651,7 @@ export const generateQuestion = asyncHandler(async (req, res) => {
       question: null,
       session: null,
     });
-    return res.json({ success: true, data: payload });
+    return { statusCode: 200, body: { success: true, data: payload } };
   }
 
   const practicePlan =
@@ -1687,7 +1665,7 @@ export const generateQuestion = asyncHandler(async (req, res) => {
       : null;
   if (practicePlan && !practicePlan.hasUsable) {
     logger.warn("practice_pool_has_no_usable_question", {
-      schoolId: req.schoolId,
+      schoolId,
       assignmentId: String(assignment._id),
     });
     return sendWithoutQuestion({
@@ -1700,8 +1678,9 @@ export const generateQuestion = asyncHandler(async (req, res) => {
     studentId: student._id,
     assignment,
     config: practiceConfig,
-    schoolId: req.schoolId,
+    schoolId,
     plan: practicePlan,
+    existing: known?.session,
   });
 
   const timeRemainingSeconds = calculateTimeRemaining(session);
@@ -1728,7 +1707,7 @@ export const generateQuestion = asyncHandler(async (req, res) => {
   const sendSessionComplete = async () => {
     if (practiceConfig.sessionType === "assessment") {
       await finalizeAssessmentSessionProgress({
-        schoolId: req.schoolId,
+        schoolId,
         assignment,
         studentId: student._id,
         session,
@@ -1770,13 +1749,22 @@ export const generateQuestion = asyncHandler(async (req, res) => {
   // A refresh, retry or double click must reuse the question already served
   // for this session instead of minting a new pending attempt and advancing
   // through the pool without answering.
-  let attempt = await PracticeAttempt.findOne({
-    school: req.schoolId,
-    student: student._id,
-    assignment: assignment._id,
-    session: session._id,
-    status: "pending",
-  }).sort({ createdAt: -1 });
+  let [attempt, sessionAttempts] = await Promise.all([
+    PracticeAttempt.findOne({
+      school: schoolId,
+      student: student._id,
+      assignment: assignment._id,
+      session: session._id,
+      status: "pending",
+    }).sort({ createdAt: -1 }),
+    known?.sessionAttempts ??
+      loadSessionAttempts({
+        schoolId,
+        studentId: student._id,
+        assignmentId: assignment._id,
+        sessionId: session._id,
+      }),
+  ]);
   if (
     attempt &&
     !isFormalAssessment &&
@@ -1784,28 +1772,13 @@ export const generateQuestion = asyncHandler(async (req, res) => {
   ) {
     // Skipped, so it never counts as answered or wrong.
     await PracticeAttempt.updateOne(
-      { _id: attempt._id, school: req.schoolId, status: "pending" },
+      { _id: attempt._id, school: schoolId, status: "pending" },
       { $set: { status: "skipped" } },
     );
     attempt = null;
   }
 
-  const sessionAttempts = await PracticeAttempt.find({
-    school: req.schoolId,
-    student: student._id,
-    assignment: assignment._id,
-    session: session._id,
-  })
-    .select(
-      "questionText questionType difficulty isCorrect status feedbackParts correctAnswer",
-    )
-    .sort({ createdAt: -1 })
-    .limit(Math.max(ACCURACY_WINDOW, 25))
-    .lean();
   const sessionContext = buildSessionContextHints(sessionAttempts);
-  const previousQuestions = sessionContext.previousQuestions;
-  const previousQuestionFingerprints =
-    sessionContext.previousQuestionFingerprints;
 
   // Only answered questions count; an abandoned pending row must not use up a
   // question the student never answered.
@@ -1814,9 +1787,9 @@ export const generateQuestion = asyncHandler(async (req, res) => {
   let recentAttempts = sessionAttempts.filter(
     (attempt) => attempt.status === "answered",
   );
-  if (recentAttempts.length === 0) {
+  if (recentAttempts.length === 0 && consumedAttempts.length > 0) {
     recentAttempts = await PracticeAttempt.find({
-      school: req.schoolId,
+      school: schoolId,
       student: student._id,
       assignment: assignment._id,
       status: "answered",
@@ -1835,7 +1808,10 @@ export const generateQuestion = asyncHandler(async (req, res) => {
     requestedDifficulty: difficulty,
     requestedQuestionType: questionType,
     config: practiceConfig,
-    recentAttempts: recentAttempts.slice(0, ACCURACY_WINDOW),
+    // While results are withheld, nothing may depend on earlier answers.
+    recentAttempts: assessmentResultsHidden
+      ? []
+      : recentAttempts.slice(0, ACCURACY_WINDOW),
   });
 
   const grammarLevelingEnabled = Boolean(practiceConfig.enableGrammarLeveling);
@@ -1845,85 +1821,43 @@ export const generateQuestion = asyncHandler(async (req, res) => {
       })
     : [];
   if (!attempt) {
-    let question = null;
-    // The served pool question's id, saved on the attempt so evidence can map an
-    // answer back to its per-question standard without relying on question text.
-    let sourcePoolQuestionId = null;
-
+    let stored = null;
     if (poolQuestions.length > 0) {
-      const poolQuestion = isFormalAssessment
+      stored = isFormalAssessment
         ? nextAssessmentQuestion({
             questions: poolQuestions,
             attempts: consumedAttempts,
           })
         : practicePlan.nextQuestion;
-      if (!poolQuestion) return finishWithoutRepeating();
-      sourcePoolQuestionId = poolQuestion._id || null;
-      question = {
-        instruction: poolQuestion.instruction || "",
-        questionText: poolQuestion.questionText,
-        questionType: poolQuestion.questionType,
-        options: poolQuestion.options || [],
-        // The authored definition is what the grader reads, so it travels with the question
-        // from the pool into the attempt instead of being re-derived at submit time.
-        matchingPairs: poolQuestion.matchingPairs || [],
-        orderingItems: poolQuestion.orderingItems || [],
-        blanks: poolQuestion.blanks || [],
-        numericRule: poolQuestion.numericRule || null,
-        passage: poolQuestion.passage || null,
-        passageId: poolQuestion.passageId || "",
-        passageTitle: poolQuestion.passageTitle || "",
-        passageText: poolQuestion.passageText || "",
-        correctAnswer: poolQuestion.correctAnswer,
-        explanation: poolQuestion.explanation || "",
-        difficulty: poolQuestion.difficulty || effectiveDifficulty,
-        grammarLevel: poolQuestion.grammarLevel || null,
-        skill: poolQuestion.skill || "",
-        subskill: poolQuestion.subskill || "",
-        gradingMode: poolQuestion.gradingMode || "conceptual",
-        acceptableAnswers: poolQuestion.acceptableAnswers || [],
-        modelAnswer: poolQuestion.modelAnswer || "",
-        rubric: poolQuestion.rubric || "",
-        evaluationCriteria: poolQuestion.evaluationCriteria || "",
-        tokenUsage: null,
-      };
-      question = sanitizeServedMultipleChoiceQuestion(question, {
-        seed: `${assignment._id}|${attemptCount + 1}|pool`,
-      });
+      if (!stored) return finishWithoutRepeating();
     } else {
       if (grammarLevelingEnabled) {
-        question = generateUnseenGrammarQuestion({
+        stored = generateUnseenGrammarQuestion({
           consumedAttempts,
           levels: grammarLevels,
           questionType: effectiveQuestionType,
           difficulty: effectiveDifficulty,
           seed: `${assignment._id}|${student._id}`,
         });
-        if (!question) return finishWithoutRepeating();
+        if (!stored) return finishWithoutRepeating();
       } else {
-        return res.status(403).json({
-          success: false,
+        return refuse(403, {
           message: "This practice requires a teacher-published question pool.",
         });
       }
     }
 
-    question = sanitizeServedMultipleChoiceQuestion(question, {
-      seed: `${assignment._id}|${attemptCount + 1}|runtime`,
+    const question = buildServedQuestion({
+      stored,
+      assignmentId: assignment._id,
+      standard,
+      number: attemptCount + 1,
+      fallbackDifficulty: effectiveDifficulty,
+      inPool: poolQuestions.length > 0,
     });
-
-    // Pedagogical validation gate: ensure instruction, skill, subskill are present
-    const preGateInstruction = question.instruction;
-    question = standardsPracticeAIService.ensureInstructionalCompleteness(
-      question,
-      {
-        standard: assignment.standard,
-        questionType: question.questionType,
-      },
-    );
-    if (!preGateInstruction || !preGateInstruction.trim()) {
+    if (!question.hadInstruction) {
       logger.warn("question_instruction_synthesized", {
-        schoolId: req.schoolId,
+        schoolId,
         assignmentId: assignment._id?.toString(),
         studentId: student._id?.toString(),
         questionType: question.questionType,
@@ -1933,11 +1867,11 @@ export const generateQuestion = asyncHandler(async (req, res) => {
 
     // Save the attempt (pending answer)
     attempt = await PracticeAttempt.create({
-      school: req.schoolId,
+      school: schoolId,
       student: student._id,
-      standard: assignment.standard._id,
+      standard: standard._id,
       assignment: assignment._id,
-      questionId: sourcePoolQuestionId,
+      questionId: question.sourceQuestionId,
       instruction: question.instruction || null,
       questionText: question.questionText,
       questionType: question.questionType,
@@ -1946,12 +1880,7 @@ export const generateQuestion = asyncHandler(async (req, res) => {
       orderingItems: question.orderingItems || [],
       blanks: question.blanks || [],
       numericRule: question.numericRule || null,
-      passageSnapshot: buildPassageSnapshot({
-        _id: question.passage || null,
-        passageKey: question.passageId || "",
-        title: question.passageTitle || "",
-        text: question.passageText || "",
-      }),
+      passageSnapshot: question.passageSnapshot,
       correctAnswer: question.correctAnswer,
       explanation: question.explanation,
       difficulty: question.difficulty,
@@ -1968,8 +1897,34 @@ export const generateQuestion = asyncHandler(async (req, res) => {
     });
   }
 
-  // Don't send correctAnswer to the student
-  const presentationSeed = `${assignment._id}|${student._id}|${attemptCount + 1}`;
+  // A question saved before its choices had letters is put right on the way
+  // out, so the answer the student picks is the one that is graded.
+  const options = repairOptions(attempt.options);
+  if (
+    list(attempt.options).some((option) => !option?.label) &&
+    attempt.status === "pending"
+  ) {
+    await PracticeAttempt.updateOne(
+      { _id: attempt._id, school: schoolId, status: "pending" },
+      { $set: { options } },
+    );
+  }
+  const served = attempt.toObject();
+  const upNext = readUpNext({
+    attempt: served,
+    consumedAttempts,
+    poolQuestions,
+    isFormalAssessment,
+    session,
+    timeRemainingSeconds: calculateTimeRemaining(session),
+    mastery,
+    minQuestions: getAssignmentScopedMasteryMinQuestions(assignment),
+    questionLimit: practiceConfig.questionLimit,
+    assignmentId: assignment._id,
+    studentId: student._id,
+    standard,
+  });
+
   const payload = generateQuestionResponseSchema.parse({
     status: "question",
     mastery: assessmentResultsHidden ? undefined : mastery,
@@ -1977,33 +1932,109 @@ export const generateQuestion = asyncHandler(async (req, res) => {
     studentFirstName: student.firstName || null,
     assignmentInstructions: assignment.instructions || null,
     assignment: buildSessionAssignmentHeader(assignment, practiceConfig),
-    suggestRemediation: suggestRemediation ?? false,
+    ...(assessmentResultsHidden
+      ? {}
+      : { suggestRemediation: suggestRemediation ?? false }),
     sessionContext: assessmentResultsHidden
       ? {}
       : buildStudentSessionContext(sessionContext),
     question: {
       attemptId: attempt._id.toString(),
-      instruction: attempt.instruction || null,
-      questionText: attempt.questionText,
-      questionType: attempt.questionType,
-      options: attempt.options,
-      difficulty: attempt.difficulty,
-      grammarLevel: attempt.grammarLevel || null,
-      skill: withoutCode(attempt.skill, standardCode) || null,
-      subskill: withoutCode(attempt.subskill, standardCode) || null,
-      attemptNumber: attempt.attemptNumber,
-      // Only the shuffled presentation of a key-bearing type is served, never the key itself.
-      ...buildStudentPresentationFields(attempt.toObject(), presentationSeed),
-      passage: attempt.passageSnapshot || null,
+      ...presentQuestion(served, {
+        assignmentId: assignment._id,
+        studentId: student._id,
+        number: attemptCount + 1,
+        standardCode,
+      }),
     },
+    upNext,
     session: buildSessionInfo(session, {
       hideCorrectness: assessmentResultsHidden,
     }),
     resultsVisible: !assessmentResultsHidden,
   });
 
-  res.json({ success: true, data: payload });
+  return { statusCode: 200, body: { success: true, data: payload } };
+};
+
+
+/**
+ * @desc    Generate a new practice question for a standard
+ * @route   POST /api/practice/generate
+ * @access  Private (Student)
+ */
+export const generateQuestion = asyncHandler(async (req, res) => {
+  const { assignmentId, difficulty, questionType } = req.body;
+
+  // Student and assignment are independent reads; fetch them together so the
+  // two Atlas round-trips overlap instead of stacking on every question.
+  const [student, assignment] = await Promise.all([
+    Student.findOne({
+      user: req.user._id,
+      status: "active",
+    }),
+    StandardAssignment.findById(assignmentId)
+      .populate("standard")
+      .populate("class", "academicYear")
+      .populate("subject", "name code"),
+  ]);
+  const { statusCode, body } =
+    (await checkPracticeAccess({
+      schoolId: req.schoolId,
+      effectiveAcademicYear: resolveAcademicYearForRequest(req),
+      student,
+      assignment,
+    })) ||
+    (await openQuestion({
+      schoolId: req.schoolId,
+      student,
+      assignment,
+      difficulty,
+      questionType,
+    }));
+  return res.status(statusCode).json(body);
 });
+
+/**
+ * The next question for the reply to an answer. The answer is already saved, so
+ * a problem here never fails it: the page asks for the question itself instead.
+ */
+const openNextQuestion = async ({ schoolId, student, assignment, known }) => {
+  if (!assignment?.isActive) return null;
+  if (!isWithinAvailability(getAssignmentPracticeConfig(assignment).availability)) {
+    return null;
+  }
+  try {
+    const { statusCode, body } = await openQuestion({
+      schoolId,
+      student,
+      assignment,
+      known,
+    });
+    return statusCode === 200 ? body.data : null;
+  } catch (error) {
+    logger.error("practice_next_question_failed", {
+      assignmentId: String(assignment._id),
+      studentId: String(student._id),
+      error: error?.message || String(error),
+    });
+    return null;
+  }
+};
+
+const runAfterReply = (tasks, context) =>
+  Promise.all(
+    tasks.map(async ([name, task]) => {
+      try {
+        await task();
+      } catch (error) {
+        logger.error(name, {
+          ...context,
+          error: error?.message || String(error),
+        });
+      }
+    }),
+  );
 
 /**
  * @desc    Submit answer for a practice question
@@ -2013,6 +2044,8 @@ export const generateQuestion = asyncHandler(async (req, res) => {
 export const submitAnswer = asyncHandler(async (req, res) => {
   const { attemptId, answer, timeSpentSeconds, hintsUsed } = req.body;
   const effectiveAcademicYear = resolveAcademicYearForRequest(req);
+  // Work the student does not have to wait for: [name to log, what to do].
+  const afterReply = [];
 
   if (!attemptId || answer === undefined || answer === null) {
     return res
@@ -2020,8 +2053,9 @@ export const submitAnswer = asyncHandler(async (req, res) => {
       .json({ success: false, message: "attemptId and answer are required" });
   }
 
-  // Find the attempt
-  const attempt = await PracticeAttempt.findById(attemptId)
+  // The attempt and the student are independent reads, so they run together.
+  const [attempt, student] = await Promise.all([
+    PracticeAttempt.findById(attemptId)
     .populate(
       "standard",
       "code name description gradeLevel masteryThreshold masteryMinQuestions category",
@@ -2039,7 +2073,9 @@ export const submitAnswer = asyncHandler(async (req, res) => {
           select: "academicYear",
         },
       ],
-    });
+    }),
+    Student.findOne({ user: req.user._id }),
+  ]);
   if (!attempt) {
     return res
       .status(404)
@@ -2049,6 +2085,7 @@ export const submitAnswer = asyncHandler(async (req, res) => {
   if (attempt.status !== "pending") {
     return res.status(400).json({
       success: false,
+      code: "ALREADY_ANSWERED",
       message: "This question has already been answered",
     });
   }
@@ -2061,7 +2098,6 @@ export const submitAnswer = asyncHandler(async (req, res) => {
   }
 
   // Verify ownership
-  const student = await Student.findOne({ user: req.user._id });
   if (!student || attempt.student.toString() !== student._id.toString()) {
     return res.status(403).json({ success: false, message: "Not authorized" });
   }
@@ -2069,12 +2105,27 @@ export const submitAnswer = asyncHandler(async (req, res) => {
   // The session state is authoritative: an answer must never be graded into a
   // session that already closed (expired, completed or finalized), even if the
   // pending attempt was created while it was still active.
-  let session = null;
+  const assignmentId = attempt.assignment?._id || attempt.assignment;
+  const isAssessment = attempt.sessionType === "assessment";
+  let [session, assignment, pool, entryBefore] = await Promise.all([
+    attempt.session ? PracticeSession.findById(attempt.session) : null,
+    StandardAssignment.findById(assignmentId),
+    getPublishedQuestionPool({ schoolId: req.schoolId, assignmentId }),
+    isAssessment
+      ? StandardsGradebookEntry.findOne({
+          school: req.schoolId,
+          assignment: assignmentId,
+          student: student._id,
+        })
+          .select("status score maxScore percentage metadata")
+          .lean()
+      : null,
+  ]);
   if (attempt.session) {
-    session = await PracticeSession.findById(attempt.session);
     if (!session || session.status !== "active") {
       return res.status(400).json({
         success: false,
+        code: "SESSION_CLOSED",
         message:
           "This session has closed, so the answer can no longer be submitted.",
       });
@@ -2171,54 +2222,68 @@ export const submitAnswer = asyncHandler(async (req, res) => {
     if (error?.name === "DocumentNotFoundError") {
       return res.status(409).json({
         success: false,
+        code: "ALREADY_ANSWERED",
         message: "This question has already been answered.",
       });
     }
     throw error;
   }
 
-  // Recalculate mastery and persist (sticky mastery, lifetime stats)
-  const mastery = await PracticeAttempt.calculateMastery(
-    student._id,
-    attempt.standard._id,
-    attempt.standard.masteryThreshold,
-    getAssignmentScopedMasteryMinQuestions(attempt.assignment),
-    3,
-    req.schoolId,
-    [attempt.assignment?._id || attempt.assignment],
-  );
-  const recordBefore = await MasteryRecord.findOne({
+  const standard = standardOf(attempt, attempt.standard);
+  const masteryKey = {
     school: req.schoolId,
     student: student._id,
-    standard: attempt.standard._id,
-  })
-    .select("isMastered")
-    .lean();
-  await upsertMasteryRecord(
-    req.schoolId,
-    student._id,
-    attempt.standard._id,
-    mastery,
-    attempt.difficulty,
-  );
+    standard: standard._id,
+  };
+  const studentWork = {
+    schoolId: req.schoolId,
+    studentId: student._id,
+    assignmentIds: [assignmentId],
+  };
+  const [countedSession, mastery, recordBefore, consumedAttempts, sessionAttempts] =
+    await Promise.all([
+      // Count the answer atomically so answers that arrive together are all
+      // counted, then decide below whether the session is now finished.
+      session
+        ? PracticeSession.findOneAndUpdate(
+            { _id: session._id, status: "active" },
+            {
+              $inc: {
+                questionsAnswered: 1,
+                correctCount: evaluation.isCorrect ? 1 : 0,
+              },
+              $set: { lastActivityAt: new Date() },
+            },
+            { new: true },
+          )
+        : null,
+      PracticeAttempt.calculateMastery(
+        student._id,
+        standard._id,
+        standard.masteryThreshold,
+        getAssignmentScopedMasteryMinQuestions({
+          practiceConfig: attempt.assignment?.practiceConfig,
+          standard,
+        }),
+        3,
+        req.schoolId,
+        [assignmentId],
+      ),
+      MasteryRecord.findOne(masteryKey)
+        .select("isMastered masteredAt highestDifficultyPassed")
+        .lean(),
+      loadConsumedAttempts(studentWork),
+      loadSessionAttempts({
+        schoolId: req.schoolId,
+        studentId: student._id,
+        assignmentId,
+        sessionId: attempt.session,
+      }),
+    ]);
   const newlyMastered = mastery.isMastered && !recordBefore?.isMastered;
-
-  if (session && session.status === "active") {
-    // Count the answer atomically so answers that arrive together are all
-    // counted, then decide below whether the session is now finished.
-    const counted = await PracticeSession.findOneAndUpdate(
-      { _id: session._id, status: "active" },
-      {
-        $inc: {
-          questionsAnswered: 1,
-          correctCount: evaluation.isCorrect ? 1 : 0,
-        },
-        $set: { lastActivityAt: new Date() },
-      },
-      { new: true },
-    );
-    // If the session closed in the meantime, work from its stored state.
-    session = counted || (await PracticeSession.findById(session._id));
+  // If the session closed in the meantime, work from its stored state.
+  if (session) {
+    session = countedSession || (await PracticeSession.findById(session._id));
   }
 
   if (session && session.status === "active") {
@@ -2236,100 +2301,110 @@ export const submitAnswer = asyncHandler(async (req, res) => {
       session.endedAt = new Date();
     }
 
-    await session.save();
+    if (session.status !== "active") await session.save();
   }
+  const isLastAnswer = Boolean(session) && session.status !== "active";
 
-  let assessmentResultsHidden = false;
-  if (attempt.sessionType === "assessment") {
-    const assessmentAssignment = await StandardAssignment.findById(
-      attempt.assignment?._id || attempt.assignment,
-    ).select(
-      "assessmentConfig standard class subject teacher academicYear semester gradebookCategory title instructions dueDate",
-    );
-    if (assessmentAssignment) {
-      const gradebookEntry =
-        session && session.status !== "active"
-          ? await finalizeAssessmentSessionProgress({
-              schoolId: req.schoolId,
-              assignment: assessmentAssignment,
-              studentId: student._id,
-              session,
-              closedAt: session.endedAt || new Date(),
-            })
-          : await upsertAssessmentGradebookProgress({
-              schoolId: req.schoolId,
-              assignment: assessmentAssignment,
-              studentId: student._id,
-              sessionId: attempt.session || session?._id || null,
-              status: "in_progress",
-            });
-      assessmentResultsHidden = !isAssessmentResultVisible(
-        getAssessmentConfig(assessmentAssignment),
-        gradebookEntry,
-      );
+  // The last answer waits for the final hand-in. Before that the gradebook row
+  // is only a running total that recounts every answer, so it is saved after
+  // the reply and the next answer repairs a missed one.
+  let assessmentEntry = entryBefore;
+  if (isAssessment && assignment) {
+    if (isLastAnswer) {
+      assessmentEntry = await finalizeAssessmentSessionProgress({
+        schoolId: req.schoolId,
+        assignment,
+        studentId: student._id,
+        session,
+        closedAt: session.endedAt || new Date(),
+      });
+    } else {
+      afterReply.push([
+        "assessment_progress_update_failed",
+        () =>
+          upsertAssessmentGradebookProgress({
+            schoolId: req.schoolId,
+            assignment,
+            studentId: student._id,
+            sessionId: attempt.session || session?._id || null,
+            status: "in_progress",
+          }),
+      ]);
     }
   }
+  const assessmentResultsHidden =
+    isAssessment &&
+    Boolean(assignment) &&
+    !isAssessmentResultVisible(
+      getAssessmentConfig(assignment),
+      withPendingReviews(assessmentEntry, [
+        ...consumedAttempts,
+        { status: attempt.status },
+      ]),
+    );
 
   const correctAnswerDisplay =
     objectiveAnswerDisplay ||
     resolveDisplayAnswer(attempt.correctAnswer, attempt.options || []);
-  const sessionContextAttempts = await PracticeAttempt.find({
-    school: req.schoolId,
-    student: student._id,
-    assignment: attempt.assignment?._id || attempt.assignment,
-    ...(attempt.session ? { session: attempt.session } : {}),
-  })
-    .select(
-      "questionText questionType difficulty isCorrect status feedbackParts",
-    )
-    .sort({ createdAt: -1 })
-    .limit(Math.max(10, ACCURACY_WINDOW))
-    .lean();
-  const sessionContext = buildSessionContextHints(sessionContextAttempts);
+  const sessionContext = buildSessionContextHints(
+    sessionAttempts.slice(0, Math.max(10, ACCURACY_WINDOW)),
+  );
 
   if (process.env.REVIEW_QUEUE_ENABLED !== "false") {
-    try {
-      await scheduleFromAttempt({ attempt });
-    } catch (error) {
-      logger.error("review_task_schedule_failed", {
-        attemptId: attempt._id,
-        studentId: student._id,
-        standardId: attempt.standard?._id || attempt.standard,
-        error: error?.message || String(error),
-      });
-    }
+    afterReply.push([
+      "review_task_schedule_failed",
+      () => scheduleFromAttempt({ attempt }),
+    ]);
+  }
+  if (process.env.INTERVENTION_QUEUE_ENABLED !== "false") {
+    afterReply.push([
+      "intervention_case_upsert_failed",
+      () =>
+        upsertInterventionCase({
+          schoolId: req.schoolId,
+          studentId: student._id,
+          standardId: standard._id,
+          assignmentId: assignmentId || null,
+          classId:
+            attempt.assignment?.class?._id || attempt.assignment?.class || null,
+          subjectId:
+            attempt.assignment?.subject?._id ||
+            attempt.assignment?.subject ||
+            null,
+          sessionContext: {
+            recentTopics: sessionContext.recentTopics,
+            recentMistakes: sessionContext.recentMistakes,
+            recentAccuracy: sessionContext.recentAccuracy,
+            correctStreak: sessionContext.correctStreak,
+            incorrectStreak: sessionContext.incorrectStreak,
+          },
+        }),
+    ]);
   }
 
-  if (process.env.INTERVENTION_QUEUE_ENABLED !== "false") {
-    try {
-      await upsertInterventionCase({
-        schoolId: req.schoolId,
-        studentId: student._id,
-        standardId: attempt.standard?._id || attempt.standard,
-        assignmentId: attempt.assignment?._id || attempt.assignment || null,
-        classId:
-          attempt.assignment?.class?._id || attempt.assignment?.class || null,
-        subjectId:
-          attempt.assignment?.subject?._id ||
-          attempt.assignment?.subject ||
-          null,
-        sessionContext: {
-          recentTopics: sessionContext.recentTopics,
-          recentMistakes: sessionContext.recentMistakes,
-          recentAccuracy: sessionContext.recentAccuracy,
-          correctStreak: sessionContext.correctStreak,
-          incorrectStreak: sessionContext.incorrectStreak,
-        },
-      });
-    } catch (error) {
-      logger.error("intervention_case_upsert_failed", {
-        attemptId: attempt._id,
-        studentId: student._id,
-        standardId: attempt.standard?._id || attempt.standard,
-        error: error?.message || String(error),
-      });
-    }
-  }
+  const [next] = await Promise.all([
+    !session || isLastAnswer
+      ? null
+      : openNextQuestion({
+          schoolId: req.schoolId,
+          student,
+          assignment: assignment && {
+            ...(assignment.toObject?.() ?? assignment),
+            standard,
+            class: attempt.assignment?.class,
+            subject: attempt.assignment?.subject,
+          },
+          known: {
+            pool,
+            session,
+            mastery,
+            consumedAttempts,
+            sessionAttempts,
+            assessmentEntry,
+          },
+        }),
+    upsertMasteryRecord(masteryKey, recordBefore, mastery, attempt.difficulty),
+  ]);
 
   // While an assessment's results are withheld the response is a plain
   // acknowledgement: no correctness, answer key, explanation, accuracy hints
@@ -2349,7 +2424,8 @@ export const submitAnswer = asyncHandler(async (req, res) => {
       : buildStudentSessionContext(sessionContext),
     mastery: assessmentResultsHidden ? undefined : mastery,
     newlyMastered: assessmentResultsHidden ? false : newlyMastered,
-    sessionComplete: session ? session.status !== "active" : false,
+    sessionComplete: isLastAnswer,
+    next,
     session: buildSessionInfo(session, {
       hideCorrectness: assessmentResultsHidden,
     }),
@@ -2357,7 +2433,92 @@ export const submitAnswer = asyncHandler(async (req, res) => {
   });
 
   res.json({ success: true, data: payload });
+  await runAfterReply(afterReply, {
+    attemptId: String(attempt._id),
+    studentId: String(student._id),
+  });
 });
+
+const HISTORY_FIELDS =
+  "questionText questionType studentAnswer correctAnswer options isCorrect explanation feedback feedbackParts difficulty attemptNumber answeredAt timeSpentSeconds status";
+
+/** One answer for the history page. An answer the teacher has not read yet shows no key. */
+const toHistoryItem = (attempt) => {
+  const item = attempt.toObject ? attempt.toObject() : attempt;
+  if (item.status === "pending_review") {
+    const { correctAnswer, explanation, feedback, feedbackParts, ...open } = item;
+    return { ...open, isCorrect: null };
+  }
+  return {
+    ...item,
+    correctAnswerDisplay:
+      item.feedbackParts?.displayAnswer ||
+      resolveDisplayAnswer(item.correctAnswer, item.options),
+  };
+};
+
+/**
+ * Every answer of one practice. My work counts a practice for the whole year,
+ * so this must not leave answers out for the chosen semester, the class, or a
+ * standard that the teacher changed later.
+ */
+const readAssignmentHistory = async ({ schoolId, studentId, assignmentId, page, limit }) => {
+  const [assignment, entry] = await Promise.all([
+    StandardAssignment.findOne({ _id: assignmentId, school: schoolId })
+      .select("practiceConfig assessmentConfig standard")
+      .lean(),
+    StandardsGradebookEntry.findOne({
+      school: schoolId,
+      assignment: assignmentId,
+      student: studentId,
+    })
+      .select("status metadata.pendingReviewCount")
+      .lean(),
+  ]);
+  if (!assignment) return { attempts: [], total: 0, mastery: null, resultsVisible: true };
+
+  const config = getAssignmentPracticeConfig(assignment);
+  const resultsVisible =
+    config.sessionType !== "assessment" ||
+    isAssessmentResultVisible(getAssessmentConfig(assignment), entry);
+  if (!resultsVisible) return { attempts: [], total: 0, mastery: null, resultsVisible };
+
+  const query = {
+    school: schoolId,
+    student: studentId,
+    assignment: assignment._id,
+    status: { $in: ["answered", "pending_review"] },
+  };
+  const [attempts, total, mastery] = await Promise.all([
+    PracticeAttempt.find(query)
+      .select(HISTORY_FIELDS)
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    PracticeAttempt.countDocuments(query),
+    PracticeAttempt.calculateMastery(
+      studentId,
+      assignment.standard,
+      80,
+      5,
+      3,
+      schoolId,
+      [assignment._id],
+    ),
+  ]);
+  return { attempts: attempts.map(toHistoryItem), total, mastery, resultsVisible };
+};
+
+const EMPTY_HISTORY_MASTERY = {
+  totalAttempts: 0,
+  correctCount: 0,
+  percentage: 0,
+  masteryStatus: "not_started",
+  isMastered: false,
+  needsReview: false,
+  confidenceScore: 0,
+};
 
 /**
  * @desc    Get student's practice history for a standard
@@ -2365,6 +2526,37 @@ export const submitAnswer = asyncHandler(async (req, res) => {
  * @access  Private (Student)
  */
 export const getPracticeHistory = asyncHandler(async (req, res) => {
+  const onlyAssignmentId = String(req.query.assignmentId || "");
+  if (mongoose.isValidObjectId(onlyAssignmentId)) {
+    const student = await Student.findOne({ user: req.user._id });
+    if (!student) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Student profile not found" });
+    }
+    const page = parsePositiveInt(req.query.page, 1);
+    const limit = Math.min(parsePositiveInt(req.query.limit, 100), 200);
+    const { attempts, total, mastery, resultsVisible } =
+      await readAssignmentHistory({
+        schoolId: req.schoolId,
+        studentId: student._id,
+        assignmentId: onlyAssignmentId,
+        page,
+        limit,
+      });
+    return res.json({
+      success: true,
+      data: {
+        attempts,
+        mastery: mastery || EMPTY_HISTORY_MASTERY,
+        resultsVisible,
+        pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+        academicYear: resolveAcademicYearForRequest(req),
+        semester: null,
+      },
+    });
+  }
+
   const effectiveSemester = await resolveSemesterForRequest(req);
   const { effectiveAcademicYear, classIds: yearClassIds } =
     await getYearScopedClassIds(req);
@@ -2404,12 +2596,8 @@ export const getPracticeHistory = asyncHandler(async (req, res) => {
       )
       .map((assignment) => String(assignment._id)),
   );
-  // "View Result" on one finished practice asks for that practice only.
-  const onlyAssignmentId = String(req.query.assignmentId || "");
   const visibleAssignmentIds = yearAssignmentIds.filter(
-    (id) =>
-      !hiddenAssessmentIds.has(String(id)) &&
-      (!onlyAssignmentId || String(id) === onlyAssignmentId),
+    (id) => !hiddenAssessmentIds.has(String(id)),
   );
 
   if (visibleAssignmentIds.length === 0) {
@@ -2417,15 +2605,7 @@ export const getPracticeHistory = asyncHandler(async (req, res) => {
       success: true,
       data: {
         attempts: [],
-        mastery: {
-          totalAttempts: 0,
-          correctCount: 0,
-          percentage: 0,
-          masteryStatus: "not_started",
-          isMastered: false,
-          needsReview: false,
-          confidenceScore: 0,
-        },
+        mastery: EMPTY_HISTORY_MASTERY,
         pagination: {
           page: parseInt(page),
           limit: parseInt(limit),
@@ -2447,22 +2627,11 @@ export const getPracticeHistory = asyncHandler(async (req, res) => {
   };
 
   const attemptsRaw = await PracticeAttempt.find(query)
-    .select(
-      "questionText questionType studentAnswer correctAnswer options isCorrect explanation feedback feedbackParts difficulty attemptNumber answeredAt timeSpentSeconds",
-    )
+    .select(HISTORY_FIELDS)
     .sort({ createdAt: -1 })
     .skip((page - 1) * limit)
     .limit(parseInt(limit));
-
-  const attempts = attemptsRaw.map((attempt) => {
-    const attemptObj = attempt.toObject();
-    return {
-      ...attemptObj,
-      correctAnswerDisplay:
-        attemptObj.feedbackParts?.displayAnswer ||
-        resolveDisplayAnswer(attemptObj.correctAnswer, attemptObj.options),
-    };
-  });
+  const attempts = attemptsRaw.map(toHistoryItem);
 
   const total = await PracticeAttempt.countDocuments(query);
 
