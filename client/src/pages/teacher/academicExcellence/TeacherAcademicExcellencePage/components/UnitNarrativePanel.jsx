@@ -3,6 +3,8 @@ import toast from 'react-hot-toast';
 import useFocusTrap from '../../../../../hooks/useFocusTrap';
 import curriculumLoopService from '../../../../../services/curriculumLoopService';
 import { printableErrorText } from '../../../../../utils/printDocument';
+import { resolveUnitSelection } from '../utils/unitResultsPresentation';
+import UnitSelect from './UnitSelect';
 import './UnitNarrativePanel.css';
 
 const errorCode = (error) => error?.response?.data?.code || '';
@@ -20,11 +22,13 @@ const UnitNarrativePanel = ({
   classId,
   subjectId,
   academicYear,
-  unitKey,
+  units = [],
+  currentUnitKey = '',
   polishOn = false,
   onTogglePolish,
   onClose
 }) => {
+  const [unitKey, setUnitKey] = useState(() => resolveUnitSelection({ currentUnitKey, units }));
   const [data, setData] = useState(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -178,6 +182,19 @@ const UnitNarrativePanel = ({
           </button>
         </header>
         <p className="unit-results-modal-subtitle">{t('narrative.subtitle')}</p>
+        <label className="unit-results-field">
+          <span>{t('unitResults.filters.unitLabel')}</span>
+          <UnitSelect
+            t={t}
+            units={units}
+            value={unitKey}
+            currentUnitKey={currentUnitKey}
+            onChange={setUnitKey}
+            label={t('unitResults.filters.unitLabel')}
+            className="ae-select"
+            disabled={Boolean(acceptBusy || polishBusy || savingId || printingId)}
+          />
+        </label>
 
         {loading && <p className="unit-results-muted">{t('unitResults.loading')}</p>}
         {loadError && (

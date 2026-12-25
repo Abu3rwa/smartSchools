@@ -44,6 +44,7 @@ const CellDrawerBody = ({
   t,
   language = 'en',
   canDecide,
+  unitNote = '',
   canOverride,
   busy,
   savedChoice,
@@ -250,6 +251,7 @@ const CellDrawerBody = ({
       scrollKey={`${student.id}:${standard.id}`}
       variant={teachingView ? 'teaching' : ''}
     >
+      {unitNote && <p className="ae-no-unit-note" role="note">{unitNote}</p>}
       {teachingView ? (
         <TeachingDrawerContent
           key={`${student.id}:${standard.id}`}

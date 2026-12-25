@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { PageLoader } from '@/components/ui';
 import useDecisionScope from '../hooks/useDecisionScope';
+import { pageParams } from '../utils/pageLink';
 import UnitResultsTab from './UnitResultsTab';
 
 const AcademicExcellenceDecisionScreen = () => {
@@ -10,7 +11,6 @@ const AcademicExcellenceDecisionScreen = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedClassId = searchParams.get('classId') || '';
   const requestedSubjectId = searchParams.get('subjectId') || '';
-  const requestedUnitKey = searchParams.get('unitKey') || '';
   const requestedStandardId = searchParams.get('standardId') || '';
   const requestedStudentId = searchParams.get('studentId') || '';
   const requestedAcademicYear = searchParams.get('academicYear') || '';
@@ -32,25 +32,14 @@ const AcademicExcellenceDecisionScreen = () => {
   });
 
   const hasScope = Boolean(selectedClassId && selectedSubjectId);
-  const lastPairRef = useRef('');
 
-  // The scope is shareable: the address bar always names the class and subject
-  // on screen. Changing either one drops the unit, which belongs to the old scope.
+  // The scope is shareable: the address bar always names the class and subject on screen.
   useEffect(() => {
     if (!selectedClassId || !selectedSubjectId) return;
-    const pair = `${selectedClassId}:${selectedSubjectId}`;
-    const changed = lastPairRef.current !== '' && lastPairRef.current !== pair;
-    lastPairRef.current = pair;
-    setSearchParams((previous) => {
-      const same = previous.get('classId') === selectedClassId
-        && (previous.get('subjectId') || '') === selectedSubjectId;
-      if (same && !changed) return previous;
-      const next = new URLSearchParams(previous);
-      next.set('classId', selectedClassId);
-      next.set('subjectId', selectedSubjectId);
-      if (changed) next.delete('unitKey');
-      return next;
-    }, { replace: true });
+    setSearchParams(
+      (previous) => pageParams(previous, { classId: selectedClassId, subjectId: selectedSubjectId }),
+      { replace: true }
+    );
   }, [selectedClassId, selectedSubjectId, setSearchParams]);
 
   // A link that names the class and subject starts loading its results at once.
@@ -117,7 +106,6 @@ const AcademicExcellenceDecisionScreen = () => {
         subjectOptions={subjectOptions}
         onSelectClass={selectClass}
         onSelectSubject={setSelectedSubjectId}
-        initialUnitKey={requestedUnitKey}
         initialStandardId={requestedStandardId}
         initialStudentId={requestedStudentId}
         academicYear={requestedAcademicYear}

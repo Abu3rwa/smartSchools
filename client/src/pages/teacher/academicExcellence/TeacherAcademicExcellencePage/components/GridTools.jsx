@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   HiOutlineDotsVertical,
   HiOutlineInformationCircle,
@@ -10,6 +10,7 @@ import {
   VIEW_SOURCE_OPTIONS
 } from '../utils/unitResultsPresentation';
 import Legend from './Legend';
+import UnitSelect from './UnitSelect';
 import PeriodSelect from '../../../../../components/common/PeriodSelect';
 
 const STATUS_LEVELS = [
@@ -30,6 +31,35 @@ const closeDetails = (event) => {
   event.currentTarget.closest('details')?.removeAttribute('open');
 };
 
+// Other screens, such as the dashboard, work with the class's current unit. The
+// grid shows all standards whichever unit this is.
+const CurrentUnitPicker = ({ t, units, unitKey = '', busy, onSet }) => {
+  const [picked, setPicked] = useState(unitKey);
+  return (
+    <div className="ae-menu-section ae-current-unit">
+      <span className="ae-menu-section-title">{t('unitResults.filters.setCurrent')}</span>
+      <UnitSelect
+        t={t}
+        units={units}
+        value={picked}
+        currentUnitKey={unitKey}
+        onChange={setPicked}
+        label={t('unitResults.filters.setCurrent')}
+        placeholder={t('unitResults.filters.unitPlaceholder')}
+        disabled={busy}
+      />
+      <button
+        type="button"
+        className="ae-menu-action"
+        onClick={() => onSet(picked)}
+        disabled={busy || !picked || picked === unitKey}
+      >
+        {busy ? t('unitResults.filters.markingCurrent') : t('unitResults.filters.setCurrentAction')}
+      </button>
+    </div>
+  );
+};
+
 const GridTools = ({
   t,
   mode,
@@ -41,7 +71,7 @@ const GridTools = ({
   onResponses,
   responsesDisabled,
   onSummaryList,
-  summariesDisabled,
+  currentUnit = null,
   onRefresh,
   refreshing,
   onGuide,
@@ -358,8 +388,6 @@ const GridTools = ({
             type="button"
             className="ae-menu-btn"
             onClick={(event) => { closeDetails(event); onSummaryList(); }}
-            disabled={summariesDisabled}
-            title={summariesDisabled ? t('narrative.pickUnitFirst') : undefined}
           >
             {t('narrative.open')}
           </button>
@@ -404,6 +432,7 @@ const GridTools = ({
         >
           {focusLabel}
         </button>
+        {currentUnit && <CurrentUnitPicker key={currentUnit.unitKey} t={t} {...currentUnit} />}
       </div>
     </details>
 

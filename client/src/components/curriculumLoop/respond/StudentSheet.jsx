@@ -13,7 +13,11 @@ const SHORT_PRACTICE = { practiceCount: 4, recheckCount: 4 };
 
 /** One skill of the student: its own questions, sent together with the other skills. */
 const SkillPractice = ({ need, scope, students, wantsCheck, isOnlySkill, onState, senders, t }) => {
-    const skillScope = useMemo(() => ({ ...scope, standardId: need.standardId }), [scope, need.standardId]);
+    const skillScope = useMemo(() => ({
+        ...scope,
+        standardId: need.standardId,
+        ...(need.unitKey ? { unitKey: need.unitKey } : {})
+    }), [scope, need.standardId, need.unitKey]);
     const [sizes] = useState(isOnlySkill ? null : SHORT_PRACTICE);
     const draft = usePracticeDraft({ scope: skillScope, students, wantsCheck, sizes, tickAll: true });
     const { standardId, title } = need;
@@ -90,6 +94,9 @@ const SkillPractice = ({ need, scope, students, wantsCheck, isOnlySkill, onState
     );
 };
 
+// A skill can name its own unit. '' means it is in none, so there is nowhere to save its practice.
+const canPractise = (need) => need.unitKey !== '';
+
 /** Everything one student is not there yet on, and one button to help with it. */
 const StudentSheet = ({ target, onClose, onSent, onSeeDetails }) => {
     const { t, i18n } = useTranslation('respond');
@@ -97,7 +104,7 @@ const StudentSheet = ({ target, onClose, onSent, onSeeDetails }) => {
     const { options, change, changed, remember } = usePracticeOptions();
     const open = useMemo(() => target.needs.filter((need) => !need.inSupport), [target.needs]);
     const helped = target.needs.filter((need) => need.inSupport);
-    const [ticked, setTicked] = useState(() => open.slice(0, MAX_SKILLS).map((need) => need.standardId));
+    const [ticked, setTicked] = useState(() => open.filter(canPractise).slice(0, MAX_SKILLS).map((need) => need.standardId));
     // A skill that was ticked once stays loaded, so unticking it never loses its questions.
     const [opened, setOpened] = useState(ticked);
     const [states, setStates] = useState({});
@@ -186,12 +193,13 @@ const StudentSheet = ({ target, onClose, onSent, onSeeDetails }) => {
                                     <input
                                         type="checkbox"
                                         checked={isTicked}
-                                        disabled={isSent(need.standardId) || sending || (!isTicked && isFull)}
+                                        disabled={isSent(need.standardId) || sending || !canPractise(need) || (!isTicked && isFull)}
                                         onChange={(event) => toggle(need.standardId, event.target.checked)}
                                     />
                                     <span>
                                         <b><bdi>{need.title}</bdi></b>
                                         {need.again && <small>{t('student.again')}</small>}
+                                        {!canPractise(need) && <small>{t('student.noUnit')}</small>}
                                         {isSent(need.standardId) && <small>{t('student.sent')}</small>}
                                     </span>
                                 </label>

@@ -155,8 +155,9 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
+    /** Results on all standards, with the support rounds of every unit as `cycles`. */
     async getClassResults({ classId, subjectId, academicYear, sources = null, period = '' }) {
-        const params = scopeParams({ classId, subjectId, academicYear });
+        const params = { ...scopeParams({ classId, subjectId, academicYear }), rounds: true };
         if (sources) params.sources = sources;
         if (period) params.period = period;
         const response = await api.get('/curriculum-loop/class-results', {

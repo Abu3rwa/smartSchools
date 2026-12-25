@@ -491,50 +491,6 @@
   margin-top: 0.25rem;
 }
 
-/* Unit picker shown in the all-standards view so a response can be recorded. */
-.ae-queue-unit {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 0.35rem 0.55rem;
-  padding: 0.55rem 0.65rem;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-secondary);
-}
-
-.ae-queue-unit-label {
-  font-size: 0.76rem;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.ae-queue-unit-select {
-  min-height: 36px;
-  min-width: 0;
-  width: 100%;
-  padding: 0.3rem 0.45rem;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 0.82rem;
-}
-
-.ae-queue-unit-select:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
-}
-
-.ae-queue-unit-hint,
-.ae-queue-unit .ae-drawer-muted {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 0.74rem;
-}
-
 .ae-queue-back {
   display: none;
   align-items: center;

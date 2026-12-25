@@ -2083,10 +2083,6 @@
   cursor: pointer;
 }
 
-.ae-select-unit {
-  max-width: 10rem;
-}
-
 .ae-select:hover {
   border-color: var(--border-color-hover);
 }
@@ -2107,17 +2103,6 @@
 .ae-period-field .ae-compact-select,
 .ae-sources-field .ae-compact-select {
   width: auto;
-}
-
-.ae-current-tag {
-  flex: 0 0 auto;
-  padding: 0.1rem 0.45rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--primary) 14%, transparent);
-  color: var(--primary);
-  font-size: 0.68rem;
-  font-weight: 600;
-  white-space: nowrap;
 }
 
 .ae-mode-group {
@@ -3523,10 +3508,6 @@ body.ae-drawer-open .messages-fab {
     max-width: 8.5rem;
   }
 
-  .ae-select-unit {
-    max-width: 11rem;
-  }
-
   .ae-page {
     --ae-standard-w: 64px;
   }
@@ -3857,4 +3838,20 @@ tbody .ae-student-col {
   .ae-student-card-name.ae-text-btn {
     min-height: 44px;
   }
+}
+
+/* A standard in no unit: its results show, but a response has nowhere to be saved. */
+.ae-no-unit-note {
+  margin: 0;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--surface-bg);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.ae-current-unit .ae-compact-select {
+  width: 100%;
+  max-width: 15rem;
 }

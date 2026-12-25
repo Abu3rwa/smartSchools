@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import UnitSelect from './UnitSelect';
 import {
   ASSESSMENT_ROLES,
   linkSourceFor
@@ -12,16 +13,21 @@ import {
   sourceTypeLabelKey
 } from '../utils/unitResultsPresentation';
 
+/** Where the results come from. Linking a source asks which unit it belongs to. */
 const UnitSourcesList = ({
   sources = [],
   standards = [],
   language = 'en',
-  canLink = false,
+  units = [],
+  currentUnitKey = '',
   busyKey = '',
   onLinkSource,
   t
 }) => {
   const [roleByKey, setRoleByKey] = useState({});
+  // The source waiting for its unit: { key, unitKey }.
+  const [asking, setAsking] = useState(null);
+  const canLink = units.length > 0;
 
   if (!Array.isArray(sources) || sources.length === 0) return null;
 
@@ -67,10 +73,36 @@ const UnitSourcesList = ({
               type="button"
               className="teacher-ae-btn ae-source-link-btn"
               disabled={!canLink || busy}
-              onClick={() => onLinkSource(source, role)}
+              aria-expanded={asking?.key === key}
+              onClick={() => setAsking(asking?.key === key ? null : { key, unitKey: currentUnitKey })}
             >
               {busy ? t('hub.linkAssessment.linking') : t('unitResults.sources.linkAction')}
             </button>
+            {asking?.key === key && !busy && (
+              <>
+                <UnitSelect
+                  t={t}
+                  units={units}
+                  value={asking.unitKey}
+                  currentUnitKey={currentUnitKey}
+                  onChange={(unitKey) => setAsking({ key, unitKey })}
+                  label={`${t('unitResults.filters.unitPlaceholder')} — ${title}`}
+                  placeholder={t('unitResults.filters.unitPlaceholder')}
+                  className="ae-source-role-select"
+                />
+                <button
+                  type="button"
+                  className="teacher-ae-btn-primary ae-source-link-btn"
+                  disabled={!asking.unitKey}
+                  onClick={() => {
+                    onLinkSource(source, role, asking.unitKey);
+                    setAsking(null);
+                  }}
+                >
+                  {t('hub.linkAssessment.link')}
+                </button>
+              </>
+            )}
           </div>
         )}
       </li>

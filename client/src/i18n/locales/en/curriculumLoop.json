@@ -262,7 +262,6 @@
   "unitResults": {
     "updating": "Showing your last results. Updating…",
     "tab": "Unit results",
-    "title": "Unit results",
     "refresh": "Refresh",
     "retry": "Try again",
     "loading": "Loading unit results…",
@@ -272,12 +271,8 @@
     "needScope": "Choose a class and a subject above to see unit results.",
     "unitsEmpty": "This class and subject have no curriculum units yet.",
     "unitsEmptyHint": "Publish a curriculum map with units, then return here.",
-    "standardsEmpty": "This unit has no standards tagged yet.",
-    "standardsEmptyHint": "Add standards to the unit in the curriculum map.",
     "studentsEmpty": "This class has no students yet.",
     "studentsEmptyHint": "Add students to the class, then return here.",
-    "noEvidence": "No evidence yet for this unit.",
-    "noEvidenceHint": "Link a standards test or tag a gradebook quiz for this unit, then check back.",
     "decisionPanel": "Suggested response per standard",
     "priority": "Priority standard",
     "startHere": {
@@ -297,19 +292,19 @@
     "filters": {
       "unitLabel": "Unit",
       "unitPlaceholder": "Choose a unit",
-      "allStandards": "All standards",
       "currentTag": "Current unit",
-      "markCurrent": "Mark as current unit",
-      "markingCurrent": "Marking…",
+      "markingCurrent": "Saving…",
       "markedCurrent": "Current unit updated.",
-      "markCurrentFailed": "The current unit could not be updated. Try again."
+      "markCurrentFailed": "The current unit could not be updated. Try again.",
+      "setCurrent": "Set current unit",
+      "setCurrentAction": "Set as current"
     },
     "all": {
       "title": "All standards",
       "noMapHint": "No map yet — import your curriculum map. Standards with evidence are shown below.",
       "empty": "No standards have evidence for this class yet.",
       "emptyHint": "Link a standards test or tag quiz questions with standards, then check back.",
-      "recordHint": "Pick a unit above to record a response.",
+      "recordHint": "This standard is in no unit, so a response can't be saved. Add it to a unit in the curriculum map.",
       "recordHintNoUnit": "Import a curriculum map to record responses."
     },
     "grid": {
@@ -552,12 +547,12 @@
       "title": "Evidence sources",
       "unlinked": "Not linked to this unit",
       "linkedGroup": "Linked to this unit",
-      "unlinkedGroup": "Not linked",
-      "linkAction": "Link to this unit",
-      "linkDone": "Linked to this unit",
+      "unlinkedGroup": "Link a source to a unit",
+      "linkAction": "Link to a unit",
+      "linkDone": "Linked to the unit",
       "linkFailed": "Couldn't link this source",
       "fromLabel": "Met / Not yet come from",
-      "selectUnitHint": "Open a single unit to link sources to it.",
+      "selectUnitHint": "Add units in the curriculum map to link sources.",
       "nonLinkableHint": "Practice sets, live lessons and teacher checks can't be linked through the unit assessment list."
     },
     "drawer": {
@@ -776,12 +771,6 @@
   "responses": {
     "title": "Responses per standard",
     "close": "Close",
-    "unitPicker": {
-      "label": "Unit",
-      "placeholder": "Choose a unit…",
-      "hint": "Choose a unit to record a response for this standard.",
-      "loading": "Loading units…"
-    },
     "loading": "Loading responses…",
     "empty": "No standards to review yet.",
     "emptyHint": "Link a standards test or tag a gradebook quiz, then check back.",
@@ -1564,7 +1553,7 @@
       "noEvidence": "No evidence yet",
       "onTrack": "On track",
       "supportOpen": "Support open",
-        "unavailable": "Could not load"
+      "unavailable": "Could not load"
     }
   },
   "narrative": {
@@ -1603,8 +1592,7 @@
     "engineNote": "Levels and counts come from the grid and cannot be edited here; only the next step is yours to write.",
     "studentsEmpty": "No students in this class yet.",
     "loadFailed": "Couldn't load the summaries.",
-    "close": "Close",
-    "pickUnitFirst": "Pick a unit first."
+    "close": "Close"
   },
   "standardPrompt": {
     "button": "Copy AI prompt",

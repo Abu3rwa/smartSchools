@@ -33,11 +33,9 @@ import {
   studentTarget
 } from '../../../dashboard/TeacherDashboardPage/utils/improvementModel';
 import {
-  ALL_STANDARDS_KEY,
   choiceToDecision,
   hasAnyEvidence,
   indexSummaries,
-  isAllStandards,
   levelBands,
   sourceKey,
   sourceLinkPayload
@@ -52,6 +50,8 @@ import {
   selectStartHere,
   studentsNeedingHelp
 } from '../utils/decisionQueue';
+import { homeUnitsOf, withUnitStandards } from '../utils/homeUnit';
+import { withoutTarget } from '../utils/pageLink';
 import { buildSinceLastLook } from '../utils/sinceLastLook';
 import curriculumLoopService from '../../../../../services/curriculumLoopService';
 import { copyPromptText } from '../utils/standardPrompt';
@@ -96,7 +96,6 @@ const UnitResultsTab = ({
   subjectOptions,
   onSelectClass,
   onSelectSubject,
-  initialUnitKey = '',
   initialStandardId = '',
   initialStudentId = '',
   academicYear = '',
@@ -113,32 +112,18 @@ const UnitResultsTab = ({
   const narrativeLang = i18n.language === 'ar' ? 'ar' : 'en';
   const narrow = useIsNarrow();
   const scopeKey = `${classId || ''}:${subjectId || ''}`;
-
-  const [selection, setSelection] = useState({
-    scopeKey,
-    unitKey: isAllStandards(initialUnitKey) ? '' : (initialUnitKey || ''),
-    allStandards: isAllStandards(initialUnitKey)
-  });
-
-  // A pick only applies to the scope it was made in; a new class or subject
-  // falls back to the incoming preference and then the class's current unit.
-  const selectionApplies = selection.scopeKey === scopeKey;
-  const pickedKey = selectionApplies ? selection.unitKey : (initialUnitKey || '');
-  const preferredUnitKey = isAllStandards(pickedKey) ? '' : pickedKey;
   const { viewSources, setViewSources } = useViewSources(user?.id || user?._id || '');
   // Empty until the teacher picks one, so the school's default applies.
   const [viewPeriod, setViewPeriod] = useState('');
-  const userAllStandards = selectionApplies ? selection.allStandards : isAllStandards(initialUnitKey);
 
   const {
     units,
     unitsLoading,
     unitsError,
     currentUnitKey,
+    currentWeek,
     mapId,
-    resolvedUnitKey,
-    allStandards,
-    results,
+    results: classResults,
     resultsLoading,
     updating,
     resultsError,
@@ -147,48 +132,15 @@ const UnitResultsTab = ({
     classId,
     subjectId,
     academicYear: effectiveYear,
-    unitKey: preferredUnitKey,
-    allStandards: userAllStandards,
     viewSources,
     viewPeriod,
     unitsFailedText: t('unitResults.unitsFailed'),
     loadFailedText: t('unitResults.loadFailed')
   });
 
+  const results = useMemo(() => withUnitStandards(classResults, units), [classResults, units]);
   const hasUnits = Boolean(units && units.length > 0);
   const noUnits = Boolean(units) && units.length === 0 && !unitsError;
-
-  // Browser back/forward and a deep link update the unit on screen.
-  useEffect(() => {
-    if (!initialUnitKey) return;
-    setSelection((previous) => {
-      const nextAll = isAllStandards(initialUnitKey);
-      if (
-        previous.scopeKey === scopeKey
-        && previous.allStandards === nextAll
-        && (nextAll || previous.unitKey === initialUnitKey)
-      ) {
-        return previous;
-      }
-      return {
-        scopeKey,
-        unitKey: nextAll ? '' : initialUnitKey,
-        allStandards: nextAll
-      };
-    });
-  }, [initialUnitKey, scopeKey]);
-
-  // The unit on screen is the shareable state; class/subject live in the page.
-  useEffect(() => {
-    const nextKey = allStandards ? ALL_STANDARDS_KEY : resolvedUnitKey;
-    if (!nextKey) return;
-    setSearchParams((previous) => {
-      if (previous.get('unitKey') === nextKey) return previous;
-      const next = new URLSearchParams(previous);
-      next.set('unitKey', nextKey);
-      return next;
-    }, { replace: true });
-  }, [allStandards, resolvedUnitKey, setSearchParams]);
 
   const [markingCurrent, setMarkingCurrent] = useState(false);
   const [levelMode, setLevelMode] = useState('current');
@@ -229,7 +181,6 @@ const UnitResultsTab = ({
     classId,
     subjectId,
     academicYear: effectiveYear,
-    unitKey: allStandards ? '' : resolvedUnitKey,
     loaded: results?.cycles,
     loading: unitsLoading || resultsLoading
   });
@@ -295,6 +246,12 @@ const UnitResultsTab = ({
   const standards = useMemo(() => (Array.isArray(results?.standards) ? results.standards : []), [results]);
   const students = useMemo(() => (Array.isArray(results?.students) ? results.students : []), [results]);
   const cells = useMemo(() => (Array.isArray(results?.cells) ? results.cells : []), [results]);
+  // A response is saved in a unit, so every standard brings its own.
+  const homeUnits = useMemo(
+    () => homeUnitsOf({ standards, units: units || [], currentUnitKey, currentWeek, cycles }),
+    [standards, units, currentUnitKey, currentWeek, cycles]
+  );
+  const homeUnit = (standardId) => homeUnits.get(String(standardId)) || '';
   const sources = useMemo(() => (Array.isArray(results?.sources) ? results.sources : []), [results]);
   const summaryMap = useMemo(() => indexSummaries(results?.standardSummaries), [results]);
   const levelCount = Number(results?.policy?.levelCount) || 4;
@@ -388,8 +345,8 @@ const UnitResultsTab = ({
       standards,
       summaries: results?.standardSummaries,
       cyclesByStandard: cycleByStandard
-    }),
-    [standards, results, cycleByStandard]
+    }).filter(({ standard }) => homeUnits.get(String(standard.id))),
+    [standards, results, cycleByStandard, homeUnits]
   );
 
   const drawerTarget = useMemo(() => {
@@ -404,8 +361,6 @@ const UnitResultsTab = ({
       summary: summaryMap.get(standard.id) || null
     };
   }, [cellTarget, studentById, standardById, cellIndex, summaryMap]);
-
-  const historyUnitKey = allStandards ? '' : resolvedUnitKey;
 
   // The panel moves through the students and standards the grid shows, in the
   // grid's own order and filters.
@@ -426,7 +381,6 @@ const UnitResultsTab = ({
     classId,
     subjectId,
     academicYear: effectiveYear,
-    unitKey: historyUnitKey,
     studentId: drawerTarget?.student?.id,
     standardId: drawerTarget?.standard?.id,
     period: results?.period || viewPeriod
@@ -467,19 +421,14 @@ const UnitResultsTab = ({
 
   // A link from the dashboard names a standard, and sometimes a student. It is
   // opened once, when its results are on screen, then leaves the address bar so
-  // a refresh or a unit change does not reopen it.
+  // a refresh does not reopen it.
   useEffect(() => {
     if (!initialStandardId || standards.length === 0) return;
     if (standardById.has(initialStandardId)) {
       if (studentById.has(initialStudentId)) openCell(initialStudentId, initialStandardId);
       else openStartHere(initialStandardId);
     }
-    setSearchParams((previous) => {
-      const next = new URLSearchParams(previous);
-      next.delete('standardId');
-      next.delete('studentId');
-      return next;
-    }, { replace: true });
+    setSearchParams(withoutTarget, { replace: true });
   }, [
     initialStandardId,
     initialStudentId,
@@ -491,7 +440,7 @@ const UnitResultsTab = ({
     setSearchParams
   ]);
 
-  // A unit switch or refresh can drop the standard on screen; fall back to the
+  // A refresh can drop the standard on screen; fall back to the
   // first one instead of showing an empty panel.
   useEffect(() => {
     if (!responsesOpen || standards.length === 0) return;
@@ -502,7 +451,6 @@ const UnitResultsTab = ({
   // The queue's "last looked" marker: recorded when the panel opens, used on
   // the next visit. A failed record simply leaves the line out; it never
   // blocks the panel or reports a time that was not stored.
-  const visitUnitKey = allStandards ? '' : resolvedUnitKey;
   useEffect(() => {
     if (!responsesOpen) return undefined;
     let cancelled = false;
@@ -511,8 +459,7 @@ const UnitResultsTab = ({
       .recordResponsesVisit({
         classId,
         subjectId,
-        academicYear: effectiveYear,
-        unitKey: visitUnitKey
+        academicYear: effectiveYear
       })
       .then((data) => {
         if (!cancelled) setLastResponsesVisitAt(data?.previousAt || null);
@@ -521,7 +468,7 @@ const UnitResultsTab = ({
     return () => {
       cancelled = true;
     };
-  }, [responsesOpen, visitUnitKey, classId, subjectId, effectiveYear]);
+  }, [responsesOpen, classId, subjectId, effectiveYear]);
 
   const toggleAiExplain = async (next) => {
     if (aiExplainBusy) return;
@@ -544,7 +491,7 @@ const UnitResultsTab = ({
       classId,
       subjectId,
       academicYear: effectiveYear,
-      unitKey: resolvedUnitKey
+      unitKey: homeUnit(standard.id)
     });
   };
 
@@ -554,19 +501,19 @@ const UnitResultsTab = ({
     className: classOptions.find((option) => String(option.id) === String(classId))?.name || '',
     subjectId,
     subjectName: subjectOptions.find((option) => String(option.id) === String(subjectId))?.name || '',
-    unitKey: resolvedUnitKey,
     students,
     standards,
     standardSummaries: results?.standardSummaries || [],
     cycles: Array.isArray(cycles) ? cycles : []
   };
+  const entryFor = (standardId) => ({ ...entry, unitKey: homeUnit(standardId) });
 
   const respond = (kind, standard, summary, onlyStudentIds) => {
     const need = studentsNeedingHelp({ summary, cycles: entry.cycles, standardId: standard.id });
     const inNeed = [...need.again, ...need.uncovered];
     const openRound = cycleByStandard.get(String(standard.id));
     const target = respondTarget({
-      entry,
+      entry: entryFor(standard.id),
       standardId: standard.id,
       title: standard.name || standard.code,
       decision: summary?.decision,
@@ -581,15 +528,22 @@ const UnitResultsTab = ({
     });
   };
 
-  const openStudentHelp = (studentId) => openRespond('student', studentTarget({ entry, studentId }, effectiveYear));
+  const openStudentHelp = (studentId) => {
+    const target = studentTarget({ entry, studentId }, effectiveYear);
+    openRespond('student', {
+      ...target,
+      needs: target.needs.map((need) => ({ ...need, unitKey: homeUnit(need.standardId) }))
+    });
+  };
 
   // Only a round that gave practice can get a quick check, and only once.
   const quickCheckFor = (cycle) => {
     const types = (cycle?.actions || []).map((action) => action.type);
     if (cycle?.status !== 'open' || !types.includes('practice') || types.includes('recheck')) return undefined;
+    if (!homeUnit(cycle.standardId)) return undefined;
     return () => {
       setCellTarget(null);
-      openRespond('check', checkTarget({ entry, cycleId: cycle.id }, effectiveYear));
+      openRespond('check', checkTarget({ entry: entryFor(cycle.standardId), cycleId: cycle.id }, effectiveYear));
     };
   };
 
@@ -603,16 +557,15 @@ const UnitResultsTab = ({
     setStandardPromptTarget({ standard, group: 'not_yet', count: Number(summary?.notYet) || 0 });
   };
 
-  const canRespond = !allStandards && Boolean(resolvedUnitKey);
-
   const recordDecision = async (standard, summary, choice, studentIds, note = '', followUpDate = '') => {
-    if (allStandards) return false;
+    const unitKey = homeUnit(standard.id);
+    if (!unitKey) return false;
     const ids = Array.isArray(studentIds) ? studentIds : [];
     const decision = choiceToDecision(choice, ids.length);
     if (!decision) return false;
     setRecordingStandardId(String(standard.id));
     try {
-      await ensureCycle({ standard, summary, decision, studentIds: ids, note, followUpDate });
+      await ensureCycle({ unitKey, standard, summary, decision, studentIds: ids, note, followUpDate });
       toast.success(t('unitResults.decisions.recorded'));
       refreshCycles();
       return true;
@@ -625,7 +578,7 @@ const UnitResultsTab = ({
   };
 
   const undoDecision = async (cycle) => {
-    if (!cycle?.id || allStandards) return;
+    if (!cycle?.id) return;
     setRecordingStandardId(String(cycle.standardId));
     try {
       await undoCycle({ cycleId: cycle.id });
@@ -661,6 +614,7 @@ const UnitResultsTab = ({
     for (const candidate of bulkMoveOnCandidates) {
       try {
         await ensureCycle({
+          unitKey: homeUnit(candidate.standard.id),
           standard: candidate.standard,
           summary: candidate.summary,
           decision: 'move_on',
@@ -734,7 +688,7 @@ const UnitResultsTab = ({
       classId,
       subjectId,
       academicYear: effectiveYear,
-      unitKey: allStandards ? undefined : resolvedUnitKey,
+      unitKey: homeUnit(drawerTarget.standard.id) || undefined,
       standardId: drawerTarget.standard.id,
       group,
       kind,
@@ -761,7 +715,7 @@ const UnitResultsTab = ({
   };
 
   const acceptAnswer = async (standard, item, answer) => {
-    if (allStandards || acceptAnswerBusy) return;
+    if (acceptAnswerBusy) return;
     setAcceptAnswerBusy(true);
     try {
       const result = await curriculumLoopService.acceptStandardAnswer({
@@ -788,7 +742,7 @@ const UnitResultsTab = ({
   };
 
   const flagQuestion = async (standard, item) => {
-    if (allStandards || questionFlagBusyKey) return;
+    if (questionFlagBusyKey) return;
     setQuestionFlagBusyKey(`flag:${item.questionKey}`);
     try {
       await curriculumLoopService.flagStandardQuestion({
@@ -812,7 +766,7 @@ const UnitResultsTab = ({
   };
 
   const unflagQuestion = async (standard, item) => {
-    if (allStandards || questionFlagBusyKey || !item?.flagId) return;
+    if (questionFlagBusyKey || !item?.flagId) return;
     setQuestionFlagBusyKey(`unflag:${item.questionKey}`);
     try {
       await curriculumLoopService.unflagStandardQuestion({ id: item.flagId });
@@ -825,9 +779,9 @@ const UnitResultsTab = ({
     }
   };
 
-  const linkSource = async (source, role) => {
+  const linkSource = async (source, role, unitKey) => {
     const key = sourceKey(source);
-    if (allStandards || !resolvedUnitKey || sourceLinkBusyKey) return;
+    if (!unitKey || sourceLinkBusyKey) return;
     const payload = sourceLinkPayload(source, role);
     if (!payload) return;
     setSourceLinkBusyKey(key);
@@ -836,7 +790,7 @@ const UnitResultsTab = ({
         classId,
         subjectId,
         academicYear: effectiveYear,
-        unitKey: resolvedUnitKey,
+        unitKey,
         payload
       });
       toast.success(t('unitResults.sources.linkDone'));
@@ -921,20 +875,11 @@ const UnitResultsTab = ({
     studentId: overrideTarget.studentId
   }));
 
-  const handleUnitChange = (nextKey) => {
-    setCellTarget(null);
-    if (nextKey === ALL_STANDARDS_KEY) {
-      setSelection({ scopeKey, unitKey: '', allStandards: true });
-      return;
-    }
-    setSelection({ scopeKey, unitKey: nextKey, allStandards: false });
-  };
-
-  const markCurrentUnit = async () => {
-    if (!mapId || !resolvedUnitKey || markingCurrent) return;
+  const markCurrentUnit = async (unitKey) => {
+    if (!mapId || !unitKey || markingCurrent) return;
     setMarkingCurrent(true);
     try {
-      await curriculumLoopService.setCurrentUnit({ mapId, unitKey: resolvedUnitKey });
+      await curriculumLoopService.setCurrentUnit({ mapId, unitKey });
       toast.success(t('unitResults.filters.markedCurrent'));
       refresh();
     } catch {
@@ -956,18 +901,20 @@ const UnitResultsTab = ({
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    const scope = allStandards ? 'all-standards' : (resolvedUnitKey || 'unit');
     link.href = url;
-    link.download = `academic-excellence-${scope}-${effectiveYear || ''}.csv`.replace(/[^\w.-]+/g, '-');
+    link.download = `academic-excellence-all-standards-${effectiveYear || ''}.csv`.replace(/[^\w.-]+/g, '-');
     document.body.appendChild(link);
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
   };
 
+  const drawerHasUnit = Boolean(drawerTarget && homeUnit(drawerTarget.standard.id));
+  const noUnitText = t(hasUnits ? 'unitResults.all.recordHint' : 'unitResults.all.recordHintNoUnit');
+
   const showGrid = Boolean(results) && !unitsError && !resultsError;
   const showSkeleton = !unitsError && !resultsError
-    && (unitsLoading || (resultsLoading && !results) || (hasUnits && !resolvedUnitKey && !allStandards));
+    && (unitsLoading || (resultsLoading && !results));
   const showStartHere = showGrid && hasEvidence && standards.length > 0 && students.length > 0;
 
   const renderContent = () => {
@@ -979,9 +926,12 @@ const UnitResultsTab = ({
     if (!results) return null;
 
     if (standards.length === 0) {
-      return noUnits
-        ? <EmptyState title={t('unitResults.all.empty')} hint={t('unitResults.all.noMapHint')} />
-        : <EmptyState title={t('unitResults.standardsEmpty')} hint={t('unitResults.standardsEmptyHint')} />;
+      return (
+        <EmptyState
+          title={t('unitResults.all.empty')}
+          hint={t(noUnits ? 'unitResults.all.noMapHint' : 'unitResults.all.emptyHint')}
+        />
+      );
     }
     if (students.length === 0) {
       return <EmptyState title={t('unitResults.studentsEmpty')} hint={t('unitResults.studentsEmptyHint')} />;
@@ -989,17 +939,15 @@ const UnitResultsTab = ({
     if (!hasAnyEvidence(cells)) {
       return (
         <>
-          <EmptyState
-            title={allStandards ? t('unitResults.all.empty') : t('unitResults.noEvidence')}
-            hint={allStandards ? t('unitResults.all.emptyHint') : t('unitResults.noEvidenceHint')}
-          />
+          <EmptyState title={t('unitResults.all.empty')} hint={t('unitResults.all.emptyHint')} />
           {sources.length > 0 && (
             <div className="ae-state-sources">
               <UnitSourcesList
                 sources={sources}
                 standards={standards}
                 language={i18n.language}
-                canLink={!allStandards && Boolean(resolvedUnitKey)}
+                units={units || []}
+                currentUnitKey={currentUnitKey}
                 busyKey={sourceLinkBusyKey}
                 onLinkSource={linkSource}
                 t={t}
@@ -1034,7 +982,7 @@ const UnitResultsTab = ({
         language={i18n.language}
         t={t}
         onOpenCell={openCell}
-        onOpenStudent={canRespond ? openStudentHelp : undefined}
+        onOpenStudent={hasUnits ? openStudentHelp : undefined}
       />
     ) : (
       <MasteryGrid
@@ -1050,7 +998,7 @@ const UnitResultsTab = ({
         onOpenCell={openCell}
         onToggleStrand={toggleStrand}
         onOpenStandard={openStartHere}
-        onOpenStudent={canRespond ? openStudentHelp : undefined}
+        onOpenStudent={hasUnits ? openStudentHelp : undefined}
         lastResultDates={lastResultDates}
         language={i18n.language}
       />
@@ -1061,20 +1009,13 @@ const UnitResultsTab = ({
     <div className="ae-page">
       <ResultsToolbar
         t={t}
-        title={allStandards ? t('unitResults.all.title') : t('unitResults.title')}
+        title={t('unitResults.all.title')}
         classOptions={classOptions}
         subjectOptions={subjectOptions}
         selectedClassId={classId}
         selectedSubjectId={subjectId}
         onSelectClass={onSelectClass}
         onSelectSubject={onSelectSubject}
-        units={units}
-        unitKey={allStandards ? ALL_STANDARDS_KEY : resolvedUnitKey}
-        currentUnitKey={currentUnitKey}
-        onUnitChange={handleUnitChange}
-        loadingUnits={unitsLoading}
-        markingCurrent={markingCurrent}
-        onMarkCurrent={allStandards ? undefined : markCurrentUnit}
       >
         <GridTools
           t={t}
@@ -1086,14 +1027,17 @@ const UnitResultsTab = ({
           startHere={showStartHere ? {
             items: startHereItems,
             onOpen: openStartHere,
-            hint: allStandards
-              ? ''
-              : t(narrow ? 'unitResults.decisions.hintNarrow' : 'unitResults.decisions.hintLine')
+            hint: t(narrow ? 'unitResults.decisions.hintNarrow' : 'unitResults.decisions.hintLine')
           } : null}
           onResponses={openResponses}
           responsesDisabled={!showGrid || gridModel.rows.length === 0}
-          onSummaryList={allStandards ? undefined : () => setNarrativeOpen(true)}
-          summariesDisabled={!resolvedUnitKey || resultsLoading}
+          onSummaryList={hasUnits ? () => setNarrativeOpen(true) : undefined}
+          currentUnit={hasUnits && mapId ? {
+            units,
+            unitKey: currentUnitKey,
+            busy: markingCurrent,
+            onSet: markCurrentUnit
+          } : null}
           onRefresh={refresh}
           refreshing={unitsLoading || resultsLoading || updating}
           onGuide={() => setGuideOpen(true)}
@@ -1145,7 +1089,8 @@ const UnitResultsTab = ({
         policy={results?.policy}
         t={t}
         language={i18n.language}
-        canDecide={!allStandards}
+        canDecide={drawerHasUnit}
+        unitNote={drawerTarget && !drawerHasUnit ? noUnitText : ''}
         canOverride
         busy={drawerBusy}
         savedChoice={drawerSaved}
@@ -1159,25 +1104,25 @@ const UnitResultsTab = ({
         canManageEvidence
         evidenceBusyId={evidenceBusyId}
         flagBusyKey={questionFlagBusyKey}
-        onFlagQuestion={!allStandards ? flagQuestion : undefined}
+        onFlagQuestion={flagQuestion}
         onSetAside={setAsideEntry}
         onUndoSetAside={undoSetAside}
         onTeacherCheck={saveTeacherCheck}
         teacherCheckBusy={teacherCheckBusy}
         onRecord={recordFromDrawer}
-        onGivePractice={canRespond && drawerTarget
+        onGivePractice={drawerTarget
           ? (studentId) => respond('practice', drawerTarget.standard, drawerTarget.summary, [studentId])
           : undefined}
-        onTeachAgain={canRespond && drawerTarget
+        onTeachAgain={drawerTarget
           ? (studentId) => respond('teach', drawerTarget.standard, drawerTarget.summary, [studentId])
           : undefined}
-        onQuickCheck={canRespond && drawerTarget
+        onQuickCheck={drawerTarget
           ? quickCheckFor(cycleByStandard.get(String(drawerTarget.standard.id)))
           : undefined}
-        onCopyPrompt={canRespond && drawerTarget
+        onCopyPrompt={drawerTarget
           ? () => { if (!drawerBusy) openPrompt(drawerTarget.standard, drawerTarget.summary); }
           : undefined}
-        onCopyStandardPrompt={!allStandards && drawerTarget ? copyDrawerPrompt : undefined}
+        onCopyStandardPrompt={drawerTarget ? copyDrawerPrompt : undefined}
         teachingSettings={results?.teachingStatus || null}
         onOverride={levelMode === 'reported' ? openOverride : undefined}
         onClose={closeDrawer}
@@ -1190,10 +1135,10 @@ const UnitResultsTab = ({
           narrow={narrow}
           cards={queueCards}
           students={students}
-          units={units}
-          unitKey={allStandards ? '' : resolvedUnitKey}
-          unitsLoading={unitsLoading}
-          onSelectUnit={handleUnitChange}
+          units={units || []}
+          currentUnitKey={currentUnitKey}
+          homeUnits={homeUnits}
+          noUnitText={noUnitText}
           loading={resultsLoading && !results}
           error={resultsError || ''}
           onRetry={refresh}
@@ -1202,23 +1147,21 @@ const UnitResultsTab = ({
           preferDetail={responsesPreferDetail}
           onSelectStandard={setResponsesStandardId}
           onClose={() => setResponsesOpen(false)}
-          readOnly={allStandards}
-          hasUnits={hasUnits}
           busyStandardId={recordingStandardId || creatingStandardId}
           closingStandardId={closingStandardId}
           onDecide={recordDecision}
           onUndo={undoDecision}
           onCloseCycle={closeCycleRound}
-          onExplain={aiExplainOn && !allStandards ? openExplain : undefined}
-          onRespond={canRespond ? respond : undefined}
-          quickCheckFor={canRespond ? quickCheckFor : undefined}
-          onCopyPrompt={canRespond ? openPrompt : undefined}
+          onExplain={aiExplainOn ? openExplain : undefined}
+          onRespond={respond}
+          quickCheckFor={quickCheckFor}
+          onCopyPrompt={openPrompt}
           lastResultDates={lastResultDates}
           onCopyStandardPrompt={(standard, group, count) => setStandardPromptTarget({ standard, group, count })}
-          onAcceptAnswer={!allStandards ? acceptAnswer : undefined}
-          onOpenStudent={!allStandards ? openCell : undefined}
-          onFlagQuestion={!allStandards ? flagQuestion : undefined}
-          onUnflagQuestion={!allStandards ? unflagQuestion : undefined}
+          onAcceptAnswer={acceptAnswer}
+          onOpenStudent={openCell}
+          onFlagQuestion={flagQuestion}
+          onUnflagQuestion={unflagQuestion}
           questionFlagBusyKey={questionFlagBusyKey}
           bulkCandidates={bulkMoveOnCandidates}
           onBulkMoveOn={recordBulkMoveOn}
@@ -1267,7 +1210,7 @@ const UnitResultsTab = ({
             classId,
             subjectId,
             academicYear: effectiveYear,
-            unitKey: allStandards ? undefined : resolvedUnitKey
+            unitKey: homeUnit(standardPromptTarget.standard.id) || undefined
           }}
           t={t}
           onClose={() => setStandardPromptTarget(null)}
@@ -1284,20 +1227,21 @@ const UnitResultsTab = ({
         />
       )}
 
-      <UnitNarrativePanel
-        open={narrativeOpen}
+      {narrativeOpen && <UnitNarrativePanel
+        open
         t={t}
         lang={narrativeLang}
         classId={classId}
         subjectId={subjectId}
         academicYear={effectiveYear}
-        unitKey={allStandards ? '' : resolvedUnitKey}
+        units={units || []}
+        currentUnitKey={currentUnitKey}
         polishOn={narrativePolishOn}
         onTogglePolish={(value) => dispatch(updateProfile({
           uiPreferences: { academicExcellenceNarrativePolish: value }
         }))}
         onClose={() => setNarrativeOpen(false)}
-      />
+      />}
 
       <CurriculumLoopGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>

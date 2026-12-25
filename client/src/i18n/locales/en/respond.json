@@ -409,7 +409,8 @@
     "send_two": "Send {{count}} practices",
     "send_few": "Send {{count}} practices",
     "send_many": "Send {{count}} practices",
-    "send_other": "Send {{count}} practices"
+    "send_other": "Send {{count}} practices",
+    "noUnit": "This skill is in no unit of your curriculum map, so practice can't be sent."
   },
   "teach": {
     "title": "Teach again",

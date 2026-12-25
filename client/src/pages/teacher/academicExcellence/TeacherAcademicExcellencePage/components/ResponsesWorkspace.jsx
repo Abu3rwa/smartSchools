@@ -98,9 +98,9 @@ const ResponsesWorkspace = ({
   cards = [],
   students = [],
   units = [],
-  unitKey = '',
-  unitsLoading = false,
-  onSelectUnit,
+  currentUnitKey = '',
+  homeUnits,
+  noUnitText = '',
   loading = false,
   error = '',
   onRetry,
@@ -110,8 +110,6 @@ const ResponsesWorkspace = ({
   preferDetail = false,
   onSelectStandard,
   onClose,
-  readOnly = false,
-  hasUnits = true,
   busyStandardId = '',
   closingStandardId = '',
   onDecide,
@@ -255,7 +253,7 @@ const ResponsesWorkspace = ({
           running: counts.support_running + counts.ready_to_close
         })}
       </p>
-      {visibleBulkCandidates.length > 0 && !readOnly && (
+      {visibleBulkCandidates.length > 0 && (
         <div className="ae-queue-bulk">
           <p className="ae-queue-bulk-hint">{t('responses.bulkMoveOn.hint', { n: visibleBulkCandidates.length })}</p>
           <button
@@ -339,7 +337,8 @@ const ResponsesWorkspace = ({
     }
     const { standard, summary, cycle, lane, why } = activeCard;
     const busy = busyStandardId === String(standard.id) || closingStandardId === String(standard.id);
-    const unitList = Array.isArray(units) ? units : [];
+    // Without a unit there is nowhere to save a response; the results stay on screen.
+    const readOnly = !homeUnits?.get(String(standard.id));
     return (
       <div className="ae-queue-detail">
         {narrow && (
@@ -351,38 +350,6 @@ const ResponsesWorkspace = ({
             <HiChevronLeft aria-hidden="true" />
             <span>{t('responses.backToList')}</span>
           </button>
-        )}
-        {readOnly && (
-          <div className="ae-queue-unit">
-            {unitList.length > 0 ? (
-              <>
-                <label className="ae-queue-unit-label" htmlFor="ae-queue-unit-select">
-                  {t('responses.unitPicker.label')}
-                </label>
-                <select
-                  id="ae-queue-unit-select"
-                  className="ae-queue-unit-select"
-                  value={unitKey || ''}
-                  disabled={unitsLoading}
-                  onChange={(event) => {
-                    if (event.target.value) onSelectUnit?.(event.target.value);
-                  }}
-                >
-                  <option value="">{t('responses.unitPicker.placeholder')}</option>
-                  {unitList.map((unit) => (
-                    <option key={unit.key} value={unit.key}>
-                      {unit.title || unit.key}
-                    </option>
-                  ))}
-                </select>
-                <p className="ae-queue-unit-hint">{t('responses.unitPicker.hint')}</p>
-              </>
-            ) : (
-              <p className="ae-drawer-muted">
-                {t(hasUnits ? 'responses.unitPicker.loading' : 'unitResults.all.recordHintNoUnit')}
-              </p>
-            )}
-          </div>
         )}
         {cyclesError && <p className="unit-results-muted">{t('reteach.historyUnavailable')}</p>}
         <StandardDecisionCard
@@ -396,7 +363,7 @@ const ResponsesWorkspace = ({
           why={why}
           recheckUse={activeCard.recheck || null}
           readOnly={readOnly}
-          hideReadOnlyHint
+          readOnlyText={noUnitText}
           busy={busy}
           language={i18n.language}
           onDecide={(choice, studentIds, note, followUpDate) => onDecide?.(
@@ -409,7 +376,7 @@ const ResponsesWorkspace = ({
           )}
           onUndo={onUndo}
           onCloseCycle={onCloseCycle}
-          onExplain={onExplain ? () => onExplain(standard) : undefined}
+          onExplain={onExplain && !readOnly ? () => onExplain(standard) : undefined}
           aiExplainOn={aiExplainOn}
           aiExplainBusy={aiExplainBusy}
           onToggleAiExplain={onToggleAiExplain}
@@ -444,7 +411,8 @@ const ResponsesWorkspace = ({
               sources={sources}
               standards={standards}
               language={i18n.language}
-              canLink={!readOnly && Boolean(unitKey)}
+              units={units}
+              currentUnitKey={currentUnitKey}
               busyKey={linkSourceBusyKey}
               onLinkSource={onLinkSource}
               t={t}

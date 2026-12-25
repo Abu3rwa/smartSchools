@@ -57,7 +57,7 @@ const StandardDecisionCard = ({
   why = null,
   recheckUse = null,
   readOnly = false,
-  hideReadOnlyHint = false,
+  readOnlyText = '',
   busy = false,
   language = 'en',
   onDecide,
@@ -147,7 +147,7 @@ const StandardDecisionCard = ({
   const oldDays = assessed > 0 ? oldResultDays(lastResultAt, { weeks: staleWeeks }) : 0;
   const afterRecheckNotYet = cycle?.status === 'open' ? stillNotYetAfterRecheck(cycle).length : 0;
   const recheckExhausted = Boolean(recheckUse?.exhausted);
-  const primary = readOnly
+  const primary = readOnly && lane !== 'ready_to_close'
     ? null
     : primaryActionFor({ lane, decision: summary?.decision, againCount: afterRecheckNotYet });
   const actionBar = responseActionsFor({ summary, cycle });
@@ -188,8 +188,8 @@ const StandardDecisionCard = ({
   ].filter(Boolean);
   const hasMore = moreActions.length > 0;
   const canClose = primary === 'close_cycle';
-  const showActions = !readOnly && (canClose || hasMore);
-  const showUndo = !readOnly && Boolean(cycle?.id) && Boolean(onUndo);
+  const showActions = canClose || (!readOnly && hasMore);
+  const showUndo = Boolean(cycle?.id) && Boolean(onUndo);
 
   return (
     <article className="unit-results-decision-card" id={`ae-decision-${standard.id}`}>
@@ -283,6 +283,8 @@ const StandardDecisionCard = ({
           </div>
         </div>
       ))}
+
+      {readOnly && readOnlyText && <p className="ae-no-unit-note" role="note">{readOnlyText}</p>}
 
       {canRespond && (
         <div
@@ -590,7 +592,6 @@ const StandardDecisionCard = ({
           items={summary?.itemAnalysis}
           students={students}
           t={t}
-          readOnly={readOnly}
           onAcceptAnswer={onAcceptAnswer}
           onOpenStudent={onOpenStudent}
           onFlagQuestion={onFlagQuestion}
@@ -669,10 +670,6 @@ const StandardDecisionCard = ({
         </div>
       )}
 
-      {readOnly && !hideReadOnlyHint ? (
-        <p className="unit-results-muted">{t('unitResults.all.recordHint')}</p>
-      ) : null}
-
       {showActions && (
         <div className="unit-results-card-actions">
           {canClose && (
@@ -685,7 +682,7 @@ const StandardDecisionCard = ({
               {t('unitResults.cycle.close')}
             </button>
           )}
-          {hasMore && (
+          {!readOnly && hasMore && (
             <details className="unit-results-more">
               <summary className="teacher-ae-btn unit-results-more-toggle">
                 {t('responses.more')}
