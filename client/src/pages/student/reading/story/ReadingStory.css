@@ -4,12 +4,12 @@
   flex-direction: column;
   block-size: calc(100dvh - var(--rs-around, var(--header-height)));
   min-block-size: 480px;
-  margin: 0;
-  border-radius: 0;
-  background: var(--sp-soft);
 }
 
-.rs-screen--message { align-items: flex-start; gap: 14px; padding: 32px var(--sp-gutter); background: var(--sp-surface); }
+/* Two classes, because .sp-page can load after this file and would win otherwise. */
+.sp-page.rs-screen { margin: 0; border-radius: 0; background: var(--sp-soft); }
+
+.sp-page.rs-screen--message { align-items: flex-start; gap: 14px; padding: 32px var(--sp-gutter); background: var(--sp-surface); }
 
 /* Buttons */
 .rs-screen .rs-button {

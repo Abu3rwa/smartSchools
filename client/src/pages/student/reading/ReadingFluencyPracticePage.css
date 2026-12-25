@@ -1,5 +1,5 @@
 /* Read aloud. The two sides, the buttons and the word help come from the story screen. */
-.ra-screen { background: #0e5a72; }
+.sp-page.rs-screen.ra-screen { background: #0e5a72; }
 .ra-screen .rs-head > strong { font-weight: 700; }
 .ra-wait { flex: 1; display: grid; place-items: center; padding: 24px; }
 .ra-message { max-inline-size: 560px; padding: 24px; border-radius: 20px; background: var(--sp-surface); }
