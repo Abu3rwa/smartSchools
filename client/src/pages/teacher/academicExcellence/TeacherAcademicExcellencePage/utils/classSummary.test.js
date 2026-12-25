@@ -33,6 +33,15 @@ test('the current view counts students with a score', () => {
   assert.deepEqual(counts(now), { met: 3, almost: 1, notYet: 1 });
 });
 
+test('the practice view counts questions, not levels', () => {
+  const practised = [
+    { standardId: 'a', skillpath: { answered: 8, right: 6 } }, { standardId: 'b', skillpath: { answered: 2, right: 0 } }, { standardId: 'c', level: 'met' }
+  ];
+  const now = classSummary({ cells: practised, mode: 'practice', levelCount: 4, developingPercent: 50 });
+  assert.deepEqual([now.there, now.total, now.percent, now.standardCount], [6, 10, 60, 2]);
+  assert.deepEqual(now.parts.map((part) => part.count), [6, 4]);
+});
+
 test('a class percent needs enough levels', () => {
   assert.equal(isTooFew(0), false, 'no levels at all is its own message');
   assert.equal(isTooFew(1), true);

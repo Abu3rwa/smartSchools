@@ -1,6 +1,8 @@
 import { percentOf } from '../../../../../utils/classLevel.js';
 import { cellKey, indexCells, reportedLevelValue, teachingLevelOf } from './unitResultsPresentation.js';
 
+import { practiceOf } from './skillpathPractice.js';
+
 export { teachingLevelOf };
 
 export const OTHER_STRAND = 'Other';
@@ -56,11 +58,18 @@ const hasReportResult = ({ reported } = {}) => (
 /**
  * The standards a view shows: those at least one student has a result on, in
  * the period the cells were loaded for. Reported level needs work that counts
- * for the report card; current status needs evidence that counts for it.
+ * for the report card; current status needs evidence that counts for it;
+ * practice needs only an answered question.
  */
+const SHOWN_BY = {
+  current: (cell) => levelOf(cell) !== 'no_evidence',
+  reported: hasReportResult,
+  practice: (cell) => practiceOf(cell).answered > 0
+};
+
 export const shownStandardIds = (cells = [], mode = 'current') => new Set(
   (Array.isArray(cells) ? cells : [])
-    .filter((cell) => cell && (mode === 'reported' ? hasReportResult(cell) : levelOf(cell) !== 'no_evidence'))
+    .filter((cell) => cell && SHOWN_BY[mode](cell))
     .map((cell) => String(cell.standardId))
 );
 
@@ -111,9 +120,14 @@ export const buildGridRows = ({
   const cellMap = indexCells(cells);
   const queryText = String(query || '').trim().toLowerCase();
 
-  const orderOf = (cell) => (
-    mode === 'reported' ? reportedLevelValue(cell?.reported?.level) ?? Infinity : levelOrder(levelOf(cell))
-  );
+  const orderOf = (cell) => {
+    if (mode === 'reported') return reportedLevelValue(cell?.reported?.level) ?? Infinity;
+    if (mode === 'practice') {
+      const { answered, right } = practiceOf(cell);
+      return answered > 0 ? right / answered : Infinity;
+    }
+    return levelOrder(levelOf(cell));
+  };
 
   let rows = (Array.isArray(students) ? students : []).map((student) => {
     const rowCells = visibleStandards.map((standard) => (

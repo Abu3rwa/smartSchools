@@ -54,7 +54,7 @@ import { withoutTarget } from '../utils/pageLink';
 import { buildSinceLastLook } from '../utils/sinceLastLook';
 import curriculumLoopService from '../../../../../services/curriculumLoopService';
 import { copyPromptText } from '../utils/standardPrompt';
-import { practiceOf } from '../utils/skillpathPractice';
+import { practiceOf, practiceTally } from '../utils/skillpathPractice';
 
 const ErrorState = ({ message, onRetry, t }) => (
   <div className="ae-state ae-state-error" role="alert">
@@ -263,7 +263,7 @@ const UnitResultsTab = ({
     return standards.filter((standard) => shown.has(String(standard.id)));
   }, [cells, levelMode, standards]);
   const tallyOf = useMemo(
-    () => (levelMode === 'reported' ? (list) => reportedTally(list, levelCount) : statusTally),
+    () => ({ current: statusTally, reported: (list) => reportedTally(list, levelCount), practice: practiceTally })[levelMode],
     [levelMode, levelCount]
   );
   const practiceByCell = useMemo(() => new Map((results?.cells || [])
@@ -997,8 +997,8 @@ const UnitResultsTab = ({
               key: 'csv',
               label: t('unitResults.tools.exportCsv'),
               run: exportCsv,
-              disabled: nothingShown || levelMode === 'reported',
-              title: levelMode === 'reported' ? t('unitResults.tools.exportCurrentOnly') : undefined
+              disabled: nothingShown || levelMode !== 'current',
+              title: levelMode !== 'current' ? t('unitResults.tools.exportCurrentOnly') : undefined
             },
             { key: 'print', label: t('unitResults.tools.print'), run: () => window.print(), disabled: nothingShown },
             {

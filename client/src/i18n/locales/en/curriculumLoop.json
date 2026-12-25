@@ -356,7 +356,9 @@
       "reportedExplain": "is the level for the report card. It shows only standards with quiz results, or other work your school counts, in this period.",
       "bands": "Report levels: Beginning below {{developing}}% · Developing {{developing}}% to below {{meets}}% · Meets {{meets}}% or more · Exceeds: a perfect test or a teacher score of 4.",
       "exact": "The whole number is the level. The decimals show how close the student is to the next one: 2.34 is still Developing.",
-      "about": "About these levels"
+      "about": "About these levels",
+      "practice": "Practice (SkillPath)",
+      "practiceExplain": "shows free practice only: how many questions were right first time, and how many each student did. It is not a level and never a grade."
     },
     "levels": {
       "met": "Met",
@@ -793,7 +795,17 @@
       "standards_few": "{{count}} standards",
       "standards_many": "{{count}} standards",
       "standards_other": "{{count}} standards",
-      "few": "There are few results so far, so read this with care."
+      "few": "There are few results so far, so read this with care.",
+      "practice": {
+        "there": "of questions were right first time",
+        "none": "No practice in this period yet",
+        "count_zero": "{{there}} of {{count}} questions",
+        "count_one": "{{there}} of {{count}} question",
+        "count_two": "{{there}} of {{count}} questions",
+        "count_few": "{{there}} of {{count}} questions",
+        "count_many": "{{there}} of {{count}} questions",
+        "count_other": "{{there}} of {{count}} questions"
+      }
     },
     "practiceOnly": {
       "show": "Show them",
@@ -817,7 +829,6 @@
       "few": "too few answers for a percent",
       "right": "{{percent}}% right first time",
       "inChip": "SkillPath: {{text}}",
-      "hint": "Free practice on the standards shown, in the period shown.",
       "note": "Free SkillPath practice does not change the status unless your school turns that on in settings. It never changes the report level. Practice you give counts on the first try only.",
       "noteCounts": "Your school counts free SkillPath practice in the status, with a small weight and only beside real work. It never changes the report level. Practice you give counts on the first try only.",
       "questions_zero": "{{count}} questions",
@@ -838,6 +849,11 @@
         "full_year": "No evidence this year yet",
         "semester_1": "No evidence in Semester 1 yet",
         "semester_2": "No evidence in Semester 2 yet"
+      },
+      "practice": {
+        "full_year": "No SkillPath practice this year yet",
+        "semester_1": "No SkillPath practice in Semester 1 yet",
+        "semester_2": "No SkillPath practice in Semester 2 yet"
       }
     },
     "cell": {
@@ -845,6 +861,24 @@
       "almost": "Almost",
       "notYet": "Not yet",
       "early": "Early"
+    },
+    "practice": {
+      "title": "SkillPath practice by student",
+      "right": "Right first time",
+      "notRight": "Not right first time",
+      "rightOf": "{{there}} of {{total}} questions right first time",
+      "totalHint": "This student's practice questions that were right first time.",
+      "footHint": "Share of the practice questions on each standard that were right first time.",
+      "need": "Current status: {{status}}",
+      "legendPercent": "right first time, and how many questions",
+      "legendFew": "fewer than {{count}} questions, so no percent yet",
+      "legendNeed": "Not yet or Almost in current status, so this student needs more practice",
+      "done_zero": "{{count}} done",
+      "done_one": "{{count}} done",
+      "done_two": "{{count}} done",
+      "done_few": "{{count}} done",
+      "done_many": "{{count}} done",
+      "done_other": "{{count}} done"
     }
   },
   "responses": {

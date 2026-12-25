@@ -1,3 +1,5 @@
+import { currentCellText, currentLevelOf, isAlmostThere } from './unitResultsPresentation.js';
+
 // Free SkillPath practice beside the status. It is never part of the status
 // here: the server says when a school counts it.
 
@@ -14,6 +16,19 @@ export const practiceOf = (cells) => {
     percent: totals.answered >= FEWEST_ANSWERS ? Math.round((totals.right / totals.answered) * 100) : null
   };
 };
+
+/** The same count in the shape the grid's totals use: how many were right first time, of how many. */
+export const practiceTally = (cells) => {
+  const { answered, right, percent } = practiceOf(cells);
+  return { there: right, total: answered, percent };
+};
+
+/** The word for a current status that still needs practice, or '' when it does not. */
+export const needWordKey = (cell, developingPercent) => (
+  ['not_yet', 'approaching'].includes(currentLevelOf(cell))
+    ? currentCellText(cell, { almost: isAlmostThere(cell, developingPercent) }).wordKey
+    : ''
+);
 
 /** The two short lines a teacher reads: how much, and how well. */
 export const practiceLines = (practice, t) => {

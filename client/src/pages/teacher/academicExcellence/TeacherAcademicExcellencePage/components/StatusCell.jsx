@@ -16,6 +16,7 @@ import {
   statusPresentation,
   supportOutcomeLabelKey
 } from '../utils/unitResultsPresentation';
+import { needWordKey, practiceOf, practiceSentence } from '../utils/skillpathPractice';
 
 /**
  * One cell: the score, and beside it the percent or the status in one word. The
@@ -67,6 +68,26 @@ const StatusCell = ({
     }
   });
   const supportDot = support && <span className="ae-cell-support" aria-hidden="true" />;
+
+  if (mode === 'practice') {
+    const practice = practiceOf(cell);
+    const wordKey = needWordKey(cell, developingPercent);
+    const details = [practiceSentence(practice, t), wordKey ? t('unitResults.practice.need', { status: t(wordKey) }) : ''];
+    return (
+      <td {...cellProps(practice.answered > 0 ? '' : 'tone-none', details)}>
+        <span className="ae-cell-inner" aria-hidden="true">
+          {supportDot}
+          {practice.answered === 0 && <span className="ae-cell-value">–</span>}
+          {practice.percent !== null && <bdi className="ae-cell-value" dir="ltr">{practice.percent}%</bdi>}
+          {practice.percent !== null && <span className="ae-cell-note">· {practice.answered}</span>}
+          {practice.percent === null && practice.answered > 0 && (
+            <span className="ae-cell-note">{t('unitResults.practice.done', { count: practice.answered })}</span>
+          )}
+          {wordKey && <span className="ae-need">!</span>}
+        </span>
+      </td>
+    );
+  }
 
   if (!reportedMode) {
     const almost = isAlmostThere(cell, developingPercent);
