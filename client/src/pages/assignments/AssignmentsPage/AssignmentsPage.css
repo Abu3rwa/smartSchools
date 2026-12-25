@@ -4694,3 +4694,14 @@
   }
 }
 
+
+/* The steps and number rules shared with the standards question pool. */
+.assignments-drawer .question-pool-rows,
+.assignments-drawer .question-pool-grid { display: grid; gap: 8px; }
+.assignments-drawer .question-pool-grid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); align-items: end; }
+.assignments-drawer .question-pool-hint { margin: 0; font-size: 0.8125rem; }
+.assignments-drawer .question-pool-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.assignments-drawer .question-pool-row > .form-input { flex: 1 1 180px; inline-size: auto; min-inline-size: 0; }
+.assignments-drawer .question-pool-row-actions { display: flex; gap: 4px; }
+.assignments-drawer .question-pool-check { display: flex; align-items: center; gap: 8px; }
+.assignments-drawer .question-pool-check input { inline-size: auto; }

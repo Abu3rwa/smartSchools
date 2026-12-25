@@ -16,6 +16,7 @@ import GrammarTest from "../models/GrammarTest.js";
 import Grade from "../models/Grade.js";
 import Class from "../models/Class.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
+import { fillMissingPassages } from "../services/assessment/passageService.js";
 import {
   resolveTeacherProfile,
   isTeacherAuthorizedForClassSubject,
@@ -1247,6 +1248,13 @@ export const getAssignmentQuestionPool = asyncHandler(async (req, res) => {
     assignment: assignment._id,
     isActive: true,
   }).lean();
+  if (pool) {
+    pool.questions = await fillMissingPassages({
+      schoolId: req.schoolId,
+      assignmentId: assignment._id,
+      questions: pool.questions || [],
+    });
+  }
 
   res.json({
     success: true,

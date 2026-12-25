@@ -355,7 +355,8 @@
       "empty": "The file is empty.",
       "missingHeaders": "Missing required columns: {{columns}}.",
       "noRows": "The file has a header but no questions.",
-      "tooManyRows": "Too many questions. The maximum is {{max}} per import."
+      "tooManyRows": "Too many questions. The maximum is {{max}} per import.",
+      "brokenQuote": "A quotation mark (\") is opened in this file and never closed. Close it and try again."
     },
     "intro": "Bring questions from another AI tool (like ChatGPT) into this assignment using a CSV file.",
     "languages": {
@@ -386,10 +387,10 @@
       "missingNumericRule": "The numeric_rule column is required",
       "missingOptions": "Answer options are missing or incomplete",
       "missingOrderingItems": "The ordering_items column is required",
-      "missingPassageId": "A question with a passage needs a passage_id",
       "missingQuestion": "Question text is missing",
       "tooFewMatchingPairs": "A matching question needs at least two pairs",
-      "tooFewOrderItems": "An ordering question needs at least three steps"
+      "tooFewOrderItems": "An ordering question needs at least three steps",
+      "tooManyOptions": "A multiple-choice question can have 4 choices at most"
     },
     "saveHint": "Imported questions appear in the list below. You can edit them, then click Save Question Pool.",
     "skipNote": "Rows with problems will be skipped. Fix them in your file and upload again if needed.",
@@ -494,7 +495,7 @@
     },
     "validation": {
       "addAtLeastOne": "Add at least one question before saving.",
-      "allOptionsRequired": "Question {{index}}: all options are required.",
+      "allOptionsRequired": "Question {{index}}: write at least two options.",
       "blankAnswersMissing": "Question {{index}}: every blank needs at least one accepted answer.",
       "blankTokensMissing": "Question {{index}}: the question text needs at least one blank written as a token such as b1.",
       "expectedAnswerRequired": "Question {{index}}: expected answer is required.",

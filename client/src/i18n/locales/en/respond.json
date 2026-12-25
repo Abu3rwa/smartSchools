@@ -165,7 +165,8 @@
       "noRows": "It has column names but no questions.",
       "tooManyRows": "That is more than 100 questions. Please use fewer.",
       "fileTooLarge": "The file is too large. The most is 1 MB.",
-      "readFailed": "The file could not be opened. Try pasting the text instead."
+      "readFailed": "The file could not be opened. Try pasting the text instead.",
+      "brokenQuote": "A quotation mark (\") is opened in this file and never closed. Close it and try again."
     },
     "ready_zero": "{{count}} ready",
     "ready_one": "{{count}} ready",
@@ -197,10 +198,10 @@
       "missingNumericRule": "The number answer is missing.",
       "missingOptions": "Some answer choices are missing.",
       "missingOrderingItems": "The steps are missing.",
-      "missingPassageId": "The reading text needs a passage_id.",
       "missingQuestion": "The question text is missing.",
       "tooFewMatchingPairs": "Matching needs at least 2 pairs.",
-      "tooFewOrderItems": "Ordering needs at least 3 steps."
+      "tooFewOrderItems": "Ordering needs at least 3 steps.",
+      "tooManyOptions": "There are more than 4 answer choices."
     },
     "modeLabel": "What to do with the new questions",
     "addTo": "Add to my {{count}}",

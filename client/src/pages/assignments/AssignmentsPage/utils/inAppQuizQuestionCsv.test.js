@@ -10,10 +10,10 @@ const expectCode = (fn, code) => assert.throws(fn, (error) => (
     error instanceof InAppQuizCsvError && error.code === code
 ));
 
-test('the sample file imports one question of each type', () => {
+test('the sample file imports one question of each type, and two about one text', () => {
     const questions = parseInAppQuizQuestionCsv(buildInAppQuizQuestionCsvTemplate());
 
-    assert.equal(questions.length, 6);
+    assert.equal(questions.length, 10);
     assert.deepEqual(questions[0].options.map((option) => option.text), ['run', 'table', 'happy']);
     assert.equal(questions[0].correctAnswer, 'B');
     assert.equal(questions[1].correctAnswer, 'true');
@@ -26,6 +26,11 @@ test('the sample file imports one question of each type', () => {
         { left: 'France', right: 'Paris' },
         { left: 'Japan', right: 'Tokyo' }
     ]);
+    assert.deepEqual(questions[6].orderingItems.map((item) => item.text), ['Morning', 'Afternoon', 'Night']);
+    assert.equal(questions[7].numericRule.value, '22');
+    assert.equal(questions[7].numericRule.unit, 'cm');
+    assert.equal(questions[8].passageText, questions[9].passageText);
+    assert.match(questions[9].passageText, /storm/);
 });
 
 test('a Google Forms question CSV imports its choice rows', () => {
@@ -110,7 +115,7 @@ test('rejects malformed rows with a code the editor can explain', () => {
         'optionsRange'
     );
     expectCode(
-        () => parseInAppQuizQuestionCsv(`${header}\nmultiple_choice,Q,a|A,A`),
+        () => parseInAppQuizQuestionCsv(`${header}\nmultiple_choice,Q,a|a,A`),
         'duplicateOptions'
     );
     expectCode(

@@ -1143,7 +1143,8 @@
     "fatalMissingHeaders": "The CSV is missing a required column: {{columns}}.",
     "fatalNoRows": "The CSV has a header but no questions.",
     "fatalTooManyRows": "The CSV has more than {{max}} questions.",
-    "pasteError": "The pasted text could not be read as a question CSV."
+    "pasteError": "The pasted text could not be read as a question CSV.",
+    "fatalBrokenQuote": "A quotation mark (\") is opened in this file and never closed. Close it and try again."
   },
   "settings": {
     "title": "Academic Excellence settings",

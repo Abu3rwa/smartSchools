@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import MarkedText from './MarkedText';
 import ReadingText from './ReadingText';
 
 /** A question that is already answered, to read again. Nothing in it can be changed. */
@@ -20,12 +21,12 @@ const LookBack = ({ number, look, explanation, onClose }) => {
           <button type="button" className="sq-link" onClick={onClose}>{t('question.look.close')}</button>
         </div>
         {look.passage?.text ? <ReadingText passage={look.passage} /> : null}
-        <p className="sq-look__question" dir="auto">{look.prompt}</p>
+        <p className="sq-look__question" dir="auto"><MarkedText>{look.prompt}</MarkedText></p>
         {look.choices ? (
           <ul className="sq-choices">
             {look.choices.map((choice) => (
               <li key={choice.id} className={`sq-choice is-still${choice.right ? ' is-right' : choice.mine ? ' is-missed' : ''}`}>
-                <span className="sq-choice__text" dir="auto">{choice.text}</span>
+                <span className="sq-choice__text" dir="auto"><MarkedText>{choice.text}</MarkedText></span>
                 {choice.mine ? <span className="sq-tag">{t('question.look.mine')}</span> : null}
                 {choice.right ? <span className="sq-tag is-right">{t('question.look.right')}</span> : null}
               </li>

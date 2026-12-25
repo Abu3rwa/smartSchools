@@ -18,6 +18,7 @@ import {
     MAX_IMPORT_FILE_BYTES,
     parseGoogleFormQuestionCsv
 } from '../utils/googleFormQuestionCsv';
+import { readTextFile } from '../../../../utils/questionCsvTable';
 
 const MAX_QUESTIONS = 100;
 const MAX_OPTIONS = 20;
@@ -89,7 +90,7 @@ const GoogleFormQuestionEditor = ({
 
         setImportingCsv(true);
         try {
-            const imported = parseGoogleFormQuestionCsv(await file.text());
+            const imported = parseGoogleFormQuestionCsv(await readTextFile(file));
             onChange(imported);
             toast.success(t('assignments:googleForms.csv.imported', { count: imported.length }));
         } catch (error) {

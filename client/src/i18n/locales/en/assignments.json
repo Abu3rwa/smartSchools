@@ -409,7 +409,7 @@
       "immediate": "As soon as they submit"
     },
     "questionsTitle": "Quiz questions",
-    "questionsHelp": "Build the quiz from six question types. Answers are marked automatically against the answer you set for each question.",
+    "questionsHelp": "Build the quiz from eight question types. Answers are marked automatically against the answer you set for each question.",
     "statQuestions": "Questions",
     "totalMarks": "Total marks",
     "marksHelpTitle": "How marks work",
@@ -427,7 +427,9 @@
       "short_answer": "Short answer",
       "multiple_select": "Select all that apply",
       "fill_in_blank": "Fill in the blank",
-      "matching": "Matching"
+      "matching": "Matching",
+      "ordering": "Put in order",
+      "numeric_response": "Number"
     },
     "options": "Answer options",
     "optionsHelp": "Choose the one correct answer.",
@@ -476,7 +478,7 @@
     "fillInBlankHelp": "Write the question and wrap each blank in double braces, for example: The capital of France is {{b1}}.",
     "blankTokenHint": "Add a blank like {{b1}} to the question text, then answer it below.",
     "blankAnswer": "Answer for {{id}}",
-    "blankAnswerPlaceholder": "Accepted answer",
+    "blankAnswerPlaceholder": "Accepted answers, with ~ between them",
     "matchingPairs": "Pairs",
     "matchingHelp": "Each left item is matched to the item on its right.",
     "pairLeft": "Item",
@@ -499,7 +501,11 @@
       "needBlankAnswer": "Question {{number}} has an empty blank answer.",
       "needPairs": "Question {{number}} needs at least two pairs.",
       "incompletePair": "Question {{number}} has an incomplete pair.",
-      "unsupportedType": "Question {{number}} has an unsupported type."
+      "unsupportedType": "Question {{number}} has an unsupported type.",
+      "needTwoCorrect": "Question {{number}} needs at least two correct answers. For one answer, use multiple choice.",
+      "needSteps": "Question {{number}} needs between {{min}} and {{max}} steps.",
+      "stepsDistinct": "Question {{number}} has the same step twice.",
+      "needNumber": "Question {{number}} needs a number as its answer."
     },
     "releaseAction": "Release results",
     "csv": {
@@ -527,7 +533,13 @@
         "missingBlankToken": "Row {{row}} needs a blank written as {{b1}} in the question text.",
         "missingBlankAnswer": "Row {{row}} is missing an answer for a blank in blank_answers.",
         "needPairs": "Row {{row}} needs at least {{min}} matching pairs.",
-        "incompletePair": "Row {{row}} has an incomplete matching pair. Use Left::Right."
+        "incompletePair": "Row {{row}} has an incomplete matching pair. Use Left::Right.",
+        "brokenQuote": "A quotation mark (\") is opened in this file and never closed. Close it and try again.",
+        "needTwoCorrect": "Row {{row}} needs at least two correct answers, such as A|C. For one answer, use multiple_choice.",
+        "needSteps": "Row {{row}} needs between {{min}} and {{max}} steps in ordering_items, with > between them.",
+        "stepsDistinct": "Row {{row}} has the same step twice.",
+        "needNumber": "Row {{row}} needs a number in numeric_rule or correct_answer.",
+        "passageTooLong": "Row {{row}} has a text longer than {{max}} characters. Make the text shorter."
       }
     },
     "releaseConfirm": "Release this quiz's results to students? Released scores are also recorded in the gradebook.",
@@ -542,7 +554,10 @@
       "help": "Leave an empty line between paragraphs. Questions with the same text change together.",
       "remove": "Remove the text from this question",
       "missing": "This question talks about a text or a paragraph, but it has no text. Students will not see one."
-    }
+    },
+    "explanationOptional": "Why is this the answer? (optional)",
+    "explanationPlaceholder": "Students see this after they answer, when results are visible.",
+    "instructionOptional": "Directions (optional)"
   },
   "bulk": {
     "confirmPublish": "Publish the selected drafts ({{count}})? Families will be emailed based on each assignment's notification settings.",

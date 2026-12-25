@@ -1,4 +1,18 @@
+import { PRACTICE_MIN_OPTIONS } from '../constants/practiceQuestionTypes.js';
+import {
+    findOption,
+    findOptions,
+    parseCsv,
+    readBlankPrompt,
+    readOptionColumns,
+    readPairColumn,
+    readQuestionTable,
+    readQuestionType,
+    readTrueFalse
+} from './questionCsvTable.js';
 import { shareImportedPassages } from './questionPassages.js';
+
+export { parseCsv };
 
 export const CSV_HEADERS = [
     'question_type',
@@ -24,61 +38,16 @@ export const CSV_HEADERS = [
 export const MAX_IMPORT_ROWS = 100;
 export const MAX_IMPORT_FILE_BYTES = 1024 * 1024;
 
-const MC_LABELS = ['A', 'B', 'C', 'D'];
+const MAX_CHOICES = 4;
+// A file needs one of these; each question type reads its own.
+const ANSWER_COLUMNS = ['correct_answer', 'accepted_answers', 'model_answer', 'matching_pairs', 'ordering_items', 'blank_answers', 'numeric_rule'];
 const OPTION_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
-const ARABIC_LETTERS = { 'أ': 'A', 'ا': 'A', 'ب': 'B', 'ج': 'C', 'د': 'D' };
-const TRUE_VALUES = ['true', 't', 'yes', 'صح', 'صحيح', 'صحيحة'];
-const FALSE_VALUES = ['false', 'f', 'no', 'خطأ', 'خطا', 'خاطئ', 'خاطئة'];
 const PAIR_SEPARATOR = '|';
 const TERM_SEPARATOR = '::';
 const ORDER_SEPARATOR = '>';
 const VARIANT_SEPARATOR = '~';
 const MIN_MATCHING_PAIRS = 2;
 const MIN_ORDER_ITEMS = 3;
-const TYPE_ALIASES = {
-    multiple_choice: 'multiple_choice',
-    multiplechoice: 'multiple_choice',
-    mcq: 'multiple_choice',
-    mc: 'multiple_choice',
-    'اختيار من متعدد': 'multiple_choice',
-    true_false: 'true_false',
-    truefalse: 'true_false',
-    tf: 'true_false',
-    'صح / خطأ': 'true_false',
-    'صح/خطأ': 'true_false',
-    'صح أو خطأ': 'true_false',
-    short_answer: 'short_answer',
-    shortanswer: 'short_answer',
-    'short answer': 'short_answer',
-    sa: 'short_answer',
-    'إجابة قصيرة': 'short_answer',
-    'اجابة قصيرة': 'short_answer',
-    multiple_select: 'multiple_select',
-    multipleselect: 'multiple_select',
-    multi_select: 'multiple_select',
-    multiselect: 'multiple_select',
-    'اختيار متعدد': 'multiple_select',
-    'اختيار من متعدد (كل الإجابات)': 'multiple_select',
-    matching: 'matching',
-    match: 'matching',
-    'مطابقة': 'matching',
-    ordering: 'ordering',
-    order: 'ordering',
-    sequence: 'ordering',
-    'ترتيب': 'ordering',
-    fill_in_blank: 'fill_in_blank',
-    fillinblank: 'fill_in_blank',
-    fill_blank: 'fill_in_blank',
-    cloze: 'fill_in_blank',
-    'fill in the blank': 'fill_in_blank',
-    'أكمل الفراغ': 'fill_in_blank',
-    'اكمل الفراغ': 'fill_in_blank',
-    numeric_response: 'numeric_response',
-    numeric: 'numeric_response',
-    number: 'numeric_response',
-    'إجابة رقمية': 'numeric_response',
-    'اجابة رقمية': 'numeric_response'
-};
 const DIFFICULTY_ALIASES = {
     easy: 'easy',
     medium: 'medium',
@@ -319,68 +288,6 @@ export const buildAiPrompt = ({    subject,
         .replace('{examples}', AI_EXAMPLE_ROWS);
 };
 
-const detectDelimiter = (text) => {
-    const firstLine = text.split(/\r?\n/, 1)[0] || '';
-    const counts = [',', ';', '\t'].map((delimiter) => ({
-        delimiter,
-        count: firstLine.split(delimiter).length - 1
-    }));
-    counts.sort((a, b) => b.count - a.count);
-    return counts[0].count > 0 ? counts[0].delimiter : ',';
-};
-
-export const parseCsv = (rawText) => {
-    const text = String(rawText || '').replace(/^\uFEFF/, '');
-    const delimiter = detectDelimiter(text);
-    const rows = [];
-    let row = [];
-    let cell = '';
-    let inQuotes = false;
-
-    for (let i = 0; i < text.length; i += 1) {
-        const char = text[i];
-        if (inQuotes) {
-            if (char === '"') {
-                if (text[i + 1] === '"') {
-                    cell += '"';
-                    i += 1;
-                } else {
-                    inQuotes = false;
-                }
-            } else {
-                cell += char;
-            }
-            continue;
-        }
-        if (char === '"') {
-            inQuotes = true;
-        } else if (char === delimiter) {
-            row.push(cell);
-            cell = '';
-        } else if (char === '\n' || char === '\r') {
-            if (char === '\r' && text[i + 1] === '\n') i += 1;
-            row.push(cell);
-            rows.push(row);
-            row = [];
-            cell = '';
-        } else {
-            cell += char;
-        }
-    }
-    if (cell !== '' || row.length > 0) {
-        row.push(cell);
-        rows.push(row);
-    }
-
-    return rows.filter((cells) => cells.some((value) => String(value).trim() !== ''));
-};
-
-const normalizeHeader = (value) =>
-    String(value || '')
-        .trim()
-        .toLowerCase()
-        .replace(/[\s-]+/g, '_');
-
 const normalizeKey = (value) => String(value || '').trim().toLowerCase();
 
 const countSegments = (value, separator) => String(value || '')
@@ -394,47 +301,42 @@ const countSegments = (value, separator) => String(value || '')
  * Returns { rows, fatal } where fatal is a translation code or null.
  */
 export const parseQuestionImport = (rawText) => {
-    const records = parseCsv(rawText);
-    if (records.length === 0) return { rows: [], fatal: 'empty' };
+    const { headers, records, isBroken, hasColumn } = readQuestionTable(rawText);
+    if (headers.length === 0) return { rows: [], fatal: 'empty' };
+    if (isBroken) return { rows: [], fatal: 'brokenQuote' };
 
-    const headers = records[0].map(normalizeHeader);
-    const missingHeaders = ['question_text', 'correct_answer'].filter(
-        (name) => !headers.includes(name)
-    );
+    const missingHeaders = [
+        ...(hasColumn('question_text') ? [] : ['question_text']),
+        ...(ANSWER_COLUMNS.some(hasColumn) ? [] : ['correct_answer'])
+    ];
     if (missingHeaders.length > 0) {
         return { rows: [], fatal: 'missingHeaders', fatalParams: { columns: missingHeaders.join(', ') } };
     }
-
-    const dataRecords = records.slice(1);
-    if (dataRecords.length === 0) return { rows: [], fatal: 'noRows' };
-    if (dataRecords.length > MAX_IMPORT_ROWS) {
+    if (records.length === 0) return { rows: [], fatal: 'noRows' };
+    if (records.length > MAX_IMPORT_ROWS) {
         return { rows: [], fatal: 'tooManyRows', fatalParams: { max: MAX_IMPORT_ROWS } };
     }
 
-    const get = (record, name) => {
-        const index = headers.indexOf(name);
-        return index >= 0 ? String(record[index] ?? '').trim() : '';
-    };
-
     const seen = new Set();
-    const rows = dataRecords.map((record, index) => {
+    const rows = records.map((record, index) => {
         const errors = [];
-        const questionText = get(record, 'question_text');
-        const rawType = normalizeKey(get(record, 'question_type'));
-        const rawAnswer = get(record, 'correct_answer');
-        const rawDifficulty = normalizeKey(get(record, 'difficulty'));
-        const explanation = get(record, 'explanation');
+        let questionText = record('question_text');
+        const rawType = record('question_type');
+        const rawAnswer = record('correct_answer');
+        const rawDifficulty = normalizeKey(record('difficulty'));
+        const explanation = record('explanation');
+        const instruction = record('instruction');
 
-        const optionTexts = OPTION_LABELS.map((letter) => get(record, `option_${letter.toLowerCase()}`));
-        let questionType = TYPE_ALIASES[rawType];
+        const optionTexts = readOptionColumns(record);
+        // Empty columns at the end are normal; an empty one in the middle is a mistake.
+        const filledOptions = optionTexts.filter(Boolean);
+        const hasGap = optionTexts.slice(0, filledOptions.length).some((option) => !option);
+        let questionType = readQuestionType(rawType);
         if (!questionType) {
             if (!rawType) {
-                const filled = optionTexts.filter(Boolean).length;
-                if (filled > 0) {
+                if (filledOptions.length > 0) {
                     questionType = 'multiple_choice';
-                } else if (
-                    TRUE_VALUES.concat(FALSE_VALUES).includes(normalizeKey(rawAnswer))
-                ) {
+                } else if (readTrueFalse(rawAnswer) !== null) {
                     questionType = 'true_false';
                 } else {
                     questionType = 'short_answer';
@@ -456,48 +358,37 @@ export const parseQuestionImport = (rawText) => {
         const objective = OBJECTIVE_DEFINITION_COLUMN[questionType];
 
         if (questionType === 'multiple_choice') {
-            options = MC_LABELS.map((label, optionIndex) => ({
-                label,
-                text: optionTexts[optionIndex]
-            }));
-            if (options.some((option) => !option.text)) {
+            options = filledOptions.map((option, optionIndex) => ({ label: OPTION_LABELS[optionIndex], text: option }));
+            if (options.length < PRACTICE_MIN_OPTIONS || hasGap) {
                 errors.push({ code: 'missingOptions' });
-            } else if (new Set(options.map((option) => option.text)).size < 4) {
+            } else if (options.length > MAX_CHOICES) {
+                errors.push({ code: 'tooManyOptions', params: { max: MAX_CHOICES } });
+            } else if (new Set(filledOptions).size < options.length) {
                 errors.push({ code: 'duplicateOptions' });
             }
-            const letter = rawAnswer.toUpperCase();
-            correctAnswer = MC_LABELS.includes(letter) ? letter : ARABIC_LETTERS[rawAnswer] || '';
+            correctAnswer = OPTION_LABELS[findOption(rawAnswer, optionTexts)] || '';
             if (!correctAnswer) errors.push({ code: 'badCorrectMc' });
         } else if (questionType === 'true_false') {
             options = [
                 { label: 'A', text: 'True' },
                 { label: 'B', text: 'False' }
             ];
-            const key = normalizeKey(rawAnswer);
-            if (TRUE_VALUES.includes(key)) correctAnswer = 'True';
-            else if (FALSE_VALUES.includes(key)) correctAnswer = 'False';
-            else errors.push({ code: 'badCorrectTf' });
+            const isTrue = readTrueFalse(rawAnswer);
+            if (isTrue === null) errors.push({ code: 'badCorrectTf' });
+            else correctAnswer = isTrue ? 'True' : 'False';
         } else if (questionType === 'multiple_select') {
-            options = OPTION_LABELS.map((label, optionIndex) => ({
-                label,
-                text: optionTexts[optionIndex]
-            })).filter((option) => option.text);
-            if (options.length < 2) errors.push({ code: 'missingOptions' });
+            options = filledOptions.map((option, optionIndex) => ({ label: OPTION_LABELS[optionIndex], text: option }));
+            if (options.length < PRACTICE_MIN_OPTIONS || hasGap) errors.push({ code: 'missingOptions' });
             if (new Set(options.map((option) => option.text.toLowerCase())).size < options.length) {
                 errors.push({ code: 'duplicateOptions' });
             }
-            correctAnswer = rawAnswer
-                .split(PAIR_SEPARATOR)
-                .map((entry) => entry.trim().toUpperCase())
-                .filter(Boolean)
-                .join(PAIR_SEPARATOR);
-            if (countSegments(correctAnswer, PAIR_SEPARATOR) < 2) {
-                errors.push({ code: 'badCorrectMultiSelect' });
-            } else if (correctAnswer.split(PAIR_SEPARATOR).some((label) => !options.some((option) => option.label === label))) {
-                errors.push({ code: 'badCorrectMultiSelect' });
-            }
+            const chosen = findOptions(rawAnswer, optionTexts);
+            correctAnswer = chosen.map((position) => OPTION_LABELS[position]).join(PAIR_SEPARATOR);
+            if (chosen.length < 2) errors.push({ code: 'badCorrectMultiSelect' });
         } else if (objective) {
-            const value = get(record, objective.column);
+            let value = record(objective.column) || record('accepted_answers') || rawAnswer;
+            if (questionType === 'matching') value = readPairColumn(value);
+            if (questionType === 'fill_in_blank') questionText = readBlankPrompt(questionText);
             definition[objective.column] = value;
             if (!value) {
                 errors.push({ code: objective.error, params: { column: objective.column } });
@@ -516,22 +407,29 @@ export const parseQuestionImport = (rawText) => {
             options = [];
             // A short answer is matched automatically, so the key may list accepted
             // alternatives after ~ (for example Nile~the Nile).
-            const answerVariants = rawAnswer
+            const answerVariants = (record('accepted_answers') || rawAnswer)
                 .split(VARIANT_SEPARATOR)
                 .map((answer) => answer.trim())
                 .filter(Boolean);
             correctAnswer = answerVariants[0] || '';
-            if (!correctAnswer) errors.push({ code: 'missingAnswer' });
-            if (answerVariants.length > 0) {
+            const modelAnswer = record('model_answer');
+            const rubric = record('rubric');
+            if (modelAnswer) definition.modelAnswer = modelAnswer;
+            if (rubric) definition.rubric = rubric;
+            if (modelAnswer && rubric && (!correctAnswer || normalizeKey(record('grading_mode')) === 'rubric')) {
+                correctAnswer = modelAnswer;
+                definition.gradingMode = 'rubric';
+            } else if (!correctAnswer) {
+                errors.push({ code: 'missingAnswer' });
+            } else {
                 definition.acceptableAnswers = answerVariants;
                 definition.gradingMode = 'normalized_match';
             }
         }
 
-        const passageId = get(record, 'passage_id');
-        const passageTitle = get(record, 'passage_title');
-        const passageText = get(record, 'passage_text');
-        if (passageText && !passageId) errors.push({ code: 'missingPassageId' });
+        const passageId = record('passage_id');
+        const passageTitle = record('passage_title');
+        const passageText = record('passage_text');
 
         if (questionText) {
             // Options compare case-sensitively because capitalization questions
@@ -545,7 +443,9 @@ export const parseQuestionImport = (rawText) => {
                 questionType,
                 questionText.toLowerCase(),
                 optionSignature,
-                ...Object.values(definition)
+                ...Object.values(definition),
+                // The same words about another text are another question.
+                passageId || passageText
             ].join('|');
             if (seen.has(duplicateKey)) errors.push({ code: 'duplicateQuestion' });
             seen.add(duplicateKey);
@@ -561,6 +461,7 @@ export const parseQuestionImport = (rawText) => {
                 correctAnswer,
                 explanation,
                 difficulty: difficulty || 'medium',
+                ...(instruction ? { instruction } : {}),
                 ...definition,
                 ...(passageText || passageId ? { passageId, passageTitle, passageText } : {})
             }

@@ -5,7 +5,7 @@ import LoadingState from './LoadingState';
 import ErrorState from './ErrorState';
 import QuestionPoolImportPanel from './QuestionPoolImportPanel';
 import QuestionPoolDefinitionFields from '../../../../components/assessment/QuestionPoolDefinitionFields';
-import { PRACTICE_QUESTION_TYPES } from '../../../../constants/practiceQuestionTypes';
+import { PRACTICE_MIN_OPTIONS, PRACTICE_QUESTION_TYPES } from '../../../../constants/practiceQuestionTypes';
 import {
     buildObjectivePayload,
     createBlankObjectiveFields,
@@ -53,6 +53,9 @@ const normalizeGrammarLevel = (value) =>
         ? String(value || '').trim().toLowerCase()
         : null;
 
+// The form does not show these, so a save has to carry them along.
+const UNSEEN_FIELDS = ['modelAnswer', 'rubric', 'evaluationCriteria', 'standard', 'language'];
+
 const toAcceptedAnswers = (value) => {
     if (Array.isArray(value)) return value.map(toNonEmptyString).filter(Boolean);
     const raw = toNonEmptyString(value);
@@ -65,6 +68,9 @@ const normalizeIncomingQuestion = (question = {}, index = 0) => {
         localId: `${question._id || 'q'}-${index}-${Date.now()}`,
         // Kept so a corrected question is not asked again to students who answered it.
         _id: question._id,
+        kept: Object.fromEntries(
+            UNSEEN_FIELDS.filter((field) => question[field]).map((field) => [field, question[field]])
+        ),
         instruction: toNonEmptyString(question.instruction),
         questionText: toNonEmptyString(question.questionText),
         questionType,
@@ -294,6 +300,7 @@ const QuestionPoolEditorModal = ({
             const questionType = normalizeQuestionType(item.questionType);
             const difficulty = normalizeDifficulty(item.difficulty);
             const carriedFields = {
+                ...item.kept,
                 ...(item._id ? { _id: item._id } : {}),
                 instruction: toNonEmptyString(item.instruction),
                 explanation,
@@ -312,42 +319,40 @@ const QuestionPoolEditorModal = ({
             }
 
             if (questionType === 'multiple_choice') {
-                const options = MC_LABELS.map((label, optionIndex) => {
-                    const raw =
-                        item.options?.find((option) => option.label === label) ||
-                        item.options?.[optionIndex] ||
-                        {};
-                    return {
-                        label,
-                        text: toNonEmptyString(raw.text)
-                    };
-                });
-                const emptyOption = options.find((option) => !option.text);
-                if (emptyOption) {
+                const rows = MC_LABELS.map((label, optionIndex) => ({
+                    label,
+                    text: toNonEmptyString(
+                        (item.options?.find((option) => option.label === label) || item.options?.[optionIndex])?.text
+                    )
+                }));
+                const filled = rows.filter((option) => option.text);
+                if (filled.length < PRACTICE_MIN_OPTIONS) {
                     return {
                         errorMessage: t('standardAssign:questionPool.validation.allOptionsRequired', {
                             index: i + 1
                         })
                     };
                 }
-                const distinctCount = new Set(
-                    options.map((option) => option.text.toLowerCase())
-                ).size;
-                if (distinctCount < 4) {
+                // Capital letters count: they can be what the question is about.
+                if (new Set(filled.map((option) => option.text)).size < filled.length) {
                     return {
                         errorMessage: t('standardAssign:questionPool.validation.optionsDistinct', {
                             index: i + 1
                         })
                     };
                 }
-                const correctAnswer = toNonEmptyString(item.correctAnswer).toUpperCase();
-                if (!MC_LABELS.includes(correctAnswer)) {
+                const correctIndex = filled.findIndex(
+                    (option) => option.label === toNonEmptyString(item.correctAnswer).toUpperCase()
+                );
+                if (correctIndex < 0) {
                     return {
                         errorMessage: t('standardAssign:questionPool.validation.validCorrectOption', {
                             index: i + 1
                         })
                     };
                 }
+                const options = filled.map((option, optionIndex) => ({ ...option, label: MC_LABELS[optionIndex] }));
+                const correctAnswer = MC_LABELS[correctIndex];
                 normalizedQuestions.push({
                     ...carriedFields,
                     questionText,
@@ -426,14 +431,16 @@ const QuestionPoolEditorModal = ({
                 seenAnswers.add(key);
                 acceptableAnswers.push(answer);
             });
+            const isRubric = item.gradingMode === 'rubric' && Boolean(item.kept?.rubric);
             normalizedQuestions.push({
                 ...carriedFields,
+                ...(isRubric ? { modelAnswer: correctAnswer } : {}),
                 questionText,
                 questionType,
                 options: [],
-                correctAnswer: acceptableAnswers[0],
+                correctAnswer: isRubric ? correctAnswer : acceptableAnswers[0],
                 ...buildPassageFields(item),
-                gradingMode: 'normalized_match',
+                gradingMode: isRubric ? 'rubric' : 'normalized_match',
                 acceptableAnswers
             });
         }

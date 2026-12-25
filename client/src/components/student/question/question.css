@@ -55,6 +55,8 @@
 .sq-main { flex: 1; display: flex; flex-direction: column; gap: 20px; padding: 16px var(--sp-gutter) 24px; }
 .sq-question { inline-size: 100%; max-inline-size: 760px; margin-inline: auto; min-inline-size: 0; }
 .sp-page .sq-question h1 { margin-block-end: 16px; font-family: inherit; font-size: 1.5rem; font-weight: 800; line-height: 1.3; white-space: pre-line; overflow-wrap: anywhere; }
+/* A bold word must still stand out in a question that is bold itself. */
+.sq-question h1 strong { padding-inline: 4px; border-radius: 6px; background: var(--sp-soft); font-weight: 900; }
 .sp-page .sq-note { margin-block-end: 8px; color: var(--sp-muted); font-size: 1rem; white-space: pre-line; }
 .sp-page .sq-skill { color: var(--sp-link); font-size: 1rem; font-weight: 700; }
 .sq-text { display: flex; flex-direction: column; min-inline-size: 0; border-radius: 24px; background: var(--sq-panel); }

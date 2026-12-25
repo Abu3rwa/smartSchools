@@ -1,12 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { canSpeak, chunkForSpeech, speakChunks, speechLang } from '../../../pages/student/reading/ReadingViewPage/readAloud';
-import { needsNumbers, paragraphsOf } from './readingText';
+import MarkedText from './MarkedText';
+import { plainText } from './markedText';
+import { needsNumbers, paragraphsOf, withTitle } from './readingText';
 
 const languageOf = (passage, text) => passage.language || (/[\u0600-\u06ff]/.test(text) ? 'ar' : 'en');
 
 /** The text a question is about. It scrolls by itself, so the question stays in place. */
-const ReadingText = ({ passage }) => {
+const ReadingText = ({ passage: given }) => {
+  const passage = withTitle(given);
   const { t } = useTranslation('studentPractice');
   const titleId = useId();
   const [speaking, setSpeaking] = useState(false);
@@ -24,7 +27,7 @@ const ReadingText = ({ passage }) => {
       return;
     }
     setSpeaking(true);
-    voice.current = speakChunks(chunkForSpeech([passage.title, text].filter(Boolean).join('. ')), {
+    voice.current = speakChunks(chunkForSpeech([passage.title, plainText(text)].filter(Boolean).join('. ')), {
       lang: speechLang(languageOf(passage, text)),
       rate: 0.9,
       onEnd: () => setSpeaking(false),
@@ -49,7 +52,7 @@ const ReadingText = ({ passage }) => {
         {paragraphs.map((paragraph, index) => (
           <p key={index} dir="auto">
             {numbered ? <span className="sq-text__number">{index + 1}</span> : null}
-            <span>{paragraph}</span>
+            <span><MarkedText>{paragraph}</MarkedText></span>
           </p>
         ))}
         {passage.source ? <p className="sq-text__source">{t('question.text.source')} <bdi>{passage.source}</bdi></p> : null}

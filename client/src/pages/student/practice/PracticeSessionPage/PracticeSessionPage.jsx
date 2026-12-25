@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 import SupportLockNotice from '../../../../components/shared/SupportLockNotice';
 import FeedbackCard from '../../../../components/student/question/FeedbackCard';
 import QuestionTop from '../../../../components/student/question/QuestionTop';
+import MarkedText from '../../../../components/student/question/MarkedText';
 import ReadingText from '../../../../components/student/question/ReadingText';
+import { splitLongQuestion } from '../../../../components/student/question/readingText';
 import { canLookBack } from '../../../../utils/practiceFeedbackState';
 import AnswerArea from './components/AnswerArea';
 import Countdown from './components/Countdown';
@@ -49,7 +51,8 @@ const PracticeSession = ({ assignmentId }) => {
     }
     if (!question) return page(<p className="sq-loading" role="status">{t('question.loading')}</p>);
 
-    const { questionType, passage } = question;
+    const shown = splitLongQuestion(question);
+    const { questionType, passage } = shown;
     const ready = isAnswerReady(question, answer);
     const button = t(isQuiz ? 'question.submit' : 'question.check');
     const send = () => {
@@ -78,13 +81,13 @@ const PracticeSession = ({ assignmentId }) => {
                 {passage?.text ? <ReadingText key={passage.text} passage={passage} /> : null}
                 <section className="sq-question">
                     {state.instructions ? <p className="sq-note">{t('question.teacher')} <bdi>{state.instructions}</bdi></p> : null}
-                    {question.instruction ? <p className="sq-note" dir="auto">{question.instruction}</p> : null}
+                    {shown.instruction ? <p className="sq-note" dir="auto"><MarkedText>{shown.instruction}</MarkedText></p> : null}
                     <h1 ref={heading} tabIndex={-1} dir="auto">
                         {/* The blanks show the sentence itself. */}
-                        {questionType === 'fill_in_blank' ? t('question.blank.title') : question.questionText}
+                        {questionType === 'fill_in_blank' ? t('question.blank.title') : <MarkedText>{shown.questionText}</MarkedText>}
                     </h1>
                     <fieldset key={key} className="sq-answer" disabled={state.locked}>
-                        <AnswerArea question={question} value={answer} onChange={setAnswer} />
+                        <AnswerArea question={shown} value={answer} onChange={setAnswer} />
                     </fieldset>
                 </section>
             </div>

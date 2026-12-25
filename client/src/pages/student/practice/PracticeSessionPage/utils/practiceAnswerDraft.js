@@ -1,3 +1,4 @@
+import { splitLongQuestion } from '../../../../../components/student/question/readingText.js';
 import { getMatchingColumns, readMatchingSelections } from '../../../../../utils/mapPracticeMatching.js';
 import { describeBlankAnswer, getBlankIds, getOrderingItems, readBlankAnswers, readOrderingOrder } from '../../../../../utils/mapPracticeObjectiveAnswers.js';
 
@@ -51,7 +52,8 @@ const describe = (question, value) => {
 
 /** The answered question in the shape of the "See question" window. */
 export const lookBackOf = ({ question, value, answer, key }) => {
-    const look = { passage: question.passage, prompt: question.questionText, answer };
+    const { passage, questionText } = splitLongQuestion(question);
+    const look = { passage, prompt: questionText, answer };
     if (!CHOICE_TYPES.includes(question.questionType) || !question.options?.length) {
         return { ...look, mine: describe(question, value) };
     }

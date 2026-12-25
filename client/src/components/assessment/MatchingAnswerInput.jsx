@@ -8,6 +8,8 @@ import './AssessmentAnswers.css';
 const MatchingAnswerInput = ({ question, value, onChange, labels, results, disabled }) => {
   const { terms, choices } = getMatchingColumns(question);
   const selections = readMatchingSelections(value);
+  // Two items may share one match, such as two animals that are both mammals.
+  const canRepeat = choices.length < terms.length;
   const usedChoices = new Set([...selections.values()]);
   const verdicts = new Map((results || []).map((row) => [String(row.term), row.isCorrect]));
 
@@ -49,7 +51,7 @@ const MatchingAnswerInput = ({ question, value, onChange, labels, results, disab
                 <option
                   key={`${index}-${choiceIndex}-${choice}`}
                   value={choice}
-                  disabled={choice !== selections.get(term) && usedChoices.has(choice)}
+                  disabled={!canRepeat && choice !== selections.get(term) && usedChoices.has(choice)}
                 >
                   {choice}
                 </option>

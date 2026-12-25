@@ -9,6 +9,7 @@ import {
     isFileTooLarge,
     readQuestions
 } from './respondModel';
+import { readTextFile } from '../../../utils/questionCsvTable';
 
 const COPIED_MS = 2500;
 
@@ -120,7 +121,7 @@ const QuestionImport = ({ mistakes, count, onCount, language, onLanguage, existi
             return;
         }
         try {
-            read(await file.text(), file.name);
+            read(await readTextFile(file), file.name);
         } catch {
             setResult({ fatal: 'readFailed', ready: [], problems: [] });
         }

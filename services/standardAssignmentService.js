@@ -9,7 +9,7 @@ import {
     resolvePracticeQuestionType
 } from '../constants/practiceQuestionTypes.js';
 import { readTypeDefinition } from './assessment/answerFormat.js';
-import { findAssessmentPassage, resolveAssessmentPassage } from './assessment/passageService.js';
+import { findAssessmentPassage, normalizePassageText, resolveAssessmentPassage } from './assessment/passageService.js';
 import standardsPracticeAIService from './standardsPracticeAiService.js';
 import {
     generateGrammarQuestionPool,
@@ -36,6 +36,9 @@ export const resolvePreGeneratedQuestionCount = (value, fallbackValue = null) =>
 };
 
 export const MAX_IMPORTED_QUESTION_COUNT = 100;
+// Older files keep the whole story inside the question.
+const MAX_QUESTION_TEXT_LENGTH = 12000;
+const MAX_PASSAGE_TEXT_LENGTH = 12000;
 const IMPORT_MC_LABELS = ['A', 'B', 'C', 'D'];
 const IMPORT_OPTION_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const IMPORT_DIFFICULTIES = ['easy', 'medium', 'hard'];
@@ -92,13 +95,13 @@ export const sanitizeImportedQuestions = (input) => {
     for (let i = 0; i < input.length; i += 1) {
         const item = input[i] || {};
         const label = `Imported question ${i + 1}`;
-        const questionText = str(item.questionText, 2000);
+        const questionText = String(item.questionText ?? '').trim();
         const questionType = item.questionType;
         const explanation = str(item.explanation, 2000);
         const difficulty = IMPORT_DIFFICULTIES.includes(item.difficulty) ? item.difficulty : 'medium';
         // Directions and a passage belong to any question type, so reading them stays outside the type branches.
         const instruction = str(item.instruction, 500);
-        const passageText = str(item.passageText ?? item.passage_text, 12000);
+        const passageText = String(item.passageText ?? item.passage_text ?? '').trim();
         const passageId = str(item.passageId ?? item.passage_id, 180);
         const sharedFields = {
             ...(instruction ? { instruction } : {}),
@@ -110,6 +113,13 @@ export const sanitizeImportedQuestions = (input) => {
             } : {}),
         };
         if (!questionText) return { questions: [], error: `${label}: question text is required` };
+        // Saying so is better than saving half a story.
+        if (questionText.length > MAX_QUESTION_TEXT_LENGTH) {
+            return { questions: [], error: `${label}: the question is longer than ${MAX_QUESTION_TEXT_LENGTH} characters` };
+        }
+        if (passageText.length > MAX_PASSAGE_TEXT_LENGTH) {
+            return { questions: [], error: `${label}: the reading text is longer than ${MAX_PASSAGE_TEXT_LENGTH} characters` };
+        }
 
         if (questionType === 'multiple_choice') {
             // The practice engine serves up to four options, so a question may carry two,
@@ -126,7 +136,8 @@ export const sanitizeImportedQuestions = (input) => {
             if (options.some((option) => !option.text)) {
                 return { questions: [], error: `${label}: every option needs text` };
             }
-            if (new Set(options.map((option) => option.text.toLowerCase())).size < options.length) {
+            // Capital letters count: they can be what the question is about.
+            if (new Set(options.map((option) => option.text)).size < options.length) {
                 return { questions: [], error: `${label}: options must be distinct` };
             }
             const correctAnswer = str(item.correctAnswer, 1).toUpperCase();
@@ -471,6 +482,13 @@ export const attachImportedPassages = async ({
             if (!String(entry.question?.passageText ?? '').trim()) {
                 warnings.push(`Passage "${entry.passageKey}" is cited without text and no stored passage has that id.`);
             }
+            annotated.push(entry.question);
+            continue;
+        }
+        const ownText = normalizePassageText(entry.question?.passageText);
+        if (ownText && ownText !== normalizePassageText(passage.text)) {
+            // Two texts under one id: the question keeps the text it came with.
+            warnings.push(`Passage "${entry.passageKey}" has more than one text. Each question keeps its own.`);
             annotated.push(entry.question);
             continue;
         }

@@ -3,6 +3,7 @@ import { copyText } from "../../../../utils/copyText";
 import { downloadBlob } from "../../../../utils/downloadBlob";
 import skillpathService from "../../../../services/skillpathService";
 import { skillpathError } from "../../../skillpath/utils/skillpathErrors";
+import { readTextFile } from "../../../../utils/questionCsvTable";
 
 const UploadIcon = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -27,7 +28,7 @@ const AddQuestions = ({ scope, disabled, onAdded, t, i18n }) => {
     }
     setBusy(true);
     try {
-      const { draft, reopened } = await skillpathService.addCsv({ ...scope, fileName: file.name, content: await file.text() });
+      const { draft, reopened } = await skillpathService.addCsv({ ...scope, fileName: file.name, content: await readTextFile(file) });
       onAdded(draft, reopened);
     } catch (failure) {
       setError(skillpathError(t, i18n, failure));

@@ -8,6 +8,7 @@ import {
     buildTemplateCsv,
     parseQuestionImport
 } from '../../../../utils/questionImportCsv';
+import { readTextFile } from '../../../../utils/questionCsvTable';
 
 const LANGUAGE_NAMES = { en: 'English', ar: 'Arabic' };
 const TYPE_LABEL_KEYS = {
@@ -93,7 +94,7 @@ const QuestionPoolImportPanel = ({ context, disabled, onImport, onCancel, hideMo
             return;
         }
         try {
-            const text = await file.text();
+            const text = await readTextFile(file);
             const result = parseQuestionImport(text);
             if (result.fatal) {
                 setFileError(

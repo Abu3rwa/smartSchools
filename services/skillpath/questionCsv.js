@@ -63,6 +63,7 @@ const rowFromRecord = (data, { positional }) => {
         standardText: first(data, STANDARD_HEADINGS).split(/[;|]/)[0].trim(),
         passage: [text(data.passage_title), first(data, PASSAGE_HEADINGS)].filter(Boolean).join('\n'),
         passageId: text(data.passage_id),
+        hasText: Boolean(first(data, PASSAGE_HEADINGS)),
         hint: text(data.hint),
         explanation: text(data.explanation)
     };
@@ -91,15 +92,16 @@ export const parseQuestionCsv = (content) => {
     const positional = headings.includes('correct_option') || headings.includes('option_a')
         || (headings.includes('prompt') && headings.includes('correct_answer'));
     const passages = new Map();
-    return records.slice(1).map((record) => {
+    const rows = records.slice(1).map((record) => {
         const data = Object.fromEntries(headings.map((heading, index) => [heading, record.cells[index] ?? '']));
         const row = rowFromRecord(data, { positional });
         // A passage may be written once and named again by its id.
-        if (row.passageId && row.passage) passages.set(row.passageId, row.passage);
-        if (row.passageId && !row.passage) row.passage = passages.get(row.passageId) || '';
-        delete row.passageId;
+        if (row.passageId && row.hasText && !passages.has(row.passageId)) passages.set(row.passageId, row.passage);
         return { line: record.line, ...row };
     });
+    return rows.map(({ passageId, hasText, ...row }) => (
+        hasText ? row : { ...row, passage: passages.get(passageId) || row.passage }
+    ));
 };
 
 const EXAMPLES = [

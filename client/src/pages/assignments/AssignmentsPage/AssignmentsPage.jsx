@@ -576,7 +576,7 @@ const AssignmentsPage = () => {
         if (problem) {
           toast.error(
             t(`assignments:inAppQuiz.validation.${problem.key}`, {
-              number: problem.number,
+              ...problem,
             }),
           );
           return;

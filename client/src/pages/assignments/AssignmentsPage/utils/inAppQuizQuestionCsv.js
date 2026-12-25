@@ -1,10 +1,20 @@
-import { parseCsv } from '../../../../utils/questionImportCsv.js';
+import {
+    findOption,
+    findOptions,
+    readBlankPrompt,
+    readOptionColumns,
+    readPairColumn,
+    readQuestionTable,
+    readQuestionType,
+    readTrueFalse
+} from '../../../../utils/questionCsvTable.js';
 import { PRACTICE_MAX_OPTIONS, PRACTICE_MIN_OPTIONS } from '../../../../constants/practiceQuestionTypes.js';
 import { shareImportedPassages } from '../../../../utils/questionPassages.js';
 import {
     IN_APP_OPTION_LABELS,
     MAX_IN_APP_QUESTIONS,
     getBlankTokenIds,
+    getInAppQuizError,
     normalizeInAppQuestion
 } from './inAppQuizQuestions.js';
 
@@ -15,16 +25,9 @@ const MIN_PAIRS = 2;
 const PAIR_SEPARATOR = '|';
 const MATCH_SEPARATOR = '::';
 const ANSWER_VARIANT_SEPARATOR = '~';
-const ACCEPTED_ANSWER_HEADERS = [
-    'accepted_answers',
-    'accepted_answer',
-    'acceptable_answers',
-    'acceptable_answer',
-    'answers',
-    'answer'
-];
 const MAX_OPTION_LENGTH = 500;
-const MAX_QUESTION_LENGTH = 2000;
+const MAX_QUESTION_LENGTH = 12000;
+const MAX_PASSAGE_LENGTH = 12000;
 
 /** Thrown with a translation code; the editor renders it under inAppQuiz.csv.errors. */
 export class InAppQuizCsvError extends Error {
@@ -35,55 +38,6 @@ export class InAppQuizCsvError extends Error {
         this.params = params;
     }
 }
-
-const TYPE_ALIASES = {
-    multiple_choice: 'multiple_choice',
-    multiplechoice: 'multiple_choice',
-    single_choice: 'multiple_choice',
-    mcq: 'multiple_choice',
-    mc: 'multiple_choice',
-    choice: 'multiple_choice',
-    true_false: 'true_false',
-    truefalse: 'true_false',
-    true_or_false: 'true_false',
-    tf: 'true_false',
-    boolean: 'true_false',
-    short_answer: 'short_answer',
-    shortanswer: 'short_answer',
-    sa: 'short_answer',
-    text: 'short_answer',
-    multiple_select: 'multiple_select',
-    multi_select: 'multiple_select',
-    multipleselect: 'multiple_select',
-    multiselect: 'multiple_select',
-    select_all: 'multiple_select',
-    selectall: 'multiple_select',
-    checkboxes: 'multiple_select',
-    fill_in_blank: 'fill_in_blank',
-    fill_in_the_blank: 'fill_in_blank',
-    fillintheblank: 'fill_in_blank',
-    fillblank: 'fill_in_blank',
-    fitb: 'fill_in_blank',
-    blanks: 'fill_in_blank',
-    matching: 'matching',
-    match: 'matching',
-    pairs: 'matching',
-    pair: 'matching'
-};
-
-const TRUE_VALUES = ['true', '1', 'yes', 'صح', 'صحيح'];
-const FALSE_VALUES = ['false', '0', 'no', 'خطأ', 'خطا'];
-
-const normalizeHeader = (value) => String(value || '')
-    .replace(/^\uFEFF/, '')
-    .trim()
-    .toLowerCase()
-    .replace(/[\s-]+/g, '_');
-
-const normalizeKey = (value) => String(value || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[\s-]+/g, '_');
 
 const escapeCell = (value) => {
     const text = String(value ?? '');
@@ -99,53 +53,60 @@ const splitList = (value, separator = PAIR_SEPARATOR) =>
         .map((entry) => entry.trim())
         .filter(Boolean);
 
-const splitOptions = (value) => splitList(value, PAIR_SEPARATOR);
-
 /**
- * A sample file the AI can be pointed at: one row per question type. The last
- * column (`standard`) is optional and holds a standard code; the server matches
- * it against the class's subject and grade so a typo is reported, never guessed.
+ * A sample file the AI can be pointed at: every question type, and two questions
+ * about one text. The text is written once and named again by its passage_id.
+ * `standard` is optional and holds a standard code; the server matches it
+ * against the class's subject and grade so a typo is reported, never guessed.
  */
+const TEMPLATE_COLUMNS = [
+    'question_type', 'question_text', 'options', 'correct_answer', 'accepted_answers', 'blank_answers', 'matching_pairs',
+    'ordering_items', 'numeric_rule', 'model_answer', 'rubric', 'grading_mode', 'explanation', 'standard',
+    'passage_id', 'passage_title', 'passage_text'
+];
+
+const TEMPLATE_ROWS = [
+    { question_type: 'multiple_choice', question_text: 'Which word is a noun?', options: 'run|table|happy', correct_answer: 'B', explanation: 'A table is a thing, so it is a noun.' },
+    { question_type: 'true_false', question_text: 'The sky is blue.', correct_answer: 'True' },
+    { question_type: 'short_answer', question_text: 'Name the capital of France.', accepted_answers: 'Paris~the capital of France', grading_mode: 'normalized_match' },
+    { question_type: 'multiple_select', question_text: 'Tick the even numbers.', options: '2|3|4|5', correct_answer: 'A|C' },
+    { question_type: 'fill_in_blank', question_text: 'The capital of France is {{b1}}.', blank_answers: 'b1::Paris~the capital of France' },
+    { question_type: 'matching', question_text: 'Match each country to its capital.', matching_pairs: 'France::Paris|Japan::Tokyo' },
+    { question_type: 'ordering', question_text: 'Put the parts of the day in order.', ordering_items: 'Morning>Afternoon>Night' },
+    { question_type: 'numeric_response', question_text: 'A rectangle is 7 cm long and 4 cm wide. What is its perimeter?', numeric_rule: 'exact::22|unit::cm' },
+    {
+        question_type: 'multiple_choice',
+        question_text: 'In paragraph 2, why did the keeper stay?',
+        options: 'To keep the light burning|To wait for a ship|To hide from the rain',
+        correct_answer: 'A',
+        passage_id: 'lighthouse',
+        passage_title: 'The Last Light',
+        passage_text: 'The storm hit the lighthouse at night.\n\nThe keeper stayed. The ships needed his light.'
+    },
+    { question_type: 'true_false', question_text: 'The storm came in the morning.', correct_answer: 'False', passage_id: 'lighthouse' }
+];
+
 export const buildInAppQuizQuestionCsvTemplate = () => toCsv([
-    ['question_type', 'question_text', 'options', 'correct_answer', 'accepted_answers', 'blank_answers', 'matching_pairs', 'model_answer', 'rubric', 'grading_mode', 'standard', 'passage_id', 'passage_title', 'passage_text'],
-    ['multiple_choice', 'Which word is a noun?', 'run|table|happy', 'B', '', '', '', '', '', '', '', '', '', ''],
-    ['true_false', 'The sky is blue.', '', 'True', '', '', '', '', '', '', '', '', '', ''],
-    ['short_answer', 'Name the capital of France.', '', '', 'Paris~the capital of France', '', '', '', '', 'normalized_match', '', '', '', ''],
-    ['multiple_select', 'Tick the even numbers.', '2|3|4|5', 'A|C', '', '', '', '', '', '', '', '', '', ''],
-    ['fill_in_blank', 'The capital of France is {{b1}}.', '', '', '', 'b1::Paris~the capital of France', '', '', '', '', '', '', '', ''],
-    ['matching', 'Match each country to its capital.', '', '', '', '', 'France::Paris|Japan::Tokyo', '', '', '', '', '', '', '']
+    TEMPLATE_COLUMNS,
+    ...TEMPLATE_ROWS.map((row) => TEMPLATE_COLUMNS.map((column) => row[column] || ''))
 ]);
 
-const readOptions = (get, rowNumber, min, max) => {
-    const labeled = ['option_a', 'option_b', 'option_c', 'option_d', 'option_e', 'option_f']
-        .map((name) => get(name));
-    const values = labeled.some(Boolean) ? labeled.filter(Boolean) : splitOptions(get('options'));
+// In multiple choice, a capital letter can be the only difference: "the cat" or "The cat".
+const readOptions = (record, rowNumber, min, max, { sameCase = false } = {}) => {
+    const columns = readOptionColumns(record);
+    const values = columns.filter(Boolean);
     if (values.length < min || values.length > max) {
         throw new InAppQuizCsvError('optionsRange', { row: rowNumber, min, max });
     }
     if (values.some((option) => option.length > MAX_OPTION_LENGTH)) {
         throw new InAppQuizCsvError('optionTooLong', { row: rowNumber, max: MAX_OPTION_LENGTH });
     }
-    if (new Set(values.map((option) => option.toLowerCase())).size < values.length) {
+    if (new Set(values.map((option) => (sameCase ? option : option.toLowerCase()))).size < values.length) {
         throw new InAppQuizCsvError('duplicateOptions', { row: rowNumber });
     }
-    return values;
-};
-
-/**
- * The answer may be a letter (A, B, ...) or the option text itself; both become
- * the positional label the editor uses.
- */
-const answerLabel = (raw, options, rowNumber) => {
-    const answer = String(raw || '').trim();
-    const letter = answer.toUpperCase();
-    const labels = IN_APP_OPTION_LABELS.slice(0, options.length);
-    if (labels.includes(letter)) return letter;
-    const index = options.findIndex((option) => option.toLowerCase() === answer.toLowerCase());
-    if (!answer || index < 0) {
-        throw new InAppQuizCsvError('badCorrect', { row: rowNumber });
-    }
-    return IN_APP_OPTION_LABELS[index];
+    // An empty column is skipped, so a letter is matched to its column first.
+    const labelAt = (position) => IN_APP_OPTION_LABELS[columns.slice(0, position).filter(Boolean).length];
+    return { options: values.map((value) => ({ text: value })), columns, labelAt };
 };
 
 const readMatchingPairs = (raw, rowNumber) => {
@@ -168,8 +129,11 @@ const readBlanks = (raw, questionText, rowNumber) => {
         throw new InAppQuizCsvError('missingBlankToken', { row: rowNumber });
     }
     const answers = new Map();
-    splitList(raw, PAIR_SEPARATOR).forEach((entry) => {
-        const [id, ...rest] = entry.split(MATCH_SEPARATOR);
+    const entries = splitList(raw, PAIR_SEPARATOR);
+    // Answers without names follow the order of the blanks.
+    const named = entries.some((entry) => entry.includes(MATCH_SEPARATOR));
+    entries.forEach((entry, position) => {
+        const [id, ...rest] = named ? entry.split(MATCH_SEPARATOR) : [tokens[position], entry];
         const accepts = splitList(rest.join(MATCH_SEPARATOR), ANSWER_VARIANT_SEPARATOR);
         const key = String(id || '').trim();
         if (!key || accepts.length === 0) {
@@ -186,57 +150,32 @@ const readBlanks = (raw, questionText, rowNumber) => {
 };
 
 export const parseInAppQuizQuestionCsv = (csvText) => {
-    const records = parseCsv(String(csvText || ''));
-    if (records.length === 0) throw new InAppQuizCsvError('noRows');
-
-    const headers = records[0].map(normalizeHeader);
-    if (headers.some((header) => !header)) {
-        throw new InAppQuizCsvError('missingHeaders', { columns: '?' });
-    }
-    const questionColumn = headers.includes('question_text')
-        ? 'question_text'
-        : headers.includes('question')
-            ? 'question'
-            : null;
-    const typeColumn = headers.includes('question_type')
-        ? 'question_type'
-        : headers.includes('type')
-            ? 'type'
-            : null;
-    const missing = [
-        ...(questionColumn ? [] : ['question_text']),
-        ...(typeColumn ? [] : ['question_type'])
-    ];
+    const { headers, records, isBroken, hasColumn } = readQuestionTable(csvText);
+    if (headers.length === 0) throw new InAppQuizCsvError('noRows');
+    if (isBroken) throw new InAppQuizCsvError('brokenQuote');
+    const missing = ['question_text', 'question_type'].filter((name) => !hasColumn(name));
     if (missing.length > 0) {
         throw new InAppQuizCsvError('missingHeaders', { columns: missing.join(', ') });
     }
-
-    const dataRecords = records.slice(1);
-    if (dataRecords.length === 0) throw new InAppQuizCsvError('noRows');
-    if (dataRecords.length > MAX_IN_APP_QUESTIONS) {
+    if (records.length === 0) throw new InAppQuizCsvError('noRows');
+    if (records.length > MAX_IN_APP_QUESTIONS) {
         throw new InAppQuizCsvError('tooManyRows', { max: MAX_IN_APP_QUESTIONS });
     }
 
-    const get = (record, name) => {
-        const index = headers.indexOf(name);
-        return index < 0 ? '' : String(record[index] ?? '').trim();
-    };
-
-    const questions = dataRecords.map((record, index) => {
-        const rowNumber = index + 2;
-        const cell = (name) => get(record, name);
-        const questionText = cell(questionColumn);
+    const readQuestion = (cell, rowNumber) => {
+        const rawType = cell('question_type');
         // Optional: a standard code matched against the class's subject and grade.
-        const standardCode = cell('standard') || cell('standard_code') || cell('standard_id');
-        const rawType = normalizeKey(cell(typeColumn));
-
+        const standardCode = cell('standard');
         if (!rawType) {
             throw new InAppQuizCsvError('missingType', { row: rowNumber });
         }
-        const questionType = TYPE_ALIASES[rawType];
+        const questionType = readQuestionType(rawType);
         if (!questionType) {
             throw new InAppQuizCsvError('badType', { row: rowNumber, type: rawType });
         }
+        const questionText = questionType === 'fill_in_blank'
+            ? readBlankPrompt(cell('question_text'))
+            : cell('question_text');
         if (!questionText) {
             throw new InAppQuizCsvError('missingQuestion', { row: rowNumber });
         }
@@ -245,56 +184,49 @@ export const parseInAppQuizQuestionCsv = (csvText) => {
         }
 
         if (questionType === 'multiple_choice') {
-            const options = readOptions(cell, rowNumber, PRACTICE_MIN_OPTIONS, MULTIPLE_CHOICE_MAX_OPTIONS);
-            const correctAnswer = answerLabel(cell('correct_answer'), options, rowNumber);
+            const { options, columns, labelAt } = readOptions(cell, rowNumber, PRACTICE_MIN_OPTIONS, MULTIPLE_CHOICE_MAX_OPTIONS, { sameCase: true });
+            const position = findOption(cell('correct_answer'), columns);
+            if (position < 0) throw new InAppQuizCsvError('badCorrect', { row: rowNumber });
             return normalizeInAppQuestion({
                 questionType,
                 questionText,
-                options: options.map((text) => ({ text })),
-                correctAnswer,
+                options,
+                correctAnswer: labelAt(position),
                 standard: standardCode
             });
         }
 
         if (questionType === 'multiple_select') {
-            const options = readOptions(cell, rowNumber, PRACTICE_MIN_OPTIONS, PRACTICE_MAX_OPTIONS);
-            const labels = String(cell('correct_answer') || '')
-                .split(/[|,]/)
-                .map((entry) => entry.trim())
-                .filter(Boolean)
-                .map((entry) => answerLabel(entry, options, rowNumber));
-            if (labels.length === 0) {
-                throw new InAppQuizCsvError('badCorrect', { row: rowNumber });
-            }
+            const { options, columns, labelAt } = readOptions(cell, rowNumber, PRACTICE_MIN_OPTIONS, PRACTICE_MAX_OPTIONS);
+            const positions = findOptions(cell('correct_answer'), columns);
+            if (positions.length === 0) throw new InAppQuizCsvError('badCorrect', { row: rowNumber });
+            if (positions.length === 1) throw new InAppQuizCsvError('needTwoCorrect', { row: rowNumber });
             return normalizeInAppQuestion({
                 questionType,
                 questionText,
-                options: options.map((text) => ({ text })),
-                correctAnswer: [...new Set(labels)].join(PAIR_SEPARATOR),
+                options,
+                correctAnswer: positions.map(labelAt).join(PAIR_SEPARATOR),
                 standard: standardCode
             });
         }
 
         if (questionType === 'true_false') {
-            const answer = String(cell('correct_answer') || '').trim().toLowerCase();
-            if (!TRUE_VALUES.includes(answer) && !FALSE_VALUES.includes(answer)) {
-                throw new InAppQuizCsvError('badCorrect', { row: rowNumber });
-            }
+            const isTrue = readTrueFalse(cell('correct_answer'));
+            if (isTrue === null) throw new InAppQuizCsvError('badCorrect', { row: rowNumber });
             return normalizeInAppQuestion({
                 questionType,
                 questionText,
-                correctAnswer: TRUE_VALUES.includes(answer) ? 'true' : 'false',
+                correctAnswer: isTrue ? 'true' : 'false',
                 standard: standardCode
             });
         }
 
         if (questionType === 'short_answer') {
-            const raw = ACCEPTED_ANSWER_HEADERS.map((name) => cell(name)).find(Boolean)
-                || cell('correct_answer');
+            const raw = cell('accepted_answers') || cell('correct_answer');
             const answers = splitList(raw, ANSWER_VARIANT_SEPARATOR);
             const modelAnswer = cell('model_answer');
             const rubric = cell('rubric');
-            const rubricMode = normalizeKey(cell('grading_mode')) === 'rubric'
+            const rubricMode = cell('grading_mode').toLowerCase() === 'rubric'
                 || (answers.length === 0 && Boolean(modelAnswer || rubric));
             if (rubricMode) {
                 if (!modelAnswer) throw new InAppQuizCsvError('missingModelAnswer', { row: rowNumber });
@@ -323,27 +255,55 @@ export const parseInAppQuizQuestionCsv = (csvText) => {
             return normalizeInAppQuestion({
                 questionType,
                 questionText,
-                blanks: readBlanks(cell('blank_answers'), questionText, rowNumber),
+                blanks: readBlanks(
+                    cell('blank_answers') || cell('accepted_answers') || cell('correct_answer'),
+                    questionText,
+                    rowNumber
+                ),
                 standard: standardCode
             });
+        }
+
+        if (questionType === 'ordering' || questionType === 'numeric_response') {
+            const column = questionType === 'ordering' ? 'ordering_items' : 'numeric_rule';
+            const question = normalizeInAppQuestion({
+                questionType,
+                questionText,
+                [column]: cell(column) || cell('correct_answer'),
+                standard: standardCode
+            });
+            const problem = getInAppQuizError([question]);
+            if (problem) throw new InAppQuizCsvError(problem.key, { ...problem, row: rowNumber });
+            return question;
         }
 
         return normalizeInAppQuestion({
             questionType: 'matching',
             questionText,
-            matchingPairs: readMatchingPairs(cell('matching_pairs'), rowNumber),
+            matchingPairs: readMatchingPairs(
+                readPairColumn(cell('matching_pairs') || cell('correct_answer')),
+                rowNumber
+            ),
             standard: standardCode
         });
-    });
-    return shareImportedPassages(questions.map((question, index) => {
-        const passageId = get(dataRecords[index], 'passage_id');
-        const passageText = get(dataRecords[index], 'passage_text');
-        if (!passageId && !passageText) return question;
+    };
+
+    return shareImportedPassages(records.map((cell, index) => {
+        const question = readQuestion(cell, index + 2);
+        const passageId = cell('passage_id');
+        const passageText = cell('passage_text');
+        if (passageText.length > MAX_PASSAGE_LENGTH) {
+            throw new InAppQuizCsvError('passageTooLong', { row: index + 2, max: MAX_PASSAGE_LENGTH });
+        }
+        const explanation = cell('explanation');
+        const instruction = cell('instruction');
         return {
             ...question,
-            passageId: passageId || `text-${index + 1}`,
-            passageTitle: get(dataRecords[index], 'passage_title'),
-            passageText
+            ...(explanation ? { explanation } : {}),
+            ...(instruction ? { instruction } : {}),
+            ...(passageId || passageText
+                ? { passageId, passageTitle: cell('passage_title'), passageText }
+                : {})
         };
     }));
 };

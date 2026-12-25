@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import MarkedText from './MarkedText';
 
 /** Large answer buttons. They are real radio buttons or tick boxes, so every key works. */
 const ChoiceList = ({ options, value, onChange, multiple = false, letters = true, missed = [], missedLabel = '', label }) => {
@@ -19,7 +20,7 @@ const ChoiceList = ({ options, value, onChange, multiple = false, letters = true
             <span className={`sq-choice__mark${multiple ? ' is-box' : ''}`} aria-hidden="true">
               {multiple && isOn ? '✓' : letters ? String.fromCharCode(65 + index) : ''}
             </span>
-            <span className="sq-choice__text" dir="auto">{option.text}</span>
+            <span className="sq-choice__text" dir="auto"><MarkedText>{option.text}</MarkedText></span>
             {isMissed ? <span className="sq-tag">{missedLabel}</span> : null}
           </label>
         );

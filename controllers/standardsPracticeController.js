@@ -28,6 +28,7 @@ import {
 import { scheduleFromAttempt } from "../services/reviewSchedulerService.js";
 import { upsertInterventionCase } from "../services/interventionQueueService.js";
 import notificationService from "../services/notificationService.js";
+import { fillMissingPassages } from "../services/assessment/passageService.js";
 import { gradePracticeAnswer } from "../services/practiceAnswerGrading.js";
 import { renderStudentResultReportHtml } from "../services/studentResultReportService.js";
 import {
@@ -581,7 +582,7 @@ const getProgressSummaryFromRows = (rows = [], accessor) => {
 };
 
 const getPublishedQuestionPool = async ({ schoolId, assignmentId }) => {
-  return StandardQuestionPool.findOne({
+  const pool = await StandardQuestionPool.findOne({
     school: schoolId,
     assignment: assignmentId,
     status: "published",
@@ -589,6 +590,15 @@ const getPublishedQuestionPool = async ({ schoolId, assignmentId }) => {
   })
     .select("questions generatedQuestionCount currentVersion status")
     .lean();
+  if (!pool) return pool;
+  return {
+    ...pool,
+    questions: await fillMissingPassages({
+      schoolId,
+      assignmentId,
+      questions: pool.questions || [],
+    }),
+  };
 };
 
 // Grammar practice without a stored pool draws from a small built-in bank, so
@@ -1932,9 +1942,10 @@ const openQuestion = async ({
 
   // A question saved before its choices had letters is put right on the way
   // out, so the answer the student picks is the one that is graded.
-  const options = repairOptions(attempt.options);
+  const options = repairOptions(attempt.options, attempt.questionType);
   if (
-    list(attempt.options).some((option) => !option?.label) &&
+    (options.length > list(attempt.options).length ||
+      list(attempt.options).some((option) => !option?.label)) &&
     attempt.status === "pending"
   ) {
     await PracticeAttempt.updateOne(

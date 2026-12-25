@@ -1,8 +1,15 @@
 import {
     PRACTICE_MAX_OPTIONS,
+    PRACTICE_MAX_ORDER_ITEMS,
     PRACTICE_MIN_OPTIONS,
+    PRACTICE_MIN_ORDER_ITEMS,
     PRACTICE_PAIR_SEPARATOR,
 } from '../../../../constants/practiceQuestionTypes.js';
+import {
+    createBlankObjectiveFields,
+    createObjectiveFields,
+    getObjectiveDraftErrorKey,
+} from '../../../../utils/questionPoolDefinitions.js';
 
 export const IN_APP_QUIZ_TYPES = [
     'multiple_choice',
@@ -11,6 +18,8 @@ export const IN_APP_QUIZ_TYPES = [
     'multiple_select',
     'fill_in_blank',
     'matching',
+    'ordering',
+    'numeric_response',
 ];
 
 export const MAX_IN_APP_QUESTIONS = 100;
@@ -22,11 +31,13 @@ export const IN_APP_OPTION_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const MIN_PAIRS = 2;
 
 const text = (value) => String(value ?? '').trim();
+// What a teacher is still typing keeps its spaces; the server trims when it saves.
+const typed = (value) => String(value ?? '');
 
 const withLabels = (rows) =>
     rows
         .slice(0, IN_APP_OPTION_LABELS.length)
-        .map((row, index) => ({ label: IN_APP_OPTION_LABELS[index], text: text(row?.text) }));
+        .map((row, index) => ({ label: IN_APP_OPTION_LABELS[index], text: typed(row?.text) }));
 
 export const normalizeInAppOptions = (options, { min = PRACTICE_MIN_OPTIONS, max = PRACTICE_MAX_OPTIONS } = {}) => {
     const filled = withLabels(Array.isArray(options) ? options : []);
@@ -90,6 +101,10 @@ export const createInAppQuestion = (questionType) => {
             };
         case 'fill_in_blank':
             return { questionType, questionText: '', blanks: [], standard: '' };
+        case 'ordering':
+            return { questionType, questionText: '', orderingItems: createBlankObjectiveFields(questionType).orderingItems, standard: '' };
+        case 'numeric_response':
+            return { questionType, questionText: '', numericRule: createBlankObjectiveFields(questionType).numericRule, standard: '' };
         case 'matching':
             return {
                 questionType,
@@ -117,7 +132,7 @@ const readByType = (question) => {
     if (questionType === 'multiple_choice') {
         return {
             questionType,
-            questionText: text(question.questionText),
+            questionText: typed(question.questionText),
             options: normalizeInAppOptions(question.options, { max: MULTIPLE_CHOICE_MAX_OPTIONS }),
             correctAnswer: text(question.correctAnswer).toUpperCase(),
             standard: text(question.standard),
@@ -128,7 +143,7 @@ const readByType = (question) => {
         const value = text(question.correctAnswer).toLowerCase();
         return {
             questionType,
-            questionText: text(question.questionText),
+            questionText: typed(question.questionText),
             correctAnswer: value === 'false' ? 'false' : 'true',
             standard: text(question.standard),
         };
@@ -145,12 +160,12 @@ const readByType = (question) => {
             || (!question.gradingMode && Boolean(text(question.modelAnswer) && text(question.rubric)));
         return {
             questionType,
-            questionText: text(question.questionText),
+            questionText: typed(question.questionText),
             correctAnswer: rubricMode ? text(question.modelAnswer) : answers[0] || text(question.modelAnswer),
             acceptableAnswers: answers,
             gradingMode: rubricMode ? 'rubric' : 'normalized_match',
-            modelAnswer: text(question.modelAnswer),
-            rubric: text(question.rubric),
+            modelAnswer: typed(question.modelAnswer),
+            rubric: typed(question.rubric),
             standard: text(question.standard),
         };
     }
@@ -158,7 +173,7 @@ const readByType = (question) => {
     if (questionType === 'multiple_select') {
         return {
             questionType,
-            questionText: text(question.questionText),
+            questionText: typed(question.questionText),
             options: normalizeInAppOptions(question.options, { max: PRACTICE_MAX_OPTIONS }),
             correctAnswer: parseChoiceKeySet(question.correctAnswer).join(PRACTICE_PAIR_SEPARATOR),
             standard: text(question.standard),
@@ -168,18 +183,26 @@ const readByType = (question) => {
     if (questionType === 'fill_in_blank') {
         return {
             questionType,
-            questionText: text(question.questionText),
+            questionText: typed(question.questionText),
             blanks: toBlanksFromQuestion(question),
             standard: text(question.standard),
         };
     }
 
+    if (questionType === 'ordering' || questionType === 'numeric_response') {
+        const { orderingItems, numericRule } = createObjectiveFields(question);
+        const base = { questionType, questionText: typed(question.questionText), standard: text(question.standard) };
+        if (questionType === 'numeric_response') return { ...base, numericRule };
+        // The form's own rows are kept as typed; a file's column is read by createObjectiveFields.
+        return { ...base, orderingItems: Array.isArray(question.orderingItems) ? question.orderingItems : orderingItems };
+    }
+
     const matchingPairs = (Array.isArray(question.matchingPairs) ? question.matchingPairs : [])
-        .map((pair) => ({ left: text(pair?.left), right: text(pair?.right) }));
+        .map((pair) => ({ left: typed(pair?.left), right: typed(pair?.right) }));
     while (matchingPairs.length < MIN_PAIRS) matchingPairs.push({ left: '', right: '' });
     return {
         questionType: 'matching',
-        questionText: text(question.questionText),
+        questionText: typed(question.questionText),
         matchingPairs,
         standard: text(question.standard),
     };
@@ -188,6 +211,8 @@ const readByType = (question) => {
 /** Read a stored question (authoring or already-sanitised) into the editor shape. */
 export const normalizeInAppQuestion = (question = {}) => ({
     ...readByType(question),
+    ...(question.explanation ? { explanation: typed(question.explanation) } : {}),
+    ...(question.instruction ? { instruction: typed(question.instruction) } : {}),
     // The reading text is kept exactly as typed, so spaces and new lines stay.
     ...(text(question.passageId) || text(question.passageText)
         ? {
@@ -228,9 +253,9 @@ export const toggleMultipleSelectAnswer = (correctAnswer, label) => {
     return IN_APP_OPTION_LABELS.filter((entry) => chosen.has(entry)).join(PRACTICE_PAIR_SEPARATOR);
 };
 
-export const splitAcceptedAnswers = (value) =>
+export const splitAcceptedAnswers = (value, separator = '\n') =>
     String(value ?? '')
-        .split(/[\n,]/)
+        .split(separator)
         .map(text)
         .filter(Boolean);
 
@@ -257,7 +282,7 @@ export const getInAppQuizError = (questions = []) => {
             if (texts.length < PRACTICE_MIN_OPTIONS || texts.length > MULTIPLE_CHOICE_MAX_OPTIONS) {
                 return { key: 'multipleChoiceOptions', number };
             }
-            if (new Set(texts.map((entry) => entry.toLowerCase())).size < texts.length) {
+            if (new Set(texts).size < texts.length) {
                 return { key: 'optionsDistinct', number };
             }
             const labels = new Set((question.options || []).filter((option) => text(option?.text)).map((option) => option.label));
@@ -276,6 +301,7 @@ export const getInAppQuizError = (questions = []) => {
             const chosen = parseChoiceKeySet(question.correctAnswer);
             if (chosen.length === 0) return { key: 'needCorrectOption', number };
             if (chosen.some((label) => !labels.has(label))) return { key: 'needCorrectOption', number };
+            if (chosen.length < 2) return { key: 'needTwoCorrect', number };
         } else if (type === 'true_false') {
             if (!['true', 'false'].includes(text(question.correctAnswer).toLowerCase())) {
                 return { key: 'needCorrectOption', number };
@@ -301,6 +327,14 @@ export const getInAppQuizError = (questions = []) => {
                 .filter((pair) => pair.left || pair.right);
             if (pairs.length < MIN_PAIRS) return { key: 'needPairs', number };
             if (pairs.some((pair) => !pair.left || !pair.right)) return { key: 'incompletePair', number };
+        } else if (type === 'ordering') {
+            const items = (question.orderingItems || []).map((item) => text(item?.text)).filter(Boolean);
+            if (items.length < PRACTICE_MIN_ORDER_ITEMS || items.length > PRACTICE_MAX_ORDER_ITEMS) {
+                return { key: 'needSteps', number, min: PRACTICE_MIN_ORDER_ITEMS, max: PRACTICE_MAX_ORDER_ITEMS };
+            }
+            if (new Set(items.map((item) => item.toLowerCase())).size < items.length) return { key: 'stepsDistinct', number };
+        } else if (type === 'numeric_response') {
+            if (getObjectiveDraftErrorKey(type, question)) return { key: 'needNumber', number };
         } else {
             return { key: 'unsupportedType', number };
         }

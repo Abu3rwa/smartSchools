@@ -15,6 +15,7 @@ const fatalKey = (fatal) => {
   if (fatal === 'missingHeaders') return 'prompt.fatalMissingHeaders';
   if (fatal === 'noRows') return 'prompt.fatalNoRows';
   if (fatal === 'tooManyRows') return 'prompt.fatalTooManyRows';
+  if (fatal === 'brokenQuote') return 'prompt.fatalBrokenQuote';
   return 'prompt.pasteError';
 };
 

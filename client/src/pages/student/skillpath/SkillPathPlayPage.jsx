@@ -3,6 +3,7 @@ import { useSelector } from "react-redux";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import FeedbackCard from "../../../components/student/question/FeedbackCard";
 import QuestionTop from "../../../components/student/question/QuestionTop";
+import MarkedText from "../../../components/student/question/MarkedText";
 import ReadingText from "../../../components/student/question/ReadingText";
 import { useFeatureNamespaces } from "../../../i18n/useFeatureNamespaces";
 import skillpathService from "../../../services/skillpathService";
@@ -211,7 +212,7 @@ const Practice = ({ sessionId }) => {
         {item.passage ? <ReadingText key={item.passage} passage={{ text: item.passage }} /> : null}
         <section className="sq-question">
           {item.skillName ? <p className="sq-skill" dir="auto">{item.skillName}</p> : null}
-          <h1 ref={heading} tabIndex={-1} dir="auto">{item.prompt}</h1>
+          <h1 ref={heading} tabIndex={-1} dir="auto"><MarkedText>{item.prompt}</MarkedText></h1>
           <fieldset className="sq-answer" disabled={busy || isAllDone}>
             <AnswerField key={item.externalId} item={item} answer={answer} onChange={change} missed={missed} t={t} />
           </fieldset>

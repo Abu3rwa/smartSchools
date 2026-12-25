@@ -2,6 +2,7 @@ import standardsPracticeAIService from "./standardsPracticeAiService.js";
 import { buildStudentPresentationFields } from "./assessment/studentPresentationService.js";
 import { buildPassageSnapshot } from "./assessment/passageService.js";
 import { buildPracticePlan, nextAssessmentQuestion } from "./practicePlan.js";
+import { repairOptions, repairStoredQuestion, showBlanksAsLines } from "./storedQuestionRepair.js";
 import { withoutCode } from "../utils/questionQuality.js";
 import logger from "../utils/logger.js";
 
@@ -11,7 +12,6 @@ import logger from "../utils/logger.js";
  * never differ in wording or in the order of their choices.
  */
 
-const LABELS = ["A", "B", "C", "D", "E", "F"];
 const DIFFICULTIES = ["easy", "medium", "hard"];
 const LEGACY_OPTION_SUFFIX_PATTERN =
   /\s*\((?:choice|option)\s*[a-z]?\s*\d+\)\s*$/i;
@@ -22,20 +22,10 @@ const MASTERY_STREAK = 3;
 const text = (value) => (value === null || value === undefined ? "" : String(value));
 const list = (value) => (Array.isArray(value) ? value : []);
 
+export { repairOptions };
+
 export const stripLegacyOptionSuffix = (value = "") =>
   text(value).replace(LEGACY_OPTION_SUFFIX_PATTERN, "").trim();
-
-/**
- * Old and imported questions can hold choices without a letter or without
- * text. Every choice leaves here with both, and an empty one is left out.
- */
-export const repairOptions = (options) =>
-  list(options)
-    .map((option, index) => ({
-      label: text(option?.label).trim() || LABELS[index] || String(index + 1),
-      text: text(option && typeof option === "object" ? option.text : option),
-    }))
-    .filter((option) => option.text.trim());
 
 const shuffleChoices = (question, seed) => {
   if (question.questionType !== "multiple_choice") return question;
@@ -70,7 +60,7 @@ const fromPool = (stored) => ({
   instruction: text(stored.instruction),
   questionText: text(stored.questionText),
   questionType: stored.questionType,
-  options: repairOptions(stored.options),
+  options: stored.options,
   // The authored definition is what the grader reads, so it travels with the
   // question from the pool into the attempt.
   matchingPairs: stored.matchingPairs || [],
@@ -82,6 +72,8 @@ const fromPool = (stored) => ({
     passageKey: stored.passageId || "",
     title: stored.passageTitle || "",
     text: stored.passageText || "",
+    source: stored.passageSource || "",
+    language: stored.passageLanguage || "",
   }),
   correctAnswer: text(stored.correctAnswer),
   explanation: text(stored.explanation),
@@ -108,7 +100,7 @@ export const buildServedQuestion = ({
   fallbackDifficulty = "medium",
   inPool = true,
 }) => {
-  let question = fromPool(stored);
+  let question = fromPool(repairStoredQuestion(stored));
   if (!DIFFICULTIES.includes(question.difficulty)) {
     question.difficulty = fallbackDifficulty;
   }
@@ -144,9 +136,9 @@ const authoredInstruction = ({ instruction, questionType }) => {
 /** Only the presentation is sent: never the key, the explanation or accepted answers. */
 export const presentQuestion = (question, { assignmentId, studentId, number, standardCode }) => ({
   instruction: authoredInstruction(question),
-  questionText: text(question.questionText),
+  questionText: showBlanksAsLines(question),
   questionType: question.questionType,
-  options: repairOptions(question.options),
+  options: repairOptions(question.options, question.questionType),
   difficulty: DIFFICULTIES.includes(question.difficulty) ? question.difficulty : "medium",
   grammarLevel: question.grammarLevel || null,
   skill: withoutCode(question.skill, standardCode) || null,

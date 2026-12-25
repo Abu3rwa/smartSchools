@@ -13,6 +13,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import InfoTip from '../../../../components/common/InfoTip';
 import { needsPassage } from '../../../../utils/questionPassages';
+import QuestionPoolDefinitionFields from '../../../../components/assessment/QuestionPoolDefinitionFields';
 import StandardPicker from '../../../../components/standards/StandardPicker';
 import {
     MAX_IN_APP_QUESTIONS,
@@ -33,8 +34,29 @@ import {
     parseInAppQuizQuestionCsv
 } from '../utils/inAppQuizQuestionCsv';
 import { PRACTICE_MAX_OPTIONS, PRACTICE_MIN_OPTIONS } from '../../../../constants/practiceQuestionTypes';
+import { readTextFile } from '../../../../utils/questionCsvTable';
 
 const MULTIPLE_CHOICE_MAX_OPTIONS = 4;
+
+/**
+ * A list of answers typed as one text. The text is kept as typed, so a space
+ * or a new line is not lost before the next word arrives.
+ */
+const AnswerListInput = ({ answers, separator, joiner, onChange, multiline = false, ...props }) => {
+    const [draft, setDraft] = useState(null);
+    const Field = multiline ? 'textarea' : 'input';
+    return (
+        <Field
+            {...props}
+            value={draft ?? answers.join(joiner)}
+            onChange={(event) => {
+                setDraft(event.target.value);
+                onChange(splitAcceptedAnswers(event.target.value, separator));
+            }}
+            onBlur={() => setDraft(null)}
+        />
+    );
+};
 
 const createEmpty = (questionType) => createInAppQuestion(questionType);
 
@@ -49,7 +71,7 @@ const InAppQuizQuestionEditor = ({
     classId = '',
     academicYear = ''
 }) => {
-    const { t } = useTranslation(['assignments']);
+    const { t } = useTranslation(['assignments', 'standardAssign']);
     const fileInputRef = useRef(null);
     const [importingCsv, setImportingCsv] = useState(false);
 
@@ -79,7 +101,7 @@ const InAppQuizQuestionEditor = ({
 
         setImportingCsv(true);
         try {
-            const imported = parseInAppQuizQuestionCsv(await file.text());
+            const imported = parseInAppQuizQuestionCsv(await readTextFile(file));
             onChange(imported);
             toast.success(t('assignments:inAppQuiz.csv.imported', { count: imported.length }));
         } catch (error) {
@@ -136,7 +158,9 @@ const InAppQuizQuestionEditor = ({
             standard: current.standard || '',
             ...(current.passageId
                 ? { passageId: current.passageId, passageTitle: current.passageTitle, passageText: current.passageText }
-                : {})
+                : {}),
+            ...(current.explanation ? { explanation: current.explanation } : {}),
+            ...(current.instruction ? { instruction: current.instruction } : {})
         });
     };
 
@@ -179,7 +203,7 @@ const InAppQuizQuestionEditor = ({
         const blanks = getBlankTokenIds(question.questionText).map((id) => ({
             id,
             accepts: id === blankId
-                ? splitAcceptedAnswers(value)
+                ? value
                 : (question.blanks.find((blank) => blank.id === id)?.accepts || [])
         }));
         patchAt(index, { blanks });
@@ -410,11 +434,23 @@ const InAppQuizQuestionEditor = ({
                                         <textarea
                                             required
                                             rows={question.questionType === 'fill_in_blank' ? 3 : 2}
-                                            maxLength={2000}
+                                            maxLength={12000}
                                             value={question.questionText}
                                             onChange={(event) => patchAt(index, { questionText: event.target.value })}
                                         />
                                     </label>
+
+                                    {question.instruction && (
+                                        <label className="quiz-field">
+                                            <span>{t('assignments:inAppQuiz.instructionOptional')}</span>
+                                            <input
+                                                type="text"
+                                                maxLength={500}
+                                                value={question.instruction}
+                                                onChange={(event) => patchAt(index, { instruction: event.target.value })}
+                                            />
+                                        </label>
+                                    )}
 
                                     {question.passageId ? (
                                         <div className="quiz-short-answer">
@@ -545,18 +581,18 @@ const InAppQuizQuestionEditor = ({
                                         <div className="quiz-short-answer">
                                             <label className="quiz-field">
                                                 <span>{t('assignments:inAppQuiz.acceptedAnswers')}</span>
-                                                <textarea
+                                                <AnswerListInput
+                                                    multiline
                                                     rows={3}
                                                     maxLength={2000}
-                                                    value={(question.acceptableAnswers || []).join('\n')}
+                                                    answers={question.acceptableAnswers || []}
+                                                    separator={'\n'}
+                                                    joiner={'\n'}
                                                     placeholder={t('assignments:inAppQuiz.acceptedAnswersPlaceholder')}
-                                                    onChange={(event) => {
-                                                        const acceptableAnswers = splitAcceptedAnswers(event.target.value);
-                                                        patchAt(index, {
-                                                            acceptableAnswers,
-                                                            correctAnswer: acceptableAnswers[0] || question.modelAnswer || ''
-                                                        });
-                                                    }}
+                                                    onChange={(acceptableAnswers) => patchAt(index, {
+                                                        acceptableAnswers,
+                                                        correctAnswer: acceptableAnswers[0] || question.modelAnswer || ''
+                                                    })}
                                                 />
                                             </label>
                                             <label className="quiz-field">
@@ -598,12 +634,14 @@ const InAppQuizQuestionEditor = ({
                                                 question.blanks.map((blank) => (
                                                     <label className="quiz-field" key={blank.id}>
                                                         <span>{t('assignments:inAppQuiz.blankAnswer', { id: blank.id })}</span>
-                                                        <input
+                                                        <AnswerListInput
                                                             type="text"
                                                             maxLength={500}
-                                                            value={(blank.accepts || []).join(', ')}
+                                                            answers={blank.accepts || []}
+                                                            separator={/[~,]/}
+                                                            joiner=" ~ "
                                                             placeholder={t('assignments:inAppQuiz.blankAnswerPlaceholder')}
-                                                            onChange={(event) => setBlankAnswer(index, blank.id, event.target.value)}
+                                                            onChange={(accepts) => setBlankAnswer(index, blank.id, accepts)}
                                                         />
                                                     </label>
                                                 ))
@@ -661,6 +699,25 @@ const InAppQuizQuestionEditor = ({
                                             </button>
                                         </div>
                                     )}
+
+                                    {['ordering', 'numeric_response'].includes(question.questionType) && (
+                                        <QuestionPoolDefinitionFields
+                                            question={question}
+                                            onChange={(patch) => patchAt(index, patch)}
+                                            t={t}
+                                        />
+                                    )}
+
+                                    <label className="quiz-field">
+                                        <span>{t('assignments:inAppQuiz.explanationOptional')}</span>
+                                        <textarea
+                                            rows={2}
+                                            maxLength={2000}
+                                            value={question.explanation || ''}
+                                            placeholder={t('assignments:inAppQuiz.explanationPlaceholder')}
+                                            onChange={(event) => patchAt(index, { explanation: event.target.value })}
+                                        />
+                                    </label>
                                 </div>
                             </fieldset>
                         ))}

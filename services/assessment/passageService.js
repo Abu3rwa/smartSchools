@@ -119,6 +119,53 @@ export const findAssessmentPassage = async ({
   return AssessmentPassage.findOne({ ...contextFilter({ contextType, plan, assignment }), school: schoolId, passageKey: key }).lean();
 };
 
+/**
+ * Older questions, and rows that only repeat a passage_id, hold a link to their text and not the
+ * text itself. This fills it in from the same set of questions or from the stored passages.
+ */
+export const fillMissingPassages = async ({ schoolId, assignmentId, questions = [] }) => {
+  const word = (value) => String(value ?? '').trim();
+  const lacksText = (question) => !word(question?.passageText) && Boolean(word(question?.passageId) || question?.passage);
+  if (!questions.some(lacksText)) return questions;
+
+  const byKey = new Map();
+  questions.forEach((question) => {
+    const key = word(question?.passageId);
+    if (key && word(question.passageText) && !byKey.has(key)) {
+      byKey.set(key, { title: question.passageTitle, text: question.passageText });
+    }
+  });
+  const waiting = questions.filter((question) => lacksText(question) && !byKey.has(word(question.passageId)));
+  const ids = waiting.map((question) => question.passage).filter(Boolean);
+  const keys = waiting.map((question) => word(question.passageId)).filter(Boolean);
+  const byId = new Map();
+  if (waiting.length) {
+    const stored = await AssessmentPassage.find({
+      school: schoolId,
+      $or: [
+        { _id: { $in: ids } },
+        { contextType: 'standards', assignment: assignmentId, passageKey: { $in: keys } }
+      ]
+    }).lean();
+    stored.forEach((passage) => {
+      byId.set(String(passage._id), passage);
+      if (String(passage.assignment || '') === String(assignmentId) && !byKey.has(passage.passageKey)) byKey.set(passage.passageKey, passage);
+    });
+  }
+  return questions.map((question) => {
+    if (!lacksText(question)) return question;
+    const passage = byId.get(String(question.passage || '')) || byKey.get(word(question.passageId));
+    if (!passage) return question;
+    return {
+      ...question,
+      passageTitle: word(question.passageTitle) || word(passage.title),
+      passageText: passage.text,
+      ...(passage.source ? { passageSource: passage.source } : {}),
+      ...(passage.language ? { passageLanguage: passage.language } : {})
+    };
+  });
+};
+
 export const buildPassageSnapshot = (passage) => {
   if (!passage) return null;
   const text = normalizePassageText(passage.text);
