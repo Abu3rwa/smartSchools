@@ -100,7 +100,8 @@ const GridTools = ({
   const focusLabel = focusMode
     ? t('unitResults.tools.exitFocusMode')
     : t('unitResults.tools.focusMode');
-  const activeFilters = [statusFilter !== 'all', needsSupportOnly, inSupportOnly].filter(Boolean).length
+  // Reported level has no status filters, so only its hidden strands count there.
+  const activeFilters = (reportedMode ? [] : [statusFilter !== 'all', needsSupportOnly, inSupportOnly]).filter(Boolean).length
     + allStrands.filter((strand) => hiddenStrands.includes(strand.key)).length;
 
   useEffect(() => {
