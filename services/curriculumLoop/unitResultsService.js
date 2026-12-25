@@ -716,6 +716,11 @@ export const createUnitResultsService = ({
                 summary.met + summary.notYet + summary.insufficient + (summary.approaching || 0) > 0
             ))
             .map((summary) => summary.standardId));
+        // A quiz can count for the report card and not for the current status.
+        // Its standards still have results, so the report view needs them.
+        for (const { standardId, reported } of result.cells) {
+            if (reported.level !== null && reported.basis) withEvidence.add(standardId);
+        }
 
         const payload = {
             unit: null,

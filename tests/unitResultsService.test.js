@@ -424,6 +424,26 @@ test('the All standards view keeps only standards that carry evidence and needs 
     assert.deepEqual(result.sources, evidence.sources);
 });
 
+test('a standard with report results stays when its work does not count for the current status', async () => {
+    const sources = { ...teachingStatusOn.basic.sources, quiz: false };
+    const quizOnly = {
+        students: [{ id: 'stu-1', name: 'Amy' }],
+        rows: [evidenceRow('stu-1', 'std-1', 70, { sourceType: 'gradebook_assessment', purpose: 'summative' })],
+        sources: []
+    };
+    const service = buildService({
+        teachingStatus: { ...teachingStatusOn, basic: { ...teachingStatusOn.basic, sources } },
+        evidencePayload: quizOnly,
+        standardDocs: classStandardDocs
+    });
+    const result = await service.getClassResults(classScope);
+
+    assert.deepEqual(result.standards.map((standard) => standard.id), ['std-1']);
+    const [amy] = result.cells;
+    assert.equal(amy.teachingStatus.view.state, 'not_counted');
+    assert.equal(amy.reported.level, 2);
+});
+
 test('the All standards view hands every subject standard to the evidence engine', async () => {
     let enginePayload = null;
     const service = buildService({
