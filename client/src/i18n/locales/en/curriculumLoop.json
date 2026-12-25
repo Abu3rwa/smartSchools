@@ -367,7 +367,8 @@
       "reportedCaption": "Reported level · for the academic year",
       "currentExplain": "Current status: is the student secure right now? Uses their latest work of any kind.",
       "reportedExplain": "Reported level: the level for the report card. Uses only work that counts toward the year.",
-      "bands": "Report levels: Beginning below {{developing}}% · Developing {{developing}}–{{developingTop}}% · Meets {{meets}}% or more · Exceeds: a perfect test or a teacher score of 4."
+      "bands": "Report levels: Beginning below {{developing}}% · Developing {{developing}}% to below {{meets}}% · Meets {{meets}}% or more · Exceeds: a perfect test or a teacher score of 4.",
+      "exact": "The whole number is the level. The decimals show how close the student is to the next one: 2.34 is still Developing."
     },
     "levels": {
       "met": "Met",
@@ -703,7 +704,7 @@
     "bands": {
       "none": "No report card work yet",
       "beginning": "below {{developing}}%",
-      "developing": "{{developing}}–{{developingTop}}%",
+      "developing": "{{developing}}% to below {{meets}}%",
       "meets": "{{meets}}% or more",
       "exceeds": "a perfect test or a teacher score of 4"
     },

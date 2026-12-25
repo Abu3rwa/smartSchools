@@ -1,6 +1,7 @@
 import InfoTip from './InfoTip';
 import ReportBasis from './ReportBasis';
 import ScoreBar from './ScoreBar';
+import { exactPercent } from '../utils/unitResultsPresentation';
 
 const REPORTED_SYMBOLS = {
   none: '–',
@@ -19,6 +20,7 @@ const StatusSummary = ({
   t,
   presentation,
   reportedPresentation,
+  reportedExact = '',
   reportBadges = [],
   percent = null,
   passMark,
@@ -29,7 +31,7 @@ const StatusSummary = ({
 }) => {
   const scoreLabel = percent === null
     ? ''
-    : t('unitResults.drawer.scoreBarLabel', { percent: Math.round(percent), pass: passMark });
+    : t('unitResults.drawer.scoreBarLabel', { percent: exactPercent(percent), pass: passMark });
   return (
     <section className="ae-summary" aria-label={t('unitResults.drawer.summaryLabel')}>
       <div className="ae-summary-chips">
@@ -58,6 +60,7 @@ const StatusSummary = ({
           <span className="ae-level-chip-value">
             <span aria-hidden="true">{REPORTED_SYMBOLS[reportedPresentation.tone] || '–'}</span>
             {t(reportedPresentation.labelKey)}
+            {reportedExact && <bdi dir="ltr">{reportedExact}</bdi>}
           </span>
           {reportBadges.map((badge) => (
             <span key={badge.tone} className="ae-level-chip-badge">{t(badge.labelKey)}</span>

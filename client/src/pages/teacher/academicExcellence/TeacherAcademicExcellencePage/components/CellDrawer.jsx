@@ -16,6 +16,7 @@ import {
   levelStatusGap,
   passMarkFor,
   reportedBadges,
+  exactReportedLevel,
   reportedLevelPresentation,
   sourceTypeLabelKey,
   statusPresentation,
@@ -290,6 +291,7 @@ const CellDrawerBody = ({
             t={t}
             presentation={presentation}
             reportedPresentation={reportedPresentation}
+            reportedExact={reportedPresentation.tone === 'none' ? '' : exactReportedLevel(reported, policy)}
             reportBadges={badges}
             percent={percent}
             passMark={passMarkFor(standard)}

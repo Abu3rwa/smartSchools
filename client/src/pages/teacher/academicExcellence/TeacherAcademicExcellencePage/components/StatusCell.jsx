@@ -1,5 +1,7 @@
 import { memo } from 'react';
 import {
+  currentCellCaption,
+  exactReportedLevel,
   scoreAge,
   scoreCellDescription,
   scoreCellPresentation,
@@ -8,7 +10,6 @@ import {
   reportedCellCaption,
   reportedCellMarker,
   reportedLevelPresentation,
-  reportedLevelValue,
   statusPresentation,
   supportOutcomeLabelKey
 } from '../utils/unitResultsPresentation';
@@ -24,6 +25,8 @@ const StatusCell = ({
   support,
   mode,
   levelCount,
+  policy,
+  latest = null,
   studentId,
   standardId,
   studentName,
@@ -91,13 +94,18 @@ const StatusCell = ({
   const markerLabel = marker && !badges.some((badge) => badge.tone === marker.tone) ? t(marker.labelKey) : '';
   const caption = reportedMode ? reportedCellCaption(reported || {}, { hasEvidence }) : null;
   const basisLines = reportedMode ? reportedBasisLines(reported || {}, t, language) : [];
-  const title = [label, ...badges.map((badge) => t(badge.labelKey)), markerLabel, ...basisLines, reported?.overrideReason, supportLabel]
+  const symbol = reportedMode ? exactReportedLevel(reported, policy) : presentation.symbol;
+  const latestText = reportedMode ? '' : currentCellCaption(latest);
+  const exactLevel = reportedMode && symbol !== '–' ? symbol : '';
+  const title = [label, exactLevel, latestText, ...badges.map((badge) => t(badge.labelKey)), markerLabel, ...basisLines, reported?.overrideReason, supportLabel]
     .filter(Boolean)
     .join(' · ');
   const ariaLabel = [
     studentName,
     standardCode,
     label,
+    exactLevel,
+    latestText,
     ...badges.map((badge) => t(badge.labelKey)),
     markerLabel,
     ...basisLines,
@@ -106,10 +114,6 @@ const StatusCell = ({
   const className = reportedMode
     ? `is-reported tone-${presentation.tone}`
     : `is-${presentation.className}`;
-  const reportedValue = reportedMode ? reportedLevelValue(reported?.level) : null;
-  const symbol = reportedMode
-    ? (reportedValue === null ? '–' : String(reportedValue))
-    : presentation.symbol;
 
   return (
     <td
@@ -137,6 +141,9 @@ const StatusCell = ({
           {support && <span className="ae-cell-support" aria-hidden="true" />}
           {symbol}
         </span>
+        {latestText && (
+          <span className="ae-cell-caption is-percent" aria-hidden="true"><bdi dir="ltr">{latestText}</bdi></span>
+        )}
         {caption && (
           <span className={`ae-cell-caption is-${caption.tone}`} aria-hidden="true">
             {caption.labelKey ? t(caption.labelKey) : <bdi dir="ltr">{caption.percent}%</bdi>}

@@ -1,6 +1,6 @@
 import InfoTip from './InfoTip';
 import ReportBasis from './ReportBasis';
-import { scoreAge, scoreSourcesNote } from '../utils/unitResultsPresentation';
+import { exactPercent, scoreAge, scoreSourcesNote } from '../utils/unitResultsPresentation';
 import { STATE_SYMBOLS, TEACHING_STATUS_KEYS, bandSegments, numberRuns } from '../utils/teachingDrawer';
 
 // Numbers stay left-to-right runs inside Arabic text.
@@ -146,7 +146,7 @@ const ScoreHero = ({
             <p className="ae-td-age-row">
               {percent !== null && (
                 <span className="ae-td-pct">
-                  <WithNumbers text={t('unitResults.drawer.percentOfPoints', { percent: Math.round(percent) })} />
+                  <WithNumbers text={t('unitResults.drawer.percentOfPoints', { percent: exactPercent(percent) })} />
                 </span>
               )}
               {age && <span className="ae-td-age"><WithNumbers text={t(age.key, { count: age.count })} /></span>}

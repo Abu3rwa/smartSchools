@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import InfoTip from './InfoTip';
 import { QuestionDetail, SetAsideForm } from './EvidenceDetail';
-import { sourceTypeLabelKey } from '../utils/unitResultsPresentation';
+import { exactPercent, sourceTypeLabelKey } from '../utils/unitResultsPresentation';
 import { formatDrawerDate } from '../utils/cellDrawerPresentation';
 
 /**
@@ -46,7 +46,7 @@ const EvidenceHistoryItem = ({
           </span>
           <span className="ae-work-title" dir="auto">{name}</span>
         </span>
-        {showPercent && <span className="ae-work-score">{Math.round(percent)}%</span>}
+        {showPercent && <span className="ae-work-score">{exactPercent(percent)}%</span>}
         <span className="ae-work-chevron" aria-hidden="true">{open ? '▾' : '▸'}</span>
       </button>
 

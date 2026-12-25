@@ -96,7 +96,7 @@ const TeachingLegend = ({ t, teachingStatus }) => {
 
 const Legend = ({ t, mode, policy, teachingStatus = null }) => {
   const bands = levelBands(policy);
-  const bandValues = { developing: bands.developing, developingTop: bands.developingTop, meets: bands.meets };
+  const bandValues = { developing: bands.developing, meets: bands.meets };
   if (mode !== 'reported' && teachingStatus?.enabled === true) {
     return <TeachingLegend t={t} teachingStatus={teachingStatus} />;
   }

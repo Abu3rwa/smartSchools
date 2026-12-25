@@ -23,9 +23,9 @@ const ResultsHeader = ({ t, mode, onModeChange, policy, practiceOnly, empty }) =
     t('unitResults.mode.reportedExplain'),
     t('unitResults.mode.bands', {
       developing: bands.developing,
-      developingTop: bands.developingTop,
       meets: bands.meets
-    })
+    }),
+    t('unitResults.mode.exact')
   ].join('\n');
   return (
     <div className="ae-results-head">

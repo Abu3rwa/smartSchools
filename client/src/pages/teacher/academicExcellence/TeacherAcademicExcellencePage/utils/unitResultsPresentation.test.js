@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  currentCellCaption,
+  exactPercent,
+  exactReportedLevel,
   DEFAULT_PASS_MARK,
   isAlmostThere,
   levelBands,
@@ -181,7 +184,7 @@ const reportedCell = (level, percent, extra = {}, basis = {}) => ({
 });
 
 test('a reported cell shows the percent cut down, never rounded up', () => {
-  assert.deepEqual(reportedCellCaption(reportedCell(2, 79.6)), { tone: 'percent', percent: 79 });
+  assert.deepEqual(reportedCellCaption(reportedCell(2, 79.6)), { tone: 'percent', percent: 79.6 });
   assert.equal(reportedCellCaption(reportedCell(3, 80)).percent, 80);
   assert.equal(reportedCellCaption(reportedCell(3, 99)).percent, 99);
 });
@@ -474,4 +477,35 @@ test('with the new scoring on, the next step, the almost mark and the gap follow
   assert.equal(studentNextStepKey({ level: 'approaching' }), 'unitResults.drawer.next.almost');
   // Reported level 3 agrees with a new-scoring Meets even though the old level is not_yet.
   assert.equal(levelStatusGap({ ...meets, reported: { level: 3, basis: {} } }, 4), null);
+});
+
+test('a reported level shows how far it is from the next one, and never becomes it', () => {
+  const policy = { levelCount: 4, developingPercent: 50, meetsPercent: 80 };
+  const shown = (level, percent, rules = policy) => exactReportedLevel(reportedCell(level, percent), rules);
+  assert.deepEqual([shown(1, 0), shown(1, 35), shown(1, 49.999)], ['1.00', '1.70', '1.99']);
+  assert.deepEqual([shown(2, 50), shown(2, 60.4), shown(2, 79.6), shown(2, 79.999)], ['2.00', '2.34', '2.98', '2.99']);
+  assert.deepEqual([shown(3, 80), shown(3, 90), shown(3, 100), shown(4, 100)], ['3.00', '3.50', '3.99', '4.00']);
+
+  const five = { ...policy, levelCount: 5 };
+  assert.deepEqual([shown(2, 60, five), shown(3, 65, five), shown(4, 90, five), shown(5, 100, five)], ['2.66', '3.00', '4.50', '5.00']);
+  assert.equal(shown(3, 90, { ...policy, levelCount: 3 }), '3.00', 'the top level has no next one');
+});
+
+test('a level without its own percent stays whole', () => {
+  assert.equal(exactReportedLevel(reportedCell(3, 60, { overridden: true })), '3');
+  assert.equal(exactReportedLevel(reportedCell(3, 80, {}, { teacherScoreOnly: true })), '3');
+  assert.equal(exactReportedLevel({ level: 2, basis: null }), '2');
+  assert.equal(exactReportedLevel({ level: null }), '–');
+  assert.equal(exactReportedLevel(null), '–');
+});
+
+test('percents are cut to two decimals, never rounded up', () => {
+  assert.deepEqual([79.6, 79.999, 200 / 3, 80, 0, null, ''].map(exactPercent), [79.6, 79.99, 66.66, 80, 0, null, null]);
+});
+
+test('the current status shows its latest percent, or the teacher score', () => {
+  assert.equal(currentCellCaption({ percent: 66.6667, sourceType: 'standards_test' }), '66.66%');
+  assert.equal(currentCellCaption({ percent: 75, scale4: 3, sourceType: 'teacher_check' }), '3/4');
+  assert.equal(currentCellCaption({ percent: null }), '');
+  assert.equal(currentCellCaption(null), '');
 });

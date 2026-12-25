@@ -1,10 +1,11 @@
 import {
+  currentCellCaption,
+  exactReportedLevel,
   isAlmostThere,
   reportedBasisLines,
   reportedCellCaption,
   reportedCellMarker,
   reportedLevelPresentation,
-  reportedLevelValue,
   scoreAge,
   scoreCellDescription,
   scoreCellPresentation,
@@ -22,6 +23,7 @@ const MasteryCardList = ({
   standards,
   mode,
   levelCount,
+  policy,
   developingPercent,
   teachingStatus = null,
   language = 'en',
@@ -100,10 +102,8 @@ const MasteryCardList = ({
               ? reportedLevelPresentation(cell?.reported?.level, levelCount)
               : statusPresentation(cell?.level || 'no_evidence', { almost: isAlmostThere(cell, developingPercent) });
             const label = t(presentation.labelKey);
-            const reportedValue = reportedMode ? reportedLevelValue(cell?.reported?.level) : null;
-            const symbol = reportedMode
-              ? (reportedValue === null ? '–' : String(reportedValue))
-              : presentation.symbol;
+            const symbol = reportedMode ? exactReportedLevel(cell?.reported, policy) : presentation.symbol;
+            const latestText = reportedMode ? '' : currentCellCaption(cell?.latest);
             const className = reportedMode ? `tone-${presentation.tone}` : `is-${presentation.className}`;
             const hasEvidence = Boolean(cell) && cell.level !== 'no_evidence';
             const marker = reportedMode
@@ -113,6 +113,7 @@ const MasteryCardList = ({
             const caption = reportedMode ? reportedCellCaption(cell?.reported || {}, { hasEvidence }) : null;
             const detail = [
               label,
+              reportedMode && symbol !== '–' ? symbol : latestText,
               markerLabel,
               ...(reportedMode ? reportedBasisLines(cell?.reported || {}, t, language) : []),
               supportLabel
@@ -131,6 +132,9 @@ const MasteryCardList = ({
                 {support && <span className="ae-chip-support" aria-hidden="true" />}
                 <span className="ae-chip-code">{standard.code || standard.name}</span>
                 <span className="ae-chip-symbol" aria-hidden="true">{symbol}</span>
+                {latestText && (
+                  <span className="ae-chip-marker is-percent" aria-hidden="true"><bdi dir="ltr">{latestText}</bdi></span>
+                )}
                 {caption && (
                   <span className={`ae-chip-marker is-${caption.tone}`} aria-hidden="true">
                     {caption.labelKey ? t(caption.labelKey) : <bdi dir="ltr">{caption.percent}%</bdi>}

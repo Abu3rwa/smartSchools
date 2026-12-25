@@ -80,11 +80,61 @@ export const reportedCellMarker = (reported = {}, { hasEvidence = false } = {}) 
   return null;
 };
 
-// Cut, never rounded: 79.6 reads 79, not 80 beside a level below Meets.
-export const wholePercent = (value) => {
+// Two decimals at most, cut and never rounded: 79.999 reads 79.99, not 80
+// beside a level below Meets.
+const cutToHundredths = (value) => Math.floor(value * 100 + 1e-6) / 100;
+
+/** The percent as it was scored, such as 79.6 or 66.66. */
+export const exactPercent = (value) => {
   if (value === null || value === undefined || value === '') return null;
   const number = Number(value);
-  return Number.isFinite(number) ? Math.floor(number + 1e-9) : null;
+  return Number.isFinite(number) ? cutToHundredths(number) : null;
+};
+
+// The percents one level covers. The Developing band is split evenly between
+// the levels below Meets, as the server does when it sets the level.
+const levelRange = (level, policy) => {
+  const { levelCount, developing: cut, meets } = levelBands(policy);
+  const developing = cut >= meets ? meets - 1 : cut;
+  const anchor = meetsAnchor(levelCount);
+  if (level <= 1) return [0, developing];
+  if (level >= anchor) return [meets, 100];
+  const step = (meets - developing) / (anchor - 2);
+  return [developing + (level - 2) * step, developing + (level - 1) * step];
+};
+
+/**
+ * A reported level with two decimals: the whole part is the level, and the
+ * decimals say how far the percent has come towards the next one, so 2.34 is
+ * Developing and a third of the way to Meets. Display only. A level a teacher
+ * chose has no percent behind it and stays whole.
+ */
+export const exactReportedLevel = (reported, policy) => {
+  const level = reportedLevelValue(reported?.level);
+  if (level === null) return '–';
+  const percent = reported.basis?.percent;
+  if (reported.overridden || reported.basis?.teacherScoreOnly || exactPercent(percent) === null) return String(level);
+  const { levelCount } = levelBands(policy);
+  // The top level has no next one to come close to.
+  if (level >= levelCount) return level.toFixed(2);
+  const [from, to] = levelRange(level, policy);
+  const within = (Number(percent) - from) / (to - from);
+  // Never the number of the next level: that one is the server's to give.
+  return (level + Math.max(0, Math.min(0.99, cutToHundredths(within)))).toFixed(2);
+};
+
+/**
+ * What stands under a current status without the new scoring: the latest
+ * percent, or the 0-4 score when the latest work is a teacher check.
+ */
+export const currentCellCaption = (latest) => {
+  if (!latest) return '';
+  if (latest.sourceType === 'teacher_check') {
+    const score = latest.scale4;
+    return score === null || score === undefined || !Number.isFinite(Number(score)) ? '' : `${Number(score)}/4`;
+  }
+  const percent = exactPercent(latest.percent);
+  return percent === null ? '' : `${percent}%`;
 };
 
 /** The word or percent a reported cell shows under its level. */
@@ -93,7 +143,7 @@ export const reportedCellCaption = (reported = {}, { hasEvidence = false } = {})
   if (marker) return { tone: marker.tone, labelKey: marker.shortKey || marker.labelKey };
   if (reportedLevelValue(reported?.level) === null) return null;
   if (reported?.basis?.teacherScoreOnly) return { tone: 'teacher', labelKey: 'unitResults.reported.teacherScore' };
-  const percent = wholePercent(reported?.basis?.percent);
+  const percent = exactPercent(reported?.basis?.percent);
   return percent === null ? null : { tone: 'percent', percent };
 };
 
@@ -105,7 +155,7 @@ const reportMethodOf = (basis = {}) => basis.method || basis.aggregation || 'lat
  */
 export const reportedBasisLines = (reported = {}, t, language = 'en') => {
   const basis = reported?.basis;
-  const percent = wholePercent(basis?.percent);
+  const percent = exactPercent(basis?.percent);
   if (!basis || percent === null || reported.overridden || reportedLevelValue(reported.level) === null) return [];
   const source = basis.sources?.[0] || { title: basis.sourceTitle, date: basis.date };
   const method = reportMethodOf(basis);
@@ -129,7 +179,7 @@ export const FEW_REPORT_QUESTIONS = 5;
 /** The drawer's detail under the report card level, or null when there is nothing to explain. */
 export const reportedDrawerDetail = (reported = {}) => {
   const basis = reported?.basis;
-  const percent = wholePercent(basis?.percent);
+  const percent = exactPercent(basis?.percent);
   if (!basis || percent === null || reported.overridden || reportedLevelValue(reported.level) === null) return null;
   const total = Number(basis.total) || 0;
   // A mark without question detail makes the question count incomplete.
@@ -251,7 +301,7 @@ export const levelStatusGap = (cell, levelCount = 4) => {
     level: value,
     reportSource: basis.sourceTitle || '',
     reportDate: basis.date ? String(basis.date).slice(0, 10) : '',
-    reportPercent: wholePercent(basis.percent)
+    reportPercent: exactPercent(basis.percent)
   };
   if (reported.overridden) return { key: 'unitResults.drawer.gap.overridden', values };
   // A teacher score is not a quiz percent, and an average is not one quiz.
@@ -480,8 +530,8 @@ export const isTeachingStatusOn = (results) => results?.teachingStatus?.enabled 
 export const formatScore = (score, scoreDisplay = 'scale_0_4') => {
   if (!score || score.state === 'not_counted') return '–';
   if (scoreDisplay === 'percent') {
-    const percent = Number(score.percent);
-    return Number.isFinite(percent) ? `${Math.round(percent)}%` : '–';
+    const percent = exactPercent(score.percent);
+    return percent === null ? '–' : `${percent}%`;
   }
   const value = Number(score.scale4);
   return Number.isFinite(value) ? value.toFixed(2) : '–';

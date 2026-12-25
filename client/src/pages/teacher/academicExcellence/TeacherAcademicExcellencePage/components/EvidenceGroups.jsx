@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { QuestionDetail, SetAsideForm } from './EvidenceDetail';
-import { sourceTypeLabelKey } from '../utils/unitResultsPresentation';
+import { exactPercent, sourceTypeLabelKey } from '../utils/unitResultsPresentation';
 import { formatDrawerDate } from '../utils/cellDrawerPresentation';
 import { groupEvidenceRows, rowHasDetail } from '../utils/teachingDrawer';
 
@@ -20,7 +20,7 @@ const RowScore = ({ row, t }) => {
     );
   }
   if (Number.isFinite(Number(row.percent)) && row.percent !== null) {
-    return <span className="ae-td-ev-score" dir="ltr">{Math.round(Number(row.percent))}%</span>;
+    return <span className="ae-td-ev-score" dir="ltr">{exactPercent(row.percent)}%</span>;
   }
   return null;
 };

@@ -21,6 +21,7 @@ const MasteryGrid = ({
   reportedStats,
   mode,
   levelCount,
+  policy,
   developingPercent,
   teachingStatus = null,
   t,
@@ -430,6 +431,8 @@ const MasteryGrid = ({
                       support={row.support?.[column] || null}
                       mode={mode}
                       levelCount={levelCount}
+                      policy={policy}
+                      latest={cell?.latest || null}
                       score={teachingOn ? (cell?.teachingStatus?.view ?? null) : undefined}
                       scoreDisplay={teachingStatus?.scoreDisplay}
                       studentId={row.student.id}
