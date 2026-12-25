@@ -17,6 +17,7 @@ import {
     getClassResults,
     getAdminSummary,
     getTeacherSummary,
+    getTeacherClassLevels,
     getSupportWork,
     sendStudentMessages,
     getMisconceptionSummary,
@@ -114,6 +115,7 @@ import {
     narrativeAcceptBodySchema,
     narrativeStudentBodySchema,
     teacherSummaryQuerySchema,
+    teacherClassLevelsQuerySchema,
     studentMessagesBodySchema
 } from '../validators/curriculumLoopValidators.js';
 import { clearTeacherSummaryAfterWrite } from '../services/curriculumLoop/teacherSummaryCache.js';
@@ -197,6 +199,14 @@ router.get(
     authorize('teacher'),
     validateRequestSchema({ querySchema: teacherSummaryQuerySchema }),
     getTeacherSummary
+);
+
+// Report levels on all standards, for the "Class level" card of that dashboard.
+router.get(
+    '/teacher-class-levels',
+    authorize('teacher'),
+    validateRequestSchema({ querySchema: teacherClassLevelsQuerySchema }),
+    getTeacherClassLevels
 );
 
 // Practice and quick checks this teacher sent, for the Assignments page.

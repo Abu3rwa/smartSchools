@@ -10,11 +10,11 @@ import { mapWithConcurrency } from '../../utils/concurrency.js';
 import logger from '../../utils/logger.js';
 import { assertCondition } from '../curriculum/curriculumErrors.js';
 import { loadQuizMarks } from './quizMarks.js';
-import { buildReportPicture, publicReport } from './reportPicture.js';
+import { buildReportPicture, levelsByStandard, publicReport } from './reportPicture.js';
 import { loadResultsWithRounds } from './resultsWithRounds.js';
 import { reteachCycleService } from './reteachCycleService.js';
 import { studentMessageService } from './studentMessageService.js';
-import { teacherSummaryCache } from './teacherSummaryCache.js';
+import { classLevelsCache, teacherSummaryCache } from './teacherSummaryCache.js';
 import { unitResultsService } from './unitResultsService.js';
 
 const toId = (value) => (value ? String(value) : '');
@@ -110,6 +110,7 @@ export const createTeacherSummaryService = ({
     cycles = reteachCycleService,
     messages = studentMessageService,
     cache = teacherSummaryCache,
+    levelsCache = classLevelsCache,
     resolveTeacher = resolveTeacherProfile,
     loadAssignments = getTeacherAssignments,
     resolveYear = resolveRequestedAcademicYear,
@@ -185,9 +186,28 @@ export const createTeacherSummaryService = ({
         };
     };
 
-    const loadPairOrMarkFailed = async ({ req, academicYear, pair }) => {
+    // The "Class level" card: report levels on all standards, from the same
+    // class results the Academic Excellence page shows.
+    const loadPairLevels = async ({ req, academicYear, pair, viewPeriod }) => {
+        const { classId, subjectId, className, subjectName } = pair;
+        const classResults = await results.getClassResults({ req, classId, subjectId, academicYear, viewPeriod });
+        const report = buildReportPicture(classResults);
+        return {
+            classId,
+            subjectId,
+            className,
+            subjectName,
+            status: report.scored > 0 ? 'ready' : 'no_results',
+            period: classResults.period || null,
+            levelCount: classResults.policy?.levelCount || null,
+            standards: levelsByStandard(classResults),
+            report
+        };
+    };
+
+    const loadPairOrMarkFailed = async ({ req, academicYear, pair, load = loadPair, ...options }) => {
         try {
-            return await loadPair({ req, academicYear, pair });
+            return await load({ req, academicYear, pair, ...options });
         } catch (error) {
             log.warn('teacher_summary_class_failed', {
                 classId: pair.classId,
@@ -224,28 +244,48 @@ export const createTeacherSummaryService = ({
         };
     };
 
+    // Every class the signed-in teacher has this year, each read by `load`.
+    const loadClasses = async ({ req, academicYear, ...options }) => {
+        const teacher = await resolveTeacher(req);
+        assertCondition(teacher, 404, 'Teacher profile not found', { code: 'TEACHER_PROFILE_NOT_FOUND' });
+
+        const pairs = await loadPairs({ req, teacherId: teacher._id, academicYear });
+        const loaded = await mapWithConcurrency(
+            pairs,
+            concurrency,
+            (pair) => loadPairOrMarkFailed({ req, academicYear, pair, ...options })
+        );
+        const { classes, complete } = await addQuizMarks({ req, academicYear, classes: loaded });
+        return { classes, complete: complete && classes.every((entry) => entry.status !== 'failed') };
+    };
+
     const getSummary = async ({ req, academicYear, refresh = false }) => {
         const year = resolveYear(academicYear, req.school);
         const cached = refresh ? null : cache.read(req, year);
         if (cached) return cached;
 
-        const teacher = await resolveTeacher(req);
-        assertCondition(teacher, 404, 'Teacher profile not found', { code: 'TEACHER_PROFILE_NOT_FOUND' });
-
-        const pairs = await loadPairs({ req, teacherId: teacher._id, academicYear: year });
-        const loaded = await mapWithConcurrency(
-            pairs,
-            concurrency,
-            (pair) => loadPairOrMarkFailed({ req, academicYear: year, pair })
-        );
-
-        const { classes, complete } = await addQuizMarks({ req, academicYear: year, classes: loaded });
+        const { classes, complete } = await loadClasses({ req, academicYear: year });
         const summary = { academicYear: year, classes };
-        if (complete && classes.every((entry) => entry.status !== 'failed')) cache.write(req, summary);
+        if (complete) cache.write(req, summary);
         return summary;
     };
 
-    return { getSummary };
+    /** `viewPeriod` empty means the school's default, and the answer names it. */
+    const getClassLevels = async ({ req, academicYear, viewPeriod = '', refresh = false }) => {
+        const year = resolveYear(academicYear, req.school);
+        const cached = refresh ? null : levelsCache.read(req, year, viewPeriod);
+        if (cached) return cached;
+
+        const { classes, complete } = await loadClasses({
+            req, academicYear: year, load: loadPairLevels, viewPeriod: viewPeriod || null
+        });
+        const period = viewPeriod || classes.find((entry) => entry.period)?.period || null;
+        const summary = { academicYear: year, period, classes };
+        if (complete) levelsCache.write(req, summary, viewPeriod);
+        return summary;
+    };
+
+    return { getSummary, getClassLevels };
 };
 
 export const teacherSummaryService = createTeacherSummaryService();

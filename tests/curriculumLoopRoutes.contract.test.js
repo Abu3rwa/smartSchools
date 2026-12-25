@@ -148,11 +148,11 @@ test('the admin summary route is staff-only and validated', async () => {
     assert.equal(admin.passed, true);
 });
 
-test('the teacher summary route is for teachers and validated', async () => {
+for (const path of ['/teacher-summary', '/teacher-class-levels']) test(`the ${path} route is for teachers and validated`, async () => {
     const route = curriculumLoopRouter.stack.find(
-        (layer) => layer.route?.path === '/teacher-summary' && layer.route.methods?.get
+        (layer) => layer.route?.path === path && layer.route.methods?.get
     );
-    assert.ok(route, 'GET /teacher-summary must be mounted on the loop router');
+    assert.ok(route, `GET ${path} must be mounted on the loop router`);
     assert.ok(route.route.stack.length >= 3, 'authorize, validation and handler must be mounted');
 
     const authorizeLayer = route.route.stack[0].handle;

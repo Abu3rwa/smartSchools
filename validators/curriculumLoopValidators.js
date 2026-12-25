@@ -9,6 +9,7 @@ import {
     UNIT_ASSESSMENT_SOURCE_TYPES,
     UNIT_RESOURCE_KINDS
 } from '../constants/curriculumLoop.js';
+import { PERIOD_KEYS } from '../utils/schoolPeriods.js';
 
 const objectIdString = z.string().regex(/^[a-fA-F0-9]{24}$/, 'Invalid id');
 
@@ -56,6 +57,10 @@ export const adminSummaryQuerySchema = z.object({
 
 export const teacherSummaryQuerySchema = adminSummaryQuerySchema.extend({
     refresh: z.literal('1').optional()
+});
+
+export const teacherClassLevelsQuerySchema = teacherSummaryQuerySchema.extend({
+    period: z.enum(PERIOD_KEYS).optional()
 });
 
 export const curriculumMapIdParamSchema = z.object({

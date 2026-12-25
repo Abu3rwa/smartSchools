@@ -189,6 +189,12 @@ export const createCurriculumLoopController = ({
         academicYear: req.query.academicYear,
         refresh: req.query.refresh === '1'
     })),
+    getTeacherClassLevelsController: createJsonHandler(200, ({ req }) => teacherSummary.getClassLevels({
+        req,
+        academicYear: req.query.academicYear,
+        viewPeriod: req.query.period,
+        refresh: req.query.refresh === '1'
+    })),
     getSupportWorkController: createJsonHandler(200, ({ req }) => supportWork.listForTeacher({
         req,
         academicYear: req.query.academicYear
@@ -467,6 +473,7 @@ export const {
     getClassResultsController: getClassResults,
     getAdminSummaryController: getAdminSummary,
     getTeacherSummaryController: getTeacherSummary,
+    getTeacherClassLevelsController: getTeacherClassLevels,
     getSupportWorkController: getSupportWork,
     sendStudentMessagesController: sendStudentMessages,
     getMisconceptionSummaryController: getMisconceptionSummary,

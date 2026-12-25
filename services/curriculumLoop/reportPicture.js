@@ -68,6 +68,15 @@ export const buildReportPicture = ({ cells = [], sources = [], policy = null } =
     };
 };
 
+/** The same count for each standard that has a level, in the order of `standards`. */
+export const levelsByStandard = ({ cells = [], standards = [], policy = null } = {}) => standards
+    .map((standard) => {
+        const own = cells.filter((cell) => toId(cell?.standardId) === toId(standard.id));
+        const { levels, scored } = buildReportPicture({ cells: own, policy });
+        return { id: toId(standard.id), code: standard.code || '', name: standard.name || '', levels, scored };
+    })
+    .filter(({ scored }) => scored > 0);
+
 /** The picture as the browser gets it: marks added, source ids left out. */
 export const publicReport = (report, marksOf = () => null) => ({
     ...report,
