@@ -3,10 +3,10 @@ import { reteachCycleService } from './reteachCycleService.js';
 import { loadResultsWithRounds } from './resultsWithRounds.js';
 import { describeUnits, findUnit, loadCurrentMapForRequest } from './unitLookup.js';
 
-const isUntouched = (cell) => cell.evidenceCount === 0 && !cell.reported?.overridden;
+const isUntouched = (cell) => cell.evidenceCount === 0 && !cell.reported?.overridden && !cell.skillpath;
 
 /**
- * Cells of students who have done no work on a standard are all alike, so one
+ * Cells of students who have done no work and no practice on a standard are all alike, so one
  * example stands for them. The page puts them back in the same order.
  */
 export const packCells = (results) => {

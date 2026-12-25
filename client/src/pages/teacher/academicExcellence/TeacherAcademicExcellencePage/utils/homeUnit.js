@@ -43,7 +43,8 @@ const byCode = new Intl.Collator('en', { numeric: true });
 
 /**
  * The class results name only standards with results. The units add the
- * standards nobody has worked on yet, and which ones are a priority.
+ * standards nobody has worked on yet, and which ones are a priority. Standards
+ * with free practice and no results come apart, and join the list here.
  */
 export const withUnitStandards = (results, units = []) => {
   if (!results || !Array.isArray(results.standards)) return results;
@@ -56,7 +57,9 @@ export const withUnitStandards = (results, units = []) => {
     else if (standard.isPriority === true) known.isPriority = true;
   }
   const withResults = new Set(results.standards.map((standard) => String(standard.id)));
-  const untouched = [...inUnits.values()].filter((standard) => !withResults.has(standard.id));
+  const practiceOnly = results.practiceOnly || { standards: [], cells: [] };
+  const withoutResults = new Map([...practiceOnly.standards.map((standard) => [String(standard.id), standard]), ...inUnits]);
+  const untouched = [...withoutResults.values()].filter((standard) => !withResults.has(String(standard.id)));
   const studentIds = (results.students || []).map((student) => student.id);
 
   return {
@@ -67,6 +70,7 @@ export const withUnitStandards = (results, units = []) => {
       )),
       ...untouched
     ].sort((a, b) => byCode.compare(a.code || a.name || '', b.code || b.name || '')),
+    cells: [...(results.cells || []), ...practiceOnly.cells],
     standardSummaries: [
       ...(results.standardSummaries || []),
       ...untouched.map((standard) => ({

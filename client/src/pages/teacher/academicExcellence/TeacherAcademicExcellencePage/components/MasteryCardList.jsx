@@ -10,9 +10,10 @@ import {
   scoreCellDescription,
   scoreCellPresentation,
   statusPresentation,
-  supportOutcomeLabelKey
+  supportOutcomeLabelKey,
+  tallySentence
 } from '../utils/unitResultsPresentation';
-import { practiceOf, practiceSentence } from '../utils/skillpathPractice';
+import { needWordKey, practiceOf, practiceSentence } from '../utils/skillpathPractice';
 
 /**
  * Phone layout: one card per student with a chip per visible standard. The
@@ -30,9 +31,7 @@ const MasteryCardList = ({
   t,
   onOpenCell,
   onOpenStudent
-}) => {
-  const practiceShown = rows.some((row) => practiceOf(row.cells).answered > 0);
-  return (
+}) => (
   <div className="ae-cards">
     {rows.map((row) => (
       <article key={row.student.id} className="ae-student-card">
@@ -52,9 +51,7 @@ const MasteryCardList = ({
             </strong>
           )}
           <span className="ae-student-card-met">
-            {mode === 'reported'
-              ? t('unitResults.grid.thereOf', row.tally)
-              : t('unitResults.grid.metOfAssessed', { met: row.tally.there, assessed: row.tally.total })}
+            {tallySentence(row.tally, mode, t)}
           </span>
         </header>
 
@@ -69,17 +66,40 @@ const MasteryCardList = ({
           </div>
         )}
 
-        {practiceShown && (
-          <p className="ae-card-practice">
-            {t('unitResults.skillpath.column')}: {practiceSentence(practiceOf(row.cells), t)}
-          </p>
-        )}
-
         <div className="ae-card-chips">
           {standards.map((standard, index) => {
             const cell = row.cells[index] || null;
             const support = row.support?.[index] || null;
             const supportLabel = support ? t(supportOutcomeLabelKey(support.outcome)) : '';
+            if (mode === 'practice') {
+              const practice = practiceOf(cell);
+              const wordKey = needWordKey(cell, developingPercent);
+              const details = [
+                practiceSentence(practice, t),
+                wordKey ? t('unitResults.practice.need', { status: t(wordKey) }) : '',
+                supportLabel
+              ].filter(Boolean);
+              return (
+                <button
+                  key={standard.id}
+                  type="button"
+                  className={`ae-chip${practice.answered > 0 ? '' : ' tone-none'}${support ? ' is-in-support' : ''}`}
+                  data-student-id={row.student.id}
+                  data-standard-id={standard.id}
+                  title={`${standard.code || standard.name} — ${details.join(' · ')}`}
+                  aria-label={[row.student.name || row.student.id, standard.code || standard.name, ...details].join(', ')}
+                  onClick={() => onOpenCell(row.student.id, standard.id)}
+                >
+                  {support && <span className="ae-chip-support" aria-hidden="true" />}
+                  <span className="ae-chip-code">{standard.code || standard.name}</span>
+                  {practice.percent !== null && <bdi className="ae-chip-symbol" dir="ltr" aria-hidden="true">{practice.percent}%</bdi>}
+                  <span className="ae-chip-marker" aria-hidden="true">
+                    {practice.answered > 0 ? t('unitResults.practice.done', { count: practice.answered }) : '–'}
+                  </span>
+                  {wordKey && <span className="ae-need" aria-hidden="true">!</span>}
+                </button>
+              );
+            }
             const reportedMode = mode === 'reported';
             if (!reportedMode && teachingStatus?.enabled === true) {
               const score = cell?.teachingStatus?.view ?? null;
@@ -155,7 +175,6 @@ const MasteryCardList = ({
       </article>
     ))}
   </div>
-  );
-};
+);
 
 export default MasteryCardList;

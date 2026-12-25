@@ -5,6 +5,7 @@ import {
   reportedLevelValue
 } from './unitResultsPresentation.js';
 import { levelOf } from './gridView.js';
+import { practiceOf, practiceTally } from './skillpathPractice.js';
 import { percentOf } from '../../../../../utils/classLevel.js';
 
 /** The report levels a school uses, highest first. A 3-level scale has no Exceeds. */
@@ -39,9 +40,21 @@ export const reportedByStandard = (cells, levelCount) => (
 
 /**
  * The class in one line and one bar, for the view on screen. Report levels
- * count every quiz level; current status counts every student with a score.
+ * count every quiz level; current status counts every student with a score;
+ * practice counts every first try.
  */
 export const classSummary = ({ cells = [], mode, levelCount, developingPercent }) => {
+  if (mode === 'practice') {
+    const tally = practiceTally(cells);
+    return {
+      ...tally,
+      standardCount: new Set(cells.filter((cell) => practiceOf(cell).answered > 0).map((cell) => String(cell.standardId))).size,
+      parts: [
+        { tone: 'meets', labelKey: 'unitResults.practice.right', count: tally.there },
+        { tone: 'developing', labelKey: 'unitResults.practice.notRight', count: tally.total - tally.there }
+      ]
+    };
+  }
   if (mode === 'reported') {
     const levelled = cells.filter(hasReportedLevel);
     const { there, total, percent } = reportedTally(levelled, levelCount);

@@ -196,7 +196,9 @@
     "region_few": "My path, {{count}} skills",
     "region_many": "My path, {{count}} skills",
     "region_other": "My path, {{count}} skills",
-    "practise": "Practise {{name}}. Now: {{word}}."
+    "practise": "Practise {{name}}. Now: {{word}}.",
+    "more": "Let's practise this more",
+    "practiseMore": "Practise {{name}}. Now: {{word}}. Let's practise this more."
   },
   "words": {
     "not_started": "Not started",

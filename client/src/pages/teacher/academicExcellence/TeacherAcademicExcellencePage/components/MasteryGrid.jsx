@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HiArrowRight } from 'react-icons/hi';
 import StatusCell from './StatusCell';
-import { meetsAnchor } from '../utils/unitResultsPresentation';
+import { meetsAnchor, tallySentence } from '../utils/unitResultsPresentation';
 import { shortCodes } from '../../../../../utils/standardCodes';
 import { formatDrawerDate } from '../utils/cellDrawerPresentation';
-import { practiceLines, practiceOf, practiceSentence } from '../utils/skillpathPractice';
 
 const COLUMN_MOVES = {
   ArrowRight: [0, 1],
@@ -207,18 +206,27 @@ const MasteryGrid = ({
       ?.focus();
   };
 
-  const reportedMode = mode === 'reported';
   const teachingOn = teachingStatus?.enabled === true;
-  // Free practice has a column only when someone in view did some.
-  const practiceShown = rows.some((row) => practiceOf(row.cells).answered > 0);
-  const columnCount = visibleStandards.length + (practiceShown ? 3 : 2);
+  const columnCount = visibleStandards.length + 2;
   const forward = edges.right;
   const thereKey = levelCount > meetsAnchor(levelCount) ? 'unitResults.grid.there' : 'unitResults.grid.thereMeets';
   const codes = useMemo(() => shortCodes(visibleStandards), [visibleStandards]);
 
-  const tallyText = ({ there, total }) => t(reportedMode ? 'unitResults.grid.thereOf' : 'unitResults.grid.metOfAssessed', reportedMode
-    ? { there, total }
-    : { met: there, assessed: total });
+  const words = {
+    current: {
+      title: 'unitResults.grid.title', total: 'unitResults.grid.metCount', totalHint: 'unitResults.grid.metCountHint',
+      foot: 'unitResults.grid.classMet', footHint: 'unitResults.grid.classMetHint'
+    },
+    reported: {
+      title: 'unitResults.grid.reportedTitle', total: thereKey, totalHint: 'unitResults.grid.thereHint',
+      foot: thereKey, footHint: 'unitResults.grid.therePercentHint'
+    },
+    practice: {
+      title: 'unitResults.practice.title', total: 'unitResults.practice.right', totalHint: 'unitResults.practice.totalHint',
+      foot: 'unitResults.practice.right', footHint: 'unitResults.practice.footHint'
+    }
+  }[mode];
+  const tallyText = (tally) => tallySentence(tally, mode, t);
 
   return (
     <div className="ae-grid-shell">
@@ -237,15 +245,14 @@ const MasteryGrid = ({
         <table
           className="ae-grid"
           role="grid"
-          aria-label={mode === 'reported' ? t('unitResults.grid.reportedTitle') : t('unitResults.grid.title')}
+          aria-label={t(words.title)}
           aria-rowcount={rows.length + 2}
-          style={{ '--ae-standards': visibleStandards.length, '--ae-practice': practiceShown ? 1 : 0 }}
+          style={{ '--ae-standards': visibleStandards.length }}
           aria-colcount={columnCount}
         >
           <colgroup>
             <col className="ae-col-student" />
             {visibleStandards.map((standard) => <col key={standard.id} />)}
-            {practiceShown && <col className="ae-col-practice" />}
             <col className="ae-col-met" />
           </colgroup>
           <thead>
@@ -287,17 +294,12 @@ const MasteryGrid = ({
                   </th>
                 );
               })}
-              {practiceShown && (
-                <th scope="col" className="ae-practice-col" role="columnheader" aria-colindex={columnCount - 1} title={t('unitResults.skillpath.hint')}>
-                  {t('unitResults.skillpath.column')}
-                </th>
-              )}
               <th
                 scope="col"
                 className="ae-met-col"
                 role="columnheader"
                 aria-colindex={columnCount}
-                title={t(reportedMode ? 'unitResults.grid.thereHint' : 'unitResults.grid.metCountHint')}
+                title={t(words.totalHint)}
               >
                 {(edges.left || edges.right) && (
                   <button
@@ -310,7 +312,7 @@ const MasteryGrid = ({
                     <HiArrowRight aria-hidden="true" />
                   </button>
                 )}
-                <span>{t(reportedMode ? thereKey : 'unitResults.grid.metCount')}</span>
+                <span>{t(words.total)}</span>
               </th>
             </tr>
           </thead>
@@ -325,8 +327,6 @@ const MasteryGrid = ({
             )}
             {rows.map((row, rowIndex) => {
               const total = tallyText(row.tally);
-              const practice = practiceOf(row.cells);
-              const practiceText = practiceLines(practice, t);
               return (
               <tr key={row.student.id} role="row" aria-rowindex={rowIndex + 2}>
                 <th scope="row" className="ae-student-col" role="rowheader">
@@ -387,16 +387,6 @@ const MasteryGrid = ({
                   );
                 })}
 
-                {practiceShown && <td
-                  className={`ae-practice-col${practice.answered === 0 ? ' is-none' : ''}`}
-                  role="gridcell"
-                  aria-colindex={columnCount - 1}
-                  aria-label={`${row.student.name || row.student.id}: ${t('unitResults.skillpath.column')}, ${practiceSentence(practice, t)}`}
-                >
-                  <span className="ae-practice-done">{practiceText.done}</span>
-                  {practiceText.how && <span className="ae-practice-how">{practiceText.how}</span>}
-                </td>}
-
                 <td
                   className="ae-met-col"
                   role="gridcell"
@@ -419,9 +409,9 @@ const MasteryGrid = ({
               <th
                 scope="row"
                 className="ae-student-col ae-foot-label"
-                title={t(reportedMode ? 'unitResults.grid.therePercentHint' : 'unitResults.grid.classMetHint')}
+                title={t(words.footHint)}
               >
-                {t(reportedMode ? thereKey : 'unitResults.grid.classMet')}
+                {t(words.foot)}
               </th>
               {visibleStandards.map((standard, column) => {
                 const tally = standardTallies.get(String(standard.id));
@@ -444,7 +434,6 @@ const MasteryGrid = ({
                   </td>
                 );
               })}
-              {practiceShown && <td className="ae-practice-col" role="gridcell" aria-colindex={columnCount - 1} />}
               <td className="ae-met-col" role="gridcell" aria-colindex={columnCount}>
                 {classPercent === null ? '–' : <bdi dir="ltr">{classPercent}%</bdi>}
               </td>

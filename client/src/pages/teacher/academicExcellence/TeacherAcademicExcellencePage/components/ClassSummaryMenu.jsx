@@ -3,12 +3,12 @@ import ToolMenu from './ToolMenu';
 import { isTooFew } from '../../../../../utils/classLevel';
 import { meetsAnchor } from '../utils/unitResultsPresentation';
 
-const Percent = ({ value }) => <bdi dir="ltr">{value}%</bdi>;
+const Percent = ({ value }) => (value === null ? '–' : <bdi dir="ltr">{value}%</bdi>);
 
 /** The class in one number, for the standards on screen. Its panel shows how the number is made. */
 const ClassSummaryMenu = ({ t, mode, levelCount, summary }) => {
   const total = summary?.total || 0;
-  const view = `unitResults.overview.${mode === 'reported' ? 'reported' : 'current'}`;
+  const view = `unitResults.overview.${mode}`;
   const thereKey = mode === 'reported' && levelCount <= meetsAnchor(levelCount) ? 'thereMeets' : 'there';
   return (
     <ToolMenu

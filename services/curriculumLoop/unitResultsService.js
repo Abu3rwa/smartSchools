@@ -105,6 +105,13 @@ const viewSourcesValue = (value) => {
     return Number.isFinite(number) && number >= 1 && number <= 5 ? number : null;
 };
 
+/** How many sources the current status shows before a teacher picks a number; null when there is no dropdown. */
+export const defaultViewSources = (teachingSettings) => {
+    const dropdown = teachingSettings?.basic?.teacherViewDropdown || {};
+    if (teachingSettings?.useNewScoring !== true || dropdown.enabled === false) return null;
+    return viewSourcesValue(dropdown.defaultSources) ?? 2;
+};
+
 const isoOrNull = (value) => {
     const date = value ? new Date(value) : null;
     return date && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
@@ -288,11 +295,9 @@ export const createUnitResultsService = ({
             : standardList;
 
         const newScoring = teachingSettings?.useNewScoring === true;
-        const dropdown = teachingSettings?.basic?.teacherViewDropdown || {};
-        const dropdownEnabled = newScoring && dropdown.enabled !== false;
-        const effectiveViewSources = dropdownEnabled
-            ? (viewSourcesValue(viewSources) ?? viewSourcesValue(dropdown.defaultSources) ?? 2)
-            : null;
+        const defaultSources = defaultViewSources(teachingSettings);
+        const dropdownEnabled = defaultSources !== null;
+        const effectiveViewSources = dropdownEnabled ? (viewSourcesValue(viewSources) ?? defaultSources) : null;
         const now = new Date();
 
         const cellKey = (studentId, standardId) => `${studentId}:${standardId}`;
@@ -565,7 +570,7 @@ export const createUnitResultsService = ({
                     viewSources: effectiveViewSources,
                     dropdown: {
                         enabled: dropdownEnabled,
-                        defaultSources: viewSourcesValue(dropdown.defaultSources) ?? 2
+                        defaultSources: defaultSources ?? viewSourcesValue(teachingSettings.basic.teacherViewDropdown?.defaultSources) ?? 2
                     },
                     minQuestions: teachingSettings.basic.minQuestions,
                     minSources: teachingSettings.basic.minSources,
@@ -722,9 +727,18 @@ export const createUnitResultsService = ({
             if (reported.level !== null && reported.basis) withEvidence.add(standardId);
         }
 
+        // Free practice is no evidence, so a standard with nothing else stays out
+        // of the results. The practice view gets it on its own.
+        const practiceCells = result.cells.filter((cell) => cell.skillpath && !withEvidence.has(cell.standardId));
+        const practised = new Set(practiceCells.map((cell) => cell.standardId));
+
         const payload = {
             unit: null,
             standards: result.standards.filter((standard) => withEvidence.has(standard.id)),
+            practiceOnly: {
+                standards: result.standards.filter((standard) => practised.has(standard.id)),
+                cells: practiceCells
+            },
             students: result.students,
             cells: result.cells.filter((cell) => withEvidence.has(cell.standardId)),
             standardSummaries: result.standardSummaries.filter((summary) => withEvidence.has(summary.standardId)),

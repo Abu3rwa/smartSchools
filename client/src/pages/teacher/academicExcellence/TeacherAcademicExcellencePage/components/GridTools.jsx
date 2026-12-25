@@ -8,7 +8,8 @@ import PeriodSelect from '../../../../../components/common/PeriodSelect';
 
 const VIEWS = [
   ['current', 'unitResults.mode.currentShort'],
-  ['reported', 'unitResults.mode.reported']
+  ['reported', 'unitResults.mode.reported'],
+  ['practice', 'unitResults.mode.practice']
 ];
 
 const FiltersMenu = ({ t, sortKey, onSortChange, strands, hiddenStrands, onToggleStrand, onReset }) => {
@@ -109,17 +110,15 @@ const GridTools = ({
   onOpenStandard,
   actions
 }) => {
-  const countsSources = mode !== 'reported' && teachingStatus?.enabled === true && teachingStatus.dropdown?.enabled !== false;
+  const countsSources = mode === 'current' && teachingStatus?.enabled === true && teachingStatus.dropdown?.enabled !== false;
   return (
     <>
       <PeriodSelect hideLabel className="ae-period" selectClassName="ae-control" value={period} onChange={onPeriodChange} />
 
       <div className="ae-view">
-        <div className="ae-switch" role="group" aria-label={t('unitResults.mode.label')}>
-          {VIEWS.map(([value, labelKey]) => (
-            <button key={value} type="button" aria-pressed={mode === value} onClick={() => onModeChange(value)}>{t(labelKey)}</button>
-          ))}
-        </div>
+        <select className="ae-control" aria-label={t('unitResults.mode.label')} value={mode} onChange={(event) => onModeChange(event.target.value)}>
+          {VIEWS.map(([value, labelKey]) => <option key={value} value={value}>{t(labelKey)}</option>)}
+        </select>
         <LevelInfo t={t} mode={mode} policy={policy} teachingStatus={teachingStatus} />
       </div>
 

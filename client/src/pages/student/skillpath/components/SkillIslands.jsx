@@ -30,13 +30,14 @@ const SkillIslands = ({ skills, onPractise, starting, t }) => {
             type="button"
             className="skp-island"
             disabled={Boolean(starting)}
-            aria-label={t("path.practise", { name: skill.name, word: t(`words.${skill.word}`) })}
+            aria-label={t(skill.practiseMore ? "path.practiseMore" : "path.practise", { name: skill.name, word: t(`words.${skill.word}`) })}
             onClick={() => onPractise(skill)}
           >
             <span className="skp-island__scene">
               <Island raised={skill.flags >= 2} started={skill.flags >= 1} boat={index === nextUp} />
             </span>
             <span className="skp-island__name" dir="auto">{skill.name}</span>
+            {skill.practiseMore ? <span className="skp-island__more">{t("path.more")}</span> : null}
             <span className="skp-island__word">
               <Flags count={skill.flags} />
               {t(`words.${skill.word}`)}

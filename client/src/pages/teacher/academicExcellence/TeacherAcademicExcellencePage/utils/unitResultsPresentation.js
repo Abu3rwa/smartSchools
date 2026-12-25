@@ -654,3 +654,14 @@ export const scoreCellDescription = (score, t, { scoreDisplay = 'scale_0_4' } = 
   if (presentation.stale) parts.push(t('unitResults.teaching.stale'));
   return parts.join(' · ');
 };
+
+const TALLY_KEYS = {
+  current: 'unitResults.grid.metOfAssessed',
+  reported: 'unitResults.grid.thereOf',
+  practice: 'unitResults.practice.rightOf'
+};
+
+/** A total in words: "3 of 5 met", or the same for report levels and practice. */
+export const tallySentence = ({ there, total }, mode, t) => (
+  t(TALLY_KEYS[mode], mode === 'current' ? { met: there, assessed: total } : { there, total })
+);

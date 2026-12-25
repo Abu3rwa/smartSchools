@@ -11,6 +11,7 @@ import {
   statusTally,
   strandOf
 } from './gridView.js';
+import { practiceTally } from './skillpathPractice.js';
 
 const standards = [
   { id: 's1', code: 'RL.5.1', name: 'Read closely' },
@@ -174,6 +175,22 @@ test('free practice does not show a standard, and work the school leaves out is 
   const leftOut = result('s2', 'met', quiz(3), { teachingStatus: { view: { state: 'not_counted' } } });
   assert.deepEqual(idsIn('current', [free, leftOut]), []);
   assert.deepEqual(idsIn('reported', [free, leftOut]), ['s2']);
+});
+
+test('the practice view shows every standard someone practised, and nothing else', () => {
+  const cells = [
+    result('s1', 'no_evidence', none, { skillpath: { answered: 1, right: 0 } }),
+    result('s2', 'met', quiz(3)),
+    result('s3', 'not_yet', none, { skillpath: { answered: 0, right: 0 } })
+  ];
+  assert.deepEqual(idsIn('practice', cells), ['s1']);
+});
+
+test('sorting a standard in the practice view puts the fewest right first, and no practice last', () => {
+  const practised = [['st1', 9, 8], ['st2', 8, 2]].map(([studentId, answered, right]) => ({ studentId, standardId: 's1', skillpath: { answered, right } }));
+  const order = buildGridRows({ students, standards, cells: practised, mode: 'practice', sortKey: 'standard:s1', tallyOf: practiceTally }).rows;
+  assert.deepEqual(order.map((row) => row.student.id), ['st2', 'st1', 'st3']);
+  assert.deepEqual(order[0].tally, { there: 2, total: 8, percent: 25 });
 });
 
 test('a dash is never counted as zero', () => {

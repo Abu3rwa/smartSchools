@@ -196,7 +196,9 @@
     "region_few": "مساري، {{count}} مهارات",
     "region_many": "مساري، {{count}} مهارة",
     "region_other": "مساري، {{count}} مهارة",
-    "practise": "تدرّب على {{name}}. الآن: {{word}}."
+    "practise": "تدرّب على {{name}}. الآن: {{word}}.",
+    "more": "لنتدرّب على هذه أكثر",
+    "practiseMore": "تدرّب على {{name}}. الآن: {{word}}. لنتدرّب على هذه أكثر."
   },
   "words": {
     "not_started": "لم تبدأ",

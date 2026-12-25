@@ -98,6 +98,7 @@ const buildService = (options = {}) => {
             if (options.teachingStatusError) throw new Error('settings failed');
             return options.teachingStatus || null;
         },
+        ...(options.skillpathLoader ? { skillpathLoader: options.skillpathLoader } : {}),
         flagsLoader: async (payload) => {
             if (options.onFlags) options.onFlags(payload);
             return flags;
@@ -442,6 +443,21 @@ test('a standard with report results stays when its work does not count for the 
     const [amy] = result.cells;
     assert.equal(amy.teachingStatus.view.state, 'not_counted');
     assert.equal(amy.reported.level, 2);
+});
+
+test('a standard with free practice only is sent apart, so no result, count or level changes', async () => {
+    const answers = [{ correct: true, date: new Date() }, { correct: false, date: new Date() }];
+    const skillpathLoader = async () => new Map([['stu-1:std-1', answers], ['stu-1:std-3', answers]]);
+    const without = await buildService({ standardDocs: classStandardDocs }).getClassResults(classScope);
+    const { practiceOnly, ...result } = await buildService({ standardDocs: classStandardDocs, skillpathLoader }).getClassResults(classScope);
+
+    assert.deepEqual(result.standards, without.standards);
+    assert.deepEqual(result.standardSummaries, without.standardSummaries);
+    result.cells.forEach((cell) => { delete cell.skillpath; });
+    assert.deepEqual(result.cells, without.cells);
+    assert.deepEqual(practiceOnly.standards.map((standard) => standard.id), ['std-3']);
+    assert.deepEqual(practiceOnly.cells.map((cell) => [cell.studentId, cell.level, cell.skillpath.answered, cell.skillpath.right]), [['stu-1', 'no_evidence', 2, 1]]);
+    assert.deepEqual(without.practiceOnly, { standards: [], cells: [] });
 });
 
 test('the All standards view hands every subject standard to the evidence engine', async () => {

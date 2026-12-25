@@ -5,6 +5,7 @@ import {
   TEACHING_STATUS_ORDER,
   TEACHING_STATUS_PRESENTATION
 } from '../utils/unitResultsPresentation';
+import { FEWEST_ANSWERS } from '../utils/skillpathPractice';
 
 const LEGEND_LEVELS = [
   { level: 'met' },
@@ -94,9 +95,19 @@ const TeachingLegend = ({ t, teachingStatus }) => {
   );
 };
 
+// What a practice cell can hold. It has no levels, so no colours to explain.
+const PracticeLegend = ({ t }) => (
+  <div className="ae-legend">
+    <span className="ae-legend-item"><b><bdi dir="ltr">75% · 8</bdi></b> {t('unitResults.practice.legendPercent')}</span>
+    <span className="ae-legend-item"><b>{t('unitResults.practice.done', { count: 3 })}</b> {t('unitResults.practice.legendFew', { count: FEWEST_ANSWERS })}</span>
+    <span className="ae-legend-item"><span className="ae-need" aria-hidden="true">!</span> {t('unitResults.practice.legendNeed')}</span>
+  </div>
+);
+
 const Legend = ({ t, mode, policy, teachingStatus = null }) => {
   const bands = levelBands(policy);
   const bandValues = { developing: bands.developing, meets: bands.meets };
+  if (mode === 'practice') return <PracticeLegend t={t} />;
   if (mode !== 'reported' && teachingStatus?.enabled === true) {
     return <TeachingLegend t={t} teachingStatus={teachingStatus} />;
   }

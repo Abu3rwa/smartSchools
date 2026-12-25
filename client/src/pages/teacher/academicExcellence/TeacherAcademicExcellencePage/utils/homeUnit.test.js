@@ -61,3 +61,16 @@ test('standards nobody has worked on come from the units, and results stay as th
   assert.deepEqual(merged.standardSummaries[1].noEvidenceStudentIds, ['s1', 's2']);
   assert.equal(withUnitStandards(null, priority), null);
 });
+
+test('standards with free practice only join the list, with their practice', () => {
+  const practised = { studentId: 's1', standardId: '2', skillpath: { answered: 3, right: 1 } };
+  const outside = { studentId: 's1', standardId: '7', skillpath: { answered: 5, right: 5 } };
+  const results = {
+    students: [{ id: 's1' }], standards: [], standardSummaries: [], cells: [],
+    practiceOnly: { standards: [{ id: '2', code: 'RL.5.2' }, { id: '7', code: 'RL.5.7' }], cells: [practised, outside] }
+  };
+  const merged = withUnitStandards(results, [{ key: 'u1', standards: [{ id: '2', code: 'RL.5.2', isPriority: true }] }]);
+  assert.deepEqual(merged.standards.map(({ id, isPriority = false }) => [id, isPriority]), [['2', true], ['7', false]]);
+  assert.deepEqual(merged.cells, [practised, outside]);
+  assert.deepEqual(merged.standardSummaries.map(({ notYet, noEvidence }) => [notYet, noEvidence]), [[0, 1], [0, 1]]);
+});

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createStudentSkillsService, isFormShown, isTestShown } from '../services/studentSkillsService.js';
+import { resolveTeachingStatusSettings } from '../utils/teachingStatusSettings.js';
 
 const id = (tail) => `507f1f77bcf86cd7994390${tail}`;
 const SCHOOL = id('01');
@@ -28,7 +29,7 @@ const row = (standardId, sourceType, sourceId, percent, day, extra = {}) => ({
     date: new Date(`2026-11-${day}T08:00:00.000Z`), occasionDate: `2026-11-${day}`, ...extra
 });
 
-const build = ({ rows = [], assignments = [], entries = [], sessions = [], overrides = [], policy = {}, period = null, forms = {} } = {}) => {
+const build = ({ rows = [], assignments = [], entries = [], sessions = [], overrides = [], policy = {}, period = null, forms = {}, teachingStatus = {}, practice = new Map() } = {}) => {
     const calls = { evidence: [], filters: [] };
     const find = (rowsFound) => ({
         find: (filter) => {
@@ -56,13 +57,17 @@ const build = ({ rows = [], assignments = [], entries = [], sessions = [], overr
             return { rows: rows.filter((item) => !includes || includes(item.date)) };
         },
         policyLoader: async () => ({ levelCount: 4, meetsPercent: 80, developingPercent: 50, ...policy }),
-        teachingStatusLoader: async () => ({ basic: { standardsPeriod: 'semester' } }),
+        teachingStatusLoader: async () => ({ basic: { standardsPeriod: 'semester' }, ...teachingStatus }),
+        skillpathLoader: async () => practice,
         periodLoader: async () => ({ includes: period })
     });
     const run = (extra = {}) => service.getMySkills({
         schoolId: SCHOOL, student: { _id: STUDENT, currentClass: CLASS }, academicYear: YEAR, now: NOW, ...extra
     });
-    return { run, calls };
+    const needs = () => service.getStandardsToPractise({
+        schoolId: SCHOOL, studentId: STUDENT, classId: CLASS, subjectId: ENGLISH, academicYear: YEAR, now: NOW
+    });
+    return { run, needs, calls };
 };
 
 const testWork = (tail, visibility = 'immediate') => ({
@@ -166,6 +171,37 @@ test('form work is matched to the student\'s own answers', async () => {
     });
     assert.deepEqual(levelsOf(await build({ rows, forms: forms(grading('approved', 2)) }).run()), { 'Verb tense': 3 });
     assert.deepEqual(levelsOf(await build({ rows, forms: forms(grading('pending', null)) }).run()), {});
+});
+
+test('what to practise follows the current status, and never a hidden result', async () => {
+    const work = {
+        rows: [
+            row(id('11'), 'standards_test', id('21'), 30, '10'),
+            row(id('12'), 'standards_test', id('21'), 60, '10'),
+            row(id('13'), 'standards_test', id('21'), 95, '10'),
+            row(id('13'), 'standards_test', id('22'), 10, '20')
+        ],
+        assignments: [testWork('21'), testWork('22', 'manual_release')],
+        entries: [{ assignment: id('21'), status: 'released' }, { assignment: id('22'), status: 'submitted' }]
+    };
+    assert.deepEqual(await build(work).needs(), { notYet: [id('11')], almost: [id('12')] });
+    assert.deepEqual(await build().needs(), { notYet: [], almost: [] });
+});
+
+test('with the new scoring, what to practise is what the teacher\'s grid shows', async () => {
+    const questions = (right, total) => Array.from({ length: total }, (_, index) => ({ isCorrect: index < right, questionType: 'multiple_choice' }));
+    const quiz = (standardId, right, total) => row(standardId, 'standards_test', id('21'), (right / total) * 100, '10', { questions: questions(right, total), scoredPoints: total });
+    const rows = [quiz(id('11'), 6, 20), quiz(id('12'), 13, 20), quiz(id('13'), 0, 2)];
+    const work = { rows, assignments: [testWork('21')], entries: [{ assignment: id('21'), status: 'released' }] };
+    const settings = (value) => resolveTeachingStatusSettings({ useNewScoring: true, ...value });
+    // Two questions are too few to call the third skill "Not yet".
+    assert.deepEqual(await build({ ...work, teachingStatus: settings({}) }).needs(), { notYet: [id('11')], almost: [id('12')] });
+    // Free practice moves it only when the school counts it.
+    const answers = Array.from({ length: 20 }, () => ({ correct: true, date: new Date('2026-11-12'), questionType: 'multiple_choice' }));
+    const practice = new Map([[`${STUDENT}:${id('12')}`, answers]]);
+    assert.deepEqual((await build({ ...work, practice, teachingStatus: settings({}) }).needs()).almost, [id('12')]);
+    const counted = settings({ basic: { sources: { skillpath: true } } });
+    assert.deepEqual((await build({ ...work, practice, teachingStatus: counted }).needs()).almost, []);
 });
 
 test('only students can ask for their skill levels', async () => {

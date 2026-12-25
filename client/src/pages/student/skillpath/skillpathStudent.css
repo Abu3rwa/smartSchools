@@ -179,6 +179,7 @@
 .skp-island__scene { inline-size: 100%; max-inline-size: 190px; }
 .skp-island__scene svg { display: block; inline-size: 100%; block-size: auto; }
 .skp-island__name { display: flex; align-items: center; min-block-size: 44px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.skp-island__more { padding: 3px 12px; border-radius: 999px; background: var(--sp-switch); font-size: 0.875rem; font-weight: 700; line-height: 1.35; }
 .skp-island__word { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-block-start: auto; font-weight: 600; }
 
 .skp-goal {
@@ -338,9 +339,10 @@
   .skp-islands li { border-block-start: 1px solid var(--sp-line); }
   .skp-islands .skp-flags > span { background: var(--sp-track); }
   .skp-islands .skp-flags > .is-on { background: var(--sp-brand); }
-  .sp-page .skp-island { flex-direction: row; justify-content: space-between; gap: 14px; min-block-size: 60px; padding: 6px 0; border-radius: 0; text-align: start; }
+  .sp-page .skp-island { flex-flow: row wrap; justify-content: space-between; gap: 14px; min-block-size: 60px; padding: 6px 0; border-radius: 0; text-align: start; }
   .skp-island__scene { display: none; }
-  .skp-island__name { flex: 1; min-inline-size: 0; }
+  .skp-island__name { flex: 1 1 0; min-inline-size: 0; }
+  .skp-island__more { flex: 0 0 100%; order: 1; padding: 0; background: none; color: var(--sp-link); }
   .skp-island__word { flex: none; inline-size: 128px; align-items: stretch; gap: 5px; margin: 0; font-size: 0.875rem; }
   .skp-island .skp-flags > span { flex: 1; block-size: 10px; }
   .skp-teacher .skp-dark { inline-size: 100%; }
