@@ -131,6 +131,7 @@ const AdminAcademicExcellenceDashboard = lazy(() => import("./pages/admin/academ
 const InterventionQueuePage = lazy(() => import("./pages/interventions/InterventionQueuePage"));
 const StudentSkillsPage = lazy(() => import("./pages/student/academics/StudentSkillsPage"));
 const StudentGradesPage = lazy(() => import("./pages/student/academics/StudentGradesPage"));
+const MyGradesPage = lazy(() => import("./pages/student/academics/MyGradesPage"));
 const StudentAttendancePage = lazy(() => import("./pages/student/attendance/StudentAttendancePage"));
 const SpellingTeacherPage = lazy(() => import("./pages/spelling/SpellingTeacherPage"));
 const SpellingAudioAdminPage = lazy(() => import("./pages/spelling/SpellingAudioAdminPage"));
@@ -1420,7 +1421,7 @@ function App() {
               path="my-grades"
               element={
                 <RoleRoute roles={["student"]}>
-                  <StudentGradesPage />
+                  <MyGradesPage />
                 </RoleRoute>
               }
             />

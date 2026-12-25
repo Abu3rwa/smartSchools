@@ -1,0 +1,27 @@
+/* The banner is yellow in both themes, so these colours do not change. */
+.sp-page .sp-progress-links { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.sp-page .sp-progress-links a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-block-size: 44px;
+  padding: 0 16px;
+  border: 2px solid #0d2b45;
+  border-radius: 22px;
+  color: #0d2b45;
+  background: #ffd25e;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+}
+
+.sp-page .sp-progress-links a[aria-current='page'] { color: #ffffff; background: #0d2b45; }
+.sp-page .sp-progress-links a:focus-visible { outline-color: #0d2b45; }
+
+@media (max-width: 599px) {
+  .sp-page .sp-progress-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sp-page .sp-progress-links a { padding-inline: 6px; }
+}

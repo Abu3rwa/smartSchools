@@ -1,7 +1,9 @@
 {
   "title": {
     "myGrades": "My Grades",
-    "studentGradebook": "Student Gradebook"
+    "studentGradebook": "Student Gradebook",
+    "page": "My grades",
+    "schoolYear": "School year"
   },
   "subtitle": {
     "student": "View your grades by subject and period.",
@@ -83,7 +85,12 @@
   },
   "states": {
     "loading": "Loading grades...",
-    "empty": "No grades found for the selected filters."
+    "empty": "No grades found for the selected filters.",
+    "none": "You have no grades yet this school year.",
+    "noMatch": "No grades here. Try another subject, type or date.",
+    "failed": "Your grades did not load.",
+    "moreFailed": "More grades did not load.",
+    "retry": "Try again"
   },
   "alerts": {
     "invalidMarks": "Please enter valid marks. Marks must be between 0 and max marks.",
@@ -118,5 +125,64 @@
     "test": "Test",
     "exam": "Exam",
     "other": "Other"
+  },
+  "progressPages": {
+    "label": "My progress pages",
+    "skills": "My skills",
+    "grades": "My grades",
+    "results": "My test results",
+    "attendance": "My attendance"
+  },
+  "averages": {
+    "title": "My averages",
+    "none": "No grades",
+    "notLoaded": "Press to see",
+    "count_zero": "{{count}} grades",
+    "count_one": "{{count}} grade",
+    "count_two": "{{count}} grades",
+    "count_few": "{{count}} grades",
+    "count_many": "{{count}} grades",
+    "count_other": "{{count}} grades"
+  },
+  "dates": {
+    "choose": "Choose dates",
+    "on": "Only these dates:",
+    "from": "From {{date}}",
+    "to": "To {{date}}",
+    "clear": "Clear",
+    "clearLabel": "Clear the dates"
+  },
+  "list": {
+    "lesson": "Lesson:",
+    "lessonNumber": "Lesson {{number}}",
+    "note": "Teacher's note:",
+    "mark": "{{marks}} of {{max}}",
+    "showMore": "Show more",
+    "loadingMore": "Loading...",
+    "showing_zero": "Showing {{shown}} of {{count}} grades",
+    "showing_one": "Showing {{shown}} of {{count}} grade",
+    "showing_two": "Showing {{shown}} of {{count}} grades",
+    "showing_few": "Showing {{shown}} of {{count}} grades",
+    "showing_many": "Showing {{shown}} of {{count}} grades",
+    "showing_other": "Showing {{shown}} of {{count}} grades"
+  },
+  "reasons": {
+    "open": "See why",
+    "close": "Close",
+    "notes": "Notes from your teacher",
+    "good": "What went well",
+    "work": "What to work on",
+    "how_zero": "How you got {{count}} marks",
+    "how_one": "How you got {{count}} mark",
+    "how_two": "How you got {{count}} marks",
+    "how_few": "How you got {{count}} marks",
+    "how_many": "How you got {{count}} marks",
+    "how_other": "How you got {{count}} marks"
+  },
+  "save": {
+    "title": "Save a copy of these grades",
+    "pdf": "PDF: save a copy",
+    "word": "Word: save a copy",
+    "working": "Making your copy..."
   }
 }

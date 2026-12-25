@@ -1,7 +1,9 @@
 {
   "title": {
     "myGrades": "درجاتي",
-    "studentGradebook": "سجل درجات الطالب"
+    "studentGradebook": "سجل درجات الطالب",
+    "page": "درجاتي",
+    "schoolYear": "السنة الدراسية"
   },
   "subtitle": {
     "student": "اعرض درجاتك حسب المادة والفترة.",
@@ -83,7 +85,12 @@
   },
   "states": {
     "loading": "جارٍ تحميل الدرجات...",
-    "empty": "لا توجد درجات للفلاتر المحددة."
+    "empty": "لا توجد درجات للفلاتر المحددة.",
+    "none": "لا توجد لديك درجات بعد في هذه السنة الدراسية.",
+    "noMatch": "لا توجد درجات هنا. جرّب مادة أو نوعًا أو تاريخًا آخر.",
+    "failed": "لم يتم تحميل درجاتك.",
+    "moreFailed": "لم يتم تحميل المزيد من الدرجات.",
+    "retry": "حاول مرة أخرى"
   },
   "alerts": {
     "invalidMarks": "يرجى إدخال درجات صحيحة. يجب أن تكون الدرجة بين 0 والدرجة العظمى.",
@@ -118,5 +125,64 @@
     "test": "اختبار",
     "exam": "امتحان",
     "other": "أخرى"
+  },
+  "progressPages": {
+    "label": "صفحات تقدّمي",
+    "skills": "مهاراتي",
+    "grades": "درجاتي",
+    "results": "نتائج اختباراتي",
+    "attendance": "حضوري"
+  },
+  "averages": {
+    "title": "معدلاتي",
+    "none": "لا توجد درجات",
+    "notLoaded": "اضغط للعرض",
+    "count_zero": "لا توجد درجات",
+    "count_one": "درجة واحدة",
+    "count_two": "درجتان",
+    "count_few": "{{count}} درجات",
+    "count_many": "{{count}} درجة",
+    "count_other": "{{count}} درجة"
+  },
+  "dates": {
+    "choose": "اختر التواريخ",
+    "on": "هذه التواريخ فقط:",
+    "from": "من {{date}}",
+    "to": "إلى {{date}}",
+    "clear": "مسح",
+    "clearLabel": "مسح التواريخ"
+  },
+  "list": {
+    "lesson": "الدرس:",
+    "lessonNumber": "الدرس {{number}}",
+    "note": "ملاحظة المعلم:",
+    "mark": "{{marks}} من {{max}}",
+    "showMore": "عرض المزيد",
+    "loadingMore": "جارٍ التحميل...",
+    "showing_zero": "عرض {{shown}} من {{count}} درجة",
+    "showing_one": "عرض {{shown}} من {{count}} درجة",
+    "showing_two": "عرض {{shown}} من {{count}} درجتين",
+    "showing_few": "عرض {{shown}} من {{count}} درجات",
+    "showing_many": "عرض {{shown}} من {{count}} درجة",
+    "showing_other": "عرض {{shown}} من {{count}} درجة"
+  },
+  "reasons": {
+    "open": "اعرف السبب",
+    "close": "إغلاق",
+    "notes": "ملاحظات من معلمك",
+    "good": "ما أحسنت فيه",
+    "work": "ما تحتاج إلى تحسينه",
+    "how_zero": "كيف حصلت على 0 درجة",
+    "how_one": "كيف حصلت على درجة واحدة",
+    "how_two": "كيف حصلت على درجتين",
+    "how_few": "كيف حصلت على {{count}} درجات",
+    "how_many": "كيف حصلت على {{count}} درجة",
+    "how_other": "كيف حصلت على {{count}} درجة"
+  },
+  "save": {
+    "title": "احفظ نسخة من هذه الدرجات",
+    "pdf": "PDF: احفظ نسخة",
+    "word": "Word: احفظ نسخة",
+    "working": "جارٍ تجهيز نسختك..."
   }
 }

@@ -1,0 +1,232 @@
+/*
+ * The build can put studentPortal.css and SkillPath's .sp-page rules after this
+ * file, so every rule here names the page and wins in any order.
+ */
+.sp-page.my-grades {
+  --mg-good: #2a6b43;
+  --mg-quiz: #b0341f;
+  inline-size: 100%;
+  max-inline-size: none;
+  margin: calc(var(--spacing-md) * -1) 0 0;
+  padding: 0;
+  color: var(--sp-ink);
+}
+
+:root:not([data-theme='light']) .sp-page.my-grades {
+  --mg-good: #8fdcae;
+  --mg-quiz: #ffb4a3;
+}
+
+/* The banner is yellow in both themes, so its colours do not change. */
+.sp-page.my-grades .mg-banner { position: relative; overflow: hidden; color: #0d2b45; background: #ffd25e; }
+
+.sp-page.my-grades .mg-scene {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  inline-size: min(520px, 100vw - 800px);
+  block-size: 100%;
+  /* A narrow window cuts the hill off, so its edge fades. */
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 48px);
+  mask-image: linear-gradient(to right, transparent, #000 48px);
+}
+
+[dir='rtl'] .sp-page.my-grades .mg-scene { transform: scaleX(-1); }
+
+.sp-page.my-grades .mg-banner-body { position: relative; display: grid; gap: 6px; padding: 10px var(--sp-gutter) 14px; }
+.sp-page.my-grades .mg-banner-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 20px; }
+.sp-page.my-grades .mg-banner-title h1 { font-size: clamp(1.8rem, 3vw, 2.35rem); line-height: 1.15; }
+.sp-page.my-grades .mg-banner-title p { font-size: 1.0625rem; font-weight: 700; }
+
+.sp-page.my-grades .mg-body {
+  display: grid;
+  grid-template-areas: 'averages main' 'save main';
+  grid-template-rows: auto 1fr;
+  grid-template-columns: clamp(220px, 24vw, 300px) minmax(0, 1fr);
+  gap: 16px 40px;
+  padding: 16px var(--sp-gutter) 40px;
+}
+
+.sp-page.my-grades .mg-averages { grid-area: averages; min-inline-size: 0; }
+.sp-page.my-grades .mg-main { grid-area: main; min-inline-size: 0; }
+.sp-page.my-grades .mg-save { grid-area: save; align-self: start; }
+
+/* My averages */
+.sp-page.my-grades .mg-averages h2 { margin-block-end: 8px; font-size: 1.5rem; line-height: 1.15; }
+.sp-page.my-grades .mg-subjects { display: grid; gap: 10px; }
+
+.sp-page.my-grades .mg-subject {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding: 10px 16px 12px;
+  border: 2px solid var(--sp-line);
+  border-radius: 18px;
+  color: var(--sp-ink);
+  background: var(--sp-surface);
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+}
+
+.sp-page.my-grades .mg-subject[aria-pressed='true'] { border-color: var(--sp-brand); background: var(--sp-soft); }
+.sp-page.my-grades .mg-subject[aria-pressed='true'] .sp-bar { background: var(--sp-surface); }
+.sp-page.my-grades .mg-subject-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sp-page.my-grades .mg-subject-top bdi { min-inline-size: 0; overflow-wrap: anywhere; }
+.sp-page.my-grades :is(.mg-average, .mg-subject-text) { flex: none; font-family: var(--sp-heading); font-size: 1.05rem; line-height: 1.2; }
+.sp-page.my-grades .mg-average { font-size: 1.6rem; }
+.sp-page.my-grades .mg-averages .sp-loading { padding: 0; }
+.sp-page.my-grades .mg-subject .sp-bar { display: block; block-size: 10px; margin-block-start: 4px; }
+
+/* The same bar everywhere, also after a visit to SkillPath. */
+.sp-page.my-grades .sp-bar { border-radius: 5px; background: var(--sp-track); }
+.sp-page.my-grades .sp-bar > span { background: var(--sp-fill); }
+
+/* Types and dates */
+.sp-page.my-grades .mg-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+/* Many types wrap beside "Choose dates"; on a phone the dates go under them. */
+.sp-page.my-grades .mg-filter-row .sp-chips { flex: 1 1 400px; min-inline-size: 0; }
+
+.sp-page.my-grades .sp-chip,
+.sp-page.my-grades .mg-dates-button {
+  display: inline-block;
+  box-sizing: border-box;
+  min-block-size: 44px;
+  padding: 0 16px;
+  border: 2px solid var(--sp-field-line);
+  border-radius: 22px;
+  color: var(--sp-ink);
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sp-page.my-grades .mg-dates-button { border-radius: 14px; }
+
+.sp-page.my-grades .sp-chip[aria-pressed='true'] {
+  border-color: var(--sp-brand);
+  color: var(--sp-on-brand);
+  background: var(--sp-brand);
+}
+
+.sp-page.my-grades .mg-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 10px 14px;
+  margin-block-start: 10px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: var(--sp-soft);
+}
+
+.sp-page.my-grades .mg-dates label { min-inline-size: 0; margin: 0; color: var(--sp-ink); font-size: 0.875rem; font-weight: 700; }
+.sp-page.my-grades .mg-dates label > span { display: block; margin-block-end: 2px; }
+
+.sp-page.my-grades .mg-dates :is(select, input) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: 0 12px;
+  border: 2px solid var(--sp-field-line);
+  border-radius: 14px;
+  color: var(--sp-ink);
+  background: var(--sp-surface);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.sp-page.my-grades .mg-dates-on {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin-block-start: 10px;
+  padding: 6px 16px;
+  border-inline-start: 6px solid var(--sp-brand);
+  border-radius: 8px;
+  background: var(--sp-soft);
+}
+
+/* The list */
+.sp-page.my-grades .mg-month { margin-block-start: 12px; }
+
+.sp-page.my-grades .mg-month h2 {
+  padding-block-end: 2px;
+  border-block-end: 3px solid var(--sp-brand);
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.sp-page.my-grades .mg-grade { padding-block: 9px; border-block-end: 1px solid var(--sp-line); }
+.sp-page.my-grades .mg-grade .sp-row { flex-wrap: nowrap; padding: 0; border: 0; }
+.sp-page.my-grades .mg-grade .sp-row-main { flex: 1 1 0; }
+.sp-page.my-grades .mg-grade .sp-row-progress { flex: 0 1 170px; }
+.sp-page.my-grades .mg-type { color: var(--sp-muted); }
+.sp-page.my-grades .mg-type:is(.is-classwork, .is-daily) { color: var(--sp-link); }
+.sp-page.my-grades .mg-type.is-homework { color: var(--mg-good); }
+.sp-page.my-grades .mg-type.is-quiz { color: var(--mg-quiz); }
+.sp-page.my-grades .mg-grade .sp-row-line { overflow-wrap: anywhere; }
+.sp-page.my-grades .mg-mark { display: flex; justify-content: space-between; gap: 8px; font-size: 1rem; font-weight: 700; }
+.sp-page.my-grades .mg-row-action { flex: none; inline-size: 112px; }
+.sp-page.my-grades .mg-row-action .sp-button { padding-inline: 8px; }
+.sp-page.my-grades .mg-row-action .sp-button[aria-expanded='true'] { color: var(--sp-on-brand); background: var(--sp-brand); }
+
+/* See why */
+.sp-page.my-grades .mg-reasons { margin-block-start: 10px; padding: 12px 18px 14px; border-radius: 18px; background: var(--sp-soft); }
+.sp-page.my-grades .mg-reasons h4 { margin: 0; color: inherit; font-family: var(--sp-heading); font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
+.sp-page.my-grades .mg-reasons-lists { display: flex; flex-wrap: wrap; gap: 10px 32px; margin-block-start: 6px; }
+.sp-page.my-grades .mg-points { flex: 1 1 260px; min-inline-size: 0; }
+
+.sp-page.my-grades .mg-points :is(h5, li) { display: flex; justify-content: space-between; gap: 12px; }
+.sp-page.my-grades .mg-points h5 { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.45; }
+.sp-page.my-grades .mg-points.is-good h5 { color: var(--mg-good); }
+.sp-page.my-grades .mg-points.is-work h5 { color: var(--sp-late); }
+.sp-page.my-grades .mg-points ul { margin: 0; padding: 0; list-style: none; }
+.sp-page.my-grades .mg-points li { padding: 4px 0; border-block-start: 1px solid var(--sp-field-line); }
+.sp-page.my-grades .mg-points li > span { min-inline-size: 0; overflow-wrap: anywhere; }
+
+/* Show more, and save a copy */
+.sp-page.my-grades .mg-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-block-start: 16px; }
+.sp-page.my-grades .mg-more .sp-button { padding-inline: 24px; }
+.sp-page.my-grades .mg-more p { color: var(--sp-muted); font-weight: 700; }
+.sp-page.my-grades .mg-more p:focus { outline: none; }
+.sp-page.my-grades .mg-save { padding-block-start: 14px; border-block-start: 1px solid var(--sp-line); font-weight: 700; }
+.sp-page.my-grades .mg-save > div { display: flex; gap: 10px; margin-block: 8px 4px; }
+.sp-page.my-grades .mg-save .sp-chip { flex: 1; }
+.sp-page.my-grades .mg-save .sp-chip:disabled { opacity: 0.6; cursor: default; }
+
+@media (max-width: 899px) {
+  .sp-page.my-grades .mg-scene { display: none; }
+  .sp-page.my-grades .mg-body {
+    grid-template-areas: 'averages' 'main' 'save';
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sp-page.my-grades .mg-subjects { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+  .sp-page.my-grades .mg-save .sp-chip { max-inline-size: 200px; }
+}
+
+@media (max-width: 599px) {
+  .sp-page.my-grades .mg-subjects { grid-template-columns: minmax(0, 1fr); }
+  .sp-page.my-grades .mg-grade .sp-row { flex-wrap: wrap; }
+  .sp-page.my-grades .mg-grade .sp-row-main { flex: 1 1 100%; }
+  .sp-page.my-grades .mg-grade .sp-row-progress { flex: 1 1 130px; }
+  .sp-page.my-grades .mg-row-action:empty { display: none; }
+  .sp-page.my-grades .mg-points { flex-basis: 100%; }
+}
+
+/* Only the report goes on paper; a long list would add empty pages after it. */
+@media print {
+  .sp-page.my-grades { display: none; }
+}

@@ -2,7 +2,6 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
-import toast from 'react-hot-toast';
 import api from '../config/api';
 import { HiOutlineClipboardList } from 'react-icons/hi';
 import { selectCurrentAcademicYear } from '../store/slices/uiSlice';
@@ -13,6 +12,8 @@ import { fetchMyClasses, selectMyClasses } from '../store/slices/teacherSlice';
 import LessonPlanLinkSelector from '../components/grades/LessonPlanLinkSelector';
 import TablePagination from '../components/common/TablePagination';
 import StudentGradebookPrintReport from '../components/grades/StudentGradebookPrintReport';
+import useGradebookExport from '../hooks/useGradebookExport';
+import { gradeCategoryLabel, gradeTypeLabel } from '../utils/gradeLabels';
 import './StudentGradesPage.css';
 
 const MONTHS = [
@@ -32,12 +33,6 @@ const normalizeClassId = (value) => {
 
 const normalizeCategory = (grade = {}) => {
     return String(grade.category || grade.gradeType || 'other').trim().toLowerCase();
-};
-
-const formatDisplayText = (value, fallback = 'Other') => {
-    const normalized = String(value || '').replace(/_/g, ' ').trim();
-    if (!normalized) return fallback;
-    return normalized.replace(/\b\w/g, (character) => character.toUpperCase());
 };
 
 const formatStudentOptionLabel = (student, fallback = 'Unnamed student') => {
@@ -79,7 +74,7 @@ const summarizeBySubject = (grades = []) => {
 };
 
 const StudentGradesPage = () => {
-    const { t, i18n } = useTranslation(['studentGrades']);
+    const { t } = useTranslation(['studentGrades']);
     const navigate = useNavigate();
     const dispatch = useDispatch();
     const { studentId } = useParams();
@@ -115,8 +110,6 @@ const StudentGradesPage = () => {
     const [availableCategories, setAvailableCategories] = useState([]);
     const [availableSubjects, setAvailableSubjects] = useState([]);
     const [bySubject, setBySubject] = useState([]);
-    const [exportingFormat, setExportingFormat] = useState('');
-    const [printReport, setPrintReport] = useState(null);
 
     const pageTitle = useMemo(() => {
         if (isStudentView) {
@@ -351,133 +344,15 @@ const StudentGradesPage = () => {
     const formatDate = (d) =>
         d ? new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : t('studentGrades:common.dash');
 
-    const formatGradeType = (value) => {
-        const key = String(value || '').trim().toLowerCase();
-        if (!key) {
-            return t('studentGrades:common.notAvailable');
-        }
-
-        return t(`studentGrades:types.${key}`, {
-            defaultValue: formatDisplayText(key, t('studentGrades:common.notAvailable'))
-        });
-    };
-
-    const formatCategoryLabel = (value) => {
-        const key = String(value || '').trim().toLowerCase();
-        return t(`studentGrades:categories.${key}`, {
-            defaultValue: formatDisplayText(key, t('studentGrades:categories.other'))
-        });
-    };
-
-    const buildExportParams = (format) => {
-        const params = {
-            locale: i18n.resolvedLanguage || i18n.language || 'en'
-        };
-        if (subjectId) {
-            params.subjectId = subjectId;
-            params.subject = subjectId;
-        }
-        if (category) {
-            params.category = category;
-            params.gradeType = category;
-        }
-        if (month) params.month = month;
-        if (semester) params.semester = semester;
-        if (startDate) params.startDate = startDate;
-        if (endDate) params.endDate = endDate;
-        if (academicYear) params.academicYear = academicYear;
-        if (format) params.format = format;
-        return params;
-    };
-
-    const getExportContext = () => {
-        const selectedSubject = subjects.find((subject) => String(subject._id) === String(subjectId));
-        const periodParts = [];
-        if (academicYear) periodParts.push(`${t('studentGrades:subtitle.academicYearLabel')} ${academicYear}`);
-        if (month) periodParts.push(monthOptions.find((option) => option.value === month)?.label || month);
-        if (semester) periodParts.push(semester === '1'
-            ? t('studentGrades:filters.semester1')
-            : t('studentGrades:filters.semester2'));
-        if (startDate) periodParts.push(`${t('studentGrades:filters.startDate')}: ${startDate}`);
-        if (endDate) periodParts.push(`${t('studentGrades:filters.endDate')}: ${endDate}`);
-        if (category) periodParts.push(formatCategoryLabel(category));
-
-        return {
-            subjectName: selectedSubject?.name || t('studentGrades:filters.allSubjects'),
-            periodLabel: periodParts.join(' · ') || t('studentGrades:export.allPeriods'),
-            studentName: studentName || [user?.firstName, user?.lastName].filter(Boolean).join(' '),
-            studentNumber: studentNumber || user?.studentId || ''
-        };
-    };
-
-    const exportDocx = async () => {
-        if (loading || exportingFormat || totalItems === 0 || (!studentId && !isStudentView)) return;
-        setExportingFormat('docx');
-        try {
-            const endpoint = studentId ? `/grades/student/${studentId}` : '/grades/my-grades';
-            const response = await api.get(endpoint, {
-                params: buildExportParams('docx'),
-                responseType: 'blob'
-            });
-            const url = window.URL.createObjectURL(response.data);
-            const safeStudentName = (getExportContext().studentName || 'student')
-                .replace(/[^a-z0-9]+/gi, '-')
-                .replace(/^-|-$/g, '')
-                .toLowerCase() || 'student';
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `student-gradebook-${safeStudentName}.docx`;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
-        } catch {
-            toast.error(t('studentGrades:export.failed'));
-        } finally {
-            setExportingFormat('');
-        }
-    };
-
-    const exportPdf = async () => {
-        if (loading || exportingFormat || totalItems === 0 || (!studentId && !isStudentView)) return;
-        setExportingFormat('pdf');
-        try {
-            const endpoint = studentId ? `/grades/student/${studentId}` : '/grades/my-grades';
-            const response = await api.get(endpoint, { params: buildExportParams() });
-            const reportGrades = response.data?.data?.grades;
-            if (!Array.isArray(reportGrades)) {
-                throw new Error('Gradebook export returned an invalid grades list.');
-            }
-            setPrintReport({ ...getExportContext(), grades: reportGrades });
-        } catch {
-            toast.error(t('studentGrades:export.failed'));
-        } finally {
-            setExportingFormat('');
-        }
-    };
-
-    useEffect(() => {
-        if (!printReport) return undefined;
-        const previousTitle = document.title;
-        const safeStudentName = (printReport.studentName || 'student')
-            .replace(/[^a-z0-9]+/gi, '-')
-            .replace(/^-|-$/g, '')
-            .toLowerCase() || 'student';
-        document.title = `student-gradebook-${safeStudentName}`;
-        const afterPrint = () => {
-            document.title = previousTitle;
-            setPrintReport(null);
-        };
-        window.addEventListener('afterprint', afterPrint);
-        const firstFrame = window.requestAnimationFrame(() => {
-            window.requestAnimationFrame(() => window.print());
-        });
-        return () => {
-            window.cancelAnimationFrame(firstFrame);
-            window.removeEventListener('afterprint', afterPrint);
-            document.title = previousTitle;
-        };
-    }, [printReport]);
+    const { exportingFormat, printReport, exportPdf, exportDocx } = useGradebookExport({
+        endpoint: studentId ? `/grades/student/${studentId}` : '/grades/my-grades',
+        filters: { subjectId, category, month, semester, startDate, endDate },
+        academicYear,
+        subjectName: subjects.find((subject) => String(subject._id) === String(subjectId))?.name,
+        studentName: studentName || [user?.firstName, user?.lastName].filter(Boolean).join(' '),
+        studentNumber: studentNumber || user?.studentId || '',
+        disabled: loading || totalItems === 0 || (!studentId && !isStudentView)
+    });
 
     const handleEditStart = (grade) => {
         const linkedLessonPlanIds = Array.isArray(grade.lessonPlanIds)
@@ -639,7 +514,7 @@ const StudentGradesPage = () => {
                     >
                         <option value="">{t('studentGrades:filters.allCategories')}</option>
                         {categoryOptions.map((option) => (
-                            <option key={option} value={option}>{formatCategoryLabel(option)}</option>
+                            <option key={option} value={option}>{gradeCategoryLabel(t, option)}</option>
                         ))}
                     </select>
                 </label>
@@ -780,7 +655,7 @@ const StudentGradesPage = () => {
                                                         <tr>
                                                             <td>{formatDate(g.date)}</td>
                                                             <td>{g.subject?.name || t('studentGrades:common.dash')}</td>
-                                                            <td>{formatGradeType(g.gradeType)}</td>
+                                                            <td>{gradeTypeLabel(t, g.gradeType)}</td>
                                                             <td>
                                                                 {isEditing ? (
                                                                     <input
