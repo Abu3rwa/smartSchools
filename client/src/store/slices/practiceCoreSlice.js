@@ -20,6 +20,9 @@ export const fetchMyAssignments = createAsyncThunk(
 /** The error value when the teacher took the practice back; the page explains it. */
 export const PRACTICE_WITHDRAWN = 'PRACTICE_WITHDRAWN';
 
+/** The error value when a quick check waits for its practice; supportLock says which one. */
+export const SUPPORT_RECHECK_LOCKED = 'SUPPORT_RECHECK_LOCKED';
+
 // Student: Generate a question
 export const generateQuestion = createAsyncThunk(
     'practice/generateQuestion',
@@ -29,6 +32,10 @@ export const generateQuestion = createAsyncThunk(
             return response.data.data;
         } catch (error) {
             if (error.response?.data?.code === PRACTICE_WITHDRAWN) return rejectWithValue(PRACTICE_WITHDRAWN);
+            if (error.response?.data?.code === SUPPORT_RECHECK_LOCKED) {
+                const supportLock = error.response.data.data?.supportLock || { locked: true };
+                return rejectWithValue(SUPPORT_RECHECK_LOCKED, { supportLock });
+            }
             return rejectWithValue(error.response?.data?.message || 'Failed to load question. Please try again.');
         }
     }
@@ -68,6 +75,7 @@ const practiceCoreSlice = createSlice({
         assignmentsLoading: false,
         generating: false,
         submitting: false,
+        supportLock: null,
         error: null
     },
     reducers: {
@@ -83,6 +91,8 @@ const practiceCoreSlice = createSlice({
             state.sessionAssignment = null;
             state.suggestRemediation = false;
             state.assignmentInstructions = null;
+            state.supportLock = null;
+            state.error = null;
         },
         clearLastResult: (state) => { state.lastResult = null; }
     },
@@ -108,7 +118,11 @@ const practiceCoreSlice = createSlice({
             // Generate question
             // Keep lastResult while the next question loads so the previous
             // answer/feedback stays on screen if generation fails.
-            .addCase(generateQuestion.pending, (state) => { state.generating = true; state.error = null; })
+            .addCase(generateQuestion.pending, (state) => {
+                state.generating = true;
+                state.error = null;
+                state.supportLock = null;
+            })
             .addCase(generateQuestion.fulfilled, (state, action) => {
                 state.generating = false;
                 state.practiceStatus = action.payload.status;
@@ -127,6 +141,7 @@ const practiceCoreSlice = createSlice({
             .addCase(generateQuestion.rejected, (state, action) => {
                 state.generating = false;
                 state.error = action.payload;
+                state.supportLock = action.meta.supportLock || null;
             })
             // Submit answer
             .addCase(submitAnswer.pending, (state) => { state.submitting = true; state.error = null; })
@@ -157,6 +172,7 @@ export const selectPracticeAssignmentsLoading = (state) => state.practice?.assig
 export const selectGenerating = (state) => state.practice?.generating || false;
 export const selectSubmitting = (state) => state.practice?.submitting || false;
 export const selectPracticeError = (state) => state.practice?.error;
+export const selectPracticeSupportLock = (state) => state.practice?.supportLock || null;
 export const selectPracticeStatus = (state) => state.practice?.practiceStatus;
 export const selectPracticeSessionInfo = (state) => state.practice?.sessionInfo;
 export const selectPracticeSessionAssignment = (state) => state.practice?.sessionAssignment || null;
