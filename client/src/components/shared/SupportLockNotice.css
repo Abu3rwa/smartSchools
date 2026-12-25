@@ -1,0 +1,70 @@
+/* A next step, not an error: neutral surface, brand edge, no red. */
+.support-lock {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--spacing-sm);
+    padding: 0.75rem;
+    border: 1px solid var(--border-color);
+    border-inline-start: 3px solid var(--primary-500);
+    border-radius: var(--radius-md);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    text-align: start;
+}
+
+.support-lock-icon {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--text-secondary);
+}
+
+.support-lock-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.support-lock-text,
+.support-lock-count {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.support-lock-text {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.support-lock-count {
+    margin-top: 2px;
+    color: var(--text-secondary);
+}
+
+/* A link gets its own hover colour, which is unreadable on the button. */
+.btn.support-lock-action,
+.btn.support-lock-action:hover {
+    min-height: 44px;
+    padding: 0.5rem 1rem;
+    font-size: 0.9rem;
+    color: var(--on-accent);
+    white-space: normal;
+}
+
+.support-lock .support-lock-action {
+    margin-top: 0.75rem;
+}
+
+[dir="rtl"] .support-lock-action svg {
+    transform: scaleX(-1);
+}
+
+.support-lock--compact {
+    margin-top: 0.375rem;
+    padding: 0.5rem 0.625rem;
+}
+
+.support-lock--compact .support-lock-text {
+    font-size: 0.8125rem;
+}

@@ -4,6 +4,8 @@ import { PRACTICE_TABLE_HEADERS } from "../constants";
 import { getMasteryColor, getScheduleView, getStatusBadge } from "../utils/practiceDashboardPresentation";
 import { formatStandardName } from "../../../../../utils/standardLabel";
 import AssessmentKindBadge from "../../../../../components/shared/AssessmentKindBadge";
+import SupportLockNotice, { SupportLockAction } from "../../../../../components/shared/SupportLockNotice";
+import { getSupportLockView } from "../../../../../utils/supportLock";
 import { isHiddenStandardKind } from "../../../../../utils/assessmentKind";
 import { buildAssessmentExpectation } from "../../../../../utils/assessmentExpectation";
 
@@ -43,7 +45,8 @@ const getAssignmentViewModel = (assignment, onOpenPractice, onOpenHistory, now, 
         : t("dashboard.progress.startWhenReady");
 
   const schedule = assessmentComplete ? null : getScheduleView(assignment, now, locale);
-  const supportLocked = Boolean(assignment.supportLock?.locked);
+  const supportLock = getSupportLockView(assignment.supportLock);
+  const supportLocked = Boolean(supportLock);
 
   const actionLabel = supportLocked
     ? t("dashboard.actions.supportLocked")
@@ -77,6 +80,7 @@ const getAssignmentViewModel = (assignment, onOpenPractice, onOpenHistory, now, 
     isMastered,
     isReview,
     supportLocked,
+    canOpenSupportPractice: Boolean(supportLock?.canOpen),
   };
 };
 
@@ -96,10 +100,12 @@ const PracticeAssignmentsTable = ({ assignments, onOpenPractice, onOpenHistory }
   };
 
   const renderAction = (view, assignment) => {
+    if (view.canOpenSupportPractice) return <SupportLockAction supportLock={assignment.supportLock} />;
+
     const ActionIcon = view.actionIcon;
     const blocked = Boolean(view.schedule?.blocked) || view.supportLocked;
     const blockedTitle = view.supportLocked
-      ? t("studentPractice:dashboard.supportLockHint")
+      ? t("studentPractice:supportLock.askTeacher")
       : blocked && view.schedule
         ? t(`studentPractice:${view.schedule.key}`, view.schedule.params)
         : undefined;
@@ -113,15 +119,6 @@ const PracticeAssignmentsTable = ({ assignments, onOpenPractice, onOpenHistory }
         <ActionIcon size={16} />
         <span>{view.actionLabel}</span>
       </button>
-    );
-  };
-
-  const renderSupportLock = (view) => {
-    if (!view.supportLocked) return null;
-    return (
-      <span className="practice-schedule practice-schedule--waiting">
-        {t("studentPractice:dashboard.supportLockHint")}
-      </span>
     );
   };
 
@@ -162,7 +159,7 @@ const PracticeAssignmentsTable = ({ assignments, onOpenPractice, onOpenHistory }
                     ) : null}
                     <AssessmentKindBadge kind={assignment.assessmentKind} />
                     {renderSchedule(view)}
-                    {renderSupportLock(view)}
+                    <SupportLockNotice supportLock={assignment.supportLock} showAction={false} />
                     {renderExpectation(assignment)}
                   </div>
                 </td>
@@ -222,7 +219,7 @@ const PracticeAssignmentsTable = ({ assignments, onOpenPractice, onOpenHistory }
             </div>
 
             {renderSchedule(view)}
-            {renderSupportLock(view)}
+            <SupportLockNotice supportLock={assignment.supportLock} showAction={false} />
             {renderExpectation(assignment)}
 
             <div className="progress-cell student-first-progress">
