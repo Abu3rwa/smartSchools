@@ -1218,7 +1218,7 @@ function App() {
             />
 
             {/* Old links to the removed Social Studies pages */}
-            <Route path="social-studies/*" element={<Navigate to="/portal" replace />} />
+            <Route path="social-studies/*" element={<Navigate to="/portal/my-assignments" replace />} />
             <Route
               path="standards/gradebook"
               element={
@@ -1278,6 +1278,15 @@ function App() {
               }
             />
             <Route
+              path="my-results"
+              element={
+                <RoleRoute roles={["student"]}>
+                  <PracticeAssessmentResultsPage />
+                </RoleRoute>
+              }
+            />
+            <Route path="practice/sb-results" element={<Navigate to="/portal/my-results" replace />} />
+            <Route
               path="practice/:assignmentId"
               element={
                 <RoleRoute roles={["student"]}>
@@ -1290,14 +1299,6 @@ function App() {
               element={
                 <RoleRoute roles={["student"]}>
                   <PracticeHistoryPage />
-                </RoleRoute>
-              }
-            />
-            <Route
-              path="practice/sb-results"
-              element={
-                <RoleRoute roles={["student"]}>
-                  <PracticeAssessmentResultsPage />
                 </RoleRoute>
               }
             />

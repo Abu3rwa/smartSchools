@@ -61,7 +61,7 @@ export const SHORTCUT_CANDIDATES = [
     { path: '/portal/my-assignments', labelKey: 'myWork', roles: ['student'], section: 'learning' },
     { path: '/portal/my-skills', labelKey: 'mySkills', roles: ['student'], section: 'learning' },
     { path: '/portal/student-attendance', labelKey: 'myAttendance', roles: ['student'], section: 'learning' },
-    { path: '/portal/practice/sb-results', labelKey: 'sbResults', roles: ['student'], section: 'learning' },
+    { path: '/portal/my-results', labelKey: 'sbResults', roles: ['student'], section: 'learning' },
     { path: '/portal/reading', labelKey: 'reading', roles: ['student'], feature: 'readingAssistant', section: 'learning' },
     { path: '/portal/revision', labelKey: 'revisionPlans', roles: ['admin'], feature: 'revisionPlanning', section: 'support' },
     { path: '/portal/plp', labelKey: 'plp', roles: ['admin', 'teacher', 'department_principal', 'student'], section: 'support' },

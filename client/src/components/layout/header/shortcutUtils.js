@@ -1,3 +1,8 @@
+/** Pages that moved, so a shortcut saved under the old address keeps working. */
+const MOVED_PATHS = {
+    '/portal/practice/sb-results': '/portal/my-results'
+};
+
 export const getShortcutsStorageKey = (user) => (
     `gb:headerShortcuts:${user?.id || user?._id || user?.email || 'anonymous'}`
 );
@@ -15,7 +20,8 @@ export const normalizeShortcutPaths = ({
     const normalized = [];
     const seen = new Set();
     for (const value of rawPaths) {
-        const path = String(value || '').trim();
+        const savedPath = String(value || '').trim();
+        const path = MOVED_PATHS[savedPath] || savedPath;
         if (!path || seen.has(path) || !availablePaths.has(path)) continue;
         seen.add(path);
         normalized.push(path);

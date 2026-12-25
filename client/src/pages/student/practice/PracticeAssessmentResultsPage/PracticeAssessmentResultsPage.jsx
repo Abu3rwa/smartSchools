@@ -9,7 +9,7 @@ import PracticeAssessmentResultsErrorState from "./components/PracticeAssessment
 import "./PracticeAssessmentResultsPage.css";
 
 /**
- * SB Assessment Results page. Student role only. Route: /portal/practice/sb-results.
+ * SB Assessment Results page. Student role only. Route: /portal/my-results.
  */
 export default function PracticeAssessmentResultsPage() {
   const {

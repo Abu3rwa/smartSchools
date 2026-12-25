@@ -20,7 +20,7 @@ test('every page the old dashboard opened can still be reached from it', () => {
   const paths = studentNavLinks.map((item) => item.path);
   for (const path of [
     '/portal/my-grades', '/portal/my-assignments', '/portal/games',
-    '/portal/skillpath', '/portal/practice/sb-results', '/portal/map-test-prep/student',
+    '/portal/skillpath', '/portal/my-results', '/portal/map-test-prep/student',
     '/portal/spelling/student', '/portal/vocabulary/student', '/portal/reading', '/portal/writing',
     '/portal/tutor', '/portal/plp', '/portal/live-lessons/join',
   ]) {

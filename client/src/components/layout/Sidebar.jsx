@@ -846,7 +846,7 @@ const Sidebar = () => {
       section: "assessment",
     },
     {
-      path: "/portal/practice/sb-results",
+      path: "/portal/my-results",
       icon: NavCheckCircle,
       labelKey: "sbResults",
       roles: ["student"],

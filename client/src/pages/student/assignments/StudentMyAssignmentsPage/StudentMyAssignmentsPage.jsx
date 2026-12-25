@@ -174,7 +174,7 @@ const StudentMyAssignmentsPage = () => {
         <div aria-busy={loading}>{renderBody()}</div>
 
         <footer className="my-work-footer">
-          <Link to="/portal/practice/sb-results">{t('work.testResults')}</Link>
+          <Link to="/portal/my-results">{t('work.testResults')}</Link>
           <button type="button" onClick={reload} disabled={loading}>
             {loading ? t('work.refreshing') : t('work.refresh')}
           </button>
