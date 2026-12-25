@@ -283,7 +283,8 @@
         "small_group": "Suggested: small group",
         "whole_class": "Suggested: reteach the class"
       },
-      "empty": "Nothing needs action right now."
+      "empty": "Nothing urgent",
+      "basis": "Based on current status"
     },
     "scope": {
       "class": "Class",
@@ -292,18 +293,10 @@
     "filters": {
       "unitLabel": "Unit",
       "unitPlaceholder": "Choose a unit",
-      "currentTag": "Current unit",
-      "markingCurrent": "Saving…",
-      "markedCurrent": "Current unit updated.",
-      "markCurrentFailed": "The current unit could not be updated. Try again.",
-      "setCurrent": "Set current unit",
-      "setCurrentAction": "Set as current"
+      "currentTag": "Current unit"
     },
     "all": {
       "title": "All standards",
-      "noMapHint": "No map yet — import your curriculum map. Standards with evidence are shown below.",
-      "empty": "No standards have evidence for this class yet.",
-      "emptyHint": "Link a standards test or tag quiz questions with standards, then check back.",
       "recordHint": "This standard is in no unit, so a response can't be saved. Add it to a unit in the curriculum map.",
       "recordHintNoUnit": "Import a curriculum map to record responses."
     },
@@ -312,36 +305,29 @@
       "reportedTitle": "Reported levels by student",
       "student": "Student",
       "lowerPrecision": "Score covers the whole assessment, not one question.",
-      "metCount": "Mastered",
-      "metPercent": "% of class met",
+      "metCount": "Standards met",
       "inSupport": "In support",
-      "hideStrand": "Hide {{strand}}",
-      "scrollPrev": "Scroll to the previous strand",
-      "scrollNext": "Scroll to the next strand",
-      "metPercentHint": "Share of all students in the class who met each standard, including students not assessed yet.",
-      "metPercentCell": "{{met}} of {{total}} students met · {{assessed}} assessed",
+      "scrollPrev": "Go to the previous strand",
+      "scrollNext": "Go to the next strand",
       "metCountHint": "Standards met out of the standards this student has been assessed on.",
       "metOfAssessed": "{{met}} of {{assessed}} met",
-      "metOfAssessedLong": "{{met}} met of {{assessed}} assessed ({{total}} standards shown)",
       "openStudent": "See everything {{name}} needs",
       "there": "Meets or Exceeds",
       "thereMeets": "Meets",
       "thereOf": "{{there}} of {{total}} levels are Meets or higher",
       "thereHint": "This student's quiz levels that are Meets or higher.",
-      "therePercentHint": "Share of the quiz levels on each standard that are Meets or higher."
+      "therePercentHint": "Share of the quiz levels on each standard that are Meets or higher.",
+      "classMet": "Class met",
+      "classMetHint": "Share of the students with a result who met each standard."
     },
     "tools": {
       "filters": "Filters",
       "more": "More actions",
       "searchPlaceholder": "Search students",
-      "needsSupport": "Needs support",
-      "inSupport": "In support only",
-      "statusLabel": "Filter by status",
-      "statusAll": "All statuses",
       "sortLabel": "Sort students",
       "sortName": "Name (A–Z)",
-      "sortMastered": "Most mastered",
-      "sortSupport": "Most not yet",
+      "sortMastered": "Strongest first",
+      "sortSupport": "Needs most help first",
       "strands": "Strands",
       "showAllStrands": "Show all strands",
       "exportCsv": "Export CSV",
@@ -358,17 +344,19 @@
       "filtersOn_two": "Filters, {{count}} on",
       "filtersOn_few": "Filters, {{count}} on",
       "filtersOn_many": "Filters, {{count}} on",
-      "filtersOn_other": "Filters, {{count}} on"
+      "filtersOn_other": "Filters, {{count}} on",
+      "resetFilters": "Reset filters"
     },
     "mode": {
       "label": "Level view",
       "currentShort": "Current status",
       "reported": "Reported level",
       "reportedCaption": "Reported level · for the academic year",
-      "currentExplain": "Current status: is the student secure right now? Uses their latest work of any kind.",
-      "reportedExplain": "Reported level: the level for the report card. Uses only work that counts toward the year.",
+      "currentExplain": "uses the latest work of any kind. It shows only standards with evidence in this period.",
+      "reportedExplain": "is the level for the report card. It shows only standards with quiz results, or other work your school counts, in this period.",
       "bands": "Report levels: Beginning below {{developing}}% · Developing {{developing}}% to below {{meets}}% · Meets {{meets}}% or more · Exceeds: a perfect test or a teacher score of 4.",
-      "exact": "The whole number is the level. The decimals show how close the student is to the next one: 2.34 is still Developing."
+      "exact": "The whole number is the level. The decimals show how close the student is to the next one: 2.34 is still Developing.",
+      "about": "About these levels"
     },
     "levels": {
       "met": "Met",
@@ -474,8 +462,6 @@
       "groupLabel": "Response for {{code}}",
       "title": "What to do",
       "hint": "This only saves your plan. The standard stays in the list until you give practice or teach it again.",
-      "hintLine": "Click a standard's code to choose a response: move on, support, or reteach.",
-      "hintNarrow": "Open Responses to choose a response for each standard.",
       "openFor": "Choose a response for {{code}}",
       "moveOn": "Move on",
       "support": "Move on + support some students",
@@ -739,7 +725,6 @@
       "ageWeeksShort": "{{count}}w",
       "sourcesOf": "{{used}} of {{requested}} sources",
       "sourcesLabel": "Sources counted",
-      "sourcesShort": "Sources",
       "sourcesOption": "Last {{count}}",
       "sourcesHint": "Changes what you see only. Support rounds use the school's setting.",
       "trend": "Score over time",
@@ -785,19 +770,12 @@
         "there": "of quiz levels are Meets or Exceeds",
         "thereMeets": "of quiz levels are Meets",
         "none": "No quiz levels in this period yet",
-        "noneHint": "Levels appear here after the first quiz is marked.",
         "count_zero": "{{there}} of {{count}} levels",
         "count_one": "{{there}} of {{count}} level",
         "count_two": "{{there}} of {{count}} levels",
         "count_few": "{{there}} of {{count}} levels",
         "count_many": "{{there}} of {{count}} levels",
-        "count_other": "{{there}} of {{count}} levels",
-        "tooFew_zero": "Only {{count}} levels so far. Too few to show a class level.",
-        "tooFew_one": "Only {{count}} level so far. Too few to show a class level.",
-        "tooFew_two": "Only {{count}} levels so far. Too few to show a class level.",
-        "tooFew_few": "Only {{count}} levels so far. Too few to show a class level.",
-        "tooFew_many": "Only {{count}} levels so far. Too few to show a class level.",
-        "tooFew_other": "Only {{count}} levels so far. Too few to show a class level."
+        "count_other": "{{there}} of {{count}} levels"
       },
       "current": {
         "there": "of results show the standard is met",
@@ -807,20 +785,15 @@
         "count_two": "{{there}} of {{count}} results",
         "count_few": "{{there}} of {{count}} results",
         "count_many": "{{there}} of {{count}} results",
-        "count_other": "{{there}} of {{count}} results",
-        "tooFew_zero": "Only {{count}} results so far. Too few to show a class level.",
-        "tooFew_one": "Only {{count}} result so far. Too few to show a class level.",
-        "tooFew_two": "Only {{count}} results so far. Too few to show a class level.",
-        "tooFew_few": "Only {{count}} results so far. Too few to show a class level.",
-        "tooFew_many": "Only {{count}} results so far. Too few to show a class level.",
-        "tooFew_other": "Only {{count}} results so far. Too few to show a class level."
+        "count_other": "{{there}} of {{count}} results"
       },
       "standards_zero": "{{count}} standards",
       "standards_one": "{{count}} standard",
       "standards_two": "{{count}} standards",
       "standards_few": "{{count}} standards",
       "standards_many": "{{count}} standards",
-      "standards_other": "{{count}} standards"
+      "standards_other": "{{count}} standards",
+      "few": "There are few results so far, so read this with care."
     },
     "practiceOnly": {
       "show": "Show them",
@@ -854,6 +827,24 @@
       "questions_many": "{{count}} questions",
       "questions_other": "{{count}} questions",
       "joined": "{{done}}, {{how}}"
+    },
+    "nothing": {
+      "reported": {
+        "full_year": "No quiz results this year yet",
+        "semester_1": "No quiz results in Semester 1 yet",
+        "semester_2": "No quiz results in Semester 2 yet"
+      },
+      "current": {
+        "full_year": "No evidence this year yet",
+        "semester_1": "No evidence in Semester 1 yet",
+        "semester_2": "No evidence in Semester 2 yet"
+      }
+    },
+    "cell": {
+      "met": "Met",
+      "almost": "Almost",
+      "notYet": "Not yet",
+      "early": "Early"
     }
   },
   "responses": {

@@ -7,7 +7,8 @@ import {
   buildStrands,
   latestResultDates,
   levelOrder,
-  standardIdsWithResults,
+  shownStandardIds,
+  statusTally,
   strandOf
 } from './gridView.js';
 
@@ -78,7 +79,7 @@ test('footer stats use the server summaries, not the filtered rows', () => {
   assert.equal(first.percent, 67);
 });
 
-test('filters: hidden strand, strand filter, support only, status', () => {
+test('filters: hidden strand and strand filter', () => {
   const noL = buildGridRows({
     students, standards, cells, summaryMap: summaries,
     hiddenStrands: new Set(['L'])
@@ -89,16 +90,6 @@ test('filters: hidden strand, strand filter, support only, status', () => {
     students, standards, cells, summaryMap: summaries, strandFilter: 'RI'
   });
   assert.deepEqual(onlyRI.visibleStandards.map((standard) => standard.id), ['s3']);
-
-  const support = buildGridRows({
-    students, standards, cells, summaryMap: summaries, needsSupportOnly: true
-  });
-  assert.deepEqual(support.rows.map((row) => row.student.id), ['st1']);
-
-  const notYet = buildGridRows({
-    students, standards, cells, summaryMap: summaries, statusFilter: 'not_yet'
-  });
-  assert.deepEqual(notYet.rows.map((row) => row.student.id), ['st1']);
 });
 
 test('sorting by name, mastered count and a single standard', () => {
@@ -121,19 +112,6 @@ test('rows carry the open-cycle support marker per visible standard', () => {
   assert.deepEqual(bilal.support[1], { outcome: 'met_after_support' });
   assert.equal(bilal.support[0], null);
   assert.equal(view.rows.every((row) => row.support.length === standards.length), true);
-});
-
-test('in support only keeps students with a visible marked cell', () => {
-  const supportByCell = new Map([['st1:s2', { outcome: null }]]);
-  const support = buildGridRows({
-    students, standards, cells, summaryMap: summaries, supportByCell, inSupportOnly: true
-  });
-  assert.deepEqual(support.rows.map((row) => row.student.id), ['st1']);
-
-  const hiddenStrand = buildGridRows({
-    students, standards, cells, summaryMap: summaries, supportByCell, inSupportOnly: true, hiddenStrands: new Set(['RL'])
-  });
-  assert.deepEqual(hiddenStrand.rows, []);
 });
 
 test('buildCsv quotes names and adds a BOM', () => {
@@ -162,19 +140,53 @@ test('each row counts the standards the student was assessed on, and each column
   assert.equal(theme.percent, 33);
 });
 
-test('standards nobody has a result for can be left out of the grid', () => {
-  const shown = buildGridRows({ students, standards, cells, hideEmpty: true });
-  assert.deepEqual(shown.visibleStandards.map((standard) => standard.id), ['s1', 's2']);
-  assert.deepEqual(shown.visibleStrands.map((strand) => strand.key), ['RL']);
-  assert.equal(shown.allStrands.length, 3);
-  assert.equal(shown.rows[0].cells.length, 2);
-  assert.equal(buildGridRows({ students, standards, cells }).visibleStandards.length, 4);
+const result = (standardId, level, reported, extra = {}) => ({ studentId: 'st1', standardId, level, reported, ...extra });
+const quiz = (level) => ({ level, overridden: false, basis: { percent: 60 } });
+const none = { level: null, overridden: false, basis: null };
+const idsIn = (mode, list) => [...shownStandardIds(list, mode)];
+
+test('each view shows only standards at least one student has a result on', () => {
+  const list = [
+    result('s1', 'met', quiz(3)),
+    result('s2', 'not_yet', none),
+    result('s3', 'no_evidence', none),
+    result('s3', 'no_evidence', none, { studentId: 'st2' }),
+    result('s4', 'insufficient', none)
+  ];
+  assert.deepEqual(idsIn('reported', list), ['s1'], 'practice only is not a report result');
+  assert.deepEqual(idsIn('current', list), ['s1', 's2', 's4'], 'no work at all is never shown');
+  assert.deepEqual(idsIn('reported', []), []);
 });
 
-test('a report level alone keeps a standard on screen', () => {
-  const reported = [{ studentId: 'st1', standardId: 's3', level: 'no_evidence', reported: { level: 2 } }];
-  assert.deepEqual([...standardIdsWithResults(reported)], ['s3']);
-  assert.equal(standardIdsWithResults([{ standardId: 's4', level: 'no_evidence', reported: { level: null } }]).size, 0);
+test('one result is enough, and the other students show a dash', () => {
+  const list = [result('s1', 'no_evidence', none), result('s1', 'not_yet', quiz(1), { studentId: 'st2' })];
+  assert.deepEqual(idsIn('reported', list), ['s1']);
+  assert.deepEqual(idsIn('current', list), ['s1']);
+});
+
+test('a level set by hand is not a result unless there is work behind it', () => {
+  assert.deepEqual(idsIn('reported', [result('s1', 'met', { ...none, level: 3, overridden: true })]), []);
+  assert.deepEqual(idsIn('reported', [result('s1', 'met', { ...quiz(3), overridden: true })]), ['s1']);
+});
+
+test('free practice does not show a standard, and work the school leaves out is no evidence', () => {
+  const free = result('s1', 'no_evidence', none, { skillpath: { answered: 9, right: 8 } });
+  const leftOut = result('s2', 'met', quiz(3), { teachingStatus: { view: { state: 'not_counted' } } });
+  assert.deepEqual(idsIn('current', [free, leftOut]), []);
+  assert.deepEqual(idsIn('reported', [free, leftOut]), ['s2']);
+});
+
+test('a dash is never counted as zero', () => {
+  assert.deepEqual(statusTally([{ level: 'met' }, { level: 'not_yet' }, { level: 'no_evidence' }, null]), { there: 1, total: 2, percent: 50 });
+  assert.equal(statusTally([{ level: 'no_evidence' }]).total, 0);
+});
+
+test('most help first and strongest first follow the view, with students without results last', () => {
+  const orderOf = (options) => buildGridRows({ students, standards, cells, ...options }).rows.map((row) => row.student.id);
+  assert.deepEqual(orderOf({ sortKey: 'support' }), ['st1', 'st2', 'st3']);
+  assert.deepEqual(orderOf({ sortKey: 'mastered' }), ['st2', 'st1', 'st3']);
+  const levels = [['st1', 4], ['st2', 1], ['st3', 2]].map(([studentId, level]) => ({ studentId, standardId: 's1', reported: quiz(level) }));
+  assert.deepEqual(orderOf({ cells: levels, mode: 'reported', sortKey: 'standard:s1' }), ['st2', 'st3', 'st1']);
 });
 
 test('the newest result date is found per standard', () => {

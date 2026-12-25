@@ -3,7 +3,7 @@
   --ae-edge-gap: 10px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--ae-edge-gap);
   /* .page-content is a wrapping flex row; without this the page sizes to the
      grid's content, centers itself and clips the header and the student
      column off both edges. */
@@ -18,6 +18,10 @@
   margin-inline: calc(var(--ae-edge-gap) - var(--spacing-xl));
 }
 
+.impersonation-banner ~ .page-content .teacher-academic-excellence-page {
+  height: calc(100dvh - var(--header-height) - var(--banner-height) - 2 * var(--ae-edge-gap));
+}
+
 .teacher-academic-excellence-page > * {
   min-width: 0;
 }
@@ -27,7 +31,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--ae-edge-gap);
 }
 
 .ae-page-head h1 {
@@ -115,7 +119,7 @@
 }
 
 .teacher-ae-tab.active {
-  color: var(--primary);
+  color: var(--text-accent);
   border-bottom-color: var(--primary);
 }
 
@@ -920,7 +924,7 @@
 
 /* ── Unit results ────────────────────────────── */
 .unit-results-star {
-  color: var(--primary);
+  color: var(--text-accent);
   margin-inline-end: 0.2rem;
   vertical-align: middle;
 }
@@ -1961,15 +1965,13 @@
   color: var(--text-secondary);
 }
 
-/* ── Start here menu ─────────────────────────── */
-/* ── Toolbar (title · scope · tools in one row) ─ */
+/* ── The header row: one line of equal controls ─ */
 .ae-toolbar {
   display: flex;
-  align-items: center;
+  flex: 0 0 auto;
   flex-wrap: wrap;
-  gap: 0.25rem;
-  min-height: 32px;
-  padding: 0 0.1rem;
+  align-items: center;
+  gap: var(--ae-gap);
 }
 
 /* Read by screen readers and printed; the class selects name the screen. */
@@ -1983,114 +1985,168 @@
   white-space: nowrap;
 }
 
-.ae-toolbar-scope {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  flex: 0 1 auto;
-  min-width: 0;
+.ae-toolbar label {
+  margin: 0;
 }
 
-.ae-select {
-  height: 32px;
-  max-width: 8.5rem;
-  padding: 0 0.35rem;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
+.ae-control {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: auto;
+  height: var(--ae-control-h);
+  padding: 0 var(--ae-control-pad);
+  border: 1px solid var(--border-color-hover);
+  border-radius: 8px;
   background: var(--bg-card);
   color: var(--text-primary);
   font: inherit;
-  font-size: 0.76rem;
+  font-size: var(--ae-control-font);
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.ae-select:hover {
-  border-color: var(--border-color-hover);
+.ae-control:hover:not(:disabled) {
+  background: var(--bg-card-hover);
 }
 
-.ae-select:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
-}
-
-.ae-select:disabled {
+.ae-control:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
 
-/* The global `select` rule is full width; header selects fit their content. */
-.ae-toolbar-scope .ae-select,
-.ae-sources-field .ae-compact-select {
-  width: auto;
+.ae-control:focus-visible,
+.ae-control:focus-within {
+  outline: 2px solid var(--text-accent);
+  outline-offset: 1px;
 }
 
-.ae-mode-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  flex: 0 0 auto;
+.ae-toolbar > select.ae-control {
+  max-width: 15rem;
+  text-overflow: ellipsis;
 }
 
-.ae-mode-info {
-  display: inline-flex;
-  align-items: center;
-  color: var(--text-muted);
-  font-size: 16px;
-  cursor: help;
+.ae-control.is-icon {
+  width: var(--ae-control-h);
+  padding: 0;
+  font-size: 18px;
 }
 
-.ae-mode-info:hover {
+.ae-control.is-quiet {
   color: var(--text-secondary);
 }
 
-.ae-tool-btn {
-  height: 32px;
-  padding: 0 0.45rem;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
+/* The one orange button in the row. */
+.ae-control.is-start,
+.ae-control.is-start:hover:not(:disabled) {
+  border-color: #f59e0b;
+  background: #f59e0b;
+  color: #1a1206;
+  font-weight: 700;
+}
+
+.ae-start-count {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #1a1206;
+  color: #fbbf24;
+  font-size: 11.5px;
+  line-height: 1.2;
+}
+
+.ae-summary-percent {
+  color: var(--mastery-mastered);
+}
+
+.ae-period,
+.ae-view {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
+
+.ae-switch {
+  display: flex;
+  flex: 1 1 auto;
+  height: var(--ae-control-h);
+  overflow: hidden;
+  border: 1px solid var(--border-color-hover);
+  border-radius: 8px;
   background: var(--bg-card);
-  color: var(--text-primary);
+}
+
+.ae-switch button {
+  flex: 1 1 auto;
+  padding: 0 var(--ae-control-pad);
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
   font: inherit;
-  font-size: 0.72rem;
+  font-size: var(--ae-control-font);
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
 }
 
-.ae-tool-btn:hover:not(:disabled) {
-  background: var(--bg-card-hover);
-  border-color: var(--border-color-hover);
+.ae-switch button:hover {
+  color: var(--text-primary);
 }
 
-.ae-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
+.ae-switch button[aria-pressed="true"] {
+  background: var(--text-primary);
+  color: var(--bg-card);
+}
+
+.ae-switch button:focus-visible {
+  outline: 2px solid var(--text-accent);
+  outline-offset: -3px;
+}
+
+.ae-search {
+  flex: 1 1 var(--ae-search-w);
+  min-width: 0;
+  justify-content: flex-start;
+  color: var(--text-secondary);
+  cursor: text;
+}
+
+.ae-search svg {
+  flex: 0 0 auto;
+}
+
+.ae-search input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
   padding: 0;
-  font-size: 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  outline: none;
+  text-overflow: ellipsis;
 }
 
-.ae-icon-btn.active {
-  border-color: var(--primary);
-  color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 12%, transparent);
+.ae-search input::placeholder {
+  color: var(--text-secondary);
 }
 
-.ae-tool-btn:focus-visible,
-.ae-chip-btn:focus-visible,
-.ae-menu-trigger:focus-visible,
-.ae-menu-action:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
+.ae-menu-badge {
+  min-width: 18px;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: var(--text-primary);
+  color: var(--bg-card);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
 }
 
-.ae-tool-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* ── Surface + tools row ──────────────────────── */
+/* ── The grid fills the rest of the window ─────── */
 .ae-surface {
   flex: 1 1 auto;
   min-height: 0;
@@ -2103,60 +2159,216 @@
   overflow: hidden;
 }
 
-.ae-search {
+/* ── What opens from the header row ───────────── */
+.ae-menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+/* The gap above the panel belongs to it, so the mouse can cross it. */
+.ae-menu-drop {
+  position: absolute;
+  top: 100%;
+  inset-inline-end: 0;
+  z-index: 40;
+  padding-top: 8px;
+}
+
+.ae-menu-panel {
   display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  flex: 1 1 80px;
-  min-width: 80px;
-  max-width: 180px;
-  height: 32px;
-  padding: 0 0.45rem;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  background: var(--surface-bg);
-  color: var(--text-muted);
-  font-size: 0.75rem;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  padding: 14px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-color-hover);
+  border-radius: 10px;
+  background: var(--bg-card);
+  box-shadow: var(--shadow-lg);
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: normal;
 }
 
-.ae-search:focus-within {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--focus-ring);
-}
-
-.ae-search input {
-  flex: 1 1 auto;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 0.75rem;
+.ae-menu-panel:focus {
   outline: none;
 }
 
-.ae-search input::placeholder {
-  color: var(--text-muted);
+.ae-menu-panel p {
+  margin: 0;
 }
 
-.ae-chip-btn {
-  height: 32px;
-  padding: 0 0.45rem;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
+.ae-menu-panel b,
+.ae-menu-panel legend {
+  color: var(--text-primary);
+}
+
+.ae-info-panel { width: 340px; }
+.ae-filter-panel { width: 320px; }
+.ae-summary-panel { width: 410px; }
+.ae-start-panel { width: 440px; gap: 4px; padding: 10px; }
+.ae-more-panel { width: 230px; gap: 2px; padding: 6px; }
+
+.ae-menu-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.ae-more-panel .ae-menu-field {
+  padding: 8px 10px;
+  border-top: 1px solid var(--border-color);
+}
+
+.ae-menu-field .ae-control {
+  width: 100%;
   background: var(--surface-bg);
-  color: var(--text-secondary);
+}
+
+.ae-menu-btn {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
   font: inherit;
-  font-size: 0.72rem;
-  font-weight: 600;
-  white-space: nowrap;
+  text-align: start;
   cursor: pointer;
 }
 
-.ae-chip-btn.active {
-  background: color-mix(in srgb, var(--status-warning) 16%, transparent);
-  border-color: var(--status-warning);
-  color: var(--status-warning);
+.ae-menu-btn:hover:not(:disabled),
+.ae-start-item:hover {
+  background: var(--bg-card-hover);
+}
+
+.ae-menu-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ae-menu-btn:focus-visible,
+.ae-start-item:focus-visible {
+  outline: 2px solid var(--text-accent);
+  outline-offset: -2px;
+}
+
+.ae-strand-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ae-strand-list legend {
+  margin-bottom: 4px;
+  padding: 0;
+}
+
+.ae-strand-list label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.ae-strand-list input {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.ae-strand-list small {
+  color: var(--text-secondary);
+}
+
+.ae-summary-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ae-summary-head > strong {
+  color: var(--mastery-mastered);
+  font-size: 38px;
+  line-height: 1;
+}
+
+.ae-summary-head span {
+  display: block;
+}
+
+.ae-summary-counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ae-summary-counts li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ae-summary-counts b {
+  margin-inline-start: auto;
+}
+
+.ae-start-basis {
+  padding: 2px 8px 4px;
+  font-size: 12px;
+}
+
+.ae-start-item {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ae-start-name,
+.ae-start-name > * {
+  display: block;
+  min-width: 0;
+}
+
+.ae-start-code {
+  overflow-wrap: anywhere;
+}
+
+.ae-start-action {
+  max-width: 116px;
+  color: var(--text-accent);
+  font-weight: 700;
+  text-align: end;
 }
 
 .ae-compact-select {
@@ -2175,199 +2387,6 @@
 .ae-compact-select:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 1px;
-}
-
-.ae-menu {
-  position: relative;
-}
-
-.ae-menu-trigger {
-  display: flex;
-  align-items: center;
-  gap: 0.2rem;
-  height: 32px;
-  padding: 0 0.4rem;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: var(--surface-bg);
-  color: var(--text-secondary);
-  font-size: 0.72rem;
-  font-weight: 600;
-  list-style: none;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.ae-menu-trigger::-webkit-details-marker {
-  display: none;
-}
-
-.ae-menu-trigger::after {
-  content: '▾';
-  font-size: 0.65rem;
-}
-
-.ae-menu[open] .ae-menu-trigger {
-  border-color: var(--border-color-hover);
-  color: var(--text-primary);
-}
-
-.ae-menu-panel {
-  position: absolute;
-  top: calc(100% + 4px);
-  inset-inline-start: 0;
-  z-index: 40;
-  min-width: 12rem;
-  max-height: 15rem;
-  overflow: auto;
-  padding: 0.3rem;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: var(--bg-card);
-  box-shadow: var(--shadow-lg);
-}
-
-.ae-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.25rem 0.35rem;
-  border-radius: 4px;
-  font-size: 0.8rem;
-  color: var(--text-primary);
-  cursor: pointer;
-}
-
-.ae-menu-item:hover {
-  background: var(--bg-card-hover);
-}
-
-.ae-menu-count {
-  margin-inline-start: auto;
-  color: var(--text-muted);
-  font-size: 0.7rem;
-}
-
-.ae-menu-action {
-  width: 100%;
-  margin-top: 0.25rem;
-  padding: 0.35rem;
-  border: none;
-  border-top: 1px solid var(--border-color);
-  background: transparent;
-  color: var(--primary);
-  font: inherit;
-  font-size: 0.78rem;
-  font-weight: 600;
-  text-align: start;
-  cursor: pointer;
-}
-
-.ae-menu-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 0.25rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--primary) 16%, transparent);
-  color: var(--primary);
-  font-size: 0.65rem;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.ae-menu-btn {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  padding: 0.35rem 0.45rem;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 0.78rem;
-  text-align: start;
-  cursor: pointer;
-}
-
-.ae-menu-btn:hover:not(:disabled) {
-  background: var(--bg-card-hover);
-}
-
-.ae-menu-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.ae-menu-btn.is-active {
-  color: var(--primary);
-  font-weight: 600;
-}
-
-.ae-menu-btn:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: -2px;
-}
-
-.ae-menu-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.25rem 0.35rem;
-  font-size: 0.7rem;
-  color: var(--text-secondary);
-}
-
-.ae-menu-field .ae-compact-select {
-  width: 100%;
-  max-width: none;
-}
-
-.ae-menu-section {
-  margin-top: 0.25rem;
-  padding-top: 0.25rem;
-  border-top: 1px solid var(--border-color);
-}
-
-.ae-menu-section-title {
-  display: block;
-  padding: 0.2rem 0.35rem;
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: var(--text-muted);
-}
-
-.ae-filter-panel {
-  width: min(16rem, calc(100vw - 24px));
-  max-height: 20rem;
-}
-
-.ae-more-panel {
-  min-width: 11rem;
-}
-
-.ae-menu-end .ae-menu-panel {
-  inset-inline-start: auto;
-  inset-inline-end: 0;
-}
-
-.ae-icon-btn.ae-menu-trigger {
-  width: 32px;
-  padding: 0;
-  justify-content: center;
-}
-
-.ae-icon-btn.ae-menu-trigger::after {
-  content: none;
-}
-
-.ae-tools-legend {
-  margin-inline-start: auto;
 }
 
 .ae-legend {
@@ -2432,12 +2451,17 @@
 
 /* ── Grid shell: the only scroll container ────── */
 .ae-page {
-  --ae-student-w: 200px;
+  --ae-gap: 7px;
+  --ae-control-h: 38px;
+  --ae-control-pad: 10px;
+  --ae-control-font: 13px;
+  --ae-search-w: 130px;
+  --ae-student-w: 196px;
   --ae-standard-w: 92px;
-  --ae-met-w: 72px;
-  --ae-row-h: 36px;
-  --ae-group-h: 24px;
-  --ae-code-h: 56px;
+  --ae-practice-w: 148px;
+  --ae-met-w: 92px;
+  --ae-head-h: 78px;
+  --ae-row-h: 38px;
 }
 
 .ae-grid-region {
@@ -2485,19 +2509,23 @@
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
-  width: max-content;
+  width: 100%;
+  min-width: calc(
+    var(--ae-student-w) + var(--ae-met-w)
+    + var(--ae-practice, 0) * var(--ae-practice-w)
+    + var(--ae-standards, 0) * var(--ae-standard-w)
+  );
   font-size: 0.875rem;
   color: var(--text-primary);
 }
 
 .ae-col-student { width: var(--ae-student-w); }
-.ae-col-standard { width: var(--ae-standard-w); }
 .ae-col-met { width: var(--ae-met-w); }
-.ae-col-practice { width: 128px; }
+.ae-col-practice { width: var(--ae-practice-w); }
 
 /* Free practice sits beside the status and is never part of it. */
 .ae-practice-col {
-  padding: 4px 10px;
+  padding: 2px 10px;
   background: color-mix(in srgb, #f59e0b 7%, var(--bg-card));
   border-bottom: 1px solid var(--border-color);
   border-inline-start: 1px solid var(--border-color);
@@ -2507,25 +2535,25 @@
 }
 
 .ae-grid thead .ae-practice-col {
-  top: 0;
-  z-index: 3;
-  padding-bottom: 4px;
   background: color-mix(in srgb, #f59e0b 12%, var(--bg-card));
-  font-size: 0.68rem;
-  vertical-align: bottom;
+  text-align: center;
 }
 
 .ae-practice-col.is-none { color: var(--text-secondary); }
 .ae-practice-done { display: block; font-weight: 600; }
 .ae-practice-how { display: block; color: var(--text-secondary); }
 .ae-practice-how::first-letter { text-transform: uppercase; }
-.ae-card-practice, .ae-practice-note { margin: 0; color: var(--text-secondary); font-size: 0.82rem; }
-.ae-practice-note { max-width: 80ch; margin-block-start: 10px; }
+.ae-card-practice { margin: 0; color: var(--text-secondary); font-size: 0.82rem; }
 .unit-results-chip-practice { font-weight: 500; opacity: 0.85; }
 
-/* Two-row sticky header + sticky student/met columns all in CSS. */
+/* The header row, names, totals and class row stay in place, all in CSS. */
 .ae-grid thead th {
   position: sticky;
+  top: 0;
+  height: var(--ae-head-h);
+  letter-spacing: normal;
+  text-transform: none;
+  vertical-align: middle;
   background: var(--bg-card);
   border-bottom: 1px solid var(--border-color);
   font-size: 0.75rem;
@@ -2534,65 +2562,14 @@
   z-index: 3;
 }
 
-.ae-group-head {
-  top: 0;
-  height: var(--ae-group-h);
-  padding: 0 0.25rem;
-  vertical-align: middle;
-  text-align: start;
-  border-inline-end: 1px solid var(--border-color);
-  z-index: 4;
-}
-
-.ae-group-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  max-width: 100%;
-  padding: 0 0.2rem;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 0.64rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
-}
-
-.ae-group-toggle:hover {
-  color: var(--text-primary);
-}
-
-.ae-group-toggle:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
-}
-
-.ae-group-count {
-  flex: 0 0 auto;
-  padding: 0 0.3rem;
-  border-radius: 999px;
-  background: var(--surface-bg);
-  color: var(--text-muted);
-  font-size: 0.62rem;
-}
-
 .ae-col-head {
-  top: var(--ae-group-h);
-  height: var(--ae-code-h);
   padding: 0;
   text-align: center;
-  white-space: normal;
-  overflow: hidden;
-  vertical-align: middle;
-  font-size: 0.66rem;
-  border-bottom: 1px solid var(--border-color);
+}
+
+/* A thin line where a new strand begins. */
+.ae-grid .is-strand-start {
+  border-inline-start: 1px solid color-mix(in srgb, var(--text-secondary) 60%, transparent);
 }
 
 .ae-col-decide {
@@ -2600,10 +2577,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   width: 100%;
-  height: 100%;
-  padding: 2px 3px;
+  height: calc(var(--ae-head-h) - 1px);
+  padding: 4px 5px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -2616,7 +2593,7 @@
 }
 
 .ae-col-decide:hover {
-  color: var(--primary);
+  color: var(--text-accent);
   text-decoration: underline;
 }
 
@@ -2629,7 +2606,7 @@
   max-width: 100%;
   overflow: hidden;
   color: var(--text-primary);
-  font-size: 0.78rem;
+  font-size: 13px;
   font-weight: 700;
   line-height: 1.2;
   text-overflow: ellipsis;
@@ -2638,17 +2615,18 @@
 
 .ae-col-name {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   max-width: 100%;
   overflow: hidden;
+  font-size: 11px;
   font-weight: 500;
   line-height: 1.2;
   overflow-wrap: break-word;
 }
 
 .ae-col-head.is-priority .ae-col-code {
-  color: var(--primary);
+  color: var(--text-accent);
 }
 
 .ae-star {
@@ -2657,15 +2635,8 @@
   vertical-align: 1px;
 }
 
-.ae-corner {
-  top: 0;
+.ae-grid thead .ae-student-col {
   z-index: 6;
-  vertical-align: bottom;
-  text-align: start;
-  padding: 0 8px 4px;
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
 }
 
 .ae-student-col {
@@ -2684,6 +2655,7 @@
 
 .ae-student-name {
   display: block;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2723,11 +2695,41 @@
 }
 
 .ae-grid thead .ae-met-col {
-  top: 0;
   z-index: 5;
-  vertical-align: bottom;
-  padding-bottom: 4px;
-  font-size: 0.68rem;
+}
+
+/* It sits in the last header cell, so it never covers a score. */
+.ae-next-strand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 28px;
+  margin: 0 auto 5px;
+  border: 1px solid var(--text-accent);
+  border-radius: 999px;
+  background: var(--bg-card);
+  color: var(--text-accent);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.ae-next-strand:hover {
+  background: var(--bg-card-hover);
+}
+
+.ae-next-strand:focus-visible {
+  outline: 2px solid var(--text-accent);
+  outline-offset: 2px;
+}
+
+.ae-next-strand.is-back svg,
+[dir="rtl"] .ae-next-strand:not(.is-back) svg {
+  transform: scaleX(-1);
+}
+
+[dir="rtl"] .ae-next-strand.is-back svg {
+  transform: none;
 }
 
 .ae-met-value {
@@ -2749,6 +2751,7 @@
 
 /* ── Cells ───────────────────────────────────── */
 .ae-grid tbody td.ae-cell {
+  position: relative;
   height: var(--ae-row-h);
   padding: 0;
   text-align: center;
@@ -2756,20 +2759,15 @@
   cursor: pointer;
 }
 
-.ae-cell-symbol {
-  font-size: 0.82rem;
-  font-weight: 600;
-  line-height: 1;
-}
 
 .ae-cell-support {
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  margin-inline-end: 2px;
+  position: absolute;
+  top: 4px;
+  inset-inline-start: 4px;
+  width: 6px;
+  height: 6px;
   border-radius: 999px;
-  background: var(--primary);
-  vertical-align: super;
+  background: var(--text-accent);
 }
 
 .ae-cell:focus-visible {
@@ -2824,31 +2822,35 @@
 
 .ae-cell-inner {
   display: inline-flex;
-  flex-direction: column;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: baseline;
   justify-content: center;
-  gap: 2px;
+  gap: 2px 5px;
   max-width: 100%;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
-.ae-cell-caption {
-  max-width: 64px;
-  overflow: hidden;
-  font-size: 0.54rem;
+.ae-cell-value {
+  font-size: 15px;
   font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0.01em;
-  text-overflow: ellipsis;
+}
+
+.ae-cell-note {
+  font-size: 11.5px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
-.ae-cell-caption.is-provisional { color: var(--text-secondary); }
-.ae-cell-caption.is-confirm { color: var(--status-warning); }
-.ae-cell-caption.is-overridden { color: var(--primary); }
-.ae-cell-caption.is-percent { color: var(--text-secondary); font-weight: 600; font-variant-numeric: tabular-nums; }
-/* "Teacher score" is longer than the column; two small lines instead of a cut word. */
-.ae-cell-caption.is-teacher { color: var(--text-secondary); white-space: normal; text-align: center; }
+.ae-cell-mark {
+  flex: 1 0 100%;
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.ae-cell-mark.is-confirm { color: var(--status-warning); }
+.ae-cell-mark.is-overridden { color: var(--text-accent); }
 
 .ae-report-basis {
   margin-top: 6px;
@@ -2910,24 +2912,24 @@
 .ae-grid tfoot td {
   position: sticky;
   bottom: 0;
-  height: 32px;
+  height: 48px;
   padding: 0 2px;
   text-align: center;
   background: var(--bg-card);
   border-top: 1px solid var(--border-color);
   color: var(--text-secondary);
-  font-size: 0.7rem;
-  font-weight: 600;
+  font-size: 0.8rem;
+  font-weight: 700;
   z-index: 2;
 }
 
 .ae-grid tfoot .ae-foot-label {
+  letter-spacing: normal;
+  text-transform: none;
   inset-inline-start: 0;
   z-index: 4;
   text-align: start;
   padding: 0 8px;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
 }
 
 .ae-grid tfoot .ae-met-col {
@@ -2936,70 +2938,6 @@
 
 .ae-foot-stat:hover {
   color: var(--text-primary);
-}
-
-/* ── Edge fades + strand arrows ──────────────── */
-.ae-fade {
-  position: absolute;
-  top: 0;
-  bottom: 12px;
-  width: 26px;
-  z-index: 8;
-  pointer-events: none;
-}
-
-.ae-fade.start {
-  inset-inline-start: 0;
-  background: linear-gradient(to right, var(--bg-card), transparent);
-}
-
-.ae-fade.end {
-  inset-inline-end: 0;
-  background: linear-gradient(to left, var(--bg-card), transparent);
-}
-
-[dir="rtl"] .ae-fade.start {
-  background: linear-gradient(to left, var(--bg-card), transparent);
-}
-
-[dir="rtl"] .ae-fade.end {
-  background: linear-gradient(to right, var(--bg-card), transparent);
-}
-
-.ae-scroll-arrow {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 9;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  background: var(--bg-card);
-  color: var(--text-secondary);
-  box-shadow: var(--shadow-sm);
-  cursor: pointer;
-}
-
-.ae-scroll-arrow.start { inset-inline-start: 6px; }
-.ae-scroll-arrow.end { inset-inline-end: 6px; }
-
-.ae-scroll-arrow:hover {
-  border-color: var(--border-color-hover);
-  color: var(--text-primary);
-}
-
-.ae-scroll-arrow:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
-[dir="rtl"] .ae-scroll-arrow svg {
-  transform: scaleX(-1);
 }
 
 /* ── Empty / error / loading states ──────────── */
@@ -3033,10 +2971,6 @@
   color: var(--mastery-at-risk);
 }
 
-.ae-state-sources {
-  flex: 0 0 auto;
-  padding: 0 0.75rem 0.75rem;
-}
 
 .ae-skeleton {
   flex: 1 1 auto;
@@ -3180,7 +3114,7 @@
 
 .ae-chip-marker.is-provisional { color: var(--text-secondary); }
 .ae-chip-marker.is-confirm { color: var(--status-warning); }
-.ae-chip-marker.is-overridden { color: var(--primary); }
+.ae-chip-marker.is-overridden { color: var(--text-accent); }
 
 .ae-chip-support {
   display: inline-block;
@@ -3454,24 +3388,30 @@ body.ae-drawer-open .messages-fab {
 }
 
 /* ── Responsive ──────────────────────────────── */
-@media (max-width: 1500px) {
-  .ae-tools-legend {
-    display: none;
+@media (max-width: 1340px) {
+  .ae-page {
+    --ae-gap: 5px;
+    --ae-control-pad: 7px;
+    --ae-control-font: 12px;
+    --ae-search-w: 84px;
+  }
+
+  .ae-control {
+    gap: 5px;
+  }
+
+  .ae-toolbar > select.ae-control {
+    max-width: 9.5rem;
   }
 }
 
-@media (max-width: 1024px) {
-  .ae-toolbar {
-    flex-wrap: wrap;
-  }
-
-  .ae-select {
-    max-width: 8.5rem;
-  }
-
+@media (max-width: 1120px) {
   .ae-page {
-    --ae-student-w: 176px;
-    --ae-standard-w: 84px;
+    --ae-search-w: 72px;
+  }
+
+  .ae-toolbar > select.ae-control {
+    max-width: 8rem;
   }
 }
 
@@ -3491,23 +3431,29 @@ body.ae-drawer-open .messages-fab {
     margin-bottom: 0;
   }
 
-  .ae-toolbar {
-    flex-wrap: wrap;
+  .ae-page {
+    --ae-control-h: 44px;
+    --ae-control-pad: 5px;
+    --ae-control-font: 13px;
   }
 
-  .ae-toolbar-scope {
-    flex: 1 1 100%;
-  }
-
-  .ae-select {
-    max-width: none;
+  .ae-toolbar > select.ae-control,
+  .ae-period {
     flex: 1 1 6rem;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .ae-period select,
+  .ae-view,
+  .ae-search {
+    flex: 1 1 100%;
     min-width: 0;
   }
 
-  .ae-search {
-    flex: 1 1 100%;
-    max-width: none;
+  .ae-menu-btn,
+  .ae-strand-list label {
+    min-height: 44px;
   }
 
   .ae-surface {
@@ -3525,12 +3471,6 @@ body.ae-drawer-open .messages-fab {
     min-height: 0;
     padding: 0;
     overflow: visible;
-  }
-
-  .ae-tools-legend {
-    display: flex;
-    flex-basis: 100%;
-    margin-inline-start: 0;
   }
 }
 
@@ -3583,17 +3523,11 @@ body.ae-focus-mode .teacher-academic-excellence-page {
   .sidebar,
   .header,
   .bg-grid-inset,
-  .ae-toolbar-scope,
-  .ae-period-switch,
-  .ae-sources-field,
-  .ae-overview,
-  .ae-results-head,
-  .ae-search,
+  .ae-control,
+  .ae-period,
+  .ae-view,
   .ae-menu,
-  .ae-tools-legend,
-  .ae-tool-btn,
-  .ae-fade,
-  .ae-scroll-arrow {
+  .ae-next-strand {
     display: none !important;
   }
 
@@ -3635,6 +3569,7 @@ body.ae-focus-mode .teacher-academic-excellence-page {
 
   .ae-grid {
     width: 100%;
+    min-width: 0;
     font-size: 9pt;
   }
 
@@ -3676,7 +3611,6 @@ body.ae-focus-mode .teacher-academic-excellence-page {
 .ae-chip.is-almost { color: var(--mastery-developing); background: var(--mastery-developing-bg); }
 .ae-legend-item.is-almost .ae-legend-dot { background: var(--mastery-developing-bg); color: var(--mastery-developing); }
 
-.ae-cell-caption.is-practice,
 .ae-chip-marker.is-practice,
 .ae-legend-tag.is-practice { color: var(--text-secondary); }
 
@@ -3688,12 +3622,6 @@ body.ae-focus-mode .teacher-academic-excellence-page {
 /* New scoring (Academic Excellence plan): 0-4 score cells, early read,
    faded old work and the sources dropdown. Only used when the school turns
    the new scoring on. */
-.ae-cell.is-score .ae-cell-score {
-  font-variant-numeric: tabular-nums;
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-
 .ae-cell.tone-early,
 .ae-chip.tone-early {
   color: var(--text-secondary);
@@ -3707,7 +3635,6 @@ body.ae-focus-mode .teacher-academic-excellence-page {
   opacity: 0.5;
 }
 
-.ae-cell-caption.is-age,
 .ae-chip-marker.is-age {
   color: var(--text-secondary);
   font-weight: 600;
@@ -3723,14 +3650,6 @@ body.ae-focus-mode .teacher-academic-excellence-page {
   opacity: 0.5;
 }
 
-.ae-sources-field {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.72rem;
-  white-space: nowrap;
-  color: var(--text-secondary);
-}
 /* Text buttons: a student's name in the grid, and the show/hide line above it. */
 .ae-text-btn {
   padding: 0;
@@ -3781,23 +3700,7 @@ tbody .ae-student-col {
   padding: 0;
 }
 
-.ae-empty-note {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.75rem;
-  margin: 0;
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-}
-
-.ae-empty-note .ae-text-btn {
-  min-height: 32px;
-  color: var(--text-accent);
-}
-
 @media (max-width: 768px) {
-  .ae-empty-note .ae-text-btn,
   .ae-student-card-name.ae-text-btn {
     min-height: 44px;
   }
@@ -3814,115 +3717,10 @@ tbody .ae-student-col {
   font-size: 0.8rem;
 }
 
-.ae-current-unit .ae-compact-select {
-  width: 100%;
-  max-width: 15rem;
-}
-
-/* ── One choice of a few, all in view ─────────── */
-.ae-switch {
-  display: inline-flex;
-  flex: 0 0 auto;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: var(--surface-bg);
-}
-
-.ae-switch button {
-  min-height: 28px;
-  padding: 0 0.6rem;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 0.76rem;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.ae-switch button:hover {
-  color: var(--text-primary);
-}
-
-.ae-switch button[aria-pressed="true"] {
-  background: var(--text-primary);
-  color: var(--bg-card);
-}
-
-.ae-switch button:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
-}
-
-/* ── Class summary and Start here ─────────────── */
-.ae-overview {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: 6px;
-  flex: 0 0 auto;
-}
-
-.ae-overview-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding: 8px 12px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
-}
-
-.ae-overview-panel h2 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 10px;
-  margin: 0;
-  font-size: 0.86rem;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.ae-overview-panel h2 small {
-  font-size: 0.72rem;
-  font-weight: 400;
-  color: var(--text-secondary);
-}
-
-.ae-overview-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-size: 0.82rem;
-  color: var(--text-secondary);
-}
-
-.ae-overview-line b {
-  color: var(--text-primary);
-}
-
-.ae-overview-line small {
-  display: block;
-  font-size: 0.74rem;
-}
-
-.ae-overview-percent {
-  color: var(--text-primary);
-  font-size: 1.7rem;
-  font-weight: 700;
-  line-height: 1;
-}
-
 .ae-level-bar {
   display: flex;
   gap: 2px;
-  height: 10px;
+  height: 12px;
   overflow: hidden;
   border-radius: 999px;
   background: var(--surface-bg);
@@ -3937,100 +3735,10 @@ tbody .ae-student-col {
 .ae-level-bar > .tone-beginning,
 .ae-overview-dot.tone-beginning { background: var(--mastery-at-risk); }
 
-.ae-overview-counts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.76rem;
-  color: var(--text-secondary);
-}
-
-.ae-overview-counts li {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.ae-overview-counts b {
-  color: var(--text-primary);
-}
-
 .ae-overview-dot {
   width: 10px;
   height: 10px;
   border-radius: 3px;
-}
-
-.ae-start-cards {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  flex: 1 1 auto;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ae-start-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 4px;
-  width: 100%;
-  height: 100%;
-  min-height: 44px;
-  padding: 7px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: var(--surface-bg);
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 0.76rem;
-  line-height: 1.3;
-  text-align: start;
-  cursor: pointer;
-}
-
-.ae-start-card:hover {
-  border-color: var(--primary);
-}
-
-.ae-start-card:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
-}
-
-.ae-start-card b,
-.ae-start-card-title {
-  color: var(--text-primary);
-}
-
-.ae-start-card-title {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: break-word;
-}
-
-/* ── The grid's own header ────────────────────── */
-.ae-results-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 16px;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--border-color);
-}
-
-.ae-results-notes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 20px;
 }
 
 .ae-foot-bar {
@@ -4046,77 +3754,4 @@ tbody .ae-student-col {
   display: block;
   height: 100%;
   background: var(--mastery-mastered);
-}
-
-/* A short window scrolls instead of squeezing the grid to a few rows. */
-@media (min-width: 769px) {
-  .teacher-academic-excellence-page {
-    min-height: 560px;
-  }
-}
-
-/* Focus mode is for the grid alone. */
-body.ae-focus-mode .ae-overview {
-  display: none;
-}
-
-@media (max-width: 1100px) {
-  .ae-overview {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  }
-
-  .ae-overview-panel {
-    padding-inline: 10px;
-  }
-
-  .ae-start-cards {
-    gap: 6px;
-  }
-
-  .ae-start-card {
-    padding-inline: 8px;
-  }
-
-  .ae-overview-line b {
-    font-size: 0.78rem;
-  }
-
-  .ae-overview-panel h2 small {
-    display: none;
-  }
-}
-
-@media (min-width: 769px) and (max-width: 1100px) {
-  .ae-period-switch button {
-    padding-inline: 0.35rem;
-  }
-
-  .ae-search {
-    max-width: 104px;
-  }
-
-  .ae-toolbar-scope .ae-select {
-    max-width: 118px;
-  }
-}
-
-@media (max-width: 768px) {
-  .ae-overview,
-  .ae-start-cards {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ae-switch {
-    flex: 1 1 auto;
-  }
-
-  .ae-switch button {
-    flex: 1 1 auto;
-    min-height: 40px;
-  }
-
-  .ae-results-head {
-    padding: 6px 0;
-    border-bottom: 0;
-  }
 }

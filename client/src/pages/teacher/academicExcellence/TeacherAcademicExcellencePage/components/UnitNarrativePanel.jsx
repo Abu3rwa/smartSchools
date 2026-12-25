@@ -191,7 +191,7 @@ const UnitNarrativePanel = ({
             currentUnitKey={currentUnitKey}
             onChange={setUnitKey}
             label={t('unitResults.filters.unitLabel')}
-            className="ae-select"
+            className="ae-compact-select"
             disabled={Boolean(acceptBusy || polishBusy || savingId || printingId)}
           />
         </label>

@@ -13,9 +13,8 @@ const ResultsToolbar = ({
     <header className="ae-toolbar">
       <h1 className="ae-page-title">{title}</h1>
 
-      <div className="ae-toolbar-scope">
         <select
-          className="ae-select"
+          className="ae-control"
           value={selectedClassId}
           onChange={(event) => onSelectClass(event.target.value)}
           aria-label={t('screen.classLabel')}
@@ -30,7 +29,7 @@ const ResultsToolbar = ({
         </select>
 
         <select
-          className="ae-select"
+          className="ae-control"
           value={selectedSubjectId}
           onChange={(event) => onSelectSubject(event.target.value)}
           aria-label={t('screen.subjectLabel')}
@@ -41,7 +40,6 @@ const ResultsToolbar = ({
             <option key={option.id} value={option.id}>{option.name}</option>
           ))}
         </select>
-      </div>
 
       {children}
     </header>

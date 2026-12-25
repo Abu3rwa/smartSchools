@@ -1,356 +1,148 @@
-import { useEffect, useState } from 'react';
-import {
-  HiOutlineDotsVertical,
-  HiSearch
-} from 'react-icons/hi';
-import {
-  VIEW_SOURCE_OPTIONS
-} from '../utils/unitResultsPresentation';
-import Legend from './Legend';
-import UnitSelect from './UnitSelect';
-import PeriodButtons from '../../../../../components/common/PeriodButtons';
+import { HiOutlineDotsVertical, HiSearch } from 'react-icons/hi';
+import { VIEW_SOURCE_OPTIONS } from '../utils/unitResultsPresentation';
+import ClassSummaryMenu from './ClassSummaryMenu';
+import LevelInfo from './LevelInfo';
+import StartHereMenu from './StartHereMenu';
+import ToolMenu from './ToolMenu';
+import PeriodSelect from '../../../../../components/common/PeriodSelect';
 
-const STATUS_LEVELS = [
-  ['met', 'met'],
-  ['not_yet', 'notYet'],
-  ['no_evidence', 'noEvidence']
+const VIEWS = [
+  ['current', 'unitResults.mode.currentShort'],
+  ['reported', 'unitResults.mode.reported']
 ];
 
-// With the new scoring switch on, Approaching has its own filter.
-const TEACHING_STATUS_LEVELS = [
-  ['met', 'met'],
-  ['approaching', 'approaching'],
-  ['not_yet', 'notYet'],
-  ['no_evidence', 'noEvidence']
-];
-
-const closeDetails = (event) => {
-  event.currentTarget.closest('details')?.removeAttribute('open');
-};
-
-// Other screens, such as the dashboard, work with the class's current unit. The
-// grid shows all standards whichever unit this is.
-const CurrentUnitPicker = ({ t, units, unitKey = '', busy, onSet }) => {
-  const [picked, setPicked] = useState(unitKey);
+const FiltersMenu = ({ t, sortKey, onSortChange, strands, hiddenStrands, onToggleStrand, onReset }) => {
+  const active = (sortKey === 'name' ? 0 : 1) + (strands.some((strand) => hiddenStrands.includes(strand.key)) ? 1 : 0);
   return (
-    <div className="ae-menu-section ae-current-unit">
-      <span className="ae-menu-section-title">{t('unitResults.filters.setCurrent')}</span>
-      <UnitSelect
-        t={t}
-        units={units}
-        value={picked}
-        currentUnitKey={unitKey}
-        onChange={setPicked}
-        label={t('unitResults.filters.setCurrent')}
-        placeholder={t('unitResults.filters.unitPlaceholder')}
-        disabled={busy}
-      />
-      <button
-        type="button"
-        className="ae-menu-action"
-        onClick={() => onSet(picked)}
-        disabled={busy || !picked || picked === unitKey}
-      >
-        {busy ? t('unitResults.filters.markingCurrent') : t('unitResults.filters.setCurrentAction')}
-      </button>
-    </div>
+    <ToolMenu
+      label={(
+        <>
+          {t('unitResults.tools.filters')}
+          {active > 0 && <span className="ae-menu-badge" aria-hidden="true">{active}</span>}
+        </>
+      )}
+      ariaLabel={active > 0 ? t('unitResults.tools.filtersOn', { count: active }) : undefined}
+      panelLabel={t('unitResults.tools.filters')}
+      panelClass="ae-filter-panel"
+    >
+      <label className="ae-menu-field">
+        <span>{t('unitResults.tools.sortLabel')}</span>
+        <select className="ae-control" value={sortKey} onChange={(event) => onSortChange(event.target.value)}>
+          <option value="name">{t('unitResults.tools.sortName')}</option>
+          <option value="support">{t('unitResults.tools.sortSupport')}</option>
+          <option value="mastered">{t('unitResults.tools.sortMastered')}</option>
+          {strands.map((strand) => (
+            <optgroup key={strand.key} label={strand.key}>
+              {strand.standards.map((standard) => (
+                <option key={standard.id} value={`standard:${standard.id}`}>{standard.code || standard.name}</option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </label>
+      {strands.length > 0 && (
+        <fieldset className="ae-strand-list">
+          <legend>{t('unitResults.tools.strands')}</legend>
+          {strands.map((strand) => (
+            <label key={strand.key}>
+              <input type="checkbox" checked={!hiddenStrands.includes(strand.key)} onChange={() => onToggleStrand(strand.key)} />
+              {strand.key}
+              <small>{strand.standards.length}</small>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <button type="button" className="ae-control" onClick={onReset}>{t('unitResults.tools.resetFilters')}</button>
+    </ToolMenu>
   );
 };
 
-const GridTools = ({
-  t,
-  mode,
-  period,
-  onPeriodChange,
-  showMode,
-  onResponses,
-  responsesDisabled,
-  onSummaryList,
-  currentUnit = null,
-  onRefresh,
-  refreshing,
-  onGuide,
-  focusMode,
-  onToggleFocus,
-  query,
-  onQueryChange,
-  needsSupportOnly,
-  onToggleNeedsSupport,
-  inSupportOnly,
-  onToggleInSupport,
-  statusFilter,
-  onStatusFilter,
-  sortKey,
-  onSortChange,
-  allStrands,
-  hiddenStrands,
-  onToggleStrand,
-  onShowAllStrands,
-  onExport,
-  onPrint,
-  actionsDisabled,
-  policy,
-  teachingStatus = null,
-  onViewSourcesChange
-}) => {
-  const reportedMode = mode === 'reported';
-  const teachingOn = teachingStatus?.enabled === true;
-  const showSourcesDropdown = teachingOn && !reportedMode
-    && teachingStatus?.dropdown?.enabled !== false && typeof onViewSourcesChange === 'function';
-  const focusLabel = focusMode
-    ? t('unitResults.tools.exitFocusMode')
-    : t('unitResults.tools.focusMode');
-  // Reported level has no status filters, so only its hidden strands count there.
-  const activeFilters = (reportedMode ? [] : [statusFilter !== 'all', needsSupportOnly, inSupportOnly]).filter(Boolean).length
-    + allStrands.filter((strand) => hiddenStrands.includes(strand.key)).length;
-
-  useEffect(() => {
-    const clampPanels = () => {
-      const margin = 8;
-      const viewport = window.innerWidth;
-      document.querySelectorAll('details.ae-menu[open] > .ae-menu-panel').forEach((panel) => {
-        panel.style.transform = '';
-        const rect = panel.getBoundingClientRect();
-        let shift = 0;
-        if (rect.right > viewport - margin) shift = viewport - margin - rect.right;
-        if (rect.left + shift < margin) shift = margin - rect.left;
-        if (shift) panel.style.transform = `translateX(${shift}px)`;
-      });
-    };
-    const handleMenuEvent = (event) => {
-      if (event.type === 'toggle') {
-        clampPanels();
-        return;
-      }
-      const openMenus = document.querySelectorAll('details.ae-menu[open]');
-      if (!openMenus.length) return;
-      if (event.type === 'keydown') {
-        if (event.key === 'Escape') {
-          openMenus.forEach((menu) => menu.removeAttribute('open'));
-        }
-        return;
-      }
-      let closed = false;
-      openMenus.forEach((menu) => {
-        if (!menu.contains(event.target)) {
-          menu.removeAttribute('open');
-          closed = true;
-        }
-      });
-      if (!closed) clampPanels();
-    };
-    document.addEventListener('click', handleMenuEvent);
-    document.addEventListener('keydown', handleMenuEvent);
-    document.addEventListener('toggle', handleMenuEvent, true);
-    window.addEventListener('resize', clampPanels);
-    return () => {
-      document.removeEventListener('click', handleMenuEvent);
-      document.removeEventListener('keydown', handleMenuEvent);
-      document.removeEventListener('toggle', handleMenuEvent, true);
-      window.removeEventListener('resize', clampPanels);
-    };
-  }, []);
-
-  return (
-    <>
-    {showMode && (
+const MoreMenu = ({ t, actions, teachingStatus, onViewSourcesChange }) => (
+  <ToolMenu
+    label={<HiOutlineDotsVertical aria-hidden="true" />}
+    ariaLabel={t('unitResults.tools.more')}
+    title={t('unitResults.tools.more')}
+    buttonClass="is-icon"
+    panelLabel={t('unitResults.tools.more')}
+    panelClass="ae-more-panel"
+  >
+    {(close) => (
       <>
-        <PeriodButtons className="ae-switch ae-period-switch" value={period} onChange={onPeriodChange} />
-        {showSourcesDropdown && (
-          <label className="ae-sources-field" title={t('unitResults.teaching.sourcesHint')}>
-            <span>{t('unitResults.teaching.sourcesShort')}</span>
+        {actions.filter(({ run }) => run).map(({ key, label, run, ...rest }) => (
+          <button key={key} type="button" className="ae-menu-btn" onClick={() => { close(); run(); }} {...rest}>{label}</button>
+        ))}
+        {onViewSourcesChange && (
+          <label className="ae-menu-field" title={t('unitResults.teaching.sourcesHint')}>
+            <span>{t('unitResults.teaching.sourcesLabel')}</span>
             <select
-              className="ae-compact-select"
+              className="ae-control"
               value={String(teachingStatus.viewSources || teachingStatus.dropdown?.defaultSources || 2)}
               onChange={(event) => onViewSourcesChange(Number(event.target.value))}
-              aria-label={t('unitResults.teaching.sourcesLabel')}
             >
               {VIEW_SOURCE_OPTIONS.map((value) => (
-                <option key={value} value={String(value)}>
-                  {t('unitResults.teaching.sourcesOption', { count: value })}
-                </option>
+                <option key={value} value={String(value)}>{t('unitResults.teaching.sourcesOption', { count: value })}</option>
               ))}
             </select>
           </label>
         )}
       </>
     )}
+  </ToolMenu>
+);
 
-    <label className="ae-search">
-      <HiSearch aria-hidden="true" />
-      <input
-        type="search"
-        value={query}
-        onChange={(event) => onQueryChange(event.target.value)}
-        placeholder={t('unitResults.tools.searchPlaceholder')}
-        aria-label={t('unitResults.tools.searchPlaceholder')}
-      />
-    </label>
+/** The header row after the class and subject: what the grid shows, and everything that opens from it. */
+const GridTools = ({
+  t,
+  mode,
+  onModeChange,
+  period,
+  onPeriodChange,
+  policy,
+  teachingStatus = null,
+  onViewSourcesChange,
+  query,
+  onQueryChange,
+  filters,
+  summary,
+  levelCount,
+  startHere,
+  onOpenStandard,
+  actions
+}) => {
+  const countsSources = mode !== 'reported' && teachingStatus?.enabled === true && teachingStatus.dropdown?.enabled !== false;
+  return (
+    <>
+      <PeriodSelect hideLabel className="ae-period" selectClassName="ae-control" value={period} onChange={onPeriodChange} />
 
-    <details className="ae-menu ae-filter-menu">
-      <summary
-        className="ae-menu-trigger"
-        aria-label={activeFilters > 0 ? t('unitResults.tools.filtersOn', { count: activeFilters }) : undefined}
-      >
-        {t('unitResults.tools.filters')}
-        {activeFilters > 0 && <span className="ae-menu-badge">{activeFilters}</span>}
-      </summary>
-      <div className="ae-menu-panel ae-filter-panel">
-        {!reportedMode && (
-          <label className="ae-menu-field">
-            <span>{t('unitResults.tools.statusLabel')}</span>
-            <select
-              className="ae-compact-select"
-              value={statusFilter}
-              onChange={(event) => onStatusFilter(event.target.value)}
-              aria-label={t('unitResults.tools.statusLabel')}
-            >
-              <option value="all">{t('unitResults.tools.statusAll')}</option>
-              {(teachingOn ? TEACHING_STATUS_LEVELS : STATUS_LEVELS).map(([value, key]) => (
-                <option key={value} value={value}>{t(`unitResults.levels.${key}`)}</option>
-              ))}
-            </select>
-          </label>
-        )}
-
-        <label className="ae-menu-field">
-          <span>{t('unitResults.tools.sortLabel')}</span>
-          <select
-            className="ae-compact-select"
-            value={sortKey}
-            onChange={(event) => onSortChange(event.target.value)}
-            aria-label={t('unitResults.tools.sortLabel')}
-          >
-            <option value="name">{t('unitResults.tools.sortName')}</option>
-            {!reportedMode && <option value="mastered">{t('unitResults.tools.sortMastered')}</option>}
-            {!reportedMode && <option value="support">{t('unitResults.tools.sortSupport')}</option>}
-            {allStrands.map((strand) => (
-              <optgroup key={strand.key} label={strand.key}>
-                {strand.standards.map((standard) => (
-                  <option key={standard.id} value={`standard:${standard.id}`}>
-                    {standard.code || standard.name}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </label>
-
-        {!reportedMode && (
-          <label className="ae-menu-item">
-            <input
-              type="checkbox"
-              checked={needsSupportOnly}
-              onChange={onToggleNeedsSupport}
-            />
-            <span>{t('unitResults.tools.needsSupport')}</span>
-          </label>
-        )}
-
-        {!reportedMode && (
-          <label className="ae-menu-item">
-            <input
-              type="checkbox"
-              checked={inSupportOnly}
-              onChange={onToggleInSupport}
-            />
-            <span>{t('unitResults.tools.inSupport')}</span>
-          </label>
-        )}
-
-        <div className="ae-menu-section">
-          <span className="ae-menu-section-title">{t('unitResults.tools.strands')}</span>
-          {allStrands.map((strand) => (
-            <label key={strand.key} className="ae-menu-item">
-              <input
-                type="checkbox"
-                checked={!hiddenStrands.includes(strand.key)}
-                onChange={() => onToggleStrand(strand.key)}
-              />
-              <span>{strand.key}</span>
-              <span className="ae-menu-count">{strand.standards.length}</span>
-            </label>
+      <div className="ae-view">
+        <div className="ae-switch" role="group" aria-label={t('unitResults.mode.label')}>
+          {VIEWS.map(([value, labelKey]) => (
+            <button key={value} type="button" aria-pressed={mode === value} onClick={() => onModeChange(value)}>{t(labelKey)}</button>
           ))}
-          <button type="button" className="ae-menu-action" onClick={onShowAllStrands}>
-            {t('unitResults.tools.showAllStrands')}
-          </button>
         </div>
+        <LevelInfo t={t} mode={mode} policy={policy} teachingStatus={teachingStatus} />
       </div>
-    </details>
 
-    <details className="ae-menu ae-menu-end ae-more-menu">
-      <summary
-        className="ae-menu-trigger ae-icon-btn"
-        aria-label={t('unitResults.tools.more')}
-        title={t('unitResults.tools.more')}
-      >
-        <HiOutlineDotsVertical aria-hidden="true" />
-      </summary>
-      <div className="ae-menu-panel ae-more-panel">
-        <button
-          type="button"
-          className="ae-menu-btn"
-          onClick={(event) => { closeDetails(event); onResponses(); }}
-          disabled={responsesDisabled}
-        >
-          {t('unitResults.tools.responses')}
-        </button>
-        {onSummaryList && (
-          <button
-            type="button"
-            className="ae-menu-btn"
-            onClick={(event) => { closeDetails(event); onSummaryList(); }}
-          >
-            {t('narrative.open')}
-          </button>
-        )}
-        <button
-          type="button"
-          className="ae-menu-btn"
-          onClick={(event) => { closeDetails(event); onRefresh(); }}
-          disabled={refreshing}
-        >
-          {t('unitResults.refresh')}
-        </button>
-        <button
-          type="button"
-          className="ae-menu-btn"
-          onClick={(event) => { closeDetails(event); onGuide(); }}
-        >
-          {t('guide.open')}
-        </button>
-        <button
-          type="button"
-          className="ae-menu-btn"
-          onClick={(event) => { closeDetails(event); onExport(); }}
-          disabled={actionsDisabled || reportedMode}
-          title={reportedMode ? t('unitResults.tools.exportCurrentOnly') : undefined}
-        >
-          {t('unitResults.tools.exportCsv')}
-        </button>
-        <button
-          type="button"
-          className="ae-menu-btn"
-          onClick={(event) => { closeDetails(event); onPrint(); }}
-          disabled={actionsDisabled}
-        >
-          {t('unitResults.tools.print')}
-        </button>
-        <button
-          type="button"
-          className={`ae-menu-btn${focusMode ? ' is-active' : ''}`}
-          onClick={(event) => { closeDetails(event); onToggleFocus(); }}
-          aria-pressed={focusMode}
-        >
-          {focusLabel}
-        </button>
-        {currentUnit && <CurrentUnitPicker key={currentUnit.unitKey} t={t} {...currentUnit} />}
-      </div>
-    </details>
+      <label className="ae-control ae-search">
+        <HiSearch aria-hidden="true" />
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => onQueryChange(event.target.value)}
+          placeholder={t('unitResults.tools.searchPlaceholder')}
+          aria-label={t('unitResults.tools.searchPlaceholder')}
+        />
+      </label>
 
-    <div className="ae-tools-legend">
-      <Legend t={t} mode={mode} policy={policy} teachingStatus={teachingStatus} />
-    </div>
+      <FiltersMenu t={t} {...filters} />
+      <ClassSummaryMenu t={t} mode={mode} levelCount={levelCount} summary={summary} />
+      <StartHereMenu t={t} items={startHere} disabled={!summary} onOpenStandard={onOpenStandard} />
+      <MoreMenu
+        t={t}
+        actions={actions}
+        teachingStatus={teachingStatus}
+        onViewSourcesChange={countsSources ? onViewSourcesChange : undefined}
+      />
     </>
   );
 };

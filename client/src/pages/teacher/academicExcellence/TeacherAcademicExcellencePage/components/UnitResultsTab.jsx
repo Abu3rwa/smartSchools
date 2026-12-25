@@ -13,14 +13,11 @@ import useViewSources from '../hooks/useViewSources';
 import useStandardHistory from '../hooks/useStandardHistory';
 import ResultsToolbar from './ResultsToolbar';
 import GridTools from './GridTools';
-import ClassOverview from './ClassOverview';
-import ResultsHeader from './ResultsHeader';
 import MasteryGrid from './MasteryGrid';
 import MasteryCardList from './MasteryCardList';
 import CellDrawer from './CellDrawer';
 import GridSkeleton from './GridSkeleton';
 import ResponsesWorkspace from './ResponsesWorkspace';
-import UnitSourcesList from './UnitSourcesList';
 import LevelOverrideModal from './LevelOverrideModal';
 import AiExplainModal from './AiExplainModal';
 import SupportPromptModal from './SupportPromptModal';
@@ -36,13 +33,12 @@ import {
 } from '../../../dashboard/TeacherDashboardPage/utils/improvementModel';
 import {
   choiceToDecision,
-  hasAnyEvidence,
   indexSummaries,
   levelBands,
   sourceKey,
   sourceLinkPayload
 } from '../utils/unitResultsPresentation';
-import { buildCsv, buildGridRows, latestResultDates, standardIdsWithResults } from '../utils/gridView';
+import { buildCsv, buildGridRows, latestResultDates, shownStandardIds, statusTally } from '../utils/gridView';
 import {
   buildQueueCards,
   buildRecheckUsage,
@@ -52,13 +48,13 @@ import {
   selectStartHere,
   studentsNeedingHelp
 } from '../utils/decisionQueue';
-import { classSummary, practiceOnlyStandardIds, reportedByStandard } from '../utils/classSummary';
+import { classSummary, reportedTally, tallyByStandard } from '../utils/classSummary';
 import { homeUnitsOf, withUnitStandards } from '../utils/homeUnit';
 import { withoutTarget } from '../utils/pageLink';
 import { buildSinceLastLook } from '../utils/sinceLastLook';
 import curriculumLoopService from '../../../../../services/curriculumLoopService';
 import { copyPromptText } from '../utils/standardPrompt';
-import { practiceNoteKey, practiceOf } from '../utils/skillpathPractice';
+import { practiceOf } from '../utils/skillpathPractice';
 
 const ErrorState = ({ message, onRetry, t }) => (
   <div className="ae-state ae-state-error" role="alert">
@@ -127,7 +123,6 @@ const UnitResultsTab = ({
     unitsError,
     currentUnitKey,
     currentWeek,
-    mapId,
     results: classResults,
     resultsLoading,
     updating,
@@ -145,15 +140,10 @@ const UnitResultsTab = ({
 
   const results = useMemo(() => withUnitStandards(classResults, units), [classResults, units]);
   const hasUnits = Boolean(units && units.length > 0);
-  const noUnits = Boolean(units) && units.length === 0 && !unitsError;
 
-  const [markingCurrent, setMarkingCurrent] = useState(false);
   const [levelMode, setLevelMode] = useState(firstView.mode);
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebouncedValue(query, 400);
-  const [needsSupportOnly, setNeedsSupportOnly] = useState(false);
-  const [inSupportOnly, setInSupportOnly] = useState(false);
-  const [statusFilter, setStatusFilter] = useState('all');
   const [sortKey, setSortKey] = useState('name');
   const { hiddenStrands, toggleStrand, showAllStrands } = useGridPreferences(user?.id || user?._id || '');
   const [focusMode, setFocusMode] = useState(false);
@@ -176,8 +166,6 @@ const UnitResultsTab = ({
   const [recordingStandardId, setRecordingStandardId] = useState('');
   const [guideOpen, setGuideOpen] = useState(false);
   const [narrativeOpen, setNarrativeOpen] = useState(false);
-  const [showEmptyStandards, setShowEmptyStandards] = useState(false);
-  const [showPracticeOnly, setShowPracticeOnly] = useState(false);
   const [promptTarget, setPromptTarget] = useState(null);
   const [standardPromptTarget, setStandardPromptTarget] = useState(null);
   const [aiExplainBusy, setAiExplainBusy] = useState(false);
@@ -218,16 +206,6 @@ const UnitResultsTab = ({
     setDrawerSaved(false);
   }, [cellTarget]);
 
-  // Current-status filters and sorts have no meaning in reported mode, so they
-  // are reset rather than silently narrowing a grid whose controls are hidden.
-  useEffect(() => {
-    if (levelMode !== 'reported') return;
-    setNeedsSupportOnly(false);
-    setInSupportOnly(false);
-    setStatusFilter('all');
-    setSortKey((current) => (current === 'mastered' || current === 'support' ? 'name' : current));
-  }, [levelMode]);
-
   const cycleByStandard = useMemo(() => indexCyclesByStandard(cycles), [cycles]);
 
   // Only open cycles are "in support". Each marked cell carries the student's
@@ -261,7 +239,6 @@ const UnitResultsTab = ({
   const sources = useMemo(() => (Array.isArray(results?.sources) ? results.sources : []), [results]);
   const summaryMap = useMemo(() => indexSummaries(results?.standardSummaries), [results]);
   const levelCount = Number(results?.policy?.levelCount) || 4;
-  const hasEvidence = useMemo(() => hasAnyEvidence(cells), [cells]);
   const reassessmentCap = Number(results?.policy?.reassessment?.maxPerStandard) || 0;
 
   // Re-check use per standard from the cycles already loaded, capped by the
@@ -281,55 +258,43 @@ const UnitResultsTab = ({
   );
 
   const hiddenSet = useMemo(() => new Set(hiddenStrands), [hiddenStrands]);
-  const practiceOnlyIds = useMemo(() => practiceOnlyStandardIds(cells), [cells]);
-  const hidePracticeOnly = levelMode === 'reported' && !showPracticeOnly;
+  const shownStandards = useMemo(() => {
+    const shown = shownStandardIds(cells, levelMode);
+    return standards.filter((standard) => shown.has(String(standard.id)));
+  }, [cells, levelMode, standards]);
+  const tallyOf = useMemo(
+    () => (levelMode === 'reported' ? (list) => reportedTally(list, levelCount) : statusTally),
+    [levelMode, levelCount]
+  );
   const practiceByCell = useMemo(() => new Map((results?.cells || [])
     .filter((cell) => cell.skillpath)
     .map((cell) => [`${cell.studentId}:${cell.standardId}`, practiceOf(cell)])), [results?.cells]);
 
   const gridModel = useMemo(() => buildGridRows({
     students,
-    standards,
+    standards: shownStandards,
     cells,
     summaryMap,
     hiddenStrands: hiddenSet,
-    statusFilter,
-    needsSupportOnly,
-    inSupportOnly,
     supportByCell,
     query: debouncedQuery,
     sortKey,
-    hideEmpty: !showEmptyStandards,
-    hiddenStandardIds: hidePracticeOnly ? practiceOnlyIds : undefined
-  }), [
-    students,
-    standards,
-    cells,
-    summaryMap,
-    hiddenSet,
-    statusFilter,
-    needsSupportOnly,
-    inSupportOnly,
-    supportByCell,
-    debouncedQuery,
-    sortKey,
-    showEmptyStandards,
-    hidePracticeOnly,
-    practiceOnlyIds
-  ]);
+    mode: levelMode,
+    tallyOf
+  }), [students, shownStandards, cells, summaryMap, hiddenSet, supportByCell, debouncedQuery, sortKey, levelMode, tallyOf]);
 
-  // The whole class on all standards, whatever the grid is filtered to.
-  const overview = useMemo(
-    () => classSummary({ cells, mode: levelMode, levelCount, developingPercent: levelBands(results?.policy).developing }),
-    [cells, levelMode, levelCount, results]
-  );
-  const reportedStats = useMemo(() => reportedByStandard(cells, levelCount), [cells, levelCount]);
+  // The whole class, on the standards the grid shows, whichever student is searched for.
+  const { overview, standardTallies } = useMemo(() => {
+    const visible = new Set(gridModel.visibleStandards.map((standard) => String(standard.id)));
+    const visibleCells = cells.filter((cell) => visible.has(String(cell.standardId)));
+    return {
+      overview: classSummary({
+        cells: visibleCells, mode: levelMode, levelCount, developingPercent: levelBands(results?.policy).developing
+      }),
+      standardTallies: tallyByStandard(visibleCells, tallyOf)
+    };
+  }, [gridModel.visibleStandards, cells, levelMode, levelCount, results, tallyOf]);
   const lastResultDates = useMemo(() => latestResultDates(cells), [cells]);
-  const emptyStandardCount = useMemo(() => {
-    const withResults = standardIdsWithResults(cells);
-    return standards.filter((standard) => !withResults.has(String(standard.id))).length;
-  }, [cells, standards]);
-
   const cellIndex = useMemo(() => {
     const map = new Map();
     for (const cell of cells) {
@@ -896,20 +861,6 @@ const UnitResultsTab = ({
     studentId: overrideTarget.studentId
   }));
 
-  const markCurrentUnit = async (unitKey) => {
-    if (!mapId || !unitKey || markingCurrent) return;
-    setMarkingCurrent(true);
-    try {
-      await curriculumLoopService.setCurrentUnit({ mapId, unitKey });
-      toast.success(t('unitResults.filters.markedCurrent'));
-      refresh();
-    } catch {
-      toast.error(t('unitResults.filters.markCurrentFailed'));
-    } finally {
-      setMarkingCurrent(false);
-    }
-  };
-
   const exportCsv = () => {
     const levelLabels = {
       met: t('unitResults.levels.met'),
@@ -934,9 +885,9 @@ const UnitResultsTab = ({
   const noUnitText = t(hasUnits ? 'unitResults.all.recordHint' : 'unitResults.all.recordHintNoUnit');
 
   const showGrid = Boolean(results) && !unitsError && !resultsError;
+  const nothingShown = !showGrid || gridModel.visibleStandards.length === 0;
   const showSkeleton = !unitsError && !resultsError
     && (unitsLoading || (resultsLoading && !results));
-  const showOverview = showGrid && hasEvidence && standards.length > 0 && students.length > 0;
 
   const renderContent = () => {
     // A link can name a class this teacher does not have; the class list settles that first.
@@ -946,40 +897,11 @@ const UnitResultsTab = ({
     if (showSkeleton) return <GridSkeleton t={t} />;
     if (!results) return null;
 
-    if (standards.length === 0) {
-      return (
-        <EmptyState
-          title={t('unitResults.all.empty')}
-          hint={t(noUnits ? 'unitResults.all.noMapHint' : 'unitResults.all.emptyHint')}
-        />
-      );
-    }
     if (students.length === 0) {
       return <EmptyState title={t('unitResults.studentsEmpty')} hint={t('unitResults.studentsEmptyHint')} />;
     }
-    if (!hasAnyEvidence(cells)) {
-      return (
-        <>
-          <EmptyState title={t('unitResults.all.empty')} hint={t('unitResults.all.emptyHint')} />
-          {sources.length > 0 && (
-            <div className="ae-state-sources">
-              <UnitSourcesList
-                sources={sources}
-                standards={standards}
-                language={i18n.language}
-                units={units || []}
-                currentUnitKey={currentUnitKey}
-                busyKey={sourceLinkBusyKey}
-                onLinkSource={linkSource}
-                t={t}
-              />
-            </div>
-          )}
-        </>
-      );
-    }
-    if (hidePracticeOnly && overview.total === 0) {
-      return <EmptyState title={t('unitResults.overview.reported.none')} hint={t('unitResults.overview.reported.noneHint')} />;
+    if (shownStandards.length === 0) {
+      return <EmptyState title={t(`unitResults.nothing.${levelMode}.${results.period || 'full_year'}`)} />;
     }
     if (gridModel.visibleStandards.length === 0) {
       return (
@@ -995,7 +917,7 @@ const UnitResultsTab = ({
       );
     }
 
-    const table = narrow ? (
+    return narrow ? (
       <MasteryCardList
         rows={gridModel.rows}
         standards={gridModel.visibleStandards}
@@ -1014,8 +936,8 @@ const UnitResultsTab = ({
         visibleStrands={gridModel.visibleStrands}
         visibleStandards={gridModel.visibleStandards}
         rows={gridModel.rows}
-        standardsWithStats={gridModel.standardsWithStats}
-        reportedStats={reportedStats}
+        standardTallies={standardTallies}
+        classPercent={overview.total > 0 ? overview.percent : null}
         mode={levelMode}
         levelCount={levelCount}
         policy={results?.policy}
@@ -1023,18 +945,11 @@ const UnitResultsTab = ({
         teachingStatus={results?.teachingStatus || null}
         t={t}
         onOpenCell={openCell}
-        onToggleStrand={toggleStrand}
         onOpenStandard={openStartHere}
         onOpenStudent={hasUnits ? openStudentHelp : undefined}
         lastResultDates={lastResultDates}
         language={i18n.language}
       />
-    );
-    return (
-      <>
-        {table}
-        <p className="ae-practice-note">{t(practiceNoteKey(results?.teachingStatus))}</p>
-      </>
     );
   };
 
@@ -1053,78 +968,50 @@ const UnitResultsTab = ({
         <GridTools
           t={t}
           mode={levelMode}
-          showMode={Boolean(results)}
-          period={results?.period || 'full_year'}
+          onModeChange={setLevelMode}
+          period={results?.period || viewPeriod || 'full_year'}
           onPeriodChange={setViewPeriod}
-          onResponses={openResponses}
-          responsesDisabled={!showGrid || gridModel.rows.length === 0}
-          onSummaryList={hasUnits ? () => setNarrativeOpen(true) : undefined}
-          currentUnit={hasUnits && mapId ? {
-            units,
-            unitKey: currentUnitKey,
-            busy: markingCurrent,
-            onSet: markCurrentUnit
-          } : null}
-          onRefresh={refresh}
-          refreshing={unitsLoading || resultsLoading || updating}
-          onGuide={() => setGuideOpen(true)}
-          focusMode={focusMode}
-          onToggleFocus={() => setFocusMode((value) => !value)}
-          query={query}
-          onQueryChange={setQuery}
-          needsSupportOnly={needsSupportOnly}
-          onToggleNeedsSupport={() => setNeedsSupportOnly((value) => !value)}
-          inSupportOnly={inSupportOnly}
-          onToggleInSupport={() => setInSupportOnly((value) => !value)}
-          statusFilter={statusFilter}
-          onStatusFilter={setStatusFilter}
-          sortKey={sortKey}
-          onSortChange={setSortKey}
-          allStrands={gridModel.allStrands}
-          hiddenStrands={hiddenStrands}
-          onToggleStrand={toggleStrand}
-          onShowAllStrands={showAllStrands}
-          onExport={exportCsv}
-          onPrint={() => window.print()}
-          actionsDisabled={!showGrid || gridModel.visibleStandards.length === 0}
           policy={results?.policy}
           teachingStatus={results?.teachingStatus || null}
           onViewSourcesChange={setViewSources}
+          query={query}
+          onQueryChange={setQuery}
+          filters={{
+            sortKey,
+            onSortChange: setSortKey,
+            strands: gridModel.allStrands,
+            hiddenStrands,
+            onToggleStrand: toggleStrand,
+            onReset: () => { setSortKey('name'); showAllStrands(); }
+          }}
+          summary={showGrid ? overview : null}
+          levelCount={levelCount}
+          startHere={showGrid ? startHereItems : []}
+          onOpenStandard={openStartHere}
+          actions={[
+            { key: 'responses', label: t('unitResults.tools.responses'), run: openResponses, disabled: !showGrid || standards.length === 0 },
+            { key: 'summaries', label: t('narrative.open'), run: hasUnits ? () => setNarrativeOpen(true) : null },
+            { key: 'refresh', label: t('unitResults.refresh'), run: refresh, disabled: unitsLoading || resultsLoading || updating },
+            { key: 'guide', label: t('guide.open'), run: () => setGuideOpen(true) },
+            {
+              key: 'csv',
+              label: t('unitResults.tools.exportCsv'),
+              run: exportCsv,
+              disabled: nothingShown || levelMode === 'reported',
+              title: levelMode === 'reported' ? t('unitResults.tools.exportCurrentOnly') : undefined
+            },
+            { key: 'print', label: t('unitResults.tools.print'), run: () => window.print(), disabled: nothingShown },
+            {
+              key: 'focus',
+              label: t(focusMode ? 'unitResults.tools.exitFocusMode' : 'unitResults.tools.focusMode'),
+              run: () => setFocusMode((value) => !value)
+            }
+          ]}
         />
       </ResultsToolbar>
 
-      {showOverview && (
-        <ClassOverview
-          t={t}
-          mode={levelMode}
-          levelCount={levelCount}
-          summary={overview}
-          startHere={startHereItems}
-          hint={t(narrow ? 'unitResults.decisions.hintNarrow' : 'unitResults.decisions.hintLine')}
-          onOpenStandard={openStartHere}
-        />
-      )}
-
       <section className="ae-surface" aria-busy={updating}>
         <p className="ae-updating-note" role="status">{updating ? t('unitResults.updating') : ''}</p>
-        {showOverview && (
-          <ResultsHeader
-            t={t}
-            mode={levelMode}
-            onModeChange={setLevelMode}
-            policy={results.policy}
-            practiceOnly={{
-              count: levelMode === 'reported' ? practiceOnlyIds.size : 0,
-              shown: showPracticeOnly,
-              onToggle: () => setShowPracticeOnly((value) => !value)
-            }}
-            empty={{
-              count: emptyStandardCount,
-              shown: showEmptyStandards,
-              onToggle: () => setShowEmptyStandards((value) => !value)
-            }}
-          />
-        )}
         <div className="ae-grid-region">
           {renderContent()}
         </div>

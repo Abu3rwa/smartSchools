@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { classSummary, practiceOnlyStandardIds, reportedByStandard, reportedTally } from './classSummary.js';
-import { buildGridRows } from './gridView.js';
+import { classSummary, reportedByStandard, reportedTally } from './classSummary.js';
 import { MIN_LEVELS_FOR_CLASS_LEVEL, isTooFew } from '../../../../../utils/classLevel.js';
 import { shortCode, shortCodes } from '../../../../../utils/standardCodes.js';
 
@@ -45,21 +44,6 @@ test('rows and columns of the report view use the same count', () => {
   assert.deepEqual(reportedTally(cells.filter(({ studentId }) => studentId === 's2'), 4), { there: 0, total: 1, percent: 0 });
   assert.deepEqual(reportedByStandard(cells, 4).get('a'), { there: 2, total: 3, percent: 67 });
   assert.equal(reportedByStandard(cells, 4).get('b').total, 0);
-});
-
-test('standards with practice only leave the report view until asked for', () => {
-  const practiceOnly = practiceOnlyStandardIds(cells);
-  assert.deepEqual([...practiceOnly], ['b'], 'a standard with no work at all is not practice');
-
-  const scope = {
-    students: [{ id: 's1', name: 'Test One' }],
-    standards: ['a', 'b', 'c'].map((id) => ({ id, code: `RL.5.${id}` })),
-    cells,
-    hideEmpty: true
-  };
-  const idsOf = (model) => model.visibleStandards.map((standard) => standard.id);
-  assert.deepEqual(idsOf(buildGridRows({ ...scope, hiddenStandardIds: practiceOnly })), ['a']);
-  assert.deepEqual(idsOf(buildGridRows(scope)), ['a', 'b']);
 });
 
 test('column codes are short, and stay different from each other', () => {

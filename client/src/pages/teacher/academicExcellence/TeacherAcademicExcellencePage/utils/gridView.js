@@ -1,4 +1,5 @@
-import { cellKey, indexCells, teachingLevelOf } from './unitResultsPresentation.js';
+import { percentOf } from '../../../../../utils/classLevel.js';
+import { cellKey, indexCells, reportedLevelValue, teachingLevelOf } from './unitResultsPresentation.js';
 
 export { teachingLevelOf };
 
@@ -35,6 +36,7 @@ export const levelOrder = (level) => (
 // counts, filters and sorting follow it instead of the old met/not met.
 export const levelOf = (cell) => teachingLevelOf(cell) || cell?.level || 'no_evidence';
 
+const compare = (a, b) => (a === b ? 0 : a < b ? -1 : 1);
 const byName = (a, b) => String(a.student.name || '').localeCompare(String(b.student.name || ''));
 
 const summaryTotal = (summary = {}) => (
@@ -45,14 +47,30 @@ const summaryTotal = (summary = {}) => (
   + (Number(summary.noEvidence) || 0)
 );
 
-const hasResult = (cell) => Boolean(cell) && (
-  levelOf(cell) !== 'no_evidence' || cell.reported?.level !== null && cell.reported?.level !== undefined
+// A level a teacher set by hand is not a result: without work behind it the
+// server sends no basis.
+const hasReportResult = ({ reported } = {}) => (
+  reportedLevelValue(reported?.level) !== null && !(reported.overridden && !reported.basis)
 );
 
-/** Standards at least one student has a result for. */
-export const standardIdsWithResults = (cells = []) => new Set(
-  (Array.isArray(cells) ? cells : []).filter(hasResult).map((cell) => String(cell.standardId))
+/**
+ * The standards a view shows: those at least one student has a result on, in
+ * the period the cells were loaded for. Reported level needs work that counts
+ * for the report card; current status needs evidence that counts for it.
+ */
+export const shownStandardIds = (cells = [], mode = 'current') => new Set(
+  (Array.isArray(cells) ? cells : [])
+    .filter((cell) => cell && (mode === 'reported' ? hasReportResult(cell) : levelOf(cell) !== 'no_evidence'))
+    .map((cell) => String(cell.standardId))
 );
+
+/** How many of these cells are met, of those with a status. A dash is not counted. */
+export const statusTally = (cells = []) => {
+  const levels = cells.map(levelOf);
+  const there = levels.filter((level) => level === 'met').length;
+  const total = levels.filter((level) => ['met', 'not_yet', 'approaching'].includes(level)).length;
+  return { there, total, percent: percentOf(there, total) };
+};
 
 /** The date of the newest result per standard, so an old test is easy to spot. */
 export const latestResultDates = (cells = []) => {
@@ -69,7 +87,8 @@ export const latestResultDates = (cells = []) => {
 /**
  * Everything the grid renders, computed once per relevant state change:
  * visible strands/standards, filtered and sorted student rows, and the
- * per-standard mastered share used by the pinned footer.
+ * per-standard counts. `standards` are the ones the view shows; `tallyOf` counts
+ * a row's reached standards in the view on screen.
  */
 export const buildGridRows = ({
   students = [],
@@ -78,30 +97,23 @@ export const buildGridRows = ({
   summaryMap = new Map(),
   hiddenStrands = new Set(),
   strandFilter = 'all',
-  statusFilter = 'all',
-  needsSupportOnly = false,
-  inSupportOnly = false,
   supportByCell = new Map(),
   query = '',
   sortKey = 'name',
-  hideEmpty = false,
-  hiddenStandardIds = new Set()
+  mode = 'current',
+  tallyOf = statusTally
 }) => {
   const allStrands = buildStrands(standards);
-  const withResults = hideEmpty ? standardIdsWithResults(cells) : null;
   const visibleStrands = allStrands
     .filter((strand) => !hiddenStrands.has(strand.key))
-    .filter((strand) => strandFilter === 'all' || strand.key === strandFilter)
-    .map((strand) => ({
-      ...strand,
-      standards: strand.standards.filter(({ id }) => (
-        (!withResults || withResults.has(String(id))) && !hiddenStandardIds.has(String(id))
-      ))
-    }))
-    .filter((strand) => strand.standards.length > 0);
+    .filter((strand) => strandFilter === 'all' || strand.key === strandFilter);
   const visibleStandards = visibleStrands.flatMap((strand) => strand.standards);
   const cellMap = indexCells(cells);
   const queryText = String(query || '').trim().toLowerCase();
+
+  const orderOf = (cell) => (
+    mode === 'reported' ? reportedLevelValue(cell?.reported?.level) ?? Infinity : levelOrder(levelOf(cell))
+  );
 
   let rows = (Array.isArray(students) ? students : []).map((student) => {
     const rowCells = visibleStandards.map((standard) => (
@@ -114,6 +126,7 @@ export const buildGridRows = ({
       student,
       cells: rowCells,
       support: rowSupport,
+      tally: tallyOf(rowCells),
       mastered: rowCells.filter((cell) => levelOf(cell) === 'met').length,
       notYet: rowCells.filter((cell) => levelOf(cell) === 'not_yet').length,
       assessed: rowCells.filter((cell) => ['met', 'not_yet', 'approaching'].includes(levelOf(cell))).length
@@ -123,29 +136,24 @@ export const buildGridRows = ({
   if (queryText) {
     rows = rows.filter((row) => String(row.student.name || '').toLowerCase().includes(queryText));
   }
-  if (needsSupportOnly) {
-    rows = rows.filter((row) => row.notYet > 0);
-  }
-  if (inSupportOnly) {
-    rows = rows.filter((row) => row.support.some(Boolean));
-  }
-  if (statusFilter !== 'all') {
-    rows = rows.filter((row) => row.cells.some((cell) => levelOf(cell) === statusFilter));
-  }
-
   if (sortKey.startsWith('standard:')) {
     const standardId = sortKey.slice('standard:'.length);
     const index = visibleStandards.findIndex((standard) => String(standard.id) === standardId);
     rows = [...rows];
     if (index >= 0) {
-      rows.sort((a, b) => levelOrder(levelOf(a.cells[index])) - levelOrder(levelOf(b.cells[index])) || byName(a, b));
+      rows.sort((a, b) => compare(orderOf(a.cells[index]), orderOf(b.cells[index])) || byName(a, b));
     } else {
       rows.sort(byName);
     }
-  } else if (sortKey === 'mastered') {
-    rows = [...rows].sort((a, b) => b.mastered - a.mastered || byName(a, b));
-  } else if (sortKey === 'support') {
-    rows = [...rows].sort((a, b) => b.notYet - a.notYet || byName(a, b));
+  } else if (sortKey === 'mastered' || sortKey === 'support') {
+    // Students without any result have nothing to compare, so they come last.
+    const share = ({ tally }) => tally.there / tally.total;
+    const direction = sortKey === 'mastered' ? -1 : 1;
+    rows = [...rows].sort((a, b) => (
+      (a.tally.total === 0) - (b.tally.total === 0)
+      || (a.tally.total === 0 ? 0 : direction * (share(a) - share(b)))
+      || byName(a, b)
+    ));
   } else {
     rows = [...rows].sort(byName);
   }
@@ -173,7 +181,7 @@ export const buildCsv = ({ standards = [], rows = [], levelLabels = {} }) => {
     lines.push([
       row.student.name || row.student.id,
       ...row.cells.map((cell) => levelLabels[levelOf(cell)] || ''),
-      `${row.mastered}/${standards.length}`
+      `${row.mastered}/${row.assessed ?? standards.length}`
     ].map(csvCell).join(','));
   }
   return `\uFEFF${lines.join('\r\n')}`;

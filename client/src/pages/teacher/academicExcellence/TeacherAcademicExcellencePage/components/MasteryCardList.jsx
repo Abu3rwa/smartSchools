@@ -12,7 +12,6 @@ import {
   statusPresentation,
   supportOutcomeLabelKey
 } from '../utils/unitResultsPresentation';
-import { reportedTally } from '../utils/classSummary';
 import { practiceOf, practiceSentence } from '../utils/skillpathPractice';
 
 /**
@@ -31,7 +30,9 @@ const MasteryCardList = ({
   t,
   onOpenCell,
   onOpenStudent
-}) => (
+}) => {
+  const practiceShown = rows.some((row) => practiceOf(row.cells).answered > 0);
+  return (
   <div className="ae-cards">
     {rows.map((row) => (
       <article key={row.student.id} className="ae-student-card">
@@ -52,8 +53,8 @@ const MasteryCardList = ({
           )}
           <span className="ae-student-card-met">
             {mode === 'reported'
-              ? t('unitResults.grid.thereOf', reportedTally(row.cells, levelCount))
-              : t('unitResults.grid.metOfAssessed', { met: row.mastered, assessed: row.assessed })}
+              ? t('unitResults.grid.thereOf', row.tally)
+              : t('unitResults.grid.metOfAssessed', { met: row.tally.there, assessed: row.tally.total })}
           </span>
         </header>
 
@@ -68,9 +69,11 @@ const MasteryCardList = ({
           </div>
         )}
 
-        <p className="ae-card-practice">
-          {t('unitResults.skillpath.column')}: {practiceSentence(practiceOf(row.cells), t)}
-        </p>
+        {practiceShown && (
+          <p className="ae-card-practice">
+            {t('unitResults.skillpath.column')}: {practiceSentence(practiceOf(row.cells), t)}
+          </p>
+        )}
 
         <div className="ae-card-chips">
           {standards.map((standard, index) => {
@@ -152,6 +155,7 @@ const MasteryCardList = ({
       </article>
     ))}
   </div>
-);
+  );
+};
 
 export default MasteryCardList;

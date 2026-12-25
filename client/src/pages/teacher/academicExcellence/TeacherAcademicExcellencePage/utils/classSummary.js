@@ -22,28 +22,20 @@ export const reportedTally = (cells, levelCount) => {
   return { there, total: levels.length, percent: percentOf(there, levels.length) };
 };
 
-/** The same tally for each standard, over the whole class. */
-export const reportedByStandard = (cells, levelCount) => {
+/** One tally for each standard, over the whole class. */
+export const tallyByStandard = (cells, tallyOf) => {
   const byStandard = new Map();
   for (const cell of cells || []) {
     const key = String(cell.standardId);
     if (!byStandard.has(key)) byStandard.set(key, []);
     byStandard.get(key).push(cell);
   }
-  return new Map([...byStandard].map(([key, list]) => [key, reportedTally(list, levelCount)]));
+  return new Map([...byStandard].map(([key, list]) => [key, tallyOf(list)]));
 };
 
-/** Standards with work but no quiz level for anyone. The report view hides them until asked. */
-export const practiceOnlyStandardIds = (cells) => {
-  const worked = new Set();
-  const levelled = new Set();
-  for (const cell of cells || []) {
-    const key = String(cell.standardId);
-    if (hasReportedLevel(cell)) levelled.add(key);
-    else if (levelOf(cell) !== 'no_evidence') worked.add(key);
-  }
-  return new Set([...worked].filter((key) => !levelled.has(key)));
-};
+export const reportedByStandard = (cells, levelCount) => (
+  tallyByStandard(cells, (list) => reportedTally(list, levelCount))
+);
 
 /**
  * The class in one line and one bar, for the view on screen. Report levels
@@ -68,10 +60,10 @@ export const classSummary = ({ cells = [], mode, levelCount, developingPercent }
   }
   const statusOf = (cell) => {
     const level = levelOf(cell);
-    return level === 'not_yet' && isAlmostThere(cell, developingPercent) ? 'almost' : level;
+    return level === 'approaching' || (level === 'not_yet' && isAlmostThere(cell, developingPercent)) ? 'almost' : level;
   };
   const scored = cells.map((cell) => ({ status: statusOf(cell), standardId: String(cell.standardId) }))
-    .filter(({ status }) => ['met', 'approaching', 'almost', 'not_yet'].includes(status));
+    .filter(({ status }) => ['met', 'almost', 'not_yet'].includes(status));
   const countOf = (status) => scored.filter((cell) => cell.status === status).length;
   return {
     there: countOf('met'),
@@ -80,9 +72,8 @@ export const classSummary = ({ cells = [], mode, levelCount, developingPercent }
     standardCount: new Set(scored.map((cell) => cell.standardId)).size,
     parts: [
       { tone: 'meets', labelKey: 'unitResults.levels.met', count: countOf('met') },
-      { tone: 'developing', labelKey: 'unitResults.levels.approaching', count: countOf('approaching') },
       { tone: 'developing', labelKey: 'unitResults.levels.almost', count: countOf('almost') },
       { tone: 'beginning', labelKey: 'unitResults.levels.notYet', count: countOf('not_yet') }
-    ].filter(({ count, labelKey }) => count > 0 || !/approaching|almost/.test(labelKey))
+    ]
   };
 };

@@ -123,9 +123,41 @@ export const exactReportedLevel = (reported, policy) => {
   return (level + Math.max(0, Math.min(0.99, cutToHundredths(within)))).toFixed(2);
 };
 
+const wholePercentText = (percent) => {
+  const exact = exactPercent(percent);
+  return exact === null ? '' : `${Math.round(exact)}%`;
+};
+
+const STATUS_WORDS = Object.freeze({
+  met: 'unitResults.cell.met',
+  approaching: 'unitResults.cell.almost',
+  not_yet: 'unitResults.cell.notYet',
+  insufficient: 'unitResults.cell.early'
+});
+
 /**
- * What stands under a current status without the new scoring: the latest
- * percent, or the 0-4 score when the latest work is a teacher check.
+ * A current status cell: a whole percent and one word. The exact score stays in
+ * the tooltip and the student panel. A teacher check has a 0-4 score instead.
+ */
+export const currentCellText = (cell, { almost = false } = {}) => {
+  const level = currentLevelOf(cell);
+  const wordKey = level === 'not_yet' && almost ? 'unitResults.cell.almost' : STATUS_WORDS[level];
+  if (!wordKey) return { value: '–', wordKey: '' };
+  const view = cell.teachingStatus?.view;
+  if (view) return { value: `${view.state === 'early_read' ? '~' : ''}${wholePercentText(view.percent)}`, wordKey };
+  return { value: cell.latest?.sourceType === 'teacher_check' ? currentCellCaption(cell.latest) : wholePercentText(cell.latest?.percent), wordKey };
+};
+
+/** The whole percent beside a report level. A level without its own percent has none. */
+export const reportedCellPercent = (reported) => (
+  reportedLevelValue(reported?.level) === null || reported.overridden || reported.basis?.teacherScoreOnly
+    ? ''
+    : wholePercentText(reported.basis?.percent)
+);
+
+/**
+ * The latest percent of a current status, or the 0-4 score when the latest work
+ * is a teacher check.
  */
 export const currentCellCaption = (latest) => {
   if (!latest) return '';

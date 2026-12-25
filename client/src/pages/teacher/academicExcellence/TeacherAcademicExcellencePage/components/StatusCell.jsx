@@ -1,32 +1,37 @@
 import { memo } from 'react';
 import {
   currentCellCaption,
+  currentCellText,
+  currentLevelOf,
   exactReportedLevel,
-  scoreAge,
-  scoreCellDescription,
-  scoreCellPresentation,
+  isAlmostThere,
   reportedBadges,
   reportedBasisLines,
   reportedCellCaption,
   reportedCellMarker,
+  reportedCellPercent,
   reportedLevelPresentation,
+  scoreCellDescription,
+  scoreCellPresentation,
   statusPresentation,
   supportOutcomeLabelKey
 } from '../utils/unitResultsPresentation';
 
 /**
- * One mastery cell. Memoized on primitives so filtering and sorting never
+ * One cell: the score, and beside it the percent or the status in one word. The
+ * rest is in its tooltip and in the panel it opens. Memoized so filtering and sorting never
  * re-render the whole grid; the drawer opener is a stable callback.
  */
 const StatusCell = ({
-  level,
-  almost = false,
-  reported,
+  cell,
   support,
   mode,
   levelCount,
   policy,
-  latest = null,
+  developingPercent,
+  teaching = false,
+  scoreDisplay,
+  strandStart = false,
   studentId,
   standardId,
   studentName,
@@ -34,121 +39,77 @@ const StatusCell = ({
   rowIndex,
   colIndex,
   tabIndex,
-  score,
-  scoreDisplay,
   language = 'en',
   t,
   onOpen
 }) => {
   const reportedMode = mode === 'reported';
-  // New scoring: the 0-4 score, its age, and the fade when it is old.
-  if (!reportedMode && score !== undefined) {
-    const scorePresentation = scoreCellPresentation(score, { scoreDisplay });
-    const description = scoreCellDescription(score, t, { scoreDisplay });
-    const age = scoreAge(score);
-    const supportText = support ? t(supportOutcomeLabelKey(support.outcome)) : '';
-    const scoreTitle = [description, supportText].filter(Boolean).join(' · ');
+  const supportLabel = support ? t(supportOutcomeLabelKey(support.outcome)) : '';
+  const scored = !reportedMode && teaching;
+  const cellProps = (className, details) => ({
+    role: 'gridcell',
+    'aria-colindex': colIndex + 2,
+    'aria-label': [studentName, standardCode, ...details, supportLabel].filter(Boolean).join(', '),
+    title: [...details, supportLabel].filter(Boolean).join(' · '),
+    tabIndex,
+    'data-cell': 'true',
+    'data-student-id': studentId,
+    'data-standard-id': standardId,
+    'data-row': rowIndex,
+    'data-col': colIndex,
+    className: `ae-cell ${className}${support ? ' is-in-support' : ''}${strandStart ? ' is-strand-start' : ''}`,
+    onClick: () => onOpen(studentId, standardId),
+    onKeyDown: (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        onOpen(studentId, standardId);
+      }
+    }
+  });
+  const supportDot = support && <span className="ae-cell-support" aria-hidden="true" />;
+
+  if (!reportedMode) {
+    const almost = isAlmostThere(cell, developingPercent);
+    const { value, wordKey } = currentCellText(cell, { almost });
+    const score = cell?.teachingStatus?.view ?? null;
+    const look = scored ? scoreCellPresentation(score, { scoreDisplay }) : statusPresentation(currentLevelOf(cell), { almost });
+    const details = scored
+      ? [scoreCellDescription(score, t, { scoreDisplay })]
+      : [t(look.labelKey), currentCellCaption(cell?.latest)];
     return (
-      <td
-        role="gridcell"
-        aria-colindex={colIndex + 2}
-        aria-label={[studentName, standardCode, description, supportText].filter(Boolean).join(', ')}
-        title={scoreTitle}
-        tabIndex={tabIndex}
-        data-cell="true"
-        data-student-id={studentId}
-        data-standard-id={standardId}
-        data-row={rowIndex}
-        data-col={colIndex}
-        className={`ae-cell is-score tone-${scorePresentation.tone}${scorePresentation.stale ? ' is-stale' : ''}${support ? ' is-in-support' : ''}`}
-        onClick={() => onOpen(studentId, standardId)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            onOpen(studentId, standardId);
-          }
-        }}
-      >
-        <span className="ae-cell-inner">
-          <span className="ae-cell-symbol ae-cell-score" aria-hidden="true">
-            {support && <span className="ae-cell-support" aria-hidden="true" />}
-            {scorePresentation.symbol}
-          </span>
-          {age?.shortKey && (
-            <span className="ae-cell-caption is-age" aria-hidden="true">
-              {t(age.shortKey, { count: age.count })}
-            </span>
-          )}
+      <td {...cellProps(scored ? `tone-${look.tone}${look.stale ? ' is-stale' : ''}` : `is-${look.className}`, details)}>
+        <span className="ae-cell-inner" aria-hidden="true">
+          {supportDot}
+          {value && <bdi className="ae-cell-value" dir="ltr">{value}</bdi>}
+          {wordKey && <span className="ae-cell-note">{t(wordKey)}</span>}
         </span>
       </td>
     );
   }
-  const presentation = reportedMode
-    ? reportedLevelPresentation(reported?.level, levelCount)
-    : statusPresentation(level, { almost });
-  const label = t(presentation.labelKey);
-  const supportLabel = support ? t(supportOutcomeLabelKey(support.outcome)) : '';
-  const badges = reportedMode ? reportedBadges(reported || {}) : [];
-  const hasEvidence = level !== 'no_evidence';
-  const marker = reportedMode ? reportedCellMarker(reported || {}, { hasEvidence }) : null;
-  const markerLabel = marker && !badges.some((badge) => badge.tone === marker.tone) ? t(marker.labelKey) : '';
-  const caption = reportedMode ? reportedCellCaption(reported || {}, { hasEvidence }) : null;
-  const basisLines = reportedMode ? reportedBasisLines(reported || {}, t, language) : [];
-  const symbol = reportedMode ? exactReportedLevel(reported, policy) : presentation.symbol;
-  const latestText = reportedMode ? '' : currentCellCaption(latest);
-  const exactLevel = reportedMode && symbol !== '–' ? symbol : '';
-  const title = [label, exactLevel, latestText, ...badges.map((badge) => t(badge.labelKey)), markerLabel, ...basisLines, reported?.overrideReason, supportLabel]
-    .filter(Boolean)
-    .join(' · ');
-  const ariaLabel = [
-    studentName,
-    standardCode,
-    label,
-    exactLevel,
-    latestText,
-    ...badges.map((badge) => t(badge.labelKey)),
-    markerLabel,
-    ...basisLines,
-    supportLabel
-  ].filter(Boolean).join(', ');
-  const className = reportedMode
-    ? `is-reported tone-${presentation.tone}`
-    : `is-${presentation.className}`;
 
+  const reported = cell?.reported || {};
+  const hasEvidence = currentLevelOf(cell) !== 'no_evidence';
+  const look = reportedLevelPresentation(reported.level, levelCount);
+  const level = exactReportedLevel(reported, policy);
+  const percent = reportedCellPercent(reported);
+  const badges = reportedBadges(reported);
+  const marker = reportedCellMarker(reported, { hasEvidence });
+  const caption = reportedCellCaption(reported, { hasEvidence });
+  const details = [
+    t(look.labelKey),
+    level === '–' ? '' : level,
+    ...badges.map((badge) => t(badge.labelKey)),
+    marker && !badges.some((badge) => badge.tone === marker.tone) ? t(marker.labelKey) : '',
+    ...reportedBasisLines(reported, t, language),
+    reported.overrideReason
+  ];
   return (
-    <td
-      role="gridcell"
-      aria-colindex={colIndex + 2}
-      aria-label={ariaLabel}
-      title={title}
-      tabIndex={tabIndex}
-      data-cell="true"
-      data-student-id={studentId}
-      data-standard-id={standardId}
-      data-row={rowIndex}
-      data-col={colIndex}
-      className={`ae-cell ${className}${support ? ' is-in-support' : ''}`}
-      onClick={() => onOpen(studentId, standardId)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          onOpen(studentId, standardId);
-        }
-      }}
-    >
-      <span className="ae-cell-inner">
-        <span className="ae-cell-symbol" aria-hidden="true">
-          {support && <span className="ae-cell-support" aria-hidden="true" />}
-          {symbol}
-        </span>
-        {latestText && (
-          <span className="ae-cell-caption is-percent" aria-hidden="true"><bdi dir="ltr">{latestText}</bdi></span>
-        )}
-        {caption && (
-          <span className={`ae-cell-caption is-${caption.tone}`} aria-hidden="true">
-            {caption.labelKey ? t(caption.labelKey) : <bdi dir="ltr">{caption.percent}%</bdi>}
-          </span>
-        )}
+    <td {...cellProps(`tone-${look.tone}`, details)}>
+      <span className="ae-cell-inner" aria-hidden="true">
+        {supportDot}
+        <bdi className="ae-cell-value" dir="ltr">{level}</bdi>
+        {percent && <bdi className="ae-cell-note" dir="ltr">{percent}</bdi>}
+        {caption?.labelKey && <span className={`ae-cell-mark is-${caption.tone}`}>{t(caption.labelKey)}</span>}
       </span>
     </td>
   );

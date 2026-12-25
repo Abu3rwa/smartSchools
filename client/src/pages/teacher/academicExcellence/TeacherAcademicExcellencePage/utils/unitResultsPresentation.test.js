@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   currentCellCaption,
+  currentCellText,
+  reportedCellPercent,
   exactPercent,
   exactReportedLevel,
   DEFAULT_PASS_MARK,
@@ -508,4 +510,27 @@ test('the current status shows its latest percent, or the teacher score', () => 
   assert.equal(currentCellCaption({ percent: 75, scale4: 3, sourceType: 'teacher_check' }), '3/4');
   assert.equal(currentCellCaption({ percent: null }), '');
   assert.equal(currentCellCaption(null), '');
+});
+
+test('a current status cell reads as a whole percent and one word', () => {
+  const textOf = (cell, options) => { const { value, wordKey } = currentCellText(cell, options); return [value, wordKey.split('.').pop()]; };
+  assert.deepEqual(textOf({ level: 'met', latest: { percent: 96.66 } }), ['97%', 'met']);
+  assert.deepEqual(textOf({ level: 'not_yet', latest: { percent: 70 } }, { almost: true }), ['70%', 'almost']);
+  assert.deepEqual(textOf({ level: 'not_yet', latest: { percent: 30 } }), ['30%', 'notYet']);
+  assert.deepEqual(textOf({ level: 'met', latest: { percent: 75, scale4: 3, sourceType: 'teacher_check' } }), ['3/4', 'met']);
+  assert.deepEqual(textOf({ level: 'no_evidence' }), ['–', '']);
+  assert.deepEqual(textOf(null), ['–', '']);
+  const view = (state, status, percent) => ({ level: 'met', teachingStatus: { view: { state, status, percent } } });
+  assert.deepEqual(textOf(view('scored', 'approaching', 62.5)), ['63%', 'almost']);
+  assert.deepEqual(textOf(view('scored', 'exceeds', 95)), ['95%', 'met']);
+  assert.deepEqual(textOf(view('early_read', null, 50)), ['~50%', 'early']);
+  assert.deepEqual(textOf(view('not_counted')), ['–', '']);
+});
+
+test('a report level has a whole percent only when a percent made it', () => {
+  assert.equal(reportedCellPercent(reportedCell(2, 66.66)), '67%');
+  assert.equal(reportedCellPercent(reportedCell(3, 60, { overridden: true })), '');
+  assert.equal(reportedCellPercent(reportedCell(3, 80, {}, { teacherScoreOnly: true })), '');
+  assert.equal(reportedCellPercent({ level: null }), '');
+  assert.equal(reportedCellPercent(null), '');
 });
