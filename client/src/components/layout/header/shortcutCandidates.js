@@ -59,13 +59,12 @@ export const SHORTCUT_CANDIDATES = [
     { path: '/portal/api-docs', labelKey: 'apiDocumentation', roles: ['admin'], feature: 'apiAccess', section: 'admin' },
     { path: '/portal/my-grades', labelKey: 'myGrades', roles: ['student'], section: 'learning' },
     { path: '/portal/social-studies/student', labelKey: 'socialStudiesStudent', roles: ['student'], feature: 'socialStudies', section: 'learning' },
-    { path: '/portal/my-assignments', labelKey: 'assignments', roles: ['student'], section: 'learning' },
+    { path: '/portal/my-assignments', labelKey: 'myWork', roles: ['student'], section: 'learning' },
     { path: '/portal/student-attendance', labelKey: 'myAttendance', roles: ['student'], section: 'learning' },
     { path: '/portal/practice/sb-results', labelKey: 'sbResults', roles: ['student'], section: 'learning' },
     { path: '/portal/reading', labelKey: 'reading', roles: ['student'], feature: 'readingAssistant', section: 'learning' },
     { path: '/portal/revision', labelKey: 'revisionPlans', roles: ['admin'], feature: 'revisionPlanning', section: 'support' },
     { path: '/portal/plp', labelKey: 'plp', roles: ['admin', 'teacher', 'department_principal', 'student'], section: 'support' },
-    { path: '/portal/plp/my-tasks', labelKey: 'plpMyTasks', roles: ['student'], section: 'learning' },
     { path: '/portal/attendance', labelKey: 'attendance', roles: ['admin', 'department_principal'], section: 'operations' },
     { path: '/portal/notifications', labelKey: 'notifications', roles: ['admin', 'teacher', 'department_principal', 'staff'], section: 'overview' },
     {
@@ -88,6 +87,5 @@ export const SHORTCUT_CANDIDATES = [
         permissions: [PERMISSIONS.GENERATE_SBR_REPORTS],
         section: 'admin'
     },
-    { path: '/portal/practice', labelKey: 'practice', roles: ['student'], section: 'learning' },
     { path: '/portal/settings', labelKey: 'settings', roles: ['admin', 'teacher', 'department_principal'], section: 'account' }
 ];

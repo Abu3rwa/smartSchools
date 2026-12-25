@@ -831,7 +831,7 @@ const Sidebar = () => {
     {
       path: "/portal/my-assignments",
       icon: NavPencil,
-      labelKey: "assignments",
+      labelKey: "myWork",
       roles: ["student"],
       section: "assessment",
     },
@@ -849,13 +849,6 @@ const Sidebar = () => {
       labelKey: "myAttendance",
       roles: ["student"],
       section: "operations",
-    },
-    {
-      path: "/portal/practice",
-      icon: NavSparkles,
-      labelKey: "practice",
-      roles: ["student"],
-      section: "assessment",
     },
     {
       path: "/portal/skillpath",
@@ -1067,13 +1060,6 @@ const Sidebar = () => {
       roles: ["admin", "teacher", "department_principal", "student"],
       section: "support",
       end: true,
-    },
-    {
-      path: "/portal/plp/my-tasks",
-      icon: NavCheckCircle,
-      labelKey: "plpMyTasks",
-      roles: ["student"],
-      section: "support",
     },
     {
       path: "/portal/settings",

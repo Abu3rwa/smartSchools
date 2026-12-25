@@ -1035,13 +1035,13 @@
     "actions": {
       "start": "Start",
       "continue": "Continue",
-      "view_submission": "View Submission",
-      "view_results": "View Results",
+      "view_submission": "See my answer",
+      "view_results": "See results",
       "open_form": "Open Form",
       "review": "Review",
       "retry_sync": "Retry Sync",
-      "start_assessment": "Start Assessment",
-      "view_result": "View Result",
+      "start_assessment": "Start test",
+      "view_result": "See result",
       "view": "View"
     },
     "resultAvailability": {
@@ -1178,5 +1178,98 @@
     "preparing": "Preparing…",
     "downloaded": "Result card downloaded",
     "failed": "Could not create the result card"
+  },
+  "work": {
+    "title": "My work",
+    "subtitle": "Everything your teachers gave you, in one place.",
+    "searchPlaceholder": "Title, subject or skill",
+    "moreFilters": "More filters",
+    "showBy": "Show by",
+    "views": {
+      "subject": "Subject",
+      "type": "Type",
+      "skill": "Skill",
+      "todo": "To do"
+    },
+    "groups": {
+      "todo": "To do",
+      "done": "Done"
+    },
+    "count": {
+      "todo": "{{value}} to do",
+      "done": "{{value}} done"
+    },
+    "noSubject": "Other work",
+    "noSkill": "Other work",
+    "noMatch": "No work matches. Try another search or filter.",
+    "skill": "Skill: {{name}}",
+    "testResults": "See my test results",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing...",
+    "loading": "Loading your work...",
+    "types": {
+      "practice": "Practice",
+      "other": "Other work",
+      "map": "MAP practice",
+      "skillpath": "SkillPath",
+      "reading": "Reading",
+      "plp": "PLP task"
+    },
+    "due": {
+      "on": "Due {{date}}",
+      "was": "Was due {{date}}",
+      "today": "Due today",
+      "tomorrow": "Due tomorrow",
+      "none": "No due date",
+      "opens": "Opens {{date}}",
+      "closed": "Closed {{date}}"
+    },
+    "progress": {
+      "done": "{{part}} of {{whole}} done",
+      "correct": "{{part}} of {{whole}} correct",
+      "marks": "{{part}} of {{whole}} marks"
+    },
+    "locked": "Locked",
+    "finishFirst": "Finish this practice first: {{title}}",
+    "askTeacher": "This is locked. Ask your teacher for help.",
+    "startPractice": "Start practice",
+    "continuePractice": "Go to practice",
+    "open": "Open",
+    "read": "Read",
+    "fix": "Fix it",
+    "fixAsked": "Teacher asked for changes",
+    "again": {
+      "title": "Practice again",
+      "round": "Round {{value}}"
+    },
+    "home": {
+      "greeting": {
+        "morning": "Good morning, {{name}}",
+        "afternoon": "Good afternoon, {{name}}",
+        "evening": "Good evening, {{name}}"
+      },
+      "next": "Do this next",
+      "allDone": "You have finished all your work",
+      "allDoneText": "Pick something below to keep learning.",
+      "seeAll": "See all my work",
+      "nothing": "Nothing to do here.",
+      "tabs": {
+        "all": "All",
+        "practice": "Skill practice",
+        "tests": "Tests",
+        "reading": "Reading and writing",
+        "goals": "My goals"
+      },
+      "progress": {
+        "title": "My progress",
+        "text": "See how you are doing.",
+        "practice": "Practice my skills",
+        "grades": "See my grades and reports",
+        "results": "See my test results",
+        "attendance": "See my attendance"
+      },
+      "explore": "Learn and practice",
+      "isLive": "Is your class live?"
+    }
   }
 }

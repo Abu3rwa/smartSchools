@@ -7,7 +7,7 @@ export default function PracticeAssessmentResultsBackLink() {
   const { t } = useTranslation("studentPractice");
 
   return (
-    <button className="back-link" onClick={() => navigate("/portal/practice")}>
+    <button className="back-link" onClick={() => navigate("/portal/my-assignments")}>
       <HiOutlineArrowLeft size={16} /> {t("results.back")}
     </button>
   );

@@ -113,7 +113,6 @@ const AssessmentPoolPage = lazy(() => import("./pages/standards/AssessmentPoolPa
 const MapTestPrepPage = lazy(() => import("./pages/mapTestPrep/MapTestPrepPage"));
 const StudentMapTestPrepPage = lazy(() => import("./pages/student/mapTestPrep/StudentMapTestPrepPage"));
 const CurriculumPage = lazy(() => import("./pages/curriculum/CurriculumPage"));
-const PracticeDashboardPage = lazy(() => import("./pages/student/practice/PracticeDashboardPage"));
 const PracticeSessionPage = lazy(() => import("./pages/student/practice/PracticeSessionPage"));
 const PracticeHistoryPage = lazy(() => import("./pages/student/practice/PracticeHistoryPage"));
 const PracticeAssessmentResultsPage = lazy(() => import("./pages/student/practice/PracticeAssessmentResultsPage"));
@@ -227,7 +226,6 @@ const PlpStudentEvidencePage = lazy(() => import("./pages/plp/PlpStudentEvidence
 const PlpAwardsPage = lazy(() => import("./pages/plp/PlpAwardsPage"));
 const PlpSupervisorAssignmentsPage = lazy(() => import("./pages/plp/PlpSupervisorAssignmentsPage"));
 const PlpSupervisorDashboard = lazy(() => import("./pages/plp/PlpSupervisorDashboard"));
-const PlpMyTasksPage = lazy(() => import("./pages/plp/PlpMyTasksPage"));
 
 // Social Studies
 const SocialStudiesShell = lazy(() => import("./pages/socialStudies/teacher/SocialStudiesShell"));
@@ -1317,7 +1315,7 @@ function App() {
               path="practice"
               element={
                 <RoleRoute roles={["student"]}>
-                  <PracticeDashboardPage />
+                  <Navigate to="/portal/my-assignments" replace />
                 </RoleRoute>
               }
             />
@@ -2111,7 +2109,7 @@ function App() {
               path="plp/my-tasks"
               element={
                 <RoleRoute roles={["student"]}>
-                  <PlpMyTasksPage />
+                  <Navigate to="/portal/plp?tab=my-tasks" replace />
                 </RoleRoute>
               }
             />

@@ -88,7 +88,7 @@
     "subtitle": "Academic Year {{year}} · Semester {{semester}}",
     "refresh": "Refresh",
     "refreshing": "Refreshing...",
-    "back": "Back to Practice",
+    "back": "Back to My work",
     "notAvailable": "N/A",
     "empty": "No SB assessment results yet.",
     "stats": {
@@ -121,7 +121,7 @@
     }
   },
   "history": {
-    "back": "Back to Practice Dashboard",
+    "back": "Back to My work",
     "empty": "No practice attempts yet for this standard.",
     "startPracticing": "Start Practicing",
     "status": "Status",
@@ -135,7 +135,7 @@
   },
   "session": {
     "header": {
-      "back": "Back to Standards"
+      "back": "Back to My work"
     },
     "context": {
       "marks": "{{value}} marks",

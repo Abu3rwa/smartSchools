@@ -127,7 +127,8 @@
     "reportTemplates": "Report Templates",
     "reportHistory": "Report History",
     "standardsPool": "Question Pool",
-    "attendanceRequestTypes": "Attendance Request Types"
+    "attendanceRequestTypes": "Attendance Request Types",
+    "myWork": "My work"
   },
   "studentDashboard": {
     "groups": {

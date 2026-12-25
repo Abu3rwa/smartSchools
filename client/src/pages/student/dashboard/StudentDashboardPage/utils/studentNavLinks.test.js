@@ -5,16 +5,37 @@ import { studentNavLinks } from './studentNavLinks.js';
 
 const sourceRoot = new URL('../../../../../', import.meta.url);
 
-test('the student dashboard offers SkillPath directly after Standards', () => {
-  const index = studentNavLinks.findIndex((item) => item.labelKey === 'practice');
-  const skillpath = studentNavLinks[index + 1];
-  assert.equal(skillpath.labelKey, 'skillpath');
-  assert.equal(skillpath.path, '/portal/skillpath');
-  assert.equal(skillpath.section, 'practice');
-  assert.equal(typeof skillpath.icon, 'function');
-  assert.equal(skillpath.feature, undefined);
-  assert.equal(skillpath.liveLessons, undefined);
-  assert.equal(studentNavLinks.filter((item) => item.path === skillpath.path).length, 1);
+test('the student dashboard offers SkillPath once, to every student', () => {
+  const found = studentNavLinks.filter((item) => item.path === '/portal/skillpath');
+  assert.equal(found.length, 1);
+  assert.equal(found[0].labelKey, 'skillpath');
+  assert.equal(typeof found[0].icon, 'function');
+  assert.equal(found[0].feature, undefined);
+  assert.equal(found[0].liveLessons, undefined);
+});
+
+test('every page the old dashboard opened can still be reached from it', () => {
+  const page = ['../StudentDashboardPage.jsx', '../components/HomeWork.jsx', '../components/ProgressPanel.jsx']
+    .map((file) => readFileSync(new URL(file, import.meta.url), 'utf8')).join('\n');
+  const paths = studentNavLinks.map((item) => item.path);
+  for (const path of [
+    '/portal/my-grades', '/portal/social-studies/student', '/portal/my-assignments', '/portal/games',
+    '/portal/skillpath', '/portal/practice/sb-results', '/portal/map-test-prep/student',
+    '/portal/spelling/student', '/portal/vocabulary/student', '/portal/reading', '/portal/writing',
+    '/portal/tutor', '/portal/plp', '/portal/live-lessons/join',
+  ]) {
+    assert.ok(paths.includes(path) || page.includes(`"${path}"`) || page.includes(`'${path}'`), path);
+  }
+});
+
+test('every card has English and Arabic words', () => {
+  for (const language of ['en', 'ar']) {
+    const locale = JSON.parse(readFileSync(new URL(`i18n/locales/${language}/layout.sidebar.json`, sourceRoot), 'utf8'));
+    for (const { labelKey } of studentNavLinks) {
+      assert.ok(locale.items[labelKey]?.trim(), `${language} ${labelKey}`);
+      assert.ok(locale.studentDashboard.descriptions[labelKey]?.trim(), `${language} ${labelKey} text`);
+    }
+  }
 });
 
 test('the SkillPath card has English and Arabic labels and descriptions', () => {

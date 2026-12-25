@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
     fetchMyPlpRecordHistory,
@@ -7,17 +7,17 @@ import {
     selectMyPlpRecord,
     selectMyPlpRecordHistory,
     selectMyPlpRecordHistoryPagination,
-    selectPlpLoading,
     selectPlpError,
     clearPlpError,
 } from '../../store/slices/plpSlice';
 import toast from 'react-hot-toast';
 import PlpPagination from './PlpPagination';
+import PlpMyTasksSection from './PlpMyTasksSection';
 import PlpEmailConsentControl from './PlpEmailConsentControl';
 import { formatPlpDate } from './plpDateUtils';
 import {
     EVIDENCE_TYPE_LABELS, GOAL_STATUS_LABELS, GOAL_TYPE_LABELS, LEVEL_LABELS,
-    MILESTONE_STATUS_LABELS, RECORD_STATUS_LABELS, REVIEW_OUTCOME_LABELS, TASK_STATUS_LABELS, plpLabel,
+    MILESTONE_STATUS_LABELS, RECORD_STATUS_LABELS, REVIEW_OUTCOME_LABELS, plpLabel,
 } from './plpTableLabels';
 import './PLP.css';
 
@@ -26,20 +26,23 @@ export default function PlpMyRecordPage() {
     const data = useSelector(selectMyPlpRecord);
     const history = useSelector(selectMyPlpRecordHistory);
     const historyPagination = useSelector(selectMyPlpRecordHistoryPagination);
-    const loading = useSelector(selectPlpLoading);
     const error = useSelector(selectPlpError);
+    const opensTasks = useSearchParams()[0].get('tab') === 'my-tasks';
     const [selectedRecordId, setSelectedRecordId] = useState('');
+    const [hasLoaded, setHasLoaded] = useState(false);
     const [historyPage, setHistoryPage] = useState(1);
     const activeRecordId = history.some((item) => item._id === selectedRecordId)
         ? selectedRecordId
         : (history[0]?._id || '');
 
     useEffect(() => {
-        dispatch(fetchMyPlpRecordHistory({ page: historyPage, limit: 50 }));
+        dispatch(fetchMyPlpRecordHistory({ page: historyPage, limit: 50 })).then(({ payload }) => {
+            if (!payload?.records?.length) setHasLoaded(true);
+        });
     }, [dispatch, historyPage]);
 
     useEffect(() => {
-        if (activeRecordId) dispatch(fetchMyPlpRecordById(activeRecordId));
+        if (activeRecordId) dispatch(fetchMyPlpRecordById(activeRecordId)).then(() => setHasLoaded(true));
     }, [dispatch, activeRecordId]);
 
     useEffect(() => {
@@ -49,7 +52,23 @@ export default function PlpMyRecordPage() {
         }
     }, [error, dispatch]);
 
-    if (loading && !data) return <div className="plp-loading">Loading your portfolio...</div>;
+    const refreshRecord = useCallback(() => {
+        if (activeRecordId) dispatch(fetchMyPlpRecordById(activeRecordId));
+    }, [dispatch, activeRecordId]);
+
+    // A link to the tasks opens the page at the tasks.
+    const showTasks = useCallback((node) => {
+        if (node && opensTasks) node.scrollIntoView();
+    }, [opensTasks]);
+
+    const myTasks = (
+        <section className="plp-section" ref={showTasks}>
+            <h2>My Tasks</h2>
+            <PlpMyTasksSection onSubmitted={refreshRecord} />
+        </section>
+    );
+
+    if (!data && !hasLoaded) return <div className="plp-loading">Loading your portfolio...</div>;
 
     if (!data?.record) {
         return (
@@ -59,6 +78,7 @@ export default function PlpMyRecordPage() {
                 </div>
                 <PlpPagination pagination={historyPagination} onPageChange={setHistoryPage} />
                 <PlpEmailConsentControl />
+                {myTasks}
                 <div className="plp-empty">No PLP record has been created for you yet.</div>
             </div>
         );
@@ -66,7 +86,6 @@ export default function PlpMyRecordPage() {
 
     const { record, evidence, goals, tasks } = data;
     const openTasks = tasks.filter((task) => !['reviewed', 'completed'].includes(task.status));
-    const isPastDue = (task) => Boolean(task.dueDate) && new Date(task.dueDate) < new Date() && !['reviewed', 'completed'].includes(task.status);
     const nextCheckIn = goals
         .map((goal) => goal.checkInDate || goal.targetDate)
         .filter(Boolean)
@@ -144,30 +163,7 @@ export default function PlpMyRecordPage() {
                 </div>
             </div>
 
-            <div className="plp-section">
-                <h2>My Tasks</h2>
-                {tasks.length === 0 && <p style={{ color: 'var(--text-muted)' }}>No tasks assigned yet.</p>}
-                <div style={{ display: 'grid', gap: 12 }}>
-                    {tasks.map((task) => (
-                        <div key={task._id} className="plp-plan-card">
-                            <div className="plp-plan-card-head">
-                                <h3>{task.title}</h3>
-                                <span className={`plp-badge plp-badge-${task.status}`}>{plpLabel(TASK_STATUS_LABELS, task.status)}</span>
-                            </div>
-                            <div className="plp-plan-meta">
-                                {task.plpGoal?.title ? `${task.plpGoal.title} · ` : ''}
-                                Due {task.dueDate ? formatPlpDate(task.dueDate) : 'not set'}
-                            </div>
-                            {isPastDue(task) && <span className="plp-past-due">Past due</span>}
-                            {task.instructions && <p style={{ margin: '8px 0 0', fontSize: '0.85rem' }}>{task.instructions}</p>}
-                            {task.teacherFeedback && <p style={{ margin: '8px 0 0', fontSize: '0.85rem' }}><strong>Teacher feedback:</strong> {task.teacherFeedback}</p>}
-                        </div>
-                    ))}
-                </div>
-                <Link to="/portal/plp/my-tasks" className="btn btn-secondary btn-sm" style={{ marginTop: 10, display: 'inline-block' }}>
-                    Go to My Tasks
-                </Link>
-            </div>
+            {myTasks}
 
             <div className="plp-section">
                 <h2>Recent Positive Observations</h2>

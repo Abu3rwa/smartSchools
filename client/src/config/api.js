@@ -4,6 +4,7 @@ import i18n from "../i18n/index.js";
 import { rateLimitCopyKey } from "../utils/apiErrorCopy.js";
 import { API_URL } from "./apiBase.js";
 import { createSharedGet } from "../utils/sharedGet.js";
+import { noteDataChange } from "../utils/dataChanges.js";
 
 export { API_URL };
 
@@ -93,6 +94,7 @@ api.interceptors.request.use(
     const currentAcademicYear = localStorage.getItem("currentAcademicYear");
     const requestUrl = config.url || "";
     if (String(config.method || "get").toLowerCase() !== "get") sharedGet.forget();
+    noteDataChange(config);
     const isAuthRequest =
       requestUrl.startsWith("/auth/") || requestUrl.includes("/auth/");
     if (token) {
@@ -132,7 +134,10 @@ api.interceptors.request.use(
 
 // Response interceptor - handle errors
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    noteDataChange(response.config);
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config || {};
     const status = error.response?.status;

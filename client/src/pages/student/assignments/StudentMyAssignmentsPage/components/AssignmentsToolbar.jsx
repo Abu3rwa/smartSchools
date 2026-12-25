@@ -1,136 +1,123 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { HiOutlineSearch } from 'react-icons/hi';
-import AssignmentsCategoryChips from './AssignmentsCategoryChips';
 
-const STATE_OPTIONS = ['', 'upcoming', 'active', 'needs_review', 'completed'];
+const STATES = ['upcoming', 'active', 'needs_review', 'completed'];
+const SEMESTERS = { 1: 'first', 2: 'second' };
+const SORTS = ['assignedDate', 'dueDate', 'title'];
 
-const SEMESTER_OPTIONS = ['', '1', '2'];
-
-const SORT_OPTIONS = ['assignedDate', 'dueDate', 'title'];
+const Choice = ({ label, value, onChange, children, disabled = false }) => (
+  <label className="my-work-choice">
+    <span>{label}</span>
+    <select value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+      {children}
+    </select>
+  </label>
+);
 
 const AssignmentsToolbar = ({
-  searchInput,
-  onSearchChange,
-  category = '',
-  categories = [],
-  total = 0,
-  state,
-  subject = '',
-  subjects = [],
-  semester = '',
+  search,
+  onSearch,
+  filters,
   sort,
-  availableYears = [],
+  view,
+  views,
+  chips,
+  total,
+  subjects,
+  years,
   year,
-  yearsLoading = false,
+  yearsLoading,
   onChange,
 }) => {
-  const { t, i18n } = useTranslation(['assignments']);
-  const isArabic = String(i18n.resolvedLanguage || '').startsWith('ar');
+  const { t } = useTranslation('assignments');
+  const { category, state, subject, semester } = filters;
+  // Filters that are on are never hidden.
+  const hiddenInUse = Boolean(state || semester);
+  const [open, setOpen] = useState(false);
+  const showMore = open || hiddenInUse;
 
   return (
-    <div className="assignments-toolbar">
-      <div className="assignments-toolbar-top">
-        <label className="assignments-search">
-          <HiOutlineSearch size={18} aria-hidden="true" />
-          <span className="visually-hidden">{t('student.filters.search')}</span>
+    <div className="my-work-toolbar">
+      <div className="my-work-fields">
+        <label className="my-work-search">
+          <span>{t('student.filters.search')}</span>
           <input
             type="search"
-            value={searchInput}
-            onChange={(event) => onSearchChange(event.target.value)}
-            placeholder={t('student.filters.searchPlaceholder')}
+            value={search}
+            placeholder={t('work.searchPlaceholder')}
             autoComplete="off"
+            onChange={(event) => onSearch(event.target.value)}
           />
         </label>
-
-        <label className="assignments-sort">
-          <span className="visually-hidden">{t('student.filters.sort')}</span>
-          <select
-            value={sort}
-            onChange={(event) => onChange('sort', event.target.value)}
-          >
-            {SORT_OPTIONS.map((value) => (
-              <option key={value} value={value}>
-                {t(`student.filters.sorts.${value}`)}
-              </option>
+        {subjects.length > 1 || subject ? (
+          <Choice label={t('student.filters.subject')} value={subject} onChange={(value) => onChange({ subject: value })}>
+            <option value="">{t('student.filters.allSubjects')}</option>
+            {subjects.map(({ id, name }) => (
+              <option key={id} value={id}>{name || t('student.filters.subjectFallback')}</option>
             ))}
-          </select>
-        </label>
+          </Choice>
+        ) : null}
+        <Choice label={t('student.filters.sort')} value={sort} onChange={(value) => onChange({ sort: value })}>
+          {SORTS.map((value) => <option key={value} value={value}>{t(`student.filters.sorts.${value}`)}</option>)}
+        </Choice>
+        <button
+          type="button"
+          className="my-work-more"
+          aria-expanded={showMore}
+          disabled={hiddenInUse}
+          onClick={() => setOpen(!open)}
+        >
+          {t('work.moreFilters')}
+        </button>
       </div>
 
-      <AssignmentsCategoryChips
-        categories={categories}
-        value={category}
-        total={total}
-        isArabic={isArabic}
-        onChange={(key) => onChange('category', key)}
-      />
-
-      <div className="assignments-filter-row">
-        <label className="assignments-filter">
-          <span>{t('student.filters.state')}</span>
-          <select
-            value={state}
-            onChange={(event) => onChange('state', event.target.value)}
-          >
-            {STATE_OPTIONS.map((value) => (
-              <option key={value || 'all'} value={value}>
-                {value
-                  ? t(`student.filters.states.${value}`)
-                  : t('student.filters.allStates')}
-              </option>
+      {showMore ? (
+        <div className="my-work-fields">
+          <Choice label={t('student.filters.state')} value={state} onChange={(value) => onChange({ state: value })}>
+            <option value="">{t('student.filters.allStates')}</option>
+            {STATES.map((value) => <option key={value} value={value}>{t(`student.filters.states.${value}`)}</option>)}
+          </Choice>
+          <Choice label={t('student.filters.semester')} value={semester} onChange={(value) => onChange({ semester: value })}>
+            <option value="">{t('student.filters.allSemesters')}</option>
+            {Object.entries(SEMESTERS).map(([value, name]) => (
+              <option key={value} value={value}>{t(`student.filters.semesters.${name}`)}</option>
             ))}
-          </select>
-        </label>
+          </Choice>
+          {years.length > 1 ? (
+            <Choice label={t('student.filters.year')} value={year} disabled={yearsLoading} onChange={(value) => onChange({ year: value })}>
+              {years.map((value) => <option key={value} value={value}>{value}</option>)}
+            </Choice>
+          ) : null}
+        </div>
+      ) : null}
 
-        {subjects.length > 1 ? (
-          <label className="assignments-filter">
-            <span>{t('student.filters.subject')}</span>
-            <select
-              value={subject}
-              onChange={(event) => onChange('subject', event.target.value)}
+      <div className="my-work-switches">
+        <div className="sp-chips" role="group" aria-label={t('student.filters.category')}>
+          <button type="button" className="sp-chip" aria-pressed={!category} onClick={() => onChange({ category: '' })}>
+            {t('student.filters.all')} {total > 0 ? <bdi>{total}</bdi> : null}
+          </button>
+          {chips.map(({ key, label, count }) => (
+            <button
+              key={key}
+              type="button"
+              className="sp-chip"
+              aria-pressed={category === key}
+              onClick={() => onChange({ category: category === key ? '' : key })}
             >
-              <option value="">{t('student.filters.allSubjects')}</option>
-              {subjects.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.name || t('student.filters.subjectFallback')}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-
-        <label className="assignments-filter">
-          <span>{t('student.filters.semester')}</span>
-          <select
-            value={semester}
-            onChange={(event) => onChange('semester', event.target.value)}
-          >
-            {SEMESTER_OPTIONS.map((value) => (
-              <option key={value || 'all'} value={value}>
-                {value
-                  ? t(`student.filters.semesters.${value === '1' ? 'first' : 'second'}`)
-                  : t('student.filters.allSemesters')}
-              </option>
+              {label} <bdi>{count}</bdi>
+            </button>
+          ))}
+        </div>
+        <div className="my-work-view">
+          <span id="my-work-view-label">{t('work.showBy')}</span>
+          <div role="group" aria-labelledby="my-work-view-label">
+            {views.map((value) => (
+              <button key={value} type="button" aria-pressed={view === value} onClick={() => onChange({ view: value })}>
+                {t(`work.views.${value}`)}
+              </button>
             ))}
-          </select>
-        </label>
-
-        {availableYears.length > 1 ? (
-          <label className="assignments-filter">
-            <span>{t('student.filters.year')}</span>
-            <select
-              value={year || ''}
-              disabled={yearsLoading}
-              onChange={(event) => onChange('year', event.target.value)}
-            >
-              {availableYears.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
+          </div>
+        </div>
       </div>
     </div>
   );

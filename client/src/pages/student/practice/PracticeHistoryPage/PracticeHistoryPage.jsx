@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { usePracticeHistoryData } from './hooks/usePracticeHistoryData.js';
 import PracticeHistoryHeader from './components/PracticeHistoryHeader.jsx';
 import PracticeHistoryList from './components/PracticeHistoryList.jsx';
@@ -11,9 +12,10 @@ import './PracticeHistoryPage.css';
  */
 export default function PracticeHistoryPage() {
     const navigate = useNavigate();
-    const { assignmentId, assignment, history, mastery, loading } = usePracticeHistoryData();
+    const { t } = useTranslation('assignments');
+    const { assignmentId, assignment, history, mastery, loading, error, reload } = usePracticeHistoryData();
 
-    const handleBack = () => navigate('/portal/practice');
+    const handleBack = () => navigate('/portal/my-assignments');
     const handleStartPracticing = (id) => navigate(`/portal/practice/${id}`);
 
     return (
@@ -26,6 +28,11 @@ export default function PracticeHistoryPage() {
 
             {loading ? (
                 <PracticeHistoryLoadingState />
+            ) : error ? (
+                <div className="history-empty" role="alert">
+                    <p>{t('student.error.title')}</p>
+                    <button type="button" className="btn btn-primary" onClick={reload}>{t('student.error.retry')}</button>
+                </div>
             ) : history.length === 0 ? (
                 <PracticeHistoryEmptyState
                     assignmentId={assignmentId}

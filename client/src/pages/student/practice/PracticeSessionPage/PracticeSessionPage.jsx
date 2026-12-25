@@ -68,7 +68,7 @@ const PracticeSession = () => {
     return (
         <div className="practice-session">
             <PracticeSessionHeader
-                onBack={() => navigate('/portal/practice')}
+                onBack={() => navigate('/portal/my-assignments')}
                 assignment={sessionAssignment}
                 categoryMeta={gradebookCategoryMeta}
             />
@@ -120,7 +120,7 @@ const PracticeSession = () => {
                 <PracticeResultFeedback
                     lastResult={lastResult}
                     onNextQuestion={handleGenerate}
-                    onNavigateToPractice={() => navigate('/portal/practice')}
+                    onNavigateToPractice={() => navigate('/portal/my-assignments')}
                     onFinalizeAssessment={handleFinalizeAssessment}
                     isGenerating={generating}
                     isAssessmentSession={isAssessmentSession}
@@ -134,7 +134,7 @@ const PracticeSession = () => {
                     isMastered={isMasteredResult}
                     statusMessage={statusMessage}
                     sessionInfo={sessionInfo}
-                    onNavigateToPractice={() => navigate('/portal/practice')}
+                    onNavigateToPractice={() => navigate('/portal/my-assignments')}
                     onFinalizeAssessment={handleFinalizeAssessment}
                     finalizingAssessment={finalizingAssessment}
                     isAssessmentSession={isAssessmentSession}

@@ -4,9 +4,6 @@ import {
     fetchMyPlpStudentTasks,
     submitMyPlpTask,
     selectMyPlpStudentTasks,
-    selectPlpLoading,
-    selectPlpError,
-    clearPlpError,
 } from '../../store/slices/plpSlice';
 import toast from 'react-hot-toast';
 import { formatPlpDate, getPlpDateKey } from './plpDateUtils';
@@ -31,24 +28,17 @@ const formatDate = (value) => {
 
 const statusLabel = (status) => plpLabel(TASK_STATUS_LABELS, status, 'Assigned');
 
-export default function PlpMyTasksPage() {
+/** The student's PLP tasks, shown inside My Portfolio. */
+export default function PlpMyTasksSection({ onSubmitted }) {
     const dispatch = useDispatch();
     const tasks = useSelector(selectMyPlpStudentTasks);
-    const loading = useSelector(selectPlpLoading);
-    const error = useSelector(selectPlpError);
+    const [loading, setLoading] = useState(true);
 
     const [drafts, setDrafts] = useState({});
 
     useEffect(() => {
-        dispatch(fetchMyPlpStudentTasks());
+        dispatch(fetchMyPlpStudentTasks()).then(() => setLoading(false));
     }, [dispatch]);
-
-    useEffect(() => {
-        if (error) {
-            toast.error(error);
-            dispatch(clearPlpError());
-        }
-    }, [error, dispatch]);
 
     const sortedTasks = useMemo(() => {
         return [...tasks].sort((a, b) => {
@@ -120,19 +110,15 @@ export default function PlpMyTasksPage() {
         if (!result.error) {
             toast.success('Task submitted for teacher review');
             dispatch(fetchMyPlpStudentTasks());
+            onSubmitted?.();
         }
     };
 
     return (
-        <div className="plp-page">
-            <div className="plp-header">
-                <div>
-                    <h1>My PLP Tasks</h1>
-                    <p style={{ margin: '6px 0 0', color: 'var(--text-muted)' }}>
-                        Keep each note and comment under 100 words.
-                    </p>
-                </div>
-            </div>
+        <div>
+            <p style={{ margin: '0 0 12px', color: 'var(--text-muted)' }}>
+                Keep each note and comment under 100 words.
+            </p>
 
             {loading && tasks.length === 0 && <div className="plp-loading">Loading tasks...</div>}
 
@@ -143,7 +129,7 @@ export default function PlpMyTasksPage() {
             <div style={{ display: 'grid', gap: 18 }}>
                 {taskGroups.map(({ title, tasks: groupTasks }) => groupTasks.length > 0 && (
                     <section key={title} style={{ display: 'grid', gap: 10 }}>
-                        <h2 style={{ margin: 0 }}>{title}</h2>
+                        <h3 style={{ margin: 0, fontSize: '1rem' }}>{title}</h3>
                         {groupTasks.map((task) => {
                     const draft = drafts[task._id] || {};
                     const canSubmit = SUBMITTABLE_STATUSES.includes(task.status);
@@ -154,7 +140,7 @@ export default function PlpMyTasksPage() {
                         <div key={task._id} className="plp-section" style={{ marginBottom: 0 }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                                 <div>
-                                    <h2 style={{ marginBottom: 6 }}>{task.title}</h2>
+                                    <h4 style={{ margin: '0 0 6px', fontSize: '1rem' }}>{task.title}</h4>
                                     <div className="plp-evidence-meta">
                                         Goal: {task.plpGoal?.title || 'PLP Goal'}
                                     </div>

@@ -123,7 +123,7 @@ const LockedFeaturesCard = () => {
             case 'advancedAnalytics':
                 return '/portal/reports/analytics';
             case 'standardsPractice':
-                return userRole === 'student' ? '/portal/practice' : '/portal/standards';
+                return userRole === 'student' ? '/portal/my-assignments' : '/portal/standards';
             case 'interventionTracking':
                 return '/portal/interventions';
             case 'aiLessonPlanEvaluation':

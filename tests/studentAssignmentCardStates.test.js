@@ -4,7 +4,7 @@ import {
   deriveStudentAssignmentCard,
   isAssessmentAssignment,
   resolveProgressPercent,
-} from "../client/src/pages/student/assignments/StudentMyAssignmentsPage/utils/studentAssignmentProgress.js";
+} from "../client/src/utils/studentAssignmentProgress.js";
 
 const practiceId = "6af075f7d1712618b41696bd";
 const base = {

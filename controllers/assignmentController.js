@@ -1429,7 +1429,7 @@ export const buildPracticeProgress = ({
 const LIST_ASSIGNMENT_FIELDS =
   "-instructions -attachments -driveAttachments -links -lessonPlanIds -metadata.googleForm.questions";
 const LIST_PRACTICE_FIELDS =
-  "title standard class subject semester createdAt assignedDate isActive academicYear practiceConfig assessmentConfig gradebookCategory supportLink";
+  "title standard class subject semester createdAt assignedDate dueDate isActive academicYear practiceConfig assessmentConfig gradebookCategory supportLink";
 
 /**
  * One row of the whole-list answer. The full assignment is loaded when the
@@ -1443,6 +1443,9 @@ export const toWorkListItem = (item) => ({
   subject: item.subject ? { id: item.subject.id, name: item.subject.name } : null,
   // Students see the skill's name, never its code.
   skill: item.standard?.name || "",
+  standardId: item.standardId || null,
+  semester: item.semester ?? null,
+  opensAt: item.opensAt || null,
   assignedDate: item.assignedDate,
   dueDate: item.dueDate,
   closesAt: item.closesAt || null,
@@ -2021,6 +2024,7 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
     });
     items.push({
       ...summary,
+      standardId: toId(linkedPractice?.standard) || null,
       studentProgress: progress,
       feedType: "grammar_test",
     });
@@ -2051,6 +2055,11 @@ export const getMyAssignmentsPaginated = asyncHandler(async (req, res) => {
       ...(wantsAll
         ? {
             title: withoutCode(summary.title, row.standard?.code) || row.standard?.name || "Practice",
+            // The teacher's due date, or else the day the practice closes.
+            dueDate: row.dueDate || summary.dueDate,
+            standardId: toId(row.standard) || null,
+            semester: row.semester ?? null,
+            opensAt: row.practiceConfig?.availability?.startAt || null,
             practiceProgress: practiceProgressOf(row),
             supportLock: supportLockOf(row),
           }

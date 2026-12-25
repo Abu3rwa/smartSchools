@@ -1,559 +1,112 @@
-.student-my-assignments-page {
-  animation: fadeIn 0.3s ease;
-  padding: var(--spacing-lg);
-  max-width: 1080px;
-  margin: 0 auto;
-}
+.my-work-hero { background: linear-gradient(#8fd6ea, #58c3cf); }
+.my-work-body { padding: 16px var(--sp-gutter) 40px; }
+.my-work-toolbar { display: grid; gap: 12px; }
+.my-work-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.my-work-fields label > span { display: block; margin-block-end: 2px; color: var(--sp-muted); font-size: 0.875rem; font-weight: 600; }
+.my-work-search { flex: 1 1 280px; }
+.my-work-choice { flex: 1 1 140px; max-inline-size: 220px; min-inline-size: 140px; }
 
-.student-my-assignments-page .page-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--spacing-md);
-  flex-wrap: wrap;
-  margin-bottom: var(--spacing-md);
-}
-
-.student-my-assignments-page .page-legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-.student-my-assignments-page .page-legend i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--primary-500);
-}
-
-.student-my-assignments-page .page-header h1 {
-  font-size: 1.5rem;
-  font-weight: 700;
-  margin: 0 0 8px 0;
-  color: var(--text-primary);
-}
-
-.student-my-assignments-page .subtitle {
-  color: var(--text-muted);
-  font-size: 0.9rem;
+.my-work-search input,
+.my-work-choice select,
+.my-work-more {
+  box-sizing: border-box;
+  min-block-size: 48px;
   margin: 0;
-  line-height: 1.5;
+  padding: 0 14px;
+  border: 2px solid var(--sp-field-line);
+  border-radius: 14px;
+  color: var(--sp-ink);
+  background: var(--sp-surface);
+  font: inherit;
+  font-weight: 600;
 }
 
-.student-my-assignments-page .visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
+.my-work-search input,
+.my-work-choice select { inline-size: 100%; }
+.my-work-search input::placeholder { color: var(--sp-muted); opacity: 1; }
+.my-work-more { cursor: pointer; }
+.my-work-more:disabled { cursor: default; }
 
-.assignments-toolbar {
+.my-work-switches {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: var(--spacing-lg);
-}
-
-.assignments-toolbar-top {
-  display: flex;
-  gap: 10px;
-}
-
-.assignments-search {
-  flex: 1;
-  min-width: 0;
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  color: var(--text-muted);
+  justify-content: space-between;
+  gap: 10px 20px;
 }
 
-.assignments-search input {
-  flex: 1;
-  min-width: 0;
+.my-work-view { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-weight: 700; }
+
+.my-work-view > div {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 4px;
+  border-radius: 26px;
+  background: var(--sp-switch);
+}
+
+.my-work-view button {
+  min-block-size: 44px;
+  padding: 0 18px;
   border: 0;
+  border-radius: 22px;
+  color: var(--sp-ink);
   background: transparent;
-  color: var(--text-primary);
   font: inherit;
-  outline: none;
-}
-
-.assignments-search:focus-within {
-  border-color: var(--primary-400, var(--primary-500));
-  box-shadow: 0 0 0 2px var(--primary-100);
-}
-
-.assignments-sort {
-  flex: none;
-  display: flex;
-}
-
-.assignments-sort select {
-  height: 38px;
-  padding: 0 12px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.assignments-chips {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  padding-bottom: 2px;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-.assignments-chips::-webkit-scrollbar {
-  display: none;
-}
-
-.category-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-card);
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 0.78rem;
-  font-weight: 600;
-  white-space: nowrap;
-  flex: none;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-
-.category-chip:hover {
-  border-color: var(--text-muted);
-}
-
-.category-chip i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--category-color, var(--primary-500));
-}
-
-.category-chip b {
-  font-size: 0.68rem;
-  font-weight: 800;
-  color: var(--text-muted);
-  background: var(--bg-secondary);
-  border-radius: 999px;
-  padding: 1px 7px;
-}
-
-.category-chip.is-active {
-  background: var(--text-primary);
-  border-color: var(--text-primary);
-  color: var(--bg-card);
-}
-
-.category-chip.is-active b {
-  background: color-mix(in srgb, var(--bg-card) 20%, transparent);
-  color: var(--bg-card);
-}
-
-.category-chip--more {
-  color: var(--text-muted);
-  border-style: dashed;
-}
-
-.category-chip:focus-visible {
-  outline: 2px solid var(--primary-500);
-  outline-offset: 2px;
-}
-
-.assignments-filter-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.assignments-filter {
-  display: flex;
-  flex: 0 1 170px;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 0.68rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
-}
-
-.assignments-filter select {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 0.82rem;
-  text-transform: none;
-  letter-spacing: normal;
-}
-
-.assignments-source-warning {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-sm);
-  padding: 8px 12px;
-  margin-bottom: var(--spacing-md);
-  border: 1px solid var(--warning-200, var(--border-color));
-  background: var(--warning-50, var(--bg-secondary));
-  border-radius: var(--radius-md);
-  font-size: 0.85rem;
-  color: var(--text-secondary);
-}
-
-.assignments-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  transition: opacity 0.2s ease;
-}
-
-.assignments-list[aria-busy='true'] {
-  opacity: 0.65;
-}
-
-.assignment-skeleton {
-  height: 104px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-color);
-  background: linear-gradient(
-    90deg,
-    var(--bg-secondary) 25%,
-    var(--bg-card) 37%,
-    var(--bg-secondary) 63%
-  );
-  background-size: 400% 100%;
-  animation: assignmentSkeleton 1.4s ease infinite;
-}
-
-@keyframes assignmentSkeleton {
-  0% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0 50%;
-  }
-}
-
-.assignments-pagination {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--spacing-md);
-  margin-top: var(--spacing-lg);
-  color: var(--text-muted);
-  font-size: 0.85rem;
-}
-
-.assignments-pagination-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-}
-
-.assignments-pagination-controls button {
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 6px 10px;
-  background: var(--bg-card);
-  color: var(--text-primary);
-  cursor: pointer;
-}
-
-.assignments-pagination-controls button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-/* Row cards: the gradebook colour rides the edge bar and the category chip. */
-.assignment-card {
-  position: relative;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  padding: 12px 16px;
-  padding-inline-start: 18px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--spacing-md);
-  overflow: hidden;
-  transition: box-shadow 0.2s;
-}
-
-.assignment-card::before {
-  content: '';
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: 4px;
-  background: var(--category-color, var(--primary-500));
-  opacity: 0.85;
-}
-
-.assignment-card:hover {
-  box-shadow: var(--shadow-md);
-}
-
-.assignment-card .card-main {
-  flex: 1;
-  min-width: 0;
-}
-
-.assignment-card .card-top-row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-bottom: 4px;
-  flex-wrap: wrap;
-}
-
-.assignment-card .status-pill {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  padding: 2px 10px;
-  font-size: 0.72rem;
   font-weight: 700;
-  background: var(--bg-secondary);
-  color: var(--text-muted);
-  border: 1px solid var(--border-color);
-  margin-inline-start: auto;
+  cursor: pointer;
 }
 
-.assignment-card .status-pill.state-not_started,
-.assignment-card .status-pill.state-in_progress,
-.assignment-card .status-pill.state-upcoming {
-  background: var(--primary-100);
-  color: var(--primary-700);
-  border-color: var(--primary-200);
-}
+.my-work-view button[aria-pressed='true'] { background: var(--sp-surface); }
 
-.assignment-card .status-pill.state-mastered,
-.assignment-card .status-pill.state-graded,
-.assignment-card .status-pill.state-released,
-.assignment-card .status-pill.state-completed {
-  background: var(--success-100, #dcfce7);
-  color: var(--success-700, #166534);
-  border-color: var(--success-200, #bbf7d0);
-}
+.my-work-group { margin-block-start: 18px; }
 
-.assignment-card .status-pill.state-awaiting_review,
-.assignment-card .status-pill.state-awaiting_release,
-.assignment-card .status-pill.state-needs_review,
-.assignment-card .status-pill.state-late {
-  background: var(--warning-100, #fef3c7);
-  color: var(--warning-700, #92400e);
-  border-color: var(--warning-200, #fde68a);
-}
-
-.assignment-card .status-pill.is-due-soon {
-  background: var(--warning-100, #fef3c7);
-  color: var(--warning-700, #92400e);
-  border-color: var(--warning-200, #fde68a);
-}
-
-.assignment-card .status-pill.state-sync_failed {
-  background: var(--danger-100, #fee2e2);
-  color: var(--danger-700, #991b1b);
-  border-color: var(--danger-200, #fecaca);
-}
-
-.assignment-card .status-pill.state-submitted,
-.assignment-card .status-pill.state-closed,
-.assignment-card .status-pill.state-excused {
-  background: var(--bg-secondary);
-  color: var(--text-muted);
-  border-color: var(--border-color);
-}
-
-.assignment-card .card-type {
-  font-size: 0.78rem;
-  color: var(--text-muted);
-}
-
-.assignment-card .card-category {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 999px;
-  padding: 2px 10px;
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  color: color-mix(in srgb, var(--category-color, var(--primary-500)) 72%, var(--text-primary));
-  background: color-mix(in srgb, var(--category-color, var(--primary-500)) 10%, var(--bg-card));
-  border: 1px solid color-mix(in srgb, var(--category-color, var(--primary-500)) 26%, var(--border-color));
-}
-
-.assignment-card .card-category::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--category-color, var(--primary-500));
-}
-
-.assignment-card .card-title {
-  font-size: 1.02rem;
-  font-weight: 600;
-  margin: 0;
-  color: var(--text-primary);
-}
-
-.assignment-card .card-meta {
+.my-work-group-head {
   display: flex;
-  align-items: center;
-  gap: 4px 12px;
   flex-wrap: wrap;
-  margin-top: 4px;
-  font-size: 0.8rem;
-  color: var(--text-muted);
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 20px;
+  padding-block-end: 4px;
+  border-bottom: 3px solid var(--sp-brand);
+  font-weight: 700;
 }
 
-.assignment-card .card-meta-item {
+.sp-page .my-work-group-head h2 { font-size: 1.4rem; line-height: 1.25; }
+
+.my-work-warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-block-start: 12px;
+  padding: 4px 16px;
+  border-radius: 14px;
+  background: var(--sp-soft);
+  font-weight: 600;
+}
+
+.my-work-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 20px;
+  margin-block-start: 20px;
+}
+
+.my-work-footer a,
+.my-work-footer button,
+.my-work-warning button {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-width: 0;
-}
-
-.assignment-card .card-meta-item svg {
-  flex: none;
-  color: var(--text-muted);
-  opacity: 0.8;
-}
-
-.assignment-card .card-expectation,
-.assignment-card .card-sync {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  margin: 4px 0 0 0;
-}
-
-.assignment-card .card-progress {
-  height: 6px;
-  margin-top: 10px;
-  border-radius: 999px;
-  background: var(--bg-secondary);
-  overflow: hidden;
-}
-
-.assignment-card .card-progress span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--primary-500);
-  transition: width 0.3s ease;
-}
-
-.assignment-card .card-footer {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-}
-
-.assignment-card .card-no-action {
-  font-size: 0.82rem;
-  color: var(--text-muted);
-}
-
-.assignments-empty {
-  text-align: center;
-  padding: var(--spacing-xl);
-  background: var(--bg-card);
-  border: 1px dashed var(--border-color);
-  border-radius: var(--radius-lg);
-}
-
-.assignments-empty .empty-icon {
-  color: var(--text-muted);
-  margin-bottom: var(--spacing-md);
-}
-
-.assignments-empty h3 {
-  margin: 0 0 8px 0;
-  font-size: 1.25rem;
-  color: var(--text-primary);
-}
-
-.assignments-empty p {
-  color: var(--text-muted);
-  margin: 0 0 var(--spacing-md);
-}
-
-.assignments-empty .btn {
-  margin-top: var(--spacing-sm);
-}
-
-@media (max-width: 560px) {
-  .student-my-assignments-page {
-    padding: var(--spacing-md);
-  }
-
-  .assignments-toolbar-top {
-    flex-wrap: wrap;
-  }
-
-  .assignments-search {
-    flex: 1 1 100%;
-  }
-
-  .assignments-pagination {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .assignment-card {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .assignment-card .status-pill {
-    margin-inline-start: 0;
-  }
-
-  .assignment-card .card-footer {
-    width: 100%;
-  }
-
-  .assignment-card .btn {
-    width: 100%;
-    justify-content: center;
-  }
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  color: var(--sp-link);
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
 }

@@ -127,7 +127,8 @@
     "reportTemplates": "قوالب التقارير",
     "reportHistory": "سجل التقارير",
     "standardsPool": "بنك الأسئلة",
-    "attendanceRequestTypes": "أنواع طلبات الحضور"
+    "attendanceRequestTypes": "أنواع طلبات الحضور",
+    "myWork": "أعمالي"
   },
   "studentDashboard": {
     "groups": {

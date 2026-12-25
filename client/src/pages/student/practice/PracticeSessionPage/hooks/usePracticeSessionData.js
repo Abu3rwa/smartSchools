@@ -269,7 +269,7 @@ const usePracticeSessionData = () => {
             } else {
                 toast.success(t('session.messages.finalizeSuccessPending'));
             }
-            navigate('/portal/practice');
+            navigate('/portal/my-assignments');
         } catch (error) {
             toast.error(t('session.messages.finalizeFailed'));
         } finally {

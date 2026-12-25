@@ -14,18 +14,17 @@ const TeacherMessages = () => {
     const handleDismiss = (id) => dismiss(id).catch(() => toast.error(t('dismissFailed')));
 
     return (
-        <section className="student-teacher-messages" aria-labelledby="student-teacher-messages-title">
-            <h2 id="student-teacher-messages-title">{t('title')}</h2>
+        <section className="student-teacher-messages" aria-label={t('title')}>
             <ul>
                 {messages.map(({ _id, metadata }) => (
                     <li key={_id} data-kind={metadata.kind}>
-                        <p>{t(metadata.kind, { subject: metadata.subjectName })}</p>
-                        <div>
-                            {metadata.kind === PRACTICE_REMINDER && metadata.assignmentId && (
-                                <Link to={`/portal/practice/${metadata.assignmentId}`}>{t('openPractice')}</Link>
-                            )}
-                            <button type="button" onClick={() => handleDismiss(_id)}>{t('dismiss')}</button>
-                        </div>
+                        <p>
+                            <strong>{t('title')}:</strong> {t(metadata.kind, { subject: metadata.subjectName })}
+                        </p>
+                        {metadata.kind === PRACTICE_REMINDER && metadata.assignmentId && (
+                            <Link to={`/portal/practice/${metadata.assignmentId}`}>{t('openPractice')}</Link>
+                        )}
+                        <button type="button" onClick={() => handleDismiss(_id)}>{t('dismiss')}</button>
                     </li>
                 ))}
             </ul>
