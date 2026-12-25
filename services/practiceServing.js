@@ -135,9 +135,15 @@ const readSnapshot = (snapshot) => {
   };
 };
 
+/** The sentence the app adds itself. The page has its own words, so only a teacher's are sent. */
+const authoredInstruction = ({ instruction, questionType }) => {
+  const standard = standardsPracticeAIService.ensureInstructionalCompleteness({ questionType }).instruction;
+  return text(instruction).trim() === standard ? null : text(instruction) || null;
+};
+
 /** Only the presentation is sent: never the key, the explanation or accepted answers. */
 export const presentQuestion = (question, { assignmentId, studentId, number, standardCode }) => ({
-  instruction: text(question.instruction) || null,
+  instruction: authoredInstruction(question),
   questionText: text(question.questionText),
   questionType: question.questionType,
   options: repairOptions(question.options),

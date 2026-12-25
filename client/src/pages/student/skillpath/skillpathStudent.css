@@ -197,63 +197,8 @@
 .skp-goal__bar > span { display: block; block-size: 100%; border-radius: inherit; background: var(--skp-right); }
 
 /* Question page */
-.skp-play {
-  display: flex;
-  flex-direction: column;
-  max-inline-size: 720px;
-  min-block-size: calc(100dvh - var(--header-height, 56px) - 32px);
-  margin-inline: auto;
-}
-
-.skp-play__top { display: grid; gap: 4px; padding: 12px 20px 8px; }
-.skp-play__top > div:first-child { display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
-.sp-page .skp-stop { display: inline-flex; align-items: center; min-block-size: 44px; font-weight: 700; }
-.skp-track { block-size: 14px; border-radius: 7px; background: var(--sp-track); overflow: hidden; }
-.skp-track > span { display: block; block-size: 100%; border-radius: inherit; background: var(--sp-brand); transition: inline-size 0.2s ease; }
-
-.skp-play__main { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 16px 20px 24px; }
-.sp-page .skp-play__skill { color: var(--sp-link); font-weight: 700; }
-.skp-play__main h1 { font-family: inherit; font-size: 1.25rem; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
-.skp-play__main h1:focus, .skp-done h1:focus { outline: none; }
-.skp-passage {
-  max-block-size: 45dvh;
-  padding: 14px 16px;
-  border-radius: 16px;
-  background: var(--skp-panel);
-  line-height: 1.6;
-  white-space: pre-line;
-  overflow: auto;
-}
-
-.skp-choices, .skp-pairs { display: flex; flex-direction: column; gap: 10px; }
+.skp-pairs { display: flex; flex-direction: column; gap: 10px; }
 .sp-page .skp-help { color: var(--sp-muted); font-weight: 600; }
-
-.sp-page .skp-choice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  box-sizing: border-box;
-  inline-size: 100%;
-  min-block-size: 54px;
-  padding: 10px 16px;
-  border: 2px solid var(--sp-field-line);
-  border-radius: 16px;
-  color: var(--sp-ink);
-  background: var(--sp-surface);
-  font: inherit;
-  font-weight: 600;
-  text-align: start;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-.sp-page .skp-choice:disabled { cursor: default; opacity: 1; }
-.sp-page .skp-choice.is-on { border-color: var(--sp-brand); background: var(--sp-track); }
-.sp-page .skp-choice.is-missed { background: var(--skp-panel); }
-.sp-page .skp-choice.is-right { border-color: var(--skp-right); background: var(--skp-right-soft); }
-.skp-mark { flex: none; }
-.skp-mark.is-right { color: var(--skp-right); }
-.skp-mark.is-wrong { color: var(--skp-again); }
 
 .sp-page .skp-field {
   box-sizing: border-box;
@@ -300,25 +245,13 @@
 }
 .skp-order__moves button:disabled { opacity: 0.35; cursor: default; }
 
-.skp-play__foot {
-  position: sticky;
-  inset-block-end: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px 20px max(20px, env(safe-area-inset-bottom));
-  background: var(--sp-surface);
-}
-.skp-play__foot.is-right { background: var(--skp-right-soft); }
-.skp-play__foot:is(.is-again, .is-wrong) { background: var(--skp-again-soft); }
-.skp-feedback { display: grid; gap: 4px; max-block-size: 40dvh; overflow: auto; overflow-wrap: anywhere; }
-.sp-page .skp-feedback__title { font-family: var(--sp-heading); font-size: 1.375rem; font-weight: 700; line-height: 1.2; }
-
 /* Finish page */
+.sp-page .skp-points { align-self: start; padding: 8px 20px; border-radius: 18px; color: #2a1700; background: #ffd25e; font-size: 1.25rem; }
 .skp-done { flex: 1; display: flex; flex-direction: column; }
 .skp-done__scene { background: #bfe9f2; }
 .skp-done__scene svg { display: block; inline-size: 100%; block-size: clamp(170px, 32vh, 270px); }
-.skp-done__body { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 24px; }
+.skp-done .sq-cards { margin-inline: 0; }
+.skp-done__body { box-sizing: border-box; inline-size: 100%; max-inline-size: 760px; margin-inline: auto; flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 24px; }
 .skp-done h1 { font-size: 2rem; line-height: 1.2; }
 .skp-growth { display: grid; gap: 8px; padding: 18px 20px; border-radius: 20px; background: var(--sp-soft); }
 .sp-page .skp-growth__name { font-weight: 700; }
@@ -346,8 +279,4 @@
   .skp-island__word { flex: none; inline-size: 128px; align-items: stretch; gap: 5px; margin: 0; font-size: 0.875rem; }
   .skp-island .skp-flags > span { flex: 1; block-size: 10px; }
   .skp-teacher .skp-dark { inline-size: 100%; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .skp-track > span { transition: none; }
 }

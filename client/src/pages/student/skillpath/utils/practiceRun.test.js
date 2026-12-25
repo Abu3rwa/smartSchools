@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  allAnswered, currentOf, isLastQuestion, isQuestionOver, nextQuestion, openRun, progressPercent, readAnswer, resultOf, tryNumberOf, withResult
+  allAnswered, countAnswered, currentOf, nextQuestion, openRun, readAnswer, resultOf, tryNumberOf, withResult
 } from "./practiceRun.js";
 
 const items = ["a", "b", "c"].map((externalId) => ({ externalId, type: "mcq" }));
@@ -11,11 +11,11 @@ test("a wrong first answer keeps the question open for one more try", () => {
   let run = daily();
   assert.equal(tryNumberOf(run), 1);
   run = withResult(run, { itemId: "a", result: "again", hint: "Look again." });
-  assert.equal(isQuestionOver(run), false);
+  assert.equal(countAnswered(run), 0);
   assert.equal(tryNumberOf(run), 2);
   assert.equal(currentOf(run).externalId, "a");
   run = withResult(run, { itemId: "a", result: "right", firstTry: false });
-  assert.equal(isQuestionOver(run), true);
+  assert.equal(countAnswered(run), 1);
   assert.equal(currentOf(nextQuestion(run)).externalId, "b");
 });
 
@@ -24,13 +24,13 @@ test("a student who comes back goes on where they stopped, with the hint still t
   assert.equal(currentOf(run).externalId, "b");
   assert.equal(resultOf(run).hint, "Look.");
   assert.equal(tryNumberOf(run), 2);
-  assert.equal(progressPercent(run), 33);
+  assert.equal(countAnswered(run), 1);
 });
 
 test("the last question is the last one still open, not the last in the list", () => {
   const run = daily([{ itemId: "b", result: "wrong" }, { itemId: "c", result: "right" }]);
   assert.equal(currentOf(run).externalId, "a");
-  assert.equal(isLastQuestion(run), true);
+  assert.equal(allAnswered(run), false);
   const over = withResult(run, { itemId: "a", result: "right" });
   assert.equal(allAnswered(over), true);
   assert.equal(currentOf(nextQuestion(over)), null);
@@ -42,5 +42,5 @@ test("older assigned work has one try and shows the answer only where it may", (
   assert.equal(run.showsAnswers, false);
   const result = readAnswer(run, { attempt: { itemId: "b", correct: false } });
   assert.deepEqual(result, { itemId: "b", result: "wrong", firstTry: false, explanation: "", expected: "" });
-  assert.equal(isQuestionOver(withResult(run, result)), true);
+  assert.equal(countAnswered(withResult(run, result)), 2);
 });

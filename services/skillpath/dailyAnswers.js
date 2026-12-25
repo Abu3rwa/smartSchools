@@ -2,7 +2,9 @@
 // wrong first try brings a hint, never the answer, and one more try; the
 // answer itself leaves the server only when the question is over.
 import GameAttempt from '../../models/GameAttempt.js';
+import GameClassSetting from '../../models/GameClassSetting.js';
 import GameProfile from '../../models/GameProfile.js';
+import GameRewardEvent from '../../models/GameRewardEvent.js';
 import GameSession from '../../models/GameSession.js';
 import Class from '../../models/Class.js';
 import Standard from '../../models/Standard.js';
@@ -12,7 +14,7 @@ import { gradeGameItem } from '../languageGameScoring.js';
 import { fail } from './access.js';
 import { awardPracticeAnswer } from './practiceAwards.js';
 import { SKILL_WORDS, skillWordRank } from './rules.js';
-import { loadSchoolRules } from './schoolRules.js';
+import { leaderboardIsOn, loadSchoolRules } from './schoolRules.js';
 import { studentSkillName } from './skillNames.js';
 import { loadSkillWords, refreshStandardProgress } from './standardProgress.js';
 import { classGoalFor, weekView } from './todayService.js';
@@ -142,12 +144,15 @@ export const finishDailyPractice = async ({ req, student, session }) => {
         );
     }
     const standardIds = [...new Set(session.items.map((item) => id(item.standardId)))];
-    const [names, words, profile, rules, classDoc] = await Promise.all([
+    const [names, words, profile, rules, classDoc, rewards, classSetting] = await Promise.all([
         skillNamesFor(session),
         loadSkillWords({ schoolId: req.schoolId, studentId: student._id, standardIds }),
         GameProfile.findOne({ student: student._id }).lean(),
         loadSchoolRules(req.schoolId),
-        session.classId ? Class.findOne({ _id: session.classId, school: req.schoolId }).select('_id').lean() : null
+        session.classId ? Class.findOne({ _id: session.classId, school: req.schoolId }).select('_id createdAt').lean() : null,
+        GameRewardEvent.find({ uniqueKey: { $in: session.items.map((item) => `practice:${session._id}:${item.externalId}`) } })
+            .select('amount').lean(),
+        session.classId ? GameClassSetting.findOne({ school: req.schoolId, class: session.classId }).lean() : null
     ]);
     const before = new Map((session.wordsAtStart || []).map((row) => [id(row.standard), row.word]));
     return {
@@ -159,6 +164,9 @@ export const finishDailyPractice = async ({ req, student, session }) => {
             const to = words.get(standardId)?.word || from;
             return { _id: standardId, name: names.get(standardId) || '', from, to, grew: skillWordRank(to) > skillWordRank(from), flags: skillWordRank(to) };
         }).sort((a, b) => Number(b.grew) - Number(a.grew) || b.flags - a.flags),
+        // What this practice added on the race page, never a made-up number.
+        points: rewards.reduce((sum, event) => sum + (Number(event.amount) || 0), 0),
+        leaderboard: Boolean(classDoc) && leaderboardIsOn({ rules, classDoc, classSetting }),
         week: await weekView(profile),
         classGoal: rules.classGoal && classDoc ? await classGoalFor({ schoolId: req.schoolId, classDoc }) : null
     };

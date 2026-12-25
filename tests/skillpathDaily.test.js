@@ -162,7 +162,9 @@ test('a student goes from Start to finish, and no answer is ever sent early', as
     assert.equal(data.week.days, 1);
     assert.equal(data.classGoal.answered, 10);
     assert.ok(db.rows(GameAttempt).every((row) => String(row.standardId) === String(ids.nouns)));
-    // Points and badges go on in the background, off the page.
+    // The points shown are the ones that were saved for this practice.
+    assert.ok(data.points > 0);
+    assert.equal(data.points, db.rows(GameRewardEvent).reduce((sum, row) => sum + row.amount, 0));
     assert.equal(db.rows(GameRewardEvent).length, 10);
     assert.ok(db.rows(GameProfile)[0].xp > 0);
     assert.equal(JSON.stringify(data).includes('xp'), false);

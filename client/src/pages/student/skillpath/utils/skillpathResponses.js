@@ -39,6 +39,18 @@ export const expectedTextFor = (item, expected) => {
   return value;
 };
 
+/** The student's answer in words, to read again. */
+export const describeAnswer = (item, answer) => {
+  const type = normalizeWireType(item?.type);
+  if (type === "multiple_select") return rows(item.options).filter((option) => rows(answer).includes(option.id)).map((option) => option.text).join("\n");
+  if (type === "matching") return rows(item.matchingLefts).map((left) => `${left} → ${clean(answer?.[left])}`).join("\n");
+  if (type === "ordering") {
+    const words = new Map(rows(item.orderingItems).map((entry) => [entry.id, entry.text]));
+    return rows(answer).map((entry, index) => `${index + 1}. ${words.get(entry) || ""}`).join("\n");
+  }
+  return clean(answer);
+};
+
 /** The answer a question starts with, before the student does anything. */
 export const emptyAnswer = (item) => {
   const type = normalizeWireType(item?.type);

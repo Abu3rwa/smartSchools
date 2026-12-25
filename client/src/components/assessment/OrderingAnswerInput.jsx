@@ -8,6 +8,9 @@ const ArrowIcon = ({ direction }) => (
   </svg>
 );
 
+// A label may be a sentence, or build one from the item's own words.
+const labelFor = (label, text, fallback) => (typeof label === 'function' ? label(text) : label || fallback);
+
 const OrderingAnswerInput = ({ question, value, onChange, labels }) => {
   const items = useMemo(() => getOrderingItems(question), [question]);
   const chosen = readOrderingOrder(value);
@@ -36,7 +39,7 @@ const OrderingAnswerInput = ({ question, value, onChange, labels }) => {
                 className="assessment-icon-button"
                 disabled={index === 0}
                 onClick={() => commit(moveOrderingItem(chosen, index, -1))}
-                aria-label={labels?.moveUp || `Move ${item.text} up`}
+                aria-label={labelFor(labels?.moveUp, item.text, `Move ${item.text} up`)}
               >
                 <ArrowIcon direction="up" />
               </button>
@@ -45,7 +48,7 @@ const OrderingAnswerInput = ({ question, value, onChange, labels }) => {
                 className="assessment-icon-button"
                 disabled={index === ordered.length - 1}
                 onClick={() => commit(moveOrderingItem(chosen, index, 1))}
-                aria-label={labels?.moveDown || `Move ${item.text} down`}
+                aria-label={labelFor(labels?.moveDown, item.text, `Move ${item.text} down`)}
               >
                 <ArrowIcon direction="down" />
               </button>
@@ -53,7 +56,7 @@ const OrderingAnswerInput = ({ question, value, onChange, labels }) => {
                 type="button"
                 className="assessment-text-button"
                 onClick={() => commit(chosen.filter((id) => id !== item.id))}
-                aria-label={labels?.remove || `Remove ${item.text}`}
+                aria-label={labelFor(labels?.remove, item.text, `Remove ${item.text}`)}
               >
                 {labels?.removeLabel || 'Remove'}
               </button>

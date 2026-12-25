@@ -1,176 +1,98 @@
-import React from 'react';
-import { useTranslation } from 'react-i18next';
+import { useEffect, useRef } from 'react';
 import { useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import SupportLockNotice from '../../../../components/shared/SupportLockNotice';
-import { PRACTICE_WITHDRAWN } from '../../../../store/slices/practiceSlice';
-import usePracticeSessionData from './hooks/usePracticeSessionData';
-import PracticeSessionHeader from './components/PracticeSessionHeader';
-import StudentGuidanceCard from './components/StudentGuidanceCard';
-import PracticeErrorState from './components/PracticeErrorState';
-import PracticeInitialState from './components/PracticeInitialState';
-import PracticeSessionComplete from './components/PracticeSessionComplete';
-import PracticeQuestionCard from './components/PracticeQuestionCard';
-import PracticeAnswerForm from './components/PracticeAnswerForm';
-import PracticeResultFeedback from './components/PracticeResultFeedback';
-import PracticeLoadingState from './components/PracticeLoadingState';
-import './PracticeSessionPage.css';
+import FeedbackCard from '../../../../components/student/question/FeedbackCard';
+import QuestionTop from '../../../../components/student/question/QuestionTop';
+import ReadingText from '../../../../components/student/question/ReadingText';
+import { canLookBack } from '../../../../utils/practiceFeedbackState';
+import AnswerArea from './components/AnswerArea';
+import Countdown from './components/Countdown';
+import { DonePage, NoticePage, StartPage } from './components/PracticePages';
+import useIntegrityLog from './hooks/useIntegrityLog';
+import usePracticeSession from './hooks/usePracticeSession';
+import { answerToSend, isAnswerReady, lookBackOf } from './utils/practiceAnswerDraft';
+import '../../../../components/student/studentPortal.css';
+import '../../../../components/student/question/question.css';
 
-const PracticeSession = () => {
-    const {
-        navigate,
-        currentQuestion,
-        lastResult,
-        generating,
-        submittingAnswer,
-        sessionInfo,
-        sessionAssignment,
-        gradebookCategoryMeta,
-        statusMessage,
-        assignmentInstructions,
-        suggestRemediation,
-        practiceError,
-        supportLock,
-        selectedAnswer,
-        setSelectedAnswer,
-        shortAnswer,
-        setShortAnswer,
-        objectiveAnswer,
-        setObjectiveAnswer,
-        difficulty,
-        setDifficulty,
-        questionType,
-        setQuestionType,
-        finalizingAssessment,
-        handleGenerate,
-        handleSubmit,
-        handleFinalizeAssessment,
-        isMasteredResult,
-        isSessionComplete,
-        isUpdating,
-        isAssessmentSession,
-        assessmentAutoClosed,
-        showQuestion,
-        showFeedback,
-        submitError,
-        displayName,
-        combinedAsked,
-        combinedCorrect,
-        sessionAccuracy,
-        streakValue,
-        streakLabel,
-        questionLimit,
-        currentSessionStep,
-        activeQuestionGuidance,
-    } = usePracticeSessionData();
-    const { t } = useTranslation('studentPractice');
-    const isWithdrawn = practiceError === PRACTICE_WITHDRAWN;
+const PracticeSession = ({ assignmentId }) => {
+    const { t, i18n } = useTranslation('studentPractice');
+    const { flow, state, answer, setAnswer } = usePracticeSession(assignmentId);
+    const { phase, question, card, isQuiz, number } = state;
+    useIntegrityLog(assignmentId, question?.attemptId);
+
+    // A new question starts at the top, with the keyboard on it.
+    const heading = useRef(null);
+    const seen = useRef(null);
+    const key = question?.key;
+    useEffect(() => {
+        if (key && seen.current && seen.current !== key) {
+            window.scrollTo({ top: 0 });
+            heading.current?.focus({ preventScroll: true });
+        }
+        if (key) seen.current = key;
+    }, [key]);
+
+    const look = canLookBack(card) && card.question ? lookBackOf(card) : null;
+    const page = (content) => (
+        <div className="sp-page sp-headings sq" dir={i18n.dir()}>{content}</div>
+    );
+
+    if (phase === 'ready') return page(<StartPage title={state.title} start={state.start} isQuiz={isQuiz} onBegin={flow.begin} />);
+    if (phase === 'done') return page(<DonePage outcome={state.outcome} card={card} look={look} />);
+    if (phase === 'locked') return page(<div className="sq-end" role="status"><SupportLockNotice supportLock={state.supportLock} /></div>);
+    if (phase === 'withdrawn') return page(<NoticePage title={t('session.errors.withdrawn')} />);
+    if (phase === 'updating') return page(<NoticePage title={t('session.errors.updating')} />);
+    if (phase === 'closed') return page(<NoticePage title={t('question.closed')} />);
+    if (phase === 'failed') {
+        return page(<NoticePage title={t('question.failed.title')} text={t('question.failed.text')} onRetry={flow.reload} back={t('question.stop')} />);
+    }
+    if (!question) return page(<p className="sq-loading" role="status">{t('question.loading')}</p>);
+
+    const { questionType, passage } = question;
+    const ready = isAnswerReady(question, answer);
+    const button = t(isQuiz ? 'question.submit' : 'question.check');
+    const send = () => {
+        if (ready) flow.submit(answerToSend(answer));
+    };
+    const onTimeUp = () => {
+        if (ready && !state.locked) flow.submit(answerToSend(answer), { isLast: true });
+        else flow.timeUp();
+    };
 
     return (
-        <div className="practice-session">
-            <PracticeSessionHeader
-                onBack={() => navigate('/portal/my-assignments')}
-                assignment={sessionAssignment}
-                categoryMeta={gradebookCategoryMeta}
-            />
-
-            {/* There is nothing to answer while the check is locked. */}
-            {!supportLock && (
-                <StudentGuidanceCard
-                    activeQuestionGuidance={activeQuestionGuidance}
-                    assignmentInstructions={assignmentInstructions}
-                />
-            )}
-            {generating && !currentQuestion && <PracticeLoadingState />}
-
-            {supportLock && !generating && (
-                <div role="status">
-                    <SupportLockNotice supportLock={supportLock} />
-                </div>
-            )}
-
-            {practiceError && !supportLock && !generating && (
-                <PracticeErrorState
-                    error={isWithdrawn ? t('session.errors.withdrawn') : practiceError}
-                    onRetry={handleGenerate}
-                    showRetry={!currentQuestion && !isWithdrawn}
-                />
-            )}
-
-            {isUpdating && !generating && !practiceError && (
-                <PracticeErrorState error={t('session.errors.updating')} showRetry={false} />
-            )}
-
-            {!currentQuestion && !lastResult && !generating && !practiceError && !isSessionComplete && !isMasteredResult && !isUpdating && (
-                <PracticeInitialState
-                    displayName={displayName}
-                    difficulty={difficulty}
-                    onDifficultyChange={setDifficulty}
-                    questionType={questionType}
-                    onQuestionTypeChange={setQuestionType}
-                    sessionInfo={sessionInfo}
-                    combinedAsked={combinedAsked}
-                    combinedCorrect={combinedCorrect}
-                    sessionAccuracy={sessionAccuracy}
-                    onGenerate={handleGenerate}
-                    isGenerating={generating}
-                />
-            )}
-
-            {showFeedback && (
-                <PracticeResultFeedback
-                    lastResult={lastResult}
-                    onNextQuestion={handleGenerate}
-                    onNavigateToPractice={() => navigate('/portal/my-assignments')}
-                    onFinalizeAssessment={handleFinalizeAssessment}
-                    isGenerating={generating}
-                    isAssessmentSession={isAssessmentSession}
-                    assessmentAutoClosed={assessmentAutoClosed}
-                    finalizingAssessment={finalizingAssessment}
-                />
-            )}
-
-            {(isMasteredResult || isSessionComplete) && !lastResult && !generating && (
-                <PracticeSessionComplete
-                    isMastered={isMasteredResult}
-                    statusMessage={statusMessage}
-                    sessionInfo={sessionInfo}
-                    onNavigateToPractice={() => navigate('/portal/my-assignments')}
-                    onFinalizeAssessment={handleFinalizeAssessment}
-                    finalizingAssessment={finalizingAssessment}
-                    isAssessmentSession={isAssessmentSession}
-                    showFinalizeAction={!assessmentAutoClosed}
-                />
-            )}
-
-            {showQuestion && !generating && (
-                <PracticeQuestionCard
-                    currentQuestion={currentQuestion}
-                    currentSessionStep={currentSessionStep}
-                    questionLimit={questionLimit}
-                    streakLabel={streakLabel}
-                    streakValue={streakValue}
-                    sessionAccuracy={sessionAccuracy}
-                    suggestRemediation={suggestRemediation}
-                    secondsRemaining={sessionInfo?.timeRemainingSeconds}
-                >
-                    <PracticeAnswerForm
-                        question={currentQuestion}
-                        questionType={currentQuestion.questionType}
-                        options={currentQuestion.options}
-                        selectedAnswer={selectedAnswer}
-                        onSelectedAnswerChange={setSelectedAnswer}
-                        shortAnswer={shortAnswer}
-                        onShortAnswerChange={setShortAnswer}
-                        objectiveAnswer={objectiveAnswer}
-                        onObjectiveAnswerChange={setObjectiveAnswer}
-                        submittingAnswer={submittingAnswer}
-                        submitError={submitError}
-                        onSubmit={handleSubmit}
-                    />
-                </PracticeQuestionCard>
-            )}
-
-        </div>
+        <form
+            className={`sp-page sp-headings sq${passage?.text ? ' has-text' : ''}`}
+            dir={i18n.dir()}
+            onSubmit={(event) => {
+                event.preventDefault();
+                send();
+            }}
+        >
+            <QuestionTop stopTo="/portal/my-assignments" number={number} total={state.total} done={number - 1} isQuiz={isQuiz}>
+                {state.endsAt ? <Countdown endsAt={state.endsAt} onEnd={onTimeUp} /> : null}
+            </QuestionTop>
+            <FeedbackCard card={card} look={look} checking={state.checking} unsaved={state.unsaved} onRetry={flow.retry} />
+            <div className="sq-main">
+                {/* The key is the text, so the same text keeps its place for the next question. */}
+                {passage?.text ? <ReadingText key={passage.text} passage={passage} /> : null}
+                <section className="sq-question">
+                    {state.instructions ? <p className="sq-note">{t('question.teacher')} <bdi>{state.instructions}</bdi></p> : null}
+                    {question.instruction ? <p className="sq-note" dir="auto">{question.instruction}</p> : null}
+                    <h1 ref={heading} tabIndex={-1} dir="auto">
+                        {/* The blanks show the sentence itself. */}
+                        {questionType === 'fill_in_blank' ? t('question.blank.title') : question.questionText}
+                    </h1>
+                    <fieldset key={key} className="sq-answer" disabled={state.locked}>
+                        <AnswerArea question={question} value={answer} onChange={setAnswer} />
+                    </fieldset>
+                </section>
+            </div>
+            <footer className="sq-foot">
+                <p>{state.locked ? t('question.saving') : t(`question.help.${questionType}`, { button })}</p>
+                <button type="submit" className="sq-button" disabled={!ready || state.locked}>{button}</button>
+            </footer>
+        </form>
     );
 };
 
@@ -181,7 +103,7 @@ const PracticeSession = () => {
  */
 const PracticeSessionPage = () => {
     const { assignmentId } = useParams();
-    return <PracticeSession key={assignmentId} />;
+    return <PracticeSession key={assignmentId} assignmentId={assignmentId} />;
 };
 
 export default PracticeSessionPage;

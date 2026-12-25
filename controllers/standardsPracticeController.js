@@ -140,7 +140,14 @@ const buildSessionAssignmentHeader = (assignment, practiceConfig = {}) => ({
       ? Number(assignment.assessmentConfig?.maxMarks) || null
       : null,
   academicYear: assignment.academicYear || assignment.class?.academicYear || null,
+  sessionType: practiceConfig.sessionType || null,
 });
+
+/** The final mark, only when the student may see it. */
+const readResult = (entry, isVisible) =>
+  isVisible && Number.isFinite(entry?.score) && Number.isFinite(entry?.maxScore)
+    ? { score: entry.score, maxScore: entry.maxScore }
+    : null;
 
 const normalizeSemester = (value) => {
   if (value === undefined || value === null || value === "") return null;
@@ -1477,6 +1484,7 @@ const checkPracticeAccess = async ({
   const practiceConfig = getAssignmentPracticeConfig(assignment);
   if (!isWithinAvailability(practiceConfig.availability)) {
     return refuse(403, {
+      code: "PRACTICE_CLOSED",
       message: "This practice window is currently closed",
     });
   }
@@ -1514,6 +1522,7 @@ const openQuestion = async ({
   assignment,
   difficulty,
   questionType,
+  startPage = false,
   known = null,
 }) => {
   const practiceConfig = getAssignmentPracticeConfig(assignment);
@@ -1579,6 +1588,15 @@ const openQuestion = async ({
     });
   }
 
+  // Withheld assessment results must not leak through correctness hints, the
+  // mastery object or the session's running correct count either.
+  const assessmentResultsHidden =
+    isFormalAssessment &&
+    !isAssessmentResultVisible(
+      getAssessmentConfig(assignment),
+      withPendingReviews(assessmentEntry, consumedAttempts),
+    );
+
   if (
     isFormalAssessment &&
     ["submitted", "released"].includes(assessmentEntry?.status)
@@ -1592,18 +1610,11 @@ const openQuestion = async ({
       assignment: buildSessionAssignmentHeader(assignment, practiceConfig),
       question: null,
       session: null,
+      resultsVisible: !assessmentResultsHidden,
+      result: readResult(assessmentEntry, !assessmentResultsHidden),
     });
     return { statusCode: 200, body: { success: true, data: payload } };
   }
-
-  // Withheld assessment results must not leak through correctness hints, the
-  // mastery object or the session's running correct count either.
-  const assessmentResultsHidden =
-    isFormalAssessment &&
-    !isAssessmentResultVisible(
-      getAssessmentConfig(assignment),
-      withPendingReviews(assessmentEntry, consumedAttempts),
-    );
 
   const sendWithoutQuestion = (fields) =>
     ({
@@ -1674,6 +1685,26 @@ const openQuestion = async ({
     });
   }
 
+  // The clock starts with the session, so a timed quiz first shows its length.
+  if (startPage && practiceConfig.timeLimitSeconds) {
+    const started = await PracticeSession.findOne({
+      student: student._id,
+      assignment: assignment._id,
+      status: "active",
+    });
+    if (!started) {
+      const available = practicePlan?.remaining || poolQuestions.length || null;
+      return sendWithoutQuestion({
+        status: "ready",
+        start: {
+          questions:
+            Math.min(...[practiceConfig.questionLimit, available].filter(Boolean)) || null,
+          seconds: practiceConfig.timeLimitSeconds,
+        },
+      });
+    }
+  }
+
   const session = await resolveActiveSession({
     studentId: student._id,
     assignment,
@@ -1705,8 +1736,9 @@ const openQuestion = async ({
   }
 
   const sendSessionComplete = async () => {
+    let finalEntry = null;
     if (practiceConfig.sessionType === "assessment") {
-      await finalizeAssessmentSessionProgress({
+      finalEntry = await finalizeAssessmentSessionProgress({
         schoolId,
         assignment,
         studentId: student._id,
@@ -1732,6 +1764,7 @@ const openQuestion = async ({
         hideCorrectness: assessmentResultsHidden,
       }),
       resultsVisible: !assessmentResultsHidden,
+      result: readResult(finalEntry, !assessmentResultsHidden),
     });
   };
   // Nothing unseen is left, so the session ends here instead of starting again
@@ -1964,7 +1997,7 @@ const openQuestion = async ({
  * @access  Private (Student)
  */
 export const generateQuestion = asyncHandler(async (req, res) => {
-  const { assignmentId, difficulty, questionType } = req.body;
+  const { assignmentId, difficulty, questionType, startPage } = req.body;
 
   // Student and assignment are independent reads; fetch them together so the
   // two Atlas round-trips overlap instead of stacking on every question.
@@ -1991,6 +2024,7 @@ export const generateQuestion = asyncHandler(async (req, res) => {
       assignment,
       difficulty,
       questionType,
+      startPage: startPage === true,
     }));
   return res.status(statusCode).json(body);
 });
@@ -2412,6 +2446,11 @@ export const submitAnswer = asyncHandler(async (req, res) => {
   // released yet.
   const payload = submitAnswerResponseSchema.parse({
     isCorrect: assessmentResultsHidden ? null : evaluation.isCorrect,
+    partlyRight:
+      !assessmentResultsHidden &&
+      !requiresTeacherReview &&
+      !evaluation.isCorrect &&
+      Number(evaluation.score) > 0,
     requiresTeacherReview,
     correctAnswer: assessmentResultsHidden ? "" : attempt.correctAnswer,
     correctAnswerDisplay: assessmentResultsHidden ? null : correctAnswerDisplay,
@@ -2430,6 +2469,9 @@ export const submitAnswer = asyncHandler(async (req, res) => {
       hideCorrectness: assessmentResultsHidden,
     }),
     resultsVisible: !assessmentResultsHidden,
+    result: isLastAnswer
+      ? readResult(assessmentEntry, isAssessment && !assessmentResultsHidden)
+      : null,
   });
 
   res.json({ success: true, data: payload });
@@ -2446,8 +2488,9 @@ const HISTORY_FIELDS =
 const toHistoryItem = (attempt) => {
   const item = attempt.toObject ? attempt.toObject() : attempt;
   if (item.status === "pending_review") {
-    const { correctAnswer, explanation, feedback, feedbackParts, ...open } = item;
-    return { ...open, isCorrect: null };
+    const open = { ...item, isCorrect: null };
+    for (const field of ["correctAnswer", "explanation", "feedback", "feedbackParts"]) delete open[field];
+    return open;
   }
   return {
     ...item,

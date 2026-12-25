@@ -179,7 +179,7 @@ export const createPracticeStore = (t, {
       user: { _id: newId(), role: "student" },
     }, res, reject);
   });
-  const open = () => call(generateQuestion, { assignmentId: ids.assignment });
+  const open = (body = {}) => call(generateQuestion, { assignmentId: ids.assignment, ...body });
   /** Sends an answer the way the page does. */
   const submit = (attemptId, response) => call(submitAnswer, { attemptId, answer: response });
 

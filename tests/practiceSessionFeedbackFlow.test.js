@@ -1,52 +1,56 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  resolvePracticeStatusAfterSubmit,
-  shouldShowPracticeFeedback,
+  canLookBack,
+  nextStepAfterAnswer,
+  readFeedback,
 } from "../client/src/utils/practiceFeedbackState.js";
 
-test("a normal answer enters feedback instead of auto-advancing", () => {
+test("a normal answer opens the next question by itself", () => {
+  const next = { status: "question" };
+  assert.equal(nextStepAfterAnswer({ isCorrect: true, next }), "next");
+  assert.equal(nextStepAfterAnswer({ isCorrect: false, next }), "next");
+});
+
+test("an answer saved without a next question asks for it", () => {
+  assert.equal(nextStepAfterAnswer({ isCorrect: true, next: null }), "load");
+});
+
+test("completing the session goes to the done page", () => {
+  assert.equal(nextStepAfterAnswer({ sessionComplete: true, newlyMastered: true }), "done");
+});
+
+test("newly mastered practice follows the server to its mastery state", () => {
   assert.equal(
-    resolvePracticeStatusAfterSubmit({ isCorrect: true, sessionComplete: false }),
-    "feedback",
-  );
-  assert.equal(
-    resolvePracticeStatusAfterSubmit({ isCorrect: false, sessionComplete: false }),
-    "feedback",
+    nextStepAfterAnswer({ newlyMastered: true, next: { status: "mastered" } }),
+    "next",
   );
 });
 
-test("a hidden assessment result still enters feedback", () => {
-  assert.equal(
-    resolvePracticeStatusAfterSubmit({
-      isCorrect: null,
-      resultsVisible: false,
-      requiresTeacherReview: false,
-      sessionComplete: false,
-    }),
-    "feedback",
-  );
+test("the card says what happened to the answer", () => {
+  assert.deepEqual(readFeedback({ isCorrect: true, explanation: "Why." }, 8), {
+    kind: "right", number: 8, explanation: "Why.",
+  });
+  const wrong = { isCorrect: false, correctAnswerDisplay: "B. table", correctAnswer: "B" };
+  assert.deepEqual(readFeedback(wrong, 8), {
+    kind: "wrong", number: 8, answer: "B. table", explanation: "",
+  });
+  assert.equal(readFeedback({ ...wrong, partlyRight: true }, 8).kind, "partly");
+  assert.deepEqual(readFeedback({ isCorrect: null, requiresTeacherReview: true }, 14), {
+    kind: "teacher", number: 14,
+  });
 });
 
-test("completing the session keeps the feedback for the finalize action", () => {
-  assert.equal(
-    resolvePracticeStatusAfterSubmit({ sessionComplete: true, newlyMastered: true }),
-    "session_complete",
-  );
+test("hidden results give every answer the same card", () => {
+  const hidden = { isCorrect: null, resultsVisible: false };
+  const card = readFeedback(hidden, 8);
+  assert.deepEqual(card, { kind: "hidden", number: 8 });
+  assert.deepEqual(readFeedback({ ...hidden, requiresTeacherReview: true }, 8), card);
 });
 
-test("newly mastered practice ends on the mastery state", () => {
-  assert.equal(
-    resolvePracticeStatusAfterSubmit({ sessionComplete: false, newlyMastered: true }),
-    "mastered",
+test("a question can be looked at again only when its result may be seen", () => {
+  assert.deepEqual(
+    ["right", "partly", "wrong", "teacher", "hidden", "kept"].filter((kind) => canLookBack({ kind })),
+    ["right", "partly", "wrong"],
   );
-});
-
-test("feedback stays visible until the next question is actually being loaded", () => {
-  const result = { isCorrect: true };
-
-  assert.equal(shouldShowPracticeFeedback(result, false), true);
-  assert.equal(shouldShowPracticeFeedback(result, true), false);
-  assert.equal(shouldShowPracticeFeedback(null, false), false);
-  assert.equal(shouldShowPracticeFeedback(null, true), false);
 });

@@ -81,19 +81,22 @@ test("the student assignment card uses the documented state, action and sync key
   assert.deepEqual(missing, [], "missing student assignment keys");
 });
 
-test("the practice feedback screen has localized result, retry and finalize copy", () => {
+test("the practice feedback screen has localized result, retry and finish copy", () => {
   const en = readLocale("en", "studentPractice");
   const required = [
-    "session.feedback.correctTitle",
-    "session.feedback.incorrectTitle",
-    "session.feedback.submittedTitle",
-    "session.feedback.resultsWithheld",
-    "session.feedback.nextQuestion",
-    "session.feedback.submitFinal",
-    "session.answerForm.submit",
-    "session.answerForm.retrySubmit",
-    "session.answerForm.submitFailed",
-    "session.errors.tryAgain",
+    "question.card.right",
+    "question.card.wrong",
+    "question.card.partly",
+    "question.card.teacher",
+    "question.card.hidden",
+    "question.card.unsaved",
+    "question.card.see",
+    "question.submit",
+    "question.check",
+    "question.tryAgain",
+    "question.failed.title",
+    "question.done.quiz",
+    "question.done.practice",
     "history.back",
     "results.title",
   ];

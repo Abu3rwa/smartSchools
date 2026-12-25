@@ -138,126 +138,148 @@
     "notRight": "Not right"
   },
   "session": {
-    "header": {
-      "back": "Back to My work"
-    },
-    "context": {
-      "marks": "{{value}} marks",
-      "countsToward": "Counts toward {{category}}."
-    },
-    "loading": {
-      "preparing": "Preparing a personalized question for you..."
-    },
     "sessionTypes": {
       "practice": "Practice",
       "assessment": "Assessment",
       "homework": "Homework"
     },
-    "initial": {
-      "ready": "Ready for Practice, {{name}}?",
-      "sessionType": "Session Type: {{type}}",
-      "limit": "Limit: {{limit}} questions",
-      "progressToday": "Progress Today",
-      "progressCopy": "{{name}}, you got {{correct}} out of {{asked}} correct ({{percent}}%).",
-      "start": "Start Question"
-    },
-    "complete": {
-      "masteredTitle": "Standard Mastered!",
-      "title": "Session Complete",
-      "assessmentDefault": "This assessment session is complete and has been closed.",
-      "masteredDefault": "You have already mastered this standard.",
-      "practiceDefault": "You have completed this practice session.",
-      "summary": "Answered: {{answered}}{{limitSuffix}} | Correct: {{correct}}",
-      "returnToDashboard": "Return to Dashboard",
-      "submitFinal": "Submit Final Assessment",
-      "submittingFinal": "Submitting Assessment..."
-    },
-    "card": {
-      "questionOf": "Question {{step}} of {{limit}}",
-      "questionNumber": "Question #{{number}}",
-      "confidence": "Confidence: {{percent}}%",
-      "instructions": "Instructions:",
-      "quickTip": "Quick Tip: Let's strengthen the foundation first. Focus on accuracy, then move up in difficulty.",
-      "correctStreak": "Correct Streak",
-      "learningStreak": "Learning Streak"
-    },
-    "difficulty": {
-      "easy": "Easy",
-      "medium": "Medium",
-      "hard": "Hard"
-    },
-    "questionTypes": {
-      "multiple_choice": "Multiple choice",
-      "multiple_select": "Multiple select",
-      "true_false": "True or false",
-      "short_answer": "Short answer",
-      "matching": "Matching",
-      "ordering": "Ordering",
-      "fill_in_blank": "Fill in the blanks",
-      "numeric_response": "Numeric answer"
-    },
-    "guidanceTitle": "How To Answer",
-    "guidance": {
-      "multipleChoice": "Choose one best answer. Read every option before you submit.",
-      "trueFalse": "Read the statement carefully. Pick True if it is correct, or False if it is not correct.",
-      "shortAnswer": "Write 1-2 clear sentences. Use key words from the lesson to explain your thinking.",
-      "multipleSelect": "Select every answer that applies. More than one option can be correct.",
-      "matching": "Match each item with its correct partner from the list.",
-      "ordering": "Put all of the steps in the correct order before you submit.",
-      "fillInBlank": "Type one word or a short phrase in each blank.",
-      "numericResponse": "Write the number and the unit exactly as the question asks."
-    },
-    "teacherNote": "Teacher note: {{text}}",
     "timeLeft": "{{time}} left",
     "timeUp": "Time is up",
     "timeAria": "Time remaining in this session",
-    "feedback": {
-      "correctTitle": "Correct!",
-      "incorrectTitle": "Not quite",
-      "submittedTitle": "Answer submitted",
-      "reviewMessage": "Your teacher will review and score your answer.",
-      "resultsWithheld": "Your answer has been saved. Your result will be shown once your teacher releases it.",
-      "correctMessage": "Your answer is correct.",
-      "incorrectMessage": "Your answer is not correct.",
-      "bestAnswer": "Best answer",
-      "quickExplanation": "Quick explanation",
-      "notAvailable": "N/A",
-      "sessionComplete": "Session complete. Great work!",
-      "masteryProgress": "Mastery progress: {{correct}}/{{total}} correct ({{percent}}%)",
-      "masteryNeedsMore": "{{remaining}} more needed",
-      "nextQuestion": "Next Question",
-      "returnToDashboard": "Return to Dashboard",
-      "masteredBack": "Standard mastered. Go back",
-      "submitFinal": "Submit Final Assessment",
-      "submittingFinal": "Submitting assessment..."
-    },
-    "answerForm": {
-      "submit": "Submit Answer",
-      "submitting": "Submitting...",
-      "retrySubmit": "Try Again",
-      "submitFailed": "Your answer was not saved. Check your connection and try again.",
-      "optionsAria": "Answer options",
-      "shortAnswerPlaceholder": "Type your answer clearly and explain your thinking..."
-    },
     "errors": {
-      "tryAgain": "Try Again",
       "withdrawn": "Your teacher took this practice back. You don't need to do it.",
       "updating": "Your teacher is updating this practice."
     },
     "messages": {
-      "loadFailed": "Failed to load question. Please try again.",
-      "submitFailed": "Failed to submit answer. Please try again.",
-      "shortAnswerRequired": "Write your answer before submitting.",
-      "selectRequired": "Select one answer before submitting.",
-      "selectAtLeastOne": "Select at least one answer before submitting.",
-      "matchAtLeastOne": "Match at least one item before submitting.",
-      "orderAll": "Put every item in order before submitting.",
-      "fillAtLeastOne": "Fill at least one blank before submitting.",
-      "numericRequired": "Write your numeric answer before submitting.",
-      "tabSwitch": "Tab switch detected (time {{countInfo}}). This is recorded in your assessment progress.",
-      "finalizeSuccessReleased": "Assessment submitted. Final score: {{score}}/{{max}} ({{percent}}%).",
-      "finalizeSuccessPending": "Assessment submitted. Results will be released by your teacher.",
-      "finalizeFailed": "Failed to submit the final assessment. Please try again."
+      "tabSwitch": "You left this page ({{countInfo}}). Your teacher can see this."
+    }
+  },
+  "question": {
+    "stop": "Stop for now",
+    "progress": "How far you are",
+    "tryAgain": "Try again",
+    "back": "Back to My work",
+    "check": "Check",
+    "submit": "Submit answer",
+    "checking": "Checking...",
+    "loading": "Opening your question...",
+    "saving": "Saving your answer...",
+    "noChoices": "This question has no choices yet. Please tell your teacher.",
+    "teacher": "From your teacher:",
+    "closed": "This work is not open now. Ask your teacher.",
+    "place": {
+      "practice": "Question {{number}} of {{total}}",
+      "quiz": "Quiz: question {{number}} of {{total}}",
+      "practiceOpen": "Question {{number}}",
+      "quizOpen": "Quiz: question {{number}}"
+    },
+    "card": {
+      "right": "Question {{number}}: Right!",
+      "wrong": "Question {{number}}: Not quite. The answer is: {{answer}}",
+      "wrongPlain": "Question {{number}}: Not quite.",
+      "partly": "Question {{number}}: Partly right. The full answer is: {{answer}}",
+      "teacher": "Question {{number}}: Saved. Your teacher will read it.",
+      "hidden": "Question {{number}}: Saved. Your teacher will share your marks.",
+      "kept": "Question {{number}} is saved.",
+      "checking": "Checking question {{number}}...",
+      "unsaved": "Question {{number}} is not saved yet.",
+      "see": "See question {{number}}"
+    },
+    "look": {
+      "title": "Question {{number}}",
+      "close": "Close",
+      "mine": "Your answer",
+      "right": "Right answer"
+    },
+    "text": {
+      "title": "Read this first",
+      "listen": "Listen",
+      "stop": "Stop",
+      "source": "From:"
+    },
+    "choices": {
+      "one": "Choose one answer",
+      "many": "Choose all the right answers"
+    },
+    "write": {
+      "label": "Your answer",
+      "kept": "Kept on this device. You can come back and finish it."
+    },
+    "steps": {
+      "answer": "Answer in a full sentence.",
+      "prove": "Prove it: In paragraph __, the text says, \"...\"",
+      "explain": "Explain: This shows that..."
+    },
+    "number": {
+      "unit": "Unit",
+      "decimals": "Numbers after the point",
+      "fractions": "You can write a fraction",
+      "percent": "You can write a percent"
+    },
+    "blank": {
+      "title": "Fill in the missing words.",
+      "hint": "Type the missing words.",
+      "placeholder": "answer",
+      "name": "Blank"
+    },
+    "match": {
+      "hint": "Choose the match for each one.",
+      "choose": "Choose..."
+    },
+    "order": {
+      "hint": "Press the items in the right order.",
+      "none": "Nothing here yet. Press an item below.",
+      "up": "Move up: {{text}}",
+      "down": "Move down: {{text}}",
+      "removeOne": "Take out: {{text}}",
+      "remove": "Take out",
+      "add": "Add",
+      "all": "All the items are in your answer."
+    },
+    "help": {
+      "multiple_choice": "Choose one answer. Then press {{button}}.",
+      "true_false": "True or false? Then press {{button}}.",
+      "multiple_select": "Choose all the right answers. Then press {{button}}.",
+      "matching": "Match them all. Then press {{button}}.",
+      "ordering": "Put them in order. Then press {{button}}.",
+      "fill_in_blank": "Fill in the blanks. Then press {{button}}.",
+      "numeric_response": "Write a number. Then press {{button}}.",
+      "short_answer": "Write your answer. Then press {{button}}."
+    },
+    "start": {
+      "clock": "The time starts when you press Start.",
+      "begin": "Start",
+      "questions_zero": "{{count}} questions",
+      "questions_one": "{{count}} question",
+      "questions_two": "{{count}} questions",
+      "questions_few": "{{count}} questions",
+      "questions_many": "{{count}} questions",
+      "questions_other": "{{count}} questions",
+      "minutes_zero": "{{count}} minutes",
+      "minutes_one": "{{count}} minute",
+      "minutes_two": "{{count}} minutes",
+      "minutes_few": "{{count}} minutes",
+      "minutes_many": "{{count}} minutes",
+      "minutes_other": "{{count}} minutes"
+    },
+    "done": {
+      "quiz": "Quiz done!",
+      "practice": "Practice done!",
+      "saved": "Your answers are saved.",
+      "hidden": "Your answers are saved. Your teacher will share your marks.",
+      "timeUp": "Time is up.",
+      "mark": "Your mark: {{score}} out of {{max}}",
+      "score_zero": "{{right}} of {{count}} right.",
+      "score_one": "{{right}} of {{count}} right.",
+      "score_two": "{{right}} of {{count}} right.",
+      "score_few": "{{right}} of {{count}} right.",
+      "score_many": "{{right}} of {{count}} right.",
+      "score_other": "{{right}} of {{count}} right.",
+      "teacherReads": "Your teacher will read your written answers."
+    },
+    "failed": {
+      "title": "This question did not load.",
+      "text": "It is not your fault. Your answers are saved."
     }
   }
 }

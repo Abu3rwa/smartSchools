@@ -166,3 +166,31 @@ test("a practice whose standard was deleted can still be finished", async (t) =>
   assert.equal(reply.next.question.questionText, "Two");
   assert.ok(StandardAssignment.findById.mock);
 });
+
+test("a timed quiz shows its length before the clock starts", async (t) => {
+  const page = createPracticeStore(t, { questions: [choiceQuestion("One"), choiceQuestion("Two")], questionLimit: 2, sessionType: "assessment" });
+  page.assignment.practiceConfig.timeLimitSeconds = 600;
+  const ready = await page.open({ startPage: true });
+  assert.equal(ready.data.status, "ready");
+  assert.deepEqual(ready.data.start, { questions: 2, seconds: 600 });
+  assert.equal(page.store.sessions.length, 0, "the clock has not started");
+  assert.equal((await page.open()).data.status, "question");
+  assert.equal((await page.open({ startPage: true })).data.status, "question", "a started quiz opens its question");
+});
+
+test("only a partly right answer says so, and the app's own instruction is left out", async (t) => {
+  const pairs = [["France", "Paris"], ["Japan", "Tokyo"]].map(([left, right]) => ({ left, right }));
+  const page = createPracticeStore(t, {
+    questions: [
+      { ...base, _id: newId(), instruction: "", questionType: "matching", questionText: "Match", correctAnswer: "x", matchingPairs: pairs },
+      choiceQuestion("Two", { instruction: "Use your notebook." }),
+    ],
+    questionLimit: 2,
+  });
+  const { question, upNext } = (await page.open()).data;
+  assert.equal(question.instruction, null);
+  assert.equal(upNext.instruction, "Use your notebook.");
+  const { data } = await page.submit(question.attemptId, [{ left: "France", right: "Paris" }]);
+  assert.deepEqual([data.isCorrect, data.partlyRight], [false, true]);
+  assert.equal((await page.submit(data.next.question.attemptId, "B")).data.partlyRight, false);
+});

@@ -138,126 +138,148 @@
     "notRight": "غير صحيح"
   },
   "session": {
-    "header": {
-      "back": "العودة إلى أعمالي"
-    },
-    "context": {
-      "marks": "{{value}} درجة",
-      "countsToward": "تُحتسب ضمن {{category}}."
-    },
-    "loading": {
-      "preparing": "جارٍ إعداد سؤال مخصص لك..."
-    },
     "sessionTypes": {
       "practice": "تدريب",
       "assessment": "تقييم",
       "homework": "واجب"
     },
-    "initial": {
-      "ready": "هل أنت جاهز للتدريب يا {{name}}؟",
-      "sessionType": "نوع الجلسة: {{type}}",
-      "limit": "الحد: {{limit}} أسئلة",
-      "progressToday": "تقدم اليوم",
-      "progressCopy": "{{name}}، أجبت إجابة صحيحة عن {{correct}} من {{asked}} ({{percent}}%).",
-      "start": "بدء السؤال"
-    },
-    "complete": {
-      "masteredTitle": "أتقنت المعيار!",
-      "title": "اكتملت الجلسة",
-      "assessmentDefault": "اكتملت جلسة التقييم هذه وتم إغلاقها.",
-      "masteredDefault": "لقد أتقنت هذا المعيار بالفعل.",
-      "practiceDefault": "لقد أكملت جلسة التدريب هذه.",
-      "summary": "تمت الإجابة عن: {{answered}}{{limitSuffix}} | الإجابات الصحيحة: {{correct}}",
-      "returnToDashboard": "العودة إلى لوحة التحكم",
-      "submitFinal": "تسليم التقييم النهائي",
-      "submittingFinal": "جارٍ تسليم التقييم..."
-    },
-    "card": {
-      "questionOf": "السؤال {{step}} من {{limit}}",
-      "questionNumber": "السؤال رقم {{number}}",
-      "confidence": "الثقة: {{percent}}%",
-      "instructions": "التعليمات:",
-      "quickTip": "نصيحة سريعة: لنقوِّ الأساس أولًا. ركّز على الدقة، ثم ارفع الصعوبة.",
-      "correctStreak": "سلسلة صحيحة",
-      "learningStreak": "سلسلة تعلم"
-    },
-    "difficulty": {
-      "easy": "سهل",
-      "medium": "متوسط",
-      "hard": "صعب"
-    },
-    "questionTypes": {
-      "multiple_choice": "اختيار من متعدد",
-      "multiple_select": "اختيار متعدد الإجابات",
-      "true_false": "صحيح أو خطأ",
-      "short_answer": "إجابة قصيرة",
-      "matching": "مطابقة",
-      "ordering": "ترتيب",
-      "fill_in_blank": "املأ الفراغات",
-      "numeric_response": "إجابة رقمية"
-    },
-    "guidanceTitle": "كيفية الإجابة",
-    "guidance": {
-      "multipleChoice": "اختر إجابة واحدة صحيحة. اقرأ كل الخيارات قبل التسليم.",
-      "trueFalse": "اقرأ العبارة جيدًا. اختر صحيح إن كانت صحيحة، أو خطأ إن كانت غير ذلك.",
-      "shortAnswer": "اكتب جملة أو جمليتين واضحتين. استخدم الكلمات المفتاحية من الدرس لشرح فكرتك.",
-      "multipleSelect": "اختر كل الإجابات الصحيحة. قد يكون أكثر من خيار واحد صحيحًا.",
-      "matching": "وصّل كل عنصر بالشريك الصحيح له من القائمة.",
-      "ordering": "رتّب جميع الخطوات بالترتيب الصحيح قبل التسليم.",
-      "fillInBlank": "اكتب كلمة واحدة أو عبارة قصيرة في كل فراغ.",
-      "numericResponse": "اكتب الرقم والوحدة تمامًا كما يطلبهما السؤال."
-    },
-    "teacherNote": "ملاحظة المعلم: {{text}}",
     "timeLeft": "المتبقي {{time}}",
     "timeUp": "انتهى الوقت",
     "timeAria": "الوقت المتبقي في هذه الجلسة",
-    "feedback": {
-      "correctTitle": "إجابة صحيحة!",
-      "incorrectTitle": "ليست الإجابة الصحيحة",
-      "submittedTitle": "تم تسليم الإجابة",
-      "reviewMessage": "سيراجع معلمك إجابتك ويقيّمها.",
-      "resultsWithheld": "تم حفظ إجابتك. ستظهر نتيجتك بعد أن يعتمدها معلمك.",
-      "correctMessage": "إجابتك صحيحة.",
-      "incorrectMessage": "إجابتك غير صحيحة.",
-      "bestAnswer": "أفضل إجابة",
-      "quickExplanation": "شرح سريع",
-      "notAvailable": "غير متاح",
-      "sessionComplete": "اكتملت الجلسة. عمل رائع!",
-      "masteryProgress": "تقدم الإتقان: {{correct}} من {{total}} صحيحة ({{percent}}%)",
-      "masteryNeedsMore": "تحتاج {{remaining}} إضافية",
-      "nextQuestion": "السؤال التالي",
-      "returnToDashboard": "العودة إلى لوحة التحكم",
-      "masteredBack": "أتقنت هذا المعيار. عد إلى الخلف",
-      "submitFinal": "تسليم التقييم النهائي",
-      "submittingFinal": "جارٍ تسليم التقييم..."
-    },
-    "answerForm": {
-      "submit": "تسليم الإجابة",
-      "submitting": "جارٍ التسليم...",
-      "retrySubmit": "إعادة المحاولة",
-      "submitFailed": "لم يتم حفظ إجابتك. تحقق من اتصالك وحاول مرة أخرى.",
-      "optionsAria": "خيارات الإجابة",
-      "shortAnswerPlaceholder": "اكتب إجابتك بوضوح واشرح تفكيرك..."
-    },
     "errors": {
-      "tryAgain": "إعادة المحاولة",
       "withdrawn": "سحب معلمك هذا التدريب. لا تحتاج إلى حله.",
       "updating": "يعمل معلمك على تحديث هذا التدريب."
     },
     "messages": {
-      "loadFailed": "تعذر تحميل السؤال. حاول مرة أخرى.",
-      "submitFailed": "تعذر تسليم الإجابة. حاول مرة أخرى.",
-      "shortAnswerRequired": "اكتب إجابتك قبل التسليم.",
-      "selectRequired": "اختر إجابة واحدة قبل التسليم.",
-      "selectAtLeastOne": "اختر إجابة واحدة على الأقل قبل التسليم.",
-      "matchAtLeastOne": "وصّل عنصرًا واحدًا على الأقل قبل التسليم.",
-      "orderAll": "رتّب جميع العناصر قبل التسليم.",
-      "fillAtLeastOne": "املأ فراغًا واحدًا على الأقل قبل التسليم.",
-      "numericRequired": "اكتب إجابتك الرقمية قبل التسليم.",
-      "tabSwitch": "تم اكتشاف تبديل التبويب (المرة {{countInfo}}). يُسجَّل ذلك في تقدم تقييمك.",
-      "finalizeSuccessReleased": "تم تسليم التقييم. الدرجة النهائية: {{score}}/{{max}} ({{percent}}%).",
-      "finalizeSuccessPending": "تم تسليم التقييم. سيصدر معلمك النتائج.",
-      "finalizeFailed": "تعذر تسليم التقييم النهائي. حاول مرة أخرى."
+      "tabSwitch": "غادرت هذه الصفحة ({{countInfo}}). يمكن لمعلمك رؤية ذلك."
+    }
+  },
+  "question": {
+    "stop": "توقف الآن",
+    "progress": "مقدار تقدمك",
+    "tryAgain": "حاول مرة أخرى",
+    "back": "العودة إلى عملي",
+    "check": "تحقق",
+    "submit": "أرسل الإجابة",
+    "checking": "جارٍ التحقق...",
+    "loading": "جارٍ فتح السؤال...",
+    "saving": "جارٍ حفظ إجابتك...",
+    "noChoices": "لا توجد خيارات لهذا السؤال بعد. أخبر معلمك من فضلك.",
+    "teacher": "من معلمك:",
+    "closed": "هذا العمل غير مفتوح الآن. اسأل معلمك.",
+    "place": {
+      "practice": "السؤال {{number}} من {{total}}",
+      "quiz": "اختبار: السؤال {{number}} من {{total}}",
+      "practiceOpen": "السؤال {{number}}",
+      "quizOpen": "اختبار: السؤال {{number}}"
+    },
+    "card": {
+      "right": "السؤال {{number}}: صحيح!",
+      "wrong": "السؤال {{number}}: ليس تمامًا. الإجابة هي: {{answer}}",
+      "wrongPlain": "السؤال {{number}}: ليس تمامًا.",
+      "partly": "السؤال {{number}}: صحيح جزئيًا. الإجابة الكاملة هي: {{answer}}",
+      "teacher": "السؤال {{number}}: تم الحفظ. سيقرأ معلمك إجابتك.",
+      "hidden": "السؤال {{number}}: تم الحفظ. سيشارك معلمك درجاتك.",
+      "kept": "تم حفظ السؤال {{number}}.",
+      "checking": "جارٍ التحقق من السؤال {{number}}...",
+      "unsaved": "لم يُحفظ السؤال {{number}} بعد.",
+      "see": "شاهد السؤال {{number}}"
+    },
+    "look": {
+      "title": "السؤال {{number}}",
+      "close": "إغلاق",
+      "mine": "إجابتك",
+      "right": "الإجابة الصحيحة"
+    },
+    "text": {
+      "title": "اقرأ هذا أولًا",
+      "listen": "استمع",
+      "stop": "أوقف الصوت",
+      "source": "المصدر:"
+    },
+    "choices": {
+      "one": "اختر إجابة واحدة",
+      "many": "اختر كل الإجابات الصحيحة"
+    },
+    "write": {
+      "label": "إجابتك",
+      "kept": "محفوظة على هذا الجهاز. يمكنك العودة وإكمالها."
+    },
+    "steps": {
+      "answer": "أجب بجملة كاملة.",
+      "prove": "أثبت إجابتك: في الفقرة __ يقول النص: \"...\"",
+      "explain": "اشرح: هذا يدل على أن..."
+    },
+    "number": {
+      "unit": "الوحدة",
+      "decimals": "الأرقام بعد الفاصلة",
+      "fractions": "يمكنك كتابة كسر",
+      "percent": "يمكنك كتابة نسبة مئوية"
+    },
+    "blank": {
+      "title": "أكمل الكلمات الناقصة.",
+      "hint": "اكتب الكلمات الناقصة.",
+      "placeholder": "الإجابة",
+      "name": "فراغ"
+    },
+    "match": {
+      "hint": "اختر ما يناسب كل واحد.",
+      "choose": "اختر..."
+    },
+    "order": {
+      "hint": "اضغط على العناصر بالترتيب الصحيح.",
+      "none": "لا شيء هنا بعد. اضغط على عنصر في الأسفل.",
+      "up": "انقل للأعلى: {{text}}",
+      "down": "انقل للأسفل: {{text}}",
+      "removeOne": "أخرج: {{text}}",
+      "remove": "أخرج",
+      "add": "أضف",
+      "all": "كل العناصر في إجابتك."
+    },
+    "help": {
+      "multiple_choice": "اختر إجابة واحدة. ثم اضغط {{button}}.",
+      "true_false": "صح أم خطأ؟ ثم اضغط {{button}}.",
+      "multiple_select": "اختر كل الإجابات الصحيحة. ثم اضغط {{button}}.",
+      "matching": "صل بينها كلها. ثم اضغط {{button}}.",
+      "ordering": "رتّبها. ثم اضغط {{button}}.",
+      "fill_in_blank": "املأ الفراغات. ثم اضغط {{button}}.",
+      "numeric_response": "اكتب رقمًا. ثم اضغط {{button}}.",
+      "short_answer": "اكتب إجابتك. ثم اضغط {{button}}."
+    },
+    "start": {
+      "clock": "يبدأ الوقت عندما تضغط ابدأ.",
+      "begin": "ابدأ",
+      "questions_zero": "لا أسئلة",
+      "questions_one": "سؤال واحد",
+      "questions_two": "سؤالان",
+      "questions_few": "{{count}} أسئلة",
+      "questions_many": "{{count}} سؤالًا",
+      "questions_other": "{{count}} سؤال",
+      "minutes_zero": "أقل من دقيقة",
+      "minutes_one": "دقيقة واحدة",
+      "minutes_two": "دقيقتان",
+      "minutes_few": "{{count}} دقائق",
+      "minutes_many": "{{count}} دقيقة",
+      "minutes_other": "{{count}} دقيقة"
+    },
+    "done": {
+      "quiz": "انتهى الاختبار!",
+      "practice": "انتهى التدريب!",
+      "saved": "تم حفظ إجاباتك.",
+      "hidden": "تم حفظ إجاباتك. سيشارك معلمك درجاتك.",
+      "timeUp": "انتهى الوقت.",
+      "mark": "درجتك: {{score}} من {{max}}",
+      "score_zero": "{{right}} من {{count}} صحيحة.",
+      "score_one": "{{right}} من {{count}} صحيحة.",
+      "score_two": "{{right}} من {{count}} صحيحة.",
+      "score_few": "{{right}} من {{count}} صحيحة.",
+      "score_many": "{{right}} من {{count}} صحيحة.",
+      "score_other": "{{right}} من {{count}} صحيحة.",
+      "teacherReads": "سيقرأ معلمك إجاباتك المكتوبة."
+    },
+    "failed": {
+      "title": "لم يُفتح هذا السؤال.",
+      "text": "ليس هذا خطأك. تم حفظ إجاباتك."
     }
   }
 }

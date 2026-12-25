@@ -42,7 +42,6 @@ export const withResult = (run, result) => ({
 
 export const currentOf = (run) => run.items[run.index] || null;
 export const resultOf = (run) => run.results[currentOf(run)?.externalId] || null;
-export const isQuestionOver = (run) => isOver(resultOf(run));
 export const tryNumberOf = (run) => (resultOf(run)?.result === "again" ? 2 : 1);
 export const allAnswered = (run) => firstOpen(run.items, run.results) === -1;
 
@@ -52,10 +51,4 @@ export const nextQuestion = (run) => {
   return { ...run, index: index === -1 ? run.items.length : index };
 };
 
-export const progressPercent = (run) => {
-  if (run.items.length === 0) return 0;
-  return Math.round((run.items.filter((item) => isOver(run.results[item.externalId])).length / run.items.length) * 100);
-};
-
-export const isLastQuestion = (run) => run.items
-  .every((item, index) => index === run.index || isOver(run.results[item.externalId]));
+export const countAnswered = (run) => run.items.filter((item) => isOver(run.results[item.externalId])).length;

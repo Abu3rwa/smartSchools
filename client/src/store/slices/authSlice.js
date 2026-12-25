@@ -1,3 +1,4 @@
+import { clearAllDrafts } from '../../utils/answerDrafts';
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api, { sharedGet } from '../../config/api';
 import { markReturning } from '../../utils/returningVisitor';
@@ -317,6 +318,8 @@ const authSlice = createSlice({
   initialState: getInitialState(),
   reducers: {
     logout: (state) => {
+      // Chromebooks are shared: the next student must not find these answers.
+      clearAllDrafts();
       localStorage.removeItem('token');
       localStorage.removeItem('refreshToken');
       localStorage.removeItem('user');

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseQuestionImport } from './questionImportCsv.js';
-import { needsPassage } from './questionPassages.js';
+import { parseQuestionImport } from '../../../../utils/questionImportCsv.js';
+import { needsPassage } from '../../../../utils/questionPassages.js';
 import {
     buildInAppQuizQuestionCsvTemplate,
     parseInAppQuizQuestionCsv
-} from '../pages/assignments/AssignmentsPage/utils/inAppQuizQuestionCsv.js';
-import { normalizeInAppQuestion } from '../pages/assignments/AssignmentsPage/utils/inAppQuizQuestions.js';
+} from './inAppQuizQuestionCsv.js';
+import { normalizeInAppQuestion } from './inAppQuizQuestions.js';
 
 test('every row that repeats a passage_id gets the text, whichever row holds it', () => {
     const { rows } = parseQuestionImport([

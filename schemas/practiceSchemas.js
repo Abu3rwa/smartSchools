@@ -150,8 +150,11 @@ export const sessionAssignmentSchema = z.object({
     assessmentKind: z.string().nullable().optional(),
     gradebookCategory: z.string().nullable().optional(),
     gradebookMarks: z.number().nullable().optional(),
-    academicYear: z.string().nullable().optional()
+    academicYear: z.string().nullable().optional(),
+    sessionType: z.enum(SESSION_TYPES).nullable().optional()
 }).optional();
+
+const finalResultSchema = z.object({ score: z.number(), maxScore: z.number() }).nullable().optional();
 
 // What a student sees of one question. It has no answer key, explanation or
 // accepted answers, and unknown fields are removed.
@@ -178,7 +181,7 @@ export const presentedQuestionSchema = z.object({
 });
 
 export const generateQuestionResponseSchema = z.object({
-    status: z.enum(['mastered', 'question', 'session_complete', 'practice_updating']),
+    status: z.enum(['mastered', 'question', 'session_complete', 'practice_updating', 'ready']),
     message: z.string().nullable().optional(),
     studentFirstName: z.string().nullable().optional(),
     assignmentInstructions: z.string().nullable().optional(),
@@ -190,11 +193,15 @@ export const generateQuestionResponseSchema = z.object({
     // Only the next question, so it can open without waiting. Null when it is not certain.
     upNext: presentedQuestionSchema.nullable().optional(),
     session: sessionSchema.nullable().optional(),
+    // Only with "ready": what a timed quiz says before its clock starts.
+    start: z.object({ questions: z.number().nullable(), seconds: z.number() }).optional(),
+    result: finalResultSchema,
     resultsVisible: z.boolean().optional()
 });
 
 export const submitAnswerResponseSchema = z.object({
     isCorrect: z.boolean().nullable(),
+    partlyRight: z.boolean().optional(),
     requiresTeacherReview: z.boolean().optional(),
     correctAnswer: z.string(),
     correctAnswerDisplay: z.string().nullable().optional(),
@@ -209,6 +216,7 @@ export const submitAnswerResponseSchema = z.object({
     // The next question in the same shape as /generate, saved and ready to answer.
     next: generateQuestionResponseSchema.nullable().optional(),
     session: sessionSchema.nullable().optional(),
+    result: finalResultSchema,
     resultsVisible: z.boolean().optional()
 });
 
