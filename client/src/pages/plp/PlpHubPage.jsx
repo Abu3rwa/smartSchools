@@ -1,14 +1,17 @@
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { selectUser } from '../../store/slices/authSlice';
-import PlpTeacherClassboardPage from './PlpTeacherClassboardPage';
-import PlpAwardsPage from './PlpAwardsPage';
-import PlpSupervisorDashboard from './PlpSupervisorDashboard';
-import PlpAdminConfigPage from './PlpAdminConfigPage';
-import PlpSupervisorAssignmentsPage from './PlpSupervisorAssignmentsPage';
-import PlpMyRecordPage from './PlpMyRecordPage';
+import PageSkeleton from '../../components/skeleton/PageSkeleton';
 import './PLP.css';
+
+// Each tab loads when it is opened, so students do not download the staff tabs.
+const PlpTeacherClassboardPage = lazy(() => import('./PlpTeacherClassboardPage'));
+const PlpAwardsPage = lazy(() => import('./PlpAwardsPage'));
+const PlpSupervisorDashboard = lazy(() => import('./PlpSupervisorDashboard'));
+const PlpAdminConfigPage = lazy(() => import('./PlpAdminConfigPage'));
+const PlpSupervisorAssignmentsPage = lazy(() => import('./PlpSupervisorAssignmentsPage'));
+const PlpMyRecordPage = lazy(() => import('./PlpMyRecordPage'));
 
 const TAB_DEFINITIONS = [
     { id: 'classboard', label: 'Character', roles: ['admin', 'teacher', 'department_principal'], component: PlpTeacherClassboardPage },
@@ -61,7 +64,10 @@ export default function PlpHubPage() {
                 ))}
             </nav>
             <main className="plp-hub-content">
-                <ActivePage />
+                {/* The key shows the loading state at once when the tab changes. */}
+                <Suspense key={activeTab.id} fallback={<PageSkeleton />}>
+                    <ActivePage />
+                </Suspense>
             </main>
         </div>
     );

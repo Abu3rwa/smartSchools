@@ -6,7 +6,6 @@ import StudentDashboardHeader from "./components/StudentDashboardHeader";
 import StudentSectionCard from "./components/StudentSectionCard";
 import TeacherMessages from "./components/TeacherMessages";
 import { selectSchoolFeatures } from "../../../../store/slices/schoolFeaturesSlice";
-import { selectUser } from "../../../../store/slices/authSlice";
 import { studentNavLinks } from "./utils/studentNavLinks";
 import "./StudentDashboardPage.css";
 
@@ -16,8 +15,6 @@ const StudentDashboardPage = () => {
   const navigate = useNavigate();
   const { t } = useTranslation(["layout.sidebar"]);
   const schoolFeatures = useSelector(selectSchoolFeatures);
-  const user = useSelector(selectUser);
-  const firstName = user?.firstName ?? "Student";
 
   const sections = useMemo(
     () =>
