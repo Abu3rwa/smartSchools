@@ -1,0 +1,107 @@
+/* The student header: one 56px row; on small screens the links move under the logo. */
+.student-header {
+    position: fixed;
+    top: 0;
+    inset-inline: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 0 28px;
+    box-sizing: border-box;
+    height: var(--header-height);
+    padding: 0 clamp(12px, 4vw, 56px);
+    border-bottom: 1px solid var(--border-color);
+    color: #0d2b45;
+    background: #ffffff;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+:root:not([data-theme='light']) .student-header { color: #eaf4f7; background: #10212c; }
+
+.student-header.header-impersonating { top: var(--banner-height); }
+
+.student-header :is(a, button) { min-height: 44px; color: inherit; text-decoration: none; }
+
+.student-header :is(a, button):focus-visible {
+    outline: 3px solid #0b5c78;
+    outline-offset: 2px;
+    border-radius: 22px;
+}
+
+:root:not([data-theme='light']) .student-header :is(a, button):focus-visible { outline-color: #8fd6ea; }
+
+.student-header-brand {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Baloo 2', 'Tajawal', var(--font-sans);
+    font-size: 1.5rem;
+    line-height: 1;
+}
+
+.student-header-brand svg { flex: none; }
+
+.student-header-nav { flex: 1; display: flex; gap: 4px; min-width: 0; }
+
+.student-header-nav a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 16px;
+    border-radius: 22px;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.student-header-nav a:hover { background: #dff3ee; }
+:root:not([data-theme='light']) .student-header-nav a:hover { background: #17383a; }
+.student-header .student-header-nav a[aria-current] { color: #ffffff; background: #0e5a72; }
+
+.student-header-account {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-inline-start: auto;
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+}
+
+.student-header-avatar {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    color: #0d2b45;
+    background: #ffd25e;
+}
+
+.student-header-name { display: grid; max-width: 170px; text-align: start; line-height: 1.2; }
+.student-header-name bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.student-header-name small { font-size: 0.75rem; font-weight: 600; }
+
+@media (max-width: 1080px) {
+    .student-header { gap: 0 16px; }
+    .student-header-nav a { padding: 0 12px; }
+    .student-header-name { display: none; }
+}
+
+@media (max-width: 899px) {
+    .student-header { flex-wrap: wrap; align-content: center; justify-content: space-between; }
+    .student-header-nav { flex: 1 0 100%; order: 1; gap: 2px; }
+
+    .student-header-nav a {
+        flex: 1 1 auto;
+        padding: 0 6px;
+        font-size: 0.875rem;
+        line-height: 1.15;
+        white-space: normal;
+    }
+}

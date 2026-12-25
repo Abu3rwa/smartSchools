@@ -69,6 +69,13 @@
     margin-inline-start: 0;
 }
 
+/* Two rows: the logo and account, then the four links. */
+@media (max-width: 899px) {
+    .main-layout.student-layout {
+        --header-height: 104px;
+    }
+}
+
 /* The reading screens bring their own header and use the whole window. */
 .main-layout.is-headerless {
     --header-height: 0px;

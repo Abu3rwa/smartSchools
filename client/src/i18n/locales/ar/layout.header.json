@@ -40,5 +40,12 @@
   "impersonation": {
     "viewing": "عرض كـ {{name}} ({{role}})",
     "stop": "إيقاف"
+  },
+  "student": {
+    "label": "القائمة الرئيسية",
+    "home": "الرئيسية",
+    "work": "أعمالي",
+    "progress": "تقدمي",
+    "learn": "تعلّم وتدرّب"
   }
 }

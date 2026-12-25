@@ -40,5 +40,12 @@
   "impersonation": {
     "viewing": "Viewing as {{name}} ({{role}})",
     "stop": "Stop"
+  },
+  "student": {
+    "label": "Main",
+    "home": "Home",
+    "work": "My work",
+    "progress": "My progress",
+    "learn": "Learn and practice"
   }
 }

@@ -77,7 +77,7 @@ const AccountMenu = ({ anchorEl, open, onClose, isRtl, isDesktop, showAiCredit, 
             </div>
             <Divider />
 
-            {!isDesktop && (
+            {!isDesktop && onOpenShortcuts && (
                 <MenuItem sx={itemSx} onClick={() => { onClose(); onOpenShortcuts(); }}>
                     <ListItemIcon sx={{ minWidth: 26 }}><HiOutlineStar size={17} aria-hidden="true" /></ListItemIcon>
                     {t('layout.header:menu.shortcuts')}

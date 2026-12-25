@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { useTheme, useMediaQuery, Tooltip } from '@mui/material';
+import { useTheme, useMediaQuery } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { selectUser, selectIsImpersonating, selectHasMultipleRoles } from '../../store/slices/authSlice';
 import { toggleSidebar, selectLanguage } from '../../store/slices/uiSlice';
 import { selectSchoolFeatures } from '../../store/slices/schoolFeaturesSlice';
 import {
-    HiOutlineHome,
     HiOutlineMenu,
     HiOutlineStar,
     HiOutlineChevronDown,
@@ -19,22 +18,12 @@ import { useHeaderShortcuts } from './header/useHeaderShortcuts';
 import { resolvePageContext } from './header/pageContext';
 import './Header.css';
 
-const HeaderTip = ({ tip, disabled, children }) => (
-    <Tooltip title={tip} placement="bottom" disableInteractive>
-        {/* a disabled button fires no pointer events, so the wrapper carries the hover */}
-        <span className={disabled ? 'header-tip-wrap header-tip-wrap--disabled' : 'header-tip-wrap'}>
-            {children}
-        </span>
-    </Tooltip>
-);
-
 const Header = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
     const location = useLocation();
     const { t, i18n } = useTranslation(['layout.header', 'layout.sidebar', 'schoolSettings', 'common']);
     const user = useSelector(selectUser);
-    const isStudent = user?.role === 'student';
     const schoolFeatures = useSelector(selectSchoolFeatures);
     const language = useSelector(selectLanguage);
     const hasMultipleRoles = useSelector(selectHasMultipleRoles);
@@ -116,18 +105,7 @@ const Header = () => {
                 className={`header${isImpersonating ? ' header-impersonating' : ''}`}
             >
                 <div className="header-left">
-                    {isStudent && location.pathname !== '/portal/dashboard' && (
-                        <HeaderTip tip={t('layout.sidebar:items.dashboard', { defaultValue: 'Home' })}>
-                            <button
-                                className="header-btn student-home-btn"
-                                onClick={() => navigate('/portal/dashboard')}
-                                aria-label={t('layout.sidebar:items.dashboard', { defaultValue: 'Home' })}
-                            >
-                                <HiOutlineHome size={20} />
-                            </button>
-                        </HeaderTip>
-                    )}
-                    {!isDesktop && !isStudent && (
+                    {!isDesktop && (
                         <button
                             className="header-btn hamburger-btn"
                             onClick={handleMenuClick}
@@ -154,7 +132,7 @@ const Header = () => {
                 </div>
 
                 <div className="header-right">
-                    {isDesktop && !isStudent && (
+                    {isDesktop && (
                         <div className="header-shortcuts">
                             {visibleShortcuts.map((shortcut) => {
                                 const isActive = currentShortcutPath === shortcut.path;
@@ -212,24 +190,22 @@ const Header = () => {
                             onOpenShortcuts={openShortcutsFromAccount}
                         />
 
-                        {!isStudent && (
-                            <ShortcutsMenu
-                                anchorEl={shortcutsAnchor}
-                                open={!!shortcutsAnchor}
-                                onClose={() => setShortcutsAnchor(null)}
-                                isRtl={isRtl}
-                                t={t}
-                                maxShortcuts={maxShortcuts}
-                                availableShortcuts={availableShortcuts}
-                                selectedShortcutPaths={selectedShortcutPaths}
-                                currentShortcutPath={currentShortcutPath}
-                                canPinCurrentPage={canPinCurrentPage}
-                                onPinCurrentPage={pinCurrentPage}
-                                onToggleShortcut={toggleShortcut}
-                                onReorderShortcuts={reorderShortcuts}
-                                onNavigate={navigate}
-                            />
-                        )}
+                        <ShortcutsMenu
+                            anchorEl={shortcutsAnchor}
+                            open={!!shortcutsAnchor}
+                            onClose={() => setShortcutsAnchor(null)}
+                            isRtl={isRtl}
+                            t={t}
+                            maxShortcuts={maxShortcuts}
+                            availableShortcuts={availableShortcuts}
+                            selectedShortcutPaths={selectedShortcutPaths}
+                            currentShortcutPath={currentShortcutPath}
+                            canPinCurrentPage={canPinCurrentPage}
+                            onPinCurrentPage={pinCurrentPage}
+                            onToggleShortcut={toggleShortcut}
+                            onReorderShortcuts={reorderShortcuts}
+                            onNavigate={navigate}
+                        />
                     </div>
                 </div>
             </header>

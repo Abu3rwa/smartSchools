@@ -134,10 +134,13 @@
 
 /* Learn and practice */
 .student-explore {
+  scroll-margin-block-start: var(--header-height);
   padding: 32px var(--sp-gutter) 44px;
   color: #ffffff;
   background: #0e5a72;
 }
+
+.student-explore h2:focus { outline: none; }
 
 .sp-page .student-live { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-weight: 700; }
 

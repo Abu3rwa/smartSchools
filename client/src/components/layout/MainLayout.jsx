@@ -10,6 +10,7 @@ import { selectSubscriptionStatus } from '../../store/slices/schoolFeaturesSlice
 import useAppData from '../../hooks/useAppData';
 import Sidebar from './Sidebar';
 import Header from './Header';
+import StudentHeader from './header/StudentHeader';
 import PageSkeleton from '../skeleton/PageSkeleton';
 import SubscriptionExpiredWall from '../SubscriptionExpiredWall';
 import SubscriptionExpiredBanner from '../SubscriptionExpiredBanner';
@@ -90,7 +91,7 @@ const MainLayout = () => {
                 {/* No z-index here: it would make a stacking context that traps
                     page-level fixed overlays (modals) under the sidebar. */}
                 <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-                    {!hideHeader && <Header />}
+                    {!hideHeader && (isStudent ? <StudentHeader /> : <Header />)}
                     <main id="main-content" className="page-content">
                         {shouldShowBanner && <SubscriptionExpiredBanner />}
                         {/* The menu and header stay while a page's code loads. */}

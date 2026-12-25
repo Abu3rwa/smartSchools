@@ -13,6 +13,7 @@ import ProgressPanel from './components/ProgressPanel';
 import SeasideScene from './components/SeasideScene';
 import SectionPicture from './components/SectionPicture';
 import TeacherMessages from './components/TeacherMessages';
+import useLearnLink from './hooks/useLearnLink';
 import { getGreetingKey } from './utils/studentDashboardPresentation';
 import { studentNavLinks } from './utils/studentNavLinks';
 import '../../../../components/student/studentPortal.css';
@@ -36,6 +37,7 @@ const StudentDashboardPage = () => {
     }),
     [features],
   );
+  const { sectionRef, headingRef } = useLearnLink();
   const live = links.find((item) => item.liveLessons);
   const today = new Date().toLocaleDateString(localeOf(i18n.language), { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -66,9 +68,9 @@ const StudentDashboardPage = () => {
         <ProgressPanel />
       </div>
 
-      <section className="student-explore" aria-labelledby="student-explore-title">
+      <section className="student-explore" ref={sectionRef} aria-labelledby="student-explore-title">
         <div className="student-home-head">
-          <h2 id="student-explore-title">{t('work.home.explore')}</h2>
+          <h2 id="student-explore-title" ref={headingRef} tabIndex={-1}>{t('work.home.explore')}</h2>
           {live ? (
             <p className="student-live">
               <span>{t('work.home.isLive')}</span>

@@ -188,15 +188,6 @@
     outline-offset: 2px;
 }
 
-/* MUI Tooltip needs a hover target that survives a disabled child */
-.header-tip-wrap {
-    display: inline-flex;
-}
-
-.header-tip-wrap--disabled {
-    cursor: not-allowed;
-}
-
 .hamburger-btn {
     margin-inline-end: 2px;
 }
