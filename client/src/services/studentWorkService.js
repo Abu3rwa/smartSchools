@@ -1,6 +1,7 @@
 import api from '../config/api';
 import { changedSince } from '../utils/dataChanges.js';
 import { createKeptLoader, fetchAllWork } from '../utils/studentWorkLoader.js';
+import { readSkills } from '../utils/studentSkills.js';
 import { mapPracticeRows, plpTaskRows, readingRows, skillPathRows } from '../utils/studentExtraWork.js';
 
 const scope = () => localStorage.getItem('token') || '';
@@ -22,3 +23,10 @@ const EXTRA_WORK = {
 
 /** Work that lives in its own part of the portal. Asked for only when it is opened. */
 export const extraWork = createKeptLoader({ fetch: (kind) => EXTRA_WORK[kind](), scope, changedSince });
+
+/** Report levels by skill. The key is a subject id, or '' for the first subject. */
+export const studentSkills = createKeptLoader({
+  fetch: (subjectId) => readSkills(() => read('/practice/my-skills', subjectId ? { subjectId } : undefined)),
+  scope,
+  changedSince,
+});

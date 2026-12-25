@@ -836,6 +836,13 @@ const Sidebar = () => {
       section: "assessment",
     },
     {
+      path: "/portal/my-skills",
+      icon: NavChart,
+      labelKey: "mySkills",
+      roles: ["student"],
+      section: "assessment",
+    },
+    {
       path: "/portal/games",
       icon: NavStar,
       labelKey: "games",

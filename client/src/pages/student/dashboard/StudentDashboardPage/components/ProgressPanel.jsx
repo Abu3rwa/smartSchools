@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
 const LINKS = [
+  { key: 'skills', to: '/portal/my-skills' },
   { key: 'grades', to: '/portal/my-grades' },
   { key: 'results', to: '/portal/practice/sb-results' },
   { key: 'attendance', to: '/portal/student-attendance' },

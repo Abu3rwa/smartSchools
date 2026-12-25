@@ -60,6 +60,7 @@ export const SHORTCUT_CANDIDATES = [
     { path: '/portal/my-grades', labelKey: 'myGrades', roles: ['student'], section: 'learning' },
     { path: '/portal/social-studies/student', labelKey: 'socialStudiesStudent', roles: ['student'], feature: 'socialStudies', section: 'learning' },
     { path: '/portal/my-assignments', labelKey: 'myWork', roles: ['student'], section: 'learning' },
+    { path: '/portal/my-skills', labelKey: 'mySkills', roles: ['student'], section: 'learning' },
     { path: '/portal/student-attendance', labelKey: 'myAttendance', roles: ['student'], section: 'learning' },
     { path: '/portal/practice/sb-results', labelKey: 'sbResults', roles: ['student'], section: 'learning' },
     { path: '/portal/reading', labelKey: 'reading', roles: ['student'], feature: 'readingAssistant', section: 'learning' },

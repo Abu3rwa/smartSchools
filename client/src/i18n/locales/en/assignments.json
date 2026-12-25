@@ -1266,10 +1266,25 @@
         "practice": "Practice my skills",
         "grades": "See my grades and reports",
         "results": "See my test results",
-        "attendance": "See my attendance"
+        "attendance": "See my attendance",
+        "skills": "See my skill levels"
       },
       "explore": "Learn and practice",
       "isLive": "Is your class live?"
+    },
+    "skills": {
+      "title": "My skills",
+      "text": "Your report level for each skill.",
+      "levelOf": "{{word}}: level {{level}} of {{whole}}",
+      "levels": {
+        "beginning": "Beginning",
+        "developing": "Developing",
+        "meets": "Meets",
+        "exceeds": "Exceeds"
+      },
+      "empty": "No report levels in this subject yet.",
+      "loading": "Loading your skills...",
+      "error": "Your skills did not load."
     }
   }
 }

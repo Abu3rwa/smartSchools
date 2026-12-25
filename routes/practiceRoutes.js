@@ -30,6 +30,7 @@ import {
     getStudentAssessmentAttempts,
     getStudentResultReport
 } from '../controllers/standardsPracticeController.js';
+import { getMySkillLevels } from '../controllers/studentSkillsController.js';
 import { protect, authorize } from '../middleware/auth.js';
 import { requireFeature } from '../middleware/featureGate.js';
 import { requireSchoolContext } from '../middleware/tenantIsolation.js';
@@ -45,6 +46,7 @@ router.use(requireFeature('standardsPractice'));
 
 // Student routes
 router.get('/my-assignments', authorize('student'), getMyAssignments);
+router.get('/my-skills', authorize('student'), getMySkillLevels);
 router.post('/generate', authorize('student'), practiceQuestionRateLimiter, generateQuestion);
 router.post('/submit', authorize('student'), submitAnswer);
 router.post('/assessment/finalize', authorize('student'), finalizeAssessment);

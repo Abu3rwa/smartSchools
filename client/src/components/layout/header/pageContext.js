@@ -56,6 +56,7 @@ const PAGE_CATALOG = [
     { path: "/portal/my-attendance", labelKey: "myAttendance", section: "teaching" },
     { path: "/portal/my-grades", labelKey: "myGrades", section: "assessment" },
     { path: "/portal/my-schedule", labelKey: "mySchedule", section: "teaching" },
+    { path: "/portal/my-skills", labelKey: "mySkills", section: "assessment" },
     { path: "/portal/my-timetable", labelKey: "myTimetable", section: "teaching" },
     { path: "/portal/newsletters", labelKey: "newsletters", section: "communication" },
     { path: "/portal/newsletters/admin", labelKey: "newslettersReview", section: "communication" },

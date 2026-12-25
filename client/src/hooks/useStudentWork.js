@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { extraWork, studentWork } from '../services/studentWorkService';
+import { extraWork, studentSkills, studentWork } from '../services/studentWorkService';
 
 const EMPTY = [];
 
@@ -51,6 +51,24 @@ const useStudentWork = (academicYear) => {
 export const useExtraWork = (kind, enabled) => {
   const { data, ...rest } = useKeptList(extraWork, kind, enabled);
   return { rows: enabled ? data || EMPTY : EMPTY, ...rest };
+};
+
+/** Skill levels of the picked subject; the first answer also names the subjects. */
+export const useStudentSkills = (pickedId) => {
+  const first = useKeptList(studentSkills, '');
+  const isOther = Boolean(pickedId) && pickedId !== first.data?.subjectId;
+  const other = useKeptList(studentSkills, pickedId, isOther);
+  const { data, loading, error, reload } = isOther ? other : first;
+  return {
+    subjects: first.data?.subjects || EMPTY,
+    subjectId: isOther ? pickedId : first.data?.subjectId,
+    skills: data?.skills || EMPTY,
+    levelCount: data?.levelCount || 4,
+    hasData: Boolean(data),
+    loading,
+    error,
+    reload,
+  };
 };
 
 export default useStudentWork;

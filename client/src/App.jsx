@@ -129,6 +129,7 @@ const TeacherAcademicExcellencePage = lazy(() => import("./pages/teacher/academi
 const TeacherStudentGroupingPage = lazy(() => import("./pages/teacher/studentGrouping/TeacherStudentGroupingPage"));
 const AdminAcademicExcellenceDashboard = lazy(() => import("./pages/admin/academicExcellence/AdminAcademicExcellenceDashboard"));
 const InterventionQueuePage = lazy(() => import("./pages/interventions/InterventionQueuePage"));
+const StudentSkillsPage = lazy(() => import("./pages/student/academics/StudentSkillsPage"));
 const StudentGradesPage = lazy(() => import("./pages/student/academics/StudentGradesPage"));
 const StudentAttendancePage = lazy(() => import("./pages/student/attendance/StudentAttendancePage"));
 const SpellingTeacherPage = lazy(() => import("./pages/spelling/SpellingTeacherPage"));
@@ -1396,6 +1397,14 @@ function App() {
               element={
                 <RoleRoute roles={["admin", "teacher"]}>
                   <SkillPathLeaderboardPage staff />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="my-skills"
+              element={
+                <RoleRoute roles={["student"]}>
+                  <StudentSkillsPage />
                 </RoleRoute>
               }
             />
