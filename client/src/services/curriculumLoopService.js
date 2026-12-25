@@ -224,6 +224,16 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
+    /** Report levels on all standards of each class; no period means the school's default. */
+    async getTeacherClassLevels({ academicYear, period = '', refresh = false }) {
+        const params = {};
+        if (academicYear) params.academicYear = academicYear;
+        if (period) params.period = period;
+        if (refresh) params.refresh = '1';
+        const response = await api.get('/curriculum-loop/teacher-class-levels', { params, skipErrorToast: true });
+        return toData(response);
+    },
+
     async listSupportWork({ academicYear }) {
         const response = await api.get('/curriculum-loop/support-work', {
             params: academicYear ? { academicYear } : {},

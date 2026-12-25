@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { PageLoader } from '@/components/ui';
 import useDecisionScope from '../hooks/useDecisionScope';
-import { pageParams } from '../utils/pageLink';
+import { linkedView, pageParams } from '../utils/pageLink';
 import UnitResultsTab from './UnitResultsTab';
 
 const AcademicExcellenceDecisionScreen = () => {
@@ -13,6 +13,7 @@ const AcademicExcellenceDecisionScreen = () => {
   const requestedSubjectId = searchParams.get('subjectId') || '';
   const requestedStandardId = searchParams.get('standardId') || '';
   const requestedStudentId = searchParams.get('studentId') || '';
+  const [firstView] = useState(() => linkedView(searchParams));
   const requestedAcademicYear = searchParams.get('academicYear') || '';
 
   const {
@@ -108,6 +109,7 @@ const AcademicExcellenceDecisionScreen = () => {
         onSelectSubject={setSelectedSubjectId}
         initialStandardId={requestedStandardId}
         initialStudentId={requestedStudentId}
+        firstView={firstView}
         academicYear={requestedAcademicYear}
         classesLoading={loading}
       />

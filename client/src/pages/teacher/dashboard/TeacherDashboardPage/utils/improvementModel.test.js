@@ -14,7 +14,8 @@ import {
     selectRounds,
     splitClassLevels,
     studentNeeds,
-    summarizeSupport
+    summarizeSupport,
+    lowestStandards
 } from './improvementModel.js';
 
 const student = (id) => ({ id, name: `Student ${id}` });
@@ -259,6 +260,22 @@ test('class level: a class that failed to load is not shown as a class without r
     assert.equal(withLevels.length, 1);
     assert.deepEqual(withoutResults, []);
     assert.deepEqual(failed, [failedEntry]);
+});
+
+test('class level: the lowest standard comes first, on its share of Meets and Exceeds', () => {
+    const standard = (id, beginning, developing, meets, exceeds) => ({ id, code: id, name: id, ...reportOf(beginning, developing, meets, exceeds) });
+    const rows = lowestStandards([standard('a', 0, 1, 3, 0), standard('b', 1, 0, 0, 0), standard('c', 4, 0, 0, 0), standard('d', 1, 1, 0, 1)]);
+    assert.deepEqual(rows.map(({ id, there, scored, percent }) => [id, there, scored, percent]), [
+        ['c', 0, 4, 0], ['b', 0, 1, 0], ['d', 1, 3, 33], ['a', 3, 4, 75]
+    ]);
+    assert.deepEqual(lowestStandards(), []);
+});
+
+test('class level: its link opens the same period and view, and other links stay as they were', () => {
+    const entry = { classId: 'c1', subjectId: 'eng' };
+    assert.equal(academicExcellenceLink({ entry }), '/portal/teacher-academic-excellence?classId=c1&subjectId=eng');
+    assert.equal(academicExcellenceLink({ entry, standardId: 'd1', period: 'semester_1', view: 'reported' }),
+        '/portal/teacher-academic-excellence?classId=c1&subjectId=eng&standardId=d1&period=semester_1&view=reported');
 });
 
 test('students who need more help are counted once across the running rounds', () => {

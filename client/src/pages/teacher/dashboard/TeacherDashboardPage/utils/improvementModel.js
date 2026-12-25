@@ -9,6 +9,7 @@ import {
     studentsNeedingHelp,
     summaryCounts
 } from '../../../academicExcellence/TeacherAcademicExcellencePage/utils/decisionQueue.js';
+import { percentOf } from '../../../../../utils/classLevel.js';
 import { oldResultDays } from '../../../../../utils/resultAge.js';
 import { resolveAnswerOption } from '../../../academicExcellence/TeacherAcademicExcellencePage/utils/itemAnalysisView.js';
 
@@ -312,11 +313,7 @@ const NO_LEVELS = { beginning: 0, developing: 0, meets: 0, exceeds: 0 };
 export const classLevels = (entry) => {
     const levels = { ...NO_LEVELS, ...entry.report?.levels };
     const scored = entry.report?.scored || 0;
-    return {
-        levels,
-        scored,
-        therePercent: scored > 0 ? Math.round(((levels.meets + levels.exceeds) / scored) * 100) : 0
-    };
+    return { levels, scored, therePercent: percentOf(levels.meets + levels.exceeds, scored) };
 };
 
 /**
@@ -333,6 +330,14 @@ export const splitClassLevels = (classes) => {
     }
     return split;
 };
+
+/** Standards with the smallest share of Meets and Exceeds first; of equals, the one with more levels. */
+export const lowestStandards = (standards = []) => standards
+    .map(({ id, code, name, levels, scored }) => {
+        const there = levels.meets + levels.exceeds;
+        return { id, code, name, there, scored, percent: percentOf(there, scored) };
+    })
+    .sort((a, b) => a.there / a.scored - b.there / b.scored || b.scored - a.scored || a.code.localeCompare(b.code));
 
 /** What helps the teacher walk into this timetable period prepared; null when it is not their class in Academic Excellence. */
 export const prepareNextClass = (classes, row) => {
@@ -366,10 +371,12 @@ export const prepareNextClass = (classes, row) => {
     };
 };
 
-export const academicExcellenceLink = ({ entry, standardId, studentId }) => {
+export const academicExcellenceLink = ({ entry, standardId, studentId, period, view }) => {
     const params = new URLSearchParams({ classId: entry.classId, subjectId: entry.subjectId });
     if (entry.unitKey) params.set('unitKey', entry.unitKey);
     if (standardId) params.set('standardId', standardId);
     if (studentId) params.set('studentId', studentId);
+    if (period) params.set('period', period);
+    if (view) params.set('view', view);
     return `/portal/teacher-academic-excellence?${params}`;
 };

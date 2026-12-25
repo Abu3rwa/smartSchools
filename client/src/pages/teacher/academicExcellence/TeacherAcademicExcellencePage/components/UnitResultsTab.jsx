@@ -99,6 +99,7 @@ const UnitResultsTab = ({
   subjectOptions,
   onSelectClass,
   onSelectSubject,
+  firstView,
   initialStandardId = '',
   initialStudentId = '',
   academicYear = '',
@@ -117,7 +118,7 @@ const UnitResultsTab = ({
   const scopeKey = `${classId || ''}:${subjectId || ''}`;
   const { viewSources, setViewSources } = useViewSources(user?.id || user?._id || '');
   // Empty until the teacher picks one, so the school's default applies.
-  const [viewPeriod, setViewPeriod] = useState('');
+  const [viewPeriod, setViewPeriod] = useState(firstView.period);
 
   const {
     units,
@@ -146,7 +147,7 @@ const UnitResultsTab = ({
   const noUnits = Boolean(units) && units.length === 0 && !unitsError;
 
   const [markingCurrent, setMarkingCurrent] = useState(false);
-  const [levelMode, setLevelMode] = useState('current');
+  const [levelMode, setLevelMode] = useState(firstView.mode);
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebouncedValue(query, 400);
   const [needsSupportOnly, setNeedsSupportOnly] = useState(false);

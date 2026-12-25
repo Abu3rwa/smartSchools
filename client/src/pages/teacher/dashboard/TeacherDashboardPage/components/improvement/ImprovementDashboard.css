@@ -843,119 +843,210 @@
     line-height: 1.4;
 }
 
+.ti-period button {
+    min-height: 36px;
+    padding-inline: 12px;
+    font-size: 13px;
+}
+
 .ti-classes {
     display: grid;
-    gap: 12px;
+    gap: 14px;
 }
 
+.ti-classes[aria-busy="true"] {
+    opacity: 0.55;
+}
+
+/* A class: its numbers on one side, its standards on the other. */
 .ti-class {
-    position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas:
-        "name percent quizzes"
-        "bar bar bar";
-    align-items: center;
-    gap: 8px 18px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+    gap: 16px 40px;
+    padding-top: 16px;
+    border-top: 1px solid var(--td-line);
 }
 
-.ti-class-link {
-    grid-area: name;
+.ti-class-main {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.ti-class-main h4 {
     display: flex;
     flex-wrap: wrap;
+    align-items: baseline;
     gap: 0 10px;
-    min-width: 0;
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 1.4;
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.3;
     overflow-wrap: anywhere;
     color: var(--td-tx);
-    text-decoration: none;
 }
 
-.ti-class-link strong {
-    font-weight: 500;
-}
-
-.ti-class-link strong + span {
+.ti-class-main h4 span {
+    font-size: 14px;
     font-weight: 400;
     color: var(--td-tx2);
 }
 
-/* The whole row opens the class, the bar included. */
-.ti-class-link::after {
-    content: "";
-    position: absolute;
-    inset: 0;
+.ti-class-there {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--td-tx2);
 }
 
-.ti-class-link:hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
+.ti-class-there > b {
+    font-family: var(--ti-heading);
+    font-size: 48px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -1px;
     color: var(--td-tx);
 }
 
-.ti-class-there {
-    grid-area: percent;
+.ti-class-there strong {
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--td-tx);
+}
+
+.ti-class-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: auto;
+}
+
+.ti-class-actions .ti-btn {
+    min-height: 44px;
+    text-decoration: none;
+}
+
+.ti-standards {
+    min-width: 0;
+}
+
+.ti-standards-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0;
+    padding-bottom: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--td-tx2);
+}
+
+.ti-standards ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ti-standards li a {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(60px, 22%) 84px;
+    align-items: center;
+    gap: 14px;
+    min-height: 46px;
+    padding: 4px 0;
+    border-top: 1px solid var(--td-line);
+    font-size: 14px;
+    line-height: 1.35;
+    color: var(--td-tx2);
+    text-decoration: none;
+}
+
+.ti-standards li a:hover .ti-standard-name {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.ti-standards li a:focus-visible {
+    outline: 2px solid var(--td-tx);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+.ti-standard-name {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-align: start;
+}
+
+.ti-standard-name b {
+    white-space: nowrap;
+}
+
+.ti-standards li a b {
+    font-weight: 600;
+    color: var(--td-tx);
+}
+
+.ti-standard-bar {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--td-line);
+}
+
+.ti-standard-bar i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--mastery-mastered);
+}
+
+.ti-standard-there {
+    text-align: end;
+    white-space: nowrap;
+}
+
+.ti-standard-there small {
+    margin-inline-start: 6px;
+    font-size: 12px;
+}
+
+.ti-class-quiet {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--td-line);
     font-size: 14px;
     color: var(--td-tx2);
 }
 
-.ti-class-there b {
-    font-weight: 600;
+.ti-class-quiet p,
+.ti-class-empty {
+    margin: 0;
+    font-size: 14px;
+    color: var(--td-tx2);
+}
+
+.ti-class-quiet a,
+.ti-class-empty b {
+    font-weight: 500;
     color: var(--td-tx);
+    text-underline-offset: 3px;
 }
 
-.ti-class .ti-evidence {
-    grid-area: quizzes;
-}
-
-.ti-class .ti-levels {
-    grid-area: bar;
-}
-
-/* With room, each class is one line and the percents and bars line up. */
-@media (min-width: 1200px) {
-    .ti-class:not(.only, .failed) {
-        grid-template-columns: minmax(0, 1fr) 250px minmax(0, 1.4fr) 104px;
-        grid-template-areas: "name percent bar quizzes";
-    }
-}
-
-/* One class with levels: its percent is the first thing to see. */
-.ti-class.only {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-        "percent name quizzes"
-        "percent bar bar";
-    column-gap: 28px;
-}
-
-.ti-class.only .ti-class-there {
-    line-height: 1.3;
-}
-
-.ti-class.only .ti-class-there b {
+.ti-class-empty b {
     display: block;
-    font-family: var(--ti-heading);
-    font-size: 40px;
-    font-weight: 700;
-    line-height: 1.1;
-    letter-spacing: -1px;
-}
-
-.ti-class.only .ti-levels {
-    height: 40px;
-}
-
-.ti-class.only .ti-levels i {
-    font-size: 16px;
-    font-weight: 600;
-}
-
-.ti-class.failed {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "name note";
 }
 
 .ti-class-note {
@@ -977,45 +1068,24 @@
     text-decoration-color: currentColor;
 }
 
-.ti-classes-foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px 24px;
-}
-
 .ti-levels {
     display: flex;
     gap: 3px;
-    height: 26px;
+    height: 24px;
 }
 
 .ti-levels i {
-    display: grid;
-    place-items: center;
     flex-basis: 0;
-    min-width: 22px;
+    min-width: 6px;
     border-radius: 6px;
-    font-size: 12px;
-    font-style: normal;
-    font-weight: 500;
     background: var(--level);
-    color: var(--level-text);
 }
 
-/* The Academic Excellence mastery colours. Light mode uses darker ones, so the
-   numbers on them switch between dark and white to stay readable. */
-.ti-classes {
-    --on-dark: #fff;
-    --on-light: #0b1220;
-}
-
-[data-level="beginning"] { --level: var(--mastery-at-risk); --level-text: var(--on-light); }
-[data-level="developing"] { --level: var(--mastery-developing); --level-text: var(--on-light); }
-[data-level="meets"] { --level: var(--mastery-mastered); --level-text: var(--on-light); }
-[data-level="exceeds"] { --level: color-mix(in srgb, var(--mastery-mastered) 58%, #000); --level-text: var(--on-dark); }
-[data-theme="light"] [data-level="beginning"] { --level-text: var(--on-dark); }
+/* The Academic Excellence mastery colours. */
+[data-level="beginning"] { --level: var(--mastery-at-risk); }
+[data-level="developing"] { --level: var(--mastery-developing); }
+[data-level="meets"] { --level: var(--mastery-mastered); }
+[data-level="exceeds"] { --level: color-mix(in srgb, var(--mastery-mastered) 58%, #000); }
 
 /* ---------- quizzes behind the levels ---------- */
 .ti-evidence {
@@ -1279,22 +1349,6 @@
 
     .ti-progress {
         flex: none;
-    }
-
-    .ti-class {
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas:
-            "name quizzes"
-            "percent percent"
-            "bar bar";
-    }
-
-    .ti-class.only {
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas:
-            "percent percent"
-            "name quizzes"
-            "bar bar";
     }
 
     .ti-next-actions .ti-btn {

@@ -179,10 +179,18 @@ const ImprovementDashboard = () => {
             {canShowResults && view.failed.length > 0 && (
                 <FailedClassesNote classes={view.failed} onRetry={summary.reload} t={t} />
             )}
+            {canShowResults && (
+                <ClassLevelsCard
+                    academicYear={academicYear}
+                    classId={classId}
+                    showsClass={view.showsClass}
+                    version={summary.version}
+                    onlyWithLevels={!view.hasScores}
+                />
+            )}
             {canShowResults && !view.hasScores && <FirstQuizCard />}
             {canShowResults && view.hasScores && (
                 <>
-                    <ClassLevelsCard classes={view.classes} showsClass={view.showsClass} />
                     <div className="ti-columns">
                         <CheckInCard
                             items={view.checkIns}

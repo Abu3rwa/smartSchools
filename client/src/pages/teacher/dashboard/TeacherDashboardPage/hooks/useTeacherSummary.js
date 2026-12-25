@@ -38,6 +38,7 @@ const useTeacherSummary = (academicYear) => {
         classes: isCurrent ? state.classes : null,
         error: isCurrent && state.error,
         loading: !isCurrent,
+        version: reloadToken,
         reload
     };
 };
