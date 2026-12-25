@@ -2,12 +2,14 @@
 // behind each one.
 import mongoose from 'mongoose';
 import GameAttempt from '../../models/GameAttempt.js';
+import GameClassSetting from '../../models/GameClassSetting.js';
 import GamePack from '../../models/GamePack.js';
 import SkillpathDraft from '../../models/SkillpathDraft.js';
 import { activeStudentsOf, fail, requireTeaching } from './access.js';
 import { checkRows, publishedKeysFor } from './draftService.js';
 import { buildQuestion, fieldsFromItem } from './questionFields.js';
 import { ENOUGH_QUESTIONS, percentRight } from './rules.js';
+import { leaderboardIsOn, loadSchoolRules } from './schoolRules.js';
 import { listStandards } from './standardMatcher.js';
 import { thisWeek } from './schoolWeek.js';
 
@@ -44,13 +46,15 @@ export const practiceByStandard = async ({ schoolId, studentIds, standardIds, fr
 export const teacherHome = async (req, { classId, subjectId }) => {
     const { classDoc, subject } = await requireTeaching(req, classId, subjectId);
     const scope = { schoolId: req.schoolId, classId, subjectId };
-    const [standards, packs, students, week, drafts, publishedKeys] = await Promise.all([
+    const [standards, packs, students, week, drafts, publishedKeys, rules, classSetting] = await Promise.all([
         listStandards({ schoolId: req.schoolId, subjectId, grade: classDoc.grade }),
         GamePack.find(publishQuery(scope)).select('publishedRevision.items.standardId').lean(),
         activeStudentsOf(classId, req.schoolId),
         thisWeek(),
         SkillpathDraft.find({ school: req.schoolId, class: classId, subject: subjectId }).sort({ updatedAt: -1 }).limit(60).lean(),
-        publishedKeysFor(scope)
+        publishedKeysFor(scope),
+        loadSchoolRules(req.schoolId),
+        GameClassSetting.findOne({ school: req.schoolId, class: classId }).lean()
     ]);
     const questionCount = new Map();
     packs.forEach((pack) => (pack.publishedRevision?.items || []).forEach((item) => {
@@ -69,6 +73,7 @@ export const teacherHome = async (req, { classId, subjectId }) => {
         subject: { _id: String(subject._id), name: subject.name, nameAr: subject.nameAr || '' },
         studentCount: students.length,
         enoughQuestions: ENOUGH_QUESTIONS,
+        leaderboard: leaderboardIsOn({ rules, classDoc, classSetting }),
         standards: standards.map((standard) => {
             const id = String(standard._id);
             const figures = practice.get(id) || { students: 0, answered: 0, right: 0 };

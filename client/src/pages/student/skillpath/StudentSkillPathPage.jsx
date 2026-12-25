@@ -1,337 +1,210 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import {
-  HiOutlineBookOpen,
-  HiOutlineChartBar,
-  HiOutlineClipboardList,
-  HiOutlineFire,
-  HiOutlineLightningBolt,
-  HiOutlinePlay,
-  HiOutlineSparkles,
-  HiOutlineTrendingUp
-} from "react-icons/hi";
 import { useFeatureNamespaces } from "../../../i18n/useFeatureNamespaces";
 import skillpathService from "../../../services/skillpathService";
-import "../../skillpath/skillpath.css";
+import SeasideScene from "../../../components/student/SeasideScene";
+import { skillpathError } from "../../skillpath/utils/skillpathErrors";
+import SkillIslands from "./components/SkillIslands";
+import { dueDay, goalPercent, joinParts, mixParts, openAssigned, weekDots } from "./utils/todayView";
+import "../../../components/student/studentPortal.css";
+import "./skillpathStudent.css";
 
-const Ring = ({ value, max, size = 84, label, sub }) => {
-  const stroke = 8;
-  const radius = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const ratio = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
+const Day = ({ done }) => (
+  <svg width="28" height="28" viewBox="0 0 28 28">
+    {done ? (
+      <>
+        <circle cx="14" cy="14" r="14" fill="#1d7a4f" />
+        <path d="M8 14.5l4 4 8-9" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      </>
+    ) : <circle cx="14" cy="14" r="12.5" fill="#ffffff" stroke="#6f8f9c" strokeWidth="3" />}
+  </svg>
+);
+
+const TeacherWork = ({ work, busy, onStart, t, language }) => {
+  const questions = t("questions", { count: work.questions || 0 });
+  const day = dueDay(work.dueDate, language);
+  const partly = work.answered > 0;
+  const label = t(partly ? "teacher.goOn" : "teacher.go");
   return (
-    <div className="sp-ring" style={{ width: size, height: size }}>
-      <svg width={size} height={size} aria-hidden="true">
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          stroke="var(--border-color)"
-          strokeWidth={stroke}
-        />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          stroke="var(--primary-500)"
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - ratio)}
-        />
-      </svg>
-      <div className="sp-ring__label">
-        <strong>{label}</strong>
-        {sub ? <span>{sub}</span> : null}
+    <li className="skp-teacher">
+      <div>
+        <p className="skp-teacher__title" dir="auto">{t("teacher.title", { title: work.title })}</p>
+        <p>
+          {work.questions ? (day ? t("teacher.due", { questions, day }) : t("teacher.noDue", { questions })) : null}
+          {partly && work.questions ? ` ${t("teacher.partly", { answered: work.answered, total: work.questions })}` : null}
+        </p>
       </div>
-    </div>
+      {work.assigned ? (
+        <button type="button" className="skp-dark" disabled={busy} onClick={() => onStart(work)} aria-label={`${label}: ${work.title}`}>{label}</button>
+      ) : (
+        <Link className="skp-dark" to={`/portal/practice/${work._id}`} aria-label={`${label}: ${work.title}`}>{label}</Link>
+      )}
+    </li>
   );
 };
 
 const StudentSkillPathPage = () => {
   const { t, i18n } = useFeatureNamespaces(["skillpath"]);
   const navigate = useNavigate();
-  const [state, setState] = useState({ loading: true, error: null, data: null });
+  const [data, setData] = useState(null);
+  const [assigned, setAssigned] = useState([]);
+  const [subjectId, setSubjectId] = useState("");
   const [starting, setStarting] = useState("");
+  const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    setState((prev) => ({ ...prev, loading: true, error: null }));
+    setError("");
+    // Older assigned work is extra: today's practice shows without it.
+    skillpathService.getAssignedWork().then((home) => setAssigned(openAssigned(home))).catch(() => {});
     try {
-      const data = await skillpathService.getStudentHome();
-      setState({ loading: false, error: null, data });
-    } catch (error) {
-      setState({
-        loading: false,
-        error: error?.response?.data?.message || t("errors.loadHome"),
-        data: null
-      });
+      const today = await skillpathService.getToday();
+      setData(today);
+      setSubjectId(today.subjects[0]?._id || "");
+    } catch (failure) {
+      setError(skillpathError(t, i18n, failure, "errors.loadHome"));
     }
-  }, [t]);
+  }, [t, i18n]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => { load(); }, [load]);
 
-  const start = async (payload) => {
-    const key = payload.assignmentId || payload.packId || "start";
+  const open = async (key, request) => {
     setStarting(key);
+    setError("");
     try {
-      const data = await skillpathService.startSession(payload);
-      navigate(`/portal/skillpath/play/${data.session._id}`);
-    } catch (error) {
-      setState((prev) => ({
-        ...prev,
-        error: error?.response?.data?.message || t("errors.start")
-      }));
+      const { session } = await request();
+      navigate(`/portal/skillpath/play/${session._id}`);
+    } catch (failure) {
+      setError(skillpathError(t, i18n, failure, "errors.start"));
       setStarting("");
     }
   };
 
-  const profile = state.data?.profile;
-  const week = state.data?.week || { daysThisWeek: 0 };
-  const goal = profile?.weeklyGoalDays || 3;
-  const levelPercent = profile ? Math.round((profile.intoLevel / profile.nextLevelAt) * 100) : 0;
-  const days = useMemo(
-    () => Array.from({ length: goal }, (_, index) => index < week.daysThisWeek),
-    [goal, week.daysThisWeek]
-  );
-
-  if (state.loading && !state.data) {
-    return <div className="sp-page sp-loading">{t("common.loading")}</div>;
-  }
-
-  if (state.error && !state.data) {
+  const direction = i18n.dir();
+  if (!data) {
     return (
-      <div className="sp-page">
-        <div className="sp-error">{state.error}</div>
-        <button type="button" className="sp-btn" onClick={load}>
-          {t("common.retry")}
-        </button>
+      <div className="sp-page sp-headings skp-home" dir={direction}>
+        <div className="skp-home__body">
+          {error ? (
+            <>
+              <p className="skp-error" role="alert">{error}</p>
+              <button type="button" className="skp-big" onClick={load}>{t("common.retry")}</button>
+            </>
+          ) : <p role="status">{t("common.loading")}</p>}
+        </div>
       </div>
     );
   }
 
-  const data = state.data;
-  const firstName = data?.student?.firstName || "";
+  const subject = data.subjects.find((row) => row._id === subjectId) || null;
+  const nameOf = (row) => (i18n.language?.startsWith("ar") && row.nameAr ? row.nameAr : row.name);
+  const { week, classGoal } = data;
+  const parts = mixParts(subject?.practice, t);
+  const teacherWork = [...data.fromTeacher, ...assigned];
+  let practiceLine = "";
+  if (subject) {
+    const questions = t("questions", { count: subject.practice.total });
+    if (subject.openSession) practiceLine = t("today.openLine", subject.openSession);
+    else if (parts.length > 1) practiceLine = t("today.mix", { questions, parts: joinParts(parts, i18n.language) });
+    else practiceLine = t("today.simple", { questions });
+  }
+  const start = () => open("today", () => skillpathService.startToday({ subjectId }));
 
   return (
-    <div className="sp-page sp-page--home" dir={i18n.dir()}>
-      {state.error ? <div className="sp-error">{state.error}</div> : null}
-
-      <section className="sp-hero sp-hero--home">
-        <div className="sp-hero-main">
-          <div className="sp-hero-top">
-            <span className="sp-hero__kicker">
-              <HiOutlineSparkles size={13} />
-              {t("home.kicker")}
-            </span>
-            <div className="sp-hero-links">
-              <Link className="sp-hero-link" to="/portal/skillpath/leaderboard">
-                <HiOutlineChartBar size={14} />
-                {t("board.title")}
-              </Link>
-              <Link className="sp-hero-link" to="/portal/skillpath/progress">
-                <HiOutlineTrendingUp size={14} />
-                {t("home.progressLink")}
-              </Link>
+    <div className="sp-page sp-headings skp-home" dir={direction}>
+      <section className="sp-hero skp-hero" aria-labelledby="skp-today">
+        <SeasideScene />
+        <div className="sp-hero-body">
+          <div className="skp-today">
+            {data.student.firstName ? <p className="skp-today__hello" dir="auto">{t("today.hello", { name: data.student.firstName })}</p> : null}
+            <h1 id="skp-today">{t("today.title")}</h1>
+            {subject ? (
+              <>
+                {data.subjects.length > 1 ? (
+                  <div className="skp-subjects" role="group" aria-label={t("today.subject")}>
+                    {data.subjects.map((row) => (
+                      <button key={row._id} type="button" aria-pressed={row._id === subjectId} onClick={() => setSubjectId(row._id)}>
+                        <span dir="auto">{nameOf(row)}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                <p className="skp-today__line">
+                  {practiceLine}
+                </p>
+                <button type="button" className="skp-big skp-big--start" disabled={Boolean(starting)} onClick={start}>
+                  {t(subject.openSession ? "today.continue" : "today.start")}
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="skp-today__line"><strong>{t("today.none")}</strong></p>
+                <p className="skp-today__line">{t("today.noneHelp")}</p>
+              </>
+            )}
+            <div className="skp-week">
+              <span aria-hidden="true">{weekDots(week).map((done, index) => <Day key={index} done={done} />)}</span>
+              <span>
+                {week.days >= week.goal ? t("today.goalMet") : t("today.days", { done: week.days, goal: week.goal })}
+              </span>
             </div>
-          </div>
-          <h2>{firstName ? t("home.greeting", { name: firstName }) : t("home.title")}</h2>
-          <p className="sp-hero__lead">{t("home.heroCopy")}</p>
-          <div className="sp-hero-goal">
-            <div className="sp-goal" aria-label={t("home.weekGoal", { done: week.daysThisWeek, goal })}>
-              {days.map((done, index) => (
-                <span key={index} className={`sp-goal__dot${done ? " is-done" : ""}`} aria-hidden="true">
-                  {done ? "✓" : index + 1}
-                </span>
-              ))}
-            </div>
-            <span>{t("home.weekGoal", { done: week.daysThisWeek, goal })}</span>
           </div>
         </div>
-        <div className="sp-hero__stats">
-          <Ring
-            value={levelPercent}
-            max={100}
-            label={t("home.levelShort", { level: profile?.level || 1 })}
-            sub={t("home.levelLabel")}
-          />
-          <div className="sp-hstat">
-            <span className="sp-hstat-icon" aria-hidden="true"><HiOutlineLightningBolt size={15} /></span>
+      </section>
+
+      <div className="skp-home__body">
+        {error ? <p className="skp-error" role="alert">{error}</p> : null}
+
+        {teacherWork.length > 0 ? (
+          <ul className="skp-teachers" aria-label={t("teacher.label")}>
+            {teacherWork.map((work) => (
+              <TeacherWork
+                key={work._id}
+                work={work}
+                busy={Boolean(starting)}
+                onStart={() => open(work._id, () => skillpathService.startAssigned(work._id))}
+                t={t}
+                language={i18n.language}
+              />
+            ))}
+          </ul>
+        ) : null}
+
+        {subject?.skills.length > 0 ? (
+          <section aria-labelledby="skp-path">
+            <div className="skp-section-head">
+              <h2 id="skp-path">{t("path.title")}</h2>
+              <p className="skp-muted">{t("path.note")}</p>
+            </div>
+            <SkillIslands
+              skills={subject.skills}
+              starting={starting}
+              onPractise={(skill) => open(skill._id, () => skillpathService.startToday({ subjectId, standardId: skill._id }))}
+              t={t}
+            />
+          </section>
+        ) : null}
+
+        {classGoal ? (
+          <section className="skp-goal" aria-labelledby="skp-goal">
             <div>
-              <strong>{profile?.xp || 0}</strong>
-              <span>{t("home.xp")}</span>
+              <h2 id="skp-goal">{t("goal.title")}</h2>
+              <p>{t(classGoal.answered >= classGoal.goal ? "goal.met" : "goal.line", classGoal)}</p>
             </div>
-          </div>
-          <div className="sp-hstat">
-            <span className="sp-hstat-icon" aria-hidden="true"><HiOutlineFire size={15} /></span>
-            <div>
-              <strong>{profile?.streakWeeks || 0}</strong>
-              <span>{t("home.streakWeeks")}</span>
+            <div
+              className="skp-goal__bar"
+              role="progressbar"
+              aria-label={t("goal.short", classGoal)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={goalPercent(classGoal)}
+            >
+              <span style={{ inlineSize: `${goalPercent(classGoal)}%` }} />
             </div>
-          </div>
-        </div>
-      </section>
+          </section>
+        ) : null}
 
-      {data?.inProgress?.length > 0 ? (
-        <section className="sp-section">
-          <div className="sp-section__head sp-section__head--rich">
-            <span className="sp-sec-plate is-amber" aria-hidden="true"><HiOutlinePlay size={14} /></span>
-            <h3>{t("home.continueTitle")}</h3>
-            <span className="sp-count">{data.inProgress.length}</span>
-          </div>
-          <div className="sp-grid">
-            {data.inProgress.map((session) => (
-              <article key={session._id} className="sp-card sp-card--continue">
-                <div className="sp-card-top">
-                  <span className="sp-card-plate is-amber" aria-hidden="true"><HiOutlinePlay size={14} /></span>
-                  <h4>{session.packTitle || t("home.continueTitle")}</h4>
-                </div>
-                <p>{t("home.continueCopy", { answered: session.answered, total: session.total })}</p>
-                <div className="sp-bar" aria-hidden="true">
-                  <i style={{ width: `${session.total > 0 ? (session.answered / session.total) * 100 : 0}%` }} />
-                </div>
-                <div className="sp-card__foot">
-                  <span className="sp-chip">{t("home.items", { count: session.total })}</span>
-                  <Link className="sp-btn sp-btn--primary" to={`/portal/skillpath/play/${session._id}`}>
-                    {t("home.resume")}
-                  </Link>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      <section className="sp-section">
-        <div className="sp-section__head sp-section__head--rich">
-          <span className="sp-sec-plate is-blue" aria-hidden="true"><HiOutlineClipboardList size={14} /></span>
-          <h3>{t("home.assignments")}</h3>
-          <span className="sp-count">{data?.assignments?.length || 0}</span>
-        </div>
-        {data?.assignments?.length ? (
-          <div className="sp-grid">
-            {data.assignments.map((assignment) => {
-              const disabled = assignment.attemptsLeft === 0 || assignment.overdue;
-              return (
-                <article key={assignment._id} className={`sp-card sp-card--assignment${assignment.overdue ? " is-overdue" : ""}`}>
-                  <div className="sp-card-top">
-                    <span className="sp-card-plate is-blue" aria-hidden="true"><HiOutlineClipboardList size={14} /></span>
-                    <h4>{assignment.pack?.title || t("home.untitledPack")}</h4>
-                  </div>
-                  <div className="sp-card__meta">
-                    <span className="sp-chip">
-                      {assignment.mode === "quiz" ? t("home.modeQuiz") : t("home.modePractice")}
-                    </span>
-                    <span className="sp-chip">{t("home.items", { count: assignment.itemCount })}</span>
-                    {assignment.dueDate ? (
-                      <span className={`sp-chip ${assignment.overdue ? "sp-chip--danger" : "sp-chip--due"}`}>
-                        {assignment.overdue
-                          ? t("home.overdue")
-                          : t("home.dueOn", {
-                              date: new Date(assignment.dueDate).toLocaleDateString(i18n.language)
-                            })}
-                      </span>
-                    ) : null}
-                    {!assignment.overdue ? (
-                      <span className="sp-chip">
-                        {t("home.attemptsLeft", { count: assignment.attemptsLeft })}
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="sp-card__foot">
-                    <span className="sp-chip sp-chip--done">
-                      {t("home.completedCount", { count: assignment.completed })}
-                    </span>
-                    <button
-                      type="button"
-                      className="sp-btn sp-btn--primary"
-                      disabled={disabled || starting === assignment._id}
-                      onClick={() => start({ assignmentId: assignment._id })}
-                    >
-                      {disabled ? t("home.unavailable") : t("home.start")}
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="sp-empty">{t("home.noAssignments")}</div>
-        )}
-      </section>
-
-      <section className="sp-section">
-        <div className="sp-section__head sp-section__head--rich">
-          <span className="sp-sec-plate is-emerald" aria-hidden="true"><HiOutlineBookOpen size={14} /></span>
-          <h3>{t("home.practiceSets")}</h3>
-          <span className="sp-count">{data?.practicePacks?.length || 0}</span>
-        </div>
-        {data?.practicePacks?.length ? (
-          <div className="sp-grid">
-            {data.practicePacks.map((pack) => (
-              <article key={pack._id} className="sp-card sp-card--practice">
-                <div className="sp-card-top">
-                  <span className="sp-card-plate is-emerald" aria-hidden="true"><HiOutlineBookOpen size={14} /></span>
-                  <h4>{pack.title}</h4>
-                </div>
-                {pack.description ? <p>{pack.description}</p> : null}
-                <div className="sp-card__meta">
-                  <span className="sp-chip">{t("home.items", { count: pack.itemCount })}</span>
-                  {pack.gradeLevels?.length ? (
-                    <span className="sp-chip">{t("home.grade", { grade: pack.gradeLevels.join(", ") })}</span>
-                  ) : null}
-                </div>
-                <div className="sp-card__foot">
-                  <span />
-                  <button
-                    type="button"
-                    className="sp-btn"
-                    disabled={starting === pack._id || pack.itemCount === 0}
-                    onClick={() => start({ packId: pack._id })}
-                  >
-                    {t("home.practice")}
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className="sp-empty">{t("home.noPacks")}</div>
-        )}
-      </section>
-
-      <section className="sp-section">
-        <div className="sp-section__head sp-section__head--rich">
-          <span className="sp-sec-plate is-purple" aria-hidden="true"><HiOutlineTrendingUp size={14} /></span>
-          <h3>{t("home.skillsTitle")}</h3>
-          <Link className="sp-chip" to="/portal/skillpath/progress">
-            {t("home.skillsLink")}
-          </Link>
-        </div>
-        {data?.skills?.length ? (
-          <div className="sp-card" style={{ padding: "4px 16px" }}>
-            {data.skills.map((skill) => (
-              <div key={skill.skillId} className="sp-skill-row">
-                <div className="sp-skill-row__name">
-                  <strong>{i18n.language === "ar" && skill.nameAr ? skill.nameAr : skill.name}</strong>
-                  <span>{t("home.skillItems", { count: skill.distinctItems })}</span>
-                </div>
-                <div className="sp-skill-row__bar">
-                  <div className="sp-bar" aria-hidden="true">
-                    <i style={{ width: `${skill.accuracy || 0}%` }} />
-                  </div>
-                  <b>{skill.accuracy === null || skill.accuracy === undefined ? "—" : `${skill.accuracy}%`}</b>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="sp-empty">{t("home.noSkills")}</div>
-        )}
-      </section>
+        {data.leaderboard ? <Link className="skp-quiet" to="/portal/skillpath/leaderboard">{t("leaderboardLink")}</Link> : null}
+      </div>
     </div>
   );
 };

@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  dropIndexForPoint,
+  answerIsReady,
+  emptyAnswer,
+  encodeAnswer,
   encodeMatchingResponse,
   encodeMultiSelectResponse,
   encodeOrderingResponse,
@@ -10,7 +12,6 @@ import {
   matchingComplete,
   moveItem,
   normalizeWireType,
-  rightAvailability,
   toggleId
 } from "./skillpathResponses.js";
 
@@ -63,31 +64,22 @@ test("matchingComplete requires every left slot to be filled", () => {
   assert.equal(matchingComplete(["a"], { a: "  " }), false);
 });
 
-test("rightAvailability counts repeated right terms instead of treating them as one", () => {
-  const available = rightAvailability(["yes", "yes", "no"], { a: "yes" });
-  assert.equal(available("yes"), true);
-  const stricter = rightAvailability(["yes", "yes", "no"], { a: "yes", b: "yes" });
-  assert.equal(stricter("yes"), false);
-  assert.equal(stricter("no"), true);
-});
-
-test("dropIndexForPoint picks the row whose midpoint is below the pointer", () => {
-  const rects = [
-    { top: 0, height: 40 },
-    { top: 40, height: 40 },
-    { top: 80, height: 40 }
-  ];
-  assert.equal(dropIndexForPoint(rects, 5), 0);
-  assert.equal(dropIndexForPoint(rects, 25), 1);
-  assert.equal(dropIndexForPoint(rects, 95), 2);
-  assert.equal(dropIndexForPoint(rects, 500), 2);
-  assert.equal(dropIndexForPoint([], 10), 0);
-});
-
 test("expectedTextFor resolves mcq option ids to text and passes other types through", () => {
   const mcq = { type: "mcq", options: [{ id: "a", text: "unhappy" }] };
   assert.equal(expectedTextFor(mcq, "a"), "unhappy");
   assert.equal(expectedTextFor(mcq, "zz"), "zz");
   assert.equal(expectedTextFor({ type: "matching" }, "cat = قطة"), "cat = قطة");
   assert.equal(expectedTextFor({ type: "numeric_response" }, "3/4"), "3/4");
+});
+
+test("each kind of question starts empty, waits until it is filled in, and is sent as one line", () => {
+  const matching = { type: "matching", matchingLefts: ["go", "see"] };
+  assert.equal(answerIsReady(matching, { go: "went" }), false);
+  assert.equal(encodeAnswer(matching, { see: "saw", go: "went" }), "go::went|see::saw");
+  const ordering = { type: "ordering", orderingItems: [{ id: "x" }, { id: "y" }] };
+  assert.deepEqual(emptyAnswer(ordering), ["x", "y"]);
+  assert.equal(encodeAnswer(ordering, ["y", "x"]), "y>x");
+  assert.equal(answerIsReady({ type: "mcq" }, emptyAnswer({ type: "mcq" })), false);
+  assert.equal(answerIsReady({ type: "multiple_select" }, []), false);
+  assert.equal(encodeAnswer({ type: "fill_blank" }, "  went "), "went");
 });

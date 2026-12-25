@@ -118,10 +118,10 @@ const PracticeHistoryPage = lazy(() => import("./pages/student/practice/Practice
 const PracticeAssessmentResultsPage = lazy(() => import("./pages/student/practice/PracticeAssessmentResultsPage"));
 const StudentSkillPathPage = lazy(() => import("./pages/student/skillpath/StudentSkillPathPage"));
 const SkillPathPlayPage = lazy(() => import("./pages/student/skillpath/SkillPathPlayPage"));
-const SkillPathProgressPage = lazy(() => import("./pages/student/skillpath/SkillPathProgressPage"));
 const SkillPathLeaderboardPage = lazy(() => import("./pages/skillpath/SkillPathLeaderboardPage"));
-const SkillPathStudioPage = lazy(() => import("./pages/teacher/skillpath/SkillPathStudioPage"));
-const SkillPathEditorPage = lazy(() => import("./pages/teacher/skillpath/SkillPathEditorPage"));
+const SkillPathTeacherPage = lazy(() => import("./pages/teacher/skillpath/SkillPathTeacherPage"));
+const SkillPathCheckPage = lazy(() => import("./pages/teacher/skillpath/SkillPathCheckPage"));
+const SkillPathSchoolPage = lazy(() => import("./pages/teacher/skillpath/SkillPathSchoolPage"));
 const StudentMyAssignmentsPage = lazy(() => import("./pages/student/assignments/StudentMyAssignmentsPage"));
 const StudentAssessmentResultsPage = lazy(() => import("./pages/student/assignments/StudentAssessmentResultsPage"));
 const AssignmentDetailPage = lazy(() => import("./pages/assignments/AssignmentDetailPage"));
@@ -1319,14 +1319,7 @@ function App() {
                 </RoleRoute>
               }
             />
-            <Route
-              path="skillpath/progress"
-              element={
-                <RoleRoute roles={["student"]}>
-                  <SkillPathProgressPage />
-                </RoleRoute>
-              }
-            />
+            <Route path="skillpath/progress" element={<Navigate to="/portal/skillpath" replace />} />
             <Route
               path="skillpath/leaderboard"
               element={
@@ -1338,19 +1331,28 @@ function App() {
             <Route
               path="skillpath-studio"
               element={
-                <RoleRoute roles={["admin", "department_principal", "teacher"]}>
-                  <SkillPathStudioPage />
+                <RoleRoute roles={["admin", "teacher"]}>
+                  <SkillPathTeacherPage />
                 </RoleRoute>
               }
             />
             <Route
-              path="skillpath-studio/packs/:packId"
+              path="skillpath-studio/check/:draftId"
               element={
-                <RoleRoute roles={["admin", "department_principal", "teacher"]}>
-                  <SkillPathEditorPage />
+                <RoleRoute roles={["admin", "teacher"]}>
+                  <SkillPathCheckPage />
                 </RoleRoute>
               }
             />
+            <Route
+              path="skillpath-studio/school"
+              element={
+                <RoleRoute roles={["admin"]}>
+                  <SkillPathSchoolPage />
+                </RoleRoute>
+              }
+            />
+            <Route path="skillpath-studio/packs/:packId" element={<Navigate to="/portal/skillpath-studio" replace />} />
             <Route
               path="skillpath-studio/board"
               element={

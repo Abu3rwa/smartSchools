@@ -54,7 +54,7 @@ const Podium = ({ rows, myStudentId, t }) => (
           <strong dir="auto">{row.displayName}</strong>
           {row.studentId === myStudentId ? <span className="sp-board__you">{t("board.you")}</span> : null}
         </span>
-        <span className="sp-board__xp" dir="ltr">{row.xp} {t("home.xp")}</span>
+        <span className="sp-board__xp" dir="ltr">{row.xp} {t("board.xp")}</span>
         <span className="sp-board__acc">{row.accuracy === null ? "—" : `${row.accuracy}%`}</span>
       </div>
     ))}
@@ -413,12 +413,12 @@ const SkillPathLeaderboardPage = ({ staff = false }) => {
             ))}
           </PillSelect>
 
-          <PillSelect label={t("studio.subject")} value={subjectKey} onChange={setSubjectKey}>
-            <option value="all">{t("studio.subjectAll")}</option>
+          <PillSelect label={t("board.subject")} value={subjectKey} onChange={setSubjectKey}>
+            <option value="all">{t("board.subjectAll")}</option>
             {meta.subjects.map((subject) => (
               <option key={subject._id} value={String(subject._id)}>{subject.name}</option>
             ))}
-            <option value="general">{t("studio.subjectGeneral")}</option>
+            <option value="general">{t("board.subjectGeneral")}</option>
           </PillSelect>
 
           {staff && scope === "class" && meta.classes.length && !featureLocked ? (
@@ -473,7 +473,7 @@ const SkillPathLeaderboardPage = ({ staff = false }) => {
           {myRow ? (
             <div className="sp-board__mine">
               <strong>{t("board.myRank", { rank: myRow.rank, total: data.totalRanked })}</strong>
-              <span dir="ltr">{myRow.xp} {t("home.xp")}</span>
+              <span dir="ltr">{myRow.xp} {t("board.xp")}</span>
               <span>{myRow.accuracy === null ? "—" : `${myRow.accuracy}%`}</span>
               {climb?.kind === "gap" ? (
                 <span className="sp-board__climb">
@@ -508,7 +508,7 @@ const SkillPathLeaderboardPage = ({ staff = false }) => {
                     <span className="sp-board__meter" aria-hidden="true">
                       <span style={{ width: `${leaderXp > 0 ? Math.round((row.xp / leaderXp) * 100) : 0}%` }} />
                     </span>
-                    <span className="sp-board__xp" dir="ltr">{row.xp} {t("home.xp")}</span>
+                    <span className="sp-board__xp" dir="ltr">{row.xp} {t("board.xp")}</span>
                     <span className="sp-board__acc">{row.accuracy === null ? "—" : `${row.accuracy}%`}</span>
                     <span className="sp-board__attempts" dir="ltr" title={t("report.answered")}>{row.attempts}</span>
                     <span className="sp-board__streak" title={t("home.streakWeeks")}>

@@ -368,7 +368,7 @@ const Sidebar = () => {
       path: "/portal/skillpath-studio",
       icon: NavBadgeCheck,
       labelKey: "skillpathStudio",
-      roles: ["admin", "department_principal", "teacher"],
+      roles: ["admin", "teacher"],
       section: "teaching",
     },
     {

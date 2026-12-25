@@ -10,7 +10,7 @@ import { buildWorkRow, localeOf, orderForToday } from '../../../../utils/student
 import HomeWork from './components/HomeWork';
 import NextWork from './components/NextWork';
 import ProgressPanel from './components/ProgressPanel';
-import SeasideScene from './components/SeasideScene';
+import SeasideScene from '../../../../components/student/SeasideScene';
 import SectionPicture from './components/SectionPicture';
 import TeacherMessages from './components/TeacherMessages';
 import useLearnLink from './hooks/useLearnLink';

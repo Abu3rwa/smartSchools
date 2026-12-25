@@ -74,7 +74,7 @@ export const requireTeaching = async (req, classId, subjectId) => {
         fail(400, 'CHOOSE_CLASS', 'Choose a class and a subject first.');
     }
     const [classDoc, subject] = await Promise.all([
-        Class.findOne({ _id: classId, school: req.schoolId }).select('name section grade academicYear subjects classTeacher').lean(),
+        Class.findOne({ _id: classId, school: req.schoolId }).select('name section grade academicYear subjects classTeacher createdAt').lean(),
         Subject.findOne({ _id: subjectId, school: req.schoolId }).select('name nameAr').lean()
     ]);
     if (!classDoc || !subject) fail(404, 'CLASS_NOT_FOUND', 'This class or subject was not found.');
