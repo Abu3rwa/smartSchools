@@ -66,7 +66,15 @@ export const readingService = {
   updateProgress: (body) => api.patch("/reading/update-progress", body),
 
   // Student: save answers in progress before submitting
-  saveAnswersDraft: (body) => api.put("/reading/answers-draft", body),
+  // A keepalive request still arrives when the tab closes; browsers cap its size.
+  saveAnswersDraft: (body) =>
+    api.put(
+      "/reading/answers-draft",
+      body,
+      JSON.stringify(body).length < 15000
+        ? { adapter: "fetch", fetchOptions: { keepalive: true } }
+        : undefined,
+    ),
 
   // Student: get AI feedback on critical thinking answer
   evaluateAnswer: (body) => api.post("/reading/evaluate-answer", body),

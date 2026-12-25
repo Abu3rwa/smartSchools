@@ -216,6 +216,9 @@ export const summarizeSupport = (classes) => {
     return { rounds, supported: total('supported'), met: total('metAfterSupport') };
 };
 
+/** How many students need help a running round is not giving them yet, each counted once. */
+export const countUncovered = (rounds) => new Set(rounds.flatMap((round) => round.uncovered)).size;
+
 /** Every round where help was given, open ones first, with where each student is now. */
 export const selectRounds = (classes) => classes.filter(hasResults)
     .flatMap((entry) => entry.cycles
@@ -314,6 +317,21 @@ export const classLevels = (entry) => {
         scored,
         therePercent: scored > 0 ? Math.round(((levels.meets + levels.exceeds) / scored) * 100) : 0
     };
+};
+
+/**
+ * The classes by what the "Class level" card can say about them. Each class and
+ * subject keeps its own numbers; nothing here adds or averages across them.
+ */
+export const splitClassLevels = (classes) => {
+    const split = { withLevels: [], withoutResults: [], failed: [] };
+    for (const entry of classes) {
+        const numbers = classLevels(entry);
+        if (entry.status === 'failed') split.failed.push(entry);
+        else if (numbers.scored > 0) split.withLevels.push({ entry, ...numbers });
+        else split.withoutResults.push(entry);
+    }
+    return split;
 };
 
 /** What helps the teacher walk into this timetable period prepared; null when it is not their class in Academic Excellence. */

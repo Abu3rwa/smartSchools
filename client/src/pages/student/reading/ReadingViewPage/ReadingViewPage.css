@@ -615,6 +615,8 @@
   width: 16px;
   height: 16px;
   margin: 0;
+  /* The app-wide input padding would stretch this circle into an oval. */
+  padding: 0;
   border: 1.5px solid rgba(240, 231, 214, .38);
   border-radius: 50%;
   background: transparent;
@@ -635,6 +637,28 @@
   margin: 8px 0 0 0;
   font-size: 0.8rem;
   color: var(--read-moon-2);
+}
+
+/* Stays in view at the bottom of the window while a long page is answered. */
+.reading-draft-status {
+  position: sticky;
+  bottom: 12px;
+  z-index: 2;
+  width: fit-content;
+  margin-block: 0 14px;
+  margin-inline: 0 auto;
+  padding: 6px 14px;
+  border: 1px solid var(--read-line);
+  border-radius: 999px;
+  background: #241c13;
+  color: #f0e7d6;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.reading-draft-status.is-failed {
+  border-color: #e2ab5f;
+  color: #ffd9a0;
 }
 
 .reading-done {

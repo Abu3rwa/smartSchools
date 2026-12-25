@@ -83,11 +83,9 @@ const statusText = (preparation, t) => {
     return '';
 };
 
+/** Everything to walk into the next class prepared. DayLine shows it only when there is one. */
 const NextClassCard = ({
-    loading,
     next,
-    hasClassesToday,
-    chosenClass,
     locale,
     preparation,
     preparing,
@@ -99,30 +97,6 @@ const NextClassCard = ({
 }) => {
     const { t } = useTranslation('dashboard', { keyPrefix: 'teacherDashboard.improvement.nextClass' });
     const { t: tSchedule } = useTranslation('dashboard', { keyPrefix: 'teacherDashboard.todaySchedule' });
-
-    if (loading) {
-        return (
-            <section className="ti-hero" aria-busy="true">
-                <div className="td-sk" style={{ height: 12, width: 160 }} />
-                <div className="td-sk" style={{ height: 24, width: '60%', marginTop: 12 }} />
-                <div className="td-sk" style={{ height: 12, width: '40%', marginTop: 12 }} />
-            </section>
-        );
-    }
-
-    if (!next) {
-        return (
-            <section className="ti-hero">
-                <h3>{chosenClass ? t('noneForClass', { name: chosenClass }) : tSchedule(hasClassesToday ? 'dayDone' : 'noneToday')}</h3>
-                <p className="ti-hero-meta">
-                    {chosenClass ? t('noneForClassHint') : tSchedule(hasClassesToday ? 'dayDoneMeta' : 'empty')}
-                </p>
-                <div className="ti-hero-actions">
-                    <Link className="ti-btn primary" to="/portal/lessons">{t('planLessons')}</Link>
-                </div>
-            </section>
-        );
-    }
 
     const { row, live, minutesUntil } = next;
     const room = row.room?.name || row.room;

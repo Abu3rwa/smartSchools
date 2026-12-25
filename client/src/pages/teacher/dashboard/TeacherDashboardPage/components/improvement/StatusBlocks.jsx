@@ -26,9 +26,5 @@ export const LoadError = ({ message, retryLabel, onRetry }) => (
     </div>
 );
 
-export const EmptyNote = ({ icon: Icon, children }) => (
-    <div className="td-empty">
-        <i><Icon size={20} /></i>
-        <p>{children}</p>
-    </div>
-);
+/** An empty list is one line of text, so it never takes the place of real results. */
+export const EmptyLine = ({ children }) => <p className="ti-none">{children}</p>;

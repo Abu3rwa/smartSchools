@@ -1,10 +1,9 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { HiOutlineCheckCircle, HiOutlineFlag, HiOutlineLightBulb } from 'react-icons/hi';
 import CardLink from '../CardLink';
 import SectionCard from '../SectionCard';
 import { academicExcellenceLink } from '../../utils/improvementModel';
-import { EmptyNote } from './StatusBlocks';
+import { EmptyLine } from './StatusBlocks';
 
 const TEACH_FIRST = 'whole_class';
 
@@ -63,52 +62,55 @@ const ResponseButtons = ({ item, isFirst, onRespond, t }) => {
     );
 };
 
-const DoNextItem = ({ item, isFirst, onRespond, t }) => {
+const DoNextItem = ({ item, isFirst, showsClass, onRespond, t }) => {
     const reason = reasonText(item.question, t);
     const notes = itemNotes(item, t);
     return (
         <li className="ti-next">
-            <span className="ti-next-meta">
-                <span><bdi>{item.entry.className}</bdi>{' · '}<bdi>{item.entry.subjectName}</bdi></span>
+            <div className="ti-next-head">
+                <strong className="ti-next-title"><bdi>{item.title}</bdi></strong>
                 <b className="ti-decision">{t(`decisions.${item.decision}`)}</b>
-            </span>
-            <strong className="ti-next-title"><bdi>{item.title}</bdi></strong>
-            {reason && (
-                <span className="ti-reason" title={reason}>
-                    <HiOutlineLightBulb size={15} aria-hidden="true" />
-                    <span>{reason}</span>
+            </div>
+            <div className="ti-next-meta">
+                <span>
+                    {showsClass && <><bdi>{item.entry.className}</bdi>{' · '}</>}
+                    <bdi>{item.entry.subjectName}</bdi>
                 </span>
-            )}
+                {notes.length > 0 && (
+                    <ul className="ti-notes">
+                        {notes.map((note) => <li key={note}>{note}</li>)}
+                    </ul>
+                )}
+            </div>
+            {reason && <p className="ti-reason" title={reason}>{reason}</p>}
             <div className="ti-next-foot">
-                <div className="ti-next-state">
-                    <Progress item={item} t={t} />
-                    {notes.length > 0 && (
-                        <ul className="ti-notes">
-                            {notes.map((note) => <li key={note}>{note}</li>)}
-                        </ul>
-                    )}
-                </div>
+                <Progress item={item} t={t} />
                 <ResponseButtons item={item} isFirst={isFirst} onRespond={onRespond} t={t} />
             </div>
         </li>
     );
 };
 
-const DoNextCard = ({ items, onRespond }) => {
+const DoNextCard = ({ items, showsClass, onRespond }) => {
     const { t } = useTranslation('dashboard', { keyPrefix: 'teacherDashboard.improvement.doNext' });
 
     return (
         <SectionCard
             title={t('title')}
             subtitle={t('subtitle')}
-            icon={HiOutlineFlag}
-            tone="amber"
             action={<CardLink to="/portal/teacher-academic-excellence">{t('all')}</CardLink>}
         >
-            {items.length === 0 ? <EmptyNote icon={HiOutlineCheckCircle}>{t('empty')}</EmptyNote> : (
+            {items.length === 0 ? <EmptyLine>{t('empty')}</EmptyLine> : (
                 <ol className="ti-list">
                     {items.map((item, index) => (
-                        <DoNextItem key={item.key} item={item} isFirst={index === 0} onRespond={onRespond} t={t} />
+                        <DoNextItem
+                            key={item.key}
+                            item={item}
+                            isFirst={index === 0}
+                            showsClass={showsClass}
+                            onRespond={onRespond}
+                            t={t}
+                        />
                     ))}
                 </ol>
             )}

@@ -60,10 +60,10 @@ const ReadingScrollPage = ({ textId = null, assignmentId = null }) => {
     handleGetFeedback,
     handleQuizSubmit,
     ctAnswers,
-    setCtAnswers,
     ctFeedback,
     quizAnswers,
-    setQuizAnswers,
+    changeAnswer,
+    draftStatus,
     quizSubmitted,
     progressSubmitting,
     score,
@@ -434,7 +434,7 @@ const ReadingScrollPage = ({ textId = null, assignmentId = null }) => {
                     id={`ct-answer-${index}`}
                     className="thinking-answer"
                     value={ctAnswers[key] || ''}
-                    onChange={(event) => setCtAnswers((prev) => ({ ...prev, [key]: event.target.value }))}
+                    onChange={(event) => changeAnswer(key, event.target.value, 'thinking')}
                     placeholder={t('reading:view.answerPlaceholder')}
                     rows={3}
                     disabled={quizSubmitted || Boolean(feedback?.loading)}
@@ -496,7 +496,7 @@ const ReadingScrollPage = ({ textId = null, assignmentId = null }) => {
                             name={`q-${index}`}
                             checked={selected === String(optionIndex)}
                             disabled={quizSubmitted}
-                            onChange={() => setQuizAnswers((prev) => ({ ...prev, [key]: String(optionIndex) }))}
+                            onChange={() => changeAnswer(key, String(optionIndex), 'quiz')}
                           />
                           {option}
                         </label>
@@ -513,6 +513,14 @@ const ReadingScrollPage = ({ textId = null, assignmentId = null }) => {
             })}
           </ol>
         </section>
+      )}
+
+      {!quizSubmitted && draftStatus !== 'idle' && (
+        <p className={`reading-draft-status is-${draftStatus}`} role="status">
+          {draftStatus === 'saving' && t('reading:questions.draftSaving')}
+          {draftStatus === 'saved' && t('reading:questions.draftSaved')}
+          {draftStatus === 'failed' && t('reading:questions.draftFailed')}
+        </p>
       )}
 
       {!gateLocked && (quizSubmitted ? (

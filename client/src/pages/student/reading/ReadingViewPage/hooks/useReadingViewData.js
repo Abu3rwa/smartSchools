@@ -1,15 +1,27 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams, useLocation, useSearchParams } from 'react-router-dom';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import {
   fetchSimplified,
   updateProgress,
 } from '../../../../../store/slices/readingSlice';
+import { selectUser } from '../../../../../store/slices/authSlice';
 import readingService from '../../../../../services/readingService';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
+import { createDraftStore } from './draftStore.js';
 import { mergeSavedAnswers } from './mergeSavedAnswers.js';
 import { deriveQuestionState } from '../book/questionState.js';
+
+// Keyed by student too: a shared Chromebook can change user without a page load.
+const draftKeyFor = (userId, assignmentId) => (
+  assignmentId ? `${userId}|${assignmentId}` : null
+);
+
+const draftStore = createDraftStore({
+  save: (body) => readingService.saveAnswersDraft(body),
+  isFinished: (error) => error?.response?.data?.code === 'READING_ALREADY_SUBMITTED',
+});
 
 /**
  * Chapter content and handlers. Call with explicit ids for the book, or without
@@ -21,6 +33,8 @@ export function useReadingViewData(options = {}) {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const dispatch = useDispatch();
+  const user = useSelector(selectUser);
+  const userId = user?._id || user?.id || '';
 
   const textId = options.textId ?? params.textId ?? null;
   const routeAssignmentId = options.assignmentId !== undefined
@@ -49,19 +63,11 @@ export function useReadingViewData(options = {}) {
   const [gateFinishing, setGateFinishing] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const [draftStatus, setDraftStatus] = useState('idle');
-  const draftTimer = useRef(null);
-  const draftPayload = useRef(null);
-  const draftRequest = useRef(0);
   const submittedRef = useRef(false);
 
   const reload = useCallback(() => setReloadToken((token) => token + 1), []);
 
   useEffect(() => {
-    if (draftTimer.current) {
-      clearTimeout(draftTimer.current);
-      draftTimer.current = null;
-    }
-    draftPayload.current = null;
     setDraftStatus('idle');
     submittedRef.current = false;
     if (!enabled) {
@@ -91,6 +97,7 @@ export function useReadingViewData(options = {}) {
   useEffect(() => {
     if (!enabled) return undefined;
     let active = true;
+    const startedAt = Date.now();
     setLoading(true);
     setError(null);
     dispatch(fetchSimplified({ textId, assignmentId: routeAssignmentId }))
@@ -98,7 +105,15 @@ export function useReadingViewData(options = {}) {
         if (!active) return;
         if (fetchSimplified.fulfilled.match(action)) {
           const payload = action.payload;
-          const savedAnswers = { ...(payload.savedAnswers || {}), ...(payload.draftAnswers || {}) };
+          const key = draftKeyFor(userId, routeAssignmentId || payload.assignmentId);
+          if (payload.completed) draftStore.close(key);
+          // Coming straight back can load the reading before the last save arrives.
+          const unsaved = draftStore.newerThan(key, startedAt);
+          const savedAnswers = {
+            ...(payload.savedAnswers || {}),
+            ...(unsaved || payload.draftAnswers || {}),
+          };
+          if (unsaved) draftStore.flush(key);
           setContent(payload);
           setCtAnswers((prev) => mergeSavedAnswers(prev, savedAnswers));
           setQuizAnswers((prev) => mergeSavedAnswers(prev, savedAnswers));
@@ -125,13 +140,14 @@ export function useReadingViewData(options = {}) {
     return () => {
       active = false;
     };
-  }, [dispatch, enabled, textId, routeAssignmentId, reloadToken, t]);
+  }, [dispatch, enabled, textId, routeAssignmentId, reloadToken, t, userId]);
 
   useEffect(() => {
     if (error) toast.error(error);
   }, [error]);
 
   const assignmentId = routeAssignmentId || content?.assignmentId;
+  const draftKey = draftKeyFor(userId, assignmentId);
   const questionState = useMemo(
     () => deriveQuestionState({
       gateEnabled: Boolean(
@@ -285,28 +301,25 @@ export function useReadingViewData(options = {}) {
     );
     setProgressSubmitting(true);
     setSubmitError(null);
-    return dispatch(
-      updateProgress({
-        textId: content?.text?._id,
-        answers,
-        shortAnswers,
-        assignmentId,
-      })
-    )
+    return draftStore.hold(draftKey)
+      .then(() => dispatch(
+        updateProgress({
+          textId: content?.text?._id,
+          answers,
+          shortAnswers,
+          assignmentId,
+        })
+      ))
       .then((result) => {
         if (result.type === 'reading/updateProgress/fulfilled') {
           submittedRef.current = true;
-          if (draftTimer.current) {
-            clearTimeout(draftTimer.current);
-            draftTimer.current = null;
-          }
-          draftPayload.current = null;
-          setDraftStatus('idle');
+          draftStore.close(draftKey);
           setQuizSubmitted(true);
           setSubmittedScore(result.payload?.score || null);
           toast.success(t('reading:view.answersSaved'));
           return true;
         }
+        draftStore.release(draftKey);
         if (result.type === 'reading/updateProgress/rejected') {
           const payload = result.payload;
           const rawMessage = typeof payload === 'string' ? payload : payload?.message;
@@ -329,34 +342,11 @@ export function useReadingViewData(options = {}) {
         return false;
       })
       .finally(() => setProgressSubmitting(false));
-  }, [content, comprehensionQuestions, criticalThinkingQuestions, quizAnswers, ctAnswers, assignmentId, dispatch, t]);
+  }, [content, comprehensionQuestions, criticalThinkingQuestions, quizAnswers, ctAnswers, assignmentId, draftKey, dispatch, t]);
 
   const clearSubmitError = useCallback(() => setSubmitError(null), []);
 
-  const flushDraft = useCallback(() => {
-    if (draftTimer.current) {
-      clearTimeout(draftTimer.current);
-      draftTimer.current = null;
-    }
-    const answers = draftPayload.current;
-    if (!answers || !assignmentId || submittedRef.current) return Promise.resolve(null);
-    const requestId = draftRequest.current + 1;
-    draftRequest.current = requestId;
-    setDraftStatus('saving');
-    return readingService
-      .saveAnswersDraft({ assignmentId, textId: content?.text?._id, answers })
-      .then((res) => {
-        if (draftRequest.current === requestId) {
-          draftPayload.current = null;
-          setDraftStatus('saved');
-        }
-        return res.data?.data || null;
-      })
-      .catch(() => {
-        if (draftRequest.current === requestId) setDraftStatus('failed');
-        return null;
-      });
-  }, [assignmentId, content]);
+  const flushDraft = useCallback(() => draftStore.flush(draftKey), [draftKey]);
 
   const saveDraft = useCallback((overrides = {}) => {
     if (!assignmentId || submittedRef.current) return;
@@ -371,13 +361,16 @@ export function useReadingViewData(options = {}) {
       const value = String(nextCt[String(question._id)] || '');
       if (value.trim()) answers[String(question._id)] = value;
     });
-    draftPayload.current = answers;
-    setDraftStatus('saving');
-    if (draftTimer.current) clearTimeout(draftTimer.current);
-    draftTimer.current = setTimeout(() => {
-      flushDraft();
-    }, 1500);
-  }, [assignmentId, comprehensionQuestions, criticalThinkingQuestions, quizAnswers, ctAnswers, flushDraft]);
+    draftStore.queue(draftKey, { assignmentId, textId: content?.text?._id, answers });
+  }, [assignmentId, draftKey, content, comprehensionQuestions, criticalThinkingQuestions, quizAnswers, ctAnswers]);
+
+  const changeAnswer = useCallback((key, value, kind) => {
+    const nextQuiz = kind === 'quiz' ? { ...quizAnswers, [key]: value } : quizAnswers;
+    const nextCt = kind === 'thinking' ? { ...ctAnswers, [key]: value } : ctAnswers;
+    if (kind === 'quiz') setQuizAnswers(nextQuiz);
+    else setCtAnswers(nextCt);
+    saveDraft({ quizAnswers: nextQuiz, ctAnswers: nextCt });
+  }, [quizAnswers, ctAnswers, saveDraft]);
 
   useEffect(() => {
     const onVisibilityChange = () => {
@@ -387,9 +380,15 @@ export function useReadingViewData(options = {}) {
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   }, [flushDraft]);
 
-  useEffect(() => () => {
-    if (draftTimer.current) clearTimeout(draftTimer.current);
-  }, []);
+  // Runs on Back and on a change of chapter: the last answers go out before leaving.
+  useEffect(() => {
+    if (!draftKey) return undefined;
+    const unsubscribe = draftStore.subscribe(draftKey, setDraftStatus);
+    return () => {
+      unsubscribe();
+      draftStore.flush(draftKey);
+    };
+  }, [draftKey]);
 
   return {
     content,
@@ -404,16 +403,14 @@ export function useReadingViewData(options = {}) {
     handleGetFeedback,
     handleQuizSubmit,
     ctAnswers,
-    setCtAnswers,
     ctFeedback,
     quizAnswers,
-    setQuizAnswers,
+    changeAnswer,
     quizSubmitted,
     progressSubmitting,
     submitError,
     clearSubmitError,
     draftStatus,
-    saveDraft,
     flushDraft,
     questionState,
     completedAt,

@@ -512,7 +512,7 @@ const ReadingFluencyPracticePage = () => {
           ? t("reading:fluency.dailyCap")
           : code === "FLUENCY_PART_CAP_REACHED"
             ? t("reading:fluency.capReached", {
-                n: view?.assignment.maxReadingsPerPart,
+                count: view?.assignment.maxReadingsPerPart,
               })
             : code === "FLUENCY_CONSENT_REQUIRED"
               ? t("reading:fluency.consentRequired")
@@ -820,7 +820,7 @@ const ReadingFluencyPracticePage = () => {
         <section className="fluency-goal">
           <div className="fluency-goal-row">
             <span>
-              {t("reading:fluency.goal", { n: assignment.minReadings })}
+              {t("reading:fluency.goal", { count: assignment.minReadings })}
             </span>
             <strong>
               {t("reading:fluency.partsDone", {
@@ -1017,7 +1017,7 @@ const ReadingFluencyPracticePage = () => {
                         <HiOutlineCheckCircle size={26} />
                         <h3>
                           {t("reading:fluency.capTitle", {
-                            n: assignment.maxReadingsPerPart,
+                            count: assignment.maxReadingsPerPart,
                           })}
                         </h3>
                         <p>
@@ -1308,7 +1308,7 @@ const ReadingFluencyPracticePage = () => {
                     <p className="fluency-goal-met">
                       <HiOutlineCheckCircle size={18} />
                       {t("reading:fluency.goalMet", {
-                        n: resultProgress.readings,
+                        count: resultProgress.readings,
                       })}
                     </p>
                   )}
@@ -1538,7 +1538,7 @@ const ReadingFluencyPracticePage = () => {
                         ) : (
                           <span className="fluency-note">
                             {t("reading:fluency.capTitle", {
-                              n: assignment.maxReadingsPerPart,
+                              count: assignment.maxReadingsPerPart,
                             })}
                           </span>
                         )}

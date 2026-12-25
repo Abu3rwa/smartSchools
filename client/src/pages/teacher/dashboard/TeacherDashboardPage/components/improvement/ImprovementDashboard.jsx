@@ -31,13 +31,13 @@ import { getNextClass, getTodayLabel } from '../../utils/teacherDashboardPresent
 import TodayScheduleCard from '../TodayScheduleCard';
 import CheckInCard from './CheckInCard';
 import ClassLevelsCard from './ClassLevelsCard';
+import DayLine from './DayLine';
 import DoNextCard from './DoNextCard';
 import FirstQuizCard from './FirstQuizCard';
 import ImprovementHeader from './ImprovementHeader';
 import NextClassCard from './NextClassCard';
 import QuickLinks from './QuickLinks';
 import { CardSkeleton, LoadError } from './StatusBlocks';
-import SupportCard from './SupportCard';
 import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/inter';
 import './ImprovementDashboard.css';
@@ -93,15 +93,19 @@ const ImprovementDashboard = () => {
 
     const locale = i18n.resolvedLanguage || i18n.language;
     const allClasses = summary.classes || NO_CLASSES;
-    const next = getNextClass(rowsOfClass(timetable.todaySchedule, classId), nowMinutes);
+    const classOptions = useMemo(() => listClassFilters(allClasses), [allClasses]);
+    // Without results there is no filter on screen, so the day line shows every class.
+    const chosenClass = classOptions.find((option) => option.id === classId);
+    const next = getNextClass(rowsOfClass(timetable.todaySchedule, chosenClass?.id), nowMinutes);
     const nextRow = next?.row;
 
-    const classOptions = useMemo(() => listClassFilters(allClasses), [allClasses]);
     const preparation = useMemo(() => prepareNextClass(allClasses, nextRow), [allClasses, nextRow]);
     const view = useMemo(() => {
         const classes = filterByClass(allClasses, classId);
         return {
             classes,
+            // With one class on screen its name would only repeat the filter.
+            showsClass: listClassFilters(classes).length > 1,
             failed: classes.filter((entry) => entry.status === 'failed'),
             hasScores: classes.some((entry) => entry.status === 'ready'),
             doNext: selectDoNext(classes),
@@ -131,13 +135,15 @@ const ImprovementDashboard = () => {
                 onSelectClass={setClassId}
             />
 
-            <div className="ti-grid">
-                {!timetable.error && (
+            <DayLine
+                timetable={timetable}
+                next={next}
+                chosenClass={chosenClass}
+                locale={locale}
+            >
+                {next && (
                     <NextClassCard
-                        loading={timetable.loading}
                         next={next}
-                        hasClassesToday={timetable.todaySchedule.length > 0}
-                        chosenClass={classOptions.find((option) => option.id === classId)?.name}
                         locale={locale}
                         preparation={preparation}
                         preparing={summary.loading}
@@ -148,49 +154,50 @@ const ImprovementDashboard = () => {
                         sendingKey={sendingKey}
                     />
                 )}
-                <div className="ti-today">
-                    <TodayScheduleCard
-                        todaySchedule={timetable.todaySchedule}
-                        weekSchedule={timetable.weekSchedule}
-                        timetableLoading={timetable.loading}
-                        timetableError={timetable.error}
-                        nowMinutes={nowMinutes}
-                        onRetry={timetable.reload}
-                    />
-                </div>
+                <TodayScheduleCard
+                    todaySchedule={timetable.todaySchedule}
+                    weekSchedule={timetable.weekSchedule}
+                    timetableLoading={timetable.loading}
+                    timetableError={timetable.error}
+                    nowMinutes={nowMinutes}
+                    onRetry={timetable.reload}
+                />
+            </DayLine>
 
-                {summary.loading && (
-                    <>
-                        <CardSkeleton rows={3} />
+            {summary.loading && (
+                <>
+                    <CardSkeleton rows={1} />
+                    <div className="ti-columns">
                         <CardSkeleton rows={4} />
-                    </>
-                )}
-                {(summary.error || allFailed) && (
-                    <div className="ti-wide">
-                        <LoadError message={t('status.failed')} retryLabel={t('status.retry')} onRetry={summary.reload} />
+                        <CardSkeleton rows={3} />
                     </div>
-                )}
-                {canShowResults && view.failed.length > 0 && (
-                    <FailedClassesNote classes={view.failed} onRetry={summary.reload} t={t} />
-                )}
-                {canShowResults && !view.hasScores && <FirstQuizCard />}
-                {canShowResults && view.hasScores && (
-                    <>
-                        <DoNextCard items={view.doNext} onRespond={respond} />
-                        <CheckInCard items={view.checkIns} sendingKey={sendingKey} onSend={send} onRespond={respond} />
-                        <div className="ti-pair">
-                            <SupportCard
-                                support={view.support}
-                                hasRounds={view.rounds.length > 0}
-                                addingId={addingId}
-                                onAddStudents={addStudents}
-                                onShowRounds={() => setShowsRounds(true)}
-                            />
-                            <ClassLevelsCard classes={view.classes} />
-                        </div>
-                    </>
-                )}
-            </div>
+                </>
+            )}
+            {(summary.error || allFailed) && (
+                <LoadError message={t('status.failed')} retryLabel={t('status.retry')} onRetry={summary.reload} />
+            )}
+            {canShowResults && view.failed.length > 0 && (
+                <FailedClassesNote classes={view.failed} onRetry={summary.reload} t={t} />
+            )}
+            {canShowResults && !view.hasScores && <FirstQuizCard />}
+            {canShowResults && view.hasScores && (
+                <>
+                    <ClassLevelsCard classes={view.classes} showsClass={view.showsClass} />
+                    <div className="ti-columns">
+                        <CheckInCard
+                            items={view.checkIns}
+                            support={view.support}
+                            hasRounds={view.rounds.length > 0}
+                            showsClass={view.showsClass}
+                            sendingKey={sendingKey}
+                            onSend={send}
+                            onRespond={respond}
+                            onShowRounds={() => setShowsRounds(true)}
+                        />
+                        <DoNextCard items={view.doNext} showsClass={view.showsClass} onRespond={respond} />
+                    </div>
+                </>
+            )}
 
             <QuickLinks />
 
