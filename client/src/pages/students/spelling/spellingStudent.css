@@ -333,11 +333,13 @@
 .sp-page.spl .spl-split__words { display: flex; justify-content: space-between; margin-block-start: 4px; font-size: 0.9375rem; }
 
 /* ---------- Full screen: the test and the results ---------- */
+/* The test and the results sit in the middle of the screen, and scroll when taller. */
 .sp-page.spl.spl-screen {
-  display: block;
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
   margin: 0;
-  padding: 16px clamp(12px, 2.5vw, 28px) 20px;
+  padding: clamp(16px, 3vh, 40px) clamp(12px, 3vw, 48px);
   border-radius: 0;
   background: var(--spl-bg);
   overflow-y: auto;
@@ -347,16 +349,17 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
   align-items: stretch;
-  gap: 16px;
-  max-inline-size: 1200px;
-  margin: 0 auto;
+  gap: 24px;
+  inline-size: 100%;
+  max-inline-size: 1180px;
+  margin: auto;
 }
 
-.sp-page.spl .spl-test.is-single { grid-template-columns: minmax(0, 1fr); max-inline-size: 900px; }
+.sp-page.spl .spl-test.is-single { grid-template-columns: minmax(0, 1fr); max-inline-size: 880px; }
 
 .sp-page.spl .spl-test__main { min-inline-size: 0; border-radius: 20px; background: var(--sp-surface); overflow: hidden; }
 .sp-page.spl .spl-test__form { display: flex; flex-direction: column; block-size: 100%; }
-.sp-page.spl .spl-test__body { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 14px 32px 16px; }
+.sp-page.spl .spl-test__body { flex: 1; display: flex; flex-direction: column; gap: 22px; padding: 22px 44px 28px; }
 
 .sp-page.spl .spl-test__top {
   display: flex;
@@ -370,7 +373,7 @@
 .sp-page.spl .spl-test__left,
 .sp-page.spl .spl-test__count { display: inline-flex; align-items: center; gap: 10px; }
 
-.sp-page.spl .spl-hear { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.sp-page.spl .spl-hear { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
 
 .sp-page.spl .spl-hear__button {
   flex: none;
@@ -393,7 +396,7 @@
 
 @keyframes spl-waves { 50% { opacity: 0.35; } }
 
-.sp-page.spl .spl-hear__text { flex: 1 1 240px; min-inline-size: 0; display: grid; gap: 6px; }
+.sp-page.spl .spl-hear__text { flex: 1 1 240px; min-inline-size: 0; display: grid; gap: 10px; }
 .sp-page.spl .spl-hear__text h1 { font-size: 1.6rem; }
 .sp-page.spl .spl-voices { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sp-page.spl .spl-voice { display: inline-flex; align-items: center; gap: 6px; }
@@ -414,7 +417,7 @@
 
 .sp-page.spl .spl-help.is-up { border-color: var(--spl-hand-line); background: var(--spl-hand); cursor: default; }
 
-.sp-page.spl .spl-meaning { padding: 12px 20px 14px; border-radius: 16px; background: var(--spl-meaning); }
+.sp-page.spl .spl-meaning { padding: 16px 24px 18px; border-radius: 16px; background: var(--spl-meaning); }
 .sp-page.spl .spl-meaning__label { color: var(--sp-link); font-size: 0.9375rem; font-weight: 700; }
 
 .sp-page.spl .spl-meaning__tag {
@@ -425,7 +428,7 @@
   background: var(--sp-surface);
 }
 
-.sp-page.spl .spl-meaning__text { margin-block-start: 4px; font-size: 1.3rem; line-height: 1.4; }
+.sp-page.spl .spl-meaning__text { margin-block-start: 6px; font-size: 1.3rem; line-height: 1.4; }
 
 .sp-page.spl .spl-answer { display: block; font-weight: 700; }
 
@@ -433,8 +436,8 @@
   display: block;
   box-sizing: border-box;
   inline-size: 100%;
-  min-block-size: 66px;
-  margin-block-start: 6px;
+  min-block-size: 70px;
+  margin-block-start: 8px;
   padding: 4px 18px;
   border: 3px solid var(--sp-field-line);
   border-radius: 18px;
@@ -457,8 +460,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 24px;
-  padding: 12px 32px 16px;
+  gap: 14px 28px;
+  padding: 18px 44px 22px;
   color: var(--sp-muted);
   border-block-start: 1px solid var(--sp-line);
 }
@@ -485,13 +488,13 @@
   block-size: 0;
   min-block-size: 100%;
   min-inline-size: 0;
-  padding: 16px 16px 8px;
+  padding: 22px 20px 10px;
   border-radius: 20px;
   background: var(--sp-surface);
 }
 
 .sp-page.spl .spl-mywords h2 { font-size: 1.375rem; }
-.sp-page.spl .spl-mywords > p { margin-block-end: 8px; }
+.sp-page.spl .spl-mywords > p { margin-block: 2px 12px; }
 .sp-page.spl .spl-mywords__list { flex: 1; min-block-size: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-block-end: 8px; }
 
 .sp-page.spl .spl-myword {
@@ -510,7 +513,7 @@
 .sp-page.spl .spl-myword__typed { display: block; font-size: 0.875rem; font-weight: 600; }
 
 /* Results */
-.sp-page.spl .spl-results { max-inline-size: 1100px; margin: 0 auto; border-radius: 20px; background: var(--sp-surface); overflow: hidden; }
+.sp-page.spl .spl-results { inline-size: 100%; max-inline-size: 1100px; margin: auto; border-radius: 20px; background: var(--sp-surface); overflow: hidden; }
 .sp-page.spl .spl-results__top { padding: 22px 32px 24px; color: #ffffff; background: var(--spl-night); text-align: center; }
 .sp-page.spl .spl-results__top.is-calm { display: grid; gap: 4px; color: var(--sp-ink); background: var(--spl-meaning); }
 .sp-page.spl .spl-results__top.is-calm h1 { font-size: clamp(1.6rem, 3vw, 2.1rem); }
@@ -597,22 +600,24 @@
 
 /* Short screens, such as a Chromebook: a little less space, so the test fits. */
 @media (max-height: 700px) and (min-width: 761px) {
-  .sp-page.spl.spl-screen { padding-block: 10px 12px; }
-  .sp-page.spl .spl-test__body { gap: 10px; padding-block: 10px 12px; }
+  .sp-page.spl.spl-screen { padding-block: 12px; }
+  .sp-page.spl .spl-test__body { gap: 14px; padding-block: 16px 18px; }
   .sp-page.spl .spl-hear__button { inline-size: 80px; block-size: 80px; }
   .sp-page.spl .spl-meaning { padding-block: 8px 10px; }
   .sp-page.spl .spl-meaning__text { font-size: 1.2rem; }
   .sp-page.spl .spl-answer__box { min-block-size: 58px; font-size: 1.8rem; }
-  .sp-page.spl .spl-feedback { padding-block: 10px 12px; }
+  .sp-page.spl .spl-feedback { padding-block: 12px 14px; }
 }
 
 /* Phones: one column, "My words" under the test. */
 @media (max-width: 760px) {
-  .sp-page.spl .spl-test { grid-template-columns: minmax(0, 1fr); }
+  .sp-page.spl .spl-test { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-block: 0; }
   .sp-page.spl .spl-mywords { block-size: auto; min-block-size: 0; max-block-size: 360px; }
-  .sp-page.spl .spl-test__body { padding: 12px 16px 14px; }
-  .sp-page.spl .spl-feedback { padding: 12px 16px 14px; }
+  .sp-page.spl .spl-test__body { gap: 16px; padding: 16px 18px 18px; }
+  .sp-page.spl .spl-feedback { padding: 14px 18px 16px; }
   .sp-page.spl .spl-primary--act { flex: 1 1 100%; }
+  .sp-page.spl .spl-hear { gap: 12px 16px; }
+  .sp-page.spl .spl-hear__text { flex-basis: 160px; }
   .sp-page.spl .spl-hear__button { inline-size: 72px; block-size: 72px; }
   .sp-page.spl .spl-answer__box { font-size: 1.6rem; }
   .sp-page.spl .spl-hero { padding: 16px; }
