@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import {
@@ -11,17 +11,21 @@ import {
 } from "react-icons/hi2";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import api from "../../config/api";
+import { useFeatureNamespaces } from "../../i18n/useFeatureNamespaces";
 import ReportNextSteps from "./components/ReportNextSteps";
 import { selectUser } from "../../store/slices/authSlice";
 import LiveLessonSlide from "../../components/liveLessons/LiveLessonSlide";
 import LiveSessionMarkSheet from "../../components/liveLessons/LiveSessionMarkSheet";
 import { liveMarkStateLabel, liveQuestionKindLabel } from "../../utils/liveLessonMarkSheet";
+import { replayDurationSeconds, replayMomentAt, replayNeighbours } from "../../utils/liveLessonReplay";
 import { printEndpoint, printableErrorText } from "../../utils/printDocument";
 import {
   buildClassEngagementChartData,
   buildStudentEngagementChartData,
 } from "./liveLessonEngagementCharts";
 import "./LiveLessonReviewPage.css";
+
+const StudentLessonReplay = lazy(() => import("./StudentLessonReplay"));
 
 const toDateInput = (date) => {
   const year = date.getFullYear();
@@ -56,6 +60,7 @@ const LiveLessonReviewPage = ({ mode }) => {
   const { sessionId } = useParams();
   const navigate = useNavigate();
   const user = useSelector(selectUser);
+  const { t } = useFeatureNamespaces("liveLessonStudent");
   const [report, setReport] = useState(null);
   const [replay, setReplay] = useState(null);
   const [reportTab, setReportTab] = useState("overview");
@@ -407,7 +412,7 @@ const LiveLessonReviewPage = ({ mode }) => {
     }
   };
 
-  const durationSeconds = Math.max(1, Math.ceil((replay?.session?.durationMs || 1000) / 1000));
+  const durationSeconds = replayDurationSeconds(replay);
   useEffect(() => {
     if (!playing || !replay) return undefined;
     const timer = window.setInterval(() => {
@@ -422,70 +427,11 @@ const LiveLessonReviewPage = ({ mode }) => {
     return () => window.clearInterval(timer);
   }, [playing, replay, durationSeconds]);
 
-  const replayState = useMemo(() => {
-    if (!replay) return null;
-    const targetMs = seconds * 1000;
-    let currentSlideIndex = 0;
-    let activeSlideOffsetMs = 0;
-    let slideHidden = false;
-    let questionOpen = false;
-    let paused = false;
-    const revealed = new Set();
-    const answers = [];
-    let presenceEvents = [];
-    for (const event of replay.events || []) {
-      if (event.offsetMs > targetMs) break;
-      if (event.type === "slide:changed") {
-        currentSlideIndex = event.payload?.index ?? currentSlideIndex;
-        activeSlideOffsetMs = event.offsetMs;
-        slideHidden = false;
-      } else if (event.type === "slide:hidden") {
-        slideHidden = Boolean(event.payload?.hidden);
-      } else if (event.type === "question:opened") {
-        questionOpen = true;
-      } else if (event.type === "question:closed") {
-        questionOpen = false;
-      } else if (event.type === "session:paused") {
-        paused = true;
-        questionOpen = false;
-      } else if (event.type === "session:resumed") {
-        paused = false;
-      } else if (event.type === "results:revealed") {
-        revealed.add(String(event.payload?.slideId));
-        questionOpen = false;
-      } else if (event.type === "answer:submitted") {
-        answers.push(event);
-      } else if (event.type.startsWith("presence:")) {
-        presenceEvents.push(event);
-      }
-    }
-    const slide = replay.lesson?.slides?.[currentSlideIndex];
-    return {
-      currentSlideIndex,
-      activeSlideOffsetMs,
-      slideHidden,
-      questionOpen,
-      paused,
-      slide: slide && revealed.has(String(slide._id)) ? slide : slide,
-      revealed: Boolean(slide && revealed.has(String(slide._id))),
-      answers: answers.filter((event) =>
-        String(event.payload?.slideId) === String(slide?._id) &&
-        (!studentFilter || String(event.payload?.studentId) === studentFilter),
-      ),
-      presenceEvents: presenceEvents.filter((event) => !studentFilter || String(event.actor?.userId || event.payload?.studentId) === studentFilter),
-    };
-  }, [replay, seconds, studentFilter]);
-  const slideChangeEvents = (replay?.events || []).filter((event) => (
-    event.type === "slide:changed" && Number.isInteger(event.payload?.index)
-  ));
-  const previousSlideEvent = [...slideChangeEvents].reverse().find((event) => (
-    event.offsetMs < (replayState?.activeSlideOffsetMs ?? 0) &&
-    event.payload.index !== replayState?.currentSlideIndex
-  ));
-  const nextSlideEvent = slideChangeEvents.find((event) => (
-    event.offsetMs > (replayState?.activeSlideOffsetMs ?? 0) &&
-    event.payload.index !== replayState?.currentSlideIndex
-  ));
+  const replayState = useMemo(
+    () => replayMomentAt(replay, seconds, studentFilter),
+    [replay, seconds, studentFilter],
+  );
+  const { previous: previousSlideEvent, next: nextSlideEvent } = replayNeighbours(replay, replayState);
 
   if (error) return <main className="live-review-page"><div className="live-error-banner">{error}<button onClick={() => navigate(lessonsBackPath)}>Back to lessons</button></div></main>;
   if ((mode === "report" && !report) || (mode === "replay" && !replay)) return <main className="live-review-page"><div className="live-loading">Loading session review…</div></main>;
@@ -1010,10 +956,35 @@ const LiveLessonReviewPage = ({ mode }) => {
             </div>
           )}
         </div>
+      ) : isStudentReplay ? (
+        <section className="live-review-card live-replay-player">
+          <Suspense fallback={<div className="live-loading">{t("replay.loading")}</div>}>
+            <StudentLessonReplay replay={replay} sessionId={sessionId} />
+          </Suspense>
+          <div className="live-replay-my-marks">
+            <strong>Your marks</strong>
+            {releasedMarks.length ? (
+              <ul>
+                {releasedMarks.map((result) => (
+                  <li key={result.slideId}>
+                    <div>
+                      <span>Question {result.questionNumber}{result.title ? ` · ${result.title}` : ""}</span>
+                      <p>{result.prompt}</p>
+                      {result.feedback && <em>{result.feedback}</em>}
+                    </div>
+                    <strong>
+                      {result.marks}{result.maxMarks == null ? "" : ` / ${result.maxMarks}`}
+                    </strong>
+                  </li>
+                ))}
+              </ul>
+            ) : <p>Your teacher shares marks and comments here once they release them.</p>}
+          </div>
+        </section>
       ) : (
         <section className="live-review-card live-replay-player">
-          <div className="live-replay-topline"><div><h2>{isStudentReplay ? "Lesson replay" : "Recorded session"}</h2><span>{replay.session.startedAt ? new Date(replay.session.startedAt).toLocaleString() : "Session has not started"}</span></div>
-            {!isStudentReplay && <label>Filter student<select value={studentFilter} onChange={(event) => setStudentFilter(event.target.value)}><option value="">Everyone</option>{replay.students.map((student) => <option key={student.studentId} value={student.studentId}>{student.name}</option>)}</select></label>}
+          <div className="live-replay-topline"><div><h2>Recorded session</h2><span>{replay.session.startedAt ? new Date(replay.session.startedAt).toLocaleString() : "Session has not started"}</span></div>
+            <label>Filter student<select value={studentFilter} onChange={(event) => setStudentFilter(event.target.value)}><option value="">Everyone</option>{replay.students.map((student) => <option key={student.studentId} value={student.studentId}>{student.name}</option>)}</select></label>
           </div>
           <LiveLessonSlide slide={replayState?.slide} index={replayState?.currentSlideIndex || 0} total={replay.lesson?.slides?.length || 0} language={replay.lesson?.language} allowScripts hidden={replayState?.slideHidden}>
             {replayState?.slide?.question && (
@@ -1023,35 +994,14 @@ const LiveLessonReviewPage = ({ mode }) => {
                 <div className="live-answer-options">
                   {replayState.slide.question.options.map((option) => {
                     const optionAnswers = replayState.answers.filter((event) => event.payload?.selectedOptionId === option.id);
-                    return <div className="live-answer-option" key={option.id}><span>{option.id.toUpperCase()}</span>{option.text}{!isStudentReplay && <small>{optionAnswers.length} responses</small>}</div>;
+                    return <div className="live-answer-option" key={option.id}><span>{option.id.toUpperCase()}</span>{option.text}<small>{optionAnswers.length} responses</small></div>;
                   })}
                 </div>
               </section>
             )}
           </LiveLessonSlide>
           {replayState?.paused && <div className="live-replay-paused">The live session was paused at this point.</div>}
-          {isStudentReplay && (
-            <div className="live-replay-my-marks">
-              <strong>Your marks</strong>
-              {releasedMarks.length ? (
-                <ul>
-                  {releasedMarks.map((result) => (
-                    <li key={result.slideId}>
-                      <div>
-                        <span>Question {result.questionNumber}{result.title ? ` · ${result.title}` : ""}</span>
-                        <p>{result.prompt}</p>
-                        {result.feedback && <em>{result.feedback}</em>}
-                      </div>
-                      <strong>
-                        {result.marks}{result.maxMarks == null ? "" : ` / ${result.maxMarks}`}
-                      </strong>
-                    </li>
-                  ))}
-                </ul>
-              ) : <p>Your teacher shares marks and comments here once they release them.</p>}
-            </div>
-          )}
-          {!isStudentReplay && replayState?.slide?.question && (
+          {replayState?.slide?.question && (
             <>
               <div className="live-replay-answer-log"><strong>Answers recorded on this question</strong>
                 {replayState.answers.map((event, index) => {

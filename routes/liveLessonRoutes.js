@@ -18,6 +18,7 @@ import {
   createLiveLessonFolder,
   createLiveSessionGradebookEntries,
   bulkDeleteLiveLessons,
+  checkLiveReplayAnswer,
   deleteFinishedLiveSessions,
   endLiveSession,
   exportLiveLessonCsv,
@@ -145,6 +146,7 @@ router.post("/sessions/join", authorize("student"), joinLiveSession);
 router.delete("/sessions/finished", authorize("teacher", "admin", "department_principal"), deleteFinishedLiveSessions);
 router.delete("/sessions/:id", authorize("teacher", "admin", "department_principal"), deleteLiveSession);
 router.get("/sessions/:id/replay", authorize("teacher", "admin", "department_principal", "student"), getLiveSessionReplay);
+router.post("/sessions/:id/replay/check", authorize("student"), checkLiveReplayAnswer);
 router.get("/sessions/:id/report", authorize("teacher", "admin", "department_principal"), getLiveSessionReport);
 router.patch("/sessions/:id/marks", authorize("teacher", "admin", "department_principal"), updateLiveSessionQuestionMarks);
 router.post("/sessions/:id/marks/draft", authorize("teacher", "admin", "department_principal"), aiTokenBudgetGuard, draftLiveSessionQuestionMarks);

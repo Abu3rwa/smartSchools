@@ -36,8 +36,11 @@ import {
   openToStudentFilter,
   resolveLiveSessionSubjectId,
   sanitizeStudentReplayEvents,
-  safeSlide,
 } from "../services/liveLessonService.js";
+import {
+  buildStudentReplaySlides,
+  checkReplayPracticeAnswer,
+} from "../services/liveReplayPracticeService.js";
 import {
   announceLiveSession,
   broadcastLiveSessionState,
@@ -1871,14 +1874,11 @@ export const getLiveSession = asyncHandler(async (req, res) => {
  * teacher released. An answer that is still in the queue reads as not shared yet, and no answer key,
  * another student's name or another group's variant ever reaches this payload.
  */
-const studentReplayResults = async (session, studentId) => {
-  const [responses, groupId] = await Promise.all([
-    LiveResponse
-      .find({ school: session.school, sessionId: session._id, studentId })
-      .select("slideId grade submittedAt")
-      .lean(),
-    groupIdForStudent(session, studentId),
-  ]);
+const studentReplayResults = async (session, studentId, groupId) => {
+  const responses = await LiveResponse
+    .find({ school: session.school, sessionId: session._id, studentId })
+    .select("slideId grade submittedAt")
+    .lean();
   const responseBySlide = new Map(
     responses.map((response) => [String(response.slideId), response]),
   );
@@ -1906,6 +1906,15 @@ const studentReplayResults = async (session, studentId) => {
     });
 };
 
+/** Why this student may not open the replay, or null: in the lesson, ended, and shared. */
+const studentReplayRefusal = async (session, studentId) => {
+  if (!(await mayStudentJoin(session, studentId))) return "This lesson is not open to you.";
+  if (session.status !== "ended" || !session.replayAvailable) {
+    return "This session replay is not available to students.";
+  }
+  return null;
+};
+
 export const getLiveSessionReplay = asyncHandler(async (req, res) => {
   if (!validId(req.params.id)) {
     return res.status(400).json({ success: false, message: "Invalid session ID." });
@@ -1917,15 +1926,12 @@ export const getLiveSessionReplay = asyncHandler(async (req, res) => {
   if (!session) return res.status(404).json({ success: false, message: "Live session not found." });
   const isStudent = req.user.role === "student";
   if (isStudent) {
-    if (!(await mayStudentJoin(session, req.user._id))) {
-      return res.status(403).json({ success: false, message: "This lesson is not open to you." });
-    }
-    if (session.status !== "ended" || !session.replayAvailable) {
-      return res.status(403).json({ success: false, message: "This session replay is not available to students." });
-    }
+    const refusal = await studentReplayRefusal(session, req.user._id);
+    if (refusal) return res.status(403).json({ success: false, message: refusal });
   } else if (!await findOwnedSession(req, res)) {
     return;
   }
+  const groupId = isStudent ? await groupIdForStudent(session, req.user._id) : null;
   const events = await LiveSessionEvent.find({ sessionId: session._id, school: req.schoolId })
     .sort({ seq: 1 })
     .lean();
@@ -1947,14 +1953,42 @@ export const getLiveSessionReplay = asyncHandler(async (req, res) => {
       lesson: isStudent
         ? {
           ...session.lessonSnapshot,
-          slides: (session.lessonSnapshot.slides || []).map((slide) => safeSlide(slide)),
+          slides: buildStudentReplaySlides(session, groupId),
         }
         : session.lessonSnapshot,
       students,
       events: replayEvents,
-      myResults: isStudent ? await studentReplayResults(session, req.user._id) : [],
+      myResults: isStudent ? await studentReplayResults(session, req.user._id, groupId) : [],
     },
   });
+});
+
+/**
+ * Practice inside a shared replay: the student answers, sees right or wrong, and nothing is saved.
+ * This handler must stay read-only — no response, event, mark or point may ever be written here.
+ */
+export const checkLiveReplayAnswer = asyncHandler(async (req, res) => {
+  if (!validId(req.params.id)) {
+    return res.status(400).json({ success: false, message: "Invalid session ID." });
+  }
+  const session = await LiveSession.findOne({
+    _id: req.params.id,
+    school: req.schoolId,
+  }).lean();
+  if (!session) return res.status(404).json({ success: false, message: "Live session not found." });
+  const refusal = await studentReplayRefusal(session, req.user._id);
+  if (refusal) return res.status(403).json({ success: false, message: refusal });
+
+  const { error, result } = checkReplayPracticeAnswer(session, {
+    slideId: req.body?.slideId,
+    groupId: await groupIdForStudent(session, req.user._id),
+    data: req.body || {},
+  });
+  if (error === "NOT_FOUND") {
+    return res.status(404).json({ success: false, message: "This question is not in the lesson." });
+  }
+  if (error) return res.status(400).json({ success: false, message: "Answer the question first." });
+  return res.json({ success: true, data: result });
 });
 
 export const setLiveSessionReplayAvailability = asyncHandler(async (req, res) => {

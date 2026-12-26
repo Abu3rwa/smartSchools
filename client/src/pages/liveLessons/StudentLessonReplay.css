@@ -1,0 +1,48 @@
+.student-replay { display: flex; flex-direction: column; gap: .75rem; }
+.student-replay.is-expanded { position: fixed; z-index: 5000; inset: 0; gap: 0; width: 100%; height: 100vh; height: 100dvh; background: #f4f7f6; }
+.student-replay-bar { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: .75rem; }
+.student-replay.is-expanded .student-replay-bar { padding: .5rem .9rem; border-bottom: 1px solid #dce6e5; background: #fff; }
+.student-replay-bar .live-session-secondary { flex: 0 0 auto; }
+.student-replay-title { display: grid; min-width: 0; gap: .1rem; }
+.student-replay-title strong { overflow: hidden; color: #203b4b; font-size: .95rem; text-overflow: ellipsis; white-space: nowrap; }
+.student-replay-title span { color: #5d6f77; font-size: .8rem; }
+
+/* The stage scrolls, not the slide, so a long question is never cut off. */
+.student-replay-stage { display: flex; min-width: 0; flex-direction: column; }
+.student-replay.is-expanded .student-replay-stage { min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
+.student-replay-stage > .live-slide { flex: 1 0 auto; }
+.student-replay.is-expanded .student-replay-stage > .live-slide { min-height: 100%; aspect-ratio: auto; border: 0; border-radius: 0; box-shadow: none; }
+.student-replay .live-slide-question { min-height: 0; padding: clamp(1rem, 3vw, 2.5rem); }
+.student-replay .live-slide-html { min-height: 430px; aspect-ratio: auto; gap: 0; padding: 0; }
+.student-replay.is-expanded .live-html-slide-frame { border-radius: 0; }
+.student-replay .live-slide-html .live-question-card { margin: .75rem auto; }
+.student-replay .live-slide-html .live-slide-content { width: 100%; max-width: none; min-height: 380px; margin: 0; }
+.student-replay-question { flex: 0 0 auto; }
+.student-replay-question .live-answer-option { text-align: start; }
+.student-replay-again { justify-self: start; margin-top: .75rem; }
+.student-replay-error { margin: .75rem 0 0; color: #a13e39; font-size: .88rem; font-weight: 650; }
+
+.student-replay-controls { flex: 0 0 auto; margin-top: 0; }
+.student-replay.is-expanded .student-replay-controls { padding: .6rem .9rem; border-top: 1px solid #dce6e5; background: #fff; }
+.student-replay.is-expanded > .live-replay-paused { flex: 0 0 auto; margin: 0; border-width: 1px 0 0; border-radius: 0; }
+.student-replay-controls input { min-width: 0; }
+[dir="rtl"] .student-replay-arrow { transform: scaleX(-1); }
+
+@media (max-width: 700px) {
+  .student-replay.is-expanded .student-replay-bar { padding: .45rem .6rem; }
+  .student-replay.is-expanded .student-replay-controls { gap: .5rem; padding: .5rem .6rem; }
+  .student-replay-controls { gap: .4rem; }
+  .student-replay-controls .live-session-secondary { flex: 1 1 0; gap: .25rem; padding-inline: .4rem; }
+  .student-replay-question .live-answer-options { grid-template-columns: 1fr; }
+}
+
+@media screen {
+  [data-theme="dark"] .student-replay.is-expanded { background: var(--bg-primary); }
+  [data-theme="dark"] .student-replay.is-expanded .student-replay-bar,
+  [data-theme="dark"] .student-replay.is-expanded .student-replay-controls { border-color: var(--border-color); background: var(--bg-card); }
+  [data-theme="dark"] .student-replay-title strong { color: var(--text-primary); }
+  [data-theme="dark"] .student-replay-title span { color: var(--text-secondary); }
+  /* The question card stays light in dark mode, as in the live lesson, so its text stays dark. */
+  [data-theme="dark"] .student-replay-question { color: #243746; background: #fff; }
+  [data-theme="dark"] .student-replay .live-session-secondary:hover:not(:disabled) { border-color: var(--primary); background: var(--bg-card-hover); }
+}

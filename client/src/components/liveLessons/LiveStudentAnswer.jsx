@@ -64,8 +64,13 @@ const LiveStudentAnswer = ({
   onSubmit,
   review = null,
   revealed = false,
+  // In a replay the answer is only checked, never sent to the teacher, so the words change.
+  practice = false,
 }) => {
   const { t } = useFeatureNamespaces("liveLessonStudent");
+  const submitText = submitting
+    ? t(practice ? "replay.checking" : "answer.submitting")
+    : t(practice ? "replay.check" : "answer.submit");
   const [draft, setDraft] = useState(() => liveAnswerDraft(question, answer));
   const presented = liveAnswerQuestion(question);
   // The presented question carries the resolved kind, so a lesson written before kinds existed
@@ -130,11 +135,11 @@ const LiveStudentAnswer = ({
             disabled={submitting || !draft || (answered && draft === liveAnswerDraft(question, answer))}
             onClick={() => onSubmit({ selectedOptionId: draft })}
           >
-            {submitting ? t("answer.submitting") : t("answer.submit")}
+            {submitText}
           </button>
         )}
         {single && !showReview && canAnswer && !draft && (
-          <p className="live-answer-count">{t("answer.chooseThenSubmit")}</p>
+          <p className="live-answer-count">{t(practice ? "replay.chooseThenCheck" : "answer.chooseThenSubmit")}</p>
         )}
       </div>
     );
@@ -168,7 +173,7 @@ const LiveStudentAnswer = ({
       {answered ? (
         <>
           <p className="live-answer-given">{sent}</p>
-          {isLiveWrittenKind(kind) && (
+          {isLiveWrittenKind(kind) && !practice && (
             <p className="live-answer-count">
               {t("answer.writtenLater")}
             </p>
@@ -210,7 +215,7 @@ const LiveStudentAnswer = ({
             disabled={!canAnswer || submitting || !isLiveAnswerReady(question, draft)}
             onClick={submit}
           >
-            {submitting ? t("answer.submitting") : t("answer.submit")}
+            {submitText}
           </button>
         </>
       )}

@@ -65,5 +65,24 @@
     "join": "Join lesson",
     "joining": "Joining…",
     "joinFailed": "Could not join this live lesson. Please try again."
+  },
+  "replay": {
+    "notSaved": "Practice only. Your answers are not saved.",
+    "practice": "Practice",
+    "check": "Check answer",
+    "checking": "Checking…",
+    "chooseThenCheck": "Tap an answer to choose it, then check it.",
+    "checkFailed": "We could not check your answer. Please try again.",
+    "needsTeacher": "A teacher needs to read this kind of answer, so it is not marked right or wrong. It was not sent or saved.",
+    "tryAgain": "Try again",
+    "fullScreen": "Full screen",
+    "closeFullScreen": "Close full screen",
+    "previous": "Previous",
+    "next": "Next",
+    "play": "Play",
+    "pause": "Pause",
+    "seek": "Move to another part of the lesson",
+    "wasPaused": "The teacher paused the lesson here.",
+    "loading": "Loading the replay…"
   }
 }
