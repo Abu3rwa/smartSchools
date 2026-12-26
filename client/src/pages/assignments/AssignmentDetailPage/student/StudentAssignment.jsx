@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import StudentTop from '../../../../components/student/answers/StudentTop';
-import { SailScene } from '../../../../components/student/question/Scenes';
+import { SailView } from '../../../../components/student/question/Scenes';
 import { dayText } from '../../../../utils/studentWork';
 import { collectAssignmentResources, getSafeUrl } from '../utils/assignmentDetailPresentation';
 import { studentAssignmentView } from './studentAssignmentView';
@@ -136,7 +136,7 @@ const Page = ({ top, children }) => {
   const { i18n } = useTranslation();
   return (
     <div className="sp-page sp-headings sq sa asg" dir={i18n.dir()}>
-      <StudentTop scene={<SailScene />}>{top}</StudentTop>
+      <StudentTop scene={<SailView />}>{top}</StudentTop>
       <div className="sa-body">{children}</div>
     </div>
   );

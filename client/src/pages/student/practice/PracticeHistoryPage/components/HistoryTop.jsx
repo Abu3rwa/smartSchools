@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import AssessmentKindBadge from '../../../../../components/shared/AssessmentKindBadge';
 import StudentTop from '../../../../../components/student/answers/StudentTop';
-import { IslandScene } from '../../../../../components/student/question/Scenes';
+import { IslandView } from '../../../../../components/student/question/Scenes';
 import { isHiddenStandardKind } from '../../../../../utils/assessmentKind';
 import { formatSkillUnderTitle, formatStandardName, formatStudentTitle } from '../../../../../utils/standardLabel';
 import { dayText } from '../../../../../utils/studentWork';
@@ -49,7 +49,7 @@ const HistoryTop = ({ assignment, isFinished, groups, history, onGo }) => {
     if (assignment && groups && !isFinished) about = t(`history.${type}.open`);
     else if (groups && day) about = t(`history.${type}.done`, { date: dayText(day, i18n.language) });
     return (
-        <StudentTop scene={<IslandScene flag="#f59e0b" />}>
+        <StudentTop scene={<IslandView />}>
             <h1 dir="auto">{title}</h1>
             {kind ? <AssessmentKindBadge kind={kind} /> : null}
             {skill ? <p dir="auto">{skill}</p> : null}

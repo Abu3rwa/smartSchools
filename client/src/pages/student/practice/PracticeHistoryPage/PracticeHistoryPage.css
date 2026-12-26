@@ -3,8 +3,6 @@
  * studentAnswers.css, choices and links from question.css.
  */
 
-/* The island stands in the free half beside the card; its sea is drawn far past the picture. */
-.sp-page.pah .sp-hero > svg { inset-inline-start: 50%; inline-size: 50%; overflow: visible; }
 .sp-page.pah .assessment-kind-badge { margin-block: 6px 2px; font-size: 0.875rem; }
 .sp-page.pah .sa-about > .pah-score { margin-block-start: 12px; font-size: 1.125rem; font-weight: 600; }
 .sp-page.pah .pah-score strong { color: var(--sq-right); font-family: var(--sp-heading); font-size: 2.5rem; line-height: 1.1; }
