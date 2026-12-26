@@ -6,7 +6,7 @@ import FeedbackCard from '../../../../components/student/question/FeedbackCard';
 import QuestionTop from '../../../../components/student/question/QuestionTop';
 import MarkedText from '../../../../components/student/question/MarkedText';
 import ReadingText from '../../../../components/student/question/ReadingText';
-import { splitLongQuestion } from '../../../../components/student/question/readingText';
+import { splitLongQuestion } from '../../../../components/student/question/readingParagraphs';
 import { canLookBack } from '../../../../utils/practiceFeedbackState';
 import AnswerArea from './components/AnswerArea';
 import Countdown from './components/Countdown';

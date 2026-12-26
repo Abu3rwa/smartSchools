@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { needsNumbers, paragraphsOf } from './readingText.js';
+import { needsNumbers, paragraphsOf } from './readingParagraphs.js';
 
 test('a text is cut into its paragraphs', () => {
   assert.deepEqual(paragraphsOf('One.\r\n\r\nTwo,\nstill two.\n\n\nThree.'), ['One.', 'Two,\nstill two.', 'Three.']);

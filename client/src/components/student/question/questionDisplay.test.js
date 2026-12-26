@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { markedParts, plainText } from './markedText.js';
-import { paragraphsOf, splitLongQuestion, withTitle } from './readingText.js';
+import { markedParts, plainText } from './textMarks.js';
+import { paragraphsOf, splitLongQuestion, withTitle } from './readingParagraphs.js';
 
 test('bold, italic and underlined words are shown as such, and read aloud without marks', () => {
   assert.deepEqual(markedParts('The **big** <u>dog</u>.').filter((part) => part.bold || part.underline), [

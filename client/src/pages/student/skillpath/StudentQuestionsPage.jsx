@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import MarkedText from "../../../components/student/question/MarkedText";
-import { plainText } from "../../../components/student/question/markedText";
+import { plainText } from "../../../components/student/question/textMarks";
 import { useFeatureNamespaces } from "../../../i18n/useFeatureNamespaces";
 import skillpathService from "../../../services/skillpathService";
 import { skillpathError } from "../../skillpath/utils/skillpathErrors";

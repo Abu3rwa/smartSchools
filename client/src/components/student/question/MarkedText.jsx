@@ -1,4 +1,4 @@
-import { markedParts } from './markedText';
+import { markedParts } from './textMarks';
 
 /** A teacher's words, with their bold, italic and underlined parts. */
 const MarkedText = ({ children }) => markedParts(children).map((part, index) => {

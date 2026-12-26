@@ -1,4 +1,4 @@
-import { withLineBreaks } from './markedText.js';
+import { withLineBreaks } from './textMarks.js';
 
 const NUMBERED = /^\s*[([]?\d+[)\].:]/;
 const ENDS_LIKE_QUESTION = /[?؟:]["”'’)]*$/;

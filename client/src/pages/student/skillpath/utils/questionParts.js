@@ -2,7 +2,7 @@
 // "Choose the noun. The dog ran home." They are split only when shown, and
 // only when it is clear where the instruction ends. The saved words never
 // change.
-import { withLineBreaks } from "../../../../components/student/question/markedText.js";
+import { withLineBreaks } from "../../../../components/student/question/textMarks.js";
 
 const EN = "choose|find|read|which|what|pick|select|write|complete|fill in|fill|look at|correct|fix|rewrite|combine|join|decide|circle|underline|identify|match|put|use|true or false";
 const AR = "اختر|اختاري|اقرأ|جد|أي|اكتب|أكمل|املأ|انظر|صحح|حدد|ضع|رتب|صل|اجمع|صح أم خطأ|صواب أم خطأ";

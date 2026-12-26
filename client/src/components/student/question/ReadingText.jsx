@@ -2,8 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { canSpeak, chunkForSpeech, speakChunks, speechLang } from '../../../pages/student/reading/ReadingViewPage/readAloud';
 import MarkedText from './MarkedText';
-import { plainText } from './markedText';
-import { needsNumbers, paragraphsOf, withTitle } from './readingText';
+import { plainText } from './textMarks';
+import { needsNumbers, paragraphsOf, withTitle } from './readingParagraphs';
 
 const languageOf = (passage, text) => passage.language || (/[\u0600-\u06ff]/.test(text) ? 'ar' : 'en');
 

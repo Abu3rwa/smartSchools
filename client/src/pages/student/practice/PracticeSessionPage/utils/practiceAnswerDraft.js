@@ -1,4 +1,4 @@
-import { splitLongQuestion } from '../../../../../components/student/question/readingText.js';
+import { splitLongQuestion } from '../../../../../components/student/question/readingParagraphs.js';
 import { getMatchingColumns, readMatchingSelections } from '../../../../../utils/mapPracticeMatching.js';
 import { describeBlankAnswer, getBlankIds, getOrderingItems, readBlankAnswers, readOrderingOrder } from '../../../../../utils/mapPracticeObjectiveAnswers.js';
 
