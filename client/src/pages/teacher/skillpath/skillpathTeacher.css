@@ -57,7 +57,6 @@ td > .spt-need { font-size: 0.8125rem; }
 .spt-page td.spt-muted { color: var(--text-secondary); }
 .spt-table-wrap + .spt-muted { margin-block-start: 10px; }
 .spt-table-wrap + .spt-text-button { margin-block-start: 6px; }
-.spt-empty { padding-block: 16px; }
 .spt-error { padding: 10px 14px; border: 1px solid var(--spt-need-line); border-radius: 10px; color: var(--spt-need); background: var(--bg-card); font-weight: 600; }
 
 /* Buttons and fields */
@@ -105,7 +104,6 @@ td > .spt-need { font-size: 0.8125rem; }
 .spt-label .spt-muted { font-weight: 400; }
 
 /* Home */
-.spt-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 20px; }
 .spt-card { padding: 24px 28px; border: 1px solid var(--spt-line); border-radius: 20px; background: var(--bg-card); }
 .spt-drop { display: flex; flex-direction: column; justify-content: center; gap: 14px; box-sizing: border-box; min-inline-size: 0; padding: 28px; border: 2px dashed #d97706; border-radius: 20px; background: var(--spt-warm); }
 .spt-drop.is-over { border-style: solid; background: var(--spt-warm-strong); }

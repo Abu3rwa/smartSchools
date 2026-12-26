@@ -12,8 +12,6 @@ const skillpathService = {
     await api.get(`${BASE}/teach/template`, { params, responseType: "blob" })
   ).data,
   addCsv: (payload) => read(api.post(`${BASE}/teach/drafts`, payload)),
-  getFinishedWork: (params) => read(api.get(`${BASE}/teach/finished-work`, { params })),
-  addFinishedWork: (payload) => read(api.post(`${BASE}/teach/finished-work`, payload)),
   getDraft: (id) => read(api.get(`${BASE}/teach/drafts/${id}`)),
   discardDraft: (id) => read(api.delete(`${BASE}/teach/drafts/${id}`)),
   changeDraftRow: (id, rowId, payload) => read(api.patch(`${BASE}/teach/drafts/${id}/rows/${rowId}`, payload)),

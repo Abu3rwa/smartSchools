@@ -1,5 +1,5 @@
-// The check page: from a dropped file (or a finished piece of work) to
-// published questions. Nothing is lost on the way, and nothing is added twice.
+// The check page: from a dropped file to published questions.
+// Nothing is lost on the way, and nothing is added twice.
 import { createHash } from 'node:crypto';
 import mongoose from 'mongoose';
 import GamePack from '../../models/GamePack.js';
@@ -83,7 +83,6 @@ export const draftView = async (draft, { classDoc, subject }) => {
         subjectNameAr: subject.nameAr || '',
         grade: draft.grade,
         leftOut: draft.leftOut || 0,
-        fromFinishedWork: Boolean(draft.sourceKey),
         revision: draft.revision,
         publishCount: draft.publishCount,
         publishedTotal: draft.rows.filter((row) => row.state === 'published').length,
@@ -130,7 +129,7 @@ const saveNewDraft = async (payload, findExisting) => {
     try {
         return (await SkillpathDraft.create(payload)).toObject();
     } catch (error) {
-        // The same file or the same work arrived twice at the same moment.
+        // The same file arrived twice at the same moment.
         if (error?.code === 11000) {
             const existing = await findExisting();
             if (existing) return existing;
@@ -154,25 +153,6 @@ export const createDraftFromCsv = async (req, { classId, subjectId, content, fil
         grade: teaching.classDoc.grade,
         title: text(fileName).replace(/\.csv$/i, '').slice(0, 200),
         rows: rowsWithStandards(questions.map((question) => ({ ...question, sourceRef: { kind: 'csv' } })), standards)
-    }, () => SkillpathDraft.findOne(same).lean());
-    return { draft, ...teaching, reopened: false };
-};
-
-export const createDraftFromWork = async (req, { classId, subjectId, work }) => {
-    const teaching = await requireTeaching(req, classId, subjectId);
-    const sourceKey = `${work.kind}:${work.workId}`;
-    const same = { school: req.schoolId, class: classId, sourceKey };
-    const existing = await SkillpathDraft.findOne(same).lean();
-    if (existing) return { draft: existing, ...teaching, reopened: true };
-    const standards = await listStandards({ schoolId: req.schoolId, subjectId, grade: teaching.classDoc.grade });
-    const draft = await saveNewDraft({
-        ...same,
-        owner: req.user._id,
-        subject: subjectId,
-        grade: teaching.classDoc.grade,
-        title: text(work.title).slice(0, 200),
-        leftOut: work.leftOut || 0,
-        rows: rowsWithStandards(work.questions, standards)
     }, () => SkillpathDraft.findOne(same).lean());
     return { draft, ...teaching, reopened: false };
 };

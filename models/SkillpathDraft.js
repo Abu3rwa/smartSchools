@@ -31,7 +31,7 @@ const skillpathDraftSchema = new mongoose.Schema({
     subject: { type: mongoose.Schema.Types.ObjectId, ref: 'Subject', required: true },
     grade: { type: Number, required: true },
     title: { type: String, trim: true, maxlength: 200, default: '' },
-    // One finished piece of work makes one draft per class, whoever adds it.
+    // Only on older drafts, made when questions could come from finished work.
     sourceKey: { type: String, default: undefined },
     // A file's own fingerprint, so a retry after a lost connection reopens the
     // draft it already made.

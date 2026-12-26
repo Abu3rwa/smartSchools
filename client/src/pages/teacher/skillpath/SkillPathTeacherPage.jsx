@@ -6,7 +6,6 @@ import { useFeatureNamespaces } from "../../../i18n/useFeatureNamespaces";
 import skillpathService from "../../../services/skillpathService";
 import { skillpathError } from "../../skillpath/utils/skillpathErrors";
 import AddQuestions from "./components/AddQuestions";
-import FinishedWork from "./components/FinishedWork";
 import StandardsTable from "./components/StandardsTable";
 import { classLabel, pickScope, readLast, rememberLast } from "./utils/teachingScope";
 import "../../../styles/greenPages.css";
@@ -22,7 +21,6 @@ const SkillPathTeacherPage = () => {
   const [params, setParams] = useSearchParams();
   const [classes, setClasses] = useState(null);
   const [home, setHome] = useState(null);
-  const [work, setWork] = useState({ rows: null, failed: false });
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
 
@@ -50,15 +48,10 @@ const SkillPathTeacherPage = () => {
     let current = true;
     rememberLast({ classId, subjectId });
     setHome(null);
-    setWork({ rows: null, failed: false });
     setError("");
     loadHome()
       .then((data) => { if (current) setHome(data); })
       .catch((failure) => { if (current) setError(skillpathError(t, i18n, failure, "errors.loadTeach")); });
-    // Finished work can take longer, so it never holds the page back.
-    skillpathService.getFinishedWork({ classId, subjectId })
-      .then((data) => { if (current) setWork({ rows: data.work, failed: false }); })
-      .catch(() => { if (current) setWork({ rows: null, failed: true }); });
     return () => { current = false; };
   }, [classId, subjectId, loadHome, attempt, t, i18n]);
 
@@ -120,16 +113,14 @@ const SkillPathTeacherPage = () => {
               </ul>
             </section>
           ) : null}
-          <div className="spt-pair" key={`${classId}:${subjectId}`}>
-            <AddQuestions
-              scope={scope}
-              disabled={!home || noStandards}
-              onAdded={(draft, reopened) => navigate(checkPath(draft._id), { state: { reopened } })}
-              t={t}
-              i18n={i18n}
-            />
-            <FinishedWork scope={scope} work={work.rows} failed={work.failed} onAdded={(draft) => navigate(checkPath(draft._id))} t={t} i18n={i18n} />
-          </div>
+          <AddQuestions
+            key={`${classId}:${subjectId}`}
+            scope={scope}
+            disabled={!home || noStandards}
+            onAdded={(draft, reopened) => navigate(checkPath(draft._id), { state: { reopened } })}
+            t={t}
+            i18n={i18n}
+          />
           {home ? (
             <StandardsTable key={`${classId}:${subjectId}:table`} home={home} scope={scope} onChanged={refresh} t={t} i18n={i18n} />
           ) : null}

@@ -93,7 +93,6 @@ export const teacherHome = async (req, { classId, subjectId }) => {
             return {
                 _id: String(draft._id),
                 title: draft.title,
-                fromFinishedWork: Boolean(draft.sourceKey),
                 problems,
                 ready: checked.length - problems,
                 updatedAt: draft.updatedAt

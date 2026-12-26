@@ -43,10 +43,8 @@ import { getSchoolOverview, patchSchoolRules } from '../controllers/skillpathSch
 import {
     acceptDraftSuggestions,
     createDraft,
-    createDraftFromFinishedWork,
     deleteDraft,
     deletePublishedQuestion,
-    finishedWork,
     getDraft,
     publishDraftQuestions,
     publishedQuestions,
@@ -71,8 +69,6 @@ router.get('/teach/home', staff, teachHome);
 router.get('/teach/prompt', staff, teachPrompt);
 router.get('/teach/template', staff, teachTemplate);
 router.post('/teach/drafts', staff, createDraft);
-router.get('/teach/finished-work', staff, finishedWork);
-router.post('/teach/finished-work', staff, createDraftFromFinishedWork);
 router.get('/teach/drafts/:id', staff, getDraft);
 router.delete('/teach/drafts/:id', staff, deleteDraft);
 router.patch('/teach/drafts/:id/rows/:rowId', staff, updateDraftRow);
