@@ -1,7 +1,6 @@
-import { Box, Button, CircularProgress } from '@mui/material';
-import { HiOutlineSpeakerWave } from 'react-icons/hi2';
 import { useTranslation } from 'react-i18next';
 import { accentPlaybackKey } from '../../utils/voicePlayback';
+import { SpeakerIcon } from './spelling/SpellingIcons';
 
 // Both accents sit next to the word so a student can hear the difference
 // between spellings such as "stationery" and "stationary".
@@ -10,42 +9,30 @@ const ACCENTS = [
     { key: 'uk', label: 'UK', ariaKey: 'playUkAria' }
 ];
 
-const SpellingWordAudio = ({ word, audio = null, disabled = false, playingKey = null, onPlay }) => {
+const SpellingWordAudio = ({ word, audio = null, disabled = false, playingKey = null, onPlay, wide = false }) => {
     const { t } = useTranslation('spelling');
     if (!String(word || '').trim()) return null;
 
     return (
-        <Box component="span" dir="ltr" sx={{ display: 'inline-flex', gap: 0.5, flexShrink: 0 }}>
+        <span className={`spl-accents${wide ? ' spl-accents--wide' : ''}`} dir="ltr">
             {ACCENTS.map((accent) => {
                 const playing = playingKey === accentPlaybackKey(word, accent.key);
                 return (
-                    <Button
+                    <button
                         key={accent.key}
                         type="button"
-                        size="small"
-                        variant="outlined"
-                        color="inherit"
+                        className={`spl-accent${playing ? ' is-playing' : ''}`}
                         disabled={disabled}
                         onClick={() => onPlay(word, accent.key, audio)}
                         aria-label={t(accent.ariaKey, { word })}
                         title={t(accent.ariaKey, { word })}
-                        startIcon={playing ? <CircularProgress size={12} color="inherit" /> : <HiOutlineSpeakerWave />}
-                        sx={{
-                            minWidth: 0,
-                            minHeight: 30,
-                            px: 0.75,
-                            py: 0.25,
-                            fontSize: '0.72rem',
-                            fontWeight: 700,
-                            lineHeight: 1.1,
-                            '& .MuiButton-startIcon': { mr: 0.4, ml: 0 }
-                        }}
                     >
+                        {wide && <SpeakerIcon size={18} />}
                         {accent.label}
-                    </Button>
+                    </button>
                 );
             })}
-        </Box>
+        </span>
     );
 };
 

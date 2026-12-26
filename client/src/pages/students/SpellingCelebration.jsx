@@ -1,16 +1,11 @@
-import { Box, Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { getCelebrationTier, getLanternStats } from './spellingSessionPresentation';
 import './SpellingCelebration.css';
 
-const TIER_LABEL_KEYS = {
-    sprout: 'celebrationSprout',
-    bunch: 'celebrationBunch',
-    garden: 'celebrationGarden',
-    bouquet: 'celebrationBouquet'
-};
+// The results show one lantern for each word, up to this many.
+export const RESULT_LANTERN_LIMIT = 60;
 
-const LanternIcon = () => (
+export const LanternIcon = () => (
     <svg viewBox="0 0 24 36" aria-hidden="true" focusable="false">
         <path className="spellc-lantern__handle" d="M9 4.2C9 2.4 10.3 1 12 1s3 1.4 3 3.2" fill="none" strokeWidth="1.5" />
         <rect className="spellc-lantern__metal" x="8" y="3.4" width="8" height="2" rx="1" />
@@ -22,7 +17,7 @@ const LanternIcon = () => (
 );
 
 /**
- * Sparks that burst once from the feedback banner. The parent renders it with
+ * Sparks that burst once beside a right answer. The parent renders it with
  * `key={attemptSequence}` so React remounts the DOM and the animation replays.
  */
 export const SpellingWordBurst = () => (
@@ -33,59 +28,48 @@ export const SpellingWordBurst = () => (
     </span>
 );
 
-/**
- * End-of-session celebration. One lantern per answered word (capped), lit for
- * correct answers, with a tiered message and rising petals. Purely decorative
- * beyond the aria-label, and static under prefers-reduced-motion.
- */
-const SpellingCelebration = ({ attempts = [], correctCount }) => {
+/** One lantern for each answered word, lit for each right word. */
+export const SpellingLanterns = ({ attempts = [], correctCount }) => {
     const { t } = useTranslation('spelling');
-    const stats = getLanternStats({ attempts });
-    const tier = getCelebrationTier(stats.answered);
+    const stats = getLanternStats({ attempts, max: RESULT_LANTERN_LIMIT });
     const correct = Number.isFinite(Number(correctCount)) ? Number(correctCount) : stats.correct;
     const lit = Math.max(0, Math.min(correct, stats.answered));
     const litLanterns = Math.min(lit, stats.lanterns);
+    return (
+        <div className="spellc-lanterns" role="img" aria-label={t('celebrationLightsAria', { lit, total: stats.answered })}>
+            {Array.from({ length: stats.lanterns }, (_, index) => (
+                <span
+                    key={index}
+                    className={`spellc-lantern${index < litLanterns ? ' is-lit' : ''}`}
+                    style={{ '--lantern-index': index }}
+                    aria-hidden="true"
+                >
+                    <LanternIcon />
+                </span>
+            ))}
+            {stats.hidden > 0 && <span className="spellc-lanterns__more" aria-hidden="true">{`\u200E+${stats.hidden}`}</span>}
+        </div>
+    );
+};
+
+/**
+ * The top of the results after a test that ended well: the lanterns, "You lit
+ * 11 lanterns!" and rising petals. Static under prefers-reduced-motion.
+ */
+const SpellingCelebration = ({ attempts = [], correctCount }) => {
+    const { t } = useTranslation('spelling');
+    const stats = getLanternStats({ attempts, max: RESULT_LANTERN_LIMIT });
+    const tier = getCelebrationTier(stats.answered);
+    const correct = Number.isFinite(Number(correctCount)) ? Number(correctCount) : stats.correct;
+    const lit = Math.max(0, Math.min(correct, stats.answered));
 
     return (
-        <Box
-            className={`spellc-celebration spellc-celebration--${tier}`}
-            sx={{ position: 'relative', width: '100%', maxWidth: 560, mx: 'auto', px: 2, py: 2.5, textAlign: 'center' }}
-        >
-            <Box className="spellc-celebration__glow" aria-hidden="true" />
-            <Stack
-                role="img"
-                aria-label={t('celebrationLightsAria', { lit, total: stats.answered })}
-                direction="row"
-                spacing={0.5}
-                justifyContent="center"
-                alignItems="flex-end"
-                flexWrap="wrap"
-                useFlexGap
-                sx={{ position: 'relative' }}
-            >
-                {Array.from({ length: stats.lanterns }, (_, index) => (
-                    <span
-                        key={index}
-                        className={`spellc-lantern${index < litLanterns ? ' is-lit' : ''}`}
-                        style={{ '--lantern-index': index }}
-                        aria-hidden="true"
-                    >
-                        <LanternIcon />
-                    </span>
-                ))}
-                {stats.hidden > 0 && (
-                    <Typography variant="caption" color="text.secondary" sx={{ alignSelf: 'center', fontWeight: 700 }}>
-                        {`\u200E+${stats.hidden}`}
-                    </Typography>
-                )}
-            </Stack>
-            <Typography variant="h6" sx={{ position: 'relative', fontWeight: 800, mt: 1.5 }}>
-                {t(TIER_LABEL_KEYS[tier] || 'celebrationSprout')}
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ position: 'relative', mt: 0.25 }}>
-                {t('celebrationSubtitle', { value: stats.answered })}
-            </Typography>
-            <Box className="spellc-celebration__petals" aria-hidden="true">
+        <div className={`spellc-celebration spellc-celebration--${tier}`}>
+            <div className="spellc-celebration__glow" aria-hidden="true" />
+            <SpellingLanterns attempts={attempts} correctCount={correctCount} />
+            <h1 className="spellc-celebration__title">{t('studentPage.results.lit', { count: lit })}</h1>
+            <p className="spellc-celebration__line">{t('studentPage.results.spelled', { right: lit, total: stats.answered })}</p>
+            <div className="spellc-celebration__petals" aria-hidden="true">
                 {Array.from({ length: 10 }, (_, index) => (
                     <span
                         key={index}
@@ -93,8 +77,8 @@ const SpellingCelebration = ({ attempts = [], correctCount }) => {
                         style={{ '--petal-index': index, '--petal-x': `${8 + index * 9.2}%` }}
                     />
                 ))}
-            </Box>
-        </Box>
+            </div>
+        </div>
     );
 };
 

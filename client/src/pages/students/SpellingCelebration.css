@@ -159,3 +159,35 @@
         display: none;
     }
 }
+
+/* Results: the lanterns hang on the night-blue band at the top. */
+.spellc-lanterns {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 6px 10px;
+}
+
+.spellc-lanterns .spellc-lantern {
+    --spellc-off: #2a6a80;
+    --spellc-metal: #8cc6cf;
+    width: 36px;
+    height: 52px;
+}
+
+.spellc-lanterns .spellc-lantern:not(.is-lit) .spellc-lantern__core { fill: #3a7d94; }
+.spellc-lanterns .spellc-lantern.is-lit .spellc-lantern__body { fill: #ffb84d; stroke: #ffd25e; }
+
+.spellc-lanterns__more { align-self: center; color: #ffffff; font-weight: 700; }
+
+.spellc-celebration__title {
+    position: relative;
+    margin: 10px 0 0;
+    font-family: var(--sp-heading, inherit);
+    font-size: clamp(1.6rem, 3vw, 2.2rem);
+    line-height: 1.2;
+}
+
+.spellc-celebration__line { position: relative; margin: 0; font-size: 1.125rem; }

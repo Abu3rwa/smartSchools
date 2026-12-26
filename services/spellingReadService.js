@@ -121,10 +121,28 @@ export async function getSpellingSession({ schoolId, sessionId, studentId }) {
 export async function listSpellingRetests({ schoolId, studentId, includeResolved = false, limit = 100 }) {
     const query = { school: schoolId, student: studentId };
     if (!includeResolved) query.status = 'pending';
-    return SpellingRetestItem.find(query)
+    const items = await SpellingRetestItem.find(query)
         .sort({ status: 1, dueAt: 1, flaggedAt: 1 })
         .limit(Math.min(Math.max(Number(limit) || 100, 1), 200))
         .lean();
+    return attachRetestMeanings({ schoolId, items });
+}
+
+// Students learn their retest words before the retest, so each item carries the
+// word's meaning from the word list. The meaning is read only; a word with no
+// definition (or one that was removed) simply has none.
+async function attachRetestMeanings({ schoolId, items }) {
+    const list = Array.isArray(items) ? items : [];
+    const wordIds = [...new Set(list.map((item) => item?.sourceWord && String(item.sourceWord)).filter(Boolean))];
+    if (wordIds.length === 0) return list;
+    const words = await SpellingWord.find({ school: schoolId, _id: { $in: wordIds } })
+        .select('_id definition')
+        .lean();
+    const meanings = new Map((words || []).map((word) => [String(word._id), String(word.definition || '').trim()]));
+    return list.map((item) => {
+        const definition = meanings.get(String(item.sourceWord)) || null;
+        return definition ? { ...item, definition } : item;
+    });
 }
 
 export async function recordSpellingIntegrityEvent({ schoolId, studentId, sessionId, eventId, sequence, occurredAt }) {
