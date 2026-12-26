@@ -3790,6 +3790,9 @@ export const getMyAssessmentResultDetail = asyncHandler(async (req, res) => {
               question: attempt,
             }),
           correctAnswer: choice.correct || attempt.correctAnswer || "",
+          // The key of a matching, ordering or fill in question in words. A choice
+          // already has its words above, and here it can be only letters.
+          ...(!choice.correct && feedback.displayAnswer && { correctAnswerDisplay: feedback.displayAnswer }),
           isCorrect: attemptVerdict(attempt) === true,
           score: mark.score,
           feedback:

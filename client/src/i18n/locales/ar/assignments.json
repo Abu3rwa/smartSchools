@@ -709,7 +709,6 @@
     "teacher": "المعلم",
     "forStudent": "لـ {{name}}",
     "grades": "الدرجات",
-    "grade": "الدرجة",
     "score": "{{marks}} / {{maxMarks}}",
     "classroomTitle": "Google Classroom",
     "classroomHint": "هذا الواجب منشور أيضًا في Google Classroom.",
@@ -719,16 +718,10 @@
     "formSubmitted": "تم الإرسال",
     "formLate": "تم الإرسال متأخرًا",
     "formNotSubmitted": "لم يُرسل بعد",
-    "startPractice": "بدء التدريب",
     "inAppQuizTitle": "اختبار داخل التطبيق",
     "inAppQuizQuestionsLabel": "الأسئلة: {{questions}}",
     "inAppQuizMarksLabel": "الدرجات: {{marks}}",
-    "inAppQuizStart": "بدء الاختبار",
-    "inAppQuizContinue": "متابعة الاختبار",
-    "inAppQuizViewResults": "عرض النتائج",
     "inAppQuizSubmitted": "تم التسليم — بانتظار الإطلاق",
-    "inAppQuizClosed": "هذا الاختبار مغلق.",
-    "inAppQuizScore": "درجتك: {{score}} / {{max}}",
     "inAppQuizParentsHint": "تظهر نتائج الاختبار هنا بعد إطلاقها من المعلم.",
     "inAppQuizParentsReleased": "النتائج متاحة في بوابة ولي الأمر.",
     "lessonPlans": "خطط الدروس المرتبطة",
@@ -742,14 +735,89 @@
       "closed_no_late": "أُغلق هذا الواجب في {{date}}. لا تُقبل التسليمات المتأخرة.",
       "closed_late_allowed": "أُغلق هذا الواجب في {{date}}. تُقبل التسليمات المتأخرة."
     },
-    "googleFormSync": "آخر مزامنة {{time}}",
     "googleFormAwaitingSync": "بانتظار مزامنة المعلم",
-    "googleFormSyncFailed": "فشلت المزامنة — اضغط لإعادة المحاولة",
     "questionResults": "الأسئلة والملاحظات",
     "questionResultsFor": "الأسئلة والملاحظات: {{name}}",
     "questionResultsLoading": "جارٍ تحميل الأسئلة…",
     "questionResultsFailed": "تعذّر تحميل الأسئلة.",
     "answerKeyHidden": "تظهر الإجابات الصحيحة بعد تاريخ التسليم، أو عندما يغلق المعلم هذا الواجب."
+  },
+  "myPage": {
+    "loading": "جارٍ فتح عملك...",
+    "newTab": "(يُفتح في تبويب جديد)",
+    "tryAgain": "حاول مرة أخرى",
+    "action": {
+      "open": "افتح الاختبار",
+      "start": "ابدأ الاختبار",
+      "continue": "أكمل الاختبار",
+      "practice": "ابدأ التدريب"
+    },
+    "formHelp": "استخدم حساب Google المدرسي. اضغط على «إرسال» في النهاية.",
+    "noLink": "رابط الاختبار ليس هنا بعد. اسأل معلمك.",
+    "questions_zero": "لا أسئلة",
+    "questions_one": "سؤال واحد",
+    "questions_two": "سؤالان",
+    "questions_few": "{{count}} أسئلة",
+    "questions_many": "{{count}} سؤالًا",
+    "questions_other": "{{count}} سؤال",
+    "marks_zero": "0 درجة",
+    "marks_one": "درجة واحدة",
+    "marks_two": "درجتان",
+    "marks_few": "{{count}} درجات",
+    "marks_many": "{{count}} درجة",
+    "marks_other": "{{count}} درجة",
+    "finish": {
+      "today": "أنهِه اليوم، {{date}}",
+      "tomorrow": "أنهِه غدًا، {{date}}",
+      "on": "أنهِه قبل نهاية يوم {{date}}"
+    },
+    "closed": {
+      "day": "كان آخر يوم {{date}}.",
+      "late": "ما زال بإمكانك إرسال عملك.",
+      "quiz": "هذا الاختبار مغلق.",
+      "work": "هذا العمل مغلق."
+    },
+    "sentAlready": {
+      "title": "هل أرسلته من قبل؟",
+      "text": "لا تحتاج إلى حله مرة أخرى. ستظهر درجتك هنا."
+    },
+    "sent": {
+      "title": "وصلت إجاباتك!",
+      "check": "سيراجعها معلمك. ستظهر درجتك هنا.",
+      "release": "سيشارك معلمك درجتك. ستظهر هنا.",
+      "failed": "لم نتمكن من مراجعتها بعد. سيساعدك معلمك. لا تحتاج إلى فعل شيء.",
+      "changed": "أرسلت إجابات جديدة. سيراجعها معلمك مرة أخرى.",
+      "late": "أرسلتها بعد آخر يوم."
+    },
+    "otherWork": "شاهد أعمالي الأخرى",
+    "mark": "درجتك:",
+    "markOf": "{{score}} من {{max}}",
+    "markOut": "تم تصحيح اختبارك.",
+    "teacherSays": "يقول معلمك:",
+    "fromTeacher": "من معلمك",
+    "lessons": "دروس هذا العمل",
+    "answers": "إجاباتك",
+    "answersLoading": "جارٍ فتح إجاباتك...",
+    "answersFailed": "لم تُفتح إجاباتك.",
+    "keyHidden": "سترى الإجابات الصحيحة بعد آخر يوم، أو عندما يغلق معلمك هذا الاختبار.",
+    "yourAnswer": "إجابتك:",
+    "rightAnswer": "الإجابة الصحيحة:",
+    "points": "{{score}} من {{max}} من الدرجات",
+    "question": {
+      "right": "السؤال {{number}}: صحيح",
+      "partly": "السؤال {{number}}: صحيح جزئيًا",
+      "again": "السؤال {{number}}: انظر مرة أخرى",
+      "none": "السؤال {{number}}: بلا إجابة",
+      "waiting": "السؤال {{number}}: لم يُصحَّح بعد"
+    },
+    "missing": {
+      "title": "هذا العمل ليس هنا",
+      "text": "ربما نقله معلمك. اسأل معلمك إن احتجت إلى مساعدة."
+    },
+    "failed": {
+      "title": "لم يُفتح هذا العمل",
+      "text": "تحقق من الإنترنت. ثم حاول مرة أخرى."
+    }
   },
   "googleForms": {
     "title": "نماذج Google",
@@ -924,11 +992,7 @@
       "bulkFailed": "تعذّر تصحيح {{failed}} ردود. حاول مرة أخرى.",
       "approved": "تم اعتماد {{marks}} / {{maxMarks}} في سجل الدرجات."
     },
-    "studentTitle": "اختبار نماذج Google",
-    "studentDescription": "أكمل الاختبار باستخدام حساب Google المرتبط بحسابك كطالب.",
     "openQuiz": "فتح الاختبار",
-    "studentSubmitted": "تم تسجيل إجابتك.",
-    "studentAwaitingSync": "بعد الإرسال، سيزامن معلمك الإجابة لتظهر هنا.",
     "errors": {
       "load": "تعذر تحميل ردود نماذج Google.",
       "status": "تعذر التحقق من حالة نماذج Google.",

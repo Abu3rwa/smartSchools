@@ -1,0 +1,68 @@
+/*
+ * The picture top and the parts of an answer, shared by the practice answers
+ * and the assignment page. Colours come from the theme in index.css and from
+ * studentPortal.css; panels and choices from question.css. The build can load
+ * those after this file, so every rule here names the page (.sp-page.sa).
+ */
+.sp-page.sa {
+  --sq-right: var(--success-700);
+  --sq-right-soft: var(--success-100);
+  --sq-again: var(--primary-600);
+  --sq-again-soft: var(--primary-100);
+  max-inline-size: 1200px;
+  min-block-size: 0;
+  margin-inline: auto;
+  overflow: hidden;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+:root:not([data-theme='light']) .sp-page.sa {
+  --sq-right: var(--success-400);
+  --sq-right-soft: #17383a;
+  --sq-again: var(--primary-300);
+  --sq-again-soft: #3c2f14;
+}
+
+.sp-page.sa [hidden] { display: none; }
+.sp-page.sa :is(h1, h2, h3, ul, ol) { margin: 0; }
+.sp-page.sa ul { padding: 0; list-style: none; }
+.sp-page.sa :is(h1, h3):focus-visible { outline: 3px solid var(--sp-link); outline-offset: 3px; border-radius: 6px; }
+
+/* English questions on an Arabic page stay beside their labels. */
+[dir='rtl'] .sp-page.sa [dir='auto'] { text-align: right; }
+
+/* ---------- Top ---------- */
+.sp-page.sa .sp-hero-body { padding: 24px clamp(16px, 4vw, 40px) 28px; }
+
+.sp-page.sa .sa-about {
+  box-sizing: border-box;
+  max-inline-size: 640px;
+  padding: 18px clamp(18px, 3vw, 28px) 24px;
+  border-radius: 24px;
+  color: var(--sp-ink);
+  background: var(--sp-surface);
+}
+
+.sp-page.sa .sa-back { display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; font-weight: 700; }
+[dir='rtl'] .sp-page.sa .sa-back svg { transform: scaleX(-1); }
+.sp-page.sa h1 { font-size: clamp(1.6875rem, 3vw, 2.125rem); line-height: 1.2; overflow-wrap: anywhere; }
+.sp-page.sa .sa-about > p { color: var(--sp-muted); overflow-wrap: anywhere; }
+
+/* ---------- Page ---------- */
+.sp-page.sa .sa-body { display: flex; flex-direction: column; gap: 32px; padding: 28px clamp(16px, 4vw, 40px) 32px; }
+.sp-page.sa h2 { font-size: 1.75rem; line-height: 1.2; }
+.sp-page.sa .sp-note { padding: 0; font-size: 1.125rem; }
+.sp-page.sa .sp-button { inline-size: auto; }
+
+/* The one thing to do, or the way on at the end of the page. */
+.sp-page.sa .sp-button.sa-main { align-self: flex-start; gap: 10px; min-block-size: 56px; padding: 4px 40px; border-radius: 28px; font-size: 1.125rem; }
+
+/* ---------- Answers ---------- */
+.sp-page.sa .sa-state { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.sp-page.sa :is(.sa-state, .sa-mark):is(.is-again, .is-partly, .is-none) { color: var(--sq-again); }
+.sp-page.sa :is(.sa-state, .sa-mark).is-right { color: var(--sq-right); }
+.sp-page.sa :is(.sa-state, .sa-mark).is-waiting { color: var(--sp-link); }
+.sp-page.sa .sa-mark { flex: none; }
+.sp-page.sa .sa-words { font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
+.sp-page.sa ol.sa-words { padding-inline-start: 1.6em; }

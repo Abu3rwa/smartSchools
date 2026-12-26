@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  buildWorkRow, categoriesOf, dueView, filterWork, groupWork, orderForToday, progressView, sortWork, subjectsOf,
+  buildWorkRow, categoriesOf, dayText, dueView, filterWork, groupWork, orderForToday, progressView, sortWork, subjectsOf,
 } from './studentWork.js';
 import { mapPracticeRows, plpTaskRows, readingRows, skillPathRows } from './studentExtraWork.js';
 
@@ -76,4 +76,11 @@ test('other parts of the portal give rows of the same shape, work to do first', 
   assert.equal(map[0].action.to, '/portal/map-test-prep/student?assignmentId=m');
   assert.equal(skillPathRows({ assignments: [{ _id: 'k', pack: { title: 'P' }, completed: 1 }] })[0].done, true);
   for (const make of [plpTaskRows, readingRows, mapPracticeRows, skillPathRows]) assert.deepEqual(make(null), []);
+});
+
+test('a day is written the same way for every student, with the year only when it is another year', () => {
+  const at = { timeZone: 'UTC' };
+  assert.equal(dayText('2026-12-25T00:00:00Z', 'en', { ...at, now: new Date('2026-12-26T00:00:00Z') }), '25 December');
+  assert.equal(dayText('2026-12-25T00:00:00Z', 'en', { ...at, now: new Date('2027-01-03T00:00:00Z') }), '25 December 2026');
+  assert.equal(dayText('2026-12-25T00:00:00Z', 'ar', { ...at, now: new Date('2026-12-26T00:00:00Z') }), '25 ديسمبر');
 });

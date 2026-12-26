@@ -1,0 +1,54 @@
+/* The student's assignment page. The top and the answers come from studentAnswers.css. */
+.sp-page.asg { font-size: 1.0625rem; line-height: 1.5; }
+.sp-page.asg .sp-hero-body { padding-block: 28px 32px; }
+.sp-page.asg .sa-about { padding: 18px clamp(18px, 3vw, 30px) 26px; }
+.sp-page.asg .sa-body { gap: 24px; padding-block: 24px 32px; }
+.sp-page.asg .sa-body:empty { display: none; }
+
+.sp-page.asg .sa-about > .asg-type { color: var(--sq-again); font-size: 1rem; font-weight: 700; }
+.sp-page.asg h1 { margin-block-end: 2px; }
+.sp-page.asg .sa-about > .asg-summary { margin-block-end: 4px; color: var(--sp-ink); }
+.sp-page.asg .sa-about > .asg-due { margin-block-start: 6px; color: var(--sq-again); font-weight: 700; }
+.sp-page.asg .asg-facts { margin-block-start: 6px; font-weight: 600; }
+.sp-page.asg .sa-main { margin-block-start: 24px; padding-inline: 48px; }
+.sp-page.asg .asg-help { margin-block-start: 14px; }
+
+.sp-page.asg .sa-about > .asg-sent { margin-block-start: 24px; padding: 16px 20px; border-radius: 18px; color: var(--sq-right); background: var(--sq-right-soft); }
+.sp-page.asg .asg-sent strong { display: block; font-size: 1.125rem; }
+.sp-page.asg .sa-about > .asg-mark { margin-block-start: 20px; font-size: 1.125rem; }
+.sp-page.asg .asg-mark strong { color: var(--sq-right); font-family: var(--sp-heading); font-size: 2.375rem; line-height: 1.1; }
+.sp-page.asg .sa-about > .asg-comment { margin-block-start: 6px; white-space: pre-line; }
+.sp-page.asg :is(.asg-comment, .asg-line) strong { color: var(--sp-ink); }
+
+.sp-page.asg .asg-line { color: var(--sp-muted); }
+.sp-page.asg .asg-line .sp-button { margin-block-start: 12px; }
+.sp-page.asg :is(.asg-more, .asg-links a) { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; font-weight: 700; overflow-wrap: anywhere; }
+.sp-page.asg .asg-links svg { flex: none; inline-size: 16px; }
+.sp-page.asg .asg-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.sp-page.asg .asg-teacher { padding: 16px 24px 12px; border-radius: 24px; background: var(--primary-50); }
+:root:not([data-theme='light']) .sp-page.asg .asg-teacher { background: var(--sq-again-soft); }
+.sp-page.asg :is(#asg-teacher, #asg-lessons) { margin-block-end: 2px; font-size: 1.5rem; }
+.sp-page.asg .asg-instructions { font-size: 1.125rem; white-space: pre-line; overflow-wrap: anywhere; }
+.sp-page.asg .asg-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; margin-block-start: 4px; font-weight: 700; }
+.sp-page.asg .asg-lessons li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; padding-block: 8px; border-block-end: 1px solid var(--sp-line); font-weight: 600; }
+.sp-page.asg .asg-lessons span { color: var(--sp-muted); font-weight: 400; }
+
+/* Your answers */
+.sp-page.asg #asg-answers { margin-block-end: 12px; }
+.sp-page.asg .asg-questions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.sp-page.asg #asg-answers + .asg-line { margin-block-end: 12px; }
+.sp-page.asg .asg-question { padding: 16px 22px 18px; border-radius: 20px; background: var(--sq-again-soft); }
+.sp-page.asg .asg-question:is(.is-right, .is-waiting) { background: var(--sq-panel); }
+.sp-page.asg .asg-question .sa-state { font-size: 1rem; }
+.sp-page.asg .asg-question h3 { margin-block: 4px 6px; font-size: 1.125rem; font-weight: 600; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
+.sp-page.asg .asg-answer { color: var(--sp-muted); }
+.sp-page.asg .asg-answer .sa-words { color: var(--sp-ink); font-weight: 700; }
+.sp-page.asg .asg-answer p.sa-words { display: inline; }
+.sp-page.asg .asg-answer.is-right { margin-block-start: 4px; }
+.sp-page.asg .asg-answer.is-right .sa-words { color: var(--sq-right); }
+.sp-page.asg .asg-question .asg-why { max-inline-size: 860px; margin-block-start: 10px; overflow-wrap: anywhere; }
+
+@media (max-width: 700px) {
+  .sp-page.asg .sa-main { inline-size: 100%; padding-inline: 20px; }
+}

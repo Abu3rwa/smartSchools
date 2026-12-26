@@ -10,6 +10,14 @@ export const getSafeUrl = (value) => {
   }
 };
 
+/** The link of a Google Form quiz, or null for any other address. */
+export const getGoogleFormUrl = (value) => {
+  const safe = getSafeUrl(value);
+  if (!safe) return null;
+  const { hostname, pathname } = new URL(safe);
+  return hostname === 'docs.google.com' && pathname.startsWith('/forms/') ? safe : null;
+};
+
 // Mirrors the results page: Arabic locales read Arabic-Indic digits, others
 // follow the page locale, so a released score reads the same on both screens.
 export const formatNumber = (value, locale) => {

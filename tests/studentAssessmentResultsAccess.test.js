@@ -246,3 +246,18 @@ test("a choice answer names the option, not only its letter", async (t) => {
   assert.deepEqual([choice.studentAnswer, choice.correctAnswer], ["B. Core", "A. Crust"]);
   assert.deepEqual([trueFalse.studentAnswer, trueFalse.correctAnswer], ["False", "True"]);
 });
+
+test("an ordering answer sends its right order in words beside the code key", async (t) => {
+  const response = await invoke(
+    {
+      entry: { status: "released", metadata: { pendingReviewCount: 0 } },
+      attempts: [{
+        ...answeredAttempts[0], questionType: "ordering", options: [], studentAnswer: "Eat > Wake up", correctAnswer: "i1a>i2b",
+        feedbackParts: { displayAnswer: "Wake up > Eat" }, isCorrect: false,
+      }],
+    },
+    t,
+  );
+  const [question] = response.body.data.questions;
+  assert.deepEqual([question.correctAnswer, question.correctAnswerDisplay], ["i1a>i2b", "Wake up > Eat"]);
+});

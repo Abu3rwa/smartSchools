@@ -1,104 +1,96 @@
-.practice-history {
-    animation: fadeIn 0.4s ease;
-    max-width: 800px;
-    margin: 0 auto;
-}
+/*
+ * Practice answers. The top and the parts of an answer come from
+ * studentAnswers.css, choices and links from question.css.
+ */
 
-.practice-history .back-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--text-muted);
-    text-decoration: none;
-    font-size: 0.85rem;
-    margin-bottom: var(--spacing-md);
-    cursor: pointer;
-    border: none;
-    background: none;
-    padding: 0;
-}
+/* The island stands in the free half beside the card; its sea is drawn far past the picture. */
+.sp-page.pah .sp-hero > svg { inset-inline-start: 50%; inline-size: 50%; overflow: visible; }
+.sp-page.pah .assessment-kind-badge { margin-block: 6px 2px; font-size: 0.875rem; }
+.sp-page.pah .sa-about > .pah-score { margin-block-start: 12px; font-size: 1.125rem; font-weight: 600; }
+.sp-page.pah .pah-score strong { color: var(--sq-right); font-family: var(--sp-heading); font-size: 2.5rem; line-height: 1.1; }
 
-.practice-history .back-link:hover {
-    color: var(--primary-400);
+.sp-page.pah .pah-steps { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 10px; }
+.sp-page.pah .pah-steps button {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  inline-size: 46px;
+  block-size: 46px;
+  padding: 0;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  color: var(--sq-again);
+  background: var(--sq-again-soft);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.1;
+  cursor: pointer;
 }
+.sp-page.pah .pah-steps .is-right { color: var(--sq-right); background: var(--sq-right-soft); }
+.sp-page.pah .pah-steps .is-waiting { color: var(--sp-link); background: var(--sq-panel); }
 
-.history-header {
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-lg);
-    padding: var(--spacing-lg);
-    margin-bottom: var(--spacing-lg);
-}
+/* ---------- Groups ---------- */
+.sp-page.pah .pah-line { margin-block: 2px 14px; color: var(--sp-muted); }
+.sp-page.pah .pah-good { padding: 14px 20px; border-radius: 18px; color: var(--sq-right); background: var(--sq-right-soft); font-size: 1.125rem; font-weight: 700; }
 
-.history-list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-sm);
-}
+.sp-page.pah .pah-known .sa-state { font-size: 0.9375rem; }
+.sp-page.pah .pah-time { color: var(--sp-muted); font-size: 0.9375rem; }
+.sp-page.pah .sa-words { margin-block-start: 2px; font-size: 1.125rem; }
 
-.history-item {
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    padding: var(--spacing-md);
-    transition: all 0.2s ease;
-}
+/* One question to look at again */
+.sp-page.pah .pah-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.sp-page.pah .pah-card { padding: 18px clamp(16px, 2.5vw, 24px) 20px; border-radius: 24px; background: var(--sq-panel); }
+.sp-page.pah :is(.pah-card, .pah-known) { scroll-margin-block-start: calc(var(--header-height, 56px) + 16px); }
+.sp-page.pah .pah-card__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
+.sp-page.pah .pah-card h3 { margin-block: 8px 14px; font-size: 1.25rem; font-weight: 700; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
+.sp-page.pah .pah-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
 
-.history-item:hover {
-    border-color: var(--border-color-hover);
-}
+.sp-page.pah .pah-box { min-inline-size: 0; padding: 12px 18px 14px; border-radius: 18px; }
+.sp-page.pah .pah-box.is-mine { background: var(--sq-again-soft); }
+.sp-page.pah .pah-box.is-right { background: var(--sq-right-soft); }
+.sp-page.pah .pah-box.is-waiting { background: var(--sp-surface); }
+.sp-page.pah .pah-box__label { font-size: 0.9375rem; font-weight: 700; }
+.sp-page.pah .is-mine > .pah-box__label { color: var(--sq-again); }
+.sp-page.pah .is-right > .pah-box__label { color: var(--sq-right); }
+.sp-page.pah .is-waiting > .pah-box__label { color: var(--sp-link); }
+.sp-page.pah .pah-why { max-inline-size: 860px; margin-block-start: 14px; font-size: 1.0625rem; line-height: 1.55; overflow-wrap: anywhere; }
 
-.history-item.correct {
-    border-left: 3px solid var(--success-400, #34d399);
-}
+.sp-page.pah .pah-card .sq-link { margin-block-start: 6px; padding: 0; }
+.sp-page.pah .pah-card .sq-choices { gap: 8px; margin-block-start: 6px; }
+.sp-page.pah .sq-choice { flex-wrap: wrap; gap: 4px 14px; min-block-size: 52px; padding: 10px 18px; font-size: 1rem; }
+.sp-page.pah .sq-choice__text { flex: 1 1 220px; }
+.sp-page.pah .sq-choice.is-missed,
+.sp-page.pah .sq-choice.is-missed:hover { border-color: var(--sq-again); background: var(--sq-again-soft); }
+.sp-page.pah .sq-tag.is-mine { color: var(--sq-again); }
+.sp-page.pah .sq-choice.is-right .sq-tag { color: var(--sq-right); }
 
-.history-item.incorrect {
-    border-left: 3px solid var(--danger-400, #f87171);
+/* One question that is right */
+.sp-page.pah .pah-known { border-block-end: 1px solid var(--sp-line); }
+.sp-page.pah .pah-known > button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  inline-size: 100%;
+  min-block-size: 64px;
+  padding: 10px 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 }
-
-.history-item-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: var(--spacing-xs);
-}
-
-.history-item-header .attempt-num {
-    font-weight: 600;
-    font-size: 0.82rem;
-    color: var(--text-muted);
-}
-
-.history-item-header .attempt-date {
-    font-size: 0.75rem;
-    color: var(--text-muted);
-}
-
-.history-question {
-    font-size: 0.9rem;
-    margin-bottom: var(--spacing-xs);
-    line-height: 1.5;
-}
-
-.history-answers {
-    display: flex;
-    gap: var(--spacing-lg);
-    font-size: 0.82rem;
-    color: var(--text-secondary);
-}
-
-.history-answers .label {
-    font-weight: 600;
-    color: var(--text-muted);
-    font-size: 0.75rem;
-}
-
-.history-empty {
-    text-align: center;
-    padding: var(--spacing-2xl);
-    color: var(--text-muted);
-}
-
-[dir="rtl"] .practice-history .back-link svg {
-    transform: scaleX(-1);
-}
+.sp-page.pah .pah-known > button:focus-visible { outline-offset: -3px; border-radius: 12px; }
+.sp-page.pah .pah-known__words { flex: 1; min-inline-size: 0; }
+/* A long question keeps its row short until it is opened. */
+.sp-page.pah .pah-known__question { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 1.0625rem; font-weight: 700; overflow-wrap: anywhere; }
+.sp-page.pah .is-open .pah-known__question { display: block; white-space: pre-line; }
+.sp-page.pah .pah-known__arrow { flex: none; color: var(--sp-link); }
+.sp-page.pah .is-open .pah-known__arrow { transform: scaleY(-1); }
+.sp-page.pah .pah-known__body { margin-block: 2px 16px; padding: 14px 18px 16px; border-radius: 18px; background: var(--sq-panel); }
+.sp-page.pah .pah-known__body .pah-box { padding: 10px 16px 12px; border-radius: 14px; }
+.sp-page.pah .pah-known__body .pah-why { margin-block-start: 12px; }
+.sp-page.pah .pah-known__body .pah-time { margin-block-start: 8px; }

@@ -16,6 +16,15 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const localeOf = (language = '') => (language.startsWith('ar') ? 'ar-EG' : 'en-GB');
 
+/** "25 December", with the year when it is not this year. The digits are the same in both languages. */
+export const dayText = (value, language, { now = new Date(), timeZone } = {}) => {
+  const day = new Date(value);
+  const yearOf = (date) => date.toLocaleDateString('en-GB', { year: 'numeric', timeZone });
+  return day.toLocaleDateString(`${localeOf(language)}-u-nu-latn-ca-gregory`, {
+    day: 'numeric', month: 'long', timeZone, ...(yearOf(day) === yearOf(now) ? {} : { year: 'numeric' }),
+  });
+};
+
 export const PRACTICE_CATEGORY = 'practice';
 export const OTHER_CATEGORY = 'other';
 

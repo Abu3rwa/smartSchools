@@ -709,7 +709,6 @@
     "teacher": "Teacher",
     "forStudent": "For {{name}}",
     "grades": "Grades",
-    "grade": "Grade",
     "score": "{{marks}} / {{maxMarks}}",
     "classroomTitle": "Google Classroom",
     "classroomHint": "This assignment is also posted in Google Classroom.",
@@ -719,16 +718,10 @@
     "formSubmitted": "Submitted",
     "formLate": "Submitted late",
     "formNotSubmitted": "Not submitted yet",
-    "startPractice": "Start practice",
     "inAppQuizTitle": "In-app quiz",
     "inAppQuizQuestionsLabel": "Questions: {{questions}}",
     "inAppQuizMarksLabel": "Marks: {{marks}}",
-    "inAppQuizStart": "Start quiz",
-    "inAppQuizContinue": "Continue quiz",
-    "inAppQuizViewResults": "View results",
     "inAppQuizSubmitted": "Submitted — awaiting release",
-    "inAppQuizClosed": "This quiz is closed.",
-    "inAppQuizScore": "Your score: {{score}} / {{max}}",
     "inAppQuizParentsHint": "Quiz results appear here after the teacher releases them.",
     "inAppQuizParentsReleased": "Results are available in the parent portal.",
     "lessonPlans": "Linked lesson plans",
@@ -742,14 +735,89 @@
       "closed_no_late": "This assignment closed on {{date}}. Late submissions are not accepted.",
       "closed_late_allowed": "This assignment closed on {{date}}. Late submissions are accepted."
     },
-    "googleFormSync": "Last synced {{time}}",
     "googleFormAwaitingSync": "Awaiting teacher sync",
-    "googleFormSyncFailed": "Sync failed — tap to retry",
     "questionResults": "Questions and feedback",
     "questionResultsFor": "Questions and feedback: {{name}}",
     "questionResultsLoading": "Loading the questions…",
     "questionResultsFailed": "The questions could not be loaded.",
     "answerKeyHidden": "Correct answers appear after the due date, or when the teacher closes this assignment."
+  },
+  "myPage": {
+    "loading": "Opening your work...",
+    "newTab": "(opens in a new tab)",
+    "tryAgain": "Try again",
+    "action": {
+      "open": "Open quiz",
+      "start": "Start quiz",
+      "continue": "Continue quiz",
+      "practice": "Start practice"
+    },
+    "formHelp": "Use your school Google account. Press Submit at the end.",
+    "noLink": "The quiz link is not here yet. Ask your teacher.",
+    "questions_zero": "{{count}} questions",
+    "questions_one": "{{count}} question",
+    "questions_two": "{{count}} questions",
+    "questions_few": "{{count}} questions",
+    "questions_many": "{{count}} questions",
+    "questions_other": "{{count}} questions",
+    "marks_zero": "{{count}} marks",
+    "marks_one": "{{count}} mark",
+    "marks_two": "{{count}} marks",
+    "marks_few": "{{count}} marks",
+    "marks_many": "{{count}} marks",
+    "marks_other": "{{count}} marks",
+    "finish": {
+      "today": "Finish by today, {{date}}",
+      "tomorrow": "Finish by tomorrow, {{date}}",
+      "on": "Finish by {{date}}"
+    },
+    "closed": {
+      "day": "The finish day was {{date}}.",
+      "late": "You can still send your work.",
+      "quiz": "This quiz is closed.",
+      "work": "This work is closed."
+    },
+    "sentAlready": {
+      "title": "Sent it already?",
+      "text": "You don't need to do it again. Your mark will show here."
+    },
+    "sent": {
+      "title": "Your answers are in!",
+      "check": "Your teacher will check them. Your mark will show here.",
+      "release": "Your teacher will share your mark. It will show here.",
+      "failed": "We could not check them yet. Your teacher will help. You don't need to do anything.",
+      "changed": "You sent new answers. Your teacher will check them again.",
+      "late": "You sent them after the finish day."
+    },
+    "otherWork": "See my other work",
+    "mark": "Your mark:",
+    "markOf": "{{score}} of {{max}}",
+    "markOut": "Your quiz is marked.",
+    "teacherSays": "Your teacher says:",
+    "fromTeacher": "From your teacher",
+    "lessons": "Lessons for this work",
+    "answers": "Your answers",
+    "answersLoading": "Opening your answers...",
+    "answersFailed": "Your answers did not load.",
+    "keyHidden": "You will see the right answers after the finish day, or when your teacher closes this quiz.",
+    "yourAnswer": "Your answer:",
+    "rightAnswer": "Right answer:",
+    "points": "{{score}} of {{max}} marks",
+    "question": {
+      "right": "Question {{number}}: right",
+      "partly": "Question {{number}}: partly right",
+      "again": "Question {{number}}: look again",
+      "none": "Question {{number}}: no answer",
+      "waiting": "Question {{number}}: not marked yet"
+    },
+    "missing": {
+      "title": "This work is not here",
+      "text": "Your teacher may have moved it. Ask your teacher if you need help."
+    },
+    "failed": {
+      "title": "This work did not load",
+      "text": "Check your internet. Then try again."
+    }
   },
   "googleForms": {
     "title": "Google Forms",
@@ -924,11 +992,7 @@
       "bulkFailed": "{{failed}} responses could not be graded. Try again.",
       "approved": "Approved {{marks}} / {{maxMarks}} in the gradebook."
     },
-    "studentTitle": "Google Forms quiz",
-    "studentDescription": "Complete the quiz using the Google account associated with your student account.",
     "openQuiz": "Open quiz",
-    "studentSubmitted": "Your response has been recorded.",
-    "studentAwaitingSync": "After you submit, your teacher will sync the response here.",
     "errors": {
       "load": "Could not load Google Forms responses.",
       "status": "Could not check Google Forms status.",
