@@ -62,11 +62,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: var(--accent-gradient);
-    border-radius: var(--radius-lg);
-    color: white;
     margin-bottom: var(--spacing-md);
-    box-shadow: var(--shadow-glow);
 }
 
 .register-info h2 {

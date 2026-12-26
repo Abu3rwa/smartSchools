@@ -28,11 +28,7 @@ const StudentHeader = () => {
             <ImpersonationBanner />
             <header className={`student-header${isImpersonating ? ' header-impersonating' : ''}`}>
                 <Link className="student-header-brand" to="/portal/dashboard" onClick={toTop}>
-                    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
-                        <circle cx="17" cy="17" r="17" fill="#0e5a72" />
-                        <path d="M7 21c4-4 7-4 10 0 3-4 6-4 10 0v4H7z" fill="#ffffff" />
-                        <circle cx="17" cy="12" r="4.5" fill="#ffd25e" />
-                    </svg>
+                    <img src="/logo.svg" alt="" width={36} height={36} />
                     <span dir="auto">{appName}</span>
                 </Link>
 

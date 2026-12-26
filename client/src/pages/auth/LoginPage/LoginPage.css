@@ -47,15 +47,12 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: #f59e0b;
-    border-radius: 14px;
     flex-shrink: 0;
 }
 
 .brand-mark-sm {
     width: 34px;
     height: 34px;
-    border-radius: 10px;
 }
 
 .brand-wordmark {

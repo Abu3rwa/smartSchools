@@ -41,7 +41,7 @@
     line-height: 1;
 }
 
-.student-header-brand svg { flex: none; }
+.student-header-brand img { flex: none; }
 
 .student-header-nav { flex: 1; display: flex; gap: 4px; min-width: 0; }
 

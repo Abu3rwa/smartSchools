@@ -69,7 +69,7 @@ const LoginPage = () => {
                 <aside className="login-brand">
                     <div className="login-brand-top">
                         <div className="brand-mark">
-                            <img src="/logo.svg" alt="" width={40} height={40} />
+                            <img src="/logo.svg" alt="" width={52} height={52} />
                         </div>
                         <p className="brand-wordmark">{appName || t('auth:login.logo.defaultSchoolName')}</p>
                     </div>
@@ -83,7 +83,7 @@ const LoginPage = () => {
                     <div className="login-card animate-fadeIn">
                         <div className="login-card-brand">
                             <div className="brand-mark brand-mark-sm">
-                                <img src="/logo.svg" alt="" width={28} height={28} />
+                                <img src="/logo.svg" alt="" width={34} height={34} />
                             </div>
                             <span>{brandName}</span>
                         </div>

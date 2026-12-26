@@ -1,7 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="1024" height="1024">
-  <path d="M26.5 12 A5.5 5.5 0 0 1 37.5 12" fill="none" stroke="#101828" stroke-width="3.6" stroke-linecap="round"/>
-  <rect x="21" y="12.5" width="22" height="8" rx="3" fill="#101828"/>
-  <rect x="22" y="23.5" width="20" height="25" rx="9" fill="#101828"/>
-  <rect x="19" y="51" width="26" height="7" rx="2.5" fill="#101828"/>
-  <path d="M32 28.5 C35.4 33 37.6 35.6 37.6 38.6 A5.6 5.6 0 1 1 26.4 38.6 C26.4 35.6 28.6 33 32 28.5 Z" fill="#F59E0B"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>ClassHope</title>
+  <rect width="100" height="100" rx="24" fill="#0e5a72"/>
+  <g transform="translate(50 50) scale(0.94) translate(-50 -51.6)">
+  <defs><path id="p" d="M18.5 31 Q18.5 27.5 22 27.5 H24.6 Q28 27.5 28.6 31 C30.5 43 37.5 52 50 54 V68 C39.5 69.2 33 74.5 31 82 Q30 85.5 26.6 85.5 H22 Q18.5 85.5 18.5 82 Z" stroke-width="1.2" stroke-linejoin="round"/><clipPath id="left"><path d="M0 0h50v100H0z"/></clipPath></defs>
+  <g fill="#4fb4cc" stroke="#4fb4cc" transform="translate(0 3)"><use href="#p"/><use href="#p" transform="translate(100 0) scale(-1 1)"/></g><g fill="#fff" stroke="#fff"><use href="#p"/><use href="#p" transform="translate(100 0) scale(-1 1)"/></g>
+  <g clip-path="url(#left)" fill="#dce6ea" stroke="#dce6ea"><use href="#p"/></g>
+  <path d="M59.62 20.84 A11.6 11.6 0 1 0 59.62 36.36" fill="none" stroke="#ffd25e" stroke-width="8.4" stroke-linecap="round"/>
+  </g>
 </svg>
