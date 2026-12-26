@@ -176,7 +176,8 @@
     "days": "{{done}} of {{goal}} practice days this week",
     "goalMet": "You reached your goal this week. Well done!",
     "none": "No questions to practise yet",
-    "noneHelp": "Your teacher will add some soon. Come back later."
+    "noneHelp": "Your teacher will add some soon. Come back later.",
+    "about": "{{questions}}. Most are about <b>{{skill}}</b>, because you need it most."
   },
   "teacher": {
     "title": "From your teacher: {{title}}",
@@ -187,19 +188,6 @@
     "go": "Do it now",
     "goOn": "Go on"
   },
-  "path": {
-    "title": "My path",
-    "note": "Practise a skill to raise its flag. This is practice, not your grade.",
-    "region_zero": "My path, {{count}} skills",
-    "region_one": "My path, {{count}} skill",
-    "region_two": "My path, {{count}} skills",
-    "region_few": "My path, {{count}} skills",
-    "region_many": "My path, {{count}} skills",
-    "region_other": "My path, {{count}} skills",
-    "practise": "Practise {{name}}. Now: {{word}}.",
-    "more": "Let's practise this more",
-    "practiseMore": "Practise {{name}}. Now: {{word}}. Let's practise this more."
-  },
   "words": {
     "not_started": "Not started",
     "just_started": "Just started",
@@ -208,16 +196,15 @@
   },
   "goal": {
     "title": "Our class goal",
-    "line": "Your class has answered {{answered}} of {{goal}} questions this week.",
-    "met": "Your class reached its goal this week: {{answered}} questions!",
-    "short": "{{answered}} of {{goal}} questions"
+    "short": "{{answered}} of {{goal}} questions",
+    "week": "<b>{{answered}}</b> of {{goal}} questions this week",
+    "reached": "Your class reached its goal!",
+    "board": "Leaderboard"
   },
   "leaderboardLink": "See the leaderboard",
   "play": {
     "check": "Check",
-    "tryAgain": "Try again",
     "tryAgainHelp": "Look again and choose another answer.",
-    "backSoon": "You will see this one again soon.",
     "true": "True",
     "false": "False",
     "chooseOne": "Choose one answer",
@@ -230,8 +217,21 @@
     "orderHelp": "Put these in the right order",
     "moveUp": "Move up: {{text}}",
     "moveDown": "Move down: {{text}}",
-    "markWrong": "Not this one",
-    "empty": "There are no questions here."
+    "markWrong": "Not right",
+    "empty": "There are no questions here.",
+    "next": "Next",
+    "finish": "Finish",
+    "markRight": "Right",
+    "rightFirst": "Right first time!",
+    "rightNow": "Right this time!",
+    "notRightAgain": "Not right. Try again.",
+    "notRight": "Not right.",
+    "answerIs": "The answer is \"{{answer}}\".",
+    "answerTitle": "The answer is:",
+    "ask": {
+      "missingWord": "Write the missing word.",
+      "trueFalse": "Is this true or false?"
+    }
   },
   "done": {
     "title": "Practice done!",
@@ -282,6 +282,7 @@
     "promptCopied": "Prompt copied",
     "promptShown": "We couldn’t copy it for you. Select the text and copy it.",
     "reviewLabel": "Review {{title}}",
+    "showAll": "Show all",
     "waiting": "Waiting for you",
     "waitingLine": "{{problems}} to fix, {{ready}} ready",
     "goOn": "Go on",
@@ -312,7 +313,17 @@
     "showEmpty_many": "Show {{count}} standards with no questions yet",
     "showEmpty_other": "Show {{count}} standards with no questions yet",
     "questionRemoved": "Question removed. Students’ past answers stay.",
-    "confirmRemove": "Remove this question from practice? Students’ past answers stay."
+    "confirmRemove": "Remove this question from practice? Students’ past answers stay.",
+    "addFor": "Add questions for {{name}}",
+    "fromClass": "From {{name}}",
+    "missing": "Skills with no questions",
+    "missingLine_zero": "{{count}} students need {{name}}",
+    "missingLine_one": "{{count}} student needs {{name}}",
+    "missingLine_two": "{{count}} students need {{name}}",
+    "missingLine_few": "{{count}} students need {{name}}",
+    "missingLine_many": "{{count}} students need {{name}}",
+    "missingLine_other": "{{count}} students need {{name}}",
+    "missingNone": "No questions published"
   },
   "check": {
     "title": "Check your questions",
@@ -429,7 +440,8 @@
     "passage": "Passage to read (optional)",
     "hint": "Hint after a wrong first try (optional)",
     "why": "Why the answer is right (optional)",
-    "save": "Save question"
+    "save": "Save question",
+    "instruction": "Instruction (optional), for example: Choose the right word."
   },
   "school": {
     "title": "SkillPath across the school",
@@ -510,6 +522,52 @@
       "NOT_YOUR_CLASS": "This class isn’t yours for this subject.",
       "CLASS_NOT_FOUND": "This class was not found.",
       "QUESTION_CHANGED": "This question changed in another window. Try again."
-    }
+    },
+    "loadQuestions": "The questions did not load. Try again."
+  },
+  "status": {
+    "all": "All",
+    "not_yet": "Not yet",
+    "almost": "Almost",
+    "new": "New",
+    "strong": "Strong"
+  },
+  "skills": {
+    "first": "Practise these first",
+    "firstHelp": "Your lessons and quizzes show you need these skills now.",
+    "fresh_zero": "{{count}} new questions",
+    "fresh_one": "{{count}} new question",
+    "fresh_two": "{{count}} new questions",
+    "fresh_few": "{{count}} new questions",
+    "fresh_many": "{{count}} new questions",
+    "fresh_other": "{{count}} new questions",
+    "allRight": "You got them all right. Practise again to stay strong.",
+    "practise": "Practise",
+    "practiseLabel": "Practise {{name}}",
+    "all": "All my skills",
+    "seeAll": "See all questions",
+    "show": "Show skills",
+    "done": "{{done}} of {{total}} done",
+    "right": "{{right}} of {{done}} right first time",
+    "see": "See questions",
+    "seeLabel": "See questions: {{name}}",
+    "none": "No skills here."
+  },
+  "list": {
+    "title": "All questions",
+    "back": "Back to SkillPath",
+    "choose": "Choose a skill",
+    "line": "{{word}}, {{questions}}",
+    "score": "You got {{right}} of {{done}} right first time.",
+    "notTried": "You have not tried these yet.",
+    "practise": "Practise this skill",
+    "show": "Show questions",
+    "state": {
+      "again": "Try again",
+      "new": "New",
+      "right": "Right"
+    },
+    "answer": "Answer",
+    "none": "No questions here."
   }
 }

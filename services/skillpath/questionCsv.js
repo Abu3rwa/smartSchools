@@ -4,12 +4,13 @@ import { parseCsvRecords, toCsv } from '../../utils/vocabCsv.js';
 
 export const CSV_COLUMNS = Object.freeze([
     'question', 'type', 'option_1', 'option_2', 'option_3', 'option_4', 'option_5', 'option_6',
-    'answer', 'standard', 'passage', 'hint', 'explanation'
+    'answer', 'standard', 'passage', 'hint', 'explanation', 'instruction'
 ]);
 export const CSV_LIMITS = Object.freeze({ maxQuestions: 2000, maxBytes: 5 * 1024 * 1024 });
 
 const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f'];
 const QUESTION_HEADINGS = ['question', 'question_text', 'prompt'];
+const INSTRUCTION_HEADINGS = ['instruction', 'instructions'];
 const TYPE_HEADINGS = ['type', 'question_type'];
 const STANDARD_HEADINGS = ['standard', 'standard_code', 'standard_codes', 'standards'];
 const PASSAGE_HEADINGS = ['passage', 'passage_text'];
@@ -42,6 +43,14 @@ const answerByPosition = (answer, columns) => {
     return words.length > 0 && words.every(Boolean) ? words.join('|') : answer;
 };
 
+// The instruction is the first line of the question. Matching looks at letters
+// and digits only, so a question uploaded before with both on one line is
+// still the same question.
+const withInstruction = (instruction, question) => {
+    const line = instruction.replace(/\s+/g, ' ');
+    return line && question ? `${line}\n${question}` : question;
+};
+
 const rowFromRecord = (data, { positional }) => {
     const numbered = Array.from({ length: 6 }, (_, index) => text(data[`option_${index + 1}`]) || text(data[`option_${LETTERS[index]}`]));
     const columns = numbered.some(Boolean) ? numbered : text(data.options).split('|').map((part) => part.trim());
@@ -57,7 +66,7 @@ const rowFromRecord = (data, { positional }) => {
     if (more.length > 0 && options.length === 0 && answer) answer = [answer, ...more].join('~');
     return {
         type: first(data, TYPE_HEADINGS).toLowerCase(),
-        prompt: first(data, QUESTION_HEADINGS),
+        prompt: withInstruction(first(data, INSTRUCTION_HEADINGS), first(data, QUESTION_HEADINGS)),
         options,
         answer,
         standardText: first(data, STANDARD_HEADINGS).split(/[;|]/)[0].trim(),
@@ -105,9 +114,9 @@ export const parseQuestionCsv = (content) => {
 };
 
 const EXAMPLES = [
-    ['Which word is a noun?', '', 'run', 'desk', 'happy', '', '', '', 'desk', '', 'A noun names a person, place or thing.', 'Desk is a thing, so it is a noun.'],
-    ['A pronoun can take the place of a noun.', '', '', '', '', '', '', '', 'true', '', '', 'We use words like he, she and it in place of a noun.'],
-    ['The plural of child is ___.', '', '', '', '', '', '', '', 'children', '', 'This word does not end in -s.', 'Child has a special plural: children.'],
+    ['Which word is a noun?', '', 'run', 'desk', 'happy', '', '', '', 'desk', 'A noun names a person, place or thing.', 'Desk is a thing, so it is a noun.', ''],
+    ['A pronoun can take the place of a noun.', '', '', '', '', '', '', '', 'true', '', 'We use words like he, she and it in place of a noun.', ''],
+    ['The plural of child is ___.', '', '', '', '', '', '', '', 'children', 'This word does not end in -s.', 'Child has a special plural: children.', 'Write the plural form.'],
     ['Match each word to its opposite.', '', '', '', '', '', '', '', 'big::small|hot::cold|fast::slow', '', '', ''],
     ['Put the parts of a day in order.', '', '', '', '', '', '', '', 'morning > afternoon > night', '', '', '']
 ];
@@ -116,7 +125,8 @@ const EXAMPLES = [
 export const buildQuestionTemplate = (standards = []) => {
     const rows = EXAMPLES.map((example, index) => {
         const code = standards.length > 0 ? standards[index % standards.length].code : '';
-        return [...example.slice(0, 9), code, '', ...example.slice(10)];
+        // The columns after the answer: standard, passage, hint, explanation, instruction.
+        return [...example.slice(0, 9), code, '', ...example.slice(9)];
     });
     return `\uFEFF${toCsv(CSV_COLUMNS, rows)}\r\n`;
 };
@@ -130,6 +140,7 @@ export const buildQuestionPrompt = ({ subjectName, grade, standards = [], count 
     '',
     'Rules:',
     '- question, answer and standard are needed on every row. Leave type empty.',
+    '- instruction says what to do in one short sentence, like: Choose the right word. Then question holds only the sentence or text to work on. Leave instruction empty when the question is clear by itself.',
     '- standard must be one code from the list below, copied exactly. Never write a code in the question, hint or explanation.',
     '- Choices: write them in option_1 to option_6, and copy the right one into answer. If two or more are right, put | between them.',
     '- True or false: leave the options empty and write true or false in answer.',

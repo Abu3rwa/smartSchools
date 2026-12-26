@@ -3,7 +3,6 @@ import mongoose from 'mongoose';
 import Class from '../../models/Class.js';
 import GameAttempt from '../../models/GameAttempt.js';
 import GameClassSetting from '../../models/GameClassSetting.js';
-import GamePack from '../../models/GamePack.js';
 import GameProfile from '../../models/GameProfile.js';
 import GameSession from '../../models/GameSession.js';
 import Standard from '../../models/Standard.js';
@@ -14,9 +13,10 @@ import logger from '../../utils/logger.js';
 import { getStandardsToPractise } from '../studentSkillsService.js';
 import { fail } from './access.js';
 import { chooseDailyQuestions, describeChoice } from './dailySelection.js';
-import { packFitsGrades, studentClassIds } from './gradeAccess.js';
-import { cleanQuestionText, questionKeyOf } from './questionFields.js';
-import { CLASS_GOAL_PER_STUDENT, DAILY_QUESTIONS, SKILL_WORDS, SKILLS_TO_SUGGEST, skillWordRank } from './rules.js';
+import { loadClassPacks, uniqueQuestions } from './classPacks.js';
+import { studentClassIds } from './gradeAccess.js';
+import { cleanQuestionText } from './questionFields.js';
+import { CLASS_GOAL_PER_STUDENT, DAILY_QUESTIONS, SKILL_STATUS, SKILL_WORDS, SKILLS_TO_SUGGEST, skillStatusFor, skillWordRank } from './rules.js';
 import { leaderboardIsOn, loadSchoolRules } from './schoolRules.js';
 import { schoolTimeZone, thisWeek } from './schoolWeek.js';
 import { loadQuickCheckQuestions } from './seenQuestions.js';
@@ -30,36 +30,20 @@ const id = (value) => String(value?._id || value || '');
 export const classesOf = async (student, schoolId) => {
     const ids = studentClassIds(student);
     if (ids.length === 0) return [];
-    const classes = await Class.find({ _id: { $in: ids }, school: schoolId }).select('name section grade academicYear isActive createdAt').lean();
+    const classes = await Class.find({ _id: { $in: ids }, school: schoolId }).select('name section grade academicYear isActive subjects.subject createdAt').lean();
     const current = classes.filter((row) => id(row) === id(student.currentClass));
     return current.length > 0 ? current : classes.filter((row) => row.isActive !== false);
 };
 
-const loadPacks = async ({ schoolId, classes, rules, subjectId = null }) => {
-    const base = { school: schoolId, origin: 'publish', status: 'published', ...(subjectId ? { subject: subjectId } : {}) };
-    const fields = 'subject gradeLevels classIds publishedRevision.version publishedRevision.items createdAt';
-    const own = await GamePack.find({ ...base, classIds: { $in: classes.map((row) => row._id) } }).select(fields).sort({ createdAt: 1 }).lean();
-    if (rules.ownGradeOnly) return { own, others: [] };
-    // The school lets students go on to other grades: only to fill a practice
-    // their own class has too few questions for.
-    const subjects = [...new Set(own.map((pack) => id(pack.subject)))];
-    const others = await GamePack.find({ ...base, subject: subjectId || { $in: subjects }, classIds: { $nin: classes.map((row) => row._id) } })
-        .select(fields).sort({ createdAt: 1 }).lean();
-    return { own, others: others.filter((pack) => !packFitsGrades(pack, classes.map((row) => row.grade))) };
-};
-
 /** One entry per question, whatever number of files it came in. */
-const questionsOf = ({ own, others }, hidden) => {
-    const byKey = new Map();
-    const add = (pack, otherGrade) => (pack.publishedRevision?.items || []).forEach((item) => {
-        if (!item.standardId || hidden.has(cleanQuestionText(item.prompt))) return;
-        const key = questionKeyOf(item);
-        if (byKey.has(key)) return;
-        byKey.set(key, { key, item, standardId: id(item.standardId), passage: item.passage || '', pack: pack._id, subject: pack.subject, otherGrade });
+const questionsOf = ({ packs, others }, hidden) => {
+    const view = (otherGrade) => ({ key, item, pack }) => ({
+        key, item, standardId: id(item.standardId), passage: item.passage || '', pack: pack._id, subject: pack.subject, otherGrade
     });
-    own.forEach((pack) => add(pack, false));
-    others.forEach((pack) => add(pack, true));
-    return [...byKey.values()];
+    const mine = uniqueQuestions(packs);
+    const known = new Set(mine.map((question) => question.key));
+    return [...mine.map(view(false)), ...uniqueQuestions(others).filter((question) => !known.has(question.key)).map(view(true))]
+        .filter(({ item }) => item.standardId && !hidden.has(cleanQuestionText(item.prompt)));
 };
 
 const loadLastTries = async ({ schoolId, studentId, standardIds }) => {
@@ -74,8 +58,10 @@ const loadLastTries = async ({ schoolId, studentId, standardIds }) => {
 const loadPractice = async (req, student, { subjectId = null, now }) => {
     const schoolId = req.schoolId;
     const [classes, rules] = await Promise.all([classesOf(student, schoolId), loadSchoolRules(schoolId)]);
-    const [packs, hidden] = classes.length === 0 ? [{ own: [], others: [] }, new Set()] : await Promise.all([
-        loadPacks({ schoolId, classes, rules, subjectId }),
+    const [packs, hidden] = classes.length === 0 ? [{ packs: [], others: [] }, new Set()] : await Promise.all([
+        // The school may let students go on to other grades: only to fill a
+        // practice their own grade has too few questions for.
+        loadClassPacks({ schoolId, classes, subjectId, otherGrades: !rules.ownGradeOnly }),
         loadQuickCheckQuestions({ schoolId, studentId: student._id, now })
     ]);
     const questions = questionsOf(packs, hidden);
@@ -104,11 +90,64 @@ const standardsToPractise = async ({ req, student, classes, subjectId, now }) =>
             now
         })));
         const notYet = [...new Set(found.flatMap((row) => row.notYet))];
-        return { notYet, almost: [...new Set(found.flatMap((row) => row.almost))].filter((standard) => !notYet.includes(standard)) };
+        const almost = [...new Set(found.flatMap((row) => row.almost))].filter((standard) => !notYet.includes(standard));
+        const met = [...new Set(found.flatMap((row) => row.met || []))].filter((standard) => !notYet.includes(standard) && !almost.includes(standard));
+        return { notYet, almost, met };
     } catch (error) {
         logger.warn('skillpath_needs_failed', { subjectId, error: error?.message || String(error) });
-        return { notYet: [], almost: [] };
+        return { notYet: [], almost: [], met: [] };
     }
+};
+
+const classWorkOf = (standardId, { notYet, almost, met }) => {
+    if (notYet.includes(standardId)) return 'not_yet';
+    if (almost.includes(standardId)) return 'almost';
+    return met.includes(standardId) ? 'met' : null;
+};
+
+// A question the student got wrong on the newest first try comes back.
+const stateOf = (question, lastTry) => {
+    const last = lastTry.get(question.key);
+    if (!last) return 'new';
+    return last.correct ? 'right' : 'again';
+};
+
+const STATUS_ORDER = [SKILL_STATUS.NOT_YET, SKILL_STATUS.ALMOST, SKILL_STATUS.NEW, SKILL_STATUS.STRONG];
+
+/** Every skill of one subject with questions to practise, the needed ones first. */
+const skillsOf = ({ questions, standards, words, needs, lastTry }) => {
+    const order = [...needs.notYet, ...needs.almost].filter((standardId) => questions.some((question) => question.standardId === standardId));
+    const suggested = new Set(order.slice(0, SKILLS_TO_SUGGEST));
+    const placeOf = (skill) => (order.includes(skill._id) ? order.indexOf(skill._id) : order.length);
+    return standards.map((standard) => {
+        const standardId = id(standard);
+        const states = questions.filter((question) => question.standardId === standardId).map((question) => stateOf(question, lastTry));
+        const word = words.get(standardId)?.word || SKILL_WORDS.NOT_STARTED;
+        const count = (state) => states.filter((entry) => entry === state).length;
+        return {
+            _id: standardId,
+            name: studentSkillName(standard),
+            status: skillStatusFor({ classWork: classWorkOf(standardId, needs), word }),
+            word,
+            flags: skillWordRank(word),
+            practiseMore: suggested.has(standardId),
+            questions: states.length,
+            right: count('right'),
+            again: count('again'),
+            fresh: count('new')
+        };
+    })
+        .filter((skill) => skill.questions > 0)
+        .sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || placeOf(a) - placeOf(b) || a.name.localeCompare(b.name));
+};
+
+// The one skill most of a practice is about, when the student needs it.
+const focusOf = (chosen, needs, standards) => {
+    const counts = new Map();
+    chosen.forEach((question) => counts.set(question.standardId, (counts.get(question.standardId) || 0) + 1));
+    const [standardId, count] = [...counts].sort((a, b) => b[1] - a[1])[0] || [];
+    if (!standardId || count * 2 <= chosen.length || ![...needs.notYet, ...needs.almost].includes(standardId)) return '';
+    return studentSkillName(standards.find((standard) => id(standard) === standardId));
 };
 
 /* ------------------------------------------------------------------ */
@@ -153,33 +192,20 @@ export const studentToday = async (req, student, { now = new Date() } = {}) => {
         const subjectId = id(subject);
         const mine = questions.filter((question) => id(question.subject) === subjectId);
         const own = mine.filter((question) => !question.otherGrade);
-        const ownStandards = standards.filter((standard) => own.some((question) => question.standardId === id(standard)));
         const needs = await standardsToPractise({ req, student, classes, subjectId, now });
-        const chosen = chooseDailyQuestions({ questions: mine, lastTry, ...needs, now, rng: () => 0.5 });
-        const order = [...needs.notYet, ...needs.almost].filter((standardId) => ownStandards.some((standard) => id(standard) === standardId));
-        const suggested = new Set(order.slice(0, SKILLS_TO_SUGGEST));
-        const placeOf = (skill) => (order.includes(skill._id) ? order.indexOf(skill._id) : order.length);
+        const chosen = chooseDailyQuestions({ questions: mine, lastTry, notYet: needs.notYet, almost: needs.almost, now, rng: () => 0.5 });
         const resumed = open.find((session) => id(session.subject) === subjectId && !session.focusStandard);
-        const lastPractisedAt = ownStandards.map((standard) => words.get(id(standard))?.lastPractisedAt).filter(Boolean)
+        const lastPractisedAt = [...new Set(own.map((question) => question.standardId))]
+            .map((standardId) => words.get(standardId)?.lastPractisedAt).filter(Boolean)
             .sort((a, b) => new Date(b) - new Date(a))[0] || null;
         return {
             _id: subjectId,
             name: subject.name,
             nameAr: subject.nameAr || '',
             lastPractisedAt,
-            practice: describeChoice(chosen, lastTry),
+            practice: { ...describeChoice(chosen, lastTry), focus: focusOf(chosen, needs, standards) },
             openSession: resumed ? { _id: id(resumed), answered: resumed.answeredCount, total: resumed.items.length } : null,
-            skills: ownStandards.map((standard) => {
-                const word = words.get(id(standard))?.word || SKILL_WORDS.NOT_STARTED;
-                return {
-                    _id: id(standard),
-                    name: studentSkillName(standard),
-                    word,
-                    flags: skillWordRank(word),
-                    practiseMore: suggested.has(id(standard)),
-                    questions: own.filter((question) => question.standardId === id(standard)).length
-                };
-            }).sort((a, b) => placeOf(a) - placeOf(b))
+            skills: skillsOf({ questions: own, standards, words, needs, lastTry })
         };
     }));
     // The subject practised least recently comes first.
@@ -197,26 +223,57 @@ export const studentToday = async (req, student, { now = new Date() } = {}) => {
     };
 };
 
+/**
+ * Every question of one subject, for the page where a student looks through
+ * them. Only the words of the question leave the server: no answer, no choice
+ * marked as right, no hint and no explanation.
+ */
+export const studentQuestions = async (req, student, { subjectId } = {}, { now = new Date() } = {}) => {
+    if (subjectId && !mongoose.isValidObjectId(subjectId)) fail(400, 'CHOOSE_SUBJECT', 'Choose a subject first.');
+    const { classes, questions: found, standards, lastTry } = await loadPractice(req, student, { now });
+    const all = found.filter((question) => !question.otherGrade);
+    const subjects = await Subject.find({ _id: { $in: [...new Set(all.map((question) => id(question.subject)))] } }).select('name nameAr').lean();
+    subjects.sort((a, b) => a.name.localeCompare(b.name));
+    const chosen = subjects.find((subject) => id(subject) === String(subjectId || '')) || subjects[0] || null;
+    const questions = all.filter((question) => id(question.subject) === id(chosen));
+    const [needs, words] = await Promise.all([
+        chosen ? standardsToPractise({ req, student, classes, subjectId: id(chosen), now }) : { notYet: [], almost: [], met: [] },
+        loadSkillWords({ schoolId: req.schoolId, studentId: student._id, standardIds: [...new Set(questions.map((question) => question.standardId))] })
+    ]);
+    return {
+        subjects: subjects.map((subject) => ({ _id: id(subject), name: subject.name, nameAr: subject.nameAr || '' })),
+        subjectId: id(chosen),
+        skills: skillsOf({ questions, standards, words, needs, lastTry }),
+        questions: questions.map((question) => ({
+            key: question.key, skillId: question.standardId, prompt: question.item.prompt, state: stateOf(question, lastTry)
+        }))
+    };
+};
+
 /* ------------------------------------------------------------------ */
 /* Starting                                                            */
 /* ------------------------------------------------------------------ */
 
-/** Opens today's practice, or the one already open. */
-export const startDailyPractice = async (req, student, { subjectId, standardId } = {}, { now = new Date(), rng = Math.random } = {}) => {
+/** Opens today's practice, one skill or one question, or the one already open. */
+export const startDailyPractice = async (req, student, { subjectId, standardId, questionKey } = {}, { now = new Date(), rng = Math.random } = {}) => {
     if (!mongoose.isValidObjectId(subjectId)) fail(400, 'CHOOSE_SUBJECT', 'Choose a subject first.');
     if (standardId && !mongoose.isValidObjectId(standardId)) fail(400, 'STANDARD_NOT_FOUND', 'Choose a skill from the list.');
-    const openKey = standardId ? `skill:${standardId}` : `daily:${subjectId}`;
+    if (questionKey && !/^[0-9a-f]{24}$/.test(String(questionKey))) fail(404, 'QUESTION_NOT_FOUND', 'This question was not found.');
+    let openKey = standardId ? `skill:${standardId}` : `daily:${subjectId}`;
+    if (questionKey) openKey = `question:${questionKey}`;
     const findOpen = () => GameSession.findOne({ school: req.schoolId, student: student._id, openKey });
     const open = await findOpen();
     if (open) return { session: open, resumed: true };
 
     const { classes, questions, lastTry } = await loadPractice(req, student, { subjectId, now });
-    const usable = questions.filter((question) => !standardId || question.standardId === String(standardId));
+    const usable = questions.filter((question) => (questionKey
+        ? question.key === String(questionKey)
+        : !standardId || question.standardId === String(standardId)));
     // The page only offers what the class has; an id from elsewhere finds nothing.
     if (!usable.some((question) => !question.otherGrade)) fail(404, 'NO_QUESTIONS', 'There are no questions to practise yet.');
-    // One chosen skill needs no other choice.
-    const needs = standardId ? {} : await standardsToPractise({ req, student, classes, subjectId, now });
-    const chosen = chooseDailyQuestions({ questions: usable, lastTry, ...needs, now, rng });
+    // One chosen skill or question needs no other choice.
+    const needs = standardId || questionKey ? {} : await standardsToPractise({ req, student, classes, subjectId, now });
+    const chosen = chooseDailyQuestions({ questions: usable, lastTry, notYet: needs.notYet, almost: needs.almost, now, rng });
     const words = await loadSkillWords({ schoolId: req.schoolId, studentId: student._id, standardIds: [...new Set(chosen.map((question) => question.standardId))] });
 
     try {
@@ -227,7 +284,7 @@ export const startDailyPractice = async (req, student, { subjectId, standardId }
             showAnswersAfter: false,
             subject: subjectId,
             classId: classes[0]?._id || null,
-            focusStandard: standardId || null,
+            focusStandard: questionKey ? chosen[0].standardId : standardId || null,
             openKey,
             wordsAtStart: [...new Set(chosen.map((question) => question.standardId))]
                 .map((standard) => ({ standard, word: words.get(standard)?.word || SKILL_WORDS.NOT_STARTED })),

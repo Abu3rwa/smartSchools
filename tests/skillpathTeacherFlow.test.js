@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import Class from '../models/Class.js';
 import GameAttempt from '../models/GameAttempt.js';
 import GamePack from '../models/GamePack.js';
 import SkillpathDraft from '../models/SkillpathDraft.js';
@@ -8,6 +9,7 @@ import {
     publishedQuestions, teachHome, teachingClasses, teachPrompt, updateDraftRow, updatePublishedQuestion
 } from '../controllers/skillpathTeacherController.js';
 import { listPacks } from '../controllers/languageGameTeacherController.js';
+import { missingSkills } from '../services/skillpath/teacherHomeService.js';
 import { CSV_COLUMNS } from '../services/skillpath/questionCsv.js';
 import { call, id } from './helpers/memoryDb.js';
 import { createSkillpathSchool } from './helpers/skillpathSchool.js';
@@ -209,4 +211,41 @@ test('the hidden containers never show in the old pack list', async () => {
     await publish(draft._id);
     const res = await call(listPacks, school.teacher());
     assert.equal(res.body.data.packs.length, 0);
+});
+
+const secondSection = () => {
+    const section = id();
+    db.seedRaw(Class, { _id: section, school: ids.school, name: '5-R', grade: 5, academicYear: '2026-2027', isActive: true, subjects: [{ subject: ids.ela, teacher: ids.otherTeacher }] });
+    return section;
+};
+
+test('both sections of a grade see and count the same published questions', async () => {
+    school.reset();
+    const section = secondSection();
+    const { draft } = (await drop()).body.data;
+    await publish(draft._id);
+    const other = { classId: String(section), subjectId: String(ids.ela) };
+    const counts = async (as, query) => (await call(teachHome, as({ query }))).body.data.standards.map((row) => [row.name, row.questions]);
+    assert.deepEqual(await counts(school.otherTeacher, other), await counts(school.teacher, scope));
+    const list = (await call(publishedQuestions, school.otherTeacher({ query: { ...other, standardId: String(ids.verbs) } }))).body.data.questions;
+    assert.deepEqual(list.map((row) => [row.fromClass, row.canChange]), [['5-Z', false]]);
+    // The same file dropped by the other section has nothing new.
+    const twice = (await call(createDraft, school.otherTeacher({ body: { ...other, content: MIXED, fileName: 'nouns.csv' } }))).body.data.draft;
+    assert.equal(twice.ready.length, 0);
+});
+
+test('skills students need without any question are named, most needed first', async () => {
+    school.reset();
+    const { draft } = (await drop()).body.data;
+    await publish(draft._id);
+    const cell = (standard, student, status) => ({ standardId: String(standard), studentId: String(student), teachingStatus: { rule: { state: 'scored', status } } });
+    const [a, b, c] = school.students.map((student) => student._id);
+    const results = { getClassResults: async () => ({ cells: [
+        cell(ids.commas, a, 'not_yet'), cell(ids.commas, b, 'approaching'), cell(ids.commas, c, 'met'), cell(ids.commas, id(), 'not_yet'), cell(ids.nouns, a, 'not_yet')
+    ] }) };
+    const found = await missingSkills(school.teacher(), scope, { results });
+    assert.deepEqual(found.map((row) => [row.name, row.students]), [['Commas in a list', 2]]);
+    const { prompt } = (await call(teachPrompt, school.teacher({ query: { ...scope, standardId: found[0]._id } }))).body.data;
+    assert.deepEqual([prompt.includes('DEMO.5.C.1'), prompt.includes('DEMO.5.N.1')], [true, false]);
+    await assert.rejects(missingSkills(school.otherTeacher(), scope, { results }));
 });

@@ -24,11 +24,22 @@ export const rightChoices = (type, options, answer) => {
 // A choice that holds the sign between two answers is named by its letter.
 const nameOf = (options, index) => (options[index].includes("|") ? LETTERS[index] : clean(options[index]));
 
+// The first line of a question is its instruction, when there is more than one.
+const instructionOf = (prompt) => {
+  const text = clean(prompt);
+  const end = text.indexOf("\n");
+  return end === -1 ? { instruction: "", prompt: text } : { instruction: clean(text.slice(0, end)), prompt: clean(text.slice(end)) };
+};
+const withInstruction = ({ instruction, prompt }) => {
+  const line = clean(instruction).replace(/\s+/g, " ");
+  return line && clean(prompt) ? `${line}\n${clean(prompt)}` : clean(prompt);
+};
+
 export const openForm = (question) => {
   const options = (question.options || []).map(String);
   return {
     type: question.type || "",
-    prompt: question.prompt || "",
+    ...instructionOf(question.prompt),
     options,
     right: rightChoices(question.type, options, question.answer),
     answer: question.answer || "",
@@ -42,7 +53,7 @@ export const openForm = (question) => {
 export const fieldsOf = (form) => {
   const base = {
     type: form.type,
-    prompt: clean(form.prompt),
+    prompt: withInstruction(form),
     passage: clean(form.passage),
     hint: clean(form.hint),
     explanation: clean(form.explanation)

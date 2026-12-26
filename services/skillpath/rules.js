@@ -37,6 +37,20 @@ export const skillWordFor = (recent = []) => {
     return SKILL_WORDS.JUST_STARTED;
 };
 
+// What a student sees next to a skill. Class work always wins over practice.
+export const SKILL_STATUS = Object.freeze({ NOT_YET: 'not_yet', ALMOST: 'almost', STRONG: 'strong', NEW: 'new' });
+
+/**
+ * classWork: 'not_yet', 'almost', 'met', or nothing when no released class work
+ * is about the skill. word: the practice word of the skill.
+ */
+export const skillStatusFor = ({ classWork = null, word = SKILL_WORDS.NOT_STARTED } = {}) => {
+    if (classWork === 'not_yet') return SKILL_STATUS.NOT_YET;
+    if (classWork === 'almost') return SKILL_STATUS.ALMOST;
+    if (classWork === 'met' || word === SKILL_WORDS.STRONG) return SKILL_STATUS.STRONG;
+    return word === SKILL_WORDS.NOT_STARTED ? SKILL_STATUS.NEW : SKILL_STATUS.ALMOST;
+};
+
 export const percentRight = (right, answered) => (
     answered >= MIN_ANSWERS_FOR_PERCENT ? Math.round((right / answered) * 100) : null
 );

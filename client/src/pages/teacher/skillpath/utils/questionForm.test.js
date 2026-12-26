@@ -55,3 +55,12 @@ test("the answer reads as words", () => {
   assert.equal(answerWords({ type: "matching", answer: "go::went|see::saw" }, t), "go = went, see = saw");
   assert.equal(answerWords({ type: "fill_in_blank", answer: "colour~color" }, t), "colour / color");
 });
+
+test("the instruction has its own box and is saved as the first line", () => {
+  const form = openForm({ ...choice, prompt: "Choose the right word.\nShe ___ home." });
+  assert.deepEqual([form.instruction, form.prompt], ["Choose the right word.", "She ___ home."]);
+  assert.equal(fieldsOf(form).prompt, "Choose the right word.\nShe ___ home.");
+  assert.equal(fieldsOf({ ...form, instruction: " " }).prompt, "She ___ home.");
+  // An old question is not changed by opening and saving it.
+  assert.deepEqual([openForm(choice).instruction, fieldsOf(openForm(choice)).prompt], ["", "Pick one."]);
+});

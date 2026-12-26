@@ -7,6 +7,7 @@ const skillpathService = {
   // Teachers
   getTeachingClasses: () => read(api.get(`${BASE}/teach/classes`)),
   getTeacherHome: (params) => read(api.get(`${BASE}/teach/home`, { params })),
+  getMissingSkills: (params) => read(api.get(`${BASE}/teach/missing-skills`, { params })),
   getPrompt: (params) => read(api.get(`${BASE}/teach/prompt`, { params })),
   downloadTemplate: async (params) => (
     await api.get(`${BASE}/teach/template`, { params, responseType: "blob" })
@@ -26,6 +27,7 @@ const skillpathService = {
   updateSchoolRules: (payload) => read(api.patch(`${BASE}/school/rules`, payload)),
 
   // Students
+  getStudentQuestions: (params) => read(api.get(`${BASE}/student/questions`, { params })),
   getToday: () => read(api.get(`${BASE}/student/today`)),
   startToday: (payload) => read(api.post(`${BASE}/student/today`, payload)),
   getSession: (id) => read(api.get(`${BASE}/student/sessions/${id}`)),

@@ -6,11 +6,13 @@ import { useFeatureNamespaces } from "../../../i18n/useFeatureNamespaces";
 import skillpathService from "../../../services/skillpathService";
 import { skillpathError } from "../../skillpath/utils/skillpathErrors";
 import AddQuestions from "./components/AddQuestions";
+import MissingSkills from "./components/MissingSkills";
 import StandardsTable from "./components/StandardsTable";
 import { classLabel, pickScope, readLast, rememberLast } from "./utils/teachingScope";
 import "../../../styles/greenPages.css";
 import "./skillpathTeacher.css";
 
+const WAITING_SHOWN = 4;
 const checkPath = (draftId) => `/portal/skillpath-studio/check/${draftId}`;
 
 const SkillPathTeacherPage = () => {
@@ -21,6 +23,9 @@ const SkillPathTeacherPage = () => {
   const [params, setParams] = useSearchParams();
   const [classes, setClasses] = useState(null);
   const [home, setHome] = useState(null);
+  const [missing, setMissing] = useState([]);
+  const [skill, setSkill] = useState(null);
+  const [allWaiting, setAllWaiting] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
 
@@ -48,10 +53,17 @@ const SkillPathTeacherPage = () => {
     let current = true;
     rememberLast({ classId, subjectId });
     setHome(null);
+    setMissing([]);
+    setSkill(null);
+    setAllWaiting(false);
     setError("");
     loadHome()
       .then((data) => { if (current) setHome(data); })
       .catch((failure) => { if (current) setError(skillpathError(t, i18n, failure, "errors.loadTeach")); });
+    // An extra: the page works the same without it.
+    skillpathService.getMissingSkills({ classId, subjectId })
+      .then((data) => { if (current) setMissing(data.skills); })
+      .catch(() => {});
     return () => { current = false; };
   }, [classId, subjectId, loadHome, attempt, t, i18n]);
 
@@ -101,7 +113,7 @@ const SkillPathTeacherPage = () => {
             <section className="spt-card" aria-labelledby="spt-waiting">
               <h2 id="spt-waiting">{t("teach.waiting")}</h2>
               <ul className="spt-list">
-                {home.waiting.map((draft) => (
+                {(allWaiting ? home.waiting : home.waiting.slice(0, WAITING_SHOWN)).map((draft) => (
                   <li key={draft._id}>
                     <div>
                       <div className="spt-strong" dir="auto">{draft.title}</div>
@@ -111,11 +123,16 @@ const SkillPathTeacherPage = () => {
                   </li>
                 ))}
               </ul>
+              {!allWaiting && home.waiting.length > WAITING_SHOWN ? (
+                <button type="button" className="spt-text-button" onClick={() => setAllWaiting(true)}>{t("teach.showAll")}</button>
+              ) : null}
             </section>
           ) : null}
+          <MissingSkills skills={missing} onAdd={(chosen) => setSkill({ ...chosen })} t={t} />
           <AddQuestions
-            key={`${classId}:${subjectId}`}
+            key={`${classId}:${subjectId}:${skill?._id || ""}`}
             scope={scope}
+            skill={skill}
             disabled={!home || noStandards}
             onAdded={(draft, reopened) => navigate(checkPath(draft._id), { state: { reopened } })}
             t={t}

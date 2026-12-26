@@ -13,10 +13,11 @@ import Standard from '../models/Standard.js';
 import StandardAssignment from '../models/StandardAssignment.js';
 import StandardQuestionPool from '../models/StandardQuestionPool.js';
 import StandardTeacherCheck from '../models/StandardTeacherCheck.js';
-import { answerSession, completeSession, getHome, getSession, getToday, startToday } from '../controllers/languageGameStudentController.js';
+import { answerSession, completeSession, getHome, getQuestions, getSession, getToday, startToday } from '../controllers/languageGameStudentController.js';
 import { chooseDailyQuestions, describeChoice } from '../services/skillpath/dailySelection.js';
 import { questionKeyOf } from '../services/skillpath/questionFields.js';
-import { skillWordFor } from '../services/skillpath/rules.js';
+import Class from '../models/Class.js';
+import { skillStatusFor, skillWordFor } from '../services/skillpath/rules.js';
 import { call, id } from './helpers/memoryDb.js';
 import { createSkillpathSchool } from './helpers/skillpathSchool.js';
 
@@ -263,7 +264,10 @@ test('what the student needs leads, without units, and the subject practised lea
     let home = (await call(getToday, as())).body.data;
     const english = home.subjects.find((row) => row._id === ELA);
     assert.deepEqual(english.skills.map((row) => [row.name, row.practiseMore]), [['Past tense verbs', true], ['Commas in a list', true], ['Nouns', false]]);
-    assert.equal(/not_yet|percent|almost/i.test(JSON.stringify(english)), false);
+    // Students now see the four status words, but still no percent and no level.
+    assert.deepEqual(english.skills.map((row) => row.status), ['not_yet', 'almost', 'strong']);
+    assert.equal(/percent|approaching|level/i.test(JSON.stringify(english)), false);
+    assert.equal(english.practice.focus, '');
     const { session } = (await start()).body.data;
     assert.equal(session.items.filter((entry) => entry.skillName === 'Past tense verbs').length, 4);
     await answerItem(session, session.items[0], true);
@@ -332,4 +336,63 @@ test('the same question in two files is asked once', async () => {
     assert.equal(session.items.length, 8);
     assert.equal(new Set(session.items.map((entry) => entry.externalId)).size, 8);
     assert.equal(session.items.some((entry) => entry.externalId === questionKeyOf(item(1, ids.nouns))), true);
+});
+
+/* ---------------- statuses, all questions, sharing ---------------- */
+
+test('class work decides the status; practice only counts without it', () => {
+    const status = (classWork, word) => skillStatusFor({ classWork, word });
+    for (const word of ['not_started', 'just_started', 'getting_stronger', 'strong']) {
+        assert.deepEqual([status('not_yet', word), status('almost', word), status('met', word)], ['not_yet', 'almost', 'strong'], word);
+    }
+    assert.deepEqual(['not_started', 'just_started', 'getting_stronger', 'strong'].map((word) => status(null, word)), ['new', 'almost', 'almost', 'strong']);
+});
+
+test('a skill shows only with a question to practise, with its real numbers', async () => {
+    await setUp(pack([...range(1, 4, ids.nouns), ...range(5, 6, ids.verbs)]));
+    db.seedRaw(StandardTeacherCheck, check(ids.commas, 25));
+    const { session } = (await start({ subjectId: ELA, standardId: String(ids.nouns) })).body.data;
+    await answerItem(session, session.items[0], true);
+    await answerItem(session, session.items[1], false);
+    const [english] = (await call(getToday, as())).body.data.subjects;
+    // Commas is "Not yet" in class work, but has nothing to practise.
+    const rows = english.skills.map(({ name, status, questions, right, again, fresh }) => [name, status, questions, right, again, fresh]);
+    assert.deepEqual(rows, [['Nouns', 'almost', 4, 1, 1, 2], ['Past tense verbs', 'new', 2, 0, 0, 2]]);
+});
+
+test('all questions are listed with their state and no answer, hint or explanation', async () => {
+    await setUp(pack([...range(1, 4, ids.nouns), ...range(5, 6, ids.verbs)]));
+    const quick = id();
+    db.seedRaw(StandardAssignment, { _id: quick, school: ids.school, students: [students[0]._id], isActive: true, practiceConfig: { sessionType: 'assessment' }, gradebookCategory: null, createdAt: new Date() });
+    db.seedRaw(StandardQuestionPool, { _id: id(), school: ids.school, assignment: quick, questions: [{ questionText: 'Question 6?' }] });
+    const { session } = (await start({ subjectId: ELA, standardId: String(ids.nouns) })).body.data;
+    await answerItem(session, session.items[0], true);
+    await answerItem(session, session.items[1], false);
+    const { data } = (await call(getQuestions, as({ query: { subjectId: ELA } }))).body;
+    assert.deepEqual(leaks(data), []);
+    assert.equal(JSON.stringify(data).includes('DEMO'), false);
+    assert.deepEqual(Object.keys(data.questions[0]).sort(), ['key', 'prompt', 'skillId', 'state']);
+    assert.equal(data.questions.length, 5);
+    const stateOf = (prompt) => data.questions.find((row) => row.prompt === prompt)?.state;
+    assert.deepEqual([stateOf(session.items[0].prompt), stateOf(session.items[1].prompt), stateOf('Question 5?'), stateOf('Question 6?')], ['right', 'again', 'new', undefined]);
+});
+
+test('one question from the list opens alone, and only when the student has it', async () => {
+    await setUp(pack(range(1, 4, ids.nouns)), pack(range(50, 51, ids.gradeThree), { classIds: [ids.three], gradeLevels: ['3'] }));
+    const wanted = questionKeyOf(item(3, ids.nouns));
+    const { session } = (await start({ subjectId: ELA, questionKey: wanted })).body.data;
+    assert.deepEqual(session.items.map((entry) => entry.prompt), ['Question 3?']);
+    assert.equal((await start({ subjectId: ELA, questionKey: questionKeyOf(item(50, ids.gradeThree)) })).statusCode, 404);
+    assert.equal((await start({ subjectId: ELA, questionKey: 'x' })).statusCode, 404);
+});
+
+test('sections of one grade share their questions, and a question in both is shown once', async () => {
+    const other = id();
+    await setUp(pack(range(1, 3, ids.nouns)), pack(range(3, 6, ids.nouns), { classIds: [other] }), pack(range(70, 75, ids.gradeThree), { classIds: [ids.three], gradeLevels: ['3'] }));
+    db.seedRaw(Class, { _id: other, school: ids.school, name: '5-R', grade: 5, academicYear: '2026-2027', isActive: true, subjects: [{ subject: ids.ela, teacher: ids.otherTeacher }] });
+    const prompts = async () => (await call(getQuestions, as({ query: {} }))).body.data.questions.map((row) => row.prompt).sort();
+    const shared = [1, 2, 3, 4, 5, 6].map((number) => `Question ${number}?`);
+    assert.deepEqual(await prompts(), shared);
+    db.rows(GamePack).forEach((row) => { if (String(row.classIds[0]) === String(ids.five)) row.classIds = [other]; });
+    assert.deepEqual(await prompts(), shared);
 });

@@ -12,6 +12,7 @@ import {
 import {
     editPublishedQuestion,
     listPublishedQuestions,
+    missingSkills,
     removePublishedQuestion,
     teacherHome
 } from '../services/skillpath/teacherHomeService.js';
@@ -36,10 +37,15 @@ export const teachingClasses = answer(async (req, res) => send(res, { classes: a
 
 export const teachHome = answer(async (req, res) => send(res, await teacherHome(req, req.query)));
 
+export const teachMissingSkills = answer(async (req, res) => send(res, { skills: await missingSkills(req, req.query) }));
+
 export const teachPrompt = answer(async (req, res) => {
     const { classDoc, subject } = await requireTeaching(req, req.query.classId, req.query.subjectId);
     const standards = await listStandards({ schoolId: req.schoolId, subjectId: subject._id, grade: classDoc.grade });
-    send(res, { prompt: buildQuestionPrompt({ subjectName: subject.name, grade: classDoc.grade, standards }), standards: standards.length });
+    // One skill without questions gets a prompt about that skill only.
+    const wanted = standards.filter((standard) => String(standard._id) === String(req.query.standardId || ''));
+    const about = wanted.length > 0 ? wanted : standards;
+    send(res, { prompt: buildQuestionPrompt({ subjectName: subject.name, grade: classDoc.grade, standards: about, count: wanted.length > 0 ? 10 : 20 }), standards: about.length });
 });
 
 export const teachTemplate = answer(async (req, res) => {

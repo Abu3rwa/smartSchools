@@ -91,7 +91,6 @@
 .sq-choice__text { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
 .sq-choice.is-on { border-color: var(--sp-brand); background: var(--sp-track); }
 .sq-choice.is-on .sq-choice__mark { color: var(--sp-on-brand); background: var(--sp-brand); box-shadow: 0 0 0 3px var(--sp-surface); }
-.sq-choice.is-missed { border-style: dashed; background: var(--sq-panel); cursor: default; }
 .sq-choice.is-right { border-color: var(--sq-right); background: var(--sq-right-soft); }
 .sq-choice.is-still { cursor: default; }
 .sq-choice.is-still:not(.is-right):hover { border-color: var(--sp-field-line); }

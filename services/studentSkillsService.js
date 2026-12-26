@@ -299,8 +299,8 @@ export const createStudentSkillsService = ({
             return status === 'not_yet' && Number(basis.percent) >= (Number(policy?.developingPercent) || 50) ? 'approaching' : status;
         };
         const statuses = worked.map((standard) => [toId(standard), statusOf(standard)]);
-        const idsWith = (wanted) => statuses.filter(([, status]) => status === wanted).map(([id]) => id);
-        return { notYet: idsWith('not_yet'), almost: idsWith('approaching') };
+        const idsWith = (...wanted) => statuses.filter(([, status]) => wanted.includes(status)).map(([id]) => id);
+        return { notYet: idsWith('not_yet'), almost: idsWith('approaching'), met: idsWith('met', 'meets', 'exceeds') };
     };
 
     return { getMySkills, getStandardsToPractise };

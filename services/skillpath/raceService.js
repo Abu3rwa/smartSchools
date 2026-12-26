@@ -2,7 +2,6 @@
 // worked out here, and only the rows the page shows leave the server.
 import mongoose from 'mongoose';
 import GameClassSetting from '../../models/GameClassSetting.js';
-import GamePack from '../../models/GamePack.js';
 import GameProfile from '../../models/GameProfile.js';
 import GameRewardEvent from '../../models/GameRewardEvent.js';
 import GameTeacherReward from '../../models/GameTeacherReward.js';
@@ -20,6 +19,7 @@ import {
     windowBoundsFor
 } from '../languageGameLeaderboard.js';
 import { XP_DAILY_SUBJECT_CAP, XP_RULES } from '../languageGameScoring.js';
+import { classHasQuestions } from './classPacks.js';
 import { leaderboardIsOn, loadSchoolRules } from './schoolRules.js';
 import { schoolTimeZone } from './schoolWeek.js';
 import { classesOf, classGoalFor, weekView } from './todayService.js';
@@ -144,11 +144,7 @@ export const studentRace = async (req, student, { now = new Date() } = {}) => {
     const [points, profile, questions, reward, goal] = await Promise.all([
         loadWeekPoints({ schoolId, classId: classDoc._id, bounds }),
         GameProfile.findOne({ student: student._id }).select('practiceDays weeklyGoalDays streakWeeks').lean(),
-        GamePack.exists({
-            school: schoolId, origin: 'publish', status: 'published',
-            classIds: { $in: classes.map((row) => row._id) },
-            'publishedRevision.items': { $elemMatch: { standardId: { $ne: null } } }
-        }),
+        classHasQuestions({ schoolId, classes }),
         GameTeacherReward.findOne({ school: schoolId, student: student._id }).select('note createdAt').sort({ createdAt: -1 }).lean(),
         rules.classGoal ? classGoalFor({ schoolId, classDoc, now }) : null,
         settleLastWeek({ schoolId, classId: classDoc._id, bounds, now, timeZone })
@@ -171,7 +167,7 @@ export const studentRace = async (req, student, { now = new Date() } = {}) => {
         className,
         place: rows.find((row) => row.me)?.place || null,
         next: nextStep(ranked, me),
-        canPractice: Boolean(questions),
+        canPractice: questions,
         week: await weekView(profile, now),
         reward: reward ? { note: reward.note, givenAt: reward.createdAt } : null,
         rows,

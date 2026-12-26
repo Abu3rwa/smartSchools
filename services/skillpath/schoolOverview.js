@@ -13,6 +13,7 @@ import {
     updateSchoolAcademicExcellenceSettings
 } from '../academicExcellenceSettingsService.js';
 import { fail } from './access.js';
+import { countByStandard, packIsForClass, uniqueQuestions } from './classPacks.js';
 import { ENOUGH_QUESTIONS } from './rules.js';
 import { leaderboardIsOn, loadSchoolRules } from './schoolRules.js';
 import { thisWeek } from './schoolWeek.js';
@@ -70,8 +71,8 @@ export const schoolOverview = async (req) => {
     const week = await thisWeek();
     const [students, packs, standards, rules] = await Promise.all([
         Student.find({ school: req.schoolId, status: 'active', currentClass: { $in: classIds } }).select('_id currentClass').lean(),
-        GamePack.find({ school: req.schoolId, origin: 'publish', status: 'published', classIds: { $in: classIds } })
-            .select('classIds subject publishedRevision.items.standardId').lean(),
+        GamePack.find({ school: req.schoolId, origin: 'publish', status: 'published' })
+            .select('classIds gradeLevels subject publishedRevision.items').lean(),
         Standard.find({ school: req.schoolId, isActive: { $ne: false } }).select('subject gradeLevel category').lean(),
         schoolRulesView(req, classes)
     ]);
@@ -84,11 +85,8 @@ export const schoolOverview = async (req) => {
         enoughQuestions: ENOUGH_QUESTIONS,
         rules,
         classes: classes.map((classDoc) => {
-            const own = packs.filter((pack) => (pack.classIds || []).map(String).includes(id(classDoc)));
-            const counts = new Map();
-            own.forEach((pack) => (pack.publishedRevision?.items || []).forEach((item) => {
-                counts.set(id(item.standardId), (counts.get(id(item.standardId)) || 0) + 1);
-            }));
+            const own = packs.filter((pack) => packIsForClass(pack, classDoc));
+            const counts = countByStandard(uniqueQuestions(own));
             // A subject counts once its teacher has published something in it.
             const subjects = new Set(own.map((pack) => id(pack.subject)));
             const taught = standards.filter((standard) => subjects.has(id(standard.subject)) && Number(standard.gradeLevel) === Number(classDoc.grade)

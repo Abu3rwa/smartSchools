@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { Trans } from "react-i18next";
-import FeedbackCard from "../../../../components/student/question/FeedbackCard";
 import { IslandScene } from "../../../../components/student/question/Scenes";
 import Flags from "./Flags";
 
@@ -21,7 +20,7 @@ const SkillGrowth = ({ skill, t }) => (
 );
 
 /** What the student did. The points are the ones the race page counts. */
-const PracticeDone = ({ daily, data, last, onMore, startingMore, t }) => {
+const PracticeDone = ({ daily, data, onMore, startingMore, t }) => {
   const heading = useRef(null);
   useEffect(() => { heading.current?.focus(); }, []);
 
@@ -40,7 +39,6 @@ const PracticeDone = ({ daily, data, last, onMore, startingMore, t }) => {
     <div className="skp-done">
       <div className="skp-done__scene"><IslandScene /></div>
       <div className="skp-done__body">
-        <FeedbackCard card={last?.card} look={last?.look} />
         <h1 ref={heading} tabIndex={-1}>{t("done.title")}</h1>
         <p className="skp-muted">{result}</p>
         {daily ? null : <p>{t("done.handedIn")}</p>}

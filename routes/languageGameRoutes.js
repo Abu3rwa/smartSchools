@@ -32,6 +32,7 @@ import {
     completeSession,
     getHome,
     getProgress,
+    getQuestions,
     getSession,
     getToday,
     myClasses,
@@ -49,6 +50,7 @@ import {
     publishDraftQuestions,
     publishedQuestions,
     teachHome,
+    teachMissingSkills,
     teachingClasses,
     teachPrompt,
     teachTemplate,
@@ -66,6 +68,7 @@ const staff = authorize('teacher', 'admin', 'super_admin');
 // The one-step teacher pages: drop a file, check, publish.
 router.get('/teach/classes', staff, teachingClasses);
 router.get('/teach/home', staff, teachHome);
+router.get('/teach/missing-skills', staff, teachMissingSkills);
 router.get('/teach/prompt', staff, teachPrompt);
 router.get('/teach/template', staff, teachTemplate);
 router.post('/teach/drafts', staff, createDraft);
@@ -118,6 +121,7 @@ router.post('/assignments/:id/close', staff, closeAssignment);
 // Student practice
 router.get('/student/today', authorize('student'), getToday);
 router.post('/student/today', authorize('student'), startToday);
+router.get('/student/questions', authorize('student'), getQuestions);
 router.get('/student/home', authorize('student'), getHome);
 router.get('/student/classes', authorize('student'), myClasses);
 router.post('/student/sessions', authorize('student'), startSession);

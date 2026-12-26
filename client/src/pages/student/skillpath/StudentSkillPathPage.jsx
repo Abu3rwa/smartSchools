@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
+import { Trans } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { useFeatureNamespaces } from "../../../i18n/useFeatureNamespaces";
 import skillpathService from "../../../services/skillpathService";
 import SeasideScene from "../../../components/student/SeasideScene";
 import { skillpathError } from "../../skillpath/utils/skillpathErrors";
 import ClassGoal from "./components/ClassGoal";
-import SkillIslands from "./components/SkillIslands";
+import AllSkills from "./components/AllSkills";
+import HeroScene from "./components/HeroScene";
+import PractiseFirst from "./components/PractiseFirst";
 import WeekDays from "./components/WeekDays";
 import { dueDay, joinParts, mixParts, openAssigned } from "./utils/todayView";
 import "../../../components/student/studentPortal.css";
@@ -97,13 +100,17 @@ const StudentSkillPathPage = () => {
     if (subject.openSession) practiceLine = t("today.openLine", subject.openSession);
     else if (parts.length > 1) practiceLine = t("today.mix", { questions, parts: joinParts(parts, i18n.language) });
     else practiceLine = t("today.simple", { questions });
+    if (!subject.openSession && subject.practice.focus) {
+      practiceLine = <Trans t={t} i18nKey="today.about" values={{ questions, skill: subject.practice.focus }} components={{ b: <strong dir="auto" /> }} />;
+    }
   }
+  const hasCard = Boolean(classGoal || data.leaderboard);
   const start = () => open("today", () => skillpathService.startToday({ subjectId }));
 
   return (
     <div className="sp-page sp-headings skp-home" dir={direction}>
       <section className="sp-hero skp-hero" aria-labelledby="skp-today">
-        <SeasideScene />
+        {hasCard ? <HeroScene /> : <SeasideScene />}
         <div className="sp-hero-body">
           <div className="skp-today">
             {data.student.firstName ? <p className="skp-today__hello" dir="auto">{t("today.hello", { name: data.student.firstName })}</p> : null}
@@ -122,9 +129,6 @@ const StudentSkillPathPage = () => {
                 <p className="skp-today__line">
                   {practiceLine}
                 </p>
-                <button type="button" className="skp-big skp-big--start" disabled={Boolean(starting)} onClick={start}>
-                  {t(subject.openSession ? "today.continue" : "today.start")}
-                </button>
               </>
             ) : (
               <>
@@ -132,8 +136,16 @@ const StudentSkillPathPage = () => {
                 <p className="skp-today__line">{t("today.noneHelp")}</p>
               </>
             )}
-            <WeekDays week={week} t={t} />
+            <div className="skp-today__go">
+              {subject ? (
+                <button type="button" className="skp-big skp-big--start" disabled={Boolean(starting)} onClick={start}>
+                  {t(subject.openSession ? "today.continue" : "today.start")}
+                </button>
+              ) : null}
+              <WeekDays week={week} t={t} />
+            </div>
           </div>
+          {hasCard ? <ClassGoal goal={classGoal} leaderboard={data.leaderboard} t={t} /> : null}
         </div>
       </section>
 
@@ -156,23 +168,17 @@ const StudentSkillPathPage = () => {
         ) : null}
 
         {subject?.skills.length > 0 ? (
-          <section aria-labelledby="skp-path">
-            <div className="skp-section-head">
-              <h2 id="skp-path">{t("path.title")}</h2>
-              <p className="skp-muted">{t("path.note")}</p>
-            </div>
-            <SkillIslands
+          <>
+            <PractiseFirst
               skills={subject.skills}
-              starting={starting}
+              busy={Boolean(starting)}
               onPractise={(skill) => open(skill._id, () => skillpathService.startToday({ subjectId, standardId: skill._id }))}
               t={t}
+              language={i18n.language}
             />
-          </section>
+            <AllSkills key={subjectId} skills={subject.skills} subjectId={subjectId} t={t} />
+          </>
         ) : null}
-
-        {classGoal ? <ClassGoal goal={classGoal} t={t} /> : null}
-
-        {data.leaderboard ? <Link className="skp-quiet" to="/portal/skillpath/leaderboard">{t("leaderboardLink")}</Link> : null}
       </div>
     </div>
   );

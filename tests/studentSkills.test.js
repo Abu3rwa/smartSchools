@@ -184,8 +184,8 @@ test('what to practise follows the current status, and never a hidden result', a
         assignments: [testWork('21'), testWork('22', 'manual_release')],
         entries: [{ assignment: id('21'), status: 'released' }, { assignment: id('22'), status: 'submitted' }]
     };
-    assert.deepEqual(await build(work).needs(), { notYet: [id('11')], almost: [id('12')] });
-    assert.deepEqual(await build().needs(), { notYet: [], almost: [] });
+    assert.deepEqual(await build(work).needs(), { notYet: [id('11')], almost: [id('12')], met: [id('13')] });
+    assert.deepEqual(await build().needs(), { notYet: [], almost: [], met: [] });
 });
 
 test('with the new scoring, what to practise is what the teacher\'s grid shows', async () => {
@@ -195,7 +195,7 @@ test('with the new scoring, what to practise is what the teacher\'s grid shows',
     const work = { rows, assignments: [testWork('21')], entries: [{ assignment: id('21'), status: 'released' }] };
     const settings = (value) => resolveTeachingStatusSettings({ useNewScoring: true, ...value });
     // Two questions are too few to call the third skill "Not yet".
-    assert.deepEqual(await build({ ...work, teachingStatus: settings({}) }).needs(), { notYet: [id('11')], almost: [id('12')] });
+    assert.deepEqual(await build({ ...work, teachingStatus: settings({}) }).needs(), { notYet: [id('11')], almost: [id('12')], met: [] });
     // Free practice moves it only when the school counts it.
     const answers = Array.from({ length: 20 }, () => ({ correct: true, date: new Date('2026-11-12'), questionType: 'multiple_choice' }));
     const practice = new Map([[`${STUDENT}:${id('12')}`, answers]]);

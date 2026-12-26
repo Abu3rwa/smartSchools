@@ -21,6 +21,9 @@ const QuestionForm = ({ question, standards, busy, error, onSave, onCancel, t })
 
   return (
     <form className="spt-form" onSubmit={submit} aria-label={t("edit.title")}>
+      <label className="spt-label">{t("edit.instruction")}
+        <input type="text" className="spt-field" dir="auto" value={form.instruction} onChange={set("instruction")} />
+      </label>
       <label className="spt-label">{t("edit.question")}
         <textarea ref={first} className="spt-field" rows={2} dir="auto" value={form.prompt} onChange={set("prompt")} required />
       </label>

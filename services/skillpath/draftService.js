@@ -6,6 +6,7 @@ import GamePack from '../../models/GamePack.js';
 import SkillpathDraft from '../../models/SkillpathDraft.js';
 import { withTransaction } from '../../utils/withTransaction.js';
 import { fail, requireTeaching } from './access.js';
+import { loadClassPacks, uniqueQuestions } from './classPacks.js';
 import { parseQuestionCsv } from './questionCsv.js';
 import { buildQuestion, questionKeyOf } from './questionFields.js';
 import { createStandardMatcher, listStandards } from './standardMatcher.js';
@@ -16,12 +17,10 @@ const FIELD_MAX = 8000;
 const text = (value) => String(value ?? '').trim().slice(0, FIELD_MAX);
 const rowIdFor = (index) => `q${index + 1}`;
 
-/** Questions this class can already practise for this subject. */
-export const publishedKeysFor = async ({ schoolId, classId, subjectId }) => {
-    const packs = await GamePack.find({ school: schoolId, origin: 'publish', status: 'published', classIds: classId, subject: subjectId })
-        .select('publishedRevision.items')
-        .lean();
-    return new Set(packs.flatMap((pack) => (pack.publishedRevision?.items || []).map(questionKeyOf)));
+/** Questions this class can already practise for this subject, whichever section they came from. */
+export const publishedKeysFor = async ({ schoolId, classDoc, subjectId }) => {
+    const { packs } = await loadClassPacks({ schoolId, classes: [classDoc], subjectId });
+    return new Set(uniqueQuestions(packs).map((question) => question.key));
 };
 
 /** Every open question with what is still wrong with it, worked out afresh. */
@@ -63,7 +62,7 @@ const rowView = ({ row, type, standard, problems }, standardById) => ({
 const loadCheck = async (draft) => {
     const [standards, publishedKeys] = await Promise.all([
         listStandards({ schoolId: draft.school, subjectId: draft.subject, grade: draft.grade }),
-        publishedKeysFor({ schoolId: draft.school, classId: draft.class, subjectId: draft.subject })
+        publishedKeysFor({ schoolId: draft.school, classDoc: { _id: draft.class, grade: draft.grade }, subjectId: draft.subject })
     ]);
     return { standards, checked: checkRows(draft.rows, { standards, publishedKeys }) };
 };

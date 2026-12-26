@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import FeedbackCard from "../../../components/student/question/FeedbackCard";
 import QuestionTop from "../../../components/student/question/QuestionTop";
-import MarkedText from "../../../components/student/question/MarkedText";
 import ReadingText from "../../../components/student/question/ReadingText";
 import { useFeatureNamespaces } from "../../../i18n/useFeatureNamespaces";
 import skillpathService from "../../../services/skillpathService";
@@ -11,8 +9,11 @@ import { selectUser } from "../../../store/slices/authSlice";
 import { clearDraft, readDraft, writeDraft } from "../../../utils/answerDrafts";
 import { skillpathError } from "../../skillpath/utils/skillpathErrors";
 import AnswerField from "./components/AnswerField";
+import FeedbackBar from "./components/FeedbackBar";
 import PracticeDone from "./components/PracticeDone";
-import { feedbackFor } from "./utils/practiceFeedback";
+import QuestionPrompt from "./components/QuestionPrompt";
+import { feedbackFor, marksFor } from "./utils/practiceFeedback";
+import { numbersFirst } from "./utils/questionParts";
 import { answerIsReady, emptyAnswer, encodeAnswer, normalizeWireType } from "./utils/skillpathResponses";
 import {
   allAnswered,
@@ -48,12 +49,14 @@ const Practice = ({ sessionId }) => {
   const [run, setRun] = useState(null);
   const [answer, setAnswer] = useState("");
   const [missed, setMissed] = useState([]);
-  const [last, setLast] = useState(null);
+  // The first answer that was not right, so it cannot be sent again.
+  const [rejected, setRejected] = useState("");
   const [done, setDone] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const sentIds = useRef({});
   const heading = useRef(null);
+  const button = useRef(null);
 
   const draftOf = useCallback((item) => ({ studentId, attemptId: `${sessionId}:${item?.externalId}` }), [studentId, sessionId]);
   const show = useCallback((next) => {
@@ -61,6 +64,7 @@ const Practice = ({ sessionId }) => {
     setRun(next);
     setAnswer(item ? readDraft(draftOf(item)) ?? emptyAnswer(item) : "");
     setMissed([]);
+    setRejected("");
   }, [draftOf]);
 
   const finish = useCallback(async () => {
@@ -95,7 +99,9 @@ const Practice = ({ sessionId }) => {
   }, [load]);
 
   const item = run ? currentOf(run) : null;
-  const isAllDone = Boolean(run) && run.items.length > 0 && allAnswered(run);
+  const result = item ? resultOf(run) : null;
+  // The question stays open on the page until the student presses Next.
+  const isOver = Boolean(result) && result.result !== "again";
 
   const change = (value) => {
     setAnswer(value);
@@ -103,10 +109,23 @@ const Practice = ({ sessionId }) => {
   };
 
   // The answers close while one is checked, which drops the keyboard's place.
-  const focusQuestion = () => window.requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
+  const focusOn = (target) => window.requestAnimationFrame(() => target.current?.focus({ preventScroll: true }));
+  const isRejected = Boolean(rejected) && Boolean(item) && encodeAnswer(item, answer) === rejected;
+  const canCheck = Boolean(item) && !isOver && !isRejected && answerIsReady(item, answer);
+
+  const goOn = async () => {
+    if (busy) return;
+    if (allAnswered(run)) {
+      await finish();
+      return;
+    }
+    show(nextQuestion(run));
+    window.scrollTo?.({ top: 0 });
+    focusOn(heading);
+  };
 
   const check = async () => {
-    if (busy || !answerIsReady(item, answer)) return;
+    if (busy || !canCheck) return;
     const itemId = item.externalId;
     const tryNumber = tryNumberOf(run);
     // The same try keeps its id, so sending it twice never counts twice.
@@ -121,32 +140,24 @@ const Practice = ({ sessionId }) => {
         submissionId: sentIds.current[sentKey],
         tryNumber
       });
-      const result = readAnswer(run, data);
-      const saved = withResult(run, { ...result, itemId });
-      if (result.result === "again") {
-        setRun(saved);
-        setLast(null);
+      const checked = readAnswer(run, data);
+      setRun(withResult(run, { ...checked, itemId, tryNumber }));
+      if (checked.result === "again") {
         if (hasOneChoice(item)) {
           setMissed((before) => [...before, answer]);
           change("");
-        }
-        focusQuestion();
+        } else setRejected(encodeAnswer(item, answer));
+        focusOn(heading);
         return;
       }
       clearDraft(draftOf(item));
-      setLast(feedbackFor({ run, item, result, answer, number: run.index + 1, t }));
-      if (allAnswered(saved)) {
-        // The last question stays on the screen until the finish page is ready.
-        setRun(saved);
-        await finish();
-        return;
-      }
-      show(nextQuestion(saved));
-      window.scrollTo?.({ top: 0 });
-      focusQuestion();
+      focusOn(button);
     } catch (failure) {
       if (failure?.response?.status === 409) await load();
-      else setError(skillpathError(t, i18n, failure, "errors.saveAnswer"));
+      else {
+        setError(skillpathError(t, i18n, failure, "errors.saveAnswer"));
+        focusOn(button);
+      }
     } finally {
       setBusy(false);
     }
@@ -169,7 +180,7 @@ const Practice = ({ sessionId }) => {
     return (
       <div className="sp-page sp-headings sq skp-play" dir={i18n.dir()}>
         {alert}
-        <PracticeDone daily={run?.daily} data={done} last={last} onMore={run?.daily ? practiseMore : null} startingMore={busy} t={t} />
+        <PracticeDone daily={run?.daily} data={done} onMore={run?.daily ? practiseMore : null} startingMore={busy} t={t} />
       </div>
     );
   }
@@ -191,10 +202,13 @@ const Practice = ({ sessionId }) => {
     );
   }
 
-  const again = !isAllDone && resultOf(run)?.result === "again" ? resultOf(run) : null;
   const type = normalizeWireType(item.type);
+  const isLast = allAnswered(run);
   let label = t(busy ? "studentPractice:question.checking" : "play.check");
-  if (isAllDone && !busy) label = t("common.retry");
+  if (isOver) label = t(isLast ? "play.finish" : "play.next");
+  let state = "";
+  if (isOver) state = result.result;
+  else if (isRejected) state = "wrong";
 
   return (
     <form
@@ -202,37 +216,28 @@ const Practice = ({ sessionId }) => {
       dir={i18n.dir()}
       onSubmit={(event) => {
         event.preventDefault();
-        if (isAllDone && !busy) finish();
+        if (isOver) goOn();
         else check();
       }}
     >
       <QuestionTop stopTo="/portal/skillpath" number={run.index + 1} total={run.items.length} done={countAnswered(run)} />
-      <FeedbackCard card={last?.card} look={last?.look} />
       <div className="sq-main">
-        {item.passage ? <ReadingText key={item.passage} passage={{ text: item.passage }} /> : null}
+        {item.passage ? <ReadingText key={item.passage} passage={{ text: numbersFirst(item.passage) }} /> : null}
         <section className="sq-question">
           {item.skillName ? <p className="sq-skill" dir="auto">{item.skillName}</p> : null}
-          <h1 ref={heading} tabIndex={-1} dir="auto"><MarkedText>{item.prompt}</MarkedText></h1>
-          <fieldset className="sq-answer" disabled={busy || isAllDone}>
-            <AnswerField key={item.externalId} item={item} answer={answer} onChange={change} missed={missed} t={t} />
+          <QuestionPrompt item={item} headingRef={heading} t={t} />
+          <fieldset className="sq-answer" disabled={busy || isOver}>
+            <AnswerField key={item.externalId} item={item} answer={answer} onChange={change} marks={marksFor({ item, answer, missed, result })} state={state} t={t} />
           </fieldset>
+          {alert}
+          <FeedbackBar
+            feedback={result ? feedbackFor({ item, result, tryNumber: result.tryNumber, t }) : null}
+            help={t(`studentPractice:question.help.${type === "fill_in_blank" ? "short_answer" : type}`, { button: t("play.check") })}
+          >
+            <button ref={button} type="submit" className="sq-button" disabled={busy || (!isOver && !canCheck)}>{label}</button>
+          </FeedbackBar>
         </section>
       </div>
-      <footer className={`sq-foot${again ? " is-again" : ""}`}>
-        <div>
-          <div aria-live="polite">
-            {again ? (
-              <>
-                <p className="sq-foot__title">{t("play.tryAgain")}</p>
-                <p dir="auto">{again.hint || t("play.tryAgainHelp")}</p>
-              </>
-            ) : null}
-          </div>
-          {!again && !error ? <p>{t(`studentPractice:question.help.${type === "fill_in_blank" ? "short_answer" : type}`, { button: t("play.check") })}</p> : null}
-          {alert}
-        </div>
-        <button type="submit" className="sq-button" disabled={busy || (!isAllDone && !answerIsReady(item, answer))}>{label}</button>
-      </footer>
     </form>
   );
 };

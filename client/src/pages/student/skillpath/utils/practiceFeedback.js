@@ -1,34 +1,55 @@
-import { describeAnswer, expectedTextFor, normalizeWireType } from './skillpathResponses.js';
+import { expectedTextFor, normalizeWireType } from './skillpathResponses.js';
+
+// A longer answer goes on its own line, under the title.
+const TITLE_ANSWER = 40;
 
 const choicesOf = (item, t) => {
   const type = normalizeWireType(item.type);
   if (type === 'true_false') return [{ id: 'true', text: t('play.true') }, { id: 'false', text: t('play.false') }];
-  return type === 'multiple_choice' ? item.options || [] : null;
+  return ['multiple_choice', 'multiple_select'].includes(type) ? item.options || [] : null;
 };
 
-/** The card about a finished question, and the question to look at again. */
-export const feedbackFor = ({ run, item, result, answer, number, t }) => {
-  const right = result.result === 'right';
-  const choices = choicesOf(item, t);
-  const expected = choices?.find((choice) => choice.id === result.expected)?.text || expectedTextFor(item, result.expected);
-  const card = {
-    kind: right ? 'right' : 'wrong',
-    number,
-    answer: right ? '' : expected,
-    explanation: result.explanation || '',
-    note: run.daily && !right ? t('play.backSoon') : ''
-  };
-  // Older work may keep its answers hidden, so there is nothing more to show.
-  if (!run.showsAnswers) return { card, look: null };
+/** What the bar under the answers says after a check. */
+export const feedbackFor = ({ item, result, tryNumber = 1, t }) => {
+  if (result.result === 'again') {
+    return { tone: 'wrong', title: t('play.notRightAgain'), answer: '', text: result.hint || t('play.tryAgainHelp') };
+  }
+  const text = result.explanation || '';
+  if (result.result === 'right') {
+    return { tone: 'right', title: t(tryNumber > 1 ? 'play.rightNow' : 'play.rightFirst'), answer: '', text };
+  }
+  const expected = choicesOf(item, t)?.find((choice) => choice.id === result.expected)?.text || expectedTextFor(item, result.expected);
+  // Older work may keep its answers hidden.
+  if (!expected) return { tone: 'wrong', title: t('play.notRight'), answer: '', text };
+  const short = expected.length <= TITLE_ANSWER && !expected.includes('\n');
   return {
-    card,
-    look: {
-      passage: item.passage ? { text: item.passage } : null,
-      prompt: item.prompt,
-      answer: expected,
-      ...(choices
-        ? { choices: choices.map((choice) => ({ ...choice, mine: choice.id === answer, right: choice.id === result.expected || (right && choice.id === answer) })) }
-        : { mine: describeAnswer(item, answer) })
-    }
+    tone: 'wrong',
+    title: short ? t('play.answerIs', { answer: expected }) : t('play.answerTitle'),
+    answer: short ? '' : expected,
+    text
   };
+};
+
+/**
+ * Which choices are already known to be right or wrong. While a second try is
+ * open only the student's own mistake is shown, never the answer.
+ */
+export const marksFor = ({ item, answer, missed = [], result }) => {
+  const type = normalizeWireType(item.type);
+  const marks = Object.fromEntries(missed.map((id) => [id, 'wrong']));
+  if (!result || result.result === 'again') return marks;
+  const right = result.result === 'right';
+  if (type === 'multiple_select') {
+    const expected = String(result.expected || '').split('; ');
+    const isRight = (option) => (right ? answer.includes(option.id) : expected.includes(option.text));
+    (item.options || []).forEach((option) => {
+      if (isRight(option)) marks[option.id] = 'right';
+      else if (answer.includes(option.id) && result.expected) marks[option.id] = 'wrong';
+    });
+    return marks;
+  }
+  if (!right && answer) marks[answer] = 'wrong';
+  const rightId = right ? answer : result.expected;
+  if (rightId) marks[rightId] = 'right';
+  return marks;
 };

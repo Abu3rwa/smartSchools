@@ -136,6 +136,22 @@ test('the same question has the same key whatever its spacing, options or blank'
     assert.notEqual(key(pick), key({ ...pick, options: ['They go.', 'They goes.'], answer: 'They go.' }));
 });
 
+test('the instruction column is optional and becomes the first line of the question', () => {
+    const read = (content) => parseQuestionCsv(content).map((row) => row.prompt);
+    assert.deepEqual(read(`${HEADER}\nShe ___ home.,,,,,,,,went,DEMO.5.V.1,,,,Write the missing word.`), ['Write the missing word.\nShe ___ home.']);
+    assert.deepEqual(read(`${HEADER}\nShe ___ home.,,,,,,,,went,DEMO.5.V.1,,,,`), ['She ___ home.']);
+    // A file made before the column existed.
+    const old = HEADER.split(',').filter((name) => name !== 'instruction').join(',');
+    assert.deepEqual(read(`${old}\nShe ___ home.,,,,,,,,went,DEMO.5.V.1,,,`), ['She ___ home.']);
+});
+
+test('an old question uploaded again with its own instruction is still the same question', () => {
+    const key = (prompt) => questionKeyOf(buildQuestion({ prompt, options: ['simple', 'compound'], answer: 'compound' }).item);
+    assert.equal(key('Is it simple or compound? The rain stopped, and we left.'), key('Is it simple or compound?\nThe rain stopped, and we left.'));
+    const typed = (prompt) => questionKeyOf(buildQuestion({ prompt, options: [], answer: 'went' }).item);
+    assert.equal(typed('Write the missing word. She ___ home.'), typed('Write the missing word.\nShe ___ home.'));
+});
+
 test('a code must match exactly; anything else is only suggested', () => {
     const matcher = createStandardMatcher([
         { _id: 'n', code: 'DEMO.5.N.1', name: 'Nouns', description: 'Words that name a person, place or thing.' },

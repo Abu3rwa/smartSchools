@@ -23,7 +23,7 @@ import { packFitsGrades, packNeedsGrade, studentGrades } from '../services/skill
 import { awardPracticeAnswer } from '../services/skillpath/practiceAwards.js';
 import { loadSchoolRules } from '../services/skillpath/schoolRules.js';
 import { schoolTimeZone } from '../services/skillpath/schoolWeek.js';
-import { startDailyPractice, studentToday } from '../services/skillpath/todayService.js';
+import { startDailyPractice, studentQuestions, studentToday } from '../services/skillpath/todayService.js';
 import { answer } from './skillpathTeacherController.js';
 
 const RECENT_EVENTS_KEPT = 50;
@@ -275,6 +275,12 @@ export const getToday = answer(async (req, res) => {
     const student = await studentForRequest(req);
     if (!student) return res.status(404).json({ success: false, message: 'Student profile not found.' });
     res.json({ success: true, data: await studentToday(req, student) });
+});
+
+export const getQuestions = answer(async (req, res) => {
+    const student = await studentForRequest(req);
+    if (!student) return res.status(404).json({ success: false, message: 'Student profile not found.' });
+    res.json({ success: true, data: await studentQuestions(req, student, { subjectId: req.query.subjectId }) });
 });
 
 export const startToday = answer(async (req, res) => {

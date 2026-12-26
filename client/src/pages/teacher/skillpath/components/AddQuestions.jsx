@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { copyText } from "../../../../utils/copyText";
 import { downloadBlob } from "../../../../utils/downloadBlob";
 import skillpathService from "../../../../services/skillpathService";
@@ -11,13 +11,23 @@ const UploadIcon = () => (
   </svg>
 );
 
-/** One place to drop a file, and one prompt for a teacher who has none. */
-const AddQuestions = ({ scope, disabled, onAdded, t, i18n }) => {
+/**
+ * One place to drop a file, and one prompt for a teacher who has none. With a
+ * skill chosen on the page, the prompt asks for that skill only.
+ */
+const AddQuestions = ({ scope, skill = null, disabled, onAdded, t, i18n }) => {
+  const heading = useRef(null);
   const picker = useRef(null);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [prompt, setPrompt] = useState({ copied: false, text: "" });
+
+  useEffect(() => {
+    if (!skill) return;
+    heading.current?.scrollIntoView({ block: "center" });
+    heading.current?.focus({ preventScroll: true });
+  }, [skill]);
 
   const add = async (file) => {
     if (!file || busy) return;
@@ -39,7 +49,7 @@ const AddQuestions = ({ scope, disabled, onAdded, t, i18n }) => {
   const copyPrompt = async () => {
     setError("");
     try {
-      const { prompt: text } = await skillpathService.getPrompt(scope);
+      const { prompt: text } = await skillpathService.getPrompt({ ...scope, ...(skill ? { standardId: skill._id } : {}) });
       const copied = await copyText(text);
       setPrompt({ copied, text: copied ? "" : text });
     } catch (failure) {
@@ -71,7 +81,8 @@ const AddQuestions = ({ scope, disabled, onAdded, t, i18n }) => {
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOver(false); }}
       onDrop={drop}
     >
-      <h2 id="spt-add">{t("teach.add")}</h2>
+      <h2 id="spt-add" ref={heading} tabIndex={-1}>{t("teach.add")}</h2>
+      {skill ? <p className="spt-strong" dir="auto">{t("teach.addFor", { name: skill.name })}</p> : null}
       <p>{t("teach.addHelp")}</p>
       <div className="spt-row">
         <button type="button" className="spt-main-button" disabled={disabled || busy} onClick={() => picker.current?.click()}>

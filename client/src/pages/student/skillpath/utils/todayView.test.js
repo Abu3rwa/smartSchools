@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dueDay, goalPercent, joinParts, mixParts, openAssigned, weekDots } from "./todayView.js";
+import { doneOf, dueDay, firstSkills, goalPercent, joinParts, mixParts, openAssigned, questionsOf, questionsPath, statusChoices, weekDots } from "./todayView.js";
 
 const t = (key, { count }) => `${count} ${key}`;
 
@@ -32,4 +32,20 @@ test("a day this week is named, a later one gets its date", () => {
 test("the class goal never shows more than full", () => {
   assert.equal(goalPercent({ answered: 700, goal: 600 }), 100);
   assert.equal(goalPercent({ answered: 1, goal: 0 }), 0);
+});
+
+const skill = (_id, status, right = 0, again = 0) => ({ _id, status, right, again });
+
+test("practise first shows Not yet, then Almost, and nothing else", () => {
+  const skills = [skill("a", "strong"), skill("b", "almost"), skill("c", "new"), skill("d", "not_yet")];
+  assert.deepEqual(firstSkills(skills).map((row) => row._id), ["d", "b"]);
+  assert.deepEqual(firstSkills([skill("a", "strong"), skill("c", "new")]), []);
+  assert.deepEqual(statusChoices(skills, (key) => key).map((row) => [row.key, row.count]), [["all", 4], ["not_yet", 1], ["almost", 1], ["new", 1], ["strong", 1]]);
+  assert.equal(doneOf(skill("a", "almost", 2, 2)), 4);
+});
+
+test("questions to try again come first, then new ones, then right ones", () => {
+  const questions = [["1", "right"], ["2", "new"], ["3", "again"], ["4", "new"]].map(([key, state]) => ({ key, state, skillId: "s" }));
+  assert.deepEqual(questionsOf([...questions, { key: "9", state: "new", skillId: "x" }], "s").map((row) => row.key), ["3", "2", "4", "1"]);
+  assert.equal(questionsPath({ subjectId: "e", skillId: "s" }), "/portal/skillpath/questions?subject=e&skill=s");
 });

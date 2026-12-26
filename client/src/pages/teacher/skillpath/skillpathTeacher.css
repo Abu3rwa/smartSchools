@@ -211,3 +211,9 @@ td > .spt-need { font-size: 0.8125rem; }
 @media (prefers-reduced-motion: reduce) {
   .spt-chevron { transition: none; }
 }
+
+/* The instruction is the first line of a question. */
+.spt-question__text,
+.spt-problem__text {
+  white-space: pre-line;
+}

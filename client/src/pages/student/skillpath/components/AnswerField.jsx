@@ -1,37 +1,46 @@
 import { useId } from "react";
 import ChoiceList from "../../../../components/student/question/ChoiceList";
+import { StatusIcon } from "./statusLook";
 import { moveItem, normalizeWireType } from "../utils/skillpathResponses";
 
-/** One question's answer, whatever kind it is. Everything works by tap and by keyboard. */
-const AnswerField = ({ item, answer, onChange, missed = [], t }) => {
+// Short answers sit two in a row; one long answer gives every answer a full row.
+const SHORT = 32;
+const areShort = (options) => options.every((option) => String(option.text).length <= SHORT);
+
+/**
+ * One question's answer, whatever kind it is. Everything works by tap and by
+ * keyboard. `marks` colours single choices, `state` the whole answer.
+ */
+const AnswerField = ({ item, answer, onChange, marks = {}, state = "", t }) => {
   const labelId = useId();
   const type = normalizeWireType(item.type);
+  const markLabels = { right: t("play.markRight"), wrong: t("play.markWrong") };
+  const tone = state ? ` is-${state}` : "";
 
   if (type === "multiple_choice" || type === "true_false") {
     const options = type === "true_false"
       ? [{ id: "true", text: t("play.true") }, { id: "false", text: t("play.false") }]
       : item.options || [];
     return (
-      <ChoiceList
-        options={options}
-        value={answer}
-        onChange={onChange}
-        letters={type !== "true_false"}
-        missed={missed}
-        missedLabel={t("play.markWrong")}
-        label={t("play.chooseOne")}
-      />
+      <div className={areShort(options) ? "skp-short" : undefined}>
+        <ChoiceList options={options} value={answer} onChange={onChange} letters={false} marks={marks} markLabels={markLabels} label={t("play.chooseOne")} />
+      </div>
     );
   }
 
   if (type === "multiple_select") {
-    return <ChoiceList options={item.options || []} value={answer} onChange={onChange} multiple label={t("play.chooseMany")} />;
+    const options = item.options || [];
+    return (
+      <div className={areShort(options) ? "skp-short" : undefined}>
+        <ChoiceList options={options} value={answer} onChange={onChange} multiple letters={false} marks={marks} markLabels={markLabels} label={t("play.chooseMany")} />
+      </div>
+    );
   }
 
   if (type === "matching") {
     const rights = [...new Set(item.matchingRights || [])];
     return (
-      <div className="skp-pairs" role="group" aria-labelledby={labelId}>
+      <div className={`skp-pairs${tone}`} role="group" aria-labelledby={labelId}>
         <p id={labelId} className="skp-help">{t("play.matchHelp")}</p>
         {(item.matchingLefts || []).map((left) => (
           <div key={left} className="skp-pair">
@@ -54,7 +63,7 @@ const AnswerField = ({ item, answer, onChange, missed = [], t }) => {
   if (type === "ordering") {
     const textOf = new Map((item.orderingItems || []).map((entry) => [entry.id, entry.text]));
     return (
-      <div role="group" aria-labelledby={labelId}>
+      <div className={tone.trim() || undefined} role="group" aria-labelledby={labelId}>
         <p id={labelId} className="skp-help">{t("play.orderHelp")}</p>
         <ol className="skp-order">
           {answer.map((entryId, index) => (
@@ -88,7 +97,7 @@ const AnswerField = ({ item, answer, onChange, missed = [], t }) => {
 
   const isNumber = type === "numeric_response";
   return (
-    <label className="skp-write">
+    <label className={`skp-write${tone}`}>
       <span className="skp-help">{t(isNumber ? "play.typeNumber" : "play.typeAnswer")}</span>
       <input
         className="skp-field"
@@ -103,6 +112,7 @@ const AnswerField = ({ item, answer, onChange, missed = [], t }) => {
         spellCheck={false}
         onChange={(event) => onChange(event.target.value)}
       />
+      {state ? <span className="skp-write__tag"><StatusIcon status={state} size={26} />{markLabels[state]}</span> : null}
     </label>
   );
 };

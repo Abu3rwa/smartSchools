@@ -3,20 +3,20 @@
 import mongoose from 'mongoose';
 import GameAttempt from '../../models/GameAttempt.js';
 import GameClassSetting from '../../models/GameClassSetting.js';
+import Class from '../../models/Class.js';
 import GamePack from '../../models/GamePack.js';
 import SkillpathDraft from '../../models/SkillpathDraft.js';
-import { activeStudentsOf, fail, requireTeaching } from './access.js';
-import { checkRows, publishedKeysFor } from './draftService.js';
-import { buildQuestion, fieldsFromItem } from './questionFields.js';
+import { activeStudentsOf, fail, listTeachingClasses, requireTeaching } from './access.js';
+import { countByStandard, loadClassPacks, uniqueQuestions } from './classPacks.js';
+import { checkRows } from './draftService.js';
+import { buildQuestion, fieldsFromItem, questionKeyOf } from './questionFields.js';
 import { ENOUGH_QUESTIONS, percentRight } from './rules.js';
 import { leaderboardIsOn, loadSchoolRules } from './schoolRules.js';
 import { listStandards } from './standardMatcher.js';
+import { unitResultsService } from '../curriculumLoop/unitResultsService.js';
 import { thisWeek } from './schoolWeek.js';
 
 const oid = (value) => new mongoose.Types.ObjectId(String(value));
-const publishQuery = ({ schoolId, classId, subjectId }) => ({
-    school: schoolId, origin: 'publish', status: 'published', classIds: classId, subject: subjectId
-});
 
 /** First tries on each standard for these students, from one day to another. */
 export const practiceByStandard = async ({ schoolId, studentIds, standardIds, from = null, to = null }) => {
@@ -45,22 +45,19 @@ export const practiceByStandard = async ({ schoolId, studentIds, standardIds, fr
 
 export const teacherHome = async (req, { classId, subjectId }) => {
     const { classDoc, subject } = await requireTeaching(req, classId, subjectId);
-    const scope = { schoolId: req.schoolId, classId, subjectId };
-    const [standards, packs, students, week, drafts, publishedKeys, rules, classSetting] = await Promise.all([
+    const [standards, { packs }, students, week, drafts, rules, classSetting] = await Promise.all([
         listStandards({ schoolId: req.schoolId, subjectId, grade: classDoc.grade }),
-        GamePack.find(publishQuery(scope)).select('publishedRevision.items.standardId').lean(),
+        loadClassPacks({ schoolId: req.schoolId, classes: [classDoc], subjectId }),
         activeStudentsOf(classId, req.schoolId),
         thisWeek(),
         SkillpathDraft.find({ school: req.schoolId, class: classId, subject: subjectId }).sort({ updatedAt: -1 }).limit(60).lean(),
-        publishedKeysFor(scope),
         loadSchoolRules(req.schoolId),
         GameClassSetting.findOne({ school: req.schoolId, class: classId }).lean()
     ]);
-    const questionCount = new Map();
-    packs.forEach((pack) => (pack.publishedRevision?.items || []).forEach((item) => {
-        const key = String(item.standardId || '');
-        questionCount.set(key, (questionCount.get(key) || 0) + 1);
-    }));
+    // What students can practise: a question two sections share counts once.
+    const questions = uniqueQuestions(packs);
+    const questionCount = countByStandard(questions);
+    const publishedKeys = new Set(questions.map((question) => question.key));
     const practice = await practiceByStandard({
         schoolId: req.schoolId,
         studentIds: students.map((student) => student._id),
@@ -101,19 +98,69 @@ export const teacherHome = async (req, { classId, subjectId }) => {
     };
 };
 
-/** The questions students practise for one standard. */
+// Not yet or Almost, exactly as the class grid shows it.
+const needsPractice = (cell) => {
+    const score = cell.teachingStatus?.view || cell.teachingStatus?.rule;
+    const status = score ? score.state === 'scored' && score.status : cell.level;
+    return status === 'not_yet' || status === 'approaching';
+};
+
+/**
+ * Standards students of this class need now, with no question to practise.
+ * Read on its own, because class results take longer than the page.
+ */
+export const missingSkills = async (req, { classId, subjectId }, { results = unitResultsService } = {}) => {
+    const { classDoc } = await requireTeaching(req, classId, subjectId);
+    const [standards, { packs }, found, students] = await Promise.all([
+        listStandards({ schoolId: req.schoolId, subjectId, grade: classDoc.grade }),
+        loadClassPacks({ schoolId: req.schoolId, classes: [classDoc], subjectId }),
+        results.getClassResults({ req, classId, subjectId, academicYear: classDoc.academicYear }),
+        activeStudentsOf(classId, req.schoolId)
+    ]);
+    const have = countByStandard(uniqueQuestions(packs));
+    const active = new Set(students.map((student) => String(student._id)));
+    const need = new Map();
+    found.cells.filter((cell) => active.has(String(cell.studentId)) && needsPractice(cell)).forEach((cell) => {
+        const key = String(cell.standardId);
+        need.set(key, (need.get(key) || new Set()).add(String(cell.studentId)));
+    });
+    return standards
+        .filter((standard) => need.has(String(standard._id)) && !have.has(String(standard._id)))
+        .map((standard) => ({ _id: String(standard._id), code: standard.code, name: standard.name, students: need.get(String(standard._id)).size }))
+        .sort((a, b) => b.students - a.students || a.name.localeCompare(b.name));
+};
+
+// Which classes and subjects this person may change, as "class:subject".
+const teachingKeys = async (req) => new Set((await listTeachingClasses(req))
+    .flatMap((row) => row.subjects.map((subject) => `${row._id}:${subject._id}`)));
+
+/**
+ * The questions students practise for one standard. A question from another
+ * section shows where it comes from, and can be changed only by its teacher.
+ */
 export const listPublishedQuestions = async (req, { classId, subjectId, standardId }) => {
-    await requireTeaching(req, classId, subjectId);
+    const { classDoc } = await requireTeaching(req, classId, subjectId);
     if (!mongoose.isValidObjectId(standardId)) fail(400, 'STANDARD_NOT_FOUND', 'Choose a standard from the list.');
-    const packs = await GamePack.find(publishQuery({ schoolId: req.schoolId, classId, subjectId })).sort({ createdAt: -1 }).lean();
-    return packs.flatMap((pack) => (pack.publishedRevision?.items || [])
-        .filter((item) => String(item.standardId || '') === String(standardId))
-        .map((item) => ({
+    const { packs } = await loadClassPacks({ schoolId: req.schoolId, classes: [classDoc], subjectId });
+    const found = uniqueQuestions(packs).filter(({ item }) => String(item.standardId || '') === String(standardId));
+    const isOwn = (pack) => (pack.classIds || []).map(String).includes(String(classId));
+    const elsewhere = found.filter(({ pack }) => !isOwn(pack));
+    const [mine, sections] = elsewhere.length === 0 ? [new Set(), []] : await Promise.all([
+        teachingKeys(req),
+        Class.find({ _id: { $in: elsewhere.flatMap(({ pack }) => pack.classIds || []) }, school: req.schoolId }).select('name').lean()
+    ]);
+    const nameBy = new Map(sections.map((row) => [String(row._id), row.name]));
+    return found.reverse().map(({ item, pack }) => {
+        const from = isOwn(pack) ? null : String(pack.classIds?.[0] || '');
+        return {
             packId: String(pack._id),
             itemId: item.externalId,
             standardId: String(item.standardId),
+            fromClass: from ? nameBy.get(from) || '' : '',
+            canChange: from === null || mine.has(`${from}:${pack.subject}`),
             ...fieldsFromItem(item)
-        })));
+        };
+    });
 };
 
 const loadPublishedPack = async (req, packId, itemId) => {
@@ -145,9 +192,28 @@ const saveItems = async (req, pack, items) => {
     if (!saved) fail(409, 'QUESTION_CHANGED', 'This question was just changed. Reload the page.');
 };
 
+// The same question may sit in another file, or in another section of the
+// grade. Students see it once, so a change has to reach every copy its teacher
+// may change; without that the old one would simply take its place.
+const changeCopies = async (req, { pack, item, classDoc }, change) => {
+    const key = questionKeyOf(item);
+    const [{ packs }, mine] = await Promise.all([
+        loadClassPacks({ schoolId: req.schoolId, classes: [classDoc], subjectId: pack.subject }),
+        teachingKeys(req)
+    ]);
+    for (const other of packs) {
+        const items = other.publishedRevision?.items || [];
+        const allowed = (other.classIds || []).map(String).includes(String(classDoc._id)) || mine.has(`${other.classIds?.[0]}:${other.subject}`);
+        if (String(other._id) === String(pack._id) || !allowed || !items.some((entry) => questionKeyOf(entry) === key)) continue;
+        await saveItems(req, other, items.flatMap((entry) => (questionKeyOf(entry) === key ? change(entry) : [entry])));
+    }
+};
+
 export const removePublishedQuestion = async (req, packId, itemId) => {
-    const { pack, items, index } = await loadPublishedPack(req, packId, itemId);
-    await saveItems(req, pack, items.filter((_, position) => position !== index));
+    const { pack, items, index, classDoc } = await loadPublishedPack(req, packId, itemId);
+    const item = items[index];
+    await saveItems(req, pack, items.filter((entry) => questionKeyOf(entry) !== questionKeyOf(item)));
+    await changeCopies(req, { pack, item, classDoc }, () => []);
     return { removed: true };
 };
 
@@ -160,9 +226,8 @@ export const editPublishedQuestion = async (req, packId, itemId, { fields = {}, 
     const next = { ...fieldsFromItem(current), ...fields };
     const { item, problems } = buildQuestion(next, { externalId: itemId, standardCode: standard.code });
     if (!item) return { problems };
-    const changed = items.map((entry, position) => (
-        position === index ? { ...item, standardId: standard._id, sourceRef: current.sourceRef } : entry
-    ));
-    await saveItems(req, pack, changed);
+    const changed = (entry) => ({ ...item, externalId: entry.externalId, standardId: standard._id, sourceRef: entry.sourceRef });
+    await saveItems(req, pack, items.map((entry, position) => (position === index ? changed(entry) : entry)));
+    await changeCopies(req, { pack, item: current, classDoc }, (entry) => [changed(entry)]);
     return { question: { packId, itemId, standardId: String(standard._id), ...fieldsFromItem(item) }, problems: [] };
 };
