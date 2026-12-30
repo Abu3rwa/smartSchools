@@ -19,7 +19,7 @@ const PracticeSheet = ({ target, onClose, onSent, onSeeDetails }) => {
     const [failure, setFailure] = useState('');
 
     const autoTitle = t('options.autoTitle', { skill: target.title });
-    const checkTitle = t('options.checkTitle', { skill: target.title });
+    const checkTitle = t('options.quizTitle', { skill: target.title });
     const send = async () => {
         setSending(true);
         setFailure('');

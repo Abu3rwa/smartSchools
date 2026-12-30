@@ -3,28 +3,34 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import SectionCard from '../SectionCard';
 import { studentTone, toneVar } from '../../constants';
+import { markingLink } from '../../../../../../utils/supportSteps';
 import { academicExcellenceLink, countUncovered } from '../../utils/improvementModel';
 import { getInitial } from '../../utils/teacherDashboardPresentation';
 import { EmptyLine } from './StatusBlocks';
 
 const SHORT_LIST = 5;
 const BLOCK_LIMIT = 8;
-const TONES = { support: 'red', remind: 'amber', recheck: 'blue', praise: 'emerald' };
-const MESSAGE_KINDS = { remind: 'practice_reminder', praise: 'well_done' };
+const TONES = {
+    help_again: 'red', more_help: 'red', support: 'red', report_quiz: 'blue', mark: 'amber', remind: 'amber', remind_quiz: 'amber', praise: 'emerald'
+};
+const MESSAGE_KINDS = { remind: 'practice_reminder', remind_quiz: 'quiz_reminder', praise: 'well_done' };
 
 const CheckInAction = ({ item, isFirst, sendingKey, onSend, onRespond, t }) => {
-    const className = `ti-btn small ${isFirst && item.kind === 'support' ? 'primary' : 'outline'}`;
+    const kind = MESSAGE_KINDS[item.kind];
+    const className = `ti-btn small ${isFirst && !kind ? 'primary' : 'outline'}`;
     const label = t(`actions.${item.kind}`);
     const accessibleLabel = `${label}: ${item.name}`;
-    const kind = MESSAGE_KINDS[item.kind];
 
+    if (item.kind === 'mark') {
+        return <Link className={className} to={markingLink(item.quiz)} aria-label={accessibleLabel}>{label}</Link>;
+    }
     if (!kind && item.entry.unitKey) {
         return (
             <button
                 type="button"
                 className={className}
                 aria-label={accessibleLabel}
-                onClick={() => onRespond(item.kind === 'recheck' ? 'check' : 'student', item)}
+                onClick={() => onRespond(item.kind === 'report_quiz' ? 'quiz' : 'student', item)}
             >
                 {label}
             </button>

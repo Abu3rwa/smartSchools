@@ -363,16 +363,9 @@ export const decisionPresentation = (decision) => DECISION_PRESENTATION[decision
 // question, so the grid flags it instead of implying question-level accuracy.
 export const isLowerPrecision = (precision) => Boolean(precision) && precision !== 'question';
 
-// The marker's accessible name repeats the honest outcome, so colour is never
-// the only signal. A cycle whose outcomes could not be computed still marks
-// the student with the neutral "In support" label.
-export const supportOutcomeLabelKey = (outcome) => {
-  if (outcome === 'met_after_support') return 'unitResults.cycle.outcome.met';
-  if (outcome === 'still_not_yet') return 'unitResults.cycle.outcome.stillNotYet';
-  if (outcome === 'practice_not_done') return 'unitResults.cycle.outcome.practiceNotDone';
-  if (outcome === 'no_new_evidence') return 'unitResults.cycle.outcome.noNewEvidence';
-  return 'unitResults.grid.inSupport';
-};
+// The marker's accessible name says the student's step, so colour is never the
+// only signal. Without a step it still marks the student as "In support".
+export const supportStepLabelKey = (step) => (step ? `responses.steps.${step}` : 'unitResults.grid.inSupport');
 
 export const sourceTypeLabelKey = (sourceType) => {
   if (sourceType === 'standards_test') return 'hub.assessments.sourceTypes.standard_assignment';

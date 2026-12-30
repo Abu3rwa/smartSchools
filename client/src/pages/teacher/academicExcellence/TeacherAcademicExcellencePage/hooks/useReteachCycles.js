@@ -10,11 +10,12 @@ import { recordResponse } from '../utils/recordResponse';
  * The first list arrives with the results (`loaded`). It is asked for
  * here when it did not, and after every change.
  */
-const useReteachCycles = ({ classId, subjectId, academicYear, loaded = null, loading = false }) => {
+const useReteachCycles = ({ classId, subjectId, academicYear, loaded = null, loadedUsage, loading = false }) => {
   const scopeReady = Boolean(classId && subjectId);
   const scopeKey = scopeReady ? [classId, subjectId, academicYear || ''].join(':') : '';
 
   const [cycles, setCycles] = useState([]);
+  const [recheckUsage, setRecheckUsage] = useState([]);
   const [cyclesError, setCyclesError] = useState('');
   const [refreshToken, setRefreshToken] = useState(0);
   const [creatingStandardId, setCreatingStandardId] = useState('');
@@ -28,6 +29,7 @@ const useReteachCycles = ({ classId, subjectId, academicYear, loaded = null, loa
     if (refreshToken === 0 && loading) return undefined;
     if (refreshToken === 0 && loaded) {
       setCycles(loaded);
+      setRecheckUsage(loadedUsage || []);
       setCyclesError('');
       return undefined;
     }
@@ -38,6 +40,7 @@ const useReteachCycles = ({ classId, subjectId, academicYear, loaded = null, loa
       .then((data) => {
         if (cancelled) return;
         setCycles(Array.isArray(data?.cycles) ? data.cycles : []);
+        setRecheckUsage(data?.recheckUsage || []);
         setCyclesError('');
       })
       .catch((error) => {
@@ -49,7 +52,7 @@ const useReteachCycles = ({ classId, subjectId, academicYear, loaded = null, loa
     return () => {
       cancelled = true;
     };
-  }, [scopeKey, refreshToken, scopeReady, classId, subjectId, academicYear, loaded, loading]);
+  }, [scopeKey, refreshToken, scopeReady, classId, subjectId, academicYear, loaded, loadedUsage, loading]);
 
   const refresh = useCallback(() => setRefreshToken((token) => token + 1), []);
 
@@ -87,6 +90,7 @@ const useReteachCycles = ({ classId, subjectId, academicYear, loaded = null, loa
 
   return {
     cycles,
+    recheckUsage,
     cyclesError,
     creatingStandardId,
     ensureCycle,

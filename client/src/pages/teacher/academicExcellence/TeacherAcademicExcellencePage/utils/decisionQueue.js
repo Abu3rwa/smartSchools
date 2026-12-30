@@ -2,6 +2,8 @@
 // the lane only moves when the engine's numbers move: this module never invents
 // a count, and it never decides anything for the teacher.
 
+import { coveredIds, needHelpAgain, roundStage } from '../../../../../utils/supportSteps.js';
+
 export const QUEUE_LANES = Object.freeze([
   'needs_decision',
   'ready_to_close',
@@ -102,33 +104,13 @@ export const savedPlanFor = (cycle) => (
   cycle?.status === 'open' && !hasStarted(cycle) ? cycle.decision : ''
 );
 
-// Students who sat the re-check and are still not yet. The cycle's outcome
-// already allows for evidence dated after the round started; this only counts
-// the submitted re-checks so the card can suggest a different kind of help.
-export const stillNotYetAfterRecheck = (cycle) => {
-  const outcomes = Array.isArray(cycle?.outcomes?.students) ? cycle.outcomes.students : [];
-  return outcomes.filter((student) => student?.recheckSubmitted && student?.outcome === 'still_not_yet');
-};
-
-/** How far an open round is, in the order the teacher and students go through it. */
-export const supportStage = (cycle) => {
-  if (!cycle?.outcomes) return 'unknown';
-  if (cycle.outcomes.readyToClose) return 'ready_to_close';
-  const types = actionTypesOf(cycle);
-  if (!types.includes('practice') && !types.includes('recheck')) return 'started';
-  if (count(cycle.outcomes.counts?.practiceNotDone) > 0) return 'practice_sent';
-  const waiting = (cycle.outcomes.students || []).some((student) => student.outcome === 'no_new_evidence');
-  if (!waiting) return 'result_in';
-  return types.includes('recheck') ? 'check_open' : 'practice_done';
-};
-
 /** The stage of the round that is helping students now, or '' when none is. */
-export const runningStage = (cycle) => (isRunning(cycle) ? supportStage(cycle) : '');
+export const runningStage = (cycle) => (isRunning(cycle) ? roundStage(cycle) : '');
 
 const cycleRank = (cycle) => {
   if (cycle.status !== 'open') return 1;
   if (!hasStarted(cycle)) return 2;
-  return stillNotYetAfterRecheck(cycle).length > 0 ? 4 : 3;
+  return needHelpAgain(cycle).length > 0 ? 4 : 3;
 };
 
 const isNewerRecord = (cycle, existing) => (
@@ -154,29 +136,43 @@ export const indexCyclesByStandard = (cycles) => {
   return byStandard;
 };
 
+const runningFor = (cycles, standardId) => (cycles || []).filter((cycle) => (
+  isRunning(cycle) && String(cycle.standardId) === String(standardId)
+));
+
 /**
- * Who a standard's next response is for: students whose re-check did not work,
- * and not-yet students no running round covers.
+ * Who a standard's next response is for: students whose help was not enough, and
+ * not-yet students no running round is helping.
  */
 export const studentsNeedingHelp = ({ summary, cycles = [], standardId } = {}) => {
-  const running = cycles.filter((cycle) => isRunning(cycle) && String(cycle.standardId) === String(standardId));
-  const covered = new Set(running.flatMap((cycle) => cycle.studentIds.map(String)));
-  const again = new Set(running.flatMap(stillNotYetAfterRecheck).map((student) => String(student.studentId)));
+  const running = runningFor(cycles, standardId);
+  const covered = new Set(running.flatMap(coveredIds));
+  const again = [...new Set(running.flatMap(needHelpAgain).map((student) => String(student.studentId)))];
   const notYet = (summary?.notYetStudentIds || []).map(String);
   return {
-    again: notYet.filter((id) => again.has(id)),
-    uncovered: notYet.filter((id) => !covered.has(id)),
+    again,
+    uncovered: notYet.filter((id) => !covered.has(id) && !again.includes(id)),
     supported: running.length > 0
   };
 };
 
+// Helping one student at a time never hides the others: the standard keeps its
+// place in the queue until a round is for the group.
+const othersStillWait = ({ summary, cycles, standardId }) => {
+  const running = runningFor(cycles, standardId);
+  return running.length > 0
+    && running.every((cycle) => cycle.decision === 'individual')
+    && studentsNeedingHelp({ summary, cycles, standardId }).uncovered.length > 0;
+};
+
 // One student with a score is enough to suggest a response.
-export const laneForStandard = ({ summary, cycle } = {}) => {
+export const laneForStandard = ({ summary, cycle, cycles = [] } = {}) => {
   const assessed = assessedOf(summary);
   if (assessed === 0) return 'not_enough';
   if (isRunning(cycle)) {
     if (cycle.outcomes?.readyToClose) return 'ready_to_close';
-    return stillNotYetAfterRecheck(cycle).length > 0 ? 'needs_decision' : 'support_running';
+    if (needHelpAgain(cycle).length > 0) return 'needs_decision';
+    return othersStillWait({ summary, cycles, standardId: cycle.standardId }) ? 'needs_decision' : 'support_running';
   }
   if (cycle?.decision === 'move_on' || cycle?.decision === 'extend') return 'on_track';
   if (count(summary.notYet) === 0) return coverageShort(summary) > 0 ? 'not_enough' : 'on_track';
@@ -184,8 +180,8 @@ export const laneForStandard = ({ summary, cycle } = {}) => {
 };
 
 // The one main button a card offers. It follows the engine's suggestion so the
-// card face never argues with its own numbers. After a re-check that did not
-// work, more of the same is the weakest help, so teaching comes first.
+// card face never argues with its own numbers. When help was not enough, more
+// of the same is the weakest answer, so teaching comes first.
 export const primaryActionFor = ({ lane, decision, againCount = 0 } = {}) => {
   if (lane === 'ready_to_close') return 'close_cycle';
   if (againCount > 0) return 'teach';
@@ -245,8 +241,8 @@ export const suggestionRuleFor = ({ decision, reteach, masteryThreshold } = {}) 
   return { key, values: { wholeClassPercent, individualMax, masteryThreshold: mastery } };
 };
 
-export const whyForStandard = ({ summary, cycle, reteach, masteryThreshold } = {}) => {
-  const lane = laneForStandard({ summary, cycle });
+export const whyForStandard = ({ summary, cycle, cycles = [], reteach, masteryThreshold } = {}) => {
+  const lane = laneForStandard({ summary, cycle, cycles });
   const assessed = assessedOf(summary);
   const notYet = count(summary.notYet);
   const met = count(summary.met);
@@ -270,7 +266,7 @@ export const whyForStandard = ({ summary, cycle, reteach, masteryThreshold } = {
       key: 'responses.why.readyToClose',
       values: {
         supported: count(cycle?.outcomes?.counts?.supported),
-        metAfterSupport: count(cycle?.outcomes?.counts?.metAfterSupport)
+        done: count(cycle?.outcomes?.counts?.done)
       }
     };
   }
@@ -287,7 +283,7 @@ export const whyForStandard = ({ summary, cycle, reteach, masteryThreshold } = {
     }
     return { key: 'responses.why.onTrack', values: { met, assessed } };
   }
-  const stillNotYet = cycle?.status === 'open' ? stillNotYetAfterRecheck(cycle).length : 0;
+  const stillNotYet = cycle?.status === 'open' ? needHelpAgain(cycle).length : 0;
   if (stillNotYet > 0) {
     return { key: 'responses.why.stillAfterPractice', values: { count: stillNotYet } };
   }
@@ -354,35 +350,34 @@ export const laneCounts = (cards = []) => {
   return counts;
 };
 
-// The re-checks already used per standard, counted across the cycles the page
-// has loaded. The server owns the real cap check; this only keeps the card from
-// offering a step the school's limit already rules out.
-export const buildRecheckUsage = ({ cycles = [], cap = 0 } = {}) => {
+// The report quizzes each student already had on a skill, as the server counted
+// them. The server owns the real limit; this only keeps the card from offering a
+// quiz it already rules out. One student at the limit never blocks the others.
+export const buildRecheckUsage = ({ usage = [], cap = 0 } = {}) => {
   const max = Number(cap) > 0 ? Number(cap) : 0;
-  const usedByStandard = new Map();
-  for (const cycle of Array.isArray(cycles) ? cycles : []) {
-    const standardId = String(cycle?.standardId || '');
-    if (!standardId) continue;
-    const used = (Array.isArray(cycle?.actions) ? cycle.actions : [])
-      .filter((action) => action?.type === 'recheck').length;
-    usedByStandard.set(standardId, (usedByStandard.get(standardId) || 0) + used);
+  const byStandard = new Map();
+  for (const { standardId, studentId, used } of usage || []) {
+    const key = String(standardId);
+    if (!byStandard.has(key)) byStandard.set(key, new Map());
+    byStandard.get(key).set(String(studentId), used);
   }
-  const usage = new Map();
-  for (const [standardId, used] of usedByStandard) {
-    if (used === 0) continue;
-    usage.set(standardId, { used, cap: max, exhausted: max > 0 && used >= max });
-  }
-  return usage;
+  return { cap: max, byStandard };
 };
 
-export const recheckUsageFor = (usage, standardId) => (
-  usage?.get(String(standardId)) || { used: 0, cap: 0, exhausted: false }
-);
+/** The use of the students this is about: `exhausted` only when none of them may get another quiz. */
+export const recheckUsageFor = (usage, standardId, studentIds = []) => {
+  const cap = usage?.cap || 0;
+  const used = usage?.byStandard?.get(String(standardId)) || new Map();
+  const counts = studentIds.map((studentId) => used.get(String(studentId)) || 0);
+  const atLimit = cap > 0 ? counts.filter((value) => value >= cap).length : 0;
+  return { cap, atLimit, exhausted: atLimit > 0 && atLimit === counts.length };
+};
 
 export const buildQueueCards = ({
   standards = [],
   summaries = [],
   cyclesByStandard,
+  cycles = [],
   reteach,
   recheckUsageByStandard
 } = {}) => {
@@ -394,15 +389,18 @@ export const buildQueueCards = ({
     const summary = summaryById.get(String(standard.id)) || null;
     if (!summary) continue;
     const cycle = cyclesByStandard?.get(String(standard.id)) || null;
-    const lane = laneForStandard({ summary, cycle });
+    const lane = laneForStandard({ summary, cycle, cycles });
+    const running = runningFor(cycles, standard.id);
     cards.push({
       standard,
       summary,
       cycle,
       lane,
-      primary: primaryActionFor({ lane, decision: summary.decision, againCount: stillNotYetAfterRecheck(cycle).length }),
-      why: whyForStandard({ summary, cycle, reteach, masteryThreshold: standard.masteryThreshold }),
-      recheck: recheckUsageFor(recheckUsageByStandard, standard.id)
+      primary: primaryActionFor({ lane, decision: summary.decision, againCount: needHelpAgain(cycle).length }),
+      why: whyForStandard({ summary, cycle, cycles, reteach, masteryThreshold: standard.masteryThreshold }),
+      // Every round helping students with this standard now, for the steps on the card.
+      running,
+      recheck: recheckUsageFor(recheckUsageByStandard, standard.id, running.flatMap((round) => round.studentIds))
     });
   }
   return cards;

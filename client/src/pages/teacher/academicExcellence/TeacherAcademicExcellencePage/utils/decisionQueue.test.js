@@ -21,7 +21,6 @@ import {
   selectBulkMoveOnCandidates,
   selectStartHere,
   sortQueueCards,
-  stillNotYetAfterRecheck,
   suggestionDecisionFor,
   summaryCounts,
   whyForStandard,
@@ -78,7 +77,7 @@ test('an open cycle runs, and a ready-to-close cycle is its own lane', () => {
   assert.equal(
     laneForStandard({
       summary: summary({ met: 2, notYet: 2 }),
-      cycle: openCycle({ outcomes: { readyToClose: true, counts: { supported: 2, metAfterSupport: 2 } } })
+      cycle: openCycle({ outcomes: { readyToClose: true, counts: { supported: 2, done: 2 } } })
     }),
     'ready_to_close'
   );
@@ -130,9 +129,9 @@ test('the why line carries the real numbers behind each lane', () => {
   assert.deepEqual(
     whyForStandard({
       summary: summary({ met: 2, notYet: 2 }),
-      cycle: openCycle({ outcomes: { readyToClose: true, counts: { supported: 2, metAfterSupport: 2 } } })
+      cycle: openCycle({ outcomes: { readyToClose: true, counts: { supported: 2, done: 2 } } })
     }),
-    { key: 'responses.why.readyToClose', values: { supported: 2, metAfterSupport: 2 } }
+    { key: 'responses.why.readyToClose', values: { supported: 2, done: 2 } }
   );
 });
 
@@ -346,68 +345,50 @@ test('Start here lists the same standards, in the same order, as Do next', () =>
   assert.deepEqual(selectStartHere(), []);
 });
 
-test('re-check use counts every scheduled re-check for the standard across loaded cycles', () => {
+test('the quiz limit counts each student, so one at the limit never blocks another', () => {
   const usage = buildRecheckUsage({
     cap: 2,
-    cycles: [
-      { standardId: 'std1', actions: [{ type: 'recheck' }, { type: 'practice' }] },
-      { standardId: 'std1', actions: [{ type: 'recheck' }] },
-      { standardId: 'std2', actions: [] }
+    usage: [
+      { standardId: 'std1', studentId: 's1', used: 2 },
+      { standardId: 'std1', studentId: 's2', used: 2 },
+      { standardId: 'std1', studentId: 's3', used: 1 }
     ]
   });
-  assert.deepEqual(usage.get('std1'), { used: 2, cap: 2, exhausted: true });
-  assert.equal(usage.has('std2'), false);
-  assert.deepEqual(recheckUsageFor(usage, 'std2'), { used: 0, cap: 0, exhausted: false });
+  assert.deepEqual(recheckUsageFor(usage, 'std1', ['s1', 's2']), { cap: 2, atLimit: 2, exhausted: true });
+  assert.deepEqual(recheckUsageFor(usage, 'std1', ['s1', 's3']), { cap: 2, atLimit: 1, exhausted: false });
+  assert.deepEqual(recheckUsageFor(usage, 'std2', ['s1']), { cap: 2, atLimit: 0, exhausted: false });
+  assert.deepEqual(recheckUsageFor(undefined, 'std1', ['s1']), { cap: 0, atLimit: 0, exhausted: false });
 });
 
 test('a zero cap means unlimited and never reads as exhausted', () => {
-  const usage = buildRecheckUsage({
-    cap: 0,
-    cycles: [{ standardId: 'std1', actions: [{ type: 'recheck' }, { type: 'recheck' }] }]
-  });
-  assert.deepEqual(usage.get('std1'), { used: 2, cap: 0, exhausted: false });
+  const usage = buildRecheckUsage({ cap: 0, usage: [{ standardId: 'std1', studentId: 's1', used: 9 }] });
+  assert.deepEqual(recheckUsageFor(usage, 'std1', ['s1']), { cap: 0, atLimit: 0, exhausted: false });
 });
 
-test('queue cards carry the re-check use the card needs to stay inside the cap', () => {
-  const usage = buildRecheckUsage({
-    cap: 1,
-    cycles: [{
-      standardId: 'std1',
-      status: 'open',
-      actions: [{ type: 'recheck' }],
-      studentIds: ['s1']
-    }]
-  });
-  const cards = buildQueueCards({
+test('queue cards carry the quiz use of the students being helped, and every running round', () => {
+  const round = openCycle({ studentIds: ['s1'], actions: [{ type: 'recheck' }] });
+  const [card] = buildQueueCards({
     standards: [{ id: 'std1' }],
     summaries: [summary({ standardId: 'std1', met: 2, notYet: 2 })],
-    cyclesByStandard: new Map([['std1', {
-      standardId: 'std1',
-      status: 'open',
-      decision: 'small_group',
-      studentIds: ['s1'],
-      actions: [{ type: 'recheck' }],
-      outcomes: null
-    }]]),
-    recheckUsageByStandard: usage
+    cyclesByStandard: indexCyclesByStandard([round]),
+    cycles: [round, openCycle({ id: 'over', status: 'closed' }), openCycle({ id: 'plan', actions: [] })],
+    recheckUsageByStandard: buildRecheckUsage({ cap: 1, usage: [{ standardId: 'std1', studentId: 's1', used: 1 }] })
   });
-  assert.equal(cards[0].lane, 'support_running');
-  assert.deepEqual(cards[0].recheck, { used: 1, cap: 1, exhausted: true });
+  assert.equal(card.lane, 'support_running');
+  assert.deepEqual(card.recheck, { cap: 1, atLimit: 1, exhausted: true });
+  assert.deepEqual(card.running.map((cycle) => cycle.id), ['cycle1']);
 });
 
-test('only submitted re-checks that are still not yet count for the different-help suggestion', () => {
-  const cycle = {
-    outcomes: {
-      students: [
-        { studentId: 's1', outcome: 'still_not_yet', recheckSubmitted: true },
-        { studentId: 's2', outcome: 'still_not_yet', recheckSubmitted: false },
-        { studentId: 's3', outcome: 'met_after_support', recheckSubmitted: true },
-        { studentId: 's4', outcome: 'no_new_evidence', recheckSubmitted: true }
-      ]
-    }
-  };
-  assert.deepEqual(stillNotYetAfterRecheck(cycle).map((student) => student.studentId), ['s1']);
-  assert.deepEqual(stillNotYetAfterRecheck({ outcomes: null }), []);
+test('helping one student alone keeps the skill in the queue for the others', () => {
+  const alone = openCycle({
+    decision: 'individual', studentIds: ['s1'], outcomes: { students: [{ studentId: 's1', step: 'quiz_sent' }] }
+  });
+  const lane = (notYetStudentIds, cycle = alone) => laneForStandard({
+    summary: summary({ met: 2, notYet: notYetStudentIds.length, notYetStudentIds }), cycle, cycles: [cycle]
+  });
+  assert.equal(lane(['s1', 's2']), 'needs_decision');
+  assert.equal(lane(['s1']), 'support_running');
+  assert.equal(lane(['s1', 's2'], { ...alone, decision: 'small_group' }), 'support_running');
 });
 
 test('a closed extend cycle is on track and not bulk move-on eligible', () => {
@@ -487,7 +468,7 @@ test('support that is only planned has no running stage', () => {
   assert.equal(runningStage({
     status: 'open',
     actions: [{ type: 'practice' }, { type: 'recheck' }],
-    outcomes: { counts: { practiceNotDone: 1 }, students: [{ outcome: 'practice_not_done' }] }
+    outcomes: { students: [{ studentId: 's1', step: 'practice_sent' }] }
   }), 'practice_sent');
 });
 
@@ -547,13 +528,13 @@ test('a round with real help speaks for the standard before a newer empty plan',
   assert.equal(byStandard.get('std1').id, 'running');
 });
 
-test('a failed re-check brings the standard back for those students only', () => {
+test('a failed quiz brings the standard back for those students only', () => {
   const running = openCycle({
     outcomes: {
       readyToClose: false,
       students: [
-        { studentId: 's1', outcome: 'still_not_yet', recheckSubmitted: true },
-        { studentId: 's2', outcome: 'practice_not_done', recheckSubmitted: false }
+        { studentId: 's1', step: 'quiz_not_passed' },
+        { studentId: 's2', step: 'practice_sent' }
       ]
     }
   });

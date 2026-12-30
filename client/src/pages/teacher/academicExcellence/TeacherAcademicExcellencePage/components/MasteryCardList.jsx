@@ -10,7 +10,7 @@ import {
   scoreCellDescription,
   scoreCellPresentation,
   statusPresentation,
-  supportOutcomeLabelKey,
+  supportStepLabelKey,
   tallySentence
 } from '../utils/unitResultsPresentation';
 import { needWordKey, practiceOf, practiceSentence } from '../utils/skillpathPractice';
@@ -70,7 +70,7 @@ const MasteryCardList = ({
           {standards.map((standard, index) => {
             const cell = row.cells[index] || null;
             const support = row.support?.[index] || null;
-            const supportLabel = support ? t(supportOutcomeLabelKey(support.outcome)) : '';
+            const supportLabel = support ? t(supportStepLabelKey(support.step)) : '';
             if (mode === 'practice') {
               const practice = practiceOf(cell);
               const wordKey = needWordKey(cell, developingPercent);

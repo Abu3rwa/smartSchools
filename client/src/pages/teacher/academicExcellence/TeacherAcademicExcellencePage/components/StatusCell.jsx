@@ -14,7 +14,7 @@ import {
   scoreCellDescription,
   scoreCellPresentation,
   statusPresentation,
-  supportOutcomeLabelKey
+  supportStepLabelKey
 } from '../utils/unitResultsPresentation';
 import { needWordKey, practiceOf, practiceSentence } from '../utils/skillpathPractice';
 
@@ -45,7 +45,7 @@ const StatusCell = ({
   onOpen
 }) => {
   const reportedMode = mode === 'reported';
-  const supportLabel = support ? t(supportOutcomeLabelKey(support.outcome)) : '';
+  const supportLabel = support ? t(supportStepLabelKey(support.step)) : '';
   const scored = !reportedMode && teaching;
   const cellProps = (className, details) => ({
     role: 'gridcell',

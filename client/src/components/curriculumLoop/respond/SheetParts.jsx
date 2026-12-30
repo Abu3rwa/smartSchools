@@ -14,6 +14,12 @@ export const SkillLine = ({ target, onSeeDetails = null, need = '' }) => {
     );
 };
 
+/** Said in every window that sends a quiz: it is not only practice. */
+export const CountsNote = ({ textKey = 'quiz.counts' }) => {
+    const { t } = useTranslation('respond');
+    return <p className="rs-counts" role="note">{t(textKey)}</p>;
+};
+
 export const SheetLoading = () => {
     const { t } = useTranslation('respond');
     return (

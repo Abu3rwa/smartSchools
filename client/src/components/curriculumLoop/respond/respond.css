@@ -557,6 +557,88 @@
     font-size: 13.5px;
 }
 
+.rs-skills {
+    min-width: 0;
+}
+
+.rs-skills > legend {
+    padding: 0 0 10px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.rs-skills .rs-tick {
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 1px solid var(--rs-line);
+    border-radius: 14px;
+}
+
+.rs-skills .rs-tick:has(input:checked) {
+    border-color: var(--primary-400);
+    background: var(--rs-on);
+}
+
+.rs-skills .rs-tick:has(input:disabled) {
+    cursor: default;
+}
+
+.rs-sheet .rs-counts {
+    padding: 12px 14px;
+    border-inline-start: 4px solid var(--primary-400);
+    border-radius: 10px;
+    background: var(--rs-on);
+}
+
+.rs-sheet .rs-saved {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--rs-green-bg);
+    color: var(--rs-green);
+    font-weight: 600;
+}
+
+/* ---------- explain in person ---------- */
+.rs-aloud {
+    display: grid;
+    gap: 10px;
+    counter-reset: aloud;
+}
+
+.rs-aloud > li {
+    position: relative;
+    padding: 12px 14px;
+    padding-inline-start: 42px;
+    border: 1px solid var(--rs-line);
+    border-radius: 14px;
+    counter-increment: aloud;
+}
+
+.rs-aloud > li::before {
+    content: counter(aloud);
+    position: absolute;
+    inset-inline-start: 16px;
+    color: var(--rs-tx2);
+    font-weight: 600;
+}
+
+.rs-answers-two {
+    flex: 1 0 100%;
+    order: -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.rs-btn.big {
+    min-height: 56px;
+    font-size: 16px;
+}
+
+.rs-mistakes .right {
+    color: var(--rs-green);
+}
+
 /* ---------- questions ---------- */
 .rs-question {
     border: 1px solid var(--rs-line);

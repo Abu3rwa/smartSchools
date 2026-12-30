@@ -8,16 +8,22 @@ import {
     shareOut,
     splitReady,
     toQuestions,
+    toQuizChoices,
     toStudentChoices
 } from './respondModel';
 
 const NOTHING = [];
 
+/** How many questions each part starts with. A quiz has enough that one mistake does not decide it. */
+const sizesFrom = ({ practiceCount, quizCount }, checkOnly) => (checkOnly
+    ? { practiceCount: quizCount, recheckCount: 0 }
+    : { practiceCount, recheckCount: quizCount });
+
 /**
  * One practice being prepared for one skill: who gets it and which questions.
  * Nothing is saved until `send`. The send key stays the same for this window, so
  * a second try can never create a second practice. With `checkOnly` the questions
- * are a quick check, so none of them may be known from SkillPath.
+ * are a quiz, so none of them may be known from SkillPath.
  */
 const usePracticeDraft = ({ scope, students, wantsCheck, sizes = null, tickAll = false, roundId = '', purpose = '', checkOnly = false }) => {
     const [attempt, setAttempt] = useState(0);
@@ -35,7 +41,7 @@ const usePracticeDraft = ({ scope, students, wantsCheck, sizes = null, tickAll =
         curriculumLoopService.getRespondPreview({ scope, studentIds: students.map((student) => student.id), roundId, purpose })
             .then((preview) => {
                 if (cancelled) return;
-                const { practiceCount, recheckCount } = sizes || preview.defaults;
+                const { practiceCount, recheckCount } = sizes || sizesFrom(preview.defaults, checkOnly);
                 const ready = splitReady({
                     questions: preview.readyQuestions,
                     practiceTarget: practiceCount,
@@ -43,7 +49,7 @@ const usePracticeDraft = ({ scope, students, wantsCheck, sizes = null, tickAll =
                     seen: seenTexts(preview.seenInSkillpath),
                     checkOnly
                 });
-                setChoices(toStudentChoices({ students, preview, tickAll }));
+                setChoices(purpose === 'quiz' ? toQuizChoices({ students, preview }) : toStudentChoices({ students, preview, tickAll }));
                 setPractice(ready.practice);
                 setCheck(ready.check);
                 setLoaded({ attempt, preview, error: false });
@@ -56,7 +62,7 @@ const usePracticeDraft = ({ scope, students, wantsCheck, sizes = null, tickAll =
     const preview = isCurrent ? loaded.preview : null;
     const checkAllowed = Boolean(preview) && !preview.checkLimitReached;
     const usesCheck = wantsCheck && checkAllowed;
-    const targets = sizes || preview?.defaults;
+    const targets = sizes || (preview && sizesFrom(preview.defaults, checkOnly));
     const practiceTarget = targets?.practiceCount || 0;
     const checkTarget = usesCheck ? targets.recheckCount : 0;
 

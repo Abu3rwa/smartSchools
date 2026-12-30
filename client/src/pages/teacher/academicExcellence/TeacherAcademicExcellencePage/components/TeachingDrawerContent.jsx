@@ -50,7 +50,7 @@ const TeachingDrawerContent = ({
   onCopyStandardPrompt,
   onGivePractice,
   onTeachAgain,
-  onQuickCheck,
+  onReportQuiz,
   onOverride,
   onSetAside,
   onUndoSetAside,
@@ -119,11 +119,11 @@ const TeachingDrawerContent = ({
     disabled: !canDecide || busy,
     onClick: () => onTeachAgain(student.id)
   };
-  const quickCheck = onQuickCheck && {
+  const reportQuiz = onReportQuiz && {
     key: 'recheck',
-    label: t('responses.verbs.quickCheck'),
+    label: t('responses.verbs.reportQuiz'),
     disabled: !canDecide || busy,
-    onClick: onQuickCheck
+    onClick: onReportQuiz
   };
   const teacherCheck = openCheck && {
     key: 'check',
@@ -138,13 +138,13 @@ const TeachingDrawerContent = ({
   let moreActions = [];
   let withPrompt = false;
   if (set === 'support') {
-    actions = [practice(true), teach, quickCheck];
+    actions = [practice(true), teach, reportQuiz];
     withPrompt = true;
     moreActions = canDecide
       ? [{ key: 'move_on', label: t('unitResults.decisions.moveOn'), disabled: !canAct, onClick: () => onRecord('move_on') }]
       : [];
   } else if (set === 'group') {
-    actions = [practice(true), teach, quickCheck];
+    actions = [practice(true), teach, reportQuiz];
     withPrompt = true;
   } else if (set === 'practice') {
     actions = [practice(false)];

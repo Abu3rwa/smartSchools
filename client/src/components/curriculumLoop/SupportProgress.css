@@ -1,0 +1,51 @@
+/* One student's way through support, in the windows, "All rounds" and Academic Excellence. */
+
+.sp {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.sp-line {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+}
+
+.sp-line i {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--sp-next, #b6c2d3);
+    font-style: normal;
+}
+
+.sp-line i[data-state="done"] {
+    color: var(--sp-done, #6ee7b7);
+}
+
+.sp-line i[data-state="now"] {
+    color: var(--sp-now, #93c5fd);
+}
+
+.sp-line i[data-state="missed"] {
+    color: var(--sp-missed, #fca5a5);
+}
+
+.sp-line b {
+    font-weight: 600;
+}
+
+.sp-step {
+    font-weight: 600;
+}
+
+[data-theme="light"] .sp {
+    --sp-next: #475467;
+    --sp-done: #047857;
+    --sp-now: #1e40af;
+    --sp-missed: #b91c1c;
+}

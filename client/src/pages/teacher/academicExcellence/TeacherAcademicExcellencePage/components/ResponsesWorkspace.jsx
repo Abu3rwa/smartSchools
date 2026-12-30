@@ -118,7 +118,7 @@ const ResponsesWorkspace = ({
   onCloseCycle,
   onExplain,
   onRespond,
-  quickCheckFor,
+  quizFor,
   onCopyPrompt,
   lastResultDates,
   onCopyStandardPrompt,
@@ -384,7 +384,8 @@ const ResponsesWorkspace = ({
           onToggleAiExplain={onToggleAiExplain}
           onGivePractice={onRespond ? (studentIds) => onRespond('practice', standard, summary, studentIds) : undefined}
           onTeachAgain={onRespond ? () => onRespond('teach', standard, summary) : undefined}
-          onQuickCheck={quickCheckFor?.(cycle)}
+          running={activeCard.running}
+          quizFor={quizFor}
           onAssess={onRespond ? (studentIds) => onRespond('assess', standard, summary, studentIds) : undefined}
           onCopyPrompt={onCopyPrompt ? () => onCopyPrompt(standard, summary) : undefined}
           lastResultAt={lastResultDates?.get(String(standard.id)) || null}

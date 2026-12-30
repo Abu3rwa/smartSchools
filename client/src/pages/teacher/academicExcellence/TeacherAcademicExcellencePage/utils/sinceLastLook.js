@@ -53,6 +53,9 @@ export const buildSinceLastLook = ({ cells = [], cycles = [], previousAt = null 
       if (!isNewSince(cell)) continue;
       metAfterSupportStandardIds.add(standardId);
     }
+    // A round closes by itself when everyone passed, so its record says who did.
+    const passed = (cycle.completed || []).some((record) => previous && dateValue(record.at) > previous);
+    if (cycle.status !== 'undone' && passed) metAfterSupportStandardIds.add(standardId);
   }
 
   const parts = [];

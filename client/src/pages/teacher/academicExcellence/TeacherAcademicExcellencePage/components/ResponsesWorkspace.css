@@ -971,3 +971,29 @@
 .unit-results-plan > * + * {
   margin-top: 0.5rem;
 }
+
+/* Where each helped student is: a name and "Helped, Quiz, Done". */
+.unit-results-rounds {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.unit-results-round {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.6rem;
+}
+
+.unit-results-round ul {
+  display: grid;
+  flex: 1 1 14rem;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

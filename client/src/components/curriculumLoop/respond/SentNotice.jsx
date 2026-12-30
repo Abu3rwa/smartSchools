@@ -21,7 +21,8 @@ const SentNotice = ({ sent, onChanged, onDismiss }) => {
     }, [staysOpen, step, onDismiss]);
 
     let sentText = t('notice.sent', { count: sent.studentCount });
-    if (sent.kind === 'check') sentText = t('notice.checkSent', { count: sent.studentCount });
+    if (sent.kind === 'check' && sent.studentName) sentText = t('notice.quizSentTo', { name: sent.studentName });
+    else if (sent.kind === 'check') sentText = t('notice.quizSent', { count: sent.studentCount });
     else if (isLesson) sentText = t('notice.lessonSaved');
     else if (sent.studentName) sentText = t('notice.sentTo', { name: sent.studentName });
     const text = {

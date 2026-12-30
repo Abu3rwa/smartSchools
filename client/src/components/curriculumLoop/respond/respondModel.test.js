@@ -13,15 +13,18 @@ import {
     draftFromQuestion,
     draftProblem,
     missingCount,
+    pickAloud,
     questionFromDraft,
     readQuestions,
     removeChoice,
+    sendErrorKey,
     sendProblem,
     shareOut,
     seenTexts,
     splitReady,
     toEntries,
     toQuestions,
+    toQuizChoices,
     toStudentChoices
 } from './respondModel.js';
 import { buildTemplateCsv } from '../../../utils/questionImportCsv.js';
@@ -173,4 +176,33 @@ test('a ready question becomes a worked example with its answer in words', () =>
     }, t), 'I ran ___ I was late.\nA. under\nB. but\nAnswer: but\n“But” joins two different ideas.');
     assert.equal(exampleText({ questionText: 'A cat is a noun.', options: [], correctAnswer: 'True' }, t), 'A cat is a noun.\nAnswer: True');
     assert.equal(exampleText(null, t), '');
+});
+
+test('questions asked aloud leave the first new ones for the quiz, and take known and short ones first', () => {
+    const [known, reading, plain] = [choiceQuestion('Known'), { ...choiceQuestion('Reading'), passageText: 'A text' }, choiceQuestion('Plain')];
+    const aloud = (questions, seen) => texts(pickAloud({ questions, quizCount: 5, seen: seenTexts(seen || []) }));
+    assert.deepEqual(aloud([known, ...many(5), reading, plain], ['Known']), ['Known', 'Plain', 'Reading']);
+    assert.deepEqual(aloud(many(12)), ['Q6', 'Q7', 'Q8', 'Q9']);
+    // With only enough for the quiz, nothing is spent on asking aloud.
+    assert.deepEqual(aloud(many(5)), []);
+});
+
+test('the quiz window ticks who is ready and leaves out only the students at the limit', () => {
+    const preview = {
+        students: [
+            { id: 's1', hasAccount: true, openPracticeSince: null, quizLimitReached: true },
+            { id: 's2', hasAccount: true, openPracticeSince: '2026-12-20', quizLimitReached: false },
+            { id: 's3', hasAccount: false, openPracticeSince: null, quizLimitReached: false }
+        ]
+    };
+    const students = [{ id: 's1', name: 'A', ticked: true }, { id: 's2', name: 'B', ticked: false }, { id: 's3', name: 'C' }];
+    assert.deepEqual(toQuizChoices({ students, preview }).map((row) => [row.id, row.ticked, row.openPracticeSince]), [
+        ['s2', false, null], ['s3', true, null]
+    ]);
+});
+
+test('a refused quiz says why in plain words', () => {
+    const refused = (code) => ({ response: { data: { code } } });
+    assert.equal(sendErrorKey(refused('RESPOND_QUIZ_OPEN')), 'RESPOND_QUIZ_OPEN');
+    assert.equal(sendErrorKey(refused('SOMETHING_ELSE')), 'other');
 });

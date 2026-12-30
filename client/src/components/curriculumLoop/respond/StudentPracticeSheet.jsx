@@ -9,7 +9,7 @@ import { optionsSummary, sendErrorKey, toQuestions } from './respondModel';
 import { SheetLoadError, SheetLoading } from './SheetParts';
 
 const MAX_SKILLS = 3;
-const SHORT_PRACTICE = { practiceCount: 4, recheckCount: 4 };
+const SHORT_PRACTICE = { practiceCount: 4, recheckCount: 5 };
 
 /** One skill of the student: its own questions, sent together with the other skills. */
 const SkillPractice = ({ need, scope, students, wantsCheck, isOnlySkill, onState, senders, t }) => {
@@ -40,11 +40,11 @@ const SkillPractice = ({ need, scope, students, wantsCheck, isOnlySkill, onState
             ...await send({
                 ...options,
                 title: t('options.autoTitle', { skill: title }),
-                checkTitle: t('options.checkTitle', { skill: title }),
+                checkTitle: t('options.quizTitle', { skill: title }),
                 decision: 'individual'
             }),
             check: toQuestions(check),
-            checkTitle: t('options.checkTitle', { skill: title })
+            checkTitle: t('options.quizTitle', { skill: title })
         }));
         return () => registry.delete(standardId);
     }, [senders, standardId, title, send, check, t]);
@@ -97,14 +97,16 @@ const SkillPractice = ({ need, scope, students, wantsCheck, isOnlySkill, onState
 // A skill can name its own unit. '' means it is in none, so there is nowhere to save its practice.
 const canPractise = (need) => need.unitKey !== '';
 
-/** Everything one student is not there yet on, and one button to help with it. */
-const StudentSheet = ({ target, onClose, onSent, onSeeDetails }) => {
+/** Practice for one student, on the chosen skill and up to two more. */
+const StudentPracticeSheet = ({ target, onClose, onSent, onSeeDetails }) => {
     const { t, i18n } = useTranslation('respond');
     const locale = i18n.resolvedLanguage || i18n.language;
     const { options, change, changed, remember } = usePracticeOptions();
-    const open = useMemo(() => target.needs.filter((need) => !need.inSupport), [target.needs]);
-    const helped = target.needs.filter((need) => need.inSupport);
-    const [ticked, setTicked] = useState(() => open.filter(canPractise).slice(0, MAX_SKILLS).map((need) => need.standardId));
+    // The skill the teacher chose comes first and is ticked.
+    const open = useMemo(() => target.needs
+        .filter((need) => !need.inSupport)
+        .sort((a, b) => Number(b.standardId === target.startWith) - Number(a.standardId === target.startWith)), [target]);
+    const [ticked, setTicked] = useState(() => open.filter(canPractise).slice(0, 1).map((need) => need.standardId));
     // A skill that was ticked once stays loaded, so unticking it never loses its questions.
     const [opened, setOpened] = useState(ticked);
     const [states, setStates] = useState({});
@@ -160,12 +162,13 @@ const StudentSheet = ({ target, onClose, onSent, onSeeDetails }) => {
 
     return (
         <Sheet
-            title={<bdi>{name}</bdi>}
+            title={t('practice.title')}
             subtitle={(
                 <>
+                    <p><b><bdi>{name}</bdi></b></p>
                     <p>
                         <bdi>{target.className}</bdi>{' · '}<bdi>{target.subjectName}</bdi>{' · '}
-                        {t('student.behind', { count: target.needs.length })}
+                        {t('student.behind', { count: open.length })}
                     </p>
                     {onSeeDetails && <button type="button" className="rs-link" onClick={onSeeDetails}>{t('seeDetails')}</button>}
                 </>
@@ -174,14 +177,11 @@ const StudentSheet = ({ target, onClose, onSent, onSeeDetails }) => {
             changed={changed || touched || Object.values(states).some((state) => state?.changed)}
             busy={sending}
             onClose={sent.length > 0 ? () => finish(sent) : onClose}
-            testId="student-support"
+            testId="student-practice"
             actions={open.length > 0 && (
                 <button type="button" className="rs-btn primary" onClick={send} disabled={sending || Boolean(problem)}>{sendLabel}</button>
             )}
         >
-            {target.needs.length === 0 && (
-                <div className="rs-box"><b>{t('student.noneTitle')}</b>{t('student.noneText', { name })}</div>
-            )}
             {open.length > 0 && (
                 <section className="rs-section" aria-label={t('student.needs', { name })}>
                     <h3><span>{t('student.needs', { name })}</span></h3>
@@ -221,12 +221,6 @@ const StudentSheet = ({ target, onClose, onSent, onSeeDetails }) => {
                     <p className="rs-hint">{open.length > MAX_SKILLS ? t('student.limit', { max: MAX_SKILLS }) : t('student.each')}</p>
                 </section>
             )}
-            {helped.length > 0 && (
-                <section className="rs-section" aria-label={t('student.helped')}>
-                    <h3><span>{t('student.helped')}</span></h3>
-                    <ul className="rs-plain">{helped.map((need) => <li key={need.standardId}><bdi>{need.title}</bdi></li>)}</ul>
-                </section>
-            )}
             {open.length > 0 && (
                 <>
                     <PracticeTypeAndDue options={options} onChange={change} />
@@ -244,4 +238,4 @@ const StudentSheet = ({ target, onClose, onSent, onSeeDetails }) => {
     );
 };
 
-export default StudentSheet;
+export default StudentPracticeSheet;

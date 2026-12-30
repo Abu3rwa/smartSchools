@@ -40,7 +40,7 @@ const TeachSheet = ({ target, onClose, onSeeDetails, onGivePractice, onLiveLesso
                 <button type="button" className="rs-way" onClick={planLesson}>
                     <b>{t('teach.plan')}</b><span>{t('teach.planText')}</span>
                 </button>
-                <button type="button" className="rs-way" onClick={onGivePractice}>
+                <button type="button" className="rs-way" onClick={() => onGivePractice()}>
                     <b>{t('teach.practice')}</b><span>{t('teach.practiceText')}</span>
                 </button>
             </div>

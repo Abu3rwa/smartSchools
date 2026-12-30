@@ -249,12 +249,31 @@ export const buildMistakePrompt = ({ context, count, language }) => {
  */
 export const toStudentChoices = ({ students, preview, tickAll = false }) => {
     const known = new Map(preview.students.map((student) => [student.id, student]));
-    return students.filter((student) => known.has(student.id)).map((student) => ({
-        ...student,
-        hasAccount: known.get(student.id).hasAccount,
-        openPracticeSince: known.get(student.id).openPracticeSince,
-        ticked: tickAll || !known.get(student.id).openPracticeSince
-    }));
+    return students.filter((student) => known.has(student.id)).map((student) => {
+        const { hasAccount, openPracticeSince, quizLimitReached = false } = known.get(student.id);
+        return { ...student, hasAccount, openPracticeSince, quizLimitReached, ticked: tickAll || !openPracticeSince };
+    });
+};
+
+/** The report quiz: a student at the school's limit cannot get one, and one who just had help is ticked. */
+export const toQuizChoices = ({ students, preview }) => toStudentChoices({ students, preview, tickAll: true })
+    .filter((student) => !student.quizLimitReached)
+    .map((student) => ({ ...student, openPracticeSince: null, ticked: students.find(({ id }) => id === student.id).ticked !== false }));
+
+const ALOUD_COUNT = 4;
+const EASY_TO_ASK = ['short_answer', 'true_false', 'multiple_choice'];
+
+/**
+ * Questions to ask aloud. The report quiz keeps the first new ones for itself, so
+ * it is ready after Got it. Questions met in SkillPath cannot be in the quiz, so
+ * they are asked first, then short ones without a reading text.
+ */
+export const pickAloud = ({ questions, quizCount, seen = new Set() }) => {
+    const entries = toEntries(questions, 'ready');
+    const forQuiz = new Set(entries.filter((entry) => !isSeen(entry, seen)).slice(0, quizCount));
+    const rank = (entry) => (isSeen(entry, seen) ? 0 : 10) + (entry.question.passageText ? 5 : 0)
+        + (EASY_TO_ASK.includes(entry.question.questionType) ? 0 : 1);
+    return entries.filter((entry) => !forQuiz.has(entry)).sort((a, b) => rank(a) - rank(b)).slice(0, ALOUD_COUNT);
 };
 
 export const decisionFor = ({ suggested, studentCount }) => {
@@ -316,7 +335,11 @@ const KNOWN_ERRORS = [
     'RESPOND_SEEN_IN_SKILLPATH',
     'RESPOND_LIVE_QUESTION',
     'RESPOND_TEACHING_SHOWS_CODE',
-    'RETEACH_CYCLE_UNKNOWN_STUDENT'
+    'RETEACH_CYCLE_UNKNOWN_STUDENT',
+    'RETEACH_CYCLE_CLOSED',
+    'RESPOND_ALREADY_DONE',
+    'RESPOND_QUIZ_OPEN',
+    'REASSESSMENT_CORRECTIVE_REQUIRED'
 ];
 
 export const sendErrorKey = (error) => {

@@ -2,12 +2,19 @@ import { Suspense, lazy, useCallback, useState } from 'react';
 import SentNotice from './SentNotice';
 import WhenTextsReady from './WhenTextsReady';
 
+/** The student's window, narrowed to one skill. A skill can name its own unit. */
+const withSkill = ({ scope, ...target }, { standardId, title, roundId, unitKey = scope.unitKey }) => ({
+    ...target, title, roundId, startWith: standardId, scope: { ...scope, standardId, unitKey }
+});
+
 const SHEETS = {
     practice: lazy(() => import('./PracticeSheet')),
     student: lazy(() => import('./StudentSheet')),
+    explain: lazy(() => import('./ExplainSheet')),
+    studentPractice: lazy(() => import('./StudentPracticeSheet')),
     live: lazy(() => import('./LiveSheet')),
     teach: lazy(() => import('./TeachSheet')),
-    check: lazy(() => import('./CheckSheet')),
+    quiz: lazy(() => import('./ReportQuizSheet')),
     assess: lazy(() => import('./AssessSheet'))
 };
 
@@ -29,6 +36,8 @@ const useRespond = ({ onChanged }) => {
         onChanged();
     };
 
+    const swap = (kind, target = request.target) => setRequest({ ...request, kind, target });
+
     const Open = request ? SHEETS[request.kind] : null;
     const respondUi = (
         <>
@@ -41,8 +50,13 @@ const useRespond = ({ onChanged }) => {
                             onSeeDetails={request.onSeeDetails}
                             onClose={close}
                             onSent={onSent}
-                            onGivePractice={() => setRequest({ ...request, kind: 'practice' })}
-                            onLiveLesson={() => setRequest({ ...request, kind: 'live' })}
+                            onSaved={onChanged}
+                            onExplain={(need) => swap('explain', withSkill(request.target, need))}
+                            onGivePractice={(need) => {
+                                if (!request.target.student) swap('practice');
+                                else swap('studentPractice', need ? { ...request.target, startWith: need.standardId } : request.target);
+                            }}
+                            onLiveLesson={() => swap('live')}
                         />
                     </Suspense>
                 </WhenTextsReady>

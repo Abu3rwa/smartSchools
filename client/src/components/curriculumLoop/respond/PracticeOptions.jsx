@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { CountsNote } from './SheetParts';
 
 export const PracticeTypeAndDue = ({ options, onChange }) => {
     const { t } = useTranslation('respond');
@@ -34,6 +35,7 @@ export const QuickCheckOption = ({ options, onChange, allowed, limitText = '', c
                     <small>{allowed ? t('options.checkText') : limitText}</small>
                 </span>
             </label>
+            {isOn && <CountsNote />}
             {isOn && children}
         </section>
     );

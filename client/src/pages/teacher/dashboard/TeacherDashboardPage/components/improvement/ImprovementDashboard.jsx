@@ -15,10 +15,10 @@ import useTeacherSummary from '../../hooks/useTeacherSummary';
 import useTimetable from '../../hooks/useTimetable';
 import {
     academicExcellenceLink,
-    checkTarget,
     filterByClass,
     listClassFilters,
     prepareNextClass,
+    quizTarget,
     rowsOfClass,
     respondTarget,
     selectCheckIns,
@@ -45,7 +45,7 @@ import './ImprovementDashboard.css';
 const LiveGroupDialog = lazy(() => import('./LiveGroupDialog'));
 const RoundsDialog = lazy(() => import('./RoundsDialog'));
 
-const TARGETS = { practice: respondTarget, teach: respondTarget, student: studentTarget, check: checkTarget };
+const TARGETS = { practice: respondTarget, teach: respondTarget, student: studentTarget, quiz: quizTarget };
 
 const NO_CLASSES = [];
 

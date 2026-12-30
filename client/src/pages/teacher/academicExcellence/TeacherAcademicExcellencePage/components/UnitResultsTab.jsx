@@ -27,7 +27,7 @@ import UnitNarrativePanel from './UnitNarrativePanel';
 import useRespond from '../../../../../components/curriculumLoop/respond/useRespond';
 import {
   academicExcellenceLink,
-  checkTarget,
+  quizTarget,
   respondTarget,
   studentTarget
 } from '../../../dashboard/TeacherDashboardPage/utils/improvementModel';
@@ -49,6 +49,7 @@ import {
   studentsNeedingHelp
 } from '../utils/decisionQueue';
 import { classSummary, reportedTally, tallyByStandard } from '../utils/classSummary';
+import { canTakeQuiz } from '../../../../../utils/supportSteps';
 import { homeUnitsOf, withUnitStandards } from '../utils/homeUnit';
 import { withoutTarget } from '../utils/pageLink';
 import { buildSinceLastLook } from '../utils/sinceLastLook';
@@ -171,11 +172,12 @@ const UnitResultsTab = ({
   const [aiExplainBusy, setAiExplainBusy] = useState(false);
   const [explainTarget, setExplainTarget] = useState(null);
 
-  const { cycles, cyclesError, creatingStandardId, ensureCycle, undoCycle, refresh: refreshCycles } = useReteachCycles({
+  const { cycles, recheckUsage: quizzesUsed, cyclesError, creatingStandardId, ensureCycle, undoCycle, refresh: refreshCycles } = useReteachCycles({
     classId,
     subjectId,
     academicYear: effectiveYear,
     loaded: results?.cycles,
+    loadedUsage: results?.recheckUsage,
     loading: unitsLoading || resultsLoading
   });
   // A sent practice changes the rounds; the scores change once students answer.
@@ -209,18 +211,17 @@ const UnitResultsTab = ({
   const cycleByStandard = useMemo(() => indexCyclesByStandard(cycles), [cycles]);
 
   // Only open cycles are "in support". Each marked cell carries the student's
-  // honest outcome for that standard; a null outcome means the counts could
-  // not be computed and the marker uses the neutral "In support" label.
+  // step for that standard; without one the marker says only "In support".
   const supportByCell = useMemo(() => {
     const map = new Map();
     for (const cycle of Array.isArray(cycles) ? cycles : []) {
       if (cycle?.status !== 'open') continue;
-      const outcomeById = new Map(
-        (cycle.outcomes?.students || []).map((student) => [String(student.studentId), student.outcome])
+      const stepById = new Map(
+        (cycle.outcomes?.students || []).map((student) => [String(student.studentId), student.step])
       );
       for (const studentId of Array.isArray(cycle.studentIds) ? cycle.studentIds : []) {
         map.set(`${studentId}:${cycle.standardId}`, {
-          outcome: outcomeById.get(String(studentId)) || null
+          step: stepById.get(String(studentId)) || null
         });
       }
     }
@@ -241,12 +242,12 @@ const UnitResultsTab = ({
   const levelCount = Number(results?.policy?.levelCount) || 4;
   const reassessmentCap = Number(results?.policy?.reassessment?.maxPerStandard) || 0;
 
-  // Re-check use per standard from the cycles already loaded, capped by the
-  // school's own policy. The server still enforces the cap when a re-check is
-  // actually scheduled; this only keeps the card honest about the option.
+  // Report quizzes each student already had, counted by the server and capped by
+  // the school's own policy. The server still enforces the cap when a quiz is
+  // sent; this only keeps the card honest about the option.
   const recheckUsage = useMemo(
-    () => buildRecheckUsage({ cycles, cap: reassessmentCap }),
-    [cycles, reassessmentCap]
+    () => buildRecheckUsage({ usage: quizzesUsed, cap: reassessmentCap }),
+    [quizzesUsed, reassessmentCap]
   );
 
   // "Since you last looked" over the engine's own cells and outcomes. The
@@ -320,10 +321,11 @@ const UnitResultsTab = ({
       standards,
       summaries: results?.standardSummaries,
       cyclesByStandard: cycleByStandard,
+      cycles: cycles || [],
       reteach: results?.reteach,
       recheckUsageByStandard: recheckUsage
     }),
-    [standards, results, cycleByStandard, recheckUsage]
+    [standards, results, cycles, cycleByStandard, recheckUsage]
   );
   const startHereItems = useMemo(() => selectStartHere(queueCards), [queueCards]);
   const bulkMoveOnCandidates = useMemo(
@@ -522,14 +524,13 @@ const UnitResultsTab = ({
     });
   };
 
-  // Only a round that gave practice can get a quick check, and only once.
-  const quickCheckFor = (cycle) => {
-    const types = (cycle?.actions || []).map((action) => action.type);
-    if (cycle?.status !== 'open' || !types.includes('practice') || types.includes('recheck')) return undefined;
+  // A round can get a report quiz while a student in it had help and has none open.
+  const quizFor = (cycle) => {
+    if (cycle?.status !== 'open' || canTakeQuiz(cycle).length === 0) return undefined;
     if (!homeUnit(cycle.standardId)) return undefined;
     return () => {
       setCellTarget(null);
-      openRespond('check', checkTarget({ entry: entryFor(cycle.standardId), cycleId: cycle.id }, effectiveYear));
+      openRespond('quiz', quizTarget({ entry: entryFor(cycle.standardId), cycleId: cycle.id }, effectiveYear));
     };
   };
 
@@ -1052,8 +1053,12 @@ const UnitResultsTab = ({
         onTeachAgain={drawerTarget
           ? (studentId) => respond('teach', drawerTarget.standard, drawerTarget.summary, [studentId])
           : undefined}
-        onQuickCheck={drawerTarget
-          ? quickCheckFor(cycleByStandard.get(String(drawerTarget.standard.id)))
+        onReportQuiz={drawerTarget
+          ? quizFor(entry.cycles.find((cycle) => (
+            cycle.status === 'open'
+            && String(cycle.standardId) === String(drawerTarget.standard.id)
+            && canTakeQuiz(cycle).some((student) => String(student.studentId) === String(drawerTarget.student.id))
+          )))
           : undefined}
         onCopyPrompt={drawerTarget
           ? () => { if (!drawerBusy) openPrompt(drawerTarget.standard, drawerTarget.summary); }
@@ -1091,7 +1096,7 @@ const UnitResultsTab = ({
           onCloseCycle={closeCycleRound}
           onExplain={aiExplainOn ? openExplain : undefined}
           onRespond={respond}
-          quickCheckFor={quickCheckFor}
+          quizFor={quizFor}
           onCopyPrompt={openPrompt}
           lastResultDates={lastResultDates}
           onCopyStandardPrompt={(standard, group, count) => setStandardPromptTarget({ standard, group, count })}

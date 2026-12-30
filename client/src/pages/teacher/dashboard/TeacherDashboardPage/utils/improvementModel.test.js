@@ -12,8 +12,10 @@ import {
     selectCheckIns,
     selectDoNext,
     selectRounds,
+    quizTarget,
     splitClassLevels,
     studentNeeds,
+    studentTarget,
     summarizeSupport,
     lowestStandards
 } from './improvementModel.js';
@@ -47,12 +49,25 @@ const cycle = (overrides = {}) => ({
     createdAt: '2026-12-20',
     outcomes: {
         readyToClose: false,
-        counts: { supported: 3, metAfterSupport: 1, practiceNotDone: 1 },
+        counts: { supported: 3, done: 1, practiceNotDone: 1 },
         students: [
-            { studentId: 's1', outcome: 'practice_not_done', level: 'not_yet' },
-            { studentId: 's2', outcome: 'no_new_evidence', level: 'not_yet' },
-            { studentId: 's3', outcome: 'met_after_support', level: 'met' }
+            { studentId: 's1', step: 'practice_sent', level: 'not_yet', hadHelp: false },
+            { studentId: 's2', step: 'ready_for_quiz', level: 'not_yet', hadHelp: true },
+            { studentId: 's3', step: 'done', level: 'met', hadHelp: true, quiz: { sourceId: 'q1', percent: 90 } }
         ]
+    },
+    ...overrides
+});
+
+/** A round whose students are at these steps: { s1: 'done', s2: 'quiz_sent' }. */
+const atSteps = (steps, overrides = {}) => cycle({
+    studentIds: Object.keys(steps),
+    outcomes: {
+        readyToClose: Object.values(steps).every((step) => step === 'done'),
+        counts: { supported: Object.keys(steps).length, done: Object.values(steps).filter((step) => step === 'done').length },
+        students: Object.entries(steps).map(([studentId, step]) => ({
+            studentId, step, level: step === 'done' ? 'met' : 'not_yet', hadHelp: !['practice_sent', 'not_ready'].includes(step), quiz: null
+        }))
     },
     ...overrides
 });
@@ -98,17 +113,10 @@ test('do next keeps a standard whose plan was saved but never sent', () => {
     assert.equal(selectCheckIns([planned])[0].kind, 'support');
 });
 
-test('do next brings a standard back for the students the re-check did not help', () => {
-    const outcomes = {
-        ...cycle().outcomes,
-        students: [
-            { studentId: 's1', outcome: 'still_not_yet', level: 'not_yet', recheckSubmitted: true },
-            { studentId: 's2', outcome: 'practice_not_done', level: 'not_yet', recheckSubmitted: false }
-        ]
-    };
+test('do next brings a standard back for the students who did not pass the quiz', () => {
     const [item] = selectDoNext([classEntry({
         standardSummaries: [summary('a', ['s1', 's2'])],
-        cycles: [cycle({ outcomes, studentIds: ['s1', 's2'], actionTypes: ['practice', 'recheck'] })]
+        cycles: [atSteps({ s1: 'quiz_not_passed', s2: 'practice_sent' })]
     })]);
     assert.deepEqual([item.title, item.again, item.studentIds, item.notYet], ['Main idea', true, ['s1'], 1]);
 });
@@ -121,18 +129,51 @@ test('a running round names the students who joined the not-yet group later', ()
 test('the rounds list shows each student before and now, and finished rounds after open ones', () => {
     const entry = classEntry({
         cycles: [
-            cycle({ id: 'done', status: 'closed', outcomes: null, createdAt: '2026-12-21' }),
+            cycle({ id: 'old', status: 'closed', outcomes: null, createdAt: '2026-12-21' }),
             cycle(),
             cycle({ id: 'plan', actionTypes: [] }),
             cycle({ id: 'undone', status: 'undone' })
         ]
     });
     const rounds = selectRounds([entry, failedEntry]);
-    assert.deepEqual(rounds.map((round) => round.id), ['round-1', 'done']);
-    assert.deepEqual(rounds[0].students.map((row) => [row.name, row.outcome]), [
-        ['Student s1', 'practice_not_done'], ['Student s2', 'no_new_evidence'], ['Student s3', 'met_after_support']
+    assert.deepEqual(rounds.map((round) => round.id), ['round-1', 'old']);
+    assert.deepEqual(rounds[0].students.map((row) => [row.name, row.step, row.percent]), [
+        ['Student s1', 'practice_sent', null], ['Student s2', 'ready_for_quiz', null], ['Student s3', 'done', 90]
     ]);
-    assert.deepEqual(rounds[1].students.map((row) => row.outcome), ['', '', '']);
+    // A round from before the new records still shows its students, without a step.
+    assert.deepEqual([rounds[1].status, rounds[1].students.map((row) => row.step)], ['closed', [null, null, null]]);
+});
+
+test('a closed round says who closed it and keeps each score; one press closes a round where everyone is done', () => {
+    const [ready, passed, ended] = selectRounds([classEntry({
+        cycles: [
+            atSteps({ s1: 'done' }, { id: 'ready' }),
+            cycle({ id: 'passed', status: 'closed', closedReason: 'passed', outcomes: null, studentIds: ['s2'], completed: [{ studentId: 's2', at: '2026-12-20', percent: 85 }] }),
+            cycle({ id: 'ended', status: 'closed', closedReason: 'ended_by_teacher', outcomes: null, studentIds: ['s1'], createdAt: '2026-12-01' })
+        ]
+    })]);
+    assert.deepEqual([ready.status, ready.canClose], ['ready_to_close', true]);
+    assert.deepEqual([passed.status, passed.canClose, passed.students[0].step, passed.students[0].percent], ['passed', false, 'done', 85]);
+    assert.deepEqual([ended.status, ended.canClose], ['ended_by_teacher', false]);
+    assert.equal(selectRounds([classEntry({ cycles: [cycle()] })])[0].canClose, false);
+});
+
+test('one student: the skill that needs help again comes first, with the last note and the round it is in', () => {
+    const round = atSteps({ s1: 'not_ready' }, { decision: 'individual', actionTypes: ['in_person'] });
+    round.outcomes.students[0].lastInPerson = { result: 'not_yet', note: 'Mixes topic and idea', at: '2026-12-29' };
+    const entry = classEntry({ cycles: [round] });
+    assert.deepEqual(studentNeeds(entry, 's1').map((row) => [row.title, row.again, row.inSupport, row.note, row.roundId]), [
+        ['Main idea', true, false, 'Mixes topic and idea', 'round-1'], ['Verb tenses', false, false, '', '']
+    ]);
+    const target = studentTarget({ entry, studentId: 's1', standardId: 'b' }, 2026);
+    assert.deepEqual([target.student.name, target.startWith], ['Student s1', 'b']);
+});
+
+test('the report quiz window lists who may take it now, with the ready ones ticked', () => {
+    const entry = classEntry({ cycles: [atSteps({ s1: 'practice_sent', s2: 'ready_for_quiz', s3: 'quiz_not_passed', s4: 'quiz_sent' })] });
+    const target = quizTarget({ entry, cycleId: 'round-1' }, 2026);
+    assert.deepEqual([target.roundId, target.title, target.scope.standardId], ['round-1', 'Main idea', 'a']);
+    assert.deepEqual(target.students.map((row) => [row.id, row.ticked]), [['s2', true], ['s3', false]]);
 });
 
 test('one student shows every not-yet standard in the class, and which already have help', () => {
@@ -159,10 +200,35 @@ test('check in lists each student once with the right next step', () => {
     });
     const items = selectCheckIns([entry, failedEntry]);
     assert.deepEqual(items.map((item) => [item.studentId, item.kind]), [
-        ['s4', 'support'], ['s1', 'remind'], ['s2', 'recheck'], ['s3', 'praise']
+        ['s2', 'report_quiz'], ['s4', 'support'], ['s1', 'remind'], ['s3', 'praise']
     ]);
-    assert.equal(items[0].count, 2);
-    assert.equal(items[1].cycleId, 'round-1');
+    assert.equal(items[1].count, 2);
+    assert.equal(items[2].cycleId, 'round-1');
+});
+
+test('each step gives one reason and one button, and a sent quiz waits quietly until it is late', () => {
+    const kinds = (steps, overrides) => selectCheckIns([classEntry({ standardSummaries: [summary('a', [])], cycles: [atSteps(steps, overrides)] })])
+        .map((item) => [item.studentId, item.kind]);
+    assert.deepEqual(kinds({ s1: 'quiz_not_passed', s2: 'not_ready', s3: 'waiting_for_marking', s4: 'ready_for_quiz' }), [
+        ['s1', 'help_again'], ['s2', 'more_help'], ['s4', 'report_quiz'], ['s3', 'mark']
+    ]);
+    const today = { createdAt: new Date().toISOString() };
+    assert.deepEqual(kinds({ s1: 'quiz_sent', s2: 'practice_sent' }, today), []);
+    assert.deepEqual(kinds({ s1: 'quiz_sent' }), [['s1', 'remind_quiz']]);
+    assert.deepEqual(kinds({ s1: 'quiz_sent' }, { quizRemindedStudentIds: ['s1'] }), []);
+});
+
+test('a student who passed is praised after the round closed, and comes back when a later result is weak', () => {
+    const closed = (at) => cycle({
+        status: 'closed', closedReason: 'passed', outcomes: null, studentIds: ['s1'], completed: [{ studentId: 's1', at, percent: 90 }]
+    });
+    const kinds = (round, notYet) => selectCheckIns([classEntry({ standardSummaries: [summary('a', notYet)], cycles: [round] })]).map((item) => item.kind);
+    const now = new Date().toISOString();
+    assert.deepEqual(kinds(closed(now), []), ['praise']);
+    assert.deepEqual(kinds(closed('2026-01-10'), []), []);
+    assert.deepEqual(kinds(closed(now), ['s1']), ['support']);
+    // The same while the round is still open for the others.
+    assert.deepEqual(kinds(atSteps({ s1: 'done' }), ['s1']), ['support']);
 });
 
 test('check in lists a student behind on one standard, below those behind on more, across classes', () => {
@@ -194,23 +260,21 @@ test('a reminder waits until the day before the practice is due', () => {
 test('support totals and rounds come from the recorded outcomes', () => {
     const { rounds, supported, met } = summarizeSupport([classEntry({ cycles: [cycle()] })]);
     assert.deepEqual([supported, met], [3, 1]);
-    assert.deepEqual([rounds[0].title, rounds[0].before, rounds[0].now, rounds[0].status], ['Main idea', 3, 2, 'practice_sent']);
+    assert.deepEqual([rounds[0].title, rounds[0].before, rounds[0].now, rounds[0].status], ['Main idea', 3, 2, 'ready_for_quiz']);
 });
 
 test('a round status follows its last step, and unknown outcomes are not shown as zero', () => {
-    const statusOf = (overrides) => summarizeSupport([classEntry({ cycles: [cycle(overrides)] })]).rounds[0];
-    const done = { ...cycle().outcomes, counts: { supported: 3, metAfterSupport: 1, practiceNotDone: 0 } };
-    const students = (...outcomes) => outcomes.map((outcome, index) => ({ studentId: `s${index}`, outcome, level: 'not_yet' }));
-    const both = ['practice', 'recheck'];
-    assert.equal(statusOf({ outcomes: cycle().outcomes, actionTypes: both }).status, 'practice_sent');
-    assert.equal(statusOf({ outcomes: done }).status, 'practice_done');
-    assert.equal(statusOf({ outcomes: done, actionTypes: both }).status, 'check_open');
-    assert.equal(statusOf({
-        outcomes: { ...done, students: students('still_not_yet', 'met_after_support') }, actionTypes: both
-    }).status, 'result_in');
-    assert.equal(statusOf({ outcomes: done, actionTypes: ['reteach_lesson'] }).status, 'started');
-    assert.equal(statusOf({ outcomes: { ...done, readyToClose: true } }).status, 'ready_to_close');
-    assert.deepEqual([statusOf({ outcomes: null }).status, statusOf({ outcomes: null }).now], ['unknown', null]);
+    const roundOf = (round) => summarizeSupport([classEntry({ cycles: [round] })]).rounds[0];
+    const statusOf = (steps) => roundOf(atSteps(steps)).status;
+    assert.equal(statusOf({ s1: 'practice_sent', s2: 'quiz_sent' }), 'practice_sent');
+    assert.equal(statusOf({ s1: 'practice_sent', s2: 'ready_for_quiz' }), 'ready_for_quiz');
+    assert.equal(statusOf({ s1: 'quiz_sent', s2: 'done' }), 'quiz_open');
+    assert.equal(statusOf({ s1: 'waiting_for_marking', s2: 'ready_for_quiz' }), 'marking');
+    assert.equal(statusOf({ s1: 'quiz_not_passed', s2: 'done' }), 'more_help');
+    assert.equal(statusOf({ s1: 'helped' }), 'started');
+    assert.equal(statusOf({ s1: 'done' }), 'ready_to_close');
+    const unknown = roundOf(cycle({ outcomes: null }));
+    assert.deepEqual([unknown.status, unknown.now], ['unknown', null]);
 });
 
 test('class levels come from the report card picture, not from practice results', () => {

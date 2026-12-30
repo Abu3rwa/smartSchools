@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import SupportProgress from '../../../../../../components/curriculumLoop/SupportProgress';
 import Sheet from '../../../../../../components/curriculumLoop/respond/Sheet';
 import useSentActions from '../../../../../../components/curriculumLoop/respond/useSentActions';
+import curriculumLoopService from '../../../../../../services/curriculumLoopService';
 import { academicExcellenceLink } from '../../utils/improvementModel';
 import AddStudents from './AddStudents';
 
@@ -30,6 +33,51 @@ const UndoRound = ({ round, onChanged }) => {
     );
 };
 
+/**
+ * Ending support early, after one question, or Close in one press for a round
+ * where everyone passed but that is still open.
+ */
+const EndRound = ({ round, onChanged, t }) => {
+    const [asking, setAsking] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const end = async () => {
+        setBusy(true);
+        setFailed(false);
+        try {
+            await curriculumLoopService.closeReteachCycle({ cycleId: round.id });
+            onChanged();
+        } catch {
+            setFailed(true);
+            setBusy(false);
+        }
+    };
+    const problem = failed && <span className="rs-problem" role="alert">{t('endFailed')}</span>;
+
+    if (round.canClose) {
+        return (
+            <div className="rs-row-actions">
+                <button type="button" className="rs-btn small" onClick={end} disabled={busy}>{busy ? t('ending') : t('closeRound')}</button>
+                {problem}
+            </div>
+        );
+    }
+    if (!asking) {
+        return <button type="button" className="rs-link" onClick={() => setAsking(true)}>{t('end')}</button>;
+    }
+    return (
+        <div className="rs-box" role="group" aria-label={t('end')}>
+            <b>{t('endAsk')}</b>
+            {t('endText')}
+            <div className="rs-row-actions">
+                <button type="button" className="rs-btn small" onClick={() => setAsking(false)} disabled={busy}>{t('keep')}</button>
+                <button type="button" className="rs-btn small danger" onClick={end} disabled={busy} ref={(button) => button?.focus()}>{busy ? t('ending') : t('end')}</button>
+            </div>
+            {problem}
+        </div>
+    );
+};
+
 /** Every support round in these classes, with where each student is now. */
 const RoundsDialog = ({ rounds, locale, addingId, onAddStudents, onChanged, onClose }) => {
     const { t } = useTranslation('dashboard', { keyPrefix: 'teacherDashboard.improvement.support' });
@@ -53,16 +101,18 @@ const RoundsDialog = ({ rounds, locale, addingId, onAddStudents, onChanged, onCl
                                 </span>
                             </summary>
                             <div className="rs-question-body">
-                                <ul className="rs-plain">
+                                <ul className="rs-plain rs-people">
                                     {round.students.filter((student) => student.name).map((student) => (
                                         <li key={student.studentId}>
-                                            <bdi>{student.name}</bdi>{student.outcome && ` · ${t(`outcomes.${student.outcome}`)}`}
+                                            <bdi>{student.name}</bdi>
+                                            {(round.open || student.step) && <SupportProgress step={student.step} percent={student.percent} />}
                                         </li>
                                     ))}
                                 </ul>
                                 <AddStudents round={round} addingId={addingId} onAdd={onAddStudents} t={t} />
                                 <Link className="rs-link" to={academicExcellenceLink(round)}>{t('details')}</Link>
                                 {round.canUndo && <UndoRound round={round} onChanged={onChanged} />}
+                                {round.open && <EndRound round={round} onChanged={onChanged} t={t} />}
                             </div>
                         </details>
                     </li>

@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import useTeacherMessages from '../hooks/useTeacherMessages';
 
-const PRACTICE_REMINDER = 'practice_reminder';
+// A reminder leads to the work it is about.
+const OPEN_TEXTS = { practice_reminder: 'openPractice', quiz_reminder: 'openQuiz' };
 
 const TeacherMessages = () => {
     const { t } = useTranslation('dashboard', { keyPrefix: 'studentTeacherMessages' });
@@ -21,8 +22,8 @@ const TeacherMessages = () => {
                         <p>
                             <strong>{t('title')}:</strong> {t(metadata.kind, { subject: metadata.subjectName })}
                         </p>
-                        {metadata.kind === PRACTICE_REMINDER && metadata.assignmentId && (
-                            <Link to={`/portal/practice/${metadata.assignmentId}`}>{t('openPractice')}</Link>
+                        {OPEN_TEXTS[metadata.kind] && metadata.assignmentId && (
+                            <Link to={`/portal/practice/${metadata.assignmentId}`}>{t(OPEN_TEXTS[metadata.kind])}</Link>
                         )}
                         <button type="button" onClick={() => handleDismiss(_id)}>{t('dismiss')}</button>
                     </li>

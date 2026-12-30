@@ -9,6 +9,7 @@ import {
   HiStar
 } from 'react-icons/hi';
 import ItemAnalysisPanel from './ItemAnalysisPanel';
+import SupportRounds from './SupportRounds';
 import {
   decisionPresentation,
   sourceDisplayTitle,
@@ -19,9 +20,9 @@ import {
   primaryActionFor,
   responseActionsFor,
   runningStage,
-  stillNotYetAfterRecheck,
   summaryCounts
 } from '../utils/decisionQueue';
+import { needHelpAgain } from '../../../../../utils/supportSteps';
 import { oldResultDays } from '../../../../../utils/resultAge';
 import { practiceSentence } from '../utils/skillpathPractice';
 
@@ -57,6 +58,7 @@ const StandardDecisionCard = ({
   cycle,
   lane = '',
   why = null,
+  running = [],
   recheckUse = null,
   readOnly = false,
   readOnlyText = '',
@@ -71,7 +73,7 @@ const StandardDecisionCard = ({
   onToggleAiExplain,
   onGivePractice,
   onTeachAgain,
-  onQuickCheck,
+  quizFor,
   onAssess,
   onCopyPrompt,
   lastResultAt = null,
@@ -154,11 +156,10 @@ const StandardDecisionCard = ({
   const stage = lane === 'support_running' ? runningStage(cycle) : '';
   const canRespond = !readOnly && assessed > 0;
   const oldDays = assessed > 0 ? oldResultDays(lastResultAt, { weeks: staleWeeks }) : 0;
-  const afterRecheckNotYet = cycle?.status === 'open' ? stillNotYetAfterRecheck(cycle).length : 0;
-  const recheckExhausted = Boolean(recheckUse?.exhausted);
+  const needMoreHelp = cycle?.status === 'open' ? needHelpAgain(cycle).length : 0;
   const primary = readOnly && lane !== 'ready_to_close'
     ? null
-    : primaryActionFor({ lane, decision: summary?.decision, againCount: afterRecheckNotYet });
+    : primaryActionFor({ lane, decision: summary?.decision, againCount: needMoreHelp });
   const actionBar = responseActionsFor({ summary, cycle });
   // Moving on is one of the three main buttons, so it is not offered twice.
   const plans = [actionBar.accept, ...actionBar.alternatives].filter((plan) => plan && plan !== 'move_on');
@@ -181,13 +182,6 @@ const StandardDecisionCard = ({
   };
 
   const moreActions = [
-    onQuickCheck && {
-      key: 'recheck',
-      labelKey: 'responses.verbs.quickCheck',
-      onClick: onQuickCheck,
-      disabled: recheckExhausted,
-      disabledTitleKey: 'responses.afterRecheck.limitTitle'
-    },
     onCopyPrompt && hasStudentsToHelp && {
       key: 'prompt',
       labelKey: 'prompt.menuButton',
@@ -198,7 +192,8 @@ const StandardDecisionCard = ({
   const hasMore = moreActions.length > 0;
   const canClose = primary === 'close_cycle';
   const showActions = canClose || (!readOnly && hasMore);
-  const showUndo = Boolean(cycle?.id) && Boolean(onUndo);
+  // A student who already passed keeps that record, so the round can only be ended.
+  const showUndo = Boolean(cycle?.id) && Boolean(onUndo) && !cycle.completed?.length;
 
   return (
     <article className="unit-results-decision-card" id={`ae-decision-${standard.id}`}>
@@ -609,6 +604,10 @@ const StandardDecisionCard = ({
         />
       )}
 
+      {running.length > 0 && (
+        <SupportRounds rounds={running} studentsById={studentsById} quizFor={quizFor} recheck={recheckUse} busy={busy} t={t} />
+      )}
+
       {cycle && (
         <div className="unit-results-cycle">
           <p className="unit-results-cycle-recorded">
@@ -631,15 +630,7 @@ const StandardDecisionCard = ({
             <p className="unit-results-cycle-counts">
               {t('unitResults.cycle.supported')} {cycle.outcomes.counts.supported}
               {' · '}
-              {t('unitResults.cycle.outcome.met')} {cycle.outcomes.counts.metAfterSupport}
-              {' · '}
-              {t('unitResults.cycle.outcome.stillNotYet')} {cycle.outcomes.counts.stillNotYet}
-              {cycle.outcomes.counts.practiceNotDone > 0 && (
-                <> {' · '} {t('unitResults.cycle.outcome.practiceNotDone')} {cycle.outcomes.counts.practiceNotDone}</>
-              )}
-              {cycle.outcomes.counts.noNewEvidence > 0 && (
-                <> {' · '} {t('unitResults.cycle.outcome.noNewEvidence')} {cycle.outcomes.counts.noNewEvidence}</>
-              )}
+              {t('responses.steps.done')} {cycle.outcomes.counts.done}
             </p>
           )}
           {cycle.status === 'open' && !cycle.outcomes && (
@@ -652,11 +643,6 @@ const StandardDecisionCard = ({
           )}
           {cycle.status === 'open' && cycle.outcomes?.readyToClose && (
             <p className="unit-results-cycle-ready">{t('unitResults.cycle.readyToClose')}</p>
-          )}
-          {cycle.status === 'open' && recheckExhausted && (
-            <p className="unit-results-cycle-limit">
-              {t('responses.afterRecheck.limit', { used: recheckUse.used, max: recheckUse.cap })}
-            </p>
           )}
           {showUndo && (
             <div className="unit-results-cycle-actions">
@@ -673,9 +659,9 @@ const StandardDecisionCard = ({
         </div>
       )}
 
-      {cycle?.status === 'open' && afterRecheckNotYet > 0 && (
+      {cycle?.status === 'open' && needMoreHelp > 0 && (
         <div className="unit-results-recheck-next">
-          <p>{t('responses.afterRecheck.line', { n: afterRecheckNotYet })}</p>
+          <p>{t('responses.afterRecheck.line', { n: needMoreHelp })}</p>
         </div>
       )}
 
@@ -703,10 +689,8 @@ const StandardDecisionCard = ({
                     key={action.key}
                     type="button"
                     className="unit-results-more-item"
-                    title={action.disabled
-                      ? t(action.disabledTitleKey)
-                      : (action.titleKey ? t(action.titleKey) : undefined)}
-                    disabled={busy || action.disabled}
+                    title={t(action.titleKey)}
+                    disabled={busy}
                     onClick={action.onClick}
                   >
                     {t(action.labelKey)}

@@ -62,7 +62,7 @@ const CellDrawerBody = ({
   teachingSettings = null,
   onGivePractice,
   onTeachAgain,
-  onQuickCheck,
+  onReportQuiz,
   onOverride,
   onSetAside,
   onUndoSetAside,
@@ -166,11 +166,11 @@ const CellDrawerBody = ({
       disabledTitle: gapNeedsWorkTitle,
       onClick: () => onTeachAgain(student.id)
     },
-    onQuickCheck && {
+    onReportQuiz && {
       key: 'recheck',
-      label: t('responses.verbs.quickCheck'),
+      label: t('responses.verbs.reportQuiz'),
       disabled: !canDecide || busy,
-      onClick: onQuickCheck
+      onClick: onReportQuiz
     }
   ].filter(Boolean);
 
@@ -274,7 +274,7 @@ const CellDrawerBody = ({
           onCopyStandardPrompt={onCopyStandardPrompt}
           onGivePractice={onGivePractice}
           onTeachAgain={onTeachAgain}
-          onQuickCheck={onQuickCheck}
+          onReportQuiz={onReportQuiz}
           onOverride={onOverride}
           onSetAside={onSetAside}
           onUndoSetAside={onUndoSetAside}

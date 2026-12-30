@@ -9,7 +9,7 @@ import { answerView, createKey, defaultLanguage, toEntries } from './respondMode
 const NEW_QUESTION = 'new';
 const DEFAULT_COUNT = 6;
 
-const AnswerLines = ({ question, t }) => {
+export const AnswerLines = ({ question, t }) => {
     const { choices, answers } = answerView(question);
     if (choices.length === 0) {
         return <p className="rs-answer">{t('question.answer')} <bdi>{answers.join('; ')}</bdi></p>;

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-const StudentPicker = ({ students, onTick, onTickAll, locale, forLesson = false, hint = '' }) => {
+const StudentPicker = ({ students, onTick, onTickAll, locale, forLesson = false, hint = '', noAccountKey = forLesson ? 'noAccountLesson' : 'noAccount' }) => {
     const { t } = useTranslation('respond');
     const anyTicked = students.some((student) => student.ticked);
     const waiting = forLesson ? [] : students.filter((student) => student.openPracticeSince && !student.ticked);
@@ -32,7 +32,7 @@ const StudentPicker = ({ students, onTick, onTickAll, locale, forLesson = false,
                 </p>
             )}
             {noAccount.length > 0 && (
-                <p className="rs-note">{t(forLesson ? 'students.noAccountLesson' : 'students.noAccount', { count: noAccount.length, names: noAccount.map((student) => student.name).join(', ') })}</p>
+                <p className="rs-note">{t(`students.${noAccountKey}`, { count: noAccount.length, names: noAccount.map((student) => student.name).join(', ') })}</p>
             )}
         </section>
     );

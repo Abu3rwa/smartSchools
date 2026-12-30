@@ -6,15 +6,13 @@ import QuestionsEditor from './QuestionsEditor';
 import StudentPicker from './StudentPicker';
 import usePracticeDraft from './usePracticeDraft';
 import { sendErrorKey, toQuestions } from './respondModel';
-import { SheetLoadError, SheetLoading, SkillLine } from './SheetParts';
+import { CountsNote, SheetLoadError, SheetLoading, SkillLine } from './SheetParts';
 
-const CHECK_ONLY = { practiceCount: 4, recheckCount: 0 };
-
-/** A quick check for students with no score on this skill yet. It starts no support. */
+/** A quiz for students with no score on this skill yet. It starts no support. */
 const AssessSheet = ({ target, onClose, onSent, onSeeDetails }) => {
     const { t, i18n } = useTranslation('respond');
     const draft = usePracticeDraft({
-        scope: target.scope, students: target.students, wantsCheck: false, sizes: CHECK_ONLY, tickAll: true, checkOnly: true
+        scope: target.scope, students: target.students, wantsCheck: false, tickAll: true, checkOnly: true
     });
     const [sending, setSending] = useState(false);
     const [failure, setFailure] = useState('');
@@ -31,7 +29,7 @@ const AssessSheet = ({ target, onClose, onSent, onSeeDetails }) => {
                     sendKey: draft.sendKey,
                     studentIds: draft.tickedIds,
                     questions: toQuestions(draft.practice),
-                    title: t('options.checkTitle', { skill: target.title })
+                    title: t('options.quizTitle', { skill: target.title })
                 }
             });
             onSent({ kind: 'check', assignmentId, studentCount, rounds: [] });
@@ -63,6 +61,7 @@ const AssessSheet = ({ target, onClose, onSent, onSeeDetails }) => {
             {isReady && (
                 <>
                     <p>{t('assess.text')}</p>
+                    <CountsNote textKey="quiz.countsAssess" />
                     <StudentPicker
                         students={draft.choices}
                         onTick={draft.tick}

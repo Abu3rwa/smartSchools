@@ -873,6 +873,20 @@ const useStandardAssignPageData = (options = {}) => {
         await loadAssessmentGradebook(assignmentId);
     };
 
+    // "Mark" on the dashboard opens this page on one quiz's results.
+    const resultsToOpen = searchParams.get('results');
+    const openResults = useRef(handleViewAssessmentGradebook);
+    openResults.current = handleViewAssessmentGradebook;
+    useEffect(() => {
+        if (!resultsToOpen) return;
+        openResults.current(resultsToOpen);
+        setSearchParams((params) => {
+            const next = new URLSearchParams(params);
+            next.delete('results');
+            return next;
+        }, { replace: true });
+    }, [resultsToOpen, setSearchParams]);
+
     const closeAssessmentGradebookModal = () => {
         setShowAssessmentGradebookModal(false);
         setAssessmentGradebookAssignmentId(null);

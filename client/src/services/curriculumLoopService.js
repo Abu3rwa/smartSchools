@@ -313,6 +313,24 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
+    /** Help given in person: { sendKey, studentId, result, note, asked }. */
+    async recordInPersonHelp({ scope, payload }) {
+        const response = await write.post('/curriculum-loop/respond/in-person', payload, {
+            params: scope,
+            skipErrorToast: true
+        });
+        return toData(response);
+    },
+
+    async sendReportQuiz({ roundId, payload }) {
+        const response = await write.post(
+            `/curriculum-loop/reteach-cycles/${encodeURIComponent(roundId)}/report-quiz`,
+            payload,
+            { skipErrorToast: true, timeout: 60000 }
+        );
+        return toData(response);
+    },
+
     async addQuickCheck({ roundId, questions, title }) {
         const response = await write.post(
             `/curriculum-loop/reteach-cycles/${encodeURIComponent(roundId)}/quick-check`,
