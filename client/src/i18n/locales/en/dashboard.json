@@ -315,7 +315,7 @@
         "added_few": "{{count}} students added",
         "added_many": "{{count}} students added",
         "added_other": "{{count}} students added",
-        "allText": "Help you gave in the current units, newest first. Open one to see each student.",
+        "allText": "Help you gave in the current units, newest first.",
         "close": "Close",
         "details": "See details",
         "status": {
