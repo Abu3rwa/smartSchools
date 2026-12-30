@@ -119,6 +119,7 @@ const ResponsesWorkspace = ({
   onExplain,
   onRespond,
   quizFor,
+  onHelpStudent,
   onCopyPrompt,
   lastResultDates,
   onCopyStandardPrompt,
@@ -385,7 +386,9 @@ const ResponsesWorkspace = ({
           onGivePractice={onRespond ? (studentIds) => onRespond('practice', standard, summary, studentIds) : undefined}
           onTeachAgain={onRespond ? () => onRespond('teach', standard, summary) : undefined}
           running={activeCard.running}
+          needMoreHelp={activeCard.needMoreHelp}
           quizFor={quizFor}
+          onHelpStudent={onHelpStudent && !readOnly ? (studentId) => onHelpStudent(studentId, String(standard.id)) : undefined}
           onAssess={onRespond ? (studentIds) => onRespond('assess', standard, summary, studentIds) : undefined}
           onCopyPrompt={onCopyPrompt ? () => onCopyPrompt(standard, summary) : undefined}
           lastResultAt={lastResultDates?.get(String(standard.id)) || null}

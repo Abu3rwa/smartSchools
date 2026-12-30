@@ -22,7 +22,7 @@ import {
   runningStage,
   summaryCounts
 } from '../utils/decisionQueue';
-import { needHelpAgain } from '../../../../../utils/supportSteps';
+import { outcomesOf, studentsAt, STEPS } from '../../../../../utils/supportSteps';
 import { oldResultDays } from '../../../../../utils/resultAge';
 import { practiceSentence } from '../utils/skillpathPractice';
 
@@ -59,6 +59,7 @@ const StandardDecisionCard = ({
   lane = '',
   why = null,
   running = [],
+  needMoreHelp = 0,
   recheckUse = null,
   readOnly = false,
   readOnlyText = '',
@@ -74,6 +75,7 @@ const StandardDecisionCard = ({
   onGivePractice,
   onTeachAgain,
   quizFor,
+  onHelpStudent,
   onAssess,
   onCopyPrompt,
   lastResultAt = null,
@@ -156,7 +158,7 @@ const StandardDecisionCard = ({
   const stage = lane === 'support_running' ? runningStage(cycle) : '';
   const canRespond = !readOnly && assessed > 0;
   const oldDays = assessed > 0 ? oldResultDays(lastResultAt, { weeks: staleWeeks }) : 0;
-  const needMoreHelp = cycle?.status === 'open' ? needHelpAgain(cycle).length : 0;
+  const countIn = (pick) => running.reduce((sum, round) => sum + pick(round).length, 0);
   const primary = readOnly && lane !== 'ready_to_close'
     ? null
     : primaryActionFor({ lane, decision: summary?.decision, againCount: needMoreHelp });
@@ -406,6 +408,18 @@ const StandardDecisionCard = ({
         </details>
       )}
 
+      {running.length > 0 && (
+        <SupportRounds
+          rounds={running}
+          studentsById={studentsById}
+          quizFor={quizFor}
+          onHelpStudent={onHelpStudent}
+          recheck={recheckUse}
+          busy={busy}
+          t={t}
+        />
+      )}
+
       {lastResultAt && (
         <p className="unit-results-students-hint">
           {t('responses.lastResult', { date: formatFollowUpDate(lastResultAt, language) })}
@@ -604,10 +618,6 @@ const StandardDecisionCard = ({
         />
       )}
 
-      {running.length > 0 && (
-        <SupportRounds rounds={running} studentsById={studentsById} quizFor={quizFor} recheck={recheckUse} busy={busy} t={t} />
-      )}
-
       {cycle && (
         <div className="unit-results-cycle">
           <p className="unit-results-cycle-recorded">
@@ -628,9 +638,9 @@ const StandardDecisionCard = ({
           )}
           {cycle.status === 'open' && cycle.outcomes && (
             <p className="unit-results-cycle-counts">
-              {t('unitResults.cycle.supported')} {cycle.outcomes.counts.supported}
+              {t('unitResults.cycle.supported')} {countIn(outcomesOf)}
               {' · '}
-              {t('responses.steps.done')} {cycle.outcomes.counts.done}
+              {t('responses.steps.done')} {countIn((round) => studentsAt(round, STEPS.DONE))}
             </p>
           )}
           {cycle.status === 'open' && !cycle.outcomes && (
@@ -659,7 +669,7 @@ const StandardDecisionCard = ({
         </div>
       )}
 
-      {cycle?.status === 'open' && needMoreHelp > 0 && (
+      {needMoreHelp > 0 && (
         <div className="unit-results-recheck-next">
           <p>{t('responses.afterRecheck.line', { n: needMoreHelp })}</p>
         </div>

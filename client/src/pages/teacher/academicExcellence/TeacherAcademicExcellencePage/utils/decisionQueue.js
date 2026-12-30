@@ -156,6 +156,11 @@ export const studentsNeedingHelp = ({ summary, cycles = [], standardId } = {}) =
   };
 };
 
+/** Students whose help was not enough, across every round running for the standard. */
+const needMoreHelpCount = ({ summary, cycle, cycles = [] }) => (isRunning(cycle)
+  ? studentsNeedingHelp({ summary, cycles: cycles.length > 0 ? cycles : [cycle], standardId: cycle.standardId }).again.length
+  : 0);
+
 // Helping one student at a time never hides the others: the standard keeps its
 // place in the queue until a round is for the group.
 const othersStillWait = ({ summary, cycles, standardId }) => {
@@ -283,7 +288,7 @@ export const whyForStandard = ({ summary, cycle, cycles = [], reteach, masteryTh
     }
     return { key: 'responses.why.onTrack', values: { met, assessed } };
   }
-  const stillNotYet = cycle?.status === 'open' ? needHelpAgain(cycle).length : 0;
+  const stillNotYet = needMoreHelpCount({ summary, cycle, cycles });
   if (stillNotYet > 0) {
     return { key: 'responses.why.stillAfterPractice', values: { count: stillNotYet } };
   }
@@ -391,15 +396,17 @@ export const buildQueueCards = ({
     const cycle = cyclesByStandard?.get(String(standard.id)) || null;
     const lane = laneForStandard({ summary, cycle, cycles });
     const running = runningFor(cycles, standard.id);
+    const needMoreHelp = needMoreHelpCount({ summary, cycle, cycles });
     cards.push({
       standard,
       summary,
       cycle,
       lane,
-      primary: primaryActionFor({ lane, decision: summary.decision, againCount: needHelpAgain(cycle).length }),
+      primary: primaryActionFor({ lane, decision: summary.decision, againCount: needMoreHelp }),
       why: whyForStandard({ summary, cycle, cycles, reteach, masteryThreshold: standard.masteryThreshold }),
       // Every round helping students with this standard now, for the steps on the card.
       running,
+      needMoreHelp,
       recheck: recheckUsageFor(recheckUsageByStandard, standard.id, running.flatMap((round) => round.studentIds))
     });
   }

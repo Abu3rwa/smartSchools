@@ -84,7 +84,7 @@ const toDoNextItem = ({ entry, standard, summary, cycle }) => {
         title: standardLabel(standard),
         decision: summary.decision,
         plan: savedPlanFor(cycle),
-        again: need.again.length > 0,
+        again: need.again.length,
         studentIds,
         notYet: studentIds.length,
         assessOthersFirst: summary.assessOthersFirst || null,

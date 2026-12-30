@@ -37,6 +37,8 @@ const UndoRound = ({ round, onChanged }) => {
  * Ending support early, after one question, or Close in one press for a round
  * where everyone passed but that is still open.
  */
+const focusOnce = (button) => button?.focus();
+
 const EndRound = ({ round, onChanged, t }) => {
     const [asking, setAsking] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -56,27 +58,30 @@ const EndRound = ({ round, onChanged, t }) => {
 
     if (round.canClose) {
         return (
-            <div className="rs-row-actions">
+            <>
                 <button type="button" className="rs-btn small" onClick={end} disabled={busy}>{busy ? t('ending') : t('closeRound')}</button>
                 {problem}
-            </div>
+            </>
         );
     }
     if (!asking) {
         return <button type="button" className="rs-link" onClick={() => setAsking(true)}>{t('end')}</button>;
     }
     return (
-        <div className="rs-box" role="group" aria-label={t('end')}>
+        <div className="rs-box rs-ask" role="group" aria-label={t('end')}>
             <b>{t('endAsk')}</b>
             {t('endText')}
             <div className="rs-row-actions">
-                <button type="button" className="rs-btn small" onClick={() => setAsking(false)} disabled={busy}>{t('keep')}</button>
-                <button type="button" className="rs-btn small danger" onClick={end} disabled={busy} ref={(button) => button?.focus()}>{busy ? t('ending') : t('end')}</button>
+                <button type="button" className="rs-btn small" onClick={() => setAsking(false)} disabled={busy} ref={focusOnce}>{t('keep')}</button>
+                <button type="button" className="rs-btn small danger" onClick={end} disabled={busy}>{busy ? t('ending') : t('end')}</button>
             </div>
             {problem}
         </div>
     );
 };
+
+// A small round shows its students straight away; a class-sized one stays folded.
+const SHOWN_OPEN = 6;
 
 /** Every support round in these classes, with where each student is now. */
 const RoundsDialog = ({ rounds, locale, addingId, onAddStudents, onChanged, onClose }) => {
@@ -90,13 +95,13 @@ const RoundsDialog = ({ rounds, locale, addingId, onAddStudents, onChanged, onCl
             <ul className="rs-ways">
                 {rounds.map((round) => (
                     <li key={round.id}>
-                        <details className="rs-question">
+                        <details className="rs-question" open={round.students.length <= SHOWN_OPEN}>
                             <summary>
                                 <span>
                                     <b><bdi>{round.title}</bdi></b><br />
                                     <small className="rs-hint">
                                         <bdi>{round.entry.className}</bdi>{` · ${day(round.createdAt)} · ${t(`status.${round.status}`)}`}
-                                        {round.now !== null && ` · ${t('change', { before: round.before, now: round.now })}`}
+                                        {round.now !== null && round.students.length > 1 && ` · ${t('change', { before: round.before, now: round.now })}`}
                                     </small>
                                 </span>
                             </summary>
@@ -110,9 +115,11 @@ const RoundsDialog = ({ rounds, locale, addingId, onAddStudents, onChanged, onCl
                                     ))}
                                 </ul>
                                 <AddStudents round={round} addingId={addingId} onAdd={onAddStudents} t={t} />
-                                <Link className="rs-link" to={academicExcellenceLink(round)}>{t('details')}</Link>
-                                {round.canUndo && <UndoRound round={round} onChanged={onChanged} />}
-                                {round.open && <EndRound round={round} onChanged={onChanged} t={t} />}
+                                <div className="rs-row-actions">
+                                    <Link className="rs-link" to={academicExcellenceLink(round)}>{t('details')}</Link>
+                                    {round.canUndo && <UndoRound round={round} onChanged={onChanged} />}
+                                    {round.open && <EndRound round={round} onChanged={onChanged} t={t} />}
+                                </div>
                             </div>
                         </details>
                     </li>

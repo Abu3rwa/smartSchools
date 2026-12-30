@@ -24,7 +24,7 @@ const Progress = ({ item, t }) => {
 const itemNotes = (item, t) => [
     item.assessOthersFirst && t('assessOthers', item.assessOthersFirst),
     item.oldDays > 0 && t('oldResult', { count: item.oldDays }),
-    item.again && t('again', { count: item.notYet }),
+    item.again > 0 && t('again', { count: item.again }),
     item.plan && (item.plan === item.decision ? t('planSaved') : t('otherPlanSaved', { plan: t(`decisions.${item.plan}`) }))
 ].filter(Boolean);
 

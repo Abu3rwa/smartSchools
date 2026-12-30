@@ -1,8 +1,11 @@
 import SupportProgress from '../../../../../components/curriculumLoop/SupportProgress';
-import { outcomesOf } from '../../../../../utils/supportSteps';
+import { STEPS, outcomesOf } from '../../../../../utils/supportSteps';
+
+// The same button as on the dashboard for a student whose help was not enough.
+const HELP_LABELS = { [STEPS.NOT_READY]: 'responses.verbs.support', [STEPS.QUIZ_NOT_PASSED]: 'responses.verbs.helpAgain' };
 
 /** Where each helped student is on this standard, in the dashboard's own words. */
-const SupportRounds = ({ rounds, studentsById, quizFor, recheck, busy, t }) => (
+const SupportRounds = ({ rounds, studentsById, quizFor, onHelpStudent, recheck, busy, t }) => (
   <section className="unit-results-rounds" aria-label={t('responses.rounds.title')}>
     <p className="unit-results-students-title">{t('responses.rounds.title')}</p>
     {rounds.map((round) => {
@@ -12,12 +15,29 @@ const SupportRounds = ({ rounds, studentsById, quizFor, recheck, busy, t }) => (
       return (
         <div key={round.id} className="unit-results-round">
           <ul>
-            {people.map((student) => (
-              <li key={student.studentId}>
-                <span dir="auto">{studentsById.get(String(student.studentId)).name}</span>
-                <SupportProgress step={student.step} percent={student.quiz?.percent ?? null} />
-              </li>
-            ))}
+            {people.map((student) => {
+              const { name } = studentsById.get(String(student.studentId));
+              const helpLabel = HELP_LABELS[student.step] && t(HELP_LABELS[student.step]);
+              return (
+                <li key={student.studentId}>
+                  <span>
+                    <span dir="auto">{name}</span>
+                    <SupportProgress step={student.step} percent={student.quiz?.percent ?? null} />
+                  </span>
+                  {helpLabel && onHelpStudent && (
+                    <button
+                      type="button"
+                      className="teacher-ae-btn"
+                      disabled={busy}
+                      aria-label={`${helpLabel}: ${name}`}
+                      onClick={() => onHelpStudent(String(student.studentId))}
+                    >
+                      {helpLabel}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
           {openQuiz && (
             <button

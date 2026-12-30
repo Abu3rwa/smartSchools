@@ -118,7 +118,7 @@ test('do next brings a standard back for the students who did not pass the quiz'
         standardSummaries: [summary('a', ['s1', 's2'])],
         cycles: [atSteps({ s1: 'quiz_not_passed', s2: 'practice_sent' })]
     })]);
-    assert.deepEqual([item.title, item.again, item.studentIds, item.notYet], ['Main idea', true, ['s1'], 1]);
+    assert.deepEqual([item.title, item.again, item.studentIds, item.notYet], ['Main idea', 1, ['s1'], 1]);
 });
 
 test('a running round names the students who joined the not-yet group later', () => {

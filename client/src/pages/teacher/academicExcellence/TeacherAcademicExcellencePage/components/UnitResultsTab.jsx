@@ -49,7 +49,7 @@ import {
   studentsNeedingHelp
 } from '../utils/decisionQueue';
 import { classSummary, reportedTally, tallyByStandard } from '../utils/classSummary';
-import { canTakeQuiz } from '../../../../../utils/supportSteps';
+import { STEPS, studentsAt } from '../../../../../utils/supportSteps';
 import { homeUnitsOf, withUnitStandards } from '../utils/homeUnit';
 import { withoutTarget } from '../utils/pageLink';
 import { buildSinceLastLook } from '../utils/sinceLastLook';
@@ -516,17 +516,17 @@ const UnitResultsTab = ({
     });
   };
 
-  const openStudentHelp = (studentId) => {
-    const target = studentTarget({ entry, studentId }, effectiveYear);
+  const openStudentHelp = (studentId, standardId) => {
+    const target = studentTarget({ entry, studentId, standardId }, effectiveYear);
     openRespond('student', {
       ...target,
       needs: target.needs.map((need) => ({ ...need, unitKey: homeUnit(need.standardId) }))
     });
   };
 
-  // A round can get a report quiz while a student in it had help and has none open.
+  // The same step gives the same button here and on the dashboard.
   const quizFor = (cycle) => {
-    if (cycle?.status !== 'open' || canTakeQuiz(cycle).length === 0) return undefined;
+    if (cycle?.status !== 'open' || studentsAt(cycle, STEPS.READY_FOR_QUIZ).length === 0) return undefined;
     if (!homeUnit(cycle.standardId)) return undefined;
     return () => {
       setCellTarget(null);
@@ -1057,7 +1057,7 @@ const UnitResultsTab = ({
           ? quizFor(entry.cycles.find((cycle) => (
             cycle.status === 'open'
             && String(cycle.standardId) === String(drawerTarget.standard.id)
-            && canTakeQuiz(cycle).some((student) => String(student.studentId) === String(drawerTarget.student.id))
+            && studentsAt(cycle, STEPS.READY_FOR_QUIZ).some((student) => String(student.studentId) === String(drawerTarget.student.id))
           )))
           : undefined}
         onCopyPrompt={drawerTarget
@@ -1097,6 +1097,7 @@ const UnitResultsTab = ({
           onExplain={aiExplainOn ? openExplain : undefined}
           onRespond={respond}
           quizFor={quizFor}
+          onHelpStudent={openStudentHelp}
           onCopyPrompt={openPrompt}
           lastResultDates={lastResultDates}
           onCopyStandardPrompt={(standard, group, count) => setStandardPromptTarget({ standard, group, count })}

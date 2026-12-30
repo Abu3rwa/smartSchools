@@ -68,8 +68,8 @@ const StandardBlocks = ({ count }) => (
 );
 
 const supportText = ({ rounds, supported, met }, t) => {
-    if (rounds.length === 0) return t('empty');
     if (supported > 0) return `${t('total', { met, supported })} ${t('totalLabel')}`;
+    if (rounds.length === 0) return t('empty');
     return t('running', { count: rounds.length });
 };
 

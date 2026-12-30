@@ -5,8 +5,7 @@ import Sheet from './Sheet';
 import ReportQuizSheet from './ReportQuizSheet';
 import useAloudQuestions from './useAloudQuestions';
 import useMistakes from './useMistakes';
-import { AnswerLines } from './QuestionsEditor';
-import { createKey, sendErrorKey } from './respondModel';
+import { answerView, createKey, sendErrorKey } from './respondModel';
 import { SheetLoadError, SheetLoading, SkillLine } from './SheetParts';
 
 const MISTAKES_SHOWN = 3;
@@ -37,6 +36,22 @@ const MistakeLines = ({ mistakes, name, t }) => {
     );
 };
 
+/** The choices to read out, and the right one behind "Show the answer". */
+const AloudAnswer = ({ question, t }) => {
+    const { choices, answers } = answerView(question);
+    const inWords = (choice) => (choice.isWord ? t(`words.${choice.text}`) : choice.text);
+    const right = choices.length > 0 ? choices.filter((choice) => choice.right).map(inWords) : answers;
+    return (
+        <>
+            {choices.length > 0 && <p className="rs-hint"><bdi>{choices.map(inWords).join(' · ')}</bdi></p>}
+            <details className="rs-more">
+                <summary>{t('explain.showAnswer')}</summary>
+                <p className="rs-answer">{t('question.answer')} <b><bdi>{right.join('; ')}</bdi></b></p>
+            </details>
+        </>
+    );
+};
+
 const AloudQuestions = ({ aloud, name, t }) => (
     <section className="rs-section" aria-label={t('explain.ask')}>
         <h3><span>{t('explain.ask')}</span></h3>
@@ -49,10 +64,7 @@ const AloudQuestions = ({ aloud, name, t }) => (
                         <li key={key}>
                             {question.passageText && <details className="rs-more"><summary>{t('explain.seeText')}</summary><p><bdi>{question.passageText}</bdi></p></details>}
                             <p><bdi>{question.questionText}</bdi></p>
-                            <details className="rs-more">
-                                <summary>{t('explain.showAnswer')}</summary>
-                                <AnswerLines question={question} t={t} />
-                            </details>
+                            <AloudAnswer question={question} t={t} />
                         </li>
                     ))}
                 </ol>

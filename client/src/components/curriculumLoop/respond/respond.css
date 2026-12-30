@@ -550,6 +550,10 @@
     gap: 8px 18px;
 }
 
+.rs-row-actions > .rs-ask {
+    flex: 1 0 100%;
+}
+
 .rs-plain {
     display: grid;
     gap: 6px;
@@ -620,6 +624,10 @@
     inset-inline-start: 16px;
     color: var(--rs-tx2);
     font-weight: 600;
+}
+
+.rs-aloud > li > .rs-more[open] {
+    gap: 0;
 }
 
 .rs-answers-two {
@@ -730,7 +738,7 @@
     font-size: 13px;
 }
 
-.rs-mistakes {
+.rs-sheet .rs-mistakes {
     display: grid;
     gap: 8px;
     padding: 12px 14px;
