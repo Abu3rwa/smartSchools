@@ -1,5 +1,6 @@
 import { assertCondition } from '../curriculum/curriculumErrors.js';
 import { assertClassSubjectStaffAccess } from './unitLookup.js';
+import { supportSettleService } from './supportSettleService.js';
 import { listClassStudents } from '../classworkSelfCheckService.js';
 import { resolveTeacherProfile, isTeacherAuthorizedForClassSubject } from '../../helpers/teacherScoping.js';
 import Standard from '../../models/Standard.js';
@@ -26,7 +27,8 @@ export const createTeacherCheckService = ({
     loadRoster = listClassStudents,
     assertAccess = assertClassSubjectStaffAccess,
     resolveTeacher = resolveTeacherProfile,
-    canTeach = isTeacherAuthorizedForClassSubject
+    canTeach = isTeacherAuthorizedForClassSubject,
+    settle = (payload) => supportSettleService.settleAfterTeacherCheck(payload)
 } = {}) => {
     const saveCheck = async ({
         req,
@@ -75,6 +77,12 @@ export const createTeacherCheckService = ({
             },
             { upsert: true, new: true, setDefaultsOnInsert: true }
         );
+
+        // A paper quiz that counts on the report card can finish this student's support.
+        await settle({
+            schoolId: req.schoolId, school: req.school, actorId: req.user?._id,
+            classId, subjectId, academicYear, studentId, standardId
+        });
 
         return serialize(doc);
     };

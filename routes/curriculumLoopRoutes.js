@@ -32,6 +32,8 @@ import {
     assessStudents,
     saveSupportLesson,
     sendPractice,
+    recordInPerson,
+    sendReportQuiz,
     addQuickCheck,
     withdrawPractice,
     addRoundStudents,
@@ -87,6 +89,8 @@ import {
     respondAssessBodySchema,
     respondBodySchema,
     respondCheckBodySchema,
+    respondInPersonBodySchema,
+    reportQuizBodySchema,
     respondLessonBodySchema,
     respondPreviewQuerySchema,
     respondQuestionsBodySchema,
@@ -330,6 +334,18 @@ router.post(
     '/respond/live-lesson',
     validateRequestSchema({ querySchema: respondScopeSchema, bodySchema: respondLessonBodySchema }),
     saveSupportLesson
+);
+
+router.post(
+    '/respond/in-person',
+    validateRequestSchema({ querySchema: respondScopeSchema, bodySchema: respondInPersonBodySchema }),
+    recordInPerson
+);
+
+router.post(
+    '/reteach-cycles/:id/report-quiz',
+    validateRequestSchema({ paramsSchema: reteachCycleIdParamSchema, bodySchema: reportQuizBodySchema }),
+    sendReportQuiz
 );
 
 router.post(

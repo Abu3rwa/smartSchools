@@ -2,6 +2,8 @@ import { z } from 'zod';
 import {
     EVIDENCE_SOURCE_TYPES,
     IMPORT_STANDARD_DECISION_ACTIONS,
+    IN_PERSON_ACTION,
+    IN_PERSON_RESULTS,
     RETEACH_ACTION_TYPES,
     RETEACH_CYCLE_DECISIONS,
     STUDENT_MESSAGE_KINDS,
@@ -220,7 +222,7 @@ export const respondScopeSchema = curriculumUnitsQuerySchema.extend({
 export const respondPreviewQuerySchema = respondScopeSchema.extend({
     studentIds: studentIdList,
     roundId: objectIdString.optional(),
-    purpose: z.enum(['practice', 'lesson']).optional()
+    purpose: z.enum(['practice', 'lesson', 'quiz', 'in_person']).optional()
 });
 
 export const respondBodySchema = z.object({
@@ -267,6 +269,22 @@ export const respondAssessBodySchema = z.object({
     title: z.string().trim().max(200).optional()
 }).passthrough();
 
+export const respondInPersonBodySchema = z.object({
+    sendKey: z.string().trim().min(8).max(64),
+    studentId: objectIdString,
+    result: z.enum(IN_PERSON_RESULTS),
+    note: z.string().trim().max(300).optional(),
+    // The questions asked aloud, so the quiz that follows never repeats them.
+    asked: z.array(z.string().trim().min(1).max(2000)).max(10).optional()
+}).passthrough();
+
+export const reportQuizBodySchema = z.object({
+    sendKey: z.string().trim().min(8).max(64),
+    studentIds: z.array(objectIdString).min(1, 'Choose at least one student').max(200),
+    questions: respondQuestions.min(1, 'Add at least one question'),
+    title: z.string().trim().max(200).optional()
+}).passthrough();
+
 export const respondCheckBodySchema = z.object({
     questions: respondQuestions.min(1, 'Add at least one question'),
     title: z.string().trim().max(200).optional()
@@ -281,7 +299,7 @@ export const roundStudentsBodySchema = z.object({
 }).passthrough();
 
 const reteachActionSchema = z.object({
-    type: z.enum(RETEACH_ACTION_TYPES),
+    type: z.enum(RETEACH_ACTION_TYPES.filter((type) => type !== IN_PERSON_ACTION)),
     refId: objectIdString,
     refModel: z.string().trim().min(1).max(64).optional()
 });

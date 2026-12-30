@@ -8,6 +8,7 @@ import Standard from '../../models/Standard.js';
 import StandardAssignment from '../../models/StandardAssignment.js';
 import StandardQuestionPool from '../../models/StandardQuestionPool.js';
 import PracticeAttempt from '../../models/PracticeAttempt.js';
+import { supportSettleService } from './supportSettleService.js';
 import logger from '../../utils/logger.js';
 
 const EVIDENCE_STATUSES = ['answered', 'pending_review'];
@@ -47,6 +48,7 @@ export const createAcceptStandardAnswerService = ({
         3,
         schoolId
     ),
+    settle = (payload) => supportSettleService.settleAfterQuiz(payload),
     now = () => new Date()
 } = {}) => {
     const acceptAnswer = async ({
@@ -187,6 +189,10 @@ export const createAcceptStandardAnswerService = ({
                     error: err?.message || String(err)
                 });
             }
+        }
+
+        for (const assignmentId of new Set([...touchedPairs.values()].map((pair) => pair.assignmentId))) {
+            await settle({ schoolId: req.schoolId, school: req.school, assignmentId, actorId: req.user?._id });
         }
 
         for (const studentId of studentIds) {

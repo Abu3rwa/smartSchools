@@ -11,7 +11,7 @@ const chain = (value) => {
     return query;
 };
 
-const setup = ({ status = 'open', previous = [], students, getCycle } = {}) => {
+const setup = ({ status = 'open', closedReason = null, previous = [], students, getCycle } = {}) => {
     const created = [];
     const queries = {};
     const service = createStudentMessageService({
@@ -32,13 +32,15 @@ const setup = ({ status = 'open', previous = [], students, getCycle } = {}) => {
             getCycle: getCycle || (async () => ({
                 cycle: {
                     status,
+                    closedReason,
                     subjectId: 'english',
                     actions: [{ type: 'practice', refId: 'assignment-1' }],
                     outcomes: {
                         students: [
-                            { studentId: 'owes-1', outcome: 'practice_not_done' },
-                            { studentId: 'owes-2', outcome: 'practice_not_done' },
-                            { studentId: 'met', outcome: 'met_after_support' }
+                            { studentId: 'owes-1', step: 'practice_sent', waiting: { itemId: 'assignment-1' } },
+                            { studentId: 'owes-2', step: 'practice_sent', waiting: { itemId: 'assignment-1' } },
+                            { studentId: 'met', step: 'done' },
+                            { studentId: 'quiz', step: 'quiz_sent', waiting: { itemId: 'quiz-1' } }
                         ]
                     }
                 }
@@ -90,6 +92,18 @@ test('reports students without an account instead of dropping them', async () =>
     const result = await send('practice_reminder', ['owes-1']);
     assert.deepEqual(result.noAccount, ['owes-1']);
     assert.equal(created.length, 0);
+});
+
+test('reminds a student of the quiz they still have to do', async () => {
+    const { send, created } = setup();
+    assert.deepEqual((await send('quiz_reminder', ['quiz', 'owes-1'])).sent, ['quiz']);
+    assert.equal(created[0].metadata.assignmentId, 'quiz-1');
+});
+
+test('praise still goes out after the round closed because everyone passed', async () => {
+    const passed = setup({ status: 'closed', closedReason: 'passed' });
+    assert.deepEqual((await passed.send('well_done', ['met'])).sent, ['met']);
+    await assert.rejects(passed.send('quiz_reminder', ['quiz']), (error) => error.statusCode === 409);
 });
 
 test('refuses a closed round and passes on a refused class', async () => {

@@ -18,5 +18,5 @@ export const loadResultsWithRounds = async ({ results, cycles, scope }) => {
             unitResults: calculation
         })
     ]);
-    return { unitResults, cycles: list.cycles };
+    return { unitResults, cycles: list.cycles, recheckUsage: list.recheckUsage || [] };
 };

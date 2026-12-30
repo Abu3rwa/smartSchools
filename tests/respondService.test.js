@@ -43,6 +43,7 @@ const harness = ({ failPractice = false, failLesson = false, failCheck = false, 
             const doc = roundDocs.find((row) => rowMatches(row, filter));
             if (update.$push) doc.actions.push(update.$push.actions);
             Object.assign(doc, update.$set || {});
+            return { modifiedCount: 1 };
         }
     };
     const StandardAssignment = {
@@ -130,7 +131,7 @@ const harness = ({ failPractice = false, failLesson = false, failCheck = false, 
             return { assignment: item };
         },
         materials: {
-            isCapReached: async () => cap,
+            listStudentsAtLimit: async ({ studentIds }) => (Array.isArray(cap) ? cap : cap ? studentIds : []),
             loadStandardContext: async () => ({ standard: { _id: 'std1', name: 'Skill', code: 'X.1.A' }, classDoc: { grade: 5 }, subjectName: 'English' }),
             resolvePackTeacher: async () => 't1',
             loadMissedTexts: async () => new Set(),
@@ -241,7 +242,7 @@ test('a quick check added later cannot repeat the practice, and is not offered i
     });
     await service.send({ req, ...SCOPE, body: body({ check: [] }) });
 
-    await assert.rejects(service.addQuickCheck({ req, id: 'round1', questions: [question('Two')] }), /repeats a practice question/);
+    await assert.rejects(service.addQuickCheck({ req, id: 'round1', questions: [question('Two')] }), /repeats a question/);
     assert.equal(items.length, 1);
 
     await service.getPreview({ req, ...SCOPE, studentIds: ['s1'], roundId: 'round1' });
@@ -325,10 +326,25 @@ test('the preview shows ready questions, open practice and missing accounts', as
     assert.equal(preview.readyQuestions.length, 1);
     assert.equal(preview.checkLimitReached, false);
     assert.deepEqual(preview.students, [
-        { id: 's1', hasAccount: true, openPracticeSince: sentAt },
-        { id: 's2', hasAccount: true, openPracticeSince: null },
-        { id: 's3', hasAccount: false, openPracticeSince: null }
+        { id: 's1', hasAccount: true, quizLimitReached: false, openPracticeSince: sentAt },
+        { id: 's2', hasAccount: true, quizLimitReached: false, openPracticeSince: null },
+        { id: 's3', hasAccount: false, quizLimitReached: false, openPracticeSince: null }
     ]);
+});
+
+test('at the limit a student still gets the practice, and the others get the quiz too', async () => {
+    const { service, items, roundDocs } = harness({ cap: ['s1'] });
+    await service.send({ req, ...SCOPE, body: body() });
+    const [practice, check] = items;
+    assert.deepEqual(practice.students, ['s1', 's2']);
+    assert.deepEqual(check.students, ['s2']);
+    assert.deepEqual(roundDocs[0].actions[1].students, ['s2'], 'the round knows who the quiz is for');
+});
+
+test('a quiz never shows a standard code in its title', async () => {
+    const { service, items } = harness();
+    await service.send({ req, ...SCOPE, body: body({ checkTitle: 'X.1.A check' }) });
+    assert.equal(items[1].title, 'Quiz: Skill');
 });
 
 const assessBody = (overrides = {}) => ({

@@ -65,6 +65,8 @@ export const createSupportWorkService = ({
             models.StandardAssignment.find({
                 school: req.schoolId,
                 sendKey: { $type: 'string' },
+                // A report quiz of a round is already listed with its round.
+                'supportLink.reteachCycle': null,
                 academicYear: year,
                 isActive: true,
                 $or: taught

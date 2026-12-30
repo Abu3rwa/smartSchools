@@ -2,9 +2,9 @@ import Notification from '../../models/Notification.js';
 import Student from '../../models/Student.js';
 import Subject from '../../models/Subject.js';
 import { NOTIFICATION_TYPES } from '../../constants/notificationTypes.js';
-import { STUDENT_MESSAGE_KINDS } from '../../constants/curriculumLoop.js';
+import { RETEACH_CLOSED_REASONS, STUDENT_MESSAGE_KINDS } from '../../constants/curriculumLoop.js';
 import { assertCondition } from '../curriculum/curriculumErrors.js';
-import { SUPPORT_OUTCOMES } from './decisions/supportOutcome.js';
+import { SUPPORT_STEPS } from './decisions/supportOutcome.js';
 import { reteachCycleService } from './reteachCycleService.js';
 
 const MESSAGE_TYPE = NOTIFICATION_TYPES.STUDENT_PRACTICE_MESSAGE;
@@ -14,13 +14,21 @@ const REMINDER_INTERVAL_MS = 18 * 60 * 60 * 1000;
 // wording from `kind` and the subject, so neither may name a standard code.
 const MESSAGE_RULES = {
     [STUDENT_MESSAGE_KINDS.PRACTICE_REMINDER]: {
-        outcome: SUPPORT_OUTCOMES.PRACTICE_NOT_DONE,
+        step: SUPPORT_STEPS.PRACTICE_SENT,
         repeatAfterMs: REMINDER_INTERVAL_MS,
         title: 'Practice reminder',
         text: (subject) => `Your teacher is waiting for your ${subject} practice.`
     },
+    [STUDENT_MESSAGE_KINDS.QUIZ_REMINDER]: {
+        step: SUPPORT_STEPS.QUIZ_SENT,
+        repeatAfterMs: REMINDER_INTERVAL_MS,
+        title: 'Quiz reminder',
+        text: (subject) => `Your teacher is waiting for your ${subject} quiz.`
+    },
     [STUDENT_MESSAGE_KINDS.WELL_DONE]: {
-        outcome: SUPPORT_OUTCOMES.MET_AFTER_SUPPORT,
+        step: SUPPORT_STEPS.DONE,
+        // A round closes by itself when everyone passed, and praise comes after.
+        afterPassing: true,
         repeatAfterMs: Infinity,
         title: 'Well done!',
         text: (subject) => `Your extra work in ${subject} paid off. Well done!`
@@ -67,12 +75,13 @@ export const createStudentMessageService = ({
     const send = async ({ req, cycleId, kind, studentIds }) => {
         const rule = MESSAGE_RULES[kind];
         const { cycle } = await cycles.getCycle({ req, id: cycleId });
-        assertCondition(cycle.status === 'open', 409, 'This reteach cycle is closed', {
+        const hasPassed = cycle.closedReason === RETEACH_CLOSED_REASONS.PASSED;
+        assertCondition(cycle.status === 'open' || (rule.afterPassing && hasPassed), 409, 'This reteach cycle is closed', {
             code: 'RETEACH_CYCLE_CLOSED'
         });
 
         const eligible = new Set(cycle.outcomes.students
-            .filter((student) => student.outcome === rule.outcome)
+            .filter((student) => student.step === rule.step)
             .map((student) => toId(student.studentId)));
         const requested = [...new Set(studentIds.map(toId))];
         const recent = await listRecentRecipients({ schoolId: req.schoolId, cycleIds: [cycleId] });
@@ -93,7 +102,8 @@ export const createStudentMessageService = ({
         ]);
         const userByStudent = new Map(students.map((student) => [toId(student._id), student.user]));
         const subjectName = String(subject?.name || '');
-        const practice = cycle.actions.filter((action) => action.type === 'practice').at(-1);
+        // The practice or quiz the student still has to do.
+        const waitingFor = new Map(cycle.outcomes.students.map((student) => [toId(student.studentId), student.waiting?.itemId]));
 
         result.sent = candidates.filter((id) => userByStudent.get(id));
         result.noAccount = candidates.filter((id) => !userByStudent.get(id));
@@ -112,7 +122,7 @@ export const createStudentMessageService = ({
                 kind,
                 cycleId: toId(cycleId),
                 subjectName,
-                assignmentId: practice?.refId || null
+                assignmentId: waitingFor.get(studentId) || null
             },
             createdBy: req.user._id
         })));

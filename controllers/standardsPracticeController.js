@@ -58,6 +58,7 @@ import { describeChoiceAnswer } from "../services/assessment/attemptReviewView.j
 import { isAssessmentResultVisible } from "../services/assessment/resultVisibility.js";
 import { syncGeneralTestGrade } from "../services/generalTestGradebookService.js";
 import { loadSupportLocks } from "../services/curriculumLoop/supportRecheckLock.js";
+import { supportSettleService } from "../services/curriculumLoop/supportSettleService.js";
 import {
   approveInAppQuizStudent,
   approveSuggestedInAppQuizStudents,
@@ -733,6 +734,17 @@ const upsertAssessmentGradebookProgress = async ({
 
   return savedEntry;
 };
+
+// A result that counts on the report card can finish a student's support. It
+// never throws: the result itself is already saved. A student does not wait
+// for it; a teacher does, so their next page is up to date.
+const settleSupport = (req, assignmentId) =>
+  supportSettleService.settleAfterQuiz({
+    schoolId: req.schoolId,
+    school: req.school,
+    assignmentId,
+    actorId: req.user?._id,
+  });
 
 const finalizeAssessmentSessionProgress = async ({
   schoolId,
@@ -1754,6 +1766,7 @@ const openQuestion = async ({
         studentId: student._id,
         session,
       });
+      settleSupport({ schoolId }, assignment._id);
     }
 
     const statusMessage =
@@ -2363,6 +2376,7 @@ export const submitAnswer = asyncHandler(async (req, res) => {
         session,
         closedAt: session.endedAt || new Date(),
       });
+      settleSupport(req, assignment._id);
     } else {
       afterReply.push([
         "assessment_progress_update_failed",
@@ -3196,6 +3210,7 @@ export const finalizeAssessment = asyncHandler(async (req, res) => {
     entry.releasedAt = null;
     await entry.save();
   }
+  settleSupport(req, assignment._id);
 
   const canViewResult = isAssessmentResultVisible(assessmentConfig, entry);
 
@@ -5008,6 +5023,8 @@ export const releaseAssessmentResults = asyncHandler(async (req, res) => {
     );
   }
 
+  await settleSupport(req, assignment._id);
+
   const updatedCount = result.modifiedCount || 0;
   res.json({
     success: true,
@@ -5121,6 +5138,7 @@ export const approveInAppQuizReview = asyncHandler(async (req, res) => {
       questions: req.body?.questions,
     });
     await finalizeReviewedStudent({ schoolId: req.schoolId, assignment, studentId });
+    await settleSupport(req, assignment._id);
     res.json({ success: true, data: result });
   } catch (err) {
     sendReviewError(res, err);
@@ -5139,6 +5157,7 @@ export const approveSuggestedInAppQuizReviews = asyncHandler(async (req, res) =>
     for (const studentId of result.studentIds) {
       await finalizeReviewedStudent({ schoolId: req.schoolId, assignment, studentId });
     }
+    await settleSupport(req, assignment._id);
     res.json({
       success: true,
       data: { approved: result.approved, answers: result.answers, skipped: result.skipped },
@@ -5568,6 +5587,7 @@ export const updateManualScore = asyncHandler(async (req, res) => {
       entry.manualEnteredAt = null;
       entry.effectiveScore = percentageToScale4(entry.percentage);
       await entry.save();
+      await settleSupport(req, entry.assignment);
     }
     return res.json({
       success: true,
@@ -5631,6 +5651,7 @@ export const updateManualScore = asyncHandler(async (req, res) => {
     entry.effectiveScore = score;
     await entry.save();
   }
+  await settleSupport(req, entry.assignment);
 
   return res.json({ success: true, data: { entry } });
 });
@@ -5730,6 +5751,8 @@ export const overrideAttemptGrading = asyncHandler(async (req, res) => {
       });
     }
   }
+
+  await settleSupport(req, attempt.assignment);
 
   return res.json({
     success: true,
@@ -6058,6 +6081,7 @@ export const updateBulkManualScores = asyncHandler(async (req, res) => {
     semester != null ? Number(semester) : await resolveSemesterForRequest(req);
 
   const results = { updated: 0, created: 0, cleared: 0, errors: [] };
+  const scoredAssignmentIds = new Set();
 
   for (const { studentId, standardId, score } of scores) {
     try {
@@ -6081,6 +6105,7 @@ export const updateBulkManualScores = asyncHandler(async (req, res) => {
           entry.manualEnteredAt = null;
           entry.effectiveScore = percentageToScale4(entry.percentage);
           await entry.save();
+          scoredAssignmentIds.add(String(entry.assignment));
           results.cleared += 1;
         }
         continue;
@@ -6116,6 +6141,7 @@ export const updateBulkManualScores = asyncHandler(async (req, res) => {
           assignmentId = newAssignment._id;
         }
 
+        scoredAssignmentIds.add(String(assignmentId));
         await StandardsGradebookEntry.create({
           school: req.schoolId,
           assignment: assignmentId,
@@ -6140,11 +6166,16 @@ export const updateBulkManualScores = asyncHandler(async (req, res) => {
         entry.manualEnteredAt = new Date();
         entry.effectiveScore = score;
         await entry.save();
+        scoredAssignmentIds.add(String(entry.assignment));
         results.updated += 1;
       }
     } catch (err) {
       results.errors.push({ studentId, standardId, message: err.message });
     }
+  }
+
+  for (const assignmentId of scoredAssignmentIds) {
+    await settleSupport(req, assignmentId);
   }
 
   return res.json({ success: true, data: results });

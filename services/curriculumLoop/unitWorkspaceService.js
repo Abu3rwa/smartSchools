@@ -40,17 +40,17 @@ export const createUnitWorkspaceService = ({
         const scope = { req, classId, subjectId, academicYear, viewSources, viewPeriod };
 
         if (!unit) {
-            const { unitResults, cycles: list } = await loadResultsWithRounds({ results, cycles: rounds, scope });
-            return { ...describeUnits(map, academicYear, req.school), unitKey: '', results: { ...packCells(unitResults), cycles: list } };
+            const { unitResults, cycles: list, recheckUsage } = await loadResultsWithRounds({ results, cycles: rounds, scope });
+            return { ...describeUnits(map, academicYear, req.school), unitKey: '', results: { ...packCells(unitResults), cycles: list, recheckUsage } };
         }
 
         const key = String(unit.unitKey || '');
-        const { unitResults, cycles: list } = await loadResultsWithRounds({
+        const { unitResults, cycles: list, recheckUsage } = await loadResultsWithRounds({
             results,
             cycles: rounds,
             scope: { ...scope, unitKey: key, loadedUnit: { map, unit } }
         });
-        return { ...describeUnits(map, academicYear, req.school), unitKey: key, results: { ...packCells(unitResults), cycles: list } };
+        return { ...describeUnits(map, academicYear, req.school), unitKey: key, results: { ...packCells(unitResults), cycles: list, recheckUsage } };
     };
 
     return { open };

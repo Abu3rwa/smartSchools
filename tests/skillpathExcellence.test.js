@@ -241,7 +241,7 @@ test('Give practice refuses a quick check question a student has met in SkillPat
         assertAccess: async () => {},
         materials: {
             loadStandardContext: async () => ({ standard: { code: 'DEMO.5.N.1' }, classDoc: {} }),
-            isCapReached: async () => false,
+            listStudentsAtLimit: async () => [],
             resolvePackTeacher: async () => ids.teacher,
             loadSeenInSkillpath: ({ req, studentIds }) => loadSkillpathQuestions({ schoolId: req.schoolId, studentIds })
         },

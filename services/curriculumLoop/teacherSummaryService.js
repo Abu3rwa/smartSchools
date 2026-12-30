@@ -3,7 +3,7 @@ import CurriculumMap from '../../models/CurriculumMap.js';
 import Grade from '../../models/Grade.js';
 import StandardAssignment from '../../models/StandardAssignment.js';
 import Subject from '../../models/Subject.js';
-import { STUDENT_MESSAGE_KINDS } from '../../constants/curriculumLoop.js';
+import { RETEACH_CLOSED_REASONS, STUDENT_MESSAGE_KINDS } from '../../constants/curriculumLoop.js';
 import { getTeacherAssignments, resolveTeacherProfile } from '../../helpers/teacherScoping.js';
 import { resolveRequestedAcademicYear } from '../../utils/academicYear.js';
 import { mapWithConcurrency } from '../../utils/concurrency.js';
@@ -80,6 +80,8 @@ const presentCycle = (cycle, recentRecipients, dueDates) => {
         standardId: cycle.standardId,
         decision: cycle.decision,
         status: cycle.status,
+        closedReason: cycle.closedReason,
+        completed: cycle.completed,
         studentIds: cycle.studentIds,
         actionTypes: cycle.actions.map((action) => action.type),
         baselineNotYet: cycle.baseline.students.filter((student) => student.level === 'not_yet').length,
@@ -88,6 +90,7 @@ const presentCycle = (cycle, recentRecipients, dueDates) => {
         practiceDueAt: practiceIdsOf(cycle).map((id) => dueDates.get(id)).find(Boolean) || null,
         canUndo: Boolean(cycle.canUndo),
         remindedStudentIds: recipientsOf(STUDENT_MESSAGE_KINDS.PRACTICE_REMINDER),
+        quizRemindedStudentIds: recipientsOf(STUDENT_MESSAGE_KINDS.QUIZ_REMINDER),
         praisedStudentIds: recipientsOf(STUDENT_MESSAGE_KINDS.WELL_DONE)
     };
 };
@@ -170,8 +173,11 @@ export const createTeacherSummaryService = ({
         const summaries = unitResults.standardSummaries;
         const newestResults = newestResultByStandard(unitResults.cells);
         const openRounds = rounds.filter((cycle) => cycle.status === 'open');
+        const passedRounds = rounds.filter((cycle) => cycle.closedReason === RETEACH_CLOSED_REASONS.PASSED);
         const [recentRecipients, dueDates] = await Promise.all([
-            messages.listRecentRecipients({ schoolId: req.schoolId, cycleIds: openRounds.map((cycle) => cycle.id) }),
+            messages.listRecentRecipients({
+                schoolId: req.schoolId, cycleIds: [...openRounds, ...passedRounds].map((cycle) => cycle.id)
+            }),
             loadPracticeDueDates(req, openRounds)
         ]);
 
