@@ -1,7 +1,6 @@
 /* Improvement layout of the teacher dashboard. Uses the .tdash tokens.
 
    Type scale, the only sizes used here:
-   40/700 the class level percent only,
    28/700 greeting, 20/600 card titles, 16/600 section titles,
    14/400 body, 14/500 names, buttons and tabs, 12/400-500 dates and labels. */
 
@@ -850,81 +849,228 @@
 }
 
 .ti-classes {
+    container: ti-classes / inline-size;
     display: grid;
-    gap: 14px;
+    gap: 16px;
 }
 
 .ti-classes[aria-busy="true"] {
     opacity: 0.55;
 }
 
-/* A class: its numbers on one side, its standards on the other. */
-.ti-class {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
-    gap: 16px 40px;
+/* The container is a layer of its own, so an open panel lifts all of it. */
+.ti-classes:has([aria-expanded="true"] + .ti-evidence-panel) {
+    position: relative;
+    z-index: 30;
+}
+
+/* The rings and the standards share a row when the card has room for both. */
+.ti-class-view {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 24px 40px;
     padding-top: 16px;
     border-top: 1px solid var(--td-line);
 }
 
-.ti-class-main {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+.ti-rings,
+.ti-class-lists {
+    --row: 1;
+    display: grid;
+    grid-template-columns: repeat(var(--row), minmax(0, 1fr));
+    align-items: start;
     min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
-.ti-class-main h4 {
+.ti-rings {
+    --ring: 130px;
+    flex: 1 1 calc(var(--row) * (var(--ring) + 20px));
+    gap: 24px 8px;
+}
+
+.ti-class-lists {
+    flex: 999 1 calc(var(--row) * min(380px, 100cqi));
+    gap: 24px 32px;
+}
+
+/* How many fit follows the width of the card, not of the screen. */
+@container ti-classes (min-width: 276px) {
+    .ti-rings:is([data-row="2"], [data-row="3"]) { --row: 2; }
+}
+
+@container ti-classes (min-width: 400px) {
+    .ti-rings { --ring: 170px; }
+}
+
+@container ti-classes (min-width: 580px) {
+    .ti-rings[data-row="3"] { --row: 3; }
+}
+
+@container ti-classes (min-width: 640px) {
+    .ti-class-lists:is([data-row="2"], [data-row="3"]) { --row: 2; }
+}
+
+@container ti-classes (min-width: 940px) {
+    .ti-class-lists[data-row="3"] { --row: 3; }
+}
+
+.ti-ring-item {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 10px;
-    margin: 0;
-    font-size: 17px;
-    font-weight: 600;
-    line-height: 1.3;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    text-align: center;
+}
+
+.ti-ring {
+    display: grid;
+    width: min(100%, var(--ring));
+    aspect-ratio: 1;
+    margin-bottom: 6px;
+}
+
+.ti-ring > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* Starts at the top and turns the way the language reads. */
+.ti-ring svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+
+[dir="rtl"] .ti-ring svg {
+    transform: scaleX(-1) rotate(-90deg);
+}
+
+.ti-ring circle {
+    fill: none;
+    stroke: var(--level);
+    stroke-width: 9;
+}
+
+.ti-ring .ti-ring-track {
+    stroke: color-mix(in srgb, var(--td-tx3) 28%, transparent);
+}
+
+/* A box this wide keeps its corners inside the ring. */
+.ti-ring-text {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 64%;
+    justify-self: center;
+}
+
+.ti-ring-name {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    max-width: 100%;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.25;
     overflow-wrap: anywhere;
     color: var(--td-tx);
 }
 
-.ti-class-main h4 span {
-    font-size: 14px;
-    font-weight: 400;
+a.ti-ring-name {
+    text-decoration: underline;
+    text-decoration-color: var(--td-line-2);
+    text-underline-offset: 3px;
+}
+
+a.ti-ring-name:hover {
+    color: var(--td-tx);
+    text-decoration-color: currentColor;
+}
+
+.ti-ring-there {
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: nowrap;
     color: var(--td-tx2);
 }
 
-.ti-class-there {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin: 0;
-    font-size: 13px;
-    line-height: 1.4;
-    color: var(--td-tx2);
-}
-
-.ti-class-there > b {
+.ti-ring-there b {
     font-family: var(--ti-heading);
-    font-size: 48px;
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: -1px;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -.3px;
     color: var(--td-tx);
 }
 
-.ti-class-there strong {
-    display: block;
-    font-size: 15px;
-    font-weight: 600;
+.ti-ring-subject,
+.ti-ring-note {
+    max-width: 240px;
+    margin: 0;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.ti-ring-subject {
+    font-size: 14px;
     color: var(--td-tx);
+}
+
+.ti-ring-note {
+    font-size: 12px;
+    color: var(--td-tx2);
+}
+
+.ti-ring-note span {
+    white-space: nowrap;
+}
+
+.ti-ring-counts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--td-tx);
+}
+
+.ti-ring-counts li {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.ti-ring-counts i {
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+    background: var(--level);
+}
+
+.ti-ring-item .ti-evidence {
+    margin-top: 6px;
 }
 
 .ti-class-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
-    margin-top: auto;
+    gap: 4px 16px;
+    margin-top: 10px;
 }
 
 .ti-class-actions .ti-btn {
@@ -934,6 +1080,15 @@
 
 .ti-standards {
     min-width: 0;
+}
+
+.ti-standards h4 {
+    margin: 0 0 4px;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    color: var(--td-tx);
 }
 
 .ti-standards-head {
@@ -965,6 +1120,16 @@
     line-height: 1.35;
     color: var(--td-tx2);
     text-decoration: none;
+}
+
+/* Several lists side by side are narrow, so the name gets the room of the bar. */
+.ti-class-lists:not([data-row="1"]) li a {
+    grid-template-columns: minmax(0, 1fr) 44px 92px;
+    gap: 10px;
+}
+
+.ti-class-lists:not([data-row="1"]) .ti-standard-name {
+    -webkit-line-clamp: 3;
 }
 
 .ti-standards li a:hover .ti-standard-name {
@@ -1019,26 +1184,14 @@
     font-size: 12px;
 }
 
-.ti-class-quiet {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 4px 16px;
-    padding-top: 12px;
-    border-top: 1px solid var(--td-line);
-    font-size: 14px;
-    color: var(--td-tx2);
-}
-
-.ti-class-quiet p,
+.ti-class-failed,
 .ti-class-empty {
     margin: 0;
     font-size: 14px;
     color: var(--td-tx2);
 }
 
-.ti-class-quiet a,
+.ti-class-failed a,
 .ti-class-empty b {
     font-weight: 500;
     color: var(--td-tx);
@@ -1054,31 +1207,6 @@
     font-size: 12px;
     line-height: 1.5;
     color: var(--td-tx3);
-}
-
-.ti-class-note a {
-    color: inherit;
-    text-decoration: underline;
-    text-decoration-color: var(--td-line-2);
-    text-underline-offset: 3px;
-}
-
-.ti-class-note a:hover {
-    color: inherit;
-    text-decoration-color: currentColor;
-}
-
-.ti-levels {
-    display: flex;
-    gap: 3px;
-    height: 24px;
-}
-
-.ti-levels i {
-    flex-basis: 0;
-    min-width: 6px;
-    border-radius: 6px;
-    background: var(--level);
 }
 
 /* The Academic Excellence mastery colours. */
@@ -1123,12 +1251,12 @@
 
 .ti-evidence-panel {
     position: absolute;
-    inset-inline-end: 0;
     top: calc(100% + 6px);
     display: grid;
     gap: 6px;
     width: min(320px, calc(100vw - 48px));
     padding: 12px 14px;
+    text-align: start;
     overflow-y: auto;
     border: 1px solid var(--td-line-2);
     border-radius: 12px;
@@ -1204,6 +1332,8 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--td-line);
     font-size: 12px;
     color: var(--td-tx2);
 }
