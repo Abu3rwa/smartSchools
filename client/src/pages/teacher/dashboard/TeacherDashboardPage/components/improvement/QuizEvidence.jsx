@@ -5,6 +5,7 @@ import { formatShortDate } from '../../utils/teacherDashboardPresentation';
 
 const HOVER_DELAY = 100;
 const EDGE = 12;
+const CARD_EDGE = 8;
 const APP_HEADER = 56;
 
 const quizMarks = (quiz, t) => {
@@ -16,8 +17,18 @@ const quizMarks = (quiz, t) => {
     ].filter(Boolean).join(' · ');
 };
 
+/** Centred on its button, but never past the sides of the card. */
+const alignPanel = (panel, trigger) => {
+    const button = trigger.getBoundingClientRect();
+    const card = trigger.closest('.td-card').getBoundingClientRect();
+    const centred = button.left + (button.width - panel.offsetWidth) / 2;
+    const furthest = card.right - CARD_EDGE - panel.offsetWidth;
+    panel.style.left = `${Math.max(card.left + CARD_EDGE, Math.min(centred, furthest)) - button.left}px`;
+};
+
 /** Opens towards the side with room, and never grows past the screen. */
 const placePanel = (panel, trigger) => {
+    alignPanel(panel, trigger);
     const { top, bottom } = trigger.getBoundingClientRect();
     const below = window.innerHeight - bottom - EDGE;
     const above = top - APP_HEADER - EDGE;

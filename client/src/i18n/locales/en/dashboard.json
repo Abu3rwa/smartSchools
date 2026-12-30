@@ -332,6 +332,8 @@
         "subtitle": "Report card levels from quizzes, on all standards",
         "ofLevels": "of levels are Meets or Exceeds",
         "noQuizzes": "{{classes}}: no quiz results yet",
+        "noResults": "No quiz results yet",
+        "percentThere": "{{percent}} there",
         "failed": "Could not load",
         "levels": {
           "beginning": "Beginning",
