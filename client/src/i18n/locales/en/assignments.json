@@ -1350,10 +1350,7 @@
       },
       "progress": {
         "practice": "Practice my skills",
-        "grades": "See my grades and reports",
-        "results": "See my test results",
-        "attendance": "See my attendance",
-        "skills": "See my skill levels"
+        "grades": "See my grades and reports"
       },
       "explore": "Learn and practice",
       "isLive": "Is your class live?"

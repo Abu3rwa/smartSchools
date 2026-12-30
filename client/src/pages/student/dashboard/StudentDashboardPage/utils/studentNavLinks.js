@@ -8,7 +8,7 @@ import {
   HiOutlineStar,
 } from "react-icons/hi";
 
-// My work, grades by test and attendance have their own place on the page.
+// My work has its own place on the page; test results and attendance are under My progress in the header.
 export const studentNavLinks = [
   {
     path: "/portal/my-grades",
