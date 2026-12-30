@@ -17,16 +17,6 @@
     "quiz": "Quiz",
     "done": "Done"
   },
-  "names": {
-    "explain": "Explain in person",
-    "gotIt": "Got it",
-    "notYet": "Not yet",
-    "reportQuiz": "Report quiz",
-    "sendQuiz": "Send report quiz",
-    "helpAgain": "Help again",
-    "passed": "Passed",
-    "helped": "Helped"
-  },
   "steps": {
     "day": {
       "title": "Start with your day",
@@ -62,7 +52,7 @@
     },
     "passed": {
       "title": "The student passes",
-      "text": "Support is done, and it closes by itself. You press nothing."
+      "text": "Support closes by itself. If you see <b>{{mark}}</b> on your list, mark the written answers first."
     },
     "again": {
       "title": "The student does not pass",
@@ -70,7 +60,7 @@
     },
     "rounds": {
       "title": "See everyone in one place",
-      "text": "Press <b>{{allRounds}}</b> to see how far each student is: Helped, Quiz or Done."
+      "text": "Press <b>{{allRounds}}</b>, then open a skill to see how far each student is."
     }
   },
   "picture": {
@@ -82,18 +72,10 @@
     "skill": "Commas in a list",
     "quizOne": "Unit 1 quiz",
     "quizTwo": "Commas quiz",
-    "notThere": "not yet on 3 standards",
-    "practiceLate": "practice not done",
-    "passedQuiz": "passed the quiz",
-    "quizNotPassed": "quiz not passed",
     "notYetOf": "7 of 13 not there yet",
-    "explainText": "Sit together and ask a few questions",
-    "practiceText": "Send questions to do alone",
-    "ask": "Ask aloud",
     "question": "Where does the comma go?",
     "answer": "After apples",
     "questionsReady": "5 questions ready",
-    "countsNote": "This quiz counts on the report card.",
     "closed": "Closed by itself",
     "sentence": "We bought apples pears and milk."
   }

@@ -132,7 +132,7 @@ body.tg-open {
 .tg-stage {
     display: grid;
     place-items: center;
-    min-height: 296px;
+    min-height: 312px;
     padding: 24px;
     background: color-mix(in srgb, #000 26%, var(--td-card));
 }
@@ -391,8 +391,7 @@ body.tg-open {
 }
 
 .tg-quizzes svg,
-.tg-answer svg,
-.tg-good {
+.tg-answer svg {
     flex: 0 0 auto;
     color: var(--td-emerald);
 }
@@ -500,53 +499,9 @@ body.tg-open {
     color: var(--td-emerald);
 }
 
-.tg-way {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 12px;
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--td-tx2);
-}
-
-.tg-result .tg-way {
+.tg-result .sp,
+.tg-result .sp-line {
     justify-content: center;
-    margin-block: 6px;
-}
-
-.tg-way > span {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-}
-
-.tg-way i {
-    display: grid;
-    place-items: center;
-    width: 16px;
-    height: 16px;
-    border: 1.5px solid var(--td-line-2);
-    border-radius: 50%;
-}
-
-.tg-way [data-done="true"] {
-    color: var(--td-tx);
-}
-
-.tg-way [data-done="true"] i {
-    border-color: var(--td-emerald);
-    background: var(--td-emerald);
-    color: var(--td-card);
-}
-
-.tg-miss {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.tg-miss svg {
-    color: var(--td-red);
 }
 
 .tg-rounds li {

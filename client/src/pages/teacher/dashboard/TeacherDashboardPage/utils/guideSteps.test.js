@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 
@@ -52,4 +53,20 @@ test('only the support part follows the path, and every place on it is reached',
 
 test('the path shows what is behind and what is ahead', () => {
     assert.deepEqual(SUPPORT_PATH.map((stage) => stageState(stage, 'quiz')), ['past', 'past', 'now', 'next']);
+});
+
+test('every name in the guide is still on the real screens, in both languages', () => {
+    const source = readFileSync(new URL('../components/improvement/guide/useGuideNames.js', import.meta.url), 'utf8');
+    const names = [...source.matchAll(/: (t|tSupport)\('([^']+)'/g)];
+    assert.ok(names.length > 20);
+    for (const language of ['en', 'ar']) {
+        const screens = {
+            t: require(`../../../../../i18n/locales/${language}/dashboard.json`).teacherDashboard.improvement,
+            tSupport: require(`../../../../../i18n/locales/${language}/respond.json`)
+        };
+        const textAt = (from, key) => key.split('.').reduce((node, part) => node?.[part], screens[from]);
+        for (const [, from, key] of names) {
+            assert.ok(isFilled(textAt(from, key)) || isFilled(textAt(from, `${key}_other`)), `${language}: ${key}`);
+        }
+    }
 });

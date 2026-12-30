@@ -30,7 +30,7 @@ const SupportPath = ({ stage, t }) => (
  * step at a time. It only explains: it reads nothing and changes nothing.
  */
 const TeacherGuide = ({ onClose }) => {
-    const { t, ready } = useTranslation('teacherGuide');
+    const { t, ready } = useTranslation(['teacherGuide', 'respond']);
     const names = useGuideNames();
     const [index, setIndex] = useState(0);
     const panelRef = useRef(null);

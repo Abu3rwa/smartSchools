@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { HiCheck, HiOutlineChatAlt2, HiOutlineDocumentText, HiOutlinePencilAlt, HiX } from 'react-icons/hi';
+import { HiCheck, HiOutlineChatAlt2, HiOutlineDocumentText, HiOutlinePencilAlt } from 'react-icons/hi';
 import { ringArcs, RING_LEVELS } from '../../../utils/levelRing';
 import { toneVar } from '../../../constants';
+import SupportProgress from '../../../../../../../components/curriculumLoop/SupportProgress';
 import { Ring } from '../ClassRing';
 
 // Small drawings of the real cards with made-up names. The step's own words say
@@ -22,19 +23,6 @@ const Person = ({ name, tone, reason, reasonTone, children }) => (
         </span>
         {children}
     </li>
-);
-
-/** Helped, Quiz, Done for one student. `reached` counts the ones behind. */
-const Progress = ({ reached, score = '', t, names }) => (
-    <span className="tg-way">
-        {[names.helped, t('path.quiz'), t('path.done')].map((label, index) => (
-            <span key={label} data-done={index < reached}>
-                <i>{index < reached && <HiCheck size={12} />}</i>
-                {label}
-                {index === 1 && score && <bdi dir="ltr">{score}</bdi>}
-            </span>
-        ))}
-    </span>
 );
 
 const Day = ({ t, names }) => {
@@ -98,9 +86,9 @@ const People = ({ t, names }) => (
     <div className="tg-card">
         <h4>{names.people}</h4>
         <ul className="tg-people">
-            <Person name={t('picture.studentA')} tone="blue" reason={t('picture.notThere')} reasonTone="red"><Button main press>{names.support}</Button></Person>
-            <Person name={t('picture.studentB')} tone="purple" reason={t('picture.practiceLate')} reasonTone="amber"><Button>{names.remind}</Button></Person>
-            <Person name={t('picture.studentC')} tone="cyan" reason={t('picture.passedQuiz')} reasonTone="emerald"><Button>{names.praise}</Button></Person>
+            <Person name={t('picture.studentA')} tone="blue" reason={names.notThere} reasonTone="red"><Button main press>{names.support}</Button></Person>
+            <Person name={t('picture.studentB')} tone="purple" reason={names.practiceLate} reasonTone="amber"><Button>{names.remind}</Button></Person>
+            <Person name={t('picture.studentC')} tone="cyan" reason={names.passedQuiz} reasonTone="emerald"><Button>{names.praise}</Button></Person>
         </ul>
     </div>
 );
@@ -127,8 +115,9 @@ const Choice = ({ icon: Icon, title, text, press }) => (
 const Support = ({ t, names }) => (
     <div className="tg-card">
         <div className="tg-row"><h4>{t('picture.studentA')}</h4><small>{t('picture.skill')}</small></div>
-        <Choice icon={HiOutlineChatAlt2} title={names.explain} text={t('picture.explainText')} press />
-        <Choice icon={HiOutlinePencilAlt} title={names.practice} text={t('picture.practiceText')} />
+        <b>{names.how}</b>
+        <Choice icon={HiOutlineChatAlt2} title={names.explain} text={names.explainText} press />
+        <Choice icon={HiOutlinePencilAlt} title={names.practice} text={names.practiceText} />
     </div>
 );
 
@@ -136,12 +125,12 @@ const Explain = ({ t, names }) => (
     <div className="tg-card">
         <h4>{names.explain}</h4>
         <div className="tg-soft">
-            <small>{t('picture.ask')}</small>
+            <small>{names.ask}</small>
             <b>{t('picture.question')}</b>
             <span className="tg-sentence" dir="ltr">{t('picture.sentence')}</span>
             <span className="tg-answer"><HiCheck size={16} />{t('picture.answer')}</span>
         </div>
-        <div className="tg-buttons even"><Button main press>{names.gotIt}</Button><Button>{names.notYet}</Button></div>
+        <div className="tg-buttons even"><Button>{names.notYet}</Button><Button main press>{names.gotIt}</Button></div>
     </div>
 );
 
@@ -152,17 +141,16 @@ const Quiz = ({ t, names }) => (
             <b>{t('picture.questionsReady')}</b>
             <span className="tg-lines"><i /><i /><i /></span>
         </div>
-        <p className="tg-notice">{t('picture.countsNote')}</p>
+        <p className="tg-notice">{names.quizCounts}</p>
         <div className="tg-buttons even"><Button main press>{names.sendQuiz}</Button></div>
     </div>
 );
 
-const Passed = ({ t, names }) => (
+const Passed = ({ t }) => (
     <div className="tg-card tg-result">
         <i className="tg-badge"><HiCheck size={28} /></i>
         <h4>{t('picture.studentA')}</h4>
-        <b className="tg-good">{names.passed} · <bdi dir="ltr">80%</bdi></b>
-        <Progress reached={3} t={t} names={names} />
+        <SupportProgress step="done" percent={80} />
         <small>{t('picture.closed')}</small>
     </div>
 );
@@ -171,12 +159,9 @@ const Again = ({ t, names }) => (
     <div className="tg-card">
         <h4>{names.people}</h4>
         <ul className="tg-people">
-            <Person name={t('picture.studentA')} tone="blue" reason={t('picture.quizNotPassed')} reasonTone="red"><Button main press>{names.helpAgain}</Button></Person>
+            <Person name={t('picture.studentA')} tone="blue" reason={names.quizNotPassed} reasonTone="red"><Button main press>{names.helpAgain}</Button></Person>
         </ul>
-        <div className="tg-soft tg-row">
-            <span className="tg-miss"><HiX size={16} />{names.reportQuiz}</span>
-            <bdi dir="ltr">40%</bdi>
-        </div>
+        <div className="tg-soft"><SupportProgress step="quiz_not_passed" percent={40} /></div>
     </div>
 );
 
@@ -184,9 +169,9 @@ const Rounds = ({ t, names }) => (
     <div className="tg-card">
         <div className="tg-row"><h4>{names.allRounds}</h4><small>{t('picture.skill')}</small></div>
         <ul className="tg-rounds">
-            <li><b>{t('picture.studentA')}</b><Progress reached={3} score="80%" t={t} names={names} /></li>
-            <li><b>{t('picture.studentB')}</b><Progress reached={2} score="40%" t={t} names={names} /></li>
-            <li><b>{t('picture.studentC')}</b><Progress reached={1} t={t} names={names} /></li>
+            <li><b>{t('picture.studentA')}</b><SupportProgress step="done" percent={80} /></li>
+            <li><b>{t('picture.studentB')}</b><SupportProgress step="quiz_sent" /></li>
+            <li><b>{t('picture.studentC')}</b><SupportProgress step="practice_sent" /></li>
         </ul>
     </div>
 );
