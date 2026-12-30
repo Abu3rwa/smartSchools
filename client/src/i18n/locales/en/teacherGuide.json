@@ -60,7 +60,7 @@
     },
     "rounds": {
       "title": "See everyone in one place",
-      "text": "Press <b>{{allRounds}}</b>, then open a skill to see how far each student is."
+      "text": "Press <b>{{allRounds}}</b> to see how far each student is, one skill at a time."
     }
   },
   "picture": {
