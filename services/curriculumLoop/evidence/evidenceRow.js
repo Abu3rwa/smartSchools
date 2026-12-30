@@ -143,6 +143,8 @@ export const createEvidenceRow = (fields = {}) => {
         // Live-lesson answers marked "teaching status only" count toward the
         // current status but never the reported level.
         teachingOnly: fields.teachingOnly === true,
+        // Some answers still wait for the teacher, so the score is not final.
+        ...(fields.awaitingMarking === true ? { awaitingMarking: true } : {}),
         scoredPoints,
         questions: Array.isArray(fields.questions)
             ? fields.questions.map((question) => {

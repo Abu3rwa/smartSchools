@@ -20,6 +20,7 @@ import { resolveTeachingStatusSettings } from '../../utils/teachingStatusSetting
 import { countsSkillpath, explainScoreCell, prepareScoreSettings, scoreCell, summarizeStandardCells } from './decisions/scoreCell.js';
 import { loadSkillpathPractice, practiceFigures } from '../skillpath/practiceFigures.js';
 import { teachingStandardSummary } from './decisions/teachingDecisions.js';
+import { loadPassDates } from './supportPasses.js';
 import { resolveAcademicYearDateRange } from '../../utils/academicYear.js';
 import { resolveTeacherProfile, isTeacherAuthorizedForClassSubject } from '../../helpers/teacherScoping.js';
 import Standard from '../../models/Standard.js';
@@ -183,6 +184,7 @@ export const createUnitResultsService = ({
     periodLoader = resolveResultsPeriod,
     skillpathLoader = loadSkillpathPractice,
     flagsLoader = (payload) => studentContextFlags.getFlags(payload),
+    passLoader = loadPassDates,
     models = { Standard },
     resolveTeacher = resolveTeacherProfile,
     canTeach = isTeacherAuthorizedForClassSubject,
@@ -308,6 +310,15 @@ export const createUnitResultsService = ({
             rowsByCell.get(key).push(row);
         }
 
+        // Work from before a passed report quiz no longer says a student needs
+        // help. This changes the teaching status only, never the report level.
+        const passedAtByCell = await passLoader({
+            scope: { schoolId: req.schoolId, classId, subjectId, academicYear: year },
+            rowsFor: (studentId, standardId) => rowsByCell.get(cellKey(studentId, standardId)) || [],
+            policy,
+            canUse: ({ at }) => !period.includes || period.includes(at)
+        });
+
         // Item analysis keeps flagged questions visible so the teacher can see
         // and unflag them; scoring, counts and levels use the scored rows.
         const analysisRowsByStandard = new Map();
@@ -337,12 +348,13 @@ export const createUnitResultsService = ({
         // teacher's dropdown changes only the view. The view also lists every
         // source behind the cell, and why one was not used.
         const practiceCounts = newScoring && countsSkillpath(scoreSettings);
-        const scoreRows = (rows, standardId, practice = null) => {
+        const scoreRows = (rows, standardId, { practice = null, passedAt = null } = {}) => {
             const latestLive = latestLiveByStandard.get(standardId);
             const scoreOptions = {
                 standardId,
                 now,
                 classLatestLiveAt: latestLive ? new Date(latestLive) : null,
+                ...(passedAt ? { resetAt: passedAt } : {}),
                 ...(practiceCounts && practice ? { skillpath: practice } : {})
             };
             const rule = scoreCell(rows, scoreSettings, scoreOptions);
@@ -378,10 +390,12 @@ export const createUnitResultsService = ({
             for (const standard of standards) {
                 const studentRows = rowsByCell.get(cellKey(student.id, standard.id)) || [];
                 const practice = practiceByCell.get(cellKey(student.id, standard.id)) || null;
+                const passedAt = passedAtByCell.get(cellKey(student.id, standard.id)) || null;
                 const { status, basis, evidenceCount, scoredPoints, occasions } = currentStatusFor({
                     evidenceRows: studentRows,
                     standard,
-                    policy
+                    policy,
+                    passedAt
                 });
 
                 const computedReported = reportedLevelFor({ evidenceRows: studentRows, standard, policy });
@@ -399,7 +413,7 @@ export const createUnitResultsService = ({
 
                 let teachingStatus;
                 if (newScoring) {
-                    const scored = studentRows.length > 0 ? scoreRows(studentRows, standard.id, practice) : unscored;
+                    const scored = studentRows.length > 0 ? scoreRows(studentRows, standard.id, { practice, passedAt }) : unscored;
                     ruleCellsByStandard.get(standard.id).push({ studentId: student.id, cell: scored.rule, rows: studentRows });
                     teachingStatus = scored.shown;
                 }

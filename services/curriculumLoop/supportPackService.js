@@ -11,6 +11,7 @@ import {
 } from '../standardAssignmentService.js';
 import { balanceTrueFalse, findQuestionProblem, questionKey as normalizeText } from '../../utils/questionQuality.js';
 import { loadSkillpathQuestions, wasSeenInSkillpath } from '../skillpath/seenQuestions.js';
+import { findStudentsAtLimit } from './recheckUsage.js';
 import ReteachCycle from '../../models/ReteachCycle.js';
 import StandardAssignment from '../../models/StandardAssignment.js';
 import StandardQuestionPool from '../../models/StandardQuestionPool.js';
@@ -152,26 +153,23 @@ export const createSupportPackService = ({
         return cycle;
     };
 
-    const countRechecks = async ({ req, cycle }) => {
-        const cycles = await models.ReteachCycle.find({
-            school: req.schoolId,
-            class: cycle.class,
-            subject: cycle.subject,
-            academicYear: String(cycle.academicYear || ''),
-            standard: cycle.standard
-        }).select('actions').lean();
-        return cycles.reduce(
-            (total, entry) => total + (Array.isArray(entry.actions) ? entry.actions : [])
-                .filter((action) => action.type === 'recheck').length,
-            0
-        );
-    };
+    /** The students who already had every report quiz the school allows on this skill. */
+    const listStudentsAtLimit = async ({ req, cycle, studentIds = cycle.students || [] }) => findStudentsAtLimit({
+        policy: await policyLoader(req.schoolId),
+        studentIds,
+        schoolId: req.schoolId,
+        classId: toId(cycle.class),
+        subjectId: toId(cycle.subject),
+        academicYear: String(cycle.academicYear || ''),
+        standardId: toId(cycle.standard),
+        models
+    });
 
-    const isCapReached = async ({ req, cycle }) => {
-        const [policy, sent] = await Promise.all([policyLoader(req.schoolId), countRechecks({ req, cycle })]);
-        const cap = Number(policy?.reassessment?.maxPerStandard);
-        return Number.isFinite(cap) && cap > 0 && sent >= cap;
-    };
+    // One student at the limit never blocks the others.
+    const isCapReached = async ({ req, cycle, studentIds = cycle.students || [] }) => (
+        studentIds.length > 0
+        && (await listStudentsAtLimit({ req, cycle, studentIds })).length === studentIds.length
+    );
 
     // The authored wrong answers these students gave on this standard — their
     // text must never appear in either pack item.
@@ -442,7 +440,8 @@ export const createSupportPackService = ({
             reviewed.recheck = fresh;
         }
 
-        assertCondition(!(await isCapReached({ req, cycle })), 409, 'The reassessment limit for this standard is reached', {
+        const atLimit = await listStudentsAtLimit({ req, cycle, studentIds });
+        assertCondition(atLimit.length < studentIds.length, 409, 'The reassessment limit for this standard is reached', {
             code: 'REASSESSMENT_CAP_REACHED'
         });
 
@@ -461,7 +460,8 @@ export const createSupportPackService = ({
             Promise.resolve(lastAction(cycle, 'practice'))
         ]);
         const assignedIds = studentIds.filter((studentId) => visibleStudents.some((student) => student.id === studentId));
-        assertCondition(assignedIds.length > 0, 400, 'None of the students are still in this class', {
+        const checkedIds = assignedIds.filter((studentId) => !atLimit.includes(studentId));
+        assertCondition(checkedIds.length > 0, 400, 'None of the students are still in this class', {
             code: 'SUPPORT_PACK_NO_STUDENTS'
         });
 
@@ -519,6 +519,7 @@ export const createSupportPackService = ({
         try {
             const recheckResult = await createAssignment({
                 ...baseCreate,
+                students: checkedIds,
                 title: buildTitle({
                     standard: context.standard,
                     classDoc: context.classDoc,
@@ -588,6 +589,7 @@ export const createSupportPackService = ({
             type: 'recheck',
             refModel: 'StandardAssignment',
             refId: recheckAssignment._id,
+            ...(checkedIds.length < cycle.students.length ? { students: checkedIds } : {}),
             createdAt: now()
         });
         await models.ReteachCycle.updateOne(
@@ -620,7 +622,7 @@ export const createSupportPackService = ({
             code: 'SUPPORT_PACK_EXISTS'
         });
         const studentIds = resolvePackStudents({ cycle, body });
-        assertCondition(!(await isCapReached({ req, cycle })), 409, 'The reassessment limit for this standard is reached', {
+        assertCondition(!(await isCapReached({ req, cycle, studentIds })), 409, 'The reassessment limit for this standard is reached', {
             code: 'REASSESSMENT_CAP_REACHED'
         });
 
@@ -680,6 +682,7 @@ export const createSupportPackService = ({
         draftPack,
         discardDraft,
         isCapReached,
+        listStudentsAtLimit,
         loadMissedTexts,
         loadReusableQuestions,
         loadSeenInSkillpath,

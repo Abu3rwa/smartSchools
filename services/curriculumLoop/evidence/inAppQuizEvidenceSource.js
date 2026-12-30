@@ -153,6 +153,7 @@ export const createInAppQuizEvidenceSource = ({
         // quiz so two different quizzes stay two occasions, each with its own
         // source row, instead of merging into one and misattributing a source.
         const latestByQuestion = new Map();
+        const awaitingMarking = new Set();
         for (const attempt of attempts) {
             const assignmentId = toId(attempt.assignment);
             if (!assignmentById.has(assignmentId)) continue;
@@ -168,6 +169,7 @@ export const createInAppQuizEvidenceSource = ({
                 : standardByQuestionText.get(`${assignmentId}:${text(attempt.questionText)}`);
             if (!standardId) continue;
 
+            if (attempt.status === 'pending_review') awaitingMarking.add(`${studentId}:${standardId}:${assignmentId}`);
             const isCorrect = attemptVerdict(attempt);
             if (isCorrect === null) continue;
 
@@ -251,6 +253,7 @@ export const createInAppQuizEvidenceSource = ({
                 purpose: flags.purpose,
                 teachingOnly: flags.teachingOnly,
                 scoredPoints: bucket.questions.length,
+                awaitingMarking: awaitingMarking.has(`${bucket.studentId}:${bucket.standardId}:${bucket.assignmentId}`),
                 questions: bucket.questions
             }));
 

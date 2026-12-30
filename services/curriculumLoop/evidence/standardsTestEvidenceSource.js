@@ -83,6 +83,12 @@ const questionsForEntry = (entry, attempts) => {
     return sessionId ? sessionAttempts(attempts, sessionId) : latestAttemptsByQuestion(attempts);
 };
 
+const isAwaitingMarking = (entry, attempts) => {
+    const sessionId = toId(entry?.session);
+    return attempts.some((attempt) => attempt?.status === 'pending_review'
+        && (!sessionId || toId(attempt.session) === sessionId));
+};
+
 export const createStandardsTestEvidenceSource = ({
     models = { StandardAssignment, StandardsGradebookEntry, PracticeAttempt, Standard },
     deriveKind = deriveAssessmentKind
@@ -155,10 +161,8 @@ export const createStandardsTestEvidenceSource = ({
             const percent = toNumber(entry.percentage);
             if (percent === null && toNumber(entry.maxScore) === null) continue;
 
-            const questions = questionsForEntry(
-                entry,
-                attemptsByStudentAssignment.get(`${toId(entry.student)}:${toId(entry.assignment)}`) || []
-            );
+            const entryAttempts = attemptsByStudentAssignment.get(`${toId(entry.student)}:${toId(entry.assignment)}`) || [];
+            const questions = questionsForEntry(entry, entryAttempts);
 
             rows.push(createEvidenceRow({
                 studentId: toId(entry.student),
@@ -173,6 +177,7 @@ export const createStandardsTestEvidenceSource = ({
                 scale4: entry.effectiveScore,
                 precision: 'question',
                 scoredPoints: questions.length || 1,
+                awaitingMarking: isAwaitingMarking(entry, entryAttempts),
                 questions
             }));
 

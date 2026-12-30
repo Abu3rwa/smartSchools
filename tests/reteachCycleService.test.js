@@ -20,9 +20,13 @@ const nextId = () => {
 
 const makeStore = (initial = []) => {
     const docs = initial;
-    const matches = (query) => (doc) => Object.entries(query).every(([key, value]) => (
-        String(doc[key]) === String(value)
-    ));
+    const actionTypes = (doc) => (doc.actions || []).map((action) => action.type);
+    const matches = (query) => (doc) => Object.entries(query).every(([key, value]) => {
+        if (key === 'actions.type') return actionTypes(doc).includes(value);
+        if (value?.$in) return value.$in.map(String).includes(String(doc[key]));
+        if (value?.$ne) return String(doc[key]) !== String(value.$ne);
+        return String(doc[key]) === String(value);
+    });
 
     return {
         docs,
@@ -49,6 +53,7 @@ const makeStore = (initial = []) => {
         find(query) {
             let rows = docs.filter(matches(query));
             return {
+                select() { return this; },
                 sort() { rows = [...rows].sort((a, b) => b.createdAt - a.createdAt); return this; },
                 limit(count) { rows = rows.slice(0, count); return this; },
                 lean: async () => rows
@@ -58,6 +63,12 @@ const makeStore = (initial = []) => {
 };
 
 const makeRefModels = (refs = {}) => ({
+    updateOne: async () => ({ modifiedCount: 1 }),
+    find: (query) => {
+        const rows = query._id.$in.filter((id) => refs[String(id)]).map((id) => ({ _id: id, students: [] }));
+        const chain = { select: () => chain, lean: async () => rows };
+        return chain;
+    },
     findById: (id) => ({
         select: () => ({
             lean: async () => refs[String(id)] || null
@@ -112,6 +123,7 @@ const makeService = (overrides = {}) => {
         resultsLoader: async () => makeResults(),
         policyLoader: async () => ({ reassessment: { maxPerStandard: 2, correctiveRequired: false } }),
         assertAccess: async (scope) => { accessCalls.push(scope); },
+        settle: async () => {},
         now: () => new Date('2026-11-30T10:00:00.000Z'),
         ...overrides
     });
@@ -330,7 +342,11 @@ const evidenceRow = (studentId, date) => ({
     studentId,
     standardId: STANDARD,
     date,
-    percent: 90
+    percent: 90,
+    sourceType: 'standards_test',
+    sourceId: `quiz-${studentId}`,
+    purpose: 'summative',
+    scoredPoints: 5
 });
 
 const withEvidence = (rows, base = makeResults()) => ({ ...base, evidence: { rows } });
@@ -369,6 +385,7 @@ test('listCycles reports honest outcomes for open cycles', async () => {
     const cycle = cycles[0];
     assert.deepEqual(cycle.outcomes.counts, {
         supported: 2,
+        done: 1,
         metAfterSupport: 1,
         stillNotYet: 0,
         practiceNotDone: 0,
@@ -440,7 +457,7 @@ test('an unfinished practice is reported before waiting for evidence', async () 
     assert.equal(third.cycles[0].outcomes.counts.practiceNotDone, 1);
 });
 
-test('readyToClose appears only when every student met after support or sent a re-check', async () => {
+test('readyToClose appears only when every student passed on the report card', async () => {
     const metCells = makeResults();
     metCells.cells = metCells.cells.map((cell) => (
         cell.studentId === 's3' ? { ...cell, level: 'met' } : cell

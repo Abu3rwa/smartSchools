@@ -1,7 +1,10 @@
 import mongoose from 'mongoose';
 import { tenantIsolationPlugin } from '../middleware/tenantIsolation.js';
 import {
+    IN_PERSON_ACTION,
+    IN_PERSON_RESULTS,
     RETEACH_ACTION_TYPES,
+    RETEACH_CLOSED_REASONS,
     RETEACH_CYCLE_DECISIONS,
     RETEACH_CYCLE_STATUSES
 } from '../constants/curriculumLoop.js';
@@ -20,11 +23,79 @@ const reteachActionSchema = new mongoose.Schema({
     },
     refId: {
         type: mongoose.Schema.Types.ObjectId,
-        required: true
+        required() { return this.type !== IN_PERSON_ACTION; }
+    },
+    // The students this item is for, when it is not for the whole round.
+    students: {
+        type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Student' }],
+        default: undefined
+    },
+    // In-person help only: who was helped, how it went, the questions asked
+    // aloud, and a short note that only staff see.
+    student: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Student'
+    },
+    result: {
+        type: String,
+        enum: IN_PERSON_RESULTS
+    },
+    asked: {
+        type: [{ type: String, trim: true, maxlength: 2000 }],
+        default: undefined
+    },
+    note: {
+        type: String,
+        trim: true,
+        maxlength: 300
+    },
+    // One key per press, so a second press records the same thing once. Only
+    // in-person help and a report quiz have one.
+    sendKey: {
+        type: String,
+        trim: true,
+        maxlength: 64
+    },
+    createdBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User'
     },
     createdAt: {
         type: Date,
         default: Date.now
+    }
+}, { _id: false });
+
+// The result that finished support for one student.
+const reteachCompletedSchema = new mongoose.Schema({
+    student: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Student',
+        required: true
+    },
+    // The date of the result, not of the moment it was noticed.
+    at: {
+        type: Date,
+        required: true
+    },
+    sourceType: {
+        type: String,
+        trim: true,
+        maxlength: 64
+    },
+    sourceId: {
+        type: String,
+        trim: true,
+        maxlength: 128
+    },
+    // Null for a teacher's own 0-4 score, which is not a percent.
+    percent: {
+        type: Number,
+        default: null
+    },
+    level: {
+        type: Number,
+        default: null
     }
 }, { _id: false });
 
@@ -39,6 +110,11 @@ const reteachBaselineStudentSchema = new mongoose.Schema({
         default: 'no_evidence'
     },
     latestDate: {
+        type: Date,
+        default: null
+    },
+    // Set when the student joined after the round started.
+    startedAt: {
         type: Date,
         default: null
     }
@@ -134,6 +210,16 @@ const reteachCycleSchema = new mongoose.Schema({
         type: String,
         enum: RETEACH_CYCLE_STATUSES,
         default: 'open'
+    },
+    // Students whose support is finished. Each one finishes alone.
+    completed: {
+        type: [reteachCompletedSchema],
+        default: []
+    },
+    closedReason: {
+        type: String,
+        enum: [...Object.values(RETEACH_CLOSED_REASONS), null],
+        default: null
     },
     // Teaching status (new scoring) only: the practice and re-check questions
     // drafted for this round, held here until the teacher reviews them. No

@@ -72,6 +72,7 @@ test('new evidence decides the outcome: met after support or still not yet', () 
     assert.equal(outcomes.students[1].outcome, SUPPORT_OUTCOMES.STILL_NOT_YET);
     assert.deepEqual(outcomes.counts, {
         supported: 2,
+        done: 0,
         metAfterSupport: 1,
         stillNotYet: 1,
         practiceNotDone: 0,
@@ -151,13 +152,18 @@ test('old cycles fall back to createdAt, and a missing start proves nothing', ()
     assert.equal(noStart.students[0].outcome, SUPPORT_OUTCOMES.NO_NEW_EVIDENCE);
 });
 
-test('readyToClose needs every student met after support or re-check submitted', () => {
+// One quiz that counts on the report card.
+const makeResult = (studentId, date, percent, extra = {}) => makeRow(studentId, date, {
+    sourceType: 'standards_test', sourceId: `quiz-${studentId}`, purpose: 'summative', percent, scoredPoints: 5, ...extra
+});
+
+test('readyToClose needs every student to have passed on the report card', () => {
     const metAfterSupport = buildCycleOutcomes({
         cycle: makeCycle(),
         cells: makeCells({ s1: 'met', s2: 'met' }),
         evidenceRows: [
-            makeRow('s1', '2026-12-01T10:00:00.000Z'),
-            makeRow('s2', '2026-12-01T10:00:00.000Z')
+            makeResult('s1', '2026-12-01T10:00:00.000Z', 90),
+            makeResult('s2', '2026-12-01T10:00:00.000Z', 90)
         ]
     });
     assert.equal(metAfterSupport.readyToClose, true);
@@ -166,8 +172,8 @@ test('readyToClose needs every student met after support or re-check submitted',
         cycle: makeCycle(),
         cells: makeCells(),
         evidenceRows: [
-            makeRow('s1', '2026-12-01T10:00:00.000Z'),
-            makeRow('s2', '2026-12-01T10:00:00.000Z')
+            makeResult('s1', '2026-12-01T10:00:00.000Z', 90),
+            makeResult('s2', '2026-12-01T10:00:00.000Z', 40)
         ]
     });
     assert.equal(oneStillNotYet.readyToClose, false);
@@ -176,7 +182,7 @@ test('readyToClose needs every student met after support or re-check submitted',
     const recheckOnly = buildCycleOutcomes({
         cycle: makeCycle(),
         cells: makeCells(),
-        evidenceRows: [makeRow('s1', '2026-12-01T10:00:00.000Z')],
+        evidenceRows: [makeResult('s1', '2026-12-01T10:00:00.000Z', 90)],
         recheckSubmittedStudentIds: new Set(['s2'])
     });
     assert.equal(recheckOnly.readyToClose, false);
@@ -185,8 +191,8 @@ test('readyToClose needs every student met after support or re-check submitted',
         cycle: makeCycle({ status: 'closed' }),
         cells: makeCells({ s1: 'met', s2: 'met' }),
         evidenceRows: [
-            makeRow('s1', '2026-12-01T10:00:00.000Z'),
-            makeRow('s2', '2026-12-01T10:00:00.000Z')
+            makeResult('s1', '2026-12-01T10:00:00.000Z', 90),
+            makeResult('s2', '2026-12-01T10:00:00.000Z', 90)
         ]
     });
     assert.equal(closed.readyToClose, false);
@@ -255,7 +261,7 @@ test('practice answers never mark met after support before a re-check', () => {
         cells: makeCells({ s1: 'met' }),
         evidenceRows: [
             makeRow('s1', '2026-12-01T10:00:00.000Z', { sourceType: 'standards_practice' }),
-            makeRow('s1', '2026-12-02T10:00:00.000Z', { sourceType: 'standards_test', sourceId: 'recheck-1' })
+            makeResult('s1', '2026-12-02T10:00:00.000Z', 85)
         ]
     });
     assert.equal(withRecheck.students[0].outcome, SUPPORT_OUTCOMES.MET_AFTER_SUPPORT);

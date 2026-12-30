@@ -19,6 +19,7 @@ import { collectUnitEvidence } from './curriculumLoop/evidence/collectUnitEviden
 import { resolveResultsPeriod } from './curriculumLoop/evidence/resultsPeriod.js';
 import { countsSkillpath, prepareScoreSettings, scoreCell } from './curriculumLoop/decisions/scoreCell.js';
 import { currentStatusFor, reportedLevelFor } from './curriculumLoop/decisions/standardLevelPolicy.js';
+import { loadPassDates } from './curriculumLoop/supportPasses.js';
 import { defaultViewSources, loadTeachingStatus } from './curriculumLoop/unitResultsService.js';
 import { loadSkillpathPractice } from './skillpath/practiceFigures.js';
 
@@ -79,7 +80,8 @@ export const createStudentSkillsService = ({
     policyLoader = getEffectiveAssessmentPolicy,
     teachingStatusLoader = loadTeachingStatus,
     periodLoader = resolveResultsPeriod,
-    skillpathLoader = loadSkillpathPractice
+    skillpathLoader = loadSkillpathPractice,
+    passLoader = loadPassDates
 } = {}) => {
     /** The class's subjects that have skills, the ones with the most skill work first. */
     const loadSubjects = async ({ schoolId, classId, academicYear }) => {
@@ -280,20 +282,33 @@ export const createStudentSkillsService = ({
                 schoolId, studentIds: [toId(studentId)], standardIds: worked.map(toId), includes: period.includes
             })
             : new Map();
+        // Only a pass whose own result the student may already see.
+        const isShown = ({ sourceType, sourceId }, { standardId }) => (rowsByStandard.get(standardId) || [])
+            .some((row) => row.sourceType === sourceType && toId(row.sourceId) === toId(sourceId));
+        const passedAtByCell = await passLoader({
+            scope: {
+                schoolId, classId: scope.classId, subjectId: scope.subjectId, academicYear: scope.academicYear, studentId
+            },
+            rowsFor: (_studentId, standardId) => rowsByStandard.get(standardId) || [],
+            policy,
+            canUse: (result, cell) => cell.studentId === toId(studentId) && isShown(result, cell)
+        });
 
         const statusOf = (standard) => {
             const id = toId(standard);
             const rows = rowsByStandard.get(id);
+            const passedAt = passedAtByCell.get(`${toId(studentId)}:${id}`) || null;
             if (newScoring) {
                 return scoreCell(rows, scoreSettings, {
                     standardId: id,
                     now,
+                    ...(passedAt ? { resetAt: passedAt } : {}),
                     ...(viewSources !== null ? { viewSources } : {}),
                     ...(practice.has(`${toId(studentId)}:${id}`) ? { skillpath: practice.get(`${toId(studentId)}:${id}`) } : {})
                 }).status;
             }
             const { status, basis } = currentStatusFor({
-                evidenceRows: rows, standard: { id, masteryThreshold: standard.masteryThreshold }
+                evidenceRows: rows, standard: { id, masteryThreshold: standard.masteryThreshold }, passedAt
             });
             // The grid calls it "Almost" from the school's own Developing cut.
             return status === 'not_yet' && Number(basis.percent) >= (Number(policy?.developingPercent) || 50) ? 'approaching' : status;

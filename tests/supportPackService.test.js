@@ -91,6 +91,7 @@ const makeHarness = (overrides = {}) => {
       },
     },
     StandardAssignment: {
+      find: () => chain(state.sentQuizzes || []),
       updateOne: async (filter, update) => {
         calls.assignmentUpdates.push({ filter, update });
         return { ok: 1 };
@@ -313,7 +314,10 @@ test("a failed re-check booking is shown as partial, keeping the practice", asyn
 
 test("the reassessment cap blocks the pack before anything is created", async () => {
   const { service, calls } = makeHarness({
-    state: { cyclesForCount: [{ actions: [{ type: "recheck" }] }] },
+    state: {
+      cyclesForCount: [{ standard: ids.standard, actions: [{ type: "recheck", refId: "quiz-1" }] }],
+      sentQuizzes: [{ _id: "quiz-1", students: [ids.student1, ids.student2] }],
+    },
     policy: { reassessment: { maxPerStandard: 1 } },
   });
 
@@ -322,6 +326,30 @@ test("the reassessment cap blocks the pack before anything is created", async ()
     (error) => error.statusCode === 409 && error.code === "REASSESSMENT_CAP_REACHED",
   );
   assert.equal(calls.createAssignment.length, 0);
+});
+
+test("a student at the limit gets the practice only, and blocks nobody", async () => {
+  const { service, calls } = makeHarness({
+    state: {
+      cyclesForCount: [{ standard: ids.standard, actions: [{ type: "recheck", refId: "quiz-1" }] }],
+      sentQuizzes: [{ _id: "quiz-1", students: [ids.student1] }],
+    },
+    policy: { reassessment: { maxPerStandard: 1 } },
+  });
+
+  await service.createPack({ req, id: ids.cycle, body: {} });
+  const [practice, recheck] = calls.createAssignment;
+  assert.deepEqual(practice.students, [ids.student1, ids.student2]);
+  assert.deepEqual(recheck.students, [ids.student2]);
+});
+
+test("a quiz that was taken back does not use up the limit", async () => {
+  const { service, calls } = makeHarness({
+    state: { cyclesForCount: [{ standard: ids.standard, actions: [{ type: "recheck", refId: "hidden" }] }] },
+    policy: { reassessment: { maxPerStandard: 1 } },
+  });
+  await service.createPack({ req, id: ids.cycle, body: {} });
+  assert.equal(calls.createAssignment.length, 2);
 });
 
 test("a cycle that already has a pack cannot book a second one", async () => {

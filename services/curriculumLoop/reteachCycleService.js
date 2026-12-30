@@ -1,12 +1,17 @@
 import { assertCondition } from '../curriculum/curriculumErrors.js';
 import { loadUnitForRequest, getUnitStandards, assertClassSubjectStaffAccess } from './unitLookup.js';
 import { unitResultsService } from './unitResultsService.js';
-import { buildCycleOutcomes } from './decisions/supportOutcome.js';
+import { buildCycleOutcomes, doneStudentIds } from './decisions/supportOutcome.js';
+import { findStudentsAtLimit, loadRecheckUsage } from './recheckUsage.js';
+import { supportSettleService } from './supportSettleService.js';
 import { resolveTeacherProfile, isTeacherAuthorizedForClassSubject } from '../../helpers/teacherScoping.js';
 import {
+    IN_PERSON_ACTION,
     RETEACH_ACTION_TYPES,
+    RETEACH_CLOSED_REASONS,
     RETEACH_CYCLE_DECISIONS
 } from '../../constants/curriculumLoop.js';
+import logger from '../../utils/logger.js';
 import { getEffectiveAssessmentPolicy } from '../academicExcellenceSettingsService.js';
 import ReteachCycle from '../../models/ReteachCycle.js';
 import StandardAssignment from '../../models/StandardAssignment.js';
@@ -35,7 +40,9 @@ const REF_MODEL_BY_ACTION = {
 
 const MAX_LISTED_CYCLES = 50;
 
-const CORRECTIVE_ACTION_TYPES = ['reteach_lesson', 'live_lesson', 'practice'];
+const CORRECTIVE_ACTION_TYPES = ['reteach_lesson', 'live_lesson', 'practice', IN_PERSON_ACTION];
+
+const SENT_ITEM_TYPES = ['practice', 'recheck'];
 
 // Completion records for the practice and re-check items a cycle points at,
 // keyed "assignmentId:studentId" so a shared assignment cannot leak between
@@ -59,7 +66,7 @@ export const loadSupportProgress = async ({ req, cycles, models }) => {
                 school: req.schoolId,
                 assignment: { $in: [...practiceIds] },
                 status: 'completed'
-            }).select('assignment student').lean()
+            }).select('assignment student endedAt updatedAt').lean()
             : [],
         recheckIds.size > 0
             ? models.StandardsGradebookEntry.find({
@@ -70,7 +77,10 @@ export const loadSupportProgress = async ({ req, cycles, models }) => {
             : []
     ]);
     for (const session of sessions) {
-        completedSessions.set(`${toId(session.assignment)}:${toId(session.student)}`, true);
+        completedSessions.set(
+            `${toId(session.assignment)}:${toId(session.student)}`,
+            session.endedAt || session.updatedAt || true
+        );
     }
     for (const entry of entries) {
         submittedEntries.set(`${toId(entry.assignment)}:${toId(entry.student)}`, true);
@@ -79,7 +89,21 @@ export const loadSupportProgress = async ({ req, cycles, models }) => {
     return { completedSessions, submittedEntries };
 };
 
-const progressForCycle = (cycle, completedSessions, submittedEntries) => {
+// The sent practices and quizzes students can still open. Items that were taken
+// back are left out, so nobody waits for them.
+const loadOpenItems = async ({ req, cycles, models }) => {
+    const itemIds = new Set(cycles.flatMap((cycle) => cycle.actions || [])
+        .filter((action) => SENT_ITEM_TYPES.includes(action.type))
+        .map((action) => toId(action.refId)));
+    if (itemIds.size === 0) return new Map();
+    const items = await models.StandardAssignment.find({
+        _id: { $in: [...itemIds] }, school: req.schoolId, isActive: true
+    }).select('students supportLink.unlockAfter').lean();
+    return new Map(items.map((item) => [toId(item._id), item]));
+};
+
+const progressForCycle = (cycle, progress) => {
+    const { completedSessions, submittedEntries } = progress;
     const assignmentIds = (type) => (Array.isArray(cycle.actions) ? cycle.actions : [])
         .filter((action) => action.type === type)
         .map((action) => toId(action.refId));
@@ -93,9 +117,30 @@ const progressForCycle = (cycle, completedSessions, submittedEntries) => {
     return {
         practiceRequired: practiceIds.length > 0,
         practiceDoneStudentIds: studentsDone(practiceIds, completedSessions),
-        recheckSubmittedStudentIds: studentsDone(recheckIds, submittedEntries)
+        recheckSubmittedStudentIds: studentsDone(recheckIds, submittedEntries),
+        progress
     };
 };
+
+/**
+ * Undo takes back what one press sent. Help given in person really happened, and
+ * a finished student stays finished, so such a round can only be ended.
+ */
+export const canUndoRound = (cycle) => cycle.status === 'open'
+    && Boolean(cycle.sendResult)
+    && !(cycle.actions || []).some((action) => action.type === IN_PERSON_ACTION || action.sendKey)
+    && !(cycle.completed?.length > 0);
+
+const serializeAction = (action) => ({
+    type: action.type,
+    refModel: action.refModel || REF_MODEL_BY_ACTION[action.type] || null,
+    refId: toId(action.refId),
+    createdAt: action.createdAt || null,
+    ...(action.type === IN_PERSON_ACTION
+        ? { studentId: toId(action.student), result: action.result, note: action.note || '' }
+        : {}),
+    ...(action.students?.length > 0 ? { studentIds: action.students.map(toId) } : {})
+});
 
 const serializeCycle = (cycle = {}) => ({
     id: toId(cycle._id),
@@ -108,12 +153,7 @@ const serializeCycle = (cycle = {}) => ({
     decisionNote: String(cycle.decisionNote || ''),
     followUpDate: cycle.followUpDate || null,
     studentIds: (Array.isArray(cycle.students) ? cycle.students : []).map(toId),
-    actions: (Array.isArray(cycle.actions) ? cycle.actions : []).map((action) => ({
-        type: action.type,
-        refModel: action.refModel || REF_MODEL_BY_ACTION[action.type] || null,
-        refId: toId(action.refId),
-        createdAt: action.createdAt || null
-    })),
+    actions: (Array.isArray(cycle.actions) ? cycle.actions : []).map(serializeAction),
     baseline: {
         notYetCount: Number(cycle.baseline?.notYetCount || 0),
         assessedCount: Number(cycle.baseline?.assessedCount || 0),
@@ -125,10 +165,17 @@ const serializeCycle = (cycle = {}) => ({
         }))
     },
     status: cycle.status,
+    closedReason: cycle.closedReason || null,
+    completed: (cycle.completed || []).map((entry) => ({
+        studentId: toId(entry.student),
+        at: entry.at,
+        percent: entry.percent ?? null,
+        level: entry.level ?? null
+    })),
     // Teaching status (new scoring): drafted questions waiting for review.
     hasDraft: Boolean(cycle.draftPack && Array.isArray(cycle.draftPack.practice)),
     // Sent from the Give practice window, so it can be taken back there.
-    canUndo: cycle.status === 'open' && Boolean(cycle.sendResult),
+    canUndo: canUndoRound(cycle),
     createdAt: cycle.createdAt || null
 });
 
@@ -155,20 +202,7 @@ export const createReteachCycleService = ({
     outcomeResultsLoader = (payload) => resultsLoader({ ...payload, includeEvidenceRows: true }),
     progressLoader = null,
     policyLoader = getEffectiveAssessmentPolicy,
-    countRechecks = async ({ req, classId, subjectId, academicYear, standardId }) => {
-        const cycles = await models.ReteachCycle.find({
-            school: req.schoolId,
-            class: classId,
-            subject: subjectId,
-            academicYear,
-            standard: standardId
-        }).lean();
-        return cycles.reduce(
-            (total, cycle) => total + (Array.isArray(cycle.actions) ? cycle.actions : [])
-                .filter((action) => action.type === 'recheck').length,
-            0
-        );
-    },
+    settle = (payload) => supportSettleService.settleRound(payload),
     assertAccess = assertClassSubjectStaffAccess,
     resolveTeacher = resolveTeacherProfile,
     canTeach = isTeacherAuthorizedForClassSubject,
@@ -176,14 +210,20 @@ export const createReteachCycleService = ({
 } = {}) => {
     const authorize = (scope) => assertAccess({ ...scope, resolveTeacher, canTeach });
 
-    const loadProgress = (payload) => (progressLoader
-        ? progressLoader(payload)
-        : loadSupportProgress({ ...payload, models }));
+    const loadProgress = async (payload) => {
+        if (progressLoader) return progressLoader(payload);
+        const [progress, items] = await Promise.all([
+            loadSupportProgress({ ...payload, models }),
+            loadOpenItems({ ...payload, models })
+        ]);
+        return { ...progress, items };
+    };
 
     const buildOutcomes = ({ cycle, results = {}, progress = {} }) => buildCycleOutcomes({
         cycle,
         cells: Array.isArray(results.cells) ? results.cells : [],
         evidenceRows: Array.isArray(results.evidence?.rows) ? results.evidence.rows : [],
+        policy: results.policy,
         ...progress
     });
 
@@ -208,7 +248,7 @@ export const createReteachCycleService = ({
         }
 
         try {
-            const [{ completedSessions, submittedEntries }, shared] = await Promise.all([
+            const [progress, shared] = await Promise.all([
                 loadProgress({ req, cycles: open }),
                 unitResults
             ]);
@@ -226,7 +266,7 @@ export const createReteachCycleService = ({
                     outcomesById.set(toId(cycle._id), buildOutcomes({
                         cycle,
                         results,
-                        progress: progressForCycle(cycle, completedSessions, submittedEntries)
+                        progress: progressForCycle(cycle, progress)
                     }));
                 }
             }));
@@ -271,19 +311,27 @@ export const createReteachCycleService = ({
             if (!cycle || cycle.status !== 'open') continue;
             if (taken.size === 0) {
                 cycle.status = 'closed';
+                cycle.closedReason = RETEACH_CLOSED_REASONS.REPLACED;
                 await cycle.save();
                 continue;
             }
             const current = (Array.isArray(cycle.students) ? cycle.students : []);
-            const remaining = current.filter((studentId) => !taken.has(toId(studentId)));
+            // A student who is Done here stays Done; new help starts a new round.
+            const done = doneStudentIds(cycle);
+            const isLeaving = (studentId) => taken.has(toId(studentId)) && !done.has(toId(studentId));
+            const remaining = current.filter((studentId) => !isLeaving(studentId));
             if (remaining.length === current.length) continue;
             cycle.students = remaining;
-            if (remaining.length === 0) cycle.status = 'closed';
+            const isFinished = remaining.every((studentId) => done.has(toId(studentId)));
+            if (isFinished) {
+                cycle.status = 'closed';
+                cycle.closedReason = remaining.length > 0 ? RETEACH_CLOSED_REASONS.PASSED : RETEACH_CLOSED_REASONS.REPLACED;
+            }
             await cycle.save();
             takenOver.push({
                 cycle: cycle._id,
-                students: current.filter((studentId) => taken.has(toId(studentId))),
-                wasClosed: remaining.length === 0
+                students: current.filter(isLeaving),
+                wasClosed: isFinished
             });
         }
         return takenOver;
@@ -301,7 +349,8 @@ export const createReteachCycleService = ({
         followUpDate,
         studentIds,
         requireSupport = false,
-        sendKey = null
+        sendKey = null,
+        firstAction = null
     }) => {
         await authorize({ req, classId, subjectId });
 
@@ -412,7 +461,7 @@ export const createReteachCycleService = ({
             decisionNote: String(note || '').trim(),
             followUpDate: parsedFollowUpDate,
             students: targetIds,
-            actions: [],
+            actions: firstAction ? [firstAction] : [],
             baseline: {
                 notYetCount,
                 assessedCount: Number(summary.met || 0) + notYetCount,
@@ -458,6 +507,27 @@ export const createReteachCycleService = ({
         return [...listed.values()].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
     };
 
+    // Report quizzes each student had, for the "limit reached" note. Without it
+    // the list still shows, and the server keeps the limit when a quiz is sent.
+    const listRecheckUsage = async ({ req, classId, subjectId, cycles }) => {
+        const checked = cycles.filter((cycle) => (cycle.actions || []).some((action) => action.type === 'recheck'));
+        if (checked.length === 0) return [];
+        try {
+            const usages = await Promise.all([...new Set(checked.map((cycle) => String(cycle.academicYear || '')))]
+                .map((academicYear) => loadRecheckUsage({
+                    schoolId: req.schoolId,
+                    classId,
+                    subjectId,
+                    academicYear,
+                    standardIds: [...new Set(checked.map((cycle) => toId(cycle.standard)))],
+                    models
+                })));
+            return usages.flatMap((usage) => usage.entries);
+        } catch {
+            return [];
+        }
+    };
+
     /**
      * The rounds of one unit, or of all units when no unit is named.
      * `unitResults` may carry the results they belong to, already calculated
@@ -479,7 +549,8 @@ export const createReteachCycleService = ({
             cycles: cycles.map((cycle) => ({
                 ...serializeCycle(cycle),
                 outcomes: outcomesById.get(toId(cycle._id)) || null
-            }))
+            })),
+            recheckUsage: await listRecheckUsage({ req, classId, subjectId, cycles })
         };
     };
 
@@ -494,11 +565,11 @@ export const createReteachCycleService = ({
             unitKey: cycle.unitKey
         });
 
-        const { completedSessions, submittedEntries } = await loadProgress({ req, cycles: [cycle] });
+        const progress = await loadProgress({ req, cycles: [cycle] });
         const outcomes = buildOutcomes({
             cycle,
             results,
-            progress: progressForCycle(cycle, completedSessions, submittedEntries)
+            progress: progressForCycle(cycle, progress)
         });
         const outcomeById = new Map(outcomes.students.map((student) => [student.studentId, student]));
 
@@ -518,6 +589,8 @@ export const createReteachCycleService = ({
                     level: cell?.level || 'no_evidence',
                     latest: cell?.latest || null,
                     outcome: outcome?.outcome || null,
+                    step: outcome?.step || null,
+                    quiz: outcome?.quiz || null,
                     recheckSubmitted: Boolean(outcome?.recheckSubmitted)
                 };
             });
@@ -554,7 +627,8 @@ export const createReteachCycleService = ({
         });
 
         const type = action.type;
-        assertCondition(RETEACH_ACTION_TYPES.includes(type), 400, 'Invalid reteach action', {
+        // Help given in person has its own route: it names a student, not an item.
+        assertCondition(RETEACH_ACTION_TYPES.includes(type) && type !== IN_PERSON_ACTION, 400, 'Invalid reteach action', {
             code: 'RETEACH_ACTION_INVALID'
         });
 
@@ -584,6 +658,13 @@ export const createReteachCycleService = ({
             }
             cycle.actions.push({ type, refModel, refId, createdAt: now() });
             await cycle.save();
+            if (type === 'recheck') {
+                // So a result of this quiz finds its way back to the round.
+                await models.StandardAssignment.updateOne(
+                    { _id: refId, school: req.schoolId, 'supportLink.reteachCycle': null },
+                    { $set: { 'supportLink.reteachCycle': cycle._id } }
+                );
+            }
         }
 
         return serializeCycle(cycle);
@@ -601,25 +682,39 @@ export const createReteachCycleService = ({
             });
         }
 
-        const cap = Number(reassessment.maxPerStandard);
-        if (Number.isFinite(cap) && cap > 0) {
-            const used = await countRechecks({
-                req,
-                classId: toId(cycle.class),
-                subjectId: toId(cycle.subject),
-                academicYear: String(cycle.academicYear || ''),
-                standardId: toId(cycle.standard)
-            });
-            assertCondition(used < cap, 409, 'The reassessment limit for this standard is reached', {
-                code: 'REASSESSMENT_CAP_REACHED'
-            });
-        }
+        // One student at the limit never blocks the others in the round.
+        const studentIds = cycle.students || [];
+        const atLimit = await findAtLimit({ req, cycle, policy, studentIds });
+        assertCondition(atLimit.length === 0 || atLimit.length < studentIds.length, 409, 'The reassessment limit for this standard is reached', {
+            code: 'REASSESSMENT_CAP_REACHED'
+        });
     };
 
+    const findAtLimit = ({ req, cycle, policy, studentIds }) => findStudentsAtLimit({
+        policy,
+        studentIds,
+        schoolId: req.schoolId,
+        classId: toId(cycle.class),
+        subjectId: toId(cycle.subject),
+        academicYear: String(cycle.academicYear || ''),
+        standardId: toId(cycle.standard),
+        models
+    });
+
+    // Ends a round for the teacher. No level changes. A round whose students all
+    // passed already, such as one from before rounds closed by themselves, is
+    // saved as passed.
     const closeCycle = async ({ req, id }) => {
+        await loadCycle({ req, id, lean: true });
+        try {
+            await settle({ schoolId: req.schoolId, roundId: id });
+        } catch (error) {
+            logger.error('support_round_settle_failed', { roundId: toId(id), error: error?.message || String(error) });
+        }
         const cycle = await loadCycle({ req, id });
         if (cycle.status !== 'closed') {
             cycle.status = 'closed';
+            cycle.closedReason = RETEACH_CLOSED_REASONS.ENDED_BY_TEACHER;
             await cycle.save();
         }
         return serializeCycle(cycle);
@@ -699,6 +794,11 @@ export const createReteachCycleService = ({
             studentIds: newIds
         });
 
+        const atLimit = await findAtLimit({
+            req, cycle, policy: await policyLoader(req.schoolId), studentIds: newIds
+        });
+        const underLimit = newIds.filter((studentId) => !atLimit.includes(studentId));
+
         const cellByStudent = new Map();
         for (const cell of Array.isArray(results.cells) ? results.cells : []) {
             if (toId(cell.standardId) === toId(cycle.standard)) cellByStudent.set(toId(cell.studentId), cell);
@@ -713,7 +813,8 @@ export const createReteachCycleService = ({
                 return {
                     student: studentId,
                     level: cell?.level || 'no_evidence',
-                    latestDate: cell?.latest?.date || null
+                    latestDate: cell?.latest?.date || null,
+                    startedAt: now()
                 };
             })
         ];
@@ -724,19 +825,30 @@ export const createReteachCycleService = ({
             };
             if (typeof cycle.markModified === 'function') cycle.markModified('draftPack');
         }
+        // A report quiz was sent to chosen students after their help, so it never
+        // reaches someone who joins later. The quiz that waits for the practice does.
+        const joins = (type) => (cycle.actions || [])
+            .filter((action) => action.type === type && action.refId && !action.sendKey);
+        for (const action of joins('recheck')) {
+            if (action.students?.length > 0) action.students = [...action.students, ...underLimit];
+            else if (atLimit.length > 0) {
+                action.students = cycle.students.filter((studentId) => !atLimit.includes(toId(studentId)));
+            }
+        }
         await cycle.save();
 
         // Only items that name their students: an item for the whole class
         // already reaches them.
-        const sentIds = (Array.isArray(cycle.actions) ? cycle.actions : [])
-            .filter((action) => (action.type === 'practice' || action.type === 'recheck') && action.refId)
-            .map((action) => action.refId);
-        if (sentIds.length > 0) {
+        const addTo = async (type, ids) => {
+            const sentIds = joins(type).map((action) => action.refId);
+            if (sentIds.length === 0 || ids.length === 0) return;
             await models.StandardAssignment.updateMany(
                 { _id: { $in: sentIds }, school: req.schoolId, 'students.0': { $exists: true } },
-                { $addToSet: { students: { $each: newIds } } }
+                { $addToSet: { students: { $each: ids } } }
             );
-        }
+        };
+        await addTo('practice', newIds);
+        await addTo('recheck', underLimit);
 
         return serializeCycle(cycle);
     };
@@ -752,6 +864,7 @@ export const createReteachCycleService = ({
             const present = new Set((earlier.students || []).map(toId));
             earlier.students = [...(earlier.students || []), ...returning.filter((id) => !present.has(toId(id)))];
             earlier.status = 'open';
+            earlier.closedReason = null;
             await earlier.save();
         }
     };

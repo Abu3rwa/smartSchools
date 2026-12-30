@@ -48,8 +48,12 @@ const countOccasions = (rows) => new Set(rows.map(occasionKeyOf)).size;
  * row against the standard's own threshold decides. Any scored evidence is
  * enough, so a low score always reads as not_yet. The stored sufficiency
  * settings are no longer read.
+ *
+ * `passedAt` is the date of the result that finished this student's support.
+ * That result already met the school's own cut, so nothing up to it can say
+ * "not yet"; newer work is judged as usual.
  */
-export const currentStatusFor = ({ evidenceRows = [], standard = {} } = {}) => {
+export const currentStatusFor = ({ evidenceRows = [], standard = {}, passedAt = null } = {}) => {
     const rows = rowsForStandard(evidenceRows, standard);
 
     if (rows.length === 0) {
@@ -66,7 +70,8 @@ export const currentStatusFor = ({ evidenceRows = [], standard = {} } = {}) => {
     // value is its percent ÷ 25, so a 75% test must not read as Met while its
     // reported level is Developing.
     const judgedOnScale = latest.sourceType !== 'standards_test' || !Number.isFinite(percent);
-    const met = (judgedOnScale && scale4 !== null && scale4 >= MASTERY_SCALE4)
+    const passed = passedAt !== null && rowTime(latest) <= new Date(passedAt).getTime();
+    const met = passed || (judgedOnScale && scale4 !== null && scale4 >= MASTERY_SCALE4)
         || (Number.isFinite(percent) && percent >= thresholdFor(standard));
 
     const status = met ? 'met' : 'not_yet';
@@ -131,6 +136,11 @@ export const levelForPercent = (percent, { scale4 = null, policy } = {}) => {
     const sub = Math.min(bands - 1, Math.floor(within * bands));
     return 2 + sub;
 };
+
+/** Is this level at Meets or above on the school's own scale? */
+export const isMeetsLevel = (level, policy) => (
+    Number.isFinite(level) && level >= meetsAnchor(policyValue(policy).levelCount)
+);
 
 const percentOf = (row) => {
     const value = Number(row?.percent);
