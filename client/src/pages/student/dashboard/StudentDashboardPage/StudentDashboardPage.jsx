@@ -9,7 +9,6 @@ import { selectCurrentAcademicYear } from '../../../../store/slices/uiSlice';
 import { buildWorkRow, localeOf, orderForToday } from '../../../../utils/studentWork';
 import HomeWork from './components/HomeWork';
 import NextWork from './components/NextWork';
-import ProgressPanel from './components/ProgressPanel';
 import SeasideScene from '../../../../components/student/SeasideScene';
 import SectionPicture from './components/SectionPicture';
 import TeacherMessages from './components/TeacherMessages';
@@ -65,7 +64,6 @@ const StudentDashboardPage = () => {
           error={error}
           onRetry={reload}
         />
-        <ProgressPanel ready={hasList || error} />
       </div>
 
       <section className="student-explore" ref={sectionRef} aria-labelledby="student-explore-title">

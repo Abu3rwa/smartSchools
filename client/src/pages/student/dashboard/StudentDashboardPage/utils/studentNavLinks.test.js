@@ -15,8 +15,12 @@ test('the student dashboard offers SkillPath once, to every student', () => {
 });
 
 test('every page the old dashboard opened can still be reached from it', () => {
-  const page = ['../StudentDashboardPage.jsx', '../components/HomeWork.jsx', '../components/ProgressPanel.jsx']
-    .map((file) => readFileSync(new URL(file, import.meta.url), 'utf8')).join('\n');
+  // My progress in the header opens My skills, which links My grades; its banner links the other progress pages.
+  const page = [
+    '../StudentDashboardPage.jsx', '../components/HomeWork.jsx',
+    '../../../../../components/layout/header/studentNav.js', '../../../academics/StudentSkillsPage/StudentSkillsPage.jsx',
+    '../../../../../components/student/ProgressLinks.jsx',
+  ].map((file) => readFileSync(new URL(file, import.meta.url), 'utf8')).join('\n');
   const paths = studentNavLinks.map((item) => item.path);
   for (const path of [
     '/portal/my-grades', '/portal/my-assignments', '/portal/games',
