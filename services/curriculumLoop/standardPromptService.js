@@ -2,8 +2,8 @@
  * Copy prompt per standard. Builds one ready-to-paste prompt for the teacher's
  * own AI tool from what the Academic Excellence screen already shows: the
  * standard, the group that needs support (Not yet, or Approaching), their
- * scores and every question the group answered on it, with the correct and
- * wrong answers. Nothing is created, saved or sent here and no AI runs.
+ * scores and the questions they missed most, with the correct and wrong
+ * answers. Stored filler questions are left out. Nothing is created, saved or sent here and no AI runs.
  *
  * Students appear only as "Student 1, Student 2…", reshuffled on every copy;
  * names, emails and long numbers are blanked out of any copied text. The prompt
@@ -11,7 +11,8 @@
  * missed questions or any test or exam questions, and never to mention a test.
  */
 
-import { PRIVACY_RULES, CONTENT_RULES } from '../aiPromptSafety.js';
+import { CONTENT_RULES } from '../aiPromptSafety.js';
+import { QUESTION_PROBLEMS, findQuestionProblem, withoutCode } from '../../utils/questionQuality.js';
 import { assertCondition } from '../curriculum/curriculumErrors.js';
 import { unitResultsService } from './unitResultsService.js';
 import {
@@ -72,7 +73,15 @@ const wrongAnswerBlock = (entry, index) => {
     return parts.join('\n');
 };
 
-const MAX_QUESTION_DETAILS = 40;
+const MAX_QUESTION_DETAILS = 10;
+
+// Stored filler questions say nothing about the skill, so they never reach the prompt.
+const isFiller = (question) => findQuestionProblem(question) === QUESTION_PROBLEMS.STOCK_WORDING;
+const rowsWithoutFiller = (rows) => (Array.isArray(rows) ? rows : []).map((row) => (
+    Array.isArray(row?.questions)
+        ? { ...row, questions: row.questions.filter((question) => !isFiller(question)) }
+        : row
+));
 
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -207,15 +216,16 @@ const today = (now) => {
 
 const INTERACTIVE_RULE = 'Every question must be interactive with answers to click or tap: multiple choice (options A-D) or true/false only. No typed-answer, short-answer or open text questions.';
 
-const LIVE_LESSON_PART = `A LIVE LESSON (teach and review in one lesson):
+const liveLessonPart = (code) => `A LIVE LESSON (teach and review in one lesson):
 - The number of teaching slides I chose: a short warm-up, the idea explained simply, worked examples and guided practice, with check-for-understanding questions spread through the lesson, each with the correct answer and a one-line explanation.
 - ${INTERACTIVE_RULE}
-- Give it as a Google Slides deck, and also as plain text with one block per slide (Slide title, Content, Question, Options A-D, Correct answer) so I can paste it into my live lesson builder.`;
+- In the speaker notes of every question slide, put this on its own line: "Standard: ${code}". Only the teacher sees the notes, and my app reads that line. Never put the code on the slide itself.
+- Give it as a Google Slides deck, and also as plain text with one block per slide (Slide title, Content, Question, Options A-D, Correct answer, Speaker notes) so I can paste it into my live lesson builder.`;
 
-const googleFormPart = (code) => `A GOOGLE FORM QUIZ:
+const GOOGLE_FORM_PART = `A GOOGLE FORM QUIZ:
 - The number of new questions I chose, in quiz mode, with the correct answers and points set, and short feedback for each wrong answer.
 - ${INTERACTIVE_RULE} In Google Forms use only Multiple choice or Checkboxes, never Short answer or Paragraph.
-- Put ${code} in the form title and description.`;
+- Use the short title as the form title.`;
 
 const IN_APP_PART = `IN-APP ASSESSMENT QUESTIONS (CSV for my app's question import):
 - The number of new questions I chose, as CSV rows with exactly these headers, comma-separated, one row per question:
@@ -223,18 +233,46 @@ ${SUPPORT_PROMPT_CSV_HEADERS.join(',')}
 - ${INTERACTIVE_RULE} Use question_type multiple_choice or true_false, and put the correct option letter (A-D) in correct_answer.
 - Save it as a .csv file.`;
 
-const STUDY_GUIDE_PART = `A STUDY GUIDE PDF for students (1 to 2 pages):
-- The idea in simple words, one worked example, and the common mistakes this group makes (described in your own words, without quoting the questions above).
-- The number of new practice items I chose, each multiple choice or true/false, with an answer key on a separate last page.`;
+const STUDY_GUIDE_PART = `A STUDY GUIDE PDF for students (A4, 2 pages, text 12 pt or larger):
+
+Page 1, teaching:
+- Top: two blank lines to write on, "Name: ____________________" and "Date: ______________".
+- The short title, then one friendly sentence that says what students will learn.
+- "What to know": 2 to 4 cards, one for each key idea or step. Each card has a simple icon, a meaning in 1 or 2 short sentences, and one example.
+- "Watch me": one worked example, solved in 2 to 4 numbered steps.
+- "Be careful": the 2 or 3 biggest mistakes, as a small table: Example, Wrong, Right with a short reason. Use new examples, and never say that anyone in the class made these mistakes.
+
+Page 2, "Your turn":
+- The number of new practice items I chose, from easy to harder, mostly on the biggest mistakes. Use multiple choice or true/false, with clear letters or buttons to circle. If they don't fit with clear spacing, use one more page.
+- End with a small "Need help? Ask yourself:" box with 2 or 3 short questions that give no answers away.
+
+Fit the guide to the skill:
+- Choose the key ideas from the skill itself: kinds of words, parts of a text, steps of a method or parts of a paragraph.
+- Reading skill: write a short original text with numbered paragraphs for the practice items, and a different, shorter text for "Watch me". The guide may be 3 pages.
+- Writing skill: show one short model with its parts colour-coded. In the practice items, students choose the best sentence, order or correction. Then add one "Now you write" task with blank lines. It is extra and does not count in the number I chose.
+- Maths or science skill: show every step, and use clear diagrams, number lines or tables where they help.
+
+Colour code:
+- Give each key idea its own colour and use it for that idea everywhere on the teaching page: card, highlighted words, worked example and mistakes table.
+- Use dark, clear colours for words, such as blue, green and orange, with very light tints behind them.
+- Never use colour alone. Give each idea its own line style (solid, dashed, dotted) or icon too, so it still works in black and white.
+- Do not colour-code words in the practice items, because that gives answers away.
+
+Fonts and printing:
+- Use a friendly rounded font for headings, such as Fredoka, and a clear font for text, such as Nunito, or the nearest fonts you have. For Arabic, use a clear Arabic font and a right-to-left layout. Embed the fonts.
+- White page, light tints, no large dark blocks, and margins of at least 12 mm. Nothing may be cut off or split across pages.
+
+A SEPARATE ANSWER KEY PDF for the teacher:
+- For each item: the correct answer, a one-line reason and the mistake it practises.`;
 
 const OPTIONAL_STUDY_GUIDE_PART = `ONLY IF I SAID YES TO THE PDF: ${STUDY_GUIDE_PART}`;
 
 const partsFor = (kind, code) => {
-    if (kind === 'live_lesson') return [LIVE_LESSON_PART, OPTIONAL_STUDY_GUIDE_PART];
-    if (kind === 'google_form') return [googleFormPart(code), OPTIONAL_STUDY_GUIDE_PART];
+    if (kind === 'live_lesson') return [liveLessonPart(code), OPTIONAL_STUDY_GUIDE_PART];
+    if (kind === 'google_form') return [GOOGLE_FORM_PART, OPTIONAL_STUDY_GUIDE_PART];
     if (kind === 'in_app') return [IN_APP_PART, OPTIONAL_STUDY_GUIDE_PART];
     if (kind === 'study_guide') return [STUDY_GUIDE_PART];
-    return [LIVE_LESSON_PART, googleFormPart(code), IN_APP_PART, OPTIONAL_STUDY_GUIDE_PART];
+    return [liveLessonPart(code), GOOGLE_FORM_PART, IN_APP_PART, OPTIONAL_STUDY_GUIDE_PART];
 };
 
 // What the AI asks the teacher before it makes anything, per kind. Each ask
@@ -267,6 +305,14 @@ const REQUEST_LABELS = {
     full_pack: 'a full support pack (live lesson, Google Form quiz, in-app questions, and a study guide PDF if I want one)'
 };
 
+// The files are made outside the app, so a {{student}} token would never be
+// filled in. Printed pages leave a blank line for the name instead.
+const PROMPT_PRIVACY_RULES = `PRIVACY (must always hold):
+- You do not know any student's name, email, phone, address or other identifier, and you must never invent one.
+- Where a student's name belongs, leave a blank line to write on. Never print "Student 1" or a score.
+- Never write the name of any student, family member or school staff member.
+- Never describe or infer a student's appearance, family, nationality, religion, health or disability.`;
+
 /**
  * The prompt text. Pure, so it can be tested without a database.
  */
@@ -288,6 +334,7 @@ export const buildStandardPrompt = ({
     const code = toText(standard.code) || toText(standard.name) || 'the standard';
     const name = toText(standard.name);
     const description = toText(standard.description);
+    const skillName = withoutCode(name, code) || withoutCode(description, code) || 'this skill';
     const groupWords = group === 'approaching'
         ? 'students who are close to meeting this standard and need practice to make it secure'
         : 'students who have not yet met this standard and need it retaught';
@@ -300,7 +347,7 @@ export const buildStandardPrompt = ({
     let wrongBlock = '';
     if (questionDetails.length) {
         missedBlock = questionDetails.map(questionDetailBlock).join('\n')
-            + (moreQuestions ? `\n(${moreQuestions} more questions were answered on this standard; they are left out to keep this short.)` : '');
+            + (moreQuestions ? `\n(${moreQuestions} more missed questions are left out to keep this short.)` : '');
     } else {
         missedBlock = mostMissed.length
             ? mostMissed.map(missedLine).join('\n')
@@ -310,40 +357,61 @@ export const buildStandardPrompt = ({
             : '';
     }
 
-    return `You are an experienced teacher helping me prepare support for one group of my students on one standard. Use only the information below.
+    return `You are an experienced teacher helping me prepare support for one group of my students on one skill. Use the information below to decide what they need.
 
+ABOUT THE SKILL (for you, not for students):
 Subject: ${toText(subject) || 'not specified'}
 Grade: ${toText(grade) || 'not specified'}
-Standard: ${code}${name && name !== code ? ` (${name})` : ''}
+Skill: ${skillName}
+Standard code: ${code}
 ${description ? `Standard text: ${description}\n` : ''}Group: ${groupWords}.
 
 STUDENTS IN THE GROUP: ${groupSize || studentLines.length} (refs only, scores out of 4)
 ${studentLines.length ? studentLines.join('\n') : 'No students are listed.'}
 
-THE GROUP'S ANSWERS ON THIS STANDARD, MOST-MISSED FIRST (all of the group's work, for understanding their mistakes only):
+THE GROUP'S MISSED QUESTIONS, MOST-MISSED FIRST (for understanding their mistakes only):
 ${missedBlock}${wrongBlock}
+
+HOW TO USE THESE ANSWERS:
+- Find the 2 or 3 biggest misunderstandings about the skill and build everything around them.
+- Ignore any question that does not test the skill.
+- If a correct answer is "not recorded", work it out yourself. If you can't be sure, don't use that question.
+- With only a few answers, treat a pattern as a clue, not a fact. If no questions are listed, cover the usual mistakes on this skill.
 
 WHAT I NEED: ${REQUEST_LABELS[kind] || REQUEST_LABELS.full_pack}, aimed at what these students missed most.
 
 ${askFirstBlock(kind)}
 
+SHORT TITLE: write a plain title for the skill, up to 6 words, with no code. Use the same short title in every file.
+
 THEN MAKE:
 ${partsFor(kind, code).join('\n\n')}
 
 RULES FOR THE CONTENT:
+- ${languageLine} This includes titles, headings and labels.
+- Write for the grade above. Use everyday words, short sentences and one idea in each sentence. Give a simple meaning the first time you use a subject word, because some students may still be learning the language of the lesson.
 - Teach and review the same ideas with all-new questions, examples and texts. Never copy or reword the questions listed above, and never use questions from any test or exam.
 - Never mention a test, exam or assessment in anything students will see.
-- ${languageLine}
-- Tag everything with the standard: put ${code} at the top of each file and at the start of each file name.
+- Never show a standard code in anything students will see, including titles, headers, footers, slides, forms, questions and file names.
+- Every question must have only one right answer, unless it says to choose more than one. Wrong choices should match mistakes students really make.
+- Make everything attractive and clear, in colours that also work when printed in black and white.
 
 SAVING THE FILES:
-- If you can use my Google Drive, save every file in my main teaching folder, inside a topic folder for ${subjectFolder}, then a folder named ${code} (create the folders if they don't exist). Name each file "${code} - <what it is> - ${date || 'today'}".
+- If you can use my Google Drive, save every file in my main teaching folder, inside a topic folder for ${subjectFolder}, then a folder named ${code} (use the folders that are already there, and create them only if they don't exist). Name each file "<short title> - <what it is> - ${date || 'today'}".
 - Then give me a link to open or download each file.
 - If you can't reach my Drive, give me each file to download instead.
 
-${PRIVACY_RULES}
+${PROMPT_PRIVACY_RULES}
 
-${CONTENT_RULES}`;
+${CONTENT_RULES}
+
+BEFORE YOU GIVE ME THE FILES, CHECK AND FIX:
+1. No standard code, student ref or score is in anything students will see.
+2. You answered every question yourself, and every answer key is right.
+3. No question is copied or reworded from the list above.
+4. The number of slides, questions or practice items matches what I chose.
+5. You looked at every page or slide: nothing is cut off, overlapping or hard to read.
+6. The study guide, if you made one, has the Name and Date lines, uses one colour for each idea, works in black and white, and gives no colour clues in the practice items.`;
 };
 
 export const createStandardPromptService = ({
@@ -409,15 +477,16 @@ export const createStandardPromptService = ({
         const scrub = makeScrubber(results?.students);
         const mostMissed = ((safeGroup === 'approaching'
             ? summary.approachingMostMissed
-            : summary.mostMissed) || []).slice(0, MAX_MISSED)
+            : summary.mostMissed) || []).filter((item) => !isFiller(item)).slice(0, MAX_MISSED)
             .map((item) => ({ ...item, questionText: scrub(item?.questionText), sourceTitle: scrub(item?.sourceTitle) }));
-        const allDetails = groupQuestionDetails(results?.evidence?.rows || [], {
+        const code = toText(standardDoc?.code || resultStandard.code);
+        const allDetails = groupQuestionDetails(rowsWithoutFiller(results?.evidence?.rows), {
             studentIds, standardId, limit: Infinity
-        });
+        }).filter((detail) => detail.wrong > 0);
         const questionDetails = allDetails.slice(0, MAX_QUESTION_DETAILS).map((detail) => ({
             ...detail,
             questionText: scrub(detail.questionText),
-            sourceTitle: scrub(detail.sourceTitle),
+            sourceTitle: withoutCode(scrub(detail.sourceTitle), code),
             correctAnswer: scrub(detail.correctAnswer),
             wrongAnswers: detail.wrongAnswers.map((answer) => ({ ...answer, text: scrub(answer.text) }))
         }));
@@ -429,7 +498,7 @@ export const createStandardPromptService = ({
             standard: standardId,
             status: { $in: ['answered', 'pending_review'] }
         }).select('student questionText correctAnswer options studentAnswer isCorrect teacherOverride').lean();
-        const wrongAnswers = aggregateMissedQuestions(attempts, refByStudent).slice(0, MAX_WRONG_ANSWER_QUESTIONS)
+        const wrongAnswers = aggregateMissedQuestions(attempts.filter((attempt) => !isFiller(attempt)), refByStudent).slice(0, MAX_WRONG_ANSWER_QUESTIONS)
             .map((entry) => ({
                 ...entry,
                 questionText: scrub(entry.questionText),
@@ -441,7 +510,7 @@ export const createStandardPromptService = ({
             subject: subjectDoc?.name || '',
             grade: classDoc?.grade ?? '',
             standard: {
-                code: standardDoc?.code || resultStandard.code || '',
+                code,
                 name: standardDoc?.name || resultStandard.name || '',
                 description: standardDoc?.description || ''
             },

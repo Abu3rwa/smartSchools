@@ -98,10 +98,10 @@ test('class-wide prompts use evidence rows and keep question wording and answers
     assert.doesNotMatch(prompt, /Example Person|private@example\.test/);
 });
 
-test('unit prompts list every answered question, most-missed first, and never quote typed answers', async () => {
-    const questions = Array.from({ length: 13 }, (_, index) => ({
+test('unit prompts list only missed questions, ten at most, and never quote typed answers', async () => {
+    const questions = Array.from({ length: 14 }, (_, index) => ({
         questionKey: `q${index}`, questionText: `Question about theme ${index}`,
-        correctAnswer: 'Kindness', isCorrect: index !== 12, chosenOption: 'typed personal data'
+        correctAnswer: 'Kindness', isCorrect: index >= 12, chosenOption: 'typed personal data'
     }));
     const withEvidence = {
         ...results,
@@ -111,8 +111,9 @@ test('unit prompts list every answered question, most-missed first, and never qu
     };
     const service = makeService({ resultsService: { getUnitResults: async () => withEvidence } });
     const { prompt } = await service.getPrompt({ req, classId: 'c', subjectId: 'sub', unitKey: 'u1', standardId: STANDARD_ID });
-    assert.equal((prompt.match(/Right: [01] of 1 answers/g) || []).length, 13);
-    assert.match(prompt, /1\. Question about theme 12\n/);
+    assert.equal((prompt.match(/Right: 0 of 1 answers/g) || []).length, 10);
+    assert.match(prompt, /\(2 more missed questions are left out/);
+    assert.doesNotMatch(prompt, /Question about theme 1[23]\b/);
     assert.match(prompt, /Other wrong answers \(typed by students, wording not shared\): 1/);
     assert.doesNotMatch(prompt, /typed personal data/);
 });
@@ -230,4 +231,75 @@ test('each kind asks the teacher first, with tap-to-choose options, before makin
     for (const ask of [/teaching slides/, /Google Form quiz\? Choices/, /in-app quiz\? Choices/, /study guide PDF\? Choices: Yes, No/]) {
         assert.match(full, ask);
     }
+});
+
+const KINDS = ['full_pack', 'live_lesson', 'google_form', 'in_app', 'study_guide'];
+
+test('no kind puts the standard code in student files', () => {
+    for (const kind of KINDS) {
+        const prompt = buildStandardPrompt({ standard: { code: 'RL.5.2', name: 'RL.5.2: Theme' }, kind });
+        assert.match(prompt, /Skill: Theme\n/);
+        assert.match(prompt, /Never show a standard code in anything students will see/);
+        assert.match(prompt, /Name each file "<short title> - /);
+        assert.doesNotMatch(prompt, /Tag everything with the standard|RL\.5\.2 in the form title|\{\{\s*student/);
+    }
+});
+
+test('live lesson notes keep the code on the line the app reads', () => {
+    const prompt = buildStandardPrompt({ standard: { code: 'RL.5.2', name: 'Theme' }, kind: 'live_lesson' });
+    assert.match(prompt, /speaker notes of every question slide.*"Standard: RL\.5\.2"/);
+});
+
+test('the skill falls back to the standard text when the name is only a code', () => {
+    const standard = { code: 'RL.5.2', name: 'RL.5.2' };
+    assert.match(buildStandardPrompt({ standard: { ...standard, description: 'Find the theme.' } }), /Skill: Find the theme\./);
+    assert.match(buildStandardPrompt({ standard }), /Skill: this skill\n/);
+});
+
+test('the study guide asks for a name line, colour code, class level and separate key', () => {
+    const prompt = buildStandardPrompt({ standard: { code: 'RL.5.2', name: 'Theme' }, kind: 'study_guide' });
+    for (const part of [/"Name: _+" and "Date: _+"/, /Colour code:/, /Never use colour alone/, /Fonts and printing:/,
+        /Reading skill:/, /Writing skill:/, /Write for the grade above/, /A SEPARATE ANSWER KEY PDF/]) {
+        assert.match(prompt, part);
+    }
+    assert.doesNotMatch(prompt, /conjunction/i);
+});
+
+test('stored filler questions are left out and real missed questions stay', async () => {
+    const wrong = (questionKey, questionText) => ({ questionKey, questionText, isCorrect: false });
+    const withFiller = {
+        ...results,
+        evidence: { rows: [{ studentId: 's1', standardId: STANDARD_ID, sourceType: 'google_form', sourceId: 'f1',
+            sourceTitle: 'RL.5.2 : Theme quiz', questions: [
+                wrong('q1', 'Which option best matches the key idea in RL.5.2: Theme?'),
+                wrong('q2', 'What does the fox learn?'),
+                { questionKey: 'q3', questionNumber: 3, isCorrect: false }
+            ] }] }
+    };
+    const service = makeService({ resultsService: { getClassResults: async () => withFiller } });
+    const { prompt } = await service.getPrompt({ req, classId: 'c', subjectId: 'sub', standardId: STANDARD_ID });
+    assert.match(prompt, /What does the fox learn\?/);
+    assert.match(prompt, /Question 3 of "Theme quiz" \(wording not recorded\)/);
+    assert.match(prompt, /From: Theme quiz\n/);
+    assert.doesNotMatch(prompt, /best matches the key idea/);
+});
+
+test('filler is also left out of both fallback lists', async () => {
+    const stock = 'Choose the best evidence-based interpretation of RL.5.2: Theme.';
+    const onlyFallback = { ...results, standardSummaries: [{ ...results.standardSummaries[0], mostMissed: [
+        { questionKey: 'q1', questionText: stock, missed: 2, answered: 2 },
+        ...results.standardSummaries[0].mostMissed
+    ] }] };
+    const base = makeService({ resultsService: { getClassResults: async () => onlyFallback }, models: {
+        Standard: { findOne: () => lean({ code: 'RL.5.2', name: 'Theme' }) },
+        Class: { findById: () => lean({ grade: '5' }) },
+        Subject: { findById: () => lean({ name: 'English Language Arts' }) },
+        PracticeAttempt: { find: () => lean([stock, 'What changes the fox?'].map((questionText) => ({
+            student: 's1', questionText, correctAnswer: 'A', isCorrect: false
+        }))) }
+    } });
+    const { prompt } = await base.getPrompt({ req, classId: 'c', subjectId: 'sub', standardId: STANDARD_ID });
+    assert.match(prompt, /story about the fox/);
+    assert.match(prompt, /What changes the fox\?/);
+    assert.doesNotMatch(prompt, /evidence-based interpretation/);
 });
