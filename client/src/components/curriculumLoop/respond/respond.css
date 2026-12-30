@@ -551,6 +551,11 @@
     gap: 8px 18px;
 }
 
+.rs-row-actions > a.rs-link {
+    display: inline-flex;
+    align-items: center;
+}
+
 .rs-row-actions > .rs-ask {
     flex: 1 0 100%;
 }
