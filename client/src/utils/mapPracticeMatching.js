@@ -22,6 +22,19 @@ export const buildMatchingResponse = (selections) => [...selections.entries()]
   .filter(([, right]) => String(right ?? '').trim())
   .map(([left, right]) => ({ left, right }));
 
+/** Two items may share one match, such as two animals that are both mammals. */
+export const canRepeatMatches = (question) => {
+  const { terms, choices } = getMatchingColumns(question);
+  return new Set(choices).size < terms.length;
+};
+
+/** Every item has its match, so the answer can be sent. */
+export const isMatchingComplete = (question, response) => {
+  const { terms, choices } = getMatchingColumns(question);
+  const selections = readMatchingSelections(response);
+  return terms.length > 0 && terms.every((term) => choices.includes(selections.get(term)));
+};
+
 export const getMatchingAnswerRows = (question, response) => {
   const { terms } = getMatchingColumns(question);
   const selections = readMatchingSelections(response);

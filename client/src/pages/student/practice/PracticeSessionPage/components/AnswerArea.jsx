@@ -59,7 +59,12 @@ const AnswerArea = ({ question, value, onChange }) => {
                 question={question}
                 value={value}
                 onChange={onChange}
-                labels={{ hint: t('question.match.hint'), choose: t('question.match.choose'), empty: t('question.noChoices') }}
+                labels={{
+                    hint: t('question.match.hint'), choose: t('question.match.choose'), empty: t('question.noChoices'),
+                    used: (choice, term) => t('question.match.used', { choice, term }),
+                    nowIs: (term, choice) => t('question.match.nowIs', { term, choice }),
+                    nowEmpty: (term) => t('question.match.nowEmpty', { term })
+                }}
             />
         );
     }

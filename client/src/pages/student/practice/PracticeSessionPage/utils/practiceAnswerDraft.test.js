@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { answerToSend, isAnswerReady, lookBackOf } from './practiceAnswerDraft.js';
+import { answerToSend, canSendAtTimeUp, isAnswerReady, lookBackOf } from './practiceAnswerDraft.js';
 
 const options = [{ label: 'A', text: 'run' }, { label: 'B', text: 'table' }, { label: 'C', text: 'chair' }];
 const orderingItems = [{ id: 'x', text: 'first' }, { id: 'y', text: 'second' }];
@@ -10,7 +10,7 @@ test('every kind of question knows when it can be sent', () => {
         [{ questionType: 'multiple_choice', options }, '', 'A'],
         [{ questionType: 'true_false', options }, null, 'A'],
         [{ questionType: 'multiple_select', options }, [], ['A']],
-        [{ questionType: 'matching', matchingColumns: { terms: ['a'], choices: ['b'] } }, [], [{ left: 'a', right: 'b' }]],
+        [{ questionType: 'matching', matchingColumns: { terms: ['a', 'c'], choices: ['b', 'd'] } }, [{ left: 'a', right: 'b' }], [{ left: 'a', right: 'b' }, { left: 'c', right: 'd' }]],
         [{ questionType: 'ordering', orderingItems }, ['x'], ['x', 'y']],
         [{ questionType: 'fill_in_blank', questionText: 'A {{b1}}.', blankIds: ['b1'] }, [], [{ id: 'b1', text: 'cat' }]],
         [{ questionType: 'numeric_response' }, ' ', '3'],
@@ -21,6 +21,14 @@ test('every kind of question knows when it can be sent', () => {
         assert.equal(isAnswerReady(question, ready), true, question.questionType);
     }
     assert.equal(answerToSend('  yes '), 'yes');
+});
+
+test('when the time is up, the rows already matched are still sent', () => {
+    const question = { questionType: 'matching', matchingColumns: { terms: ['a', 'c'], choices: ['b', 'd'] } };
+    assert.equal(canSendAtTimeUp(question, [{ left: 'a', right: 'b' }]), true);
+    assert.equal(canSendAtTimeUp(question, []), false);
+    assert.equal(canSendAtTimeUp({ questionType: 'ordering', orderingItems }, ['x']), false);
+    assert.equal(canSendAtTimeUp({ questionType: 'multiple_choice', options }, 'A'), true);
 });
 
 test('looking back shows the choices, or the words of the answer', () => {

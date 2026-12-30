@@ -51,8 +51,9 @@ test('only an answerable draft lets the student submit', () => {
   assert.equal(isLiveAnswerReady(choice, []), false);
   assert.equal(isLiveAnswerReady(choice, ['A']), true);
   assert.equal(isLiveAnswerReady(matching, []), false);
-  // one chosen partner is enough, because a half-matched list still earns part credit
-  assert.equal(isLiveAnswerReady(matching, [{ left: 'Simile', right: 'using like or as' }]), true);
+  // every row needs its match before the answer can go
+  assert.equal(isLiveAnswerReady(matching, [{ left: 'Simile', right: 'using like or as' }]), false);
+  assert.equal(isLiveAnswerReady(matching, [{ left: 'Simile', right: 'using like or as' }, { left: 'Metaphor', right: 'a beehive' }]), true);
   assert.equal(isLiveAnswerReady(matching, [{ left: 'Simile', right: '' }]), false);
   assert.equal(isLiveAnswerReady(ordering, ['o1', 'o2']), false);
   assert.equal(isLiveAnswerReady(ordering, ['o3', 'o1', 'o2']), true);

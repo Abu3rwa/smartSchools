@@ -46,3 +46,32 @@
         transform: none;
     }
 }
+
+.vocab-match-row {
+    margin-inline: -8px;
+    padding: 8px;
+    border: 2px solid transparent;
+    border-radius: 10px;
+}
+
+.vocab-match-row.moved {
+    border-color: #d97706;
+    background-color: #fef3c7;
+    color: #451a03;
+}
+
+.vocab-match-live {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .vocab-match-row {
+        transition: background-color 300ms ease, border-color 300ms ease;
+    }
+}

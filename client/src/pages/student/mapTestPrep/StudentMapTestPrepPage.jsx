@@ -9,7 +9,7 @@ import {
   readMapPracticeDrafts,
   writeMapPracticeDrafts,
 } from './studentMapPracticeDrafts';
-import { getMatchingAnswerRows } from '../../../utils/mapPracticeMatching';
+import { getMatchingAnswerRows, isMatchingComplete } from '../../../utils/mapPracticeMatching';
 import { describeStudentAnswer, isObjectiveAnswerType } from '../../../utils/mapPracticeObjectiveAnswers';
 import FillInBlankAnswerInput from '../../../components/assessment/FillInBlankAnswerInput';
 import MatchingAnswerInput from '../../../components/assessment/MatchingAnswerInput';
@@ -528,6 +528,9 @@ const StudentMapTestPrepPage = () => {
   };
 
   const currentAnswer = activeQuestion ? localAnswers[activeQuestion._id] ?? '' : '';
+  const canSubmitAnswer = activeQuestion?.questionType === 'matching'
+    ? isMatchingComplete(activeQuestion, currentAnswer)
+    : isMapPracticeAnswerRecorded(currentAnswer);
   const answeredCount = questions.reduce(
     (count, question) => count + (isMapPracticeAnswerRecorded(localAnswers[question._id]) ? 1 : 0),
     0
@@ -742,6 +745,7 @@ const StudentMapTestPrepPage = () => {
 
               {activeQuestion.questionType === 'matching' && (
                 <MatchingAnswerInput
+                  key={activeQuestion._id}
                   question={activeQuestion}
                   value={currentAnswer}
                   onChange={(response) => updateAnswer(activeQuestion._id, response)}
@@ -770,7 +774,7 @@ const StudentMapTestPrepPage = () => {
                 />
               )}
             </fieldset>
-            {!isRevealed && !isMapPracticeAnswerRecorded(currentAnswer) && (
+            {!isRevealed && !canSubmitAnswer && (
               <p className="student-map-prep-answer-hint">
                 {instantFeedback
                   ? 'Answer this question, then press Submit to see your feedback.'
@@ -815,7 +819,7 @@ const StudentMapTestPrepPage = () => {
                 type="button"
                 className="btn btn-primary"
                 onClick={submitCurrentQuestion}
-                disabled={!isMapPracticeAnswerRecorded(currentAnswer)}
+                disabled={!canSubmitAnswer}
               >
                 Submit
               </button>

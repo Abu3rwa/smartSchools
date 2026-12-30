@@ -1,12 +1,12 @@
 import { splitLongQuestion } from '../../../../../components/student/question/readingParagraphs.js';
-import { getMatchingColumns, readMatchingSelections } from '../../../../../utils/mapPracticeMatching.js';
+import { isMatchingComplete, readMatchingSelections } from '../../../../../utils/mapPracticeMatching.js';
 import { describeBlankAnswer, getBlankIds, getOrderingItems, readBlankAnswers, readOrderingOrder } from '../../../../../utils/mapPracticeObjectiveAnswers.js';
 
 const text = (value) => String(value ?? '').trim();
 
 /**
- * Partial credit is authored behaviour for matching and blanks, so one answer is enough to submit.
- * An ordering answer is only gradeable once every item is placed, so the button waits for the full set.
+ * Partial credit is authored behaviour for blanks, so one answer is enough to submit.
+ * A matching answer is sent once every row has its match, and an ordering answer once every item is placed.
  */
 export const isAnswerReady = (question, value) => {
     if (!question) return false;
@@ -14,7 +14,7 @@ export const isAnswerReady = (question, value) => {
         case 'multiple_select':
             return Array.isArray(value) && value.length > 0;
         case 'matching':
-            return readMatchingSelections(value).size > 0 && getMatchingColumns(question).terms.length > 0;
+            return isMatchingComplete(question, value);
         case 'ordering': {
             const items = getOrderingItems(question).length;
             return items > 0 && readOrderingOrder(value).length === items;
@@ -25,6 +25,11 @@ export const isAnswerReady = (question, value) => {
             return text(value) !== '';
     }
 };
+
+/** When the time is up, the rows a student did match still count, so they are sent as they are. */
+export const canSendAtTimeUp = (question, value) => (question?.questionType === 'matching'
+    ? readMatchingSelections(value).size > 0
+    : isAnswerReady(question, value));
 
 /** What is sent: a written answer without the spaces around it. */
 export const answerToSend = (value) => (typeof value === 'string' ? value.trim() : value);

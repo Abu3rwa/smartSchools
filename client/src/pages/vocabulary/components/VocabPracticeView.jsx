@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Radio, RadioGroup, FormControlLabel, Stack, TextField, Typography } from '@mui/material';
 import api from '../../../config/api';
+import useMatchSwap from '../../../components/assessment/useMatchSwap';
 import { createQueue, currentItem, isDone, recordResult } from '../../../utils/vocabSession';
 import { BaseWordNotice, WordAudioControls, useWordAudio } from './VocabStudyView';
 import './VocabPracticeView.css';
@@ -43,31 +44,42 @@ const Feedback = ({ result }) => (
 );
 
 const MatchingQuestion = ({ item, onSubmit, result, onNext }) => {
-    const [picks, setPicks] = useState({});
+    const [picks, setPicks] = useState(() => new Map());
     const start = useRef(Date.now());
     const answered = Boolean(result);
-    const used = new Set(Object.values(picks));
-    const complete = item.lefts.every((left) => picks[left.id] !== undefined);
-    const submit = () => onSubmit({ answer: item.lefts.map((left) => Number(picks[left.id])), timeMs: Date.now() - start.current });
+    const textOf = (side, id) => side.find((entry) => String(entry.id) === String(id))?.text || '';
+    const swap = useMatchSwap({
+        selections: picks,
+        onChange: setPicks,
+        describe: (leftId, rightId) => `${textOf(item.lefts, leftId)} is now ${rightId === '' ? 'empty' : textOf(item.rights, rightId)}.`
+    });
+    const complete = item.lefts.every((left) => picks.has(left.id));
+    const submit = () => onSubmit({ answer: item.lefts.map((left) => Number(picks.get(left.id))), timeMs: Date.now() - start.current });
     return (
         <Card variant="outlined" sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
             <CardContent sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
                 <Typography variant="h6" component="h2" sx={{ textAlign: 'center', mb: 2 }}>{item.instruction}</Typography>
                 <Stack spacing={1.5} sx={{ maxWidth: 640, mx: 'auto' }}>
                     {item.lefts.map((left) => (
-                        <Stack key={left.id} direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>
+                        <Stack key={left.id} direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}
+                            className={`vocab-match-row${swap.isMoved(left.id) ? ' moved' : ''}`}>
                             <Typography sx={{ flex: 1, fontWeight: 700 }}>{left.text}</Typography>
-                            <TextField select size="small" sx={{ flex: 2 }} label="Choose the match" value={picks[left.id] ?? ''} disabled={answered}
-                                onChange={(e) => setPicks((p) => ({ ...p, [left.id]: e.target.value }))}
-                                SelectProps={{ native: true }} InputLabelProps={{ shrink: true }}>
+                            <TextField select size="small" sx={{ flex: 2 }} label="Choose the match" value={picks.get(left.id) ?? ''} disabled={answered}
+                                SelectProps={{ native: true }} InputLabelProps={{ shrink: true }} {...swap.selectProps(left.id)}>
                                 <option value="" />
-                                {item.rights.map((right) => (
-                                    <option key={right.id} value={right.id} disabled={used.has(right.id) && picks[left.id] !== right.id}>{right.text}</option>
-                                ))}
+                                {item.rights.map((right) => {
+                                    const holder = String(picks.get(left.id)) === String(right.id) ? undefined : swap.usedBy(right.id, left.id);
+                                    return (
+                                        <option key={right.id} value={right.id}>
+                                            {holder === undefined ? right.text : `${right.text} (used for ${textOf(item.lefts, holder)})`}
+                                        </option>
+                                    );
+                                })}
                             </TextField>
                         </Stack>
                     ))}
                 </Stack>
+                <p className="vocab-match-live" aria-live="polite">{swap.message}</p>
             </CardContent>
             <Box sx={{ flexShrink: 0, p: 1.5, borderTop: 1, borderColor: 'divider', bgcolor: 'background.paper' }}>
                 <Feedback result={result ? { ...result, explanation: '' } : null} />

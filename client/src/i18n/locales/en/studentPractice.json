@@ -280,7 +280,10 @@
     },
     "match": {
       "hint": "Choose the match for each one.",
-      "choose": "Choose..."
+      "choose": "Choose...",
+      "used": "{{choice}} (used for {{term}})",
+      "nowIs": "{{term}} is now {{choice}}.",
+      "nowEmpty": "{{term}} is now empty."
     },
     "order": {
       "hint": "Press the items in the right order.",

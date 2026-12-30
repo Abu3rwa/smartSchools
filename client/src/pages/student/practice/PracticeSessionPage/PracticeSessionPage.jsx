@@ -13,7 +13,7 @@ import Countdown from './components/Countdown';
 import { DonePage, NoticePage, StartPage } from './components/PracticePages';
 import useIntegrityLog from './hooks/useIntegrityLog';
 import usePracticeSession from './hooks/usePracticeSession';
-import { answerToSend, isAnswerReady, lookBackOf } from './utils/practiceAnswerDraft';
+import { answerToSend, canSendAtTimeUp, isAnswerReady, lookBackOf } from './utils/practiceAnswerDraft';
 import '../../../../components/student/studentPortal.css';
 import '../../../../components/student/question/question.css';
 
@@ -59,7 +59,7 @@ const PracticeSession = ({ assignmentId }) => {
         if (ready) flow.submit(answerToSend(answer));
     };
     const onTimeUp = () => {
-        if (ready && !state.locked) flow.submit(answerToSend(answer), { isLast: true });
+        if (canSendAtTimeUp(question, answer) && !state.locked) flow.submit(answerToSend(answer), { isLast: true });
         else flow.timeUp();
     };
 

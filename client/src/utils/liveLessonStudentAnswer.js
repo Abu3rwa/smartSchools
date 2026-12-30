@@ -6,7 +6,7 @@ import {
   readBlankAnswers,
   readOrderingOrder
 } from './mapPracticeObjectiveAnswers.js';
-import { getMatchingColumns } from './mapPracticeMatching.js';
+import { isMatchingComplete } from './mapPracticeMatching.js';
 
 const text = (value) => String(value ?? '').trim();
 
@@ -67,19 +67,15 @@ export const liveAnswerDraft = (question, answer = {}) => {
 export const countLiveAnswerWords = (value) => text(value).split(/\s+/).filter(Boolean).length;
 
 /**
- * One filled row is enough for the part-credit kinds, exactly as in practice; an order only counts
- * once every step is placed, because a half-ordered list has no defensible mark.
+ * One filled blank is enough, exactly as in practice. A matching answer needs a match in every row,
+ * and an order only counts once every step is placed.
  */
 export const isLiveAnswerReady = (question, draft) => {
   const kind = liveQuestionKind(question);
   if (kind === 'mcq' || kind === 'tf') return Boolean(text(draft));
   if (kind === 'multi_select') return Boolean(liveSelectedOptionIds(question, draft).length);
   if (kind === 'numeric' || isLiveWrittenKind(kind)) return Boolean(text(draft));
-  if (kind === 'matching') {
-    const terms = getMatchingColumns(liveAnswerQuestion(question)).terms;
-    return Boolean(terms.length) && (Array.isArray(draft) ? draft : [])
-      .some((row) => text(row?.left) && text(row?.right));
-  }
+  if (kind === 'matching') return isMatchingComplete(liveAnswerQuestion(question), draft);
   if (kind === 'ordering') {
     const items = getOrderingItems(question).length;
     return Boolean(items) && readOrderingOrder(draft).length === items;

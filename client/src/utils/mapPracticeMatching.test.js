@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { buildMatchingResponse, getMatchingAnswerRows, getMatchingColumns, readMatchingSelections } from './mapPracticeMatching.js';
+import {
+  buildMatchingResponse,
+  canRepeatMatches,
+  getMatchingAnswerRows,
+  getMatchingColumns,
+  isMatchingComplete,
+  readMatchingSelections
+} from './mapPracticeMatching.js';
 
 test('matching columns prefer the shuffled student payload and fall back to the saved pairs', () => {
   const pairs = [
@@ -76,4 +83,18 @@ test('a reveal colours every row in display order from the pairs the grader sent
     ['Simile', false],
     ['Metaphor', false]
   ]);
+});
+
+test('a matching answer is complete once every item has a match from the list', () => {
+  const question = { matchingColumns: { terms: ['enjoy', 'jump'], choices: ['jumps', 'enjoys'] } };
+  assert.equal(isMatchingComplete(question, [{ left: 'enjoy', right: 'enjoys' }]), false);
+  assert.equal(isMatchingComplete(question, [{ left: 'enjoy', right: 'enjoys' }, { left: 'jump', right: 'gone' }]), false);
+  assert.equal(isMatchingComplete(question, [{ left: 'jump', right: 'jumps' }, { left: 'enjoy', right: 'enjoys' }]), true);
+  assert.equal(isMatchingComplete({}, []), false);
+});
+
+test('a match is shared only when there are fewer matches than items', () => {
+  assert.equal(canRepeatMatches({ matchingColumns: { terms: ['cat', 'dog'], choices: ['mammal'] } }), true);
+  assert.equal(canRepeatMatches({ matchingPairs: [{ left: 'cat', right: 'mammal' }, { left: 'dog', right: 'mammal' }] }), true);
+  assert.equal(canRepeatMatches({ matchingColumns: { terms: ['enjoy', 'jump'], choices: ['jumps', 'enjoys'] } }), false);
 });
