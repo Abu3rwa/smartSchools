@@ -547,6 +547,7 @@
 .rs-row-actions {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 8px 18px;
 }
 

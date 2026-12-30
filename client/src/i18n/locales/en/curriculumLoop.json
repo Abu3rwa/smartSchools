@@ -1030,7 +1030,8 @@
       "planOnly": "Save a plan without sending anything",
       "reportQuiz": "Report quiz",
       "support": "Support",
-      "helpAgain": "Help again"
+      "helpAgain": "Help again",
+      "mark": "Mark"
     },
     "oldResult_zero": "The newest result is {{count}} days old. It still counts, but a new check would help.",
     "oldResult_one": "The newest result is {{count}} day old. It still counts, but a new check would help.",

@@ -1,5 +1,6 @@
+import { Link } from 'react-router-dom';
 import SupportProgress from '../../../../../components/curriculumLoop/SupportProgress';
-import { STEPS, outcomesOf } from '../../../../../utils/supportSteps';
+import { STEPS, markingLink, outcomesOf } from '../../../../../utils/supportSteps';
 
 // The same button as on the dashboard for a student whose help was not enough.
 const HELP_LABELS = { [STEPS.NOT_READY]: 'responses.verbs.support', [STEPS.QUIZ_NOT_PASSED]: 'responses.verbs.helpAgain' };
@@ -24,6 +25,11 @@ const SupportRounds = ({ rounds, studentsById, quizFor, onHelpStudent, recheck, 
                     <span dir="auto">{name}</span>
                     <SupportProgress step={student.step} percent={student.quiz?.percent ?? null} />
                   </span>
+                  {student.step === STEPS.WAITING_FOR_MARKING && (
+                    <Link className="teacher-ae-btn" to={markingLink(student.quiz)} aria-label={`${t('responses.verbs.mark')}: ${name}`}>
+                      {t('responses.verbs.mark')}
+                    </Link>
+                  )}
                   {helpLabel && onHelpStudent && (
                     <button
                       type="button"
