@@ -205,6 +205,10 @@ export const submitAnswerResponseSchema = z.object({
     requiresTeacherReview: z.boolean().optional(),
     correctAnswer: z.string(),
     correctAnswerDisplay: z.string().nullable().optional(),
+    // Each blank, pair or step with its own mark. Empty while the results are hidden.
+    answerParts: z.array(z.object({
+        name: z.string(), given: z.string(), answer: z.string(), right: z.boolean()
+    })).optional(),
     explanation: z.string().nullable().optional(),
     feedback: z.string().nullable().optional(),
     feedbackParts: feedbackPartsSchema.nullable().optional(),

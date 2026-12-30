@@ -245,7 +245,10 @@
       "title": "Question {{number}}",
       "close": "Close",
       "mine": "Your answer",
-      "right": "Right answer"
+      "right": "Right answer",
+      "score": "{{right}} of {{total}} correct",
+      "keyWrong": "Your answer, not right",
+      "keyRight": "You got it right"
     },
     "text": {
       "title": "Read this first",

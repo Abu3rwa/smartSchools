@@ -324,6 +324,30 @@ export const describeObjectiveAnswer = (grade) => {
 };
 
 /**
+ * Every part of an answer with its own mark, so a student sees which blank or pair was right.
+ * The mark is the one from the grading; the page never compares words by itself.
+ */
+export const describeAnswerParts = (grade) => {
+  const detail = grade?.detail;
+  if (detail?.type === 'fill_in_blank') {
+    return detail.blanks.map((entry) => ({ name: entry.id, given: entry.given, answer: entry.accepts[0], right: entry.matched }));
+  }
+  if (detail?.type === 'matching') {
+    return detail.pairs.map((entry) => ({ name: entry.left, given: entry.chosen, answer: entry.expected, right: entry.matched }));
+  }
+  if (detail?.type === 'ordering') {
+    const textById = new Map(detail.order.map((entry) => [entry.id, entry.text]));
+    return detail.order.map((entry) => ({
+      name: String(entry.position),
+      given: entry.text,
+      answer: textById.get(detail.correctOrder[entry.position - 1]) || '',
+      right: entry.position === entry.expectedPosition
+    }));
+  }
+  return [];
+};
+
+/**
  * The teacher pool editor collects structured rows while the CSV carries the same grammar as
  * text. Both funnel into one validator by turning the editor input into its column equivalent.
  */

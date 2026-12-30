@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-    answerState, answerWords, choicesOf, questionWords, reasonOf, rightWords, studentWords, timeParts, timeText
+    answerInWords, answerState, answerWords, choicesOf, questionWords, reasonOf, rightWords, studentWords, timeParts, timeText
 } from './answerText.js';
 
 const options = ['It joins two nouns.', 'It shows a feeling.', 'It joins two clauses.', 'It shows when.']
@@ -151,4 +151,11 @@ test('the titles have correct plurals in both languages', () => {
     for (const count of [0, 1, 2, 3, 11, 100]) {
         for (const key of ['again', 'known', 'waitingTitle', 'time.seconds', 'time.minutes']) ar(`history.${key}`, { count });
     }
+});
+
+test('the card names the right answer in words, never as letters or codes', () => {
+    assert.equal(answerInWords({ questionType: 'multiple_select', options }, 'A|C', 'A|C'), 'It joins two nouns.; It joins two clauses.');
+    assert.equal(answerInWords({ questionType: 'fill_in_blank', questionText: '{{b1}} {{b2}}' }, 'b1::tries~try|b2::are', 'b1: tries; b2: are'), 'tries; are');
+    assert.equal(answerInWords({ questionType: 'matching' }, 'dog::animal', 'dog = animal'), 'dog = animal');
+    assert.equal(answerInWords(choice, 'D', 'D. It shows when.'), 'D. It shows when.');
 });

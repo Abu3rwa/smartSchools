@@ -1,3 +1,4 @@
+import { answerInWords } from '../../../../../components/student/answers/answerText.js';
 import { nextStepAfterAnswer, readFeedback } from '../../../../../utils/practiceFeedbackState.js';
 
 // One student working through one practice or quiz. The next question opens at
@@ -182,7 +183,10 @@ export const createPracticeFlow = ({
         onSaved(answer.attemptId);
         const card = readFeedback(reply, number);
         if (card.kind === 'teacher') teacherReads = true;
-        set({ checking: null, card: { ...card, question: answer.question, value: answer.value, key: reply.resultsVisible === false ? '' : reply.correctAnswer || '' } });
+        const key = reply.resultsVisible === false ? '' : reply.correctAnswer || '';
+        const parts = reply.resultsVisible === false ? [] : reply.answerParts || [];
+        if (card.answer) card.answer = answerInWords(answer.question, key, card.answer);
+        set({ checking: null, card: { ...card, question: answer.question, value: answer.value, key, parts } });
         const step = nextStepAfterAnswer(reply);
         if (step === 'done') finish(reply);
         else if (step === 'load') await load();

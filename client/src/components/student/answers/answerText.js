@@ -157,6 +157,15 @@ export const rightWords = (item) => {
     return answerWords(item, shown);
 };
 
+const CODED_TYPES = ['multiple_select', 'matching', 'fill_in_blank'];
+
+/** The right answer on one line, for the card: never "A|C" or "b1: tries". */
+export const answerInWords = (question, key, shown) => {
+    if (!CODED_TYPES.includes(question?.questionType)) return shown;
+    const words = rightWords({ ...question, isCorrect: false, correctAnswer: key, correctAnswerDisplay: shown });
+    return words ? words.lines.join('; ') : shown;
+};
+
 /** Every choice of the question, for "See all the choices". True or false needs no list. */
 export const choicesOf = (item) => {
     if (isUnmarked(item) || !['multiple_choice', 'multiple_select'].includes(item.questionType)) return [];

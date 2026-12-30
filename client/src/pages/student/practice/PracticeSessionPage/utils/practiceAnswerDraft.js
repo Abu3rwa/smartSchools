@@ -1,6 +1,7 @@
+import { questionWords, rightWords, studentWords } from '../../../../../components/student/answers/answerText.js';
 import { splitLongQuestion } from '../../../../../components/student/question/readingParagraphs.js';
 import { isMatchingComplete, readMatchingSelections } from '../../../../../utils/mapPracticeMatching.js';
-import { describeBlankAnswer, getBlankIds, getOrderingItems, readBlankAnswers, readOrderingOrder } from '../../../../../utils/mapPracticeObjectiveAnswers.js';
+import { describeStudentAnswer, getBlankIds, getOrderingItems, readBlankAnswers, readOrderingOrder, splitStemByBlanks } from '../../../../../utils/mapPracticeObjectiveAnswers.js';
 
 const text = (value) => String(value ?? '').trim();
 
@@ -43,31 +44,43 @@ const rightLabels = (question, key) => {
         .map((option) => option.label);
 };
 
-const describe = (question, value) => {
-    if (question.questionType === 'matching') {
-        return [...readMatchingSelections(value).entries()].map((pair) => pair.join(' → ')).join('\n');
-    }
-    if (question.questionType === 'ordering') {
-        const words = new Map(getOrderingItems(question).map((item) => [item.id, item.text]));
-        return readOrderingOrder(value).map((id, index) => `${index + 1}. ${words.get(id) || ''}`).join('\n');
-    }
-    if (question.questionType === 'fill_in_blank') return describeBlankAnswer(question, value);
-    return text(value);
+const describe = (question, value) => (question.questionType === 'matching'
+    ? [...readMatchingSelections(value).entries()].map((pair) => pair.join(' = ')).join('; ')
+    : describeStudentAnswer(question, value));
+
+/** The sentence with each answer in its own blank. */
+const sentenceOf = (question, parts) => {
+    const byName = new Map(parts.map((part) => [part.name, part]));
+    const pieces = splitStemByBlanks(question.questionText, getBlankIds(question));
+    if (!pieces.every((piece) => piece.type === 'text' || byName.has(piece.id))) return null;
+    return pieces.map((piece) => (piece.type === 'text' ? { text: piece.text } : { part: byName.get(piece.id) }));
 };
 
-/** The answered question in the shape of the "See question" window. */
-export const lookBackOf = ({ question, value, answer, key }) => {
+/**
+ * The answered question in the shape of the "See question" window: its choices,
+ * its sentence, its rows, or else the two answers in words. `parts` are the
+ * marks of the server; an answer that came without them has no marks to show.
+ */
+export const lookBackOf = ({ question, value, answer, key, kind, parts = [] }) => {
     const { passage, questionText } = splitLongQuestion(question);
-    const look = { passage, prompt: questionText, answer };
-    if (!CHOICE_TYPES.includes(question.questionType) || !question.options?.length) {
-        return { ...look, mine: describe(question, value) };
+    const { questionType } = question;
+    if (CHOICE_TYPES.includes(questionType) && question.options?.length) {
+        const mine = Array.isArray(value) ? value : [value];
+        const right = rightLabels(question, key);
+        return {
+            passage,
+            prompt: questionText,
+            choices: question.options.map((option) => ({
+                id: option.label, text: option.text, mine: mine.includes(option.label), right: right.includes(option.label)
+            }))
+        };
     }
-    const mine = Array.isArray(value) ? value : [value];
-    const right = rightLabels(question, key);
-    return {
-        ...look,
-        choices: question.options.map((option) => ({
-            id: option.label, text: option.text, mine: mine.includes(option.label), right: right.includes(option.label)
-        }))
-    };
+    if (parts.length) {
+        const score = { right: parts.filter((part) => part.right).length, total: parts.length };
+        const sentence = questionType === 'fill_in_blank' ? sentenceOf(question, parts) : null;
+        if (sentence) return { passage, sentence, score };
+        if (questionType === 'matching' || questionType === 'ordering') return { passage, prompt: questionText, rows: parts, score };
+    }
+    const item = { ...question, isCorrect: kind === 'right', studentAnswer: describe(question, value), correctAnswer: key, correctAnswerDisplay: answer };
+    return { passage, prompt: questionWords({ ...item, questionText }), mine: studentWords(item), right: kind === 'right' ? null : rightWords(item) };
 };

@@ -37,7 +37,7 @@ import {
   presentQuestion,
   repairOptions,
 } from "../services/practiceServing.js";
-import { describeObjectiveAnswer } from "../services/assessment/answerFormat.js";
+import { describeAnswerParts, describeObjectiveAnswer } from "../services/assessment/answerFormat.js";
 import {
   buildAssessmentScore,
   countAssessmentAttempts,
@@ -2479,6 +2479,10 @@ export const submitAnswer = asyncHandler(async (req, res) => {
     requiresTeacherReview,
     correctAnswer: assessmentResultsHidden ? "" : attempt.correctAnswer,
     correctAnswerDisplay: assessmentResultsHidden ? null : correctAnswerDisplay,
+    answerParts:
+      assessmentResultsHidden || requiresTeacherReview
+        ? []
+        : describeAnswerParts({ detail: evaluation.gradingDetail }),
     explanation: assessmentResultsHidden ? null : attempt.explanation || null,
     feedback: assessmentResultsHidden ? null : evaluation.feedback || null,
     feedbackParts: assessmentResultsHidden ? null : feedbackParts,
