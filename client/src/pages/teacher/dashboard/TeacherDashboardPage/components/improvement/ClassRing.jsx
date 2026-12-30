@@ -7,7 +7,7 @@ const PERCENT_SLOT = '\u0000';
 const fullName = (entry) => [entry.className, entry.subjectName].filter(Boolean).join(' · ');
 
 /** The ring itself. With no arcs, only its grey track shows. */
-const Ring = ({ arcs, label, children }) => (
+export const Ring = ({ arcs, label, children }) => (
     <div className="ti-ring">
         <svg viewBox="0 0 100 100" role="img" aria-label={label}>
             {arcs.length === 0 && <circle className="ti-ring-track" cx="50" cy="50" r="45" />}

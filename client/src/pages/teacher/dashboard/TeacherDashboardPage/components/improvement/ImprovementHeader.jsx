@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { HiOutlineMail, HiOutlineSwitchHorizontal } from 'react-icons/hi';
+import { HiOutlineMail, HiOutlineQuestionMarkCircle, HiOutlineSwitchHorizontal } from 'react-icons/hi';
 import { getGreeting } from '../../utils/teacherDashboardPresentation';
 
 const CountChip = ({ to, icon: Icon, label, count }) => (
@@ -34,10 +34,12 @@ const ImprovementHeader = ({
     subRequestsCount,
     classOptions,
     classId,
-    onSelectClass
+    onSelectClass,
+    onOpenGuide
 }) => {
     const { t } = useTranslation('dashboard', { keyPrefix: 'teacherDashboard.improvement' });
     const { t: tDashboard } = useTranslation(['dashboard']);
+    const { t: tGuide } = useTranslation('dashboard', { keyPrefix: 'teacherDashboard.improvement.guide' });
 
     return (
         <header className="ti-header">
@@ -63,6 +65,10 @@ const ImprovementHeader = ({
                 {classOptions.length > 1 && (
                     <ClassFilter options={classOptions} value={classId} onChange={onSelectClass} t={t} />
                 )}
+                <button type="button" className="ti-guide-button" aria-haspopup="dialog" aria-label={tGuide('label')} onClick={onOpenGuide}>
+                    <HiOutlineQuestionMarkCircle size={20} aria-hidden="true" />
+                    <span>{tGuide('button')}</span>
+                </button>
             </div>
         </header>
     );

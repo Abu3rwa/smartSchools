@@ -105,6 +105,30 @@
     color: var(--td-card);
 }
 
+.ti-guide-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding-inline: 12px 14px;
+    border: 1px solid var(--td-line);
+    border-radius: var(--radius-full);
+    background: var(--td-card);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--td-tx);
+    cursor: pointer;
+}
+
+.ti-guide-button:hover {
+    border-color: var(--primary-400);
+}
+
+.ti-guide-button svg {
+    color: var(--td-teal);
+}
+
 /* ---------- layout ---------- */
 .ti-columns {
     display: grid;
@@ -1464,6 +1488,16 @@ a.ti-ring-name:hover {
 }
 
 @media (max-width: 599px) {
+    .ti-guide-button {
+        width: 44px;
+        justify-content: center;
+        padding: 0;
+    }
+
+    .ti-guide-button span {
+        display: none;
+    }
+
     .ti-hero {
         padding: 16px;
     }

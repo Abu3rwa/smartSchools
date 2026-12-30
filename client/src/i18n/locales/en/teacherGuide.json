@@ -1,0 +1,100 @@
+{
+  "title": "How your dashboard works",
+  "close": "Close the guide",
+  "parts": {
+    "label": "Parts of the guide",
+    "dashboard": "The dashboard",
+    "support": "Help a student"
+  },
+  "progress": "Step {{step}} of {{total}}",
+  "back": "Back",
+  "next": "Next",
+  "done": "Done",
+  "path": {
+    "label": "Where this step is",
+    "support": "Support",
+    "explain": "Explain",
+    "quiz": "Quiz",
+    "done": "Done"
+  },
+  "names": {
+    "explain": "Explain in person",
+    "gotIt": "Got it",
+    "notYet": "Not yet",
+    "reportQuiz": "Report quiz",
+    "sendQuiz": "Send report quiz",
+    "helpAgain": "Help again",
+    "passed": "Passed",
+    "helped": "Helped"
+  },
+  "steps": {
+    "day": {
+      "title": "Start with your day",
+      "text": "The top line shows your next class. Press <b>{{showDay}}</b> to see your lessons and who to sit with first."
+    },
+    "ring": {
+      "title": "Read a ring",
+      "text": "Each ring is one class. “50% there” means half of the results are Meets or Exceeds. One result is one student on one standard."
+    },
+    "counts": {
+      "title": "Know what counts",
+      "text": "Only work that counts on the report card is in the ring. A standard with no quiz is left out. Press the quizzes button to see the list."
+    },
+    "people": {
+      "title": "See who needs you",
+      "text": "In <b>{{people}}</b>, each student has one reason and one button. Start at the top."
+    },
+    "skills": {
+      "title": "Help many students at once",
+      "text": "<b>{{skills}}</b> shows what most students missed. Give practice to a group, or teach it again."
+    },
+    "support": {
+      "title": "Press Support",
+      "text": "Choose <b>{{explain}}</b> when you can sit together. Choose <b>{{practice}}</b> when the student can work alone."
+    },
+    "explain": {
+      "title": "Explain, then ask",
+      "text": "Ask the short questions aloud. Then press <b>{{gotIt}}</b> or <b>{{notYet}}</b>. This does not change any level or score."
+    },
+    "quiz": {
+      "title": "Send the report quiz",
+      "text": "After {{gotIt}}, the quiz is ready. Press <b>{{sendQuiz}}</b>. This quiz counts on the report card."
+    },
+    "passed": {
+      "title": "The student passes",
+      "text": "Support is done, and it closes by itself. You press nothing."
+    },
+    "again": {
+      "title": "The student does not pass",
+      "text": "The student comes back to your list. Press <b>{{helpAgain}}</b>. No answers are lost."
+    },
+    "rounds": {
+      "title": "See everyone in one place",
+      "text": "Press <b>{{allRounds}}</b> to see how far each student is: Helped, Quiz or Done."
+    }
+  },
+  "picture": {
+    "className": "Class 5-A",
+    "subject": "English",
+    "studentA": "Student A",
+    "studentB": "Student B",
+    "studentC": "Student C",
+    "skill": "Commas in a list",
+    "quizOne": "Unit 1 quiz",
+    "quizTwo": "Commas quiz",
+    "notThere": "not yet on 3 standards",
+    "practiceLate": "practice not done",
+    "passedQuiz": "passed the quiz",
+    "quizNotPassed": "quiz not passed",
+    "notYetOf": "7 of 13 not there yet",
+    "explainText": "Sit together and ask a few questions",
+    "practiceText": "Send questions to do alone",
+    "ask": "Ask aloud",
+    "question": "Where does the comma go?",
+    "answer": "After apples",
+    "questionsReady": "5 questions ready",
+    "countsNote": "This quiz counts on the report card.",
+    "closed": "Closed by itself",
+    "sentence": "We bought apples pears and milk."
+  }
+}

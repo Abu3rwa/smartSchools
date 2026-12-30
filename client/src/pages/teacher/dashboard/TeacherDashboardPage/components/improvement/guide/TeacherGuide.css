@@ -1,0 +1,617 @@
+/* The teacher guide window. Colours, fonts and sizes are the dashboard's own
+   (.tdash and .ti); the small drawings reuse its buttons and rings. */
+
+body.tg-open {
+    overflow: hidden;
+}
+
+.tg-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgba(9, 14, 26, .55);
+    animation: tgVeil .16s ease;
+}
+
+.tg-window.tdash {
+    gap: 0;
+    width: min(640px, 100%);
+    max-height: 100%;
+    margin: 0;
+    overflow: hidden;
+    border-radius: 20px;
+    background: var(--td-card);
+    box-shadow: 0 30px 80px -20px rgba(9, 14, 26, .6);
+    color: var(--td-tx);
+    animation: tgWindow .2s ease;
+}
+
+@keyframes tgVeil {
+    from { opacity: 0; }
+}
+
+@keyframes tgWindow {
+    from { opacity: 0; transform: translateY(12px); }
+}
+
+.tg-window :is(h2, h3, h4, p, ul, ol) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: inherit;
+}
+
+.tg-window :focus-visible {
+    outline: 3px solid var(--td-blue);
+    outline-offset: 2px;
+}
+
+.tg-window h2:focus {
+    outline: none;
+}
+
+.tg-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-block: 16px 12px;
+    padding-inline: 24px 16px;
+}
+
+.tg-window :is(h2, h3) {
+    font-family: var(--ti-heading);
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -.3px;
+}
+
+.tg-close {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--td-tx2);
+    cursor: pointer;
+}
+
+.tg-close:hover {
+    background: var(--td-sub);
+    color: var(--td-tx);
+}
+
+.tg-parts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin: 0 24px 16px;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--td-sub);
+}
+
+.tg-parts button {
+    min-height: 44px;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: 11px;
+    background: transparent;
+    font: inherit;
+    font-weight: 500;
+    color: var(--td-tx2);
+    cursor: pointer;
+}
+
+.tg-parts button[aria-pressed="true"] {
+    background: var(--td-card);
+    box-shadow: 0 1px 3px rgba(9, 14, 26, .18);
+    color: var(--td-tx);
+}
+
+/* ---------- one step ---------- */
+.tg-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    animation: tgStep .22s ease;
+}
+
+@keyframes tgStep {
+    from { opacity: 0; transform: translateY(6px); }
+}
+
+/* The same height for every step, so Next stays under the finger. */
+.tg-stage {
+    display: grid;
+    place-items: center;
+    min-height: 296px;
+    padding: 24px;
+    background: color-mix(in srgb, #000 26%, var(--td-card));
+}
+
+[data-theme="light"] .tg-stage {
+    background: color-mix(in srgb, var(--primary-400) 10%, var(--td-sub));
+}
+
+.tg-words {
+    min-height: 156px;
+    padding: 18px 24px 8px;
+}
+
+.tg-words p {
+    max-width: 56ch;
+    margin-top: 6px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--td-tx2);
+}
+
+.tg-words b {
+    font-weight: 600;
+    color: var(--td-tx);
+}
+
+.tg-path {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px !important;
+}
+
+.tg-path li {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--td-tx2);
+}
+
+.tg-path i {
+    display: grid;
+    place-items: center;
+    height: 6px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--td-tx3) 30%, transparent);
+}
+
+.tg-path [data-state="past"] i {
+    background: var(--td-emerald);
+}
+
+.tg-path [data-state="now"] {
+    font-weight: 600;
+    color: var(--td-tx);
+}
+
+.tg-path [data-state="now"] i {
+    background: var(--primary-400);
+}
+
+.tg-foot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 24px 18px;
+}
+
+.tg-progress {
+    display: grid;
+    flex: 1 1 0;
+    gap: 6px;
+    min-width: 0;
+    font-size: 12px;
+    color: var(--td-tx2) !important;
+}
+
+.tg-track {
+    max-width: 160px;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--td-tx3) 28%, transparent);
+}
+
+.tg-track i {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--primary-400);
+    transition: width .2s ease;
+}
+
+.tg-foot .ti-btn {
+    min-width: 96px;
+}
+
+/* ---------- drawings ---------- */
+.tg-card {
+    display: grid;
+    gap: 12px;
+    width: min(400px, 100%);
+    padding: 16px 18px;
+    border-radius: 16px;
+    background: var(--td-card);
+    box-shadow: var(--td-shadow-h);
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.tg-card h4 {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.tg-card small {
+    font-size: 12px;
+    color: var(--td-tx2);
+}
+
+.tg-card b {
+    font-weight: 500;
+}
+
+/* What to press in this step. */
+.tg-press {
+    outline: 3px solid color-mix(in srgb, var(--primary-400) 55%, transparent);
+    outline-offset: 3px;
+    animation: tgPress 1.8s ease-in-out infinite;
+}
+
+@keyframes tgPress {
+    50% { outline-color: color-mix(in srgb, var(--primary-400) 15%, transparent); outline-offset: 6px; }
+}
+
+.tg-textlink {
+    padding: 4px 6px;
+    border-radius: 8px;
+    font-weight: 500;
+    color: var(--td-teal);
+}
+
+.tg-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+}
+
+.tg-soft {
+    display: grid;
+    gap: 8px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--td-sub);
+}
+
+.tg-soft.tg-row {
+    display: flex;
+}
+
+.tg-names {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.tg-names li {
+    padding: 4px 12px;
+    border-radius: var(--radius-full);
+    background: var(--td-card);
+    font-weight: 500;
+}
+
+.tg-day .ti-day-line {
+    row-gap: 8px;
+}
+
+.tg-sentence {
+    text-align: start;
+    color: var(--td-tx2);
+}
+
+[dir="rtl"] .tg-sentence {
+    text-align: end;
+}
+
+.tg-ringcard {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 24px;
+    --ring: 150px;
+}
+
+.tg-ringcard .ti-ring {
+    width: 150px;
+    margin: 0;
+}
+
+.tg-mark {
+    padding: 2px 8px;
+    border-radius: 8px;
+    white-space: nowrap;
+    background: color-mix(in srgb, var(--primary-400) 28%, transparent);
+}
+
+.tg-levels {
+    display: grid;
+    gap: 8px;
+}
+
+.tg-levels li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.tg-levels i {
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    background: var(--level);
+}
+
+.tg-levels b {
+    margin-inline-start: auto;
+}
+
+.tg-countcard {
+    justify-items: center;
+    gap: 14px;
+}
+
+.tg-countcard .tg-soft {
+    width: 100%;
+}
+
+.tg-countcard strong {
+    font-weight: 600;
+}
+
+.tg-quizzes {
+    display: grid;
+    gap: 6px;
+}
+
+.tg-quizzes li,
+.tg-answer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.tg-quizzes svg,
+.tg-answer svg,
+.tg-good {
+    flex: 0 0 auto;
+    color: var(--td-emerald);
+}
+
+.tg-people,
+.tg-rounds {
+    display: grid;
+    gap: 10px;
+}
+
+.tg-people li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.tg-people .ti-btn,
+.tg-buttons .ti-btn {
+    min-height: 38px;
+    border-radius: 10px;
+}
+
+.tg-person {
+    display: grid;
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.tg-reason {
+    font-size: 12px;
+    color: color-mix(in srgb, var(--tone) var(--td-tone-text), var(--td-tone-mix));
+}
+
+.tg-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.tg-buttons.even .ti-btn {
+    flex: 1 1 0;
+}
+
+.tg-choice {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--td-line-2);
+    border-radius: 12px;
+}
+
+.tg-choice > i {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--primary-400) 18%, transparent);
+    color: var(--td-teal);
+}
+
+.tg-choice > span {
+    display: grid;
+    min-width: 0;
+}
+
+.tg-lines {
+    display: grid;
+    gap: 7px;
+}
+
+.tg-lines i {
+    height: 7px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--td-tx3) 30%, transparent);
+}
+
+.tg-lines i:nth-child(2) { width: 82%; }
+.tg-lines i:nth-child(3) { width: 64%; }
+
+.tg-card .tg-notice {
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--td-blue) 13%, transparent);
+    font-size: 12px;
+    font-weight: 500;
+    color: color-mix(in srgb, var(--td-blue) var(--td-tone-text), var(--td-tone-mix));
+}
+
+.tg-result {
+    justify-items: center;
+    gap: 8px;
+    text-align: center;
+}
+
+.tg-badge {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--td-emerald) 18%, transparent);
+    color: var(--td-emerald);
+}
+
+.tg-way {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--td-tx2);
+}
+
+.tg-result .tg-way {
+    justify-content: center;
+    margin-block: 6px;
+}
+
+.tg-way > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.tg-way i {
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border: 1.5px solid var(--td-line-2);
+    border-radius: 50%;
+}
+
+.tg-way [data-done="true"] {
+    color: var(--td-tx);
+}
+
+.tg-way [data-done="true"] i {
+    border-color: var(--td-emerald);
+    background: var(--td-emerald);
+    color: var(--td-card);
+}
+
+.tg-miss {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.tg-miss svg {
+    color: var(--td-red);
+}
+
+.tg-rounds li {
+    display: grid;
+    gap: 6px;
+    padding-top: 10px;
+    border-top: 1px solid var(--td-line);
+}
+
+/* ---------- phone: the whole screen ---------- */
+@media (max-width: 599px) {
+    .tg-veil {
+        padding: 0;
+    }
+
+    .tg-window.tdash {
+        height: 100%;
+        border-radius: 0;
+    }
+
+    .tg-head {
+        padding-block: 8px;
+        padding-inline: 16px 8px;
+    }
+
+    .tg-parts {
+        margin: 0 16px 12px;
+    }
+
+    .tg-stage {
+        padding: 20px 16px;
+    }
+
+    .tg-words {
+        padding: 16px 16px 8px;
+    }
+
+    .tg-foot {
+        padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+        border-top: 1px solid var(--td-line);
+    }
+
+    .tg-ringcard {
+        --ring: 130px;
+        gap: 16px;
+    }
+
+    .tg-ringcard .ti-ring {
+        width: 130px;
+    }
+
+    .tg-mark {
+        padding-inline: 4px;
+    }
+
+    .tg-foot .ti-btn {
+        min-width: 84px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tg-veil,
+    .tg-window.tdash,
+    .tg-body,
+    .tg-press {
+        animation: none;
+    }
+}

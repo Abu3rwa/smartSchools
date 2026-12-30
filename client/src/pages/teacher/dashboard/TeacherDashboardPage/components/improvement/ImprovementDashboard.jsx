@@ -44,6 +44,7 @@ import './ImprovementDashboard.css';
 
 const LiveGroupDialog = lazy(() => import('./LiveGroupDialog'));
 const RoundsDialog = lazy(() => import('./RoundsDialog'));
+const TeacherGuide = lazy(() => import('./guide/TeacherGuide'));
 
 const TARGETS = { practice: respondTarget, teach: respondTarget, student: studentTarget, quiz: quizTarget };
 
@@ -83,6 +84,7 @@ const ImprovementDashboard = () => {
     const [classId, setClassId] = useState('');
     const [groupTarget, setGroupTarget] = useState(null);
     const [showsRounds, setShowsRounds] = useState(false);
+    const [showsGuide, setShowsGuide] = useState(false);
     const navigate = useNavigate();
     const { openRespond, respondUi } = useRespond({ onChanged: summary.reload });
     const { addStudents, addingId } = useAddStudents({ onAdded: summary.reload });
@@ -133,6 +135,7 @@ const ImprovementDashboard = () => {
                 classOptions={classOptions}
                 classId={classId}
                 onSelectClass={setClassId}
+                onOpenGuide={() => setShowsGuide(true)}
             />
 
             <DayLine
@@ -220,6 +223,11 @@ const ImprovementDashboard = () => {
                         onChanged={summary.reload}
                         onClose={() => setShowsRounds(false)}
                     />
+                </Suspense>
+            )}
+            {showsGuide && (
+                <Suspense fallback={null}>
+                    <TeacherGuide onClose={() => setShowsGuide(false)} />
                 </Suspense>
             )}
             {groupTarget && (

@@ -165,6 +165,10 @@
         "someFailed": "Could not load results for {{classes}}.",
         "retry": "Try again"
       },
+      "guide": {
+        "button": "Guide",
+        "label": "Guide: how your dashboard works"
+      },
       "day": {
         "show": "Show my day",
         "hide": "Hide my day"
