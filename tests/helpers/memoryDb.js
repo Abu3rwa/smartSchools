@@ -67,6 +67,9 @@ const matchesValue = (values, condition, strict) => {
         case '$lt': return values.some((value) => ordered(value, expected) === -1);
         case '$lte': return values.some((value) => ordered(value, expected) <= 0);
         case '$exists': return values.some((value) => value !== undefined) === Boolean(expected);
+        case '$size': return values.some((value) => Array.isArray(value) && value.length === expected);
+        case '$type': return values.some((value) => typeof value === expected);
+        case '$not': return !matchesValue(values, expected, strict);
         case '$regex': return values.some((value) => typeof value === 'string' && new RegExp(expected).test(value));
         case '$options': return true;
         case '$elemMatch': return values.some((value) => value && !Array.isArray(value) && typeof value === 'object' && matches(value, expected, strict));
@@ -160,11 +163,10 @@ const sortRows = (rows, spec) => {
         return 0;
     });
 };
+const fieldNames = (spec) => (typeof spec === 'string' ? spec : Object.keys(spec).filter((key) => spec[key]).join(' '));
 const project = (row, spec) => {
     if (!spec) return row;
-    const fields = typeof spec === 'string'
-        ? spec.split(/\s+/).filter(Boolean)
-        : Object.entries(spec).filter(([, on]) => on).map(([key]) => key);
+    const fields = fieldNames(spec).split(/\s+/).filter(Boolean);
     const included = fields.filter((field) => !field.startsWith('-')).map((field) => field.replace(/^\+/, ''));
     if (included.length === 0) return row;
     const pick = (value, paths) => {
@@ -274,7 +276,8 @@ export const createMemoryDb = (models) => {
     const queryFor = (model, resolveRows, { single = false } = {}) => {
         const state = { lean: false };
         const query = {
-            select: (spec) => { state.select = spec; return query; },
+            // A second select adds to the first, as in Mongoose.
+            select: (spec) => { state.select = state.select ? `${fieldNames(state.select)} ${fieldNames(spec)}` : spec; return query; },
             sort: (spec) => { state.sort = spec; return query; },
             limit: (count) => { state.limit = count; return query; },
             skip: (count) => { state.skip = count; return query; },
