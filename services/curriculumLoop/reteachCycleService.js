@@ -734,6 +734,9 @@ export const createReteachCycleService = ({
         if (status === 'undone') {
             const cycle = await loadCycle({ req, id });
             if (cycle.status !== 'undone') {
+                assertCondition(!cycle.completed?.length, 409, 'A student already passed, so this support can only be ended', {
+                    code: 'RETEACH_CYCLE_HAS_DONE'
+                });
                 cycle.status = 'undone';
                 await cycle.save();
             }

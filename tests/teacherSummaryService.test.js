@@ -207,6 +207,16 @@ test('an open round says when its practice is due, read inside the school', asyn
     assert.deepEqual(queries.practice, { _id: { $in: ['assignment-1'] }, school: 'school-1' });
 });
 
+test('a closed round says why it closed and who passed, and a late quiz is reminded once', async () => {
+    const completed = [{ studentId: 's1', at: '2026-12-29T08:00:00.000Z', percent: 90 }];
+    const { service } = setup({
+        cycles: [{ ...openCycle, status: 'closed', closedReason: 'passed', completed }],
+        recentRecipients: new Map([['cycle-1:quiz_reminder', ['s2']]])
+    });
+    const { classes: [{ cycles: [round] }] } = await service.getSummary({ req: request() });
+    assert.deepEqual([round.closedReason, round.completed, round.quizRemindedStudentIds, round.remindedStudentIds], ['passed', completed, ['s2'], []]);
+});
+
 test('each standard says how old its newest result is and whether to assess the others first', async () => {
     const cell = (date) => ({ standardId: 'std-1', latest: date ? { date } : null });
     const { service } = setup({

@@ -430,6 +430,17 @@ test('13. when settling fails, the hand-in still succeeds and the student still 
     assert.equal(closed.closedReason, 'passed');
 });
 
+test('14. opening the windows saves nothing: only the last press does', async () => {
+    const saved = () => [ReteachCycle, StandardAssignment, StandardQuestionPool, Notification].map((model) => db.rows(model).length);
+    const before = saved();
+    const list = await results();
+    for (const purpose of ['in_person', 'quiz', 'practice']) {
+        await respond.getPreview({ req: teacher(), ...scope, studentIds: [first], purpose });
+    }
+    assert.deepEqual(saved(), before);
+    assert.deepEqual(await results(), list);
+});
+
 test('15. a round from before these fields loads, reads as Done and closes', async () => {
     const roundId = String(id());
     const started = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
@@ -461,6 +472,22 @@ test('ending support without a pass changes no level, and the student is listed 
     assert.equal(ended.closedReason, 'ended_by_teacher');
     assert.deepEqual((await results()).cells, before.cells);
     assert.ok((await needHelp()).includes(first));
+});
+
+test('support can be undone until someone passed; a Done record is never undone', async () => {
+    const undo = (roundId) => reteachCycleService.updateCycle({ req: teacher(), id: roundId, status: 'undone' });
+    const { roundId: alone } = await explain(third);
+    assert.equal((await undo(alone)).status, 'undone');
+
+    const { roundId } = await respond.send({
+        req: teacher(), ...scope,
+        body: { sendKey: newKey(), studentIds: [first, second], decision: 'small_group', practice: questions(4) }
+    });
+    await explain(first);
+    const { assignmentId } = await sendQuiz(roundId, [first]);
+    await takeQuiz({ assignmentId, studentId: first, right: 5 });
+    await assert.rejects(undo(roundId), { code: 'RETEACH_CYCLE_HAS_DONE' });
+    assert.equal(roundRow(roundId).status, 'open');
 });
 
 test('a quiz needs help first, and never repeats what was asked aloud', async () => {
