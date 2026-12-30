@@ -81,7 +81,7 @@
     "progress": "{{done}} of {{total}} questions done",
     "start": "Start practice",
     "continue": "Continue practice",
-    "askTeacher": "This quick check is locked. Ask your teacher for help."
+    "askTeacher": "This quiz is locked. Ask your teacher for help."
   },
   "results": {
     "title": "SB Assessment Results",

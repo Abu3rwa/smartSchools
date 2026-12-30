@@ -164,7 +164,7 @@
     "loadFailed": "Could not load the support work.",
     "retry": "Try again",
     "emptyTitle": "No support work here",
-    "emptyText": "Practice and quick checks you send to help students appear here.",
+    "emptyText": "Practice and quizzes you send to help students appear here.",
     "otherMonths_zero": "{{count}} items do not match the month or search.",
     "otherMonths_one": "{{count}} item does not match the month or search.",
     "otherMonths_two": "{{count}} items do not match the month or search.",
@@ -174,7 +174,7 @@
     "showAll": "Show all support work",
     "kind": {
       "practice": "Practice",
-      "check": "Quick check"
+      "check": "Report quiz"
     },
     "done": "{{done}} of {{total}} finished",
     "due": "Due {{date}}",

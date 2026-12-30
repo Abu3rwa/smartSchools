@@ -243,36 +243,44 @@
         },
         "planSaved": "Plan saved",
         "otherPlanSaved": "Plan saved: {{plan}}",
-        "again_zero": "{{count}} still not there after practice",
-        "again_one": "{{count}} still not there after practice",
-        "again_two": "{{count}} still not there after practice",
-        "again_few": "{{count}} still not there after practice",
-        "again_many": "{{count}} still not there after practice",
-        "again_other": "{{count}} still not there after practice"
+        "again_zero": "{{count}} need more help",
+        "again_one": "{{count}} needs more help",
+        "again_two": "{{count}} need more help",
+        "again_few": "{{count}} need more help",
+        "again_many": "{{count}} need more help",
+        "again_other": "{{count}} need more help"
       },
       "checkIn": {
         "title": "Students to support",
         "showAll": "Show all {{total}}",
         "showLess": "Show less",
         "empty": "No one needs a check-in right now.",
+        "sending": "Sending…",
         "reasons": {
-          "support_zero": "not yet on {{count}} standards",
-          "support_one": "not yet on {{count}} standard",
-          "support_two": "not yet on {{count}} standards",
-          "support_few": "not yet on {{count}} standards",
-          "support_many": "not yet on {{count}} standards",
-          "support_other": "not yet on {{count}} standards",
+          "support_zero": "not yet on {{count}} skills",
+          "support_one": "not yet on {{count}} skill",
+          "support_two": "not yet on {{count}} skills",
+          "support_few": "not yet on {{count}} skills",
+          "support_many": "not yet on {{count}} skills",
+          "support_other": "not yet on {{count}} skills",
+          "more_help": "needs more help",
           "remind": "practice not done",
-          "recheck": "practice finished",
-          "praise": "met after support"
+          "remind_quiz": "quiz not done",
+          "report_quiz": "ready for the quiz",
+          "mark": "quiz waiting for you",
+          "help_again": "quiz not passed",
+          "praise": "passed the quiz"
         },
         "actions": {
           "support": "Support",
+          "more_help": "Support",
           "remind": "Remind",
-          "recheck": "Quick check",
+          "remind_quiz": "Remind",
+          "report_quiz": "Report quiz",
+          "mark": "Mark",
+          "help_again": "Help again",
           "praise": "Well done"
-        },
-        "sending": "Sending…"
+        }
       },
       "support": {
         "all": "All rounds",
@@ -290,18 +298,8 @@
         "moreNeedHelp_many": "{{count}} more students need help",
         "moreNeedHelp_other": "{{count}} more students need help",
         "total": "{{met}} of {{supported}}",
-        "totalLabel": "supported students have now met the standard",
+        "totalLabel": "supported students have passed the quiz",
         "change": "Not yet: {{before}} before, {{now}} now",
-        "status": {
-          "ready_to_close": "Ready to close",
-          "practice_sent": "Practice sent",
-          "practice_done": "Practice done",
-          "check_open": "Quick check open",
-          "result_in": "Result in",
-          "started": "Lesson saved",
-          "unknown": "Open to see",
-          "closed": "Closed"
-        },
         "uncovered_zero": "{{count}} more students need this",
         "uncovered_one": "{{count}} more student needs this",
         "uncovered_two": "{{count}} more students need this",
@@ -320,12 +318,26 @@
         "allText": "Help you gave in the current units, newest first. Open one to see each student.",
         "close": "Close",
         "details": "See details",
-        "outcomes": {
-          "met_after_support": "has met it now",
-          "still_not_yet": "still not there",
-          "no_new_evidence": "no new results yet",
-          "practice_not_done": "practice not finished"
-        }
+        "status": {
+          "passed": "Passed",
+          "ended_by_teacher": "Ended by teacher",
+          "closed": "Closed",
+          "ready_to_close": "Everyone passed",
+          "marking": "Quiz waiting for you",
+          "ready_for_quiz": "Ready for the quiz",
+          "more_help": "Needs more help",
+          "practice_sent": "Practice sent",
+          "quiz_open": "Quiz sent",
+          "started": "Help started",
+          "unknown": "Open to see"
+        },
+        "end": "End support",
+        "endAsk": "End this support?",
+        "endText": "No level will change. A student who is still not there yet comes back to your list.",
+        "keep": "Keep going",
+        "closeRound": "Close",
+        "ending": "One moment…",
+        "endFailed": "Could not end it. Please try again."
       },
       "classLevels": {
         "title": "Class level",
@@ -458,6 +470,8 @@
     "well_done": "Well done! Your extra work in {{subject}} paid off.",
     "openPractice": "Go to practice",
     "dismiss": "Got it",
-    "dismissFailed": "Could not save that. Please try again."
+    "dismissFailed": "Could not save that. Please try again.",
+    "quiz_reminder": "Your {{subject}} quiz is waiting for you.",
+    "openQuiz": "Go to quiz"
   }
 }
