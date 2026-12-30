@@ -11,6 +11,7 @@ import GoogleFormSubmission from '../../models/GoogleFormSubmission.js';
 import Grade from '../../models/Grade.js';
 import LiveResponse from '../../models/LiveResponse.js';
 import LiveSession from '../../models/LiveSession.js';
+import ReteachCycle from '../../models/ReteachCycle.js';
 import PracticeAttempt from '../../models/PracticeAttempt.js';
 import PracticeSession from '../../models/PracticeSession.js';
 import School from '../../models/School.js';
@@ -45,7 +46,7 @@ import { createMemoryDb, id } from './memoryDb.js';
 const EVIDENCE_MODELS = [
     AssessmentStandardMap, AssessmentStandardScore, Assignment, CurriculumUnitAssessment,
     GoogleFormGrading, GoogleFormQuestionStandard, GoogleFormSubmission, Grade,
-    LiveResponse, LiveSession, PracticeAttempt, PracticeSession,
+    LiveResponse, LiveSession, PracticeAttempt, PracticeSession, ReteachCycle,
     School, StandardEvidenceSetAside, StandardLevelOverride, StandardQuestionFlag,
     StandardQuestionPool, StandardTeacherCheck, StandardsGradebookEntry
 ];

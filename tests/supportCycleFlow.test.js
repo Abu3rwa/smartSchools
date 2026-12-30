@@ -7,6 +7,7 @@ import mongoose from 'mongoose';
 import Attendance from '../models/Attendance.js';
 import LessonPlan from '../models/LessonPlan.js';
 import LiveLesson from '../models/LiveLesson.js';
+import MasteryRecord from '../models/MasteryRecord.js';
 import Notification from '../models/Notification.js';
 import PracticeAttempt from '../models/PracticeAttempt.js';
 import PracticeSession from '../models/PracticeSession.js';
@@ -31,7 +32,7 @@ import { call, id } from './helpers/memoryDb.js';
 import { createSkillpathSchool } from './helpers/skillpathSchool.js';
 
 const YEAR = '2026-2027';
-const world = createSkillpathSchool([ReteachCycle, LiveLesson, LessonPlan, Notification, Attendance, SupportCase]);
+const world = createSkillpathSchool([ReteachCycle, LiveLesson, LessonPlan, Notification, Attendance, SupportCase, MasteryRecord]);
 const { db, ids, students } = world;
 const [first, second, third] = students.map((student) => String(student._id));
 const scope = {

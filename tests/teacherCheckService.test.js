@@ -25,7 +25,9 @@ const scope = {
 const makeService = (overrides = {}) => {
     const writes = [];
     const accessCalls = [];
+    const settled = [];
     const service = createTeacherCheckService({
+        settle: async (payload) => { settled.push(payload); },
         models: {
             Standard: {
                 findOne: () => ({ select: () => ({ lean: async () => ({ _id: STANDARD }) }) })
@@ -47,13 +49,16 @@ const makeService = (overrides = {}) => {
         assertAccess: async (payload) => { accessCalls.push(payload); },
         ...overrides
     });
-    return { service, writes, accessCalls };
+    return { service, writes, accessCalls, settled };
 };
 
 test('a check is upserted for the student, standard, class, subject, and year', async () => {
-    const { service, writes, accessCalls } = makeService();
+    const { service, writes, accessCalls, settled } = makeService();
 
     const result = await service.saveCheck({ req, ...scope, score: 3 });
+
+    // The student's support is looked at once, for this student and standard.
+    assert.deepEqual(settled.map((payload) => [payload.studentId, payload.standardId]), [[STUDENT, STANDARD]]);
 
     assert.equal(accessCalls[0].classId, CLASS);
     assert.equal(accessCalls[0].subjectId, SUBJECT);

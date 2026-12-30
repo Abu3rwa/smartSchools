@@ -48,6 +48,7 @@ const buildResults = () => createUnitResultsService({
     policyLoader: async () => ({}),
     overrideLoader: async () => new Map(),
     teachingStatusLoader: async () => null,
+    passLoader: async () => new Map(),
     periodLoader: async () => ({}),
     flagsLoader: async () => new Map(),
     models: { Standard: { find: (filter) => chain(standards.filter((row) => !filter._id || filter._id.$in.includes(row._id))) } },

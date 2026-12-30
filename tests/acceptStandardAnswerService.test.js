@@ -72,9 +72,11 @@ const makeService = ({
         access: [],
         refresh: [],
         mastery: [],
+        settled: [],
         attemptQuery: null
     };
     const service = createAcceptStandardAnswerService({
+        settle: async (payload) => { calls.settled.push(payload); },
         models: {
             Standard: {
                 findOne: () => leanQuery(standardFound ? { _id: STANDARD } : null),

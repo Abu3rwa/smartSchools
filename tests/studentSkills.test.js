@@ -59,7 +59,8 @@ const build = ({ rows = [], assignments = [], entries = [], sessions = [], overr
         policyLoader: async () => ({ levelCount: 4, meetsPercent: 80, developingPercent: 50, ...policy }),
         teachingStatusLoader: async () => ({ basic: { standardsPeriod: 'semester' }, ...teachingStatus }),
         skillpathLoader: async () => practice,
-        periodLoader: async () => ({ includes: period })
+        periodLoader: async () => ({ includes: period }),
+        passLoader: async () => new Map()
     });
     const run = (extra = {}) => service.getMySkills({
         schoolId: SCHOOL, student: { _id: STUDENT, currentClass: CLASS }, academicYear: YEAR, now: NOW, ...extra
