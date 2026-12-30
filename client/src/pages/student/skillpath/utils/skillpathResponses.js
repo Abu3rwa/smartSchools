@@ -28,6 +28,9 @@ export const moveItem = (list, from, to) => {
   return next;
 };
 
+/** The matched rows of an answer, as a Map of left -> right. Cleared rows are left out. */
+export const matchSelections = (answer) => new Map(Object.entries(answer || {}).filter(([, right]) => clean(right)));
+
 export const matchingComplete = (lefts, selections) => rows(lefts).length > 0
   && lefts.every((left) => clean(selections?.[left]));
 

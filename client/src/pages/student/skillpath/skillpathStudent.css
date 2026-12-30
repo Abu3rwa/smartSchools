@@ -245,7 +245,7 @@
 .skp-asks__right { color: var(--skp-green-ink); font-weight: 700; text-align: center; }
 
 /* Question page */
-.skp-pairs { display: flex; flex-direction: column; gap: 10px; }
+.skp-pairs { position: relative; display: flex; flex-direction: column; gap: 10px; }
 .sp-page .skp-help { color: var(--sp-muted); font-weight: 600; }
 
 .sp-page .skp-field {
@@ -263,6 +263,12 @@
 }
 .skp-write { display: grid; gap: 8px; }
 .skp-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 12px; font-weight: 600; overflow-wrap: anywhere; }
+/* The other row that a swap changed, for a moment. */
+.skp-pair.is-moved { border-radius: 16px; color: #451a03; background: #fef3c7; box-shadow: 0 0 0 4px #fef3c7, 0 0 0 6px #d97706; }
+.skp-live { position: absolute; inline-size: 1px; block-size: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) {
+  .skp-pair { transition: background-color 0.3s, box-shadow 0.3s; }
+}
 
 .skp-order { display: grid; gap: 10px; margin: 8px 0 0; padding: 0; list-style: none; }
 .skp-order li {

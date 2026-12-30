@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { pickMatch } from "../../../../utils/matchSwap.js";
 import {
   answerIsReady,
   emptyAnswer,
@@ -9,6 +10,7 @@ import {
   encodeMultiSelectResponse,
   encodeOrderingResponse,
   expectedTextFor,
+  matchSelections,
   matchingComplete,
   moveItem,
   normalizeWireType,
@@ -82,4 +84,11 @@ test("each kind of question starts empty, waits until it is filled in, and is se
   assert.equal(answerIsReady({ type: "mcq" }, emptyAnswer({ type: "mcq" })), false);
   assert.equal(answerIsReady({ type: "multiple_select" }, []), false);
   assert.equal(encodeAnswer({ type: "fill_blank" }, "  went "), "went");
+});
+
+test("matched rows leave out cleared ones, and a swap keeps the wire format in question order", () => {
+  assert.deepEqual([...matchSelections({ run: "runs", jump: "" })], [["run", "runs"]]);
+  assert.equal(matchSelections("").size, 0);
+  const swapped = Object.fromEntries(pickMatch(matchSelections({ enjoy: "jumps", jump: "enjoys" }), "jump", "jumps"));
+  assert.equal(encodeMatchingResponse(["enjoy", "jump"], swapped), "enjoy::enjoys|jump::jumps");
 });

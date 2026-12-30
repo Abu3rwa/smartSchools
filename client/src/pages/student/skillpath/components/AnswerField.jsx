@@ -1,11 +1,50 @@
 import { useId } from "react";
+import useMatchSwap from "../../../../components/assessment/useMatchSwap";
 import ChoiceList from "../../../../components/student/question/ChoiceList";
 import { StatusIcon } from "./statusLook";
-import { moveItem, normalizeWireType } from "../utils/skillpathResponses";
+import { matchSelections, moveItem, normalizeWireType } from "../utils/skillpathResponses";
 
 // Short answers sit two in a row; one long answer gives every answer a full row.
 const SHORT = 32;
 const areShort = (options) => options.every((option) => String(option.text).length <= SHORT);
+
+/** Every match stays open. Picking one that another row has swaps the two, as in practice and live lessons. */
+const MatchField = ({ item, answer, onChange, tone, t }) => {
+  const labelId = useId();
+  const lefts = item.matchingLefts || [];
+  const rights = [...new Set(item.matchingRights || [])];
+  const selections = matchSelections(answer);
+  const swap = useMatchSwap({
+    selections,
+    // Two words may share one match, and then nothing is swapped.
+    canRepeat: rights.length < lefts.length,
+    onChange: (next) => onChange(Object.fromEntries(next)),
+    describe: (left, right) => (right ? t("play.matchNow", { left, right }) : t("play.matchEmpty", { left }))
+  });
+  return (
+    <div className={`skp-pairs${tone}`} role="group" aria-labelledby={labelId}>
+      <p id={labelId} className="skp-help">{t("play.matchHelp")}</p>
+      {lefts.map((left) => (
+        <div key={left} className={`skp-pair${swap.isMoved(left) ? " is-moved" : ""}`}>
+          <span dir="auto">{left}</span>
+          <select
+            className="skp-field"
+            value={selections.get(left) || ""}
+            aria-label={t("play.matchFor", { left })}
+            {...swap.selectProps(left)}
+          >
+            <option value="">{t("play.matchChoose")}</option>
+            {rights.map((right) => {
+              const holder = right === selections.get(left) ? undefined : swap.usedBy(right, left);
+              return <option key={right} value={right}>{holder === undefined ? right : t("play.matchUsed", { right, left: holder })}</option>;
+            })}
+          </select>
+        </div>
+      ))}
+      <p className="skp-live" aria-live="polite">{swap.message}</p>
+    </div>
+  );
+};
 
 /**
  * One question's answer, whatever kind it is. Everything works by tap and by
@@ -37,28 +76,7 @@ const AnswerField = ({ item, answer, onChange, marks = {}, state = "", t }) => {
     );
   }
 
-  if (type === "matching") {
-    const rights = [...new Set(item.matchingRights || [])];
-    return (
-      <div className={`skp-pairs${tone}`} role="group" aria-labelledby={labelId}>
-        <p id={labelId} className="skp-help">{t("play.matchHelp")}</p>
-        {(item.matchingLefts || []).map((left) => (
-          <div key={left} className="skp-pair">
-            <span dir="auto">{left}</span>
-            <select
-              className="skp-field"
-              value={answer[left] || ""}
-              aria-label={t("play.matchFor", { left })}
-              onChange={(event) => onChange({ ...answer, [left]: event.target.value })}
-            >
-              <option value="">{t("play.matchChoose")}</option>
-              {rights.map((right) => <option key={right} value={right}>{right}</option>)}
-            </select>
-          </div>
-        ))}
-      </div>
-    );
-  }
+  if (type === "matching") return <MatchField item={item} answer={answer} onChange={onChange} tone={tone} t={t} />;
 
   if (type === "ordering") {
     const textOf = new Map((item.orderingItems || []).map((entry) => [entry.id, entry.text]));
