@@ -1,6 +1,10 @@
 /** Pages that moved, so a shortcut saved under the old address keeps working. */
 const MOVED_PATHS = {
-    '/portal/practice/sb-results': '/portal/my-results'
+    '/portal/practice/sb-results': '/portal/my-results',
+    '/portal/behavior': '/portal/student-growth',
+    '/portal/plp/logger': '/portal/student-growth',
+    // Students still have this page, so it moves only for people who lost it.
+    '/portal/plp': '/portal/student-growth'
 };
 
 export const getShortcutsStorageKey = (user) => (
@@ -21,7 +25,7 @@ export const normalizeShortcutPaths = ({
     const seen = new Set();
     for (const value of rawPaths) {
         const savedPath = String(value || '').trim();
-        const path = MOVED_PATHS[savedPath] || savedPath;
+        const path = availablePaths.has(savedPath) ? savedPath : MOVED_PATHS[savedPath] || savedPath;
         if (!path || seen.has(path) || !availablePaths.has(path)) continue;
         seen.add(path);
         normalized.push(path);

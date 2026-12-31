@@ -5,7 +5,7 @@ import { getTeacherAssignments, getTeacherClassIds, resolveTeacherProfile } from
 import { resolveRequestedAcademicYear } from '../../utils/academicYear.js';
 import { canManageBehaviorAdmin } from '../behavior/accessService.js';
 import { isBehaviorSystemEnabled } from '../behavior/settingsService.js';
-import { getTeacherHomeroomClassIds } from '../plpAccessService.js';
+import { getTeacherHomeroomClassIds, isHomeroomSubject } from '../plpAccessService.js';
 
 // Who may see and write what in Student growth. Every other file here asks
 // this one, so the page never has a second set of rules:
@@ -71,9 +71,10 @@ const loadScope = async (req) => {
     ]);
     const subjectIds = [...new Set(classes.flatMap((row) => (row.subjects || []).map((entry) => toId(entry.subject))))];
     const subjects = subjectIds.length
-        ? await Subject.find({ _id: { $in: subjectIds }, school: req.schoolId }).select('name').lean()
+        ? await Subject.find({ _id: { $in: subjectIds }, school: req.schoolId }).select('name code').lean()
         : [];
-    const subjectNames = new Map(subjects.map((row) => [toId(row), row.name]));
+    // Homeroom is a timetable subject with no skills, so it never takes a goal.
+    const subjectNames = new Map(subjects.filter((row) => !isHomeroomSubject(row)).map((row) => [toId(row), row.name]));
 
     return {
         academicYear,

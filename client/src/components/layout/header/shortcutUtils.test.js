@@ -19,3 +19,12 @@ test('old and new results addresses give one shortcut', () => {
 test('a page the user cannot open is still left out', () => {
     assert.deepEqual(normalize(['/portal/unknown', '/portal/my-grades']), ['/portal/my-grades']);
 });
+
+test('old Behavior, PLP and Observation Log shortcuts give staff one Student growth shortcut', () => {
+    const saved = { rawPaths: ['/portal/behavior', '/portal/plp', '/portal/plp/logger'], maxShortcuts: 5 };
+    assert.deepEqual(
+        normalizeShortcutPaths({ ...saved, availablePaths: new Set(['/portal/student-growth']) }),
+        ['/portal/student-growth'],
+    );
+    assert.deepEqual(normalizeShortcutPaths({ ...saved, availablePaths: new Set(['/portal/plp']) }), ['/portal/plp']);
+});

@@ -92,6 +92,8 @@ test('the next step is the most urgent one', () => {
     assert.equal(nextStepOf({ classroom: { level: 'subject' } }).key, 'add_academic');
     assert.equal(nextStepOf({ classroom: full, goals: [{ kind: 'character' }, { kind: 'academic' }] }).key, 'none');
     assert.equal(nextStepOf({ classroom: full, problems: [{}], work: [{ step: 'late' }] }).key, 'problem');
+    // The oldest date is the one to act on.
+    assert.equal(nextStepOf({ classroom: full, problems: [{ followUpDate: '2027-01-02' }, {}, { followUpDate: '2026-12-30' }] }).at, '2026-12-30');
 });
 
 test('a pattern needs three problems and names what they share', () => {

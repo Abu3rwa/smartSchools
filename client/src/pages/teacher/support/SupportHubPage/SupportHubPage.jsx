@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   HiOutlineArrowLeft,
   HiOutlineArrowRight,
@@ -70,8 +71,12 @@ const SupportHubPage = () => {
   const [attention, setAttention] = useState(null);
   const [attentionFailed, setAttentionFailed] = useState(false);
 
-  const [openCaseId, setOpenCaseId] = useState("");
-  const [createOpen, setCreateOpen] = useState(false);
+  // Student growth opens this page on one case, or on a new case with its notes.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [openCaseId, setOpenCaseId] = useState(location.state?.openCase || "");
+  const [newCase, setNewCase] = useState(location.state?.newCase || null);
+  const [createOpen, setCreateOpen] = useState(Boolean(newCase));
   const requestSeq = useRef(0);
 
   const loadClasses = useCallback(async () => {
@@ -92,6 +97,12 @@ const SupportHubPage = () => {
   }, [dispatch]);
 
   useEffect(() => { loadClasses(); }, [loadClasses]);
+
+  const cameWithState = Boolean(location.state);
+  useEffect(() => {
+    // A refresh must not open the same form again.
+    if (cameWithState) navigate(location.pathname, { replace: true, state: null });
+  }, [cameWithState, location.pathname, navigate]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setQuery(search.trim()), 400);
@@ -167,6 +178,7 @@ const SupportHubPage = () => {
 
   const openCreated = (created) => {
     setCreateOpen(false);
+    setNewCase(null);
     if (created?.id) {
       setTab("cases");
       setOpenCaseId(created.id);
@@ -497,10 +509,11 @@ const SupportHubPage = () => {
       )}
       {tab === "reports" && <ReportsPanel classes={classes} />}
 
-      {createOpen && (
+      {createOpen && classes.length > 0 && (
         <CreateCaseDialog
           classes={classes}
-          onClose={() => setCreateOpen(false)}
+          initial={newCase}
+          onClose={() => { setCreateOpen(false); setNewCase(null); }}
           onCreated={openCreated}
         />
       )}

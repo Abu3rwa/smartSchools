@@ -96,7 +96,10 @@ export const getFollowUp = async ({ req, classId = '' }) => {
 
 /** One next step for each student: the most urgent thing first. */
 export const nextStepOf = ({ work = [], problems = [], goals = [], noteCount = 0, classroom }) => {
-    if (problems.length > 0) return { key: 'problem', at: problems[0].followUpDate || null };
+    if (problems.length > 0) {
+        const dates = problems.map((row) => row.followUpDate).filter(Boolean).sort((a, b) => new Date(a) - new Date(b));
+        return { key: 'problem', at: dates[0] || null };
+    }
     if (work.length > 0) return { key: work[0].step, at: work[0].at, goalId: work[0].goalId };
     const hasKind = (kind) => goals.some((goal) => goal.kind === kind);
     if (classroom.level === 'full' && !hasKind('character')) return { key: noteCount === 0 ? 'first_note' : 'add_character' };

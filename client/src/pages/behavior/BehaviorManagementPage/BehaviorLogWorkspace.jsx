@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { HiOutlinePlus, HiOutlineClipboardList } from 'react-icons/hi';
+import { Link } from 'react-router-dom';
+import { HiOutlinePlus } from 'react-icons/hi';
 import { behaviorLogApi, behaviorError } from './behaviorLogApi';
-import BehaviorRecordForm from './BehaviorRecordForm';
 import BehaviorRecordDetail from './BehaviorRecordDetail';
 import ConsequencesWorkspace from './consequences/ConsequencesWorkspace';
 import { IncidentDetail } from './consequences/IncidentLedgerPanel';
 import './behaviorLog.css';
 
-export default function BehaviorLogWorkspace({ user, settings }) {
+export default function BehaviorLogWorkspace({ user, settings, cases, recordLink }) {
     const { t, i18n } = useTranslation('behaviorConsequences');
     const [roster, setRoster] = useState([]);
     const [catalog, setCatalog] = useState(null);
@@ -25,10 +25,8 @@ export default function BehaviorLogWorkspace({ user, settings }) {
         offset: 0
     });
     const [reload, setReload] = useState(0);
-    const [recording, setRecording] = useState(false);
     const [selected, setSelected] = useState(null);
     const [formalId, setFormalId] = useState(null);
-    const [advanced, setAdvanced] = useState(false);
     const refresh = useCallback(() => {
         setLoading(true);
         setError('');
@@ -118,36 +116,16 @@ export default function BehaviorLogWorkspace({ user, settings }) {
     };
     return (
         <div className="bl-workspace" dir={i18n.dir()}>
-            <header className="bl-header">
-                <h1>{t('behaviorLog.title')}</h1>
-                <div className="bl-actions">
-                    <button
-                        type="button"
-                        onClick={() => setAdvanced(!advanced)}
-                    >
-                        <HiOutlineClipboardList />
-                        {advanced
-                            ? t('behaviorLog.backLog')
-                            : t('behaviorLog.advanced')}
-                    </button>
-                    {!advanced && (
-                        <button
-                            className="bl-primary"
-                            type="button"
-                            disabled={
-                                !catalog ||
-                                !roster.length ||
-                                Boolean(rosterError)
-                            }
-                            onClick={() => setRecording(true)}
-                        >
-                            <HiOutlinePlus />
-                            {t('behaviorLog.record')}
-                        </button>
-                    )}
-                </div>
-            </header>
-            {advanced ? (
+            {!cases && (
+                <header className="bl-header">
+                    <h2>{t('behaviorLog.title')}</h2>
+                    <Link className="sg-button is-main" to={recordLink}>
+                        <HiOutlinePlus />
+                        {t('behaviorLog.record')}
+                    </Link>
+                </header>
+            )}
+            {cases ? (
                 <ConsequencesWorkspace
                     students={roster.map((row) => ({
                         _id: row.id,
@@ -395,18 +373,6 @@ export default function BehaviorLogWorkspace({ user, settings }) {
                         </nav>
                     )}
                 </>
-            )}
-            {recording && (
-                <BehaviorRecordForm
-                    students={roster}
-                    catalog={catalog}
-                    onClose={() => setRecording(false)}
-                    onSaved={(entry) => {
-                        setRecording(false);
-                        setSelected(entry);
-                        refresh();
-                    }}
-                />
             )}
             {selected && (
                 <BehaviorRecordDetail

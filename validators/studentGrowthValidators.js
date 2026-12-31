@@ -34,6 +34,13 @@ export const noteBodySchema = z.object({
     requestKey
 }).refine((body) => body.kind === 'problem' || body.text.length > 0, { path: ['text'], message: 'Write the note first.' });
 
+export const noteParamSchema = z.object({ noteId: id });
+export const confirmNoteBodySchema = z.object({ traitId: id.nullish(), academicYear });
+export const draftBodySchema = z.object({
+    classId: id, academicYear,
+    text: z.string().trim().min(1, 'Write the note first.').max(1000, 'Keep the note to 1,000 characters or fewer.')
+});
+
 export const giveGoalBodySchema = z.object({
     classId: id,
     studentIds: z.array(id).min(1, 'Choose at least one student.').max(60),

@@ -44,10 +44,9 @@ export const SHORTCUT_CANDIDATES = [
     { path: '/portal/sbr/config', labelKey: 'sbrConfig', roles: ['admin'], permissions: [PERMISSIONS.MANAGE_SBR_SCALES], section: 'admin' },
     { path: '/portal/timetable', labelKey: 'timetable', roles: ['admin', 'teacher', 'department_principal'], section: 'operations' },
     {
-        path: '/portal/behavior',
-        labelKey: 'behaviorManagement',
+        path: '/portal/student-growth',
+        labelKey: 'studentGrowth',
         roles: ['admin', 'department_principal', 'teacher'],
-        permissions: [PERMISSIONS.MANAGE_BEHAVIOR, PERMISSIONS.VIEW_BEHAVIOR],
         section: 'support'
     },
     { path: '/portal/teachers', labelKey: 'teachers', roles: ['admin', 'department_principal'], section: 'admin' },
@@ -64,7 +63,7 @@ export const SHORTCUT_CANDIDATES = [
     { path: '/portal/my-results', labelKey: 'sbResults', roles: ['student'], section: 'learning' },
     { path: '/portal/reading', labelKey: 'reading', roles: ['student'], feature: 'readingAssistant', section: 'learning' },
     { path: '/portal/revision', labelKey: 'revisionPlans', roles: ['admin'], feature: 'revisionPlanning', section: 'support' },
-    { path: '/portal/plp', labelKey: 'plp', roles: ['admin', 'teacher', 'department_principal', 'student'], section: 'support' },
+    { path: '/portal/plp', labelKey: 'plp', roles: ['student'], section: 'support' },
     { path: '/portal/attendance', labelKey: 'attendance', roles: ['admin', 'department_principal'], section: 'operations' },
     { path: '/portal/notifications', labelKey: 'notifications', roles: ['admin', 'teacher', 'department_principal', 'staff'], section: 'overview' },
     {

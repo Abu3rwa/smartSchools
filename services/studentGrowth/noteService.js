@@ -315,6 +315,35 @@ export const saveNote = async ({ req, payload }) => {
     return { id: toId(note), entryId: entry?.id || null };
 };
 
+/**
+ * A teacher agrees with the trait the AI suggested, or chooses another one.
+ * Only the teacher who wrote the note, or an admin, decides.
+ */
+export const confirmNote = async ({ req, noteId, traitId }) => {
+    const scope = await getGrowthScope(req);
+    const note = await PlpEvidence.findOne({
+        _id: noteId, school: req.schoolId, reviewStatus: 'needs_review',
+        ...(scope.isAdmin ? {} : { teacher: req.user._id })
+    });
+    if (!note) throw growthError(404, 'This note was already checked.', 'NOTE_CHECKED');
+    const record = await PlpStudentRecord.findOne({ _id: note.plpRecord, school: req.schoolId });
+    if (!record) throw growthError(404, 'The PLP record was not found.', 'RECORD_NOT_FOUND');
+    if (record.status === 'locked') throw growthError(400, 'This PLP record is locked.', 'RECORD_LOCKED');
+    const trait = await findTrait(req.schoolId, traitId);
+    const before = { traitId: note.traitId, countedInScore: note.countedInScore };
+    note.traitId = trait?._id || null;
+    note.taggedTraits = trait ? [trait.code] : [];
+    note.reviewStatus = 'confirmed';
+    note.countedInScore = noteAddsPoints(note.type);
+    await note.save();
+    await applyNoteChange({ schoolId: req.schoolId, record, before, after: note });
+    await writePlpAudit({
+        school: req.schoolId, actor: req.user._id, action: 'evidence_updated',
+        targetType: 'PlpEvidence', targetId: note._id, meta: { recordId: record._id, confirmed: true }
+    });
+    return { id: toId(note) };
+};
+
 export const problemTitle = (category) => categoryByKey(category)?.label || 'Other';
 
 /** Class names for a list that spans classes. */

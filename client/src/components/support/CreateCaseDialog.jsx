@@ -17,15 +17,17 @@ const contactFromStudent = (student) => {
   })).filter((row) => row.name || row.email);
 };
 
-const CreateCaseDialog = ({ classes, onClose, onCreated }) => {
+const CreateCaseDialog = ({ classes, initial, onClose, onCreated }) => {
   const { t } = useTranslation("support");
-  const [classId, setClassId] = useState(classes[0]?.id || "");
+  const [classId, setClassId] = useState(
+    () => classes.find((row) => row.id === initial?.classId)?.id || classes[0]?.id || "",
+  );
   const [students, setStudents] = useState([]);
   const [scope, setScope] = useState(null);
-  const [studentId, setStudentId] = useState("");
+  const [studentId, setStudentId] = useState(initial?.studentId || "");
   const [subjectIds, setSubjectIds] = useState([]);
   const [severity, setSeverity] = useState("support");
-  const [concernNote, setConcernNote] = useState("");
+  const [concernNote, setConcernNote] = useState(initial?.note || "");
   const [participantIds, setParticipantIds] = useState([]);
   const [contacts, setContacts] = useState([]);
   const [loading, setLoading] = useState(false);

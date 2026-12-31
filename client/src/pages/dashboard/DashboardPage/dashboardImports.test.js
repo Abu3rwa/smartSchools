@@ -72,12 +72,24 @@ test('the student dashboard loads no charts and no other role dashboard', () => 
   assert.deepEqual(chartPackages(student), []);
 });
 
-test('the PLP page loads no tab until it is opened', () => {
+test('the PLP page loads the student page only when it is opened', () => {
   const hub = loadedWith(page('plp/PlpHubPage.jsx'));
-  const tabs = ['PlpTeacherClassboardPage', 'PlpAwardsPage', 'PlpSupervisorDashboard', 'PlpAdminConfigPage', 'PlpSupervisorAssignmentsPage'].map((tab) => `plp/${tab}`);
-  for (const tab of [...tabs, 'student/plp/StudentPlpPage/StudentPlpPage']) {
+  const file = page('student/plp/StudentPlpPage/StudentPlpPage.jsx');
+  assert.ok(isFile(file));
+  assert.ok(!hub.files.has(file));
+});
+
+// The staff tabs of the PLP page are now tabs of Student growth.
+test('the Student growth page loads no tab until it is opened', () => {
+  const growth = loadedWith(page('studentGrowth/StudentGrowthPage.jsx'));
+  const tabs = [
+    ...['WriteTab', 'FollowUpTab', 'StudentsTab', 'StudentView', 'SuggestedGoals', 'AwardsTab', 'SettingsTab'].map((tab) => `studentGrowth/${tab}`),
+    'plp/PlpTeacherClassboardPage', 'plp/PlpSupervisorDashboard', 'plp/PlpAdminConfigPage', 'plp/PlpSupervisorAssignmentsPage',
+    'behavior/BehaviorManagementPage/BehaviorLogWorkspace'
+  ];
+  for (const tab of tabs) {
     const file = page(`${tab}.jsx`);
     assert.ok(isFile(file), tab);
-    assert.ok(!hub.files.has(file), `${tab} must stay lazy`);
+    assert.ok(!growth.files.has(file), `${tab} must stay lazy`);
   }
 });

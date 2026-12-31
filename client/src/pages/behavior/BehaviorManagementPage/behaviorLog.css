@@ -1,7 +1,7 @@
 .bl-workspace, .bl-dialog { color: var(--text-primary, #20252b); font-size: 14px; }
 .bl-workspace { max-width: 1200px; margin-inline: auto; }
 .bl-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-block-end: 16px; }
-.bl-header h1 { font-size: 25px; line-height: 1.2; margin: 0; letter-spacing: -.5px; }
+.bl-header h2 { font-size: 25px; line-height: 1.2; margin: 0; letter-spacing: -.5px; }
 .bl-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .bl-workspace button, .bl-dialog button { min-height: 44px; padding: 9px 13px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--border-color, #d8dde2); border-radius: 9px; background: var(--bg-card, white); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 .bl-workspace button:disabled, .bl-dialog button:disabled { cursor: not-allowed; opacity: .55; }
@@ -47,7 +47,7 @@
 .bl-dialog p { line-height: 1.65; }
 .bl-workspace > nav { padding-block: 14px; justify-content: space-between; }
 @media (max-width: 650px) {
-    .bl-header h1 { font-size: 22px; }
+    .bl-header h2 { font-size: 22px; }
     .bl-header > .bl-actions { width: 100%; }
     .bl-header > .bl-actions button { flex: 1; font-size: 12px; padding-inline: 7px; }
     .bl-filters { display: flex; gap: 8px; overflow-x: auto; padding-block-end: 8px; }

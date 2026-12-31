@@ -5,8 +5,9 @@ import { requireSchoolContext } from '../middleware/tenantIsolation.js';
 import { canManageBehaviorAdmin } from '../services/behavior/accessService.js';
 import { listPlaces, savePlaces } from '../services/behavior/placesService.js';
 import { decideAward, listAwards } from '../services/studentGrowth/awardService.js';
+import { readDraft } from '../services/studentGrowth/draftService.js';
 import { getGoalLevels, getSuggestedGoals, giveGoal } from '../services/studentGrowth/goalService.js';
-import { getWritePage, saveNote } from '../services/studentGrowth/noteService.js';
+import { confirmNote, getWritePage, saveNote } from '../services/studentGrowth/noteService.js';
 import { getClassTable, getFollowUp, getStudentPage } from '../services/studentGrowth/overviewService.js';
 import { getGrowthScope, growthError } from '../services/studentGrowth/scopeService.js';
 import { validateTeacherBehavior as validate } from '../validators/teacherBehaviorValidators.js';
@@ -15,8 +16,11 @@ import {
     awardBodySchema,
     awardsQuerySchema,
     classQuerySchema,
+    confirmNoteBodySchema,
+    draftBodySchema,
     giveGoalBodySchema,
     noteBodySchema,
+    noteParamSchema,
     placesBodySchema,
     studentParamSchema,
     suggestedGoalsQuerySchema
@@ -39,6 +43,10 @@ router.get('/write', validate({ querySchema: classQuerySchema }),
     respond((req) => getWritePage({ req, classId: req.query.classId })));
 router.post('/notes', validate({ bodySchema: noteBodySchema }),
     respond((req) => saveNote({ req, payload: req.body }), 201));
+router.post('/notes/read', validate({ bodySchema: draftBodySchema }),
+    respond((req) => readDraft({ req, classId: req.body.classId, text: req.body.text })));
+router.post('/notes/:noteId/confirm', validate({ paramsSchema: noteParamSchema, bodySchema: confirmNoteBodySchema }),
+    respond((req) => confirmNote({ req, noteId: req.params.noteId, traitId: req.body.traitId })));
 
 router.get('/follow-up', validate({ querySchema: anyClassQuerySchema }),
     respond((req) => getFollowUp({ req, classId: req.query.classId })));

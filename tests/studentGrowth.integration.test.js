@@ -20,7 +20,8 @@ import User from '../models/User.js';
 import { listPlaces, savePlaces } from '../services/behavior/placesService.js';
 import { decideAward, listAwards } from '../services/studentGrowth/awardService.js';
 import { getSuggestedGoals, giveGoal } from '../services/studentGrowth/goalService.js';
-import { getWritePage, listNotes, saveNote } from '../services/studentGrowth/noteService.js';
+import { readDraft } from '../services/studentGrowth/draftService.js';
+import { confirmNote, getWritePage, listNotes, saveNote } from '../services/studentGrowth/noteService.js';
 import { getClassTable, getFollowUp, getStudentPage } from '../services/studentGrowth/overviewService.js';
 import { getGrowthScope } from '../services/studentGrowth/scopeService.js';
 import { familyNoteFilter } from '../services/plpNoteRules.js';
@@ -167,6 +168,29 @@ test('Student growth against an isolated local MongoDB', { skip }, async (t) => 
             assert.equal(seen.filter((row) => row.kind === 'positive').length, 0);
             await assert.rejects(saveNote({ req: as('english'), payload: note({ classId: String(ids.r), studentId: String(ids.ruba) }) }), refused(403));
             await assert.rejects(saveNote({ req: as('homeroom'), payload: note({ studentId: String(ids.ruba) }) }), refused(400));
+        });
+
+        await t.test('a suggested trait counts only after its teacher agrees', async () => {
+            const { id: noteId } = await saveNote({ req: as('homeroom'), payload: note({ studentId: String(ids.hala), text: 'Tried a hard task.' }) });
+            await PlpEvidence.updateOne({ _id: noteId }, { reviewStatus: 'needs_review' });
+            await assert.rejects(confirmNote({ req: as('english'), noteId, traitId: String(ids.brave) }), refused(404));
+            await confirmNote({ req: as('homeroom'), noteId, traitId: String(ids.brave) });
+            const saved = await PlpEvidence.findById(noteId).lean();
+            assert.equal(String(saved.traitId), String(ids.brave));
+            assert.equal(saved.reviewStatus, 'confirmed');
+            await assert.rejects(confirmNote({ req: as('homeroom'), noteId, traitId: String(ids.kind) }), refused(404));
+            await PlpEvidence.deleteOne({ _id: noteId });
+        });
+
+        await t.test('reading a draft finds the students, saves nothing and stays inside the class', async () => {
+            const before = await PlpEvidence.countDocuments();
+            let sent;
+            const ai = { classifyObservation: async (text, traits, period, identity) => { sent = identity; return { structuredNote: 'Sami helped.', evidenceType: 'incident', traitId: ids.kind, confidence: 0.8, rationale: 'x' }; } };
+            const draft = await readDraft({ req: as('english'), classId: z, text: 'Sami helpd', ai });
+            assert.deepEqual([draft.text, draft.kind, draft.studentIds], ['Sami helped.', 'problem', [String(ids.sami)]]);
+            assert.equal(sent.name, 'Sami Test');
+            assert.equal(await PlpEvidence.countDocuments(), before);
+            await assert.rejects(readDraft({ req: as('english'), classId: String(ids.r), text: 'x', ai }), refused(403));
         });
 
         await t.test('goals reach each student once, and a subject teacher gives only their own', async () => {

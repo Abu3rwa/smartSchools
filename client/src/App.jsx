@@ -100,7 +100,6 @@ const SBRGenerationPage = lazy(() => import("./pages/sbr/SBRGenerationPage"));
 const SBRParentReportsPage = lazy(() => import("./pages/sbr/SBRParentReportsPage"));
 const SBRHubPage = lazy(() => import("./pages/sbr/SBRHubPage/SBRHubPage"));
 const AttendanceRemindersPage = lazy(() => import("./pages/admin/attendanceReminders/AttendanceRemindersPage"));
-const BehaviorManagementPage = lazy(() => import("./pages/behavior/BehaviorManagementPage"));
 const AdvancedReportGenerator = lazy(() => import("./pages/reports/AdvancedReportGenerator"));
 const ReportAnalytics = lazy(() => import("./pages/reports/ReportAnalytics"));
 const ReportTemplates = lazy(() => import("./pages/reports/ReportTemplates"));
@@ -222,14 +221,10 @@ const HRSettingsPage = lazy(() => import("./pages/hr/HRSettingsPage"));
 
 // PLP – Character Development
 const PlpHubPage = lazy(() => import("./pages/plp/PlpHubPage"));
-const PlpAdminConfigPage = lazy(() => import("./pages/plp/PlpAdminConfigPage"));
+const StudentGrowthPage = lazy(() => import("./pages/studentGrowth/StudentGrowthPage"));
 const PlpTeacherClassboardPage = lazy(() => import("./pages/plp/PlpTeacherClassboardPage"));
-const PlpObservationLoggerPage = lazy(() => import("./pages/plp/PlpObservationLoggerPage"));
 const PlpRecordDetailPage = lazy(() => import("./pages/plp/PlpRecordDetailPage"));
 const PlpStudentEvidencePage = lazy(() => import("./pages/plp/PlpStudentEvidencePage"));
-const PlpAwardsPage = lazy(() => import("./pages/plp/PlpAwardsPage"));
-const PlpSupervisorAssignmentsPage = lazy(() => import("./pages/plp/PlpSupervisorAssignmentsPage"));
-const PlpSupervisorDashboard = lazy(() => import("./pages/plp/PlpSupervisorDashboard"));
 
 const RouteLoadingFallback = ({ label }) => (
   <div className="loading-overlay" role="status" aria-live="polite">
@@ -924,7 +919,7 @@ function App() {
               path="behavior"
               element={
                 <RoleRoute roles={["admin", "department_principal", "teacher"]}>
-                  <BehaviorManagementPage />
+                  <Navigate to="/portal/student-growth?tab=follow-up" replace />
                 </RoleRoute>
               }
             />
@@ -2012,6 +2007,15 @@ function App() {
                 </RoleRoute>
               }
             />
+            {/* ─── Student growth: notes, behavior, PLP goals and awards for staff ─── */}
+            <Route
+              path="student-growth"
+              element={
+                <RoleRoute roles={["admin", "teacher", "department_principal"]}>
+                  <StudentGrowthPage />
+                </RoleRoute>
+              }
+            />
             {/* ─── PLP – Character Development ─── */}
             <Route
               path="plp"
@@ -2025,7 +2029,7 @@ function App() {
               path="plp/config"
               element={
                 <RoleRoute roles={["admin"]}>
-                  <Navigate to="/portal/plp?tab=config" replace />
+                  <Navigate to="/portal/student-growth?tab=settings&part=traits" replace />
                 </RoleRoute>
               }
             />
@@ -2049,7 +2053,7 @@ function App() {
               path="plp/logger"
               element={
                 <RoleRoute roles={["teacher", "admin"]}>
-                  <PlpObservationLoggerPage />
+                  <Navigate to="/portal/student-growth?tab=write" replace />
                 </RoleRoute>
               }
             />
@@ -2065,7 +2069,7 @@ function App() {
               path="plp/awards"
               element={
                 <RoleRoute roles={["admin", "teacher"]}>
-                  <Navigate to="/portal/plp?tab=awards" replace />
+                  <Navigate to="/portal/student-growth?tab=awards" replace />
                 </RoleRoute>
               }
             />
@@ -2073,7 +2077,7 @@ function App() {
               path="plp/supervisor-assignments"
               element={
                 <RoleRoute roles={["admin"]}>
-                  <Navigate to="/portal/plp?tab=assignments" replace />
+                  <Navigate to="/portal/student-growth?tab=settings&part=supervisors" replace />
                 </RoleRoute>
               }
             />
@@ -2081,7 +2085,7 @@ function App() {
               path="plp/supervisor"
               element={
                 <RoleRoute roles={["admin", "department_principal"]}>
-                  <Navigate to="/portal/plp?tab=supervisor" replace />
+                  <Navigate to="/portal/student-growth?tab=students&view=teachers" replace />
                 </RoleRoute>
               }
             />

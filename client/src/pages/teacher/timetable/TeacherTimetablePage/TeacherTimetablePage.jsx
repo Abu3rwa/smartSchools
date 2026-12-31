@@ -272,7 +272,7 @@ const TeacherTimetablePage = () => {
                     {nowSlot.status === 'in-class' && (
                         <div className="now-actions">
                             {nowSlot.captureOpen ? (
-                                <Link className="btn btn-primary" to="/portal/plp/logger">
+                                <Link className="btn btn-primary" to="/portal/student-growth?tab=write">
                                     <HiOutlinePencilAlt size={16} />
                                     Log observation
                                 </Link>

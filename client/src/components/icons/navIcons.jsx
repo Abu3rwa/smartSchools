@@ -267,6 +267,15 @@ export const NavClock = (props) => (
   </Svg>
 );
 
+export const NavSprout = (props) => (
+  <Svg {...props}>
+    <path d="M12 20.5v-9" />
+    <path d="M12 13.5c0-4 2.6-6.5 7.5-6.5 0 4.4-2.8 6.5-7.5 6.5Z" />
+    <path d="M12 11.5C12 7.8 9.6 5 4.5 5c0 4.6 3 6.5 7.5 6.5Z" />
+    <path d="M7.5 20.5h9" />
+  </Svg>
+);
+
 export const NavSmile = (props) => (
   <Svg {...props}>
     <circle cx="12" cy="12" r="8.5" />

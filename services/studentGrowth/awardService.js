@@ -39,7 +39,7 @@ const loadTraitNotes = async ({ req, scope, classIds, traitId, studentId = null 
         traitId,
         type: { $ne: PROBLEM_NOTE_TYPE },
         reviewStatus: { $ne: 'needs_review' }
-    }).select('student createdAt').lean();
+    }).select('student createdAt note').lean();
 };
 
 const awardDto = (row) => ({
@@ -79,12 +79,12 @@ export const listAwards = async ({ req, traitId, range = 'year', classId = '' })
             .populate('student', 'firstName lastName').sort({ month: 1 }).lean()
     ]);
     const counts = new Map();
-    const lastAt = new Map();
+    const last = new Map();
     for (const note of notes) {
         if (!includes(note.createdAt)) continue;
         const id = toId(note.student);
         counts.set(id, (counts.get(id) || 0) + 1);
-        if (!lastAt.has(id) || note.createdAt > lastAt.get(id)) lastAt.set(id, note.createdAt);
+        if (!last.has(id) || note.createdAt > last.get(id).createdAt) last.set(id, note);
     }
     const classById = new Map(classes.map((row) => [row.id, row.name]));
     const awardsByStudent = new Map();
@@ -101,7 +101,8 @@ export const listAwards = async ({ req, traitId, range = 'year', classId = '' })
                 classId: toId(row.currentClass),
                 className: classById.get(toId(row.currentClass)) || '',
                 noteCount: counts.get(toId(row)) || 0,
-                lastNoteAt: lastAt.get(toId(row)) || null,
+                lastNoteAt: last.get(toId(row))?.createdAt || null,
+                lastNote: last.get(toId(row))?.note || '',
                 awards: awardsByStudent.get(toId(row)) || []
             }))
             .filter((row) => row.noteCount > 0 || row.awards.length > 0)

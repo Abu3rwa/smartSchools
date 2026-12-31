@@ -5,8 +5,7 @@ import {
     publishPlpMonthConfig, closePlpMonthConfig,
     fetchPlpCycles, createPlpCycle, updatePlpCycle, publishPlpCycle, closePlpCycle, deletePlpCycle,
     selectPlpCycles, selectPlpConfigs, selectPlpLoading, selectPlpError, clearPlpError,
-    fetchPlpTraits, createPlpTrait, updatePlpTrait, setPlpTraitActive, seedPlpTraits,
-    selectPlpTraits, selectPlpTraitLoading, selectPlpTraitError, clearPlpTraitError,
+    fetchPlpTraits, selectPlpTraits, selectPlpTraitError, clearPlpTraitError,
 } from '../../store/slices/plpSlice';
 import { selectCurrentAcademicYear } from '../../store/slices/uiSlice';
 import toast from 'react-hot-toast';
@@ -29,15 +28,6 @@ const blankCycle = {
     minEvidenceCount: 2,
 };
 
-const blankTrait = {
-    name: '',
-    code: '',
-    description: '',
-    month: '',
-    isActive: true,
-    displayOrder: 0,
-};
-
 export default function PlpAdminConfigPage() {
     const dispatch = useDispatch();
     const configs = useSelector(selectPlpConfigs);
@@ -47,15 +37,11 @@ export default function PlpAdminConfigPage() {
     const academicYear = useSelector(selectCurrentAcademicYear);
 
     const traits = useSelector(selectPlpTraits);
-    const traitLoading = useSelector(selectPlpTraitLoading);
     const traitError = useSelector(selectPlpTraitError);
 
     const [showModal, setShowModal] = useState(false);
     const [editConfigId, setEditConfigId] = useState(null);
-    const [editTraitId, setEditTraitId] = useState(null);
     const [form, setForm] = useState({ ...blank });
-    const [traitForm, setTraitForm] = useState({ name: '', month: '' });
-    const [showTraitModal, setShowTraitModal] = useState(false);
     const [showCycleModal, setShowCycleModal] = useState(false);
     const [editCycleId, setEditCycleId] = useState(null);
     const [cycleForm, setCycleForm] = useState({ ...blankCycle });
@@ -64,7 +50,7 @@ export default function PlpAdminConfigPage() {
     useEffect(() => { dispatch(fetchPlpCycles({ academicYear })); }, [dispatch, academicYear]);
     useEffect(() => { dispatch(fetchPlpTraits()); }, [dispatch]);
     useEffect(() => { if (error) { toast.error(error); dispatch(clearPlpError()); } }, [error, dispatch]);
-    useEffect(() => { if (traitError) { toast.error(traitError); dispatch(clearPlpTraitError()); } }, [traitError, dispatch]);;
+    useEffect(() => { if (traitError) { toast.error(traitError); dispatch(clearPlpTraitError()); } }, [traitError, dispatch]);
 
     const secondaryTraitOptions = traits.filter((t) => t.isActive);
     const traitById = new Map(traits.map((t) => [String(t._id), t]));
@@ -161,33 +147,6 @@ export default function PlpAdminConfigPage() {
         else toast.error(result.payload || 'Failed to delete Round');
     };
 
-    const openTrait = (trait = null) => {
-        setEditTraitId(trait?._id || null);
-        setTraitForm(trait ? { name: trait.name, month: trait.month || '' } : { name: '', month: '' });
-        setShowTraitModal(true);
-    };
-
-    const saveTrait = async () => {
-        if (!traitForm.name.trim()) { toast.error('Trait name is required'); return; }
-        if (!traitForm.month) { toast.error('Month is required'); return; }
-        const code = traitForm.name.trim().toUpperCase().replace(/\s+/g, '_');
-        const payload = { name: traitForm.name.trim(), code, month: Number(traitForm.month), isActive: true, displayOrder: 0 };
-        const action = editTraitId
-            ? await dispatch(updatePlpTrait({ id: editTraitId, data: payload }))
-            : await dispatch(createPlpTrait(payload));
-        if (!action.error) { setShowTraitModal(false); toast.success('Trait saved'); }
-    };
-
-    const toggleTraitActive = async (id, current) => {
-        const r = await dispatch(setPlpTraitActive({ id, isActive: !current }));
-        if (!r.error) toast.success(current ? 'Trait deactivated' : 'Trait activated');
-    };
-
-    const handleSeed = async () => {
-        const r = await dispatch(seedPlpTraits());
-        if (!r.error) toast.success('Starter traits seeded');
-    };
-
     return (
         <div className="plp-page">
             <div className="plp-header">
@@ -253,59 +212,6 @@ export default function PlpAdminConfigPage() {
                     </div>
                     );
                 })}
-            </div>
-
-            <div style={{ marginTop: 40, borderTop: '1px solid var(--border-color)', paddingTop: 28 }}>
-                <div className="plp-header" style={{ marginBottom: 12 }}>
-                    <h1>PLP – Character Trait Management</h1>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                        {traits.length === 0 && (
-                            <button className="btn btn-secondary" onClick={handleSeed} disabled={traitLoading}>
-                                {traitLoading ? 'Seeding…' : 'Seed Starter Traits'}
-                            </button>
-                        )}
-                        <button className="btn btn-primary" onClick={() => openTrait()}>+ New Trait</button>
-                    </div>
-                </div>
-                {traitLoading && <div className="plp-loading">Loading traits…</div>}
-                {traits.length === 0 && !traitLoading && (
-                    <div className="plp-empty">No traits configured yet. Seed starter traits or create a new one.</div>
-                )}
-                <div className="plp-section" style={{ marginTop: 0 }}>
-                    <table className="plp-table">
-                        <thead>
-                            <tr>
-                                <th>Order</th>
-                                <th>Name</th>
-                                <th>Code</th>
-                                <th>Month</th>
-                                <th>Status</th>
-                                <th style={{ textAlign: 'right' }}>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {sortedTraits.map((t) => (
-                                <tr key={t._id}>
-                                    <td>{t.displayOrder}</td>
-                                    <td>{t.name}</td>
-                                    <td><code>{t.code}</code></td>
-                                    <td>{t.month ? MONTHS[t.month - 1] : '—'}</td>
-                                    <td>
-                                        <span className={`plp-badge ${t.isActive ? 'plp-badge-published' : 'plp-badge-closed'}`}>
-                                            {t.isActive ? 'Active' : 'Inactive'}
-                                        </span>
-                                    </td>
-                                    <td style={{ textAlign: 'right' }}>
-                                        <button className="btn btn-secondary btn-sm" onClick={() => openTrait(t)}>Edit</button>
-                                        <button className={`btn btn-sm ${t.isActive ? 'btn-secondary' : 'btn-primary'}`} style={{ marginLeft: 4 }} onClick={() => toggleTraitActive(t._id, t.isActive)}>
-                                            {t.isActive ? 'Deactivate' : 'Activate'}
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
             </div>
 
             {showModal && (
@@ -391,33 +297,6 @@ export default function PlpAdminConfigPage() {
                         <div className="plp-modal-actions">
                             <button className="btn btn-secondary" onClick={() => setShowCycleModal(false)}>Cancel</button>
                             <button className="btn btn-primary" onClick={saveCycle}>Save Round</button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {showTraitModal && (
-                <div className="plp-modal-overlay" onClick={() => setShowTraitModal(false)}>
-                    <div className="plp-modal" onClick={(e) => e.stopPropagation()}>
-                        <h2>{editTraitId ? 'Edit' : 'New'} Character Trait</h2>
-                        <div className="plp-form-group">
-                            <label>Trait Name <span style={{ color: 'var(--error)' }}>*</span></label>
-                            <input
-                                value={traitForm.name}
-                                onChange={(e) => setTraitForm({ ...traitForm, name: e.target.value })}
-                                placeholder="e.g. Curiosity"
-                            />
-                        </div>
-                        <div className="plp-form-group">
-                            <label>Month <span style={{ color: 'var(--error)' }}>*</span></label>
-                            <select value={traitForm.month} onChange={(e) => setTraitForm({ ...traitForm, month: e.target.value })}>
-                                <option value="">Select month</option>
-                                {MONTHS.map((m, i) => <option key={i + 1} value={i + 1}>{m}</option>)}
-                            </select>
-                        </div>
-                        <div className="plp-modal-actions">
-                            <button className="btn btn-secondary" onClick={() => setShowTraitModal(false)}>Cancel</button>
-                            <button className="btn btn-primary" onClick={saveTrait}>Save</button>
                         </div>
                     </div>
                 </div>
