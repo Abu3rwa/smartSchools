@@ -104,22 +104,19 @@ const studentBehaviorSchema = new mongoose.Schema({
         index: true
     },
     
+    // The key of a place on the school's list (constants/behaviorPlaces.js,
+    // or one the school added in settings).
     location: {
         type: String,
-        enum: [
-            'classroom',
-            'hallway',
-            'cafeteria',
-            'playground',
-            'gym',
-            'library',
-            'bathroom',
-            'bus',
-            'parking_lot',
-            'office',
-            'auditorium',
-            'other'
-        ]
+        trim: true,
+        maxlength: [60, 'Location is too long']
+    },
+    
+    // The place's name on the day it was saved, so a later rename or a hidden
+    // place never changes an old note.
+    placeName: {
+        en: { type: String, trim: true, maxlength: 80 },
+        ar: { type: String, trim: true, maxlength: 80 }
     },
     
     locationDetails: {

@@ -13,7 +13,6 @@ import PlpTraitConfig from '../models/PlpTraitConfig.js';
 import PlpInteraction from '../models/PlpInteraction.js';
 import PlpEmailConsent from '../models/PlpEmailConsent.js';
 import PlpEmailDelivery from '../models/PlpEmailDelivery.js';
-import Notification from '../models/Notification.js';
 import { NOTIFICATION_TYPES } from '../constants/notificationTypes.js';
 import Student from '../models/Student.js';
 import Subject from '../models/Subject.js';
@@ -26,8 +25,10 @@ import {
     normalizeDestinationRecordIds,
 } from '../services/plpGoalCopyService.js';
 import { teacherSenderPolicy } from '../services/senderPolicy.js';
+import { familyNoteFilter } from '../services/plpNoteRules.js';
 import logger from '../utils/logger.js';
 import {
+    assertGoalWriteAccess,
     assertRecordAccess,
     assertTeacherRecordWriteAccess,
     getStudentProfileFromUser,
@@ -43,6 +44,7 @@ import {
     normalizePlpEmailLanguage,
 } from '../services/plpProgressEmailService.js';
 import { sendTransactionalEmail } from '../services/transactionalEmailService.js';
+import { queueTaskNotification } from '../services/plpTaskNotificationService.js';
 import plpAiService from '../services/plpAiService.js';
 import {
     collectPracticeCandidates,
@@ -167,63 +169,6 @@ const buildTeacherReviewQueueRecordFilter = async (req, statuses = ['in_progress
         throw Object.assign(new Error('Only teachers and admins can view PLP review queues'), { statusCode: 403 });
     }
     return filter;
-};
-
-const notifyStudentForTask = async ({ schoolId, task, type, subject, message, actorId, eventKey }) => {
-    const student = await Student.findOne({ school: schoolId, _id: task.student })
-        .select('_id user email studentEmail')
-        .lean();
-    if (!student?.user) return { status: 'skipped', reason: 'Student portal account is not linked' };
-    const recipientEmail = student?.email || student?.studentEmail || 'internal-notification@system.local';
-    if (eventKey && await Notification.exists({
-        school: schoolId,
-        recipient: student.user,
-        'metadata.eventKey': eventKey,
-    })) return { status: 'queued' };
-    await Notification.create({
-        school: schoolId,
-        recipient: student.user,
-        recipientEmail,
-        student: student._id,
-        type,
-        subject,
-        message,
-        channels: ['push'],
-        metadata: { source: 'plp_task', taskId: task._id, plpRecordId: task.plpRecord, eventKey },
-        createdBy: actorId,
-    });
-    return { status: 'queued' };
-};
-
-const queueTaskNotification = async ({ schoolId, task, type, subject, message, actorId, eventKey }) => {
-    const stableEventKey = eventKey || task.notificationEventKey || `${task._id}:${type}:${Date.now()}`;
-    task.notificationEventKey = stableEventKey;
-    try {
-        const result = await notifyStudentForTask({
-            schoolId,
-            task,
-            type,
-            subject,
-            message,
-            actorId,
-            eventKey: stableEventKey,
-        });
-        task.notificationStatus = result.status;
-        task.notificationError = result.reason || '';
-        task.notifiedAt = result.status === 'queued' ? new Date() : null;
-        await task.save();
-        return result;
-    } catch (error) {
-        logger.error('PLP task notification could not be queued', {
-            taskId: String(task._id),
-            error: error.message,
-        });
-        task.notificationStatus = 'failed';
-        task.notificationError = 'Notification could not be queued. Retry is available.';
-        task.notifiedAt = null;
-        await task.save();
-        return { status: 'failed', reason: task.notificationError };
-    }
 };
 
 const countWords = (text = '') => {
@@ -719,7 +664,7 @@ export const createGoal = asyncHandler(async (req, res) => {
         return res.status(400).json({ success: false, message: 'Record is locked' });
     }
 
-    await assertTeacherRecordWriteAccess(req.user, record);
+    await assertGoalWriteAccess(req.user, record, req.body);
 
     const {
         goalType,
@@ -792,7 +737,12 @@ export const updateGoal = asyncHandler(async (req, res) => {
         return res.status(400).json({ success: false, message: 'Record is locked' });
     }
 
-    await assertTeacherRecordWriteAccess(req.user, record);
+    await assertGoalWriteAccess(req.user, record, goal);
+    // A goal cannot be moved to a subject the teacher does not teach.
+    await assertGoalWriteAccess(req.user, record, {
+        goalType: req.body.goalType ?? goal.goalType,
+        linkedSubjectId: req.body.linkedSubjectId === undefined ? goal.linkedSubjectId : req.body.linkedSubjectId,
+    });
 
     const previousStatus = goal.status;
     const allowedUpdates = [
@@ -927,7 +877,7 @@ export const reviewGoalByTeacher = asyncHandler(async (req, res) => {
     if (record.status !== 'in_progress') {
         return res.status(400).json({ success: false, message: 'Only in-progress records can be reviewed' });
     }
-    await assertTeacherRecordWriteAccess(req.user, record);
+    await assertGoalWriteAccess(req.user, record, goal);
 
     const previousStatus = goal.status;
     goal.status = outcome === 'complete' ? 'completed' : 'active';
@@ -1279,7 +1229,7 @@ export const deleteGoal = asyncHandler(async (req, res) => {
     if (record.status !== 'in_progress') {
         return res.status(400).json({ success: false, message: 'Goals can only be deleted while the record is in progress' });
     }
-    await assertTeacherRecordWriteAccess(req.user, record);
+    await assertGoalWriteAccess(req.user, record, goal);
 
     const hasTasks = await PlpTask.exists({ school: req.user.school, plpGoal: goal._id });
     if (hasTasks) {
@@ -1441,7 +1391,7 @@ export const createTask = asyncHandler(async (req, res) => {
     if (record.status === 'locked') {
         return res.status(400).json({ success: false, message: 'Record is locked' });
     }
-    await assertTeacherRecordWriteAccess(req.user, record);
+    await assertGoalWriteAccess(req.user, record, goal);
 
     const { title, instructions, dueDate, completionEvidenceLinks, aiDraft } = req.body;
     if (!title && aiDraft !== true) {
@@ -1525,6 +1475,10 @@ export const createTask = asyncHandler(async (req, res) => {
     });
 });
 
+const loadTaskGoal = (task) => PlpGoal.findOne({ _id: task.plpGoal, school: task.school })
+    .select('goalType linkedSubjectId')
+    .lean();
+
 export const updateTask = asyncHandler(async (req, res) => {
     const { taskId } = req.params;
     const task = await PlpTask.findOne({ _id: taskId, school: req.user.school });
@@ -1539,7 +1493,7 @@ export const updateTask = asyncHandler(async (req, res) => {
     if (record.status === 'locked') {
         return res.status(400).json({ success: false, message: 'Record is locked' });
     }
-    await assertTeacherRecordWriteAccess(req.user, record);
+    await assertGoalWriteAccess(req.user, record, await loadTaskGoal(task));
 
     const previousStatus = task.status;
     const allowedUpdates = [
@@ -1602,7 +1556,7 @@ export const retryTaskNotification = asyncHandler(async (req, res) => {
     const record = await PlpStudentRecord.findOne({ _id: task.plpRecord, school: req.user.school })
         .select('_id school teacher class academicYear student status');
     if (!record) return res.status(404).json({ success: false, message: 'Record not found' });
-    await assertTeacherRecordWriteAccess(req.user, record);
+    await assertGoalWriteAccess(req.user, record, await loadTaskGoal(task));
 
     const isAssignment = task.status === 'assigned';
     const result = await queueTaskNotification({
@@ -1639,7 +1593,7 @@ export const deleteTask = asyncHandler(async (req, res) => {
     if (record.status === 'locked') {
         return res.status(400).json({ success: false, message: 'Record is locked' });
     }
-    await assertTeacherRecordWriteAccess(req.user, record);
+    await assertGoalWriteAccess(req.user, record, await loadTaskGoal(task));
 
     await PlpInteraction.deleteMany({ school: req.user.school, plpTask: task._id });
     await task.deleteOne();
@@ -1652,9 +1606,9 @@ const buildMyStudentRecordData = async ({ schoolId, studentProfile, record }) =>
         PlpEvidence.find({
             school: schoolId,
             plpRecord: record._id,
-            type: { $in: ['observation', 'positive_example', 'reflection'] },
+            ...familyNoteFilter(),
             reviewStatus: { $in: ['confirmed', null] },
-        }).populate('traitId', 'name code themeCode').sort({ createdAt: -1 }).lean(),
+        }).select('-originalNote -behaviorEntry -requestKey -aiRationale').populate('traitId', 'name code themeCode').sort({ createdAt: -1 }).lean(),
         PlpGoal.find({ school: schoolId, plpRecord: record._id }).sort({ createdAt: -1 }).lean(),
         PlpTask.find({ school: schoolId, student: studentProfile._id, plpRecord: record._id })
             .populate('assignedByTeacher', 'firstName lastName')
@@ -1851,7 +1805,7 @@ export const reviewTaskByTeacher = asyncHandler(async (req, res) => {
     if (record.status === 'locked') {
         return res.status(400).json({ success: false, message: 'Record is locked' });
     }
-    await assertTeacherRecordWriteAccess(req.user, record);
+    await assertGoalWriteAccess(req.user, record, await loadTaskGoal(task));
 
     const allowedStatuses = ['reviewed', 'completed', 'needs_revision', 'in_progress'];
     if (status && !allowedStatuses.includes(status)) {

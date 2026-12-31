@@ -62,6 +62,8 @@ const clamp = (value, min, max) => Math.min(Math.max(Number(value) || 0, min), m
 
 const sanitizePatch = (patch = {}) => {
     const next = { ...patch };
+    // Places are saved by placesService.js, which checks them.
+    delete next.places;
 
     if (next.counting) {
         next.counting = { ...next.counting };

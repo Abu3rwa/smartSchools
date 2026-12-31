@@ -69,6 +69,18 @@ const behaviorSettingsSchema = new mongoose.Schema({
         supportedLanguages: { type: [String], default: ['en', 'ar'] }
     },
 
+    // The school's own list of places. Empty means the starting list in
+    // constants/behaviorPlaces.js.
+    places: {
+        type: [new mongoose.Schema({
+            key: { type: String, required: true, trim: true, maxlength: 60 },
+            en: { type: String, required: true, trim: true, maxlength: 80 },
+            ar: { type: String, required: true, trim: true, maxlength: 80 },
+            isActive: { type: Boolean, default: true }
+        }, { _id: false })],
+        default: undefined
+    },
+
     substituteAccounts: {
         expiryEnabled: { type: Boolean, default: false },
         expiresAt: { type: Date, default: null }

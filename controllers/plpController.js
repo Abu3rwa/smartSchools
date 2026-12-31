@@ -7,7 +7,6 @@ import PlpTraitConfig from '../models/PlpTraitConfig.js';
 import PlpInteraction from '../models/PlpInteraction.js';
 import PlpGoal from '../models/PlpGoal.js';
 import PlpTask from '../models/PlpTask.js';
-import PlpCycle from '../models/PlpCycle.js';
 import SelCompetency from '../models/SelCompetency.js';
 import CharacterTheme from '../models/CharacterTheme.js';
 import Notification from '../models/Notification.js';
@@ -27,6 +26,22 @@ import { buildPlpReportModel } from '../services/plpReportModel.js';
 import { buildPlpReportHtml } from '../services/plpReportTemplate.js';
 import { collectPracticeCandidates } from '../services/plpPracticeLinkService.js';
 import { matchStudentsInText, rosterNames } from '../services/plpObservationCaptureService.js';
+import {
+    findOrCreateObservationRecord,
+    generateActivities,
+    resolveCycleById,
+    resolveCycleForDate,
+    resolveLevel,
+    resolveObservationRecordTheme,
+} from '../services/plpObservationRecordService.js';
+import {
+    applyNoteChange,
+    resolveMinEvidenceCount,
+    recomputeAwardCandidateForRecord,
+    normalizeThemeCode,
+    SCORE_SLOT_BY_ORDER,
+} from '../services/plpNoteScoreService.js';
+import { noteAddsPoints, noteVisibility, PROBLEM_NOTE_TYPE } from '../services/plpNoteRules.js';
 import { assertTeacherCanCaptureClass } from '../services/timetable/currentPeriodService.js';
 import logger from '../utils/logger.js';
 import { sendPrintableHtml, withPrintPageCss } from '../utils/printableHtml.js';
@@ -52,60 +67,6 @@ const THEME_TRAITS = {
     },
 };
 
-const ACTIVITY_TEMPLATES = {
-    confidence: {
-        emerging: [
-            'Journal: write three things that make you unique.',
-            'Pair-share: discuss a personal strength with a classmate.',
-            'Create a personal crest with symbols representing your values.',
-        ],
-        developing: [
-            'Lead a small group discussion on a topic of your choice.',
-            'Present one idea to the class without notes.',
-            'Interview a role model about their confidence journey.',
-        ],
-        strong: [
-            'Mentor a classmate in an area where you excel.',
-            'Design a short lesson on self-identity for younger students.',
-            'Reflect in writing: how has your confidence shaped your decisions this month?',
-        ],
-    },
-    hope: {
-        emerging: [
-            'Write about a challenge you overcame and what you learned.',
-            'Identify one person in your community you can support.',
-            'Track one positive thing per day for a week.',
-        ],
-        developing: [
-            'Lead a class gratitude circle.',
-            'Plan and carry out a small act of service.',
-            'Read and discuss a story of someone who turned hardship into strength.',
-        ],
-        strong: [
-            'Design a service project for your class or community.',
-            'Write a letter of encouragement to a struggling peer.',
-            'Facilitate a classroom discussion on resilience.',
-        ],
-    },
-    wisdom: {
-        emerging: [
-            'Ask three "why" questions about a topic this week.',
-            'Compare two different perspectives on a current event.',
-            'Create a mind map connecting a new concept to something you already know.',
-        ],
-        developing: [
-            'Debate a complex issue using evidence from multiple sources.',
-            'Design a decision-making framework for a real dilemma.',
-            'Lead a Socratic seminar with your peers.',
-        ],
-        strong: [
-            'Mentor classmates in critical thinking strategies.',
-            'Write a reflective essay on a moral decision you faced.',
-            'Create and teach a lesson connecting knowledge to real-life application.',
-        ],
-    },
-};
-
 const computeWeightedScore = (scores, weights) => {
     const w = weights || { coreTrait: 60, secondaryTrait1: 15, secondaryTrait2: 15, secondaryTrait3: 10 };
     const total = w.coreTrait + w.secondaryTrait1 + w.secondaryTrait2 + w.secondaryTrait3;
@@ -117,22 +78,9 @@ const computeWeightedScore = (scores, weights) => {
     return Math.round(raw * 10) / 10;
 };
 
-const resolveLevel = (weightedScore) => {
-    if (weightedScore >= 4) return 'strong';
-    if (weightedScore >= 2.5) return 'developing';
-    return 'emerging';
-};
-
-const generateActivities = (theme, level) => {
-    return (ACTIVITY_TEMPLATES[theme]?.[level] || []).slice(0, 3);
-};
-
-const SCORE_SLOT_BY_ORDER = ['coreTrait', 'secondaryTrait1', 'secondaryTrait2', 'secondaryTrait3'];
-const EVIDENCE_SCORE_DELTA = 1;
 const POSITIVE_EVIDENCE_TYPES = ['observation', 'positive_example', 'reflection'];
 const ALL_EVIDENCE_TYPES = ['observation', 'incident', 'positive_example', 'reflection'];
 
-const normalizeThemeCode = (value) => String(value || '').trim().toLowerCase();
 const normalizeTraitName = (value) => String(value || '')
     .trim()
     .replace(/\s+/g, ' ')
@@ -162,44 +110,6 @@ const proofreadEvidenceNote = async (value, identity = {}) => {
     if (!cleanInput) return '';
     const proofread = await plpAiService.proofreadObservationText(cleanInput, identity);
     return String(proofread || cleanInput).trim().slice(0, 1000);
-};
-
-const resolveScoreFieldFromThemeTraits = (themeTraits = [], traitId) => {
-    const idx = themeTraits.findIndex((trait) => String(trait._id) === String(traitId));
-    if (idx < 0 || idx >= SCORE_SLOT_BY_ORDER.length) return null;
-    return SCORE_SLOT_BY_ORDER[idx] || null;
-};
-
-const applyScoreDelta = ({ record, scoreField, delta }) => {
-    if (!record || !scoreField || !Number.isFinite(delta) || delta === 0) return false;
-    const current = Number(record?.scores?.[scoreField] || 0);
-    const next = Math.max(0, current + delta);
-    if (next === current) return false;
-    if (!record.scores) record.scores = {};
-    record.scores[scoreField] = next;
-    return true;
-};
-
-const recomputeRecordScores = ({ record, config }) => {
-    const weighted = computeCountBasedWeightedScore(record.scores || {}, config?.weights || { coreTrait: 60, secondaryTrait1: 15, secondaryTrait2: 15, secondaryTrait3: 10 });
-    const level = resolveLevel(weighted);
-    record.weightedScore = weighted;
-    record.level = level;
-    record.recommendedActivities = generateActivities(record.theme, level);
-};
-
-const getThemeTraits = async ({ schoolId, themeCode }) => {
-    const normalizedTheme = normalizeThemeCode(themeCode);
-    if (!normalizedTheme) return [];
-    return PlpTraitConfig.find({ school: schoolId, isActive: true, themeCode: normalizedTheme })
-        .select('_id displayOrder code')
-        .sort({ displayOrder: 1, code: 1 })
-        .lean();
-};
-
-const resolveMinEvidenceCount = (value) => {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : 2;
 };
 
 const normalizeMonthOrFallback = (value, fallback = null) => {
@@ -338,45 +248,6 @@ const buildRecordScoreFieldByTraitId = ({ record, activeTraits }) => {
     return map;
 };
 
-const countSpotlightTraitEvidenceForRecord = async ({ schoolId, recordId, spotlightTraitId }) => {
-    if (!spotlightTraitId) return 0;
-    return PlpEvidence.countDocuments({
-        school: schoolId,
-        plpRecord: recordId,
-        traitId: spotlightTraitId,
-    });
-};
-
-const recomputeAwardCandidateForRecord = async ({ record, config, schoolId }) => {
-    if (!record) return false;
-    const spotlightTraitId = config?.secondaryTrait || null;
-    if (!spotlightTraitId) {
-        record.awardCandidate = false;
-        return false;
-    }
-    const spotlightEvidenceCount = await countSpotlightTraitEvidenceForRecord({
-        schoolId,
-        recordId: record._id,
-        spotlightTraitId,
-    });
-    const eligible = spotlightEvidenceCount >= resolveMinEvidenceCount(config?.minEvidenceCount);
-    record.awardCandidate = eligible;
-    return eligible;
-};
-
-const computeCountBasedWeightedScore = (scores = {}, weights = {}) => {
-    const safeWeights = weights || { coreTrait: 60, secondaryTrait1: 15, secondaryTrait2: 15, secondaryTrait3: 10 };
-    const total = Number(safeWeights.coreTrait || 0) + Number(safeWeights.secondaryTrait1 || 0) + Number(safeWeights.secondaryTrait2 || 0) + Number(safeWeights.secondaryTrait3 || 0);
-    if (total <= 0) return 0;
-    const raw = (
-        Number(scores.coreTrait || 0) * Number(safeWeights.coreTrait || 0) +
-        Number(scores.secondaryTrait1 || 0) * Number(safeWeights.secondaryTrait1 || 0) +
-        Number(scores.secondaryTrait2 || 0) * Number(safeWeights.secondaryTrait2 || 0) +
-        Number(scores.secondaryTrait3 || 0) * Number(safeWeights.secondaryTrait3 || 0)
-    ) / total;
-    return Math.round(raw * 10) / 10;
-};
-
 const refreshAwardCandidatesForMonth = async ({ schoolId, academicYear, month, configOverride = null }) => {
     const filter = { school: schoolId, academicYear, month: Number(month) };
     const records = await PlpStudentRecord.find(filter).select('_id');
@@ -396,6 +267,7 @@ const refreshAwardCandidatesForMonth = async ({ schoolId, academicYear, month, c
                 school: schoolId,
                 plpRecord: { $in: recordIds },
                 traitId: spotlightTraitId,
+                type: { $ne: PROBLEM_NOTE_TYPE },
             },
         },
         { $group: { _id: '$plpRecord', count: { $sum: 1 } } },
@@ -1337,122 +1209,6 @@ const assertRecordWriteAccess = async (user, record) => {
     await assertRecordAccess(user, record);
 };
 
-const resolveCycleById = async ({ schoolId, academicYear, cycleId }) => {
-    if (!cycleId || !mongoose.isValidObjectId(cycleId)) return null;
-    return PlpCycle.findOne({
-        _id: cycleId,
-        school: schoolId,
-        academicYear,
-    }).select('_id title startDate endDate status spotlightTraits minEvidenceCount').lean();
-};
-
-const resolveCycleForDate = async ({ schoolId, academicYear, date }) => {
-    if (!academicYear || !(date instanceof Date) || Number.isNaN(date.getTime())) return null;
-    return PlpCycle.findOne({
-        school: schoolId,
-        academicYear,
-        status: { $in: ['published', 'draft'] },
-        startDate: { $lte: date },
-        endDate: { $gte: date },
-    }).select('_id title startDate endDate status spotlightTraits minEvidenceCount').sort({ status: 1, printOrder: 1, startDate: 1 }).lean();
-};
-
-const resolveObservationRecordTheme = async (schoolId, academicYear, month, preferredTheme = '') => {
-    const cleanedPreferredTheme = String(preferredTheme || '').trim().toLowerCase();
-    if (cleanedPreferredTheme) {
-        return cleanedPreferredTheme;
-    }
-
-    const config = await PlpMonthConfig.findOne({
-        school: schoolId,
-        academicYear,
-        month,
-    }).select('theme').lean();
-    if (config?.theme) return String(config.theme).trim().toLowerCase();
-
-    const activeTheme = await CharacterTheme.findOne({
-        school: schoolId,
-        academicYear,
-        active: true,
-    }).sort({ displayOrder: 1 }).select('code').lean();
-    if (activeTheme?.code) return String(activeTheme.code).trim().toLowerCase();
-
-    return 'confidence';
-};
-
-const findOrCreateObservationRecord = async ({
-    user,
-    studentId,
-    classId,
-    academicYear,
-    cycleId = null,
-    month,
-    theme,
-}) => {
-    let record = cycleId ? await PlpStudentRecord.findOne({
-        school: user.school,
-        academicYear,
-        cycle: cycleId,
-        class: classId,
-        student: studentId,
-        teacher: user._id,
-    }) : null;
-
-    if (!record) {
-        record = cycleId ? await PlpStudentRecord.findOne({
-            school: user.school,
-            academicYear,
-            cycle: cycleId,
-            class: classId,
-            student: studentId,
-        }).sort({ createdAt: -1 }) : null;
-    }
-
-    if (!record) {
-        record = await PlpStudentRecord.findOne({
-        school: user.school,
-        academicYear,
-        month,
-        class: classId,
-        student: studentId,
-        teacher: user._id,
-    });
-    }
-
-    if (!record) {
-        record = await PlpStudentRecord.findOne({
-            school: user.school,
-            academicYear,
-            month,
-            class: classId,
-            student: studentId,
-        }).sort({ createdAt: -1 });
-    }
-
-    if (record) return record;
-
-    const weightedScore = 0;
-    return PlpStudentRecord.create({
-        school: user.school,
-        academicYear,
-        cycle: cycleId,
-        month,
-        theme,
-        teacher: user._id,
-        class: classId,
-        student: studentId,
-        scores: {
-            coreTrait: 0,
-            secondaryTrait1: 0,
-            secondaryTrait2: 0,
-            secondaryTrait3: 0,
-        },
-        weightedScore,
-        level: resolveLevel(weightedScore),
-        recommendedActivities: generateActivities(theme, 'emerging'),
-    });
-};
-
 export const createRecord = asyncHandler(async (req, res) => {
     const { academicYear, month, cycleId, theme, classId, studentId, scores, focusTrait } = req.body;
     await assertTeacherHomeroomClassAccess(req.user, classId, academicYear);
@@ -2097,41 +1853,15 @@ export const createEvidence = asyncHandler(async (req, res) => {
         aiConfidence: aiConfidence || null,
         aiRationale: aiRationale || null,
         reviewStatus: reviewStatus || 'confirmed',
+        countedInScore: noteAddsPoints(type),
+        visibility: noteVisibility({ type, requested: req.body.visibility }),
+        ...(noteInput !== cleanNote ? { originalNote: noteInput } : {}),
         class: record.class || null,
         capturedVia: 'manual',
     });
     await audit(req.user.school, req.user._id, 'evidence_created', 'PlpEvidence', evidence._id, { recordId: id, type: evidence.type });
 
-    const newCount = (record.evidenceCount || 0) + 1;
-    const config = await PlpMonthConfig.findOne({
-        school: req.user.school, academicYear: record.academicYear, month: record.month,
-    });
-
-    let scoreField = null;
-    if (traitId) {
-        const themeTraits = await getThemeTraits({
-            schoolId: req.user.school,
-            themeCode: record.theme,
-        });
-        scoreField = resolveScoreFieldFromThemeTraits(themeTraits, traitId);
-    }
-
-    record.evidenceCount = newCount;
-
-    const didChangeScore = applyScoreDelta({
-        record,
-        scoreField,
-        delta: EVIDENCE_SCORE_DELTA,
-    });
-    if (didChangeScore) {
-        recomputeRecordScores({ record, config });
-    }
-    await recomputeAwardCandidateForRecord({
-        record,
-        config,
-        schoolId: req.user.school,
-    });
-    await record.save();
+    await applyNoteChange({ schoolId: req.user.school, record, after: evidence });
 
     res.status(201).json({ success: true, data: evidence });
 });
@@ -2428,42 +2158,16 @@ export const createQuickObservation = asyncHandler(async (req, res) => {
         aiConfidence: aiConfidence || resolvedConfidence || null,
         aiRationale: aiRationale || resolvedRationale || null,
         reviewStatus,
+        countedInScore: noteAddsPoints(resolvedEvidenceType),
+        visibility: noteVisibility({ type: resolvedEvidenceType, requested: req.body?.visibility }),
+        ...(noteInput !== resolvedNote ? { originalNote: noteInput.slice(0, 2000) } : {}),
         class: effectiveClassId,
         subject: captureContext?.assignment?.subject?._id || captureContext?.subject?._id || null,
         period: captureContext?.assignment?.period?._id || periodId || null,
         capturedVia: captureContext?.via === 'timetable' ? 'timetable' : 'manual',
     });
 
-    const config = await PlpMonthConfig.findOne({
-        school: req.user.school,
-        academicYear: record.academicYear,
-        month: record.month,
-    }).lean();
-    const newCount = (record.evidenceCount || 0) + 1;
-    const themeTraits = await getThemeTraits({
-        schoolId: req.user.school,
-        themeCode: record.theme,
-    });
-    const scoreField = resolvedTrait
-        ? resolveScoreFieldFromThemeTraits(themeTraits, resolvedTrait._id)
-        : null;
-
-    record.evidenceCount = newCount;
-
-    const didChangeScore = applyScoreDelta({
-        record,
-        scoreField,
-        delta: EVIDENCE_SCORE_DELTA,
-    });
-    if (didChangeScore) {
-        recomputeRecordScores({ record, config });
-    }
-    await recomputeAwardCandidateForRecord({
-        record,
-        config,
-        schoolId: req.user.school,
-    });
-    await record.save();
+    await applyNoteChange({ schoolId: req.user.school, record, after: evidence });
 
     const populatedEvidence = await PlpEvidence.findById(evidence._id)
         .populate('teacher', 'firstName lastName')
@@ -2548,28 +2252,20 @@ export const updateEvidence = asyncHandler(async (req, res) => {
         nextTraitId = traitId ? String(traitId) : null;
     }
 
+    if (req.body.visibility !== undefined || updates.type) {
+        const nextType = updates.type || evidence.type;
+        updates.visibility = noteVisibility({ type: nextType, requested: req.body.visibility ?? evidence.visibility });
+    }
+    const before = { traitId: evidence.traitId, countedInScore: evidence.countedInScore };
+    const typeChanged = Boolean(updates.type) && updates.type !== evidence.type;
+    const scoreMayChange = nextTraitId !== previousTraitId || typeChanged;
+    if (scoreMayChange) updates.countedInScore = noteAddsPoints(updates.type || evidence.type);
+
     Object.assign(evidence, updates);
     await evidence.save();
 
-    if (nextTraitId !== previousTraitId) {
-        const config = await PlpMonthConfig.findOne({
-            school: req.user.school,
-            academicYear: record.academicYear,
-            month: record.month,
-        }).lean();
-        const themeTraits = await getThemeTraits({ schoolId: req.user.school, themeCode: record.theme });
-        let scoreChanged = false;
-        if (previousTraitId) {
-            const oldScoreField = resolveScoreFieldFromThemeTraits(themeTraits, previousTraitId);
-            if (applyScoreDelta({ record, scoreField: oldScoreField, delta: -EVIDENCE_SCORE_DELTA })) scoreChanged = true;
-        }
-        if (nextTraitId) {
-            const newScoreField = resolveScoreFieldFromThemeTraits(themeTraits, nextTraitId);
-            if (applyScoreDelta({ record, scoreField: newScoreField, delta: EVIDENCE_SCORE_DELTA })) scoreChanged = true;
-        }
-        if (scoreChanged) recomputeRecordScores({ record, config });
-        await recomputeAwardCandidateForRecord({ record, config, schoolId: req.user.school });
-        await record.save();
+    if (scoreMayChange) {
+        await applyNoteChange({ schoolId: req.user.school, record, before, after: evidence });
     }
 
     await audit(req.user.school, req.user._id, 'evidence_updated', 'PlpEvidence', evidence._id, { recordId: String(record._id) });
@@ -2589,37 +2285,7 @@ export const deleteEvidence = asyncHandler(async (req, res) => {
     if (record) {
         await assertRecordWriteAccess(req.user, record);
 
-        const config = await PlpMonthConfig.findOne({
-            school: req.user.school,
-            academicYear: record.academicYear,
-            month: record.month,
-        }).lean();
-
-        const nextCount = Math.max(0, (record.evidenceCount || 0) - 1);
-        record.evidenceCount = nextCount;
-
-        if (evidence.traitId) {
-            const themeTraits = await getThemeTraits({
-                schoolId: req.user.school,
-                themeCode: record.theme,
-            });
-            const scoreField = resolveScoreFieldFromThemeTraits(themeTraits, evidence.traitId);
-            const didChangeScore = applyScoreDelta({
-                record,
-                scoreField,
-                delta: -EVIDENCE_SCORE_DELTA,
-            });
-            if (didChangeScore) {
-                recomputeRecordScores({ record, config });
-            }
-        }
-
-        await recomputeAwardCandidateForRecord({
-            record,
-            config,
-            schoolId: req.user.school,
-        });
-        await record.save();
+        await applyNoteChange({ schoolId: req.user.school, record, before: evidence });
     }
     await evidence.deleteOne();
     await audit(req.user.school, req.user._id, 'evidence_deleted', 'PlpEvidence', id, { recordId: record?._id });
@@ -2691,6 +2357,10 @@ export const getAwardCandidates = asyncHandler(async (req, res) => {
         school: req.user.school,
         academicYear,
     };
+    // A teacher sees only the students of their own homeroom classes.
+    if (req.user.role === 'teacher') {
+        recordsFilter.class = { $in: await getTeacherHomeroomClassIds(req.user.school, req.user._id, academicYear) };
+    }
     if (month !== undefined && month !== '' && month !== null) {
         recordsFilter.month = Number(month);
     }
@@ -2730,6 +2400,7 @@ export const getAwardCandidates = asyncHandler(async (req, res) => {
                 school: req.user.school,
                 plpRecord: { $in: records.map((record) => record._id) },
                 traitId: { $in: selectedTraitIds.map((id) => new mongoose.Types.ObjectId(id)) },
+                type: { $ne: PROBLEM_NOTE_TYPE },
             },
         },
         { $group: { _id: '$plpRecord', count: { $sum: 1 } } },
@@ -2889,9 +2560,6 @@ export const createTrait = asyncHandler(async (req, res) => {
     if (!name || !code) return res.status(400).json({ success: false, message: 'Name and code are required' });
     const cleanCode = String(code).trim().toUpperCase();
     const cleanName = normalizeTraitName(name);
-    if (month === undefined || month === null || month === '') {
-        return res.status(400).json({ success: false, message: 'Month is required' });
-    }
     const cleanMonth = month === undefined || month === null || month === ''
         ? null
         : Number(month);

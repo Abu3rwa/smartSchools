@@ -9,6 +9,7 @@ import Student from '../models/Student.js';
 import TeacherPeriodAssignment from '../models/TeacherPeriodAssignment.js';
 import PlpStudentRecord from '../models/PlpStudentRecord.js';
 import PlpEvidence from '../models/PlpEvidence.js';
+import { familyNoteFilter } from './plpNoteRules.js';
 import PlpGoal from '../models/PlpGoal.js';
 import PlpTask from '../models/PlpTask.js';
 import { DEFAULT_WEEK_WORKING_DAYS, normalizeWeekWorkingDays } from '../utils/schoolWeekWorkingDays.js';
@@ -266,7 +267,7 @@ export const getParentChildPlpReport = async ({ schoolId, parentUser, academicYe
     }
 
     const [evidence, goals, tasks] = await Promise.all([
-        PlpEvidence.find({ school: schoolId, plpRecord: { $in: recordIds }, type: { $in: ['observation', 'positive_example', 'reflection'] } })
+        PlpEvidence.find({ school: schoolId, plpRecord: { $in: recordIds }, ...familyNoteFilter() })
             .select('plpRecord traitId type note createdAt')
             .populate('traitId', 'name code themeCode')
             .sort({ createdAt: -1 })

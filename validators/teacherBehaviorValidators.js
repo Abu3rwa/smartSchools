@@ -23,6 +23,7 @@ export const teacherBehaviorEntryBodySchema = z.object({
     notes: z.string().trim().max(1000, 'Keep the note to 1,000 characters or fewer.').optional(),
     otherStudents: z.array(teacherBehaviorObjectId).optional(),
     occurredAt: isoDate.optional(),
+    location: z.string().trim().max(60).optional(),
     followUp: z.boolean().optional(),
     requestKey: z.string().regex(/^[a-zA-Z0-9_-]{16,80}$/).optional(),
     originalDescription: z.string().trim().max(1000).optional(),

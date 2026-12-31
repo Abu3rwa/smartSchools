@@ -4,6 +4,7 @@ import { behaviorRoles, canManageBehaviorAdmin, canApproveBehaviorIncident } fro
 import { queryBehaviorEvents, behaviorEventPipeline } from './eventQueryService.js';
 import { getBehaviorSettings } from './settingsService.js';
 import { recordBehaviorAudit } from './auditService.js';
+import { placeForNote } from './placesService.js';
 import Student from '../../models/Student.js';
 import Class from '../../models/Class.js';
 import StudentBehavior from '../../models/StudentBehavior.js';
@@ -117,6 +118,7 @@ export const toEntryDto = (row = {}) => {
         notes: description === NO_NOTE_PLACEHOLDER ? '' : description,
         occurredAt: row.incidentDate ? new Date(row.incidentDate).toISOString() : null,
         className: classLabel(row.class),
+        place: row.location ? { key: row.location, en: row.placeName?.en || '', ar: row.placeName?.ar || '' } : null,
         followUp: {
             needed: row.followUpRequired === true && !row.followUpCompletedAt,
             completedAt: row.followUpCompletedAt ? new Date(row.followUpCompletedAt).toISOString() : null
@@ -306,7 +308,8 @@ export const createEntry = async ({ req, payload }) => {
     const requestFingerprint = createHash('sha256').update(JSON.stringify([
         payload.student, payload.category, payload.severity, notes, payload.occurredAt || null,
         otherIds.sort(), followUpRequired, payload.followUpAction || '', payload.followUpDate || null,
-        payload.originalDescription || ''
+        payload.originalDescription || '',
+        ...(payload.location ? [payload.location] : [])
     ])).digest('hex');
     const requestScope = { school: req.schoolId, reportedBy: req.user._id, requestKey: payload.requestKey };
     if (payload.requestKey) {
@@ -317,6 +320,7 @@ export const createEntry = async ({ req, payload }) => {
         }
     }
 
+    const place = await placeForNote(req.schoolId, payload.location);
     const fields = {
         student: student._id,
         school: req.schoolId,
@@ -328,6 +332,7 @@ export const createEntry = async ({ req, payload }) => {
         title: category.label,
         description: notes || NO_NOTE_PLACEHOLDER,
         incidentDate: occurredAt,
+        ...(place ? { location: place.key, placeName: { en: place.en, ar: place.ar } } : {}),
         reportedBy: req.user._id,
         otherStudentsInvolved: otherStudents,
         followUpRequired,

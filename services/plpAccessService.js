@@ -3,6 +3,7 @@ import Subject from '../models/Subject.js';
 import Class from '../models/Class.js';
 import PlpSupervisorAssignment from '../models/PlpSupervisorAssignment.js';
 import Student from '../models/Student.js';
+import { isTeacherAuthorizedForClassSubject } from '../helpers/teacherScoping.js';
 
 const HOMEROOM_SUBJECT_MATCHERS = ['homeroom', 'home room', 'advisory', 'advisor', 'hmrm'];
 
@@ -18,6 +19,7 @@ export const createPlpAccessService = ({
     ClassModel,
     SupervisorAssignmentModel,
     StudentModel,
+    canTeach = isTeacherAuthorizedForClassSubject,
 }) => {
     const getTeacherHomeroomClassIds = async (schoolId, teacherUserId, academicYear = null) => {
         const teacherProfile = await TeacherModel.findOne({ school: schoolId, user: teacherUserId, isActive: true })
@@ -93,6 +95,34 @@ export const createPlpAccessService = ({
         }
     };
 
+    /** A subject teacher's own subjects in one class, by the class list or the teacher's assignments. */
+    const teachesSubjectInClass = async (user, classId, subjectId) => {
+        if (!classId || !subjectId) return false;
+        const teacher = await TeacherModel.findOne({ school: user.school, user: user._id, isActive: true })
+            .select('_id')
+            .lean();
+        return teacher ? canTeach(teacher._id, String(classId), String(subjectId)) : false;
+    };
+
+    /**
+     * Homeroom teachers write every goal of their students. A subject teacher
+     * writes academic goals, and only for the subject they teach in the class.
+     */
+    const assertGoalWriteAccess = async (user, record, goal) => {
+        try {
+            await assertTeacherRecordWriteAccess(user, record);
+        } catch (error) {
+            if (user.role !== 'teacher' || error.statusCode !== 403) throw error;
+            const subjectId = goal?.linkedSubjectId?._id || goal?.linkedSubjectId;
+            const classId = record?.class?._id || record?.class;
+            if (goal?.goalType === 'academic' && await teachesSubjectInClass(user, classId, subjectId)) return;
+            throw Object.assign(
+                new Error('You can add or change goals only for your homeroom class or your own subject'),
+                { statusCode: 403 }
+            );
+        }
+    };
+
     const getStudentProfileFromUser = async (user) => StudentModel.findOne({
         school: user.school,
         user: user._id,
@@ -103,6 +133,7 @@ export const createPlpAccessService = ({
         getTeacherHomeroomClassIds,
         assertRecordAccess,
         assertTeacherRecordWriteAccess,
+        assertGoalWriteAccess,
         getStudentProfileFromUser,
     };
 };
@@ -111,6 +142,7 @@ export const {
     getTeacherHomeroomClassIds,
     assertRecordAccess,
     assertTeacherRecordWriteAccess,
+    assertGoalWriteAccess,
     getStudentProfileFromUser,
 } = createPlpAccessService({
     TeacherModel: Teacher,

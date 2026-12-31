@@ -9,6 +9,18 @@ const plpEvidenceSchema = new mongoose.Schema({
     traitId: { type: mongoose.Schema.Types.ObjectId, ref: 'PlpTraitConfig', default: null },
     type: { type: String, enum: ['observation', 'incident', 'positive_example', 'reflection'], required: true },
     note: { type: String, required: true, maxlength: 1000 },
+    // The teacher's own words, kept when the spelling or wording was changed.
+    // Staff only.
+    originalNote: { type: String, maxlength: 2000 },
+    // Who can read the note. Missing on notes saved before the choice existed;
+    // services/plpNoteRules.js says what that means.
+    visibility: { type: String, enum: ['staff', 'family'] },
+    // False for a problem. Missing on older notes, which all added a point.
+    countedInScore: { type: Boolean },
+    // A problem is one event: this note and its Behavior record.
+    behaviorEntry: { type: mongoose.Schema.Types.ObjectId, ref: 'StudentBehavior' },
+    // One key per save, so a second press or a retry never makes a second note.
+    requestKey: { type: String, maxlength: 80 },
     taggedTraits: [{ type: String }],
     source: { type: String, enum: ['manual', 'ai_classified'], default: 'manual' },
     aiConfidence: { type: String, enum: ['high', 'medium', 'low', null], default: null },
@@ -29,5 +41,15 @@ const plpEvidenceSchema = new mongoose.Schema({
 plpEvidenceSchema.plugin(tenantIsolationPlugin);
 plpEvidenceSchema.index({ school: 1, plpRecord: 1 });
 plpEvidenceSchema.index({ school: 1, student: 1, createdAt: -1 });
+plpEvidenceSchema.index({ school: 1, traitId: 1, createdAt: -1 });
+plpEvidenceSchema.index({ school: 1, class: 1, createdAt: -1 });
+plpEvidenceSchema.index(
+    { school: 1, teacher: 1, requestKey: 1 },
+    { unique: true, partialFilterExpression: { requestKey: { $type: 'string' } } }
+);
+plpEvidenceSchema.index(
+    { school: 1, behaviorEntry: 1 },
+    { unique: true, partialFilterExpression: { behaviorEntry: { $type: 'objectId' } } }
+);
 
 export default mongoose.model('PlpEvidence', plpEvidenceSchema);

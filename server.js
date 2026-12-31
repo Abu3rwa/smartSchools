@@ -122,6 +122,7 @@ import supportParentRoutes from "./routes/supportParentRoutes.js";
 import supportAccessRoutes from "./routes/supportAccessRoutes.js";
 import supportStudentRoutes from "./routes/supportStudentRoutes.js";
 import plpRoutes from "./routes/plpRoutes.js";
+import studentGrowthRoutes from "./routes/studentGrowthRoutes.js";
 import standardAssessmentFeatureRoutes from "./routes/standardAssessmentRoutes.js";
 import grammarTestRoutes from "./routes/grammarTestRoutes.js";
 import systemStorageRoutes from "./routes/systemStorageRoutes.js";
@@ -452,6 +453,7 @@ app.use("/api/finance", financeRoutes);
 app.use("/api/finance/billing", sessionBillingRoutes);
 app.use("/api/hr", hrRoutes);
 app.use("/api/plp", plpRoutes);
+app.use("/api/student-growth", studentGrowthRoutes);
 app.use("/api/docs", apiDocsRoutes);
 
 registerApiDocsRoute(app);
