@@ -2,6 +2,7 @@ import PlpAward from '../../models/PlpAward.js';
 import PlpEvidence from '../../models/PlpEvidence.js';
 import PlpGoal from '../../models/PlpGoal.js';
 import PlpTask from '../../models/PlpTask.js';
+import { finishLinkedTasks } from '../plpTaskWorkService.js';
 import PlpTraitConfig from '../../models/PlpTraitConfig.js';
 import Standard from '../../models/Standard.js';
 import logger from '../../utils/logger.js';
@@ -103,6 +104,7 @@ export const loadFamilyData = async ({ schoolId, school, classId, academicYear, 
             .select('student trait decidedAt').sort({ decidedAt: -1 }).lean()
     ]);
     const goals = allGoals.filter(period.hasGoal);
+    if (goals.length) await finishLinkedTasks({ schoolId, filter: { plpGoal: { $in: goals.map((row) => row._id) } } });
     const inPeriod = period.key === 'round' ? roundAwards(records) : (row) => period.includes(row.decidedAt);
     const shownAwards = awards.filter(inPeriod);
     const [tasks, traits, standards, levels] = await Promise.all([

@@ -1,6 +1,14 @@
 import mongoose from 'mongoose';
 import { tenantIsolationPlugin } from '../middleware/tenantIsolation.js';
 
+// One piece of work the student already has in the app. Its title and progress are read live.
+const linkedWorkSchema = new mongoose.Schema({
+    kind: { type: String, enum: ['spelling', 'reading', 'writing', 'academic'], required: true },
+    targetId: { type: mongoose.Schema.Types.ObjectId, required: true },
+    // When the finished work marked the task done. It does so once, so a teacher can open the task again.
+    doneAt: { type: Date, default: null },
+}, { _id: false });
+
 const plpTaskSchema = new mongoose.Schema({
     school: { type: mongoose.Schema.Types.ObjectId, ref: 'School', required: true },
     plpGoal: { type: mongoose.Schema.Types.ObjectId, ref: 'PlpGoal', required: true },
@@ -10,6 +18,7 @@ const plpTaskSchema = new mongoose.Schema({
     title: { type: String, required: true, trim: true, maxlength: 200 },
     instructions: { type: String, default: '', trim: true, maxlength: 4000 },
     dueDate: { type: Date, default: null },
+    linkedWork: { type: linkedWorkSchema, default: null },
     status: {
         type: String,
         enum: ['assigned', 'in_progress', 'submitted_by_student', 'reviewed', 'completed', 'needs_revision'],

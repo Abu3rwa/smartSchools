@@ -27,6 +27,7 @@ import {
     normalizeDestinationRecordIds,
 } from '../services/plpGoalCopyService.js';
 import { teacherSenderPolicy } from '../services/senderPolicy.js';
+import { finishLinkedTasks, listTaskWork, resolveTaskWork, withTaskWork } from '../services/plpTaskWorkService.js';
 import { familyNoteFilter } from '../services/plpNoteRules.js';
 import logger from '../utils/logger.js';
 import {
@@ -127,6 +128,7 @@ const loadProgressEmailContext = async (req, recordId, { language = 'en' } = {})
         .lean();
     if (!record) throw Object.assign(new Error('PLP record not found'), { statusCode: 404 });
     await assertTeacherRecordWriteAccess(req.user, record);
+    await finishLinkedTasks({ schoolId: req.user.school, filter: { plpRecord: record._id } });
     const [goals, tasks, consents] = await Promise.all([
         PlpGoal.find({ school: req.user.school, plpRecord: record._id }).sort({ createdAt: 1 }).lean(),
         PlpTask.find({ school: req.user.school, plpRecord: record._id }).sort({ createdAt: 1 }).lean(),
@@ -357,6 +359,9 @@ export const closeCycle = asyncHandler(async (req, res) => {
         return res.status(404).json({ success: false, message: 'Cycle not found or not published' });
     }
 
+    // Work finished before the round closed still counts, even if nobody has opened the plan since.
+    const recordIds = await PlpStudentRecord.find({ school: req.user.school, cycle: cycle._id }).distinct('_id');
+    await finishLinkedTasks({ schoolId: req.user.school, filter: { plpRecord: { $in: recordIds } } });
     await PlpStudentRecord.updateMany(
         {
             school: req.user.school,
@@ -803,6 +808,22 @@ const loadGoalWithRecord = async (req, goalId) => {
     await assertTeacherRecordWriteAccess(req.user, record);
     return { goal, record };
 };
+
+/** The student's own work in the app that a task of this goal can name. */
+export const getGoalTaskWork = asyncHandler(async (req, res) => {
+    const notFound = (message) => res.status(404).json({ success: false, message });
+    if (!mongoose.isValidObjectId(req.params.goalId)) return notFound('Goal not found');
+    const goal = await PlpGoal.findOne({ _id: req.params.goalId, school: req.user.school });
+    if (!goal) return notFound('Goal not found');
+    const record = await PlpStudentRecord.findOne({ _id: goal.plpRecord, school: req.user.school })
+        .select('_id school teacher class academicYear student status');
+    if (!record) return notFound('Record not found');
+    await assertGoalWriteAccess(req.user, record, goal);
+    res.json({
+        success: true,
+        data: await listTaskWork({ schoolId: req.user.school, studentId: record.student, academicYear: record.academicYear }),
+    });
+});
 
 export const getPlpGoalPracticeCandidates = asyncHandler(async (req, res) => {
     const { goal, record } = await loadGoalWithRecord(req, req.params.goalId);
@@ -1395,7 +1416,7 @@ export const createTask = asyncHandler(async (req, res) => {
     }
     await assertGoalWriteAccess(req.user, record, goal);
 
-    const { title, instructions, dueDate, completionEvidenceLinks, aiDraft } = req.body;
+    const { title, instructions, dueDate, completionEvidenceLinks, aiDraft, linkedWork } = req.body;
     if (!title && aiDraft !== true) {
         return res.status(400).json({ success: false, message: 'Task title is required' });
     }
@@ -1440,6 +1461,7 @@ export const createTask = asyncHandler(async (req, res) => {
         title: String(title).trim(),
         instructions: instructions || '',
         dueDate: dueDate || null,
+        linkedWork: await resolveTaskWork({ schoolId: req.user.school, studentId: record.student, submitted: linkedWork }),
         completionEvidenceLinks: Array.isArray(completionEvidenceLinks) ? completionEvidenceLinks : [],
         notificationStatus: 'pending',
         createdBy: req.user._id,
@@ -1506,6 +1528,11 @@ export const updateTask = asyncHandler(async (req, res) => {
         if (typeof req.body[key] !== 'undefined') {
             task[key] = req.body[key];
         }
+    }
+    if (typeof req.body.linkedWork !== 'undefined') {
+        task.linkedWork = await resolveTaskWork({
+            schoolId: req.user.school, studentId: task.student, submitted: req.body.linkedWork, current: task.linkedWork,
+        });
     }
     task.updatedBy = req.user._id;
     if (task.status === 'completed' && !task.completedAt) {
@@ -1617,11 +1644,12 @@ const buildMyStudentRecordData = async ({ schoolId, studentProfile, record }) =>
             .sort({ dueDate: 1, createdAt: -1 })
             .lean(),
     ]);
+    const tasksWithWork = await withTaskWork({ schoolId, tasks, forStudent: true });
     return {
         record: toStudentVisibleRecord(record),
         evidence: evidence.map(toStudentVisibleNote),
         goals: goals.map(toStudentVisibleGoal),
-        tasks: tasks.map(toStudentVisibleTask),
+        tasks: tasksWithWork.map((task) => toStudentVisibleTask({ ...task, roundClosed: record.status === 'locked' })),
     };
 };
 
@@ -1738,7 +1766,14 @@ export const getMyStudentTasks = asyncHandler(async (req, res) => {
         .sort({ dueDate: 1, createdAt: -1 })
         .lean();
 
-    res.json({ success: true, data: tasks.map(toStudentVisibleTask) });
+    const withWork = await withTaskWork({ schoolId: req.user.school, tasks, forStudent: true });
+    const closed = new Set((await PlpStudentRecord.find({
+        school: req.user.school, student: studentProfile._id, status: 'locked',
+    }).select('_id').lean()).map((row) => String(row._id)));
+    res.json({
+        success: true,
+        data: withWork.map((task) => toStudentVisibleTask({ ...task, roundClosed: closed.has(String(task.plpRecord)) })),
+    });
 });
 
 const FINISHED_TASK_STATUSES = ['completed', 'reviewed'];
@@ -1815,7 +1850,8 @@ export const submitTaskByStudent = asyncHandler(async (req, res) => {
         .populate('assignedByTeacher', 'firstName lastName')
         .lean();
 
-    res.json({ success: true, data: toStudentVisibleTask(populated) });
+    const [sent] = await withTaskWork({ schoolId: req.user.school, tasks: [populated], forStudent: true });
+    res.json({ success: true, data: toStudentVisibleTask(sent) });
 });
 
 export const reviewTaskByTeacher = asyncHandler(async (req, res) => {

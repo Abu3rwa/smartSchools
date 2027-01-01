@@ -1,10 +1,13 @@
+import { ProgressBar } from '../../../../../components/student/WorkRow';
 import usePlpText from '../hooks/usePlpText';
-import { goalFeedback } from '../utils/studentPlp';
+import { goalFeedback, goalProgress } from '../utils/studentPlp';
 
 /** One goal: its steps, its dates and what the teacher says. */
 const PlpGoalCard = ({ goal, tasks }) => {
   const { t, day, label } = usePlpText();
   const feedback = goalFeedback(goal, tasks);
+  const progress = goalProgress(goal, tasks);
+  const progressText = progress ? t(`goals.${progress.key}`, progress) : '';
 
   return (
     <li className="student-plp-goal">
@@ -16,6 +19,12 @@ const PlpGoalCard = ({ goal, tasks }) => {
         <span>{label('goalType', goal.goalType)}</span>
         {goal.checkInDate ? <span>{t('goals.checkIn', { date: day(goal.checkInDate) })}</span> : null}
       </p>
+      {progress ? (
+        <div className="student-plp-progress">
+          <ProgressBar percent={progress.percent} label={progressText} />
+          <span>{progressText}</span>
+        </div>
+      ) : null}
       {goal.successCriteria ? <p dir="auto"><strong>{t('goals.success')}</strong> {goal.successCriteria}</p> : null}
       {goal.milestones?.length > 0 ? (
         <ul className="student-plp-steps" aria-label={t('goals.steps')}>

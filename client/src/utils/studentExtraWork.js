@@ -83,7 +83,8 @@ export const readingRows = (assignments) => toDoFirst(list(assignments).filter((
   });
 })).map((item) => (item.done && item.progress.key ? { ...item, progress: { ...item.progress, key: 'correct' } } : item));
 
-export const plpTaskRows = (tasks) => toDoFirst(list(tasks).map((task) => {
+// A task left open in a closed round cannot be done any more.
+export const plpTaskRows = (tasks) => toDoFirst(list(tasks).filter((task) => !(task.roundClosed && PLP_TO_DO.includes(task.status))).map((task) => {
   const done = !PLP_TO_DO.includes(task.status);
   const fix = task.status === 'needs_revision';
   return row({

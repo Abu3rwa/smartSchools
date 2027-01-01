@@ -204,7 +204,6 @@
     "retry": "Try again",
     "month": "Month {{number}}",
     "due": "Due {{date}}",
-    "seeTasks": "See my tasks",
     "tasksToDo_zero": "No tasks to do",
     "tasksToDo_one": "{{count}} task to do",
     "tasksToDo_two": "{{count}} tasks to do",
@@ -235,7 +234,9 @@
       "success": "I reach this goal when:",
       "steps": "Steps",
       "checkIn": "Check-in {{date}}",
-      "feedback": "From my teacher"
+      "feedback": "From my teacher",
+      "tasksDone": "Tasks done: {{done}} of {{total}}",
+      "stepsDone": "Steps done: {{done}} of {{total}}"
     },
     "seen": {
       "title": "Good things my teachers saw",
@@ -256,7 +257,8 @@
       "groups": {
         "late": "Late",
         "todo": "To do",
-        "sent": "Sent or finished"
+        "sent": "Sent or finished",
+        "closed": "From a closed round"
       },
       "wasDue": "Was due {{date}}",
       "noDue": "No due date",
@@ -272,7 +274,10 @@
       "needsNote": "Write your note first.",
       "submit": "Submit to my teacher",
       "submitted": "Your task was sent to your teacher.",
-      "submitError": "Your task was not sent. Try again."
+      "submitError": "Your task was not sent. Try again.",
+      "tell": "Tell my teacher I did it",
+      "hide": "Close",
+      "roundClosed": "This round is closed, so you cannot send this task."
     },
     "level": {
       "emerging": "Emerging",
@@ -316,6 +321,44 @@
       "observation": "My teacher saw",
       "positive_example": "Good example",
       "reflection": "I thought about"
+    },
+    "next": {
+      "title": "Do this next",
+      "doTask": "Do this task",
+      "allDone": "You have no tasks to do",
+      "allDoneText": "Well done. Your teacher will add more."
+    },
+    "work": {
+      "open": {
+        "spelling": "Open spelling",
+        "reading": "Open reading",
+        "writing": "Open writing",
+        "academic": "Open my work"
+      },
+      "see": "See my work",
+      "auto": "When you finish this work, the task is done.",
+      "closed": "This work is closed. Tell your teacher what you did.",
+      "score": "{{correct}} of {{total}} correct",
+      "week": "{{name}}, week {{week}}",
+      "kinds": {
+        "spelling": "Spelling",
+        "reading": "Reading",
+        "writing": "Writing",
+        "academic": "Academic Excellence"
+      },
+      "spelling": {
+        "spelling-assessment": "Spelling check",
+        "formal-spelling-test": "Spelling test",
+        "retest-quiz": "Spelling retest"
+      },
+      "states": {
+        "not_started": "Not started",
+        "started": "You started",
+        "sent": "Your teacher has it",
+        "improving": "Make it better",
+        "handed_in": "Your teacher has it",
+        "done": "Finished"
+      }
     }
   }
 }

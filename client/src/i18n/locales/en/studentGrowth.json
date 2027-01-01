@@ -437,7 +437,9 @@
     "RECORD_NOT_FOUND": "This Personal Learning Plan was not found.",
     "RECORD_NOT_YOURS": "You cannot open this Personal Learning Plan.",
     "PDF_NOT_YOURS": "Only the homeroom teacher, a supervisor or an admin can make this PDF.",
-    "CLASS_EMPTY": "This class has no students yet."
+    "CLASS_EMPTY": "This class has no students yet.",
+    "WORK_UNKNOWN": "Choose the work from the list.",
+    "WORK_NOT_FOUND": "This student does not have this work now. Choose another one."
   },
   "countStudents_zero": "{{count}} students",
   "countStudents_one": "{{count}} student",
@@ -506,7 +508,7 @@
     "deleteAsk": "Delete the task \"{{name}}\"?",
     "noticeFailed": "The message about this task was not sent.",
     "resend": "Send again",
-    "dateAndHelp": "Date and instructions"
+    "dateAndHelp": "Work, date and instructions"
   },
   "copy": {
     "title": "Copy to other students",
@@ -704,5 +706,37 @@
     "noComment_few": "{{count}} students have no teacher comment",
     "noComment_many": "{{count}} students have no teacher comment",
     "noComment_other": "{{count}} students have no teacher comment"
+  },
+  "work": {
+    "link": "Work in the app",
+    "none": "No linked work",
+    "loading": "Loading the student's work",
+    "chosen": "The work you chose",
+    "empty": "This student has no work to link now.",
+    "hint": "The student opens it from the task. The task is marked done when the student finishes the work.",
+    "error": "The student's work did not load.",
+    "again": "Try again",
+    "closed": "This work is closed or was removed",
+    "score": "{{correct}} of {{total}} correct",
+    "week": "{{name}}, week {{week}}",
+    "kinds": {
+      "spelling": "Spelling",
+      "reading": "Reading",
+      "writing": "Writing",
+      "academic": "Academic Excellence"
+    },
+    "spelling": {
+      "spelling-assessment": "Spelling check",
+      "formal-spelling-test": "Spelling test",
+      "retest-quiz": "Spelling retest"
+    },
+    "states": {
+      "not_started": "Not started",
+      "started": "Started",
+      "sent": "Sent",
+      "improving": "Making it better",
+      "done": "Finished",
+      "handed_in": "Handed in"
+    }
   }
 }

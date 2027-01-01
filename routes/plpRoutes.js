@@ -25,7 +25,7 @@ import {
     getPlpProgressEmailPreview, sendPlpProgressEmail, getPlpEmailDeliveries, getPlpGoalReviewQueue, getPlpTaskReviewQueue,
     getGoalCopyDestinations, copyGoalToRecords,
     getPlpGoalPracticeCandidates, suggestPlpGoalPracticeLinks, updatePlpGoalPracticeLinks,
-    getGoalTasks, createTask, updateTask, deleteTask,
+    getGoalTasks, getGoalTaskWork, createTask, updateTask, deleteTask,
     retryTaskNotification,
     getRecordActivities, createActivity, updateActivity, deleteActivity,
     getMyStudentTasks, submitTaskByStudent, reviewTaskByTeacher, getMyStudentRecord,
@@ -155,6 +155,7 @@ router.delete('/activities/:activityId', authorize('teacher', 'admin'), deleteAc
 
 // ─── PLP V2 Tasks ─────────────────────────────────────────────────────────────
 router.get('/goals/:goalId/tasks', authorize('admin', 'teacher', 'department_principal'), getGoalTasks);
+router.get('/goals/:goalId/task-work', authorize('teacher', 'admin'), getGoalTaskWork);
 router.post('/goals/:goalId/tasks', authorize('teacher', 'admin'), createTask);
 router.put('/tasks/:taskId', authorize('teacher', 'admin'), updateTask);
 router.delete('/tasks/:taskId', authorize('teacher', 'admin'), deleteTask);

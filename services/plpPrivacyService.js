@@ -31,6 +31,8 @@ export const toStudentVisibleTask = (task) => ({
     teacherFeedback: task.teacherFeedback || '',
     completedAt: task.completedAt || null,
     assignedByTeacher: task.assignedByTeacher || null,
+    work: task.work || null,
+    roundClosed: Boolean(task.roundClosed),
     createdAt: task.createdAt,
 });
 

@@ -3,6 +3,7 @@
 import BehaviorSettings from '../../models/BehaviorSettings.js';
 import Class from '../../models/Class.js';
 import GradebookConfig from '../../models/GradebookConfig.js';
+import Notification from '../../models/Notification.js';
 import PlpAuditLog from '../../models/PlpAuditLog.js';
 import PlpAward from '../../models/PlpAward.js';
 import PlpCycle from '../../models/PlpCycle.js';
@@ -13,6 +14,17 @@ import PlpStudentRecord from '../../models/PlpStudentRecord.js';
 import PlpSupervisorAssignment from '../../models/PlpSupervisorAssignment.js';
 import PlpTask from '../../models/PlpTask.js';
 import PlpTraitConfig from '../../models/PlpTraitConfig.js';
+import PracticeSession from '../../models/PracticeSession.js';
+import ReadingAssignment from '../../models/ReadingAssignment.js';
+import ReadingCompletion from '../../models/ReadingCompletion.js';
+import ReadingFluencyProgress from '../../models/ReadingFluencyProgress.js';
+import ReadingProgressState from '../../models/ReadingProgressState.js';
+import SimplifiedText from '../../models/SimplifiedText.js';
+import SpellingSession from '../../models/SpellingSession.js';
+import StandardAssignment from '../../models/StandardAssignment.js';
+import StandardsGradebookEntry from '../../models/StandardsGradebookEntry.js';
+import WritingAssignment from '../../models/WritingAssignment.js';
+import WritingProject from '../../models/WritingProject.js';
 import School from '../../models/School.js';
 import Standard from '../../models/Standard.js';
 import Student from '../../models/Student.js';
@@ -28,9 +40,11 @@ export const refused = (statusCode) => (error) => error.statusCode === statusCod
 
 export const createGrowthSchool = () => {
     const db = createMemoryDb([
-        BehaviorSettings, Class, GradebookConfig, PlpAuditLog, PlpAward, PlpCycle, PlpEvidence, PlpGoal, PlpInteraction, PlpStudentRecord,
+        Notification, BehaviorSettings, Class, GradebookConfig, PlpAuditLog, PlpAward, PlpCycle, PlpEvidence, PlpGoal, PlpInteraction, PlpStudentRecord,
         PlpSupervisorAssignment, PlpTask, PlpTraitConfig, School, Standard, Student, StudentBehavior, Subject, Teacher,
-        TeacherPeriodAssignment, User
+        TeacherPeriodAssignment, User,
+        PracticeSession, ReadingAssignment, ReadingCompletion, ReadingFluencyProgress, ReadingProgressState, SimplifiedText, SpellingSession,
+        StandardAssignment, StandardsGradebookEntry, WritingAssignment, WritingProject
     ], { populate: true });
     // The audit service keeps its own hold on the model, from before the stand-in.
     const { insertOne } = PlpAuditLog.collection;
@@ -88,8 +102,8 @@ export const createGrowthSchool = () => {
         { _id: ids.brave, school, name: 'Courage', code: 'BRAVE', themeCode: 'hope', isActive: true, displayOrder: 2 });
     db.seedRaw(Standard, { _id: ids.skill, school, subject: ids.english, code: 'RL.5.2', name: 'RL.5.2 Find the main idea' });
     db.seedRaw(PlpCycle,
-        { _id: ids.round1, school, academicYear: YEAR, title: 'Round 1', status: 'published' },
-        { _id: ids.round2, school, academicYear: YEAR, title: 'Round 2', status: 'published' });
+        { _id: ids.round1, school, academicYear: YEAR, title: 'Round 1', cycleCode: 'R1', status: 'published' },
+        { _id: ids.round2, school, academicYear: YEAR, title: 'Round 2', cycleCode: 'R2', status: 'published' });
     const record = (_id, studentId, classId, teacher, extra = {}) => ({
         _id, school, academicYear: YEAR, month: 10, theme: 'hope', teacher, class: classId, student: studentId, cycle: ids.round1,
         status: 'in_progress', level: 'developing', awardDecision: 'none', createdAt: new Date('2026-10-01'), ...extra

@@ -1,6 +1,5 @@
-import { Link } from 'react-router-dom';
 import usePlpText from '../hooks/usePlpText';
-import { isOpenTask, nextCheckIn } from '../utils/studentPlp';
+import { nextCheckIn } from '../utils/studentPlp';
 import PlpEmailChoice from './PlpEmailChoice';
 import PlpGoalCard from './PlpGoalCard';
 import PlpState from './PlpState';
@@ -92,15 +91,11 @@ const PlpRecord = ({ data }) => {
 /** My goals: the open portfolio, older ones, and the email choice. */
 const PlpGoals = ({ plp }) => {
   const { t } = usePlpText();
-  const { data, recordState, retryRecord, tasks, tasksState } = plp;
+  const { data, recordState, retryRecord } = plp;
 
   return (
     <>
       <div className="student-plp-top">
-        <p className="student-plp-todo">
-          {tasksState === 'ready' ? <strong>{t('tasksToDo', { count: tasks.filter(isOpenTask).length })}</strong> : null}
-          <Link className="sp-button sp-button--auto" to="?tab=my-tasks">{t('seeTasks')}</Link>
-        </p>
         <PlpHistory plp={plp} />
       </div>
       {recordState === 'ready' ? <PlpRecord data={data} /> : null}

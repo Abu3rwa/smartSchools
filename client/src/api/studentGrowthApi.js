@@ -56,6 +56,7 @@ export const studentGrowthApi = {
     updateTrait: (id, payload) => api.put(`/plp/traits/${id}`, payload).then(data),
     readDraft: (payload) => api.post(`${base}/notes/read`, payload).then(data),
     confirmNote: (noteId, traitId) => api.post(`${base}/notes/${noteId}/confirm`, { traitId }).then(data),
+    taskWork: (goalId, signal) => get(`/plp/goals/${goalId}/task-work`, {}, signal),
     addTask: (goalId, payload) => api.post(`/plp/goals/${goalId}/tasks`, payload).then(data),
     reviewTask: (taskId, payload) => api.post(`/plp/tasks/${taskId}/teacher-review`, payload).then(data),
     reviewGoal: (goalId, payload) => api.post(`/plp/goals/${goalId}/review`, payload).then(data),

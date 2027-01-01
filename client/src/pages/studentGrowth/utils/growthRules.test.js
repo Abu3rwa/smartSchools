@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
     canEditGoal, canWriteGoal, canWriteKind, classLabel, defaultVisibility, dueState, endOfDay, groupOfGoal,
-    missingPart, newAddress, newKey, openTab, recordAddress, recordTheme, sortTraits, startingNotes, tabsFor, taskChanges, taskState,
+    missingPart, newAddress, newKey, openTab, recordAddress, recordTheme, sortTraits, startingNotes, tabsFor, taskChanges, taskState, workFromKey, workKey,
     timeline
 } from './growthRules.js';
 
@@ -152,4 +152,13 @@ test('the PDF starts with the newest notes that fit and name no classmate', () =
     const note = (id, extra = {}) => ({ id, isTooLong: false, names: [], ...extra });
     const notes = [note('1', { names: ['Hala'] }), note('2'), note('3', { isTooLong: true }), note('4'), note('5'), note('6')];
     assert.deepEqual(startingNotes(notes, 3), ['2', '4', '5']);
+});
+
+test('the linked work of a task is saved only when it changes', () => {
+    const task = { title: 'Read', instructions: '', dueAt: null, feedback: '', followUp: '', status: 'assigned', work: { kind: 'reading', id: 'r1' } };
+    const form = { title: 'Read', instructions: '', due: '', feedback: '', followUp: '', status: 'assigned', work: workKey(task.work) };
+    assert.deepEqual(taskChanges(task, form), { update: null, review: null });
+    assert.deepEqual(taskChanges(task, { ...form, work: 'spelling:s1' }).update, { linkedWork: { kind: 'spelling', targetId: 's1' } });
+    assert.deepEqual(taskChanges(task, { ...form, work: '' }).update, { linkedWork: null });
+    assert.equal(workFromKey(''), null);
 });

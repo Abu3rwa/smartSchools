@@ -70,6 +70,7 @@ test('other parts of the portal give rows of the same shape, work to do first', 
   const plp = plpTaskRows([{ _id: '1', title: 'A', status: 'completed' }, { _id: '2', title: 'B', status: 'needs_revision' }]);
   assert.deepEqual(plp.map((row) => [row.id, row.done, row.action.key]), [['2', false, 'work.fix'], ['1', true, 'student.actions.view']]);
   assert.equal(plp[0].action.to, '/portal/plp?tab=my-tasks');
+  assert.equal(plpTaskRows([{ _id: '3', title: 'C', status: 'assigned', roundClosed: true }]).length, 0);
   const reading = readingRows([{ _id: 'r', text: { _id: 't', title: 'Fox' }, completed: true, score: { correctCount: 3, totalCount: 4 } }]);
   assert.deepEqual([reading[0].progress.key, reading[0].progress.percent], ['correct', 75]);
   const map = mapPracticeRows({ assignedSets: [{ _id: 'm', set: { _id: 's', title: 'Set', questionCount: 10 } }] });

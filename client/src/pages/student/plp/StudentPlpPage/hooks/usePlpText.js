@@ -14,7 +14,13 @@ const usePlpText = () => {
   // A value that has no text yet shows as it is saved.
   const label = (group, value) => (value ? t(`${group}.${value}`, { defaultValue: String(value).replace(/_/g, ' ') }) : '');
   const recordTitle = (record) => record.cycle?.title || t('month', { number: record.month });
-  return { t, day, madeOn, label, recordTitle };
+  // A spelling test has no title of its own.
+  const workName = (work) => {
+    if (!work.spelling) return work.title || label('work.kinds', work.kind);
+    const name = label('work.spelling', work.spelling.type);
+    return work.spelling.week ? t('work.week', { name, week: work.spelling.week }) : name;
+  };
+  return { t, day, madeOn, label, recordTitle, workName };
 };
 
 export default usePlpText;

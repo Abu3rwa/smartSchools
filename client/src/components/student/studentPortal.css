@@ -209,6 +209,45 @@
 .sp-loading { display: grid; gap: 10px; padding-block: 12px; }
 .sp-loading > span { block-size: 58px; border-radius: 14px; background: var(--sp-track); opacity: 0.6; }
 
+/* Do this next, on the dashboard and the plan page */
+.student-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  box-sizing: border-box;
+  max-inline-size: 740px;
+  margin-block-start: 10px;
+  padding: 14px 20px;
+  border-radius: 20px;
+  color: var(--sp-ink);
+  background: var(--sp-surface);
+}
+
+.student-next-main { flex: 1 1 320px; min-inline-size: 0; }
+.student-next-top { display: flex; flex-wrap: wrap; gap: 0 16px; font-weight: 700; }
+.sp-page .student-next-top { color: var(--sp-link); }
+
+.sp-page .student-next h2 {
+  margin-block: 2px 8px;
+  font-size: 1.25rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+[dir='rtl'] .sp-page .student-next h2 { text-align: right; }
+
+.student-next-progress { display: flex; align-items: center; gap: 12px; font-weight: 700; }
+.student-next-progress .sp-bar { flex: 1; block-size: 12px; border-radius: 6px; }
+
+.sp-page .student-next-button {
+  inline-size: auto;
+  min-block-size: 52px;
+  padding-inline: 30px;
+  border-radius: 26px;
+  font-size: 1.0625rem;
+}
+
 /* No room for the picture beside the words. */
 @media (max-width: 800px) {
   .sp-hero { background: linear-gradient(#bfe9f2, #58c3cf); }

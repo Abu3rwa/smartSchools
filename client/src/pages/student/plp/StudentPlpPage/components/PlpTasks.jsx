@@ -18,10 +18,11 @@ const PlpTasks = ({ plp }) => {
     const { ok, message } = await submitTask(taskId, text);
     if (!ok) {
       toast.error(message || t('tasks.submitError'));
-      return;
+      return false;
     }
     toast.success(t('tasks.submitted'));
     setDrafts((all) => ({ ...all, [taskId]: undefined }));
+    return true;
   };
 
   if (tasks.length === 0) {

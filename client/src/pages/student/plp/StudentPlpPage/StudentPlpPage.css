@@ -38,8 +38,6 @@
 }
 
 .student-plp-top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; }
-.student-plp-todo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.student-plp-todo strong { font-size: 1.25rem; }
 
 .student-plp-history { display: grid; gap: 8px; max-inline-size: 100%; }
 .student-plp-history label > span { display: block; margin-block-end: 2px; color: var(--sp-muted); font-size: 0.875rem; font-weight: 600; }
@@ -81,12 +79,21 @@
 
 .student-plp :is(.student-plp-goals, .student-plp-tasks, .student-plp-steps) { margin: 0; padding: 0; list-style: none; }
 
+.student-plp :is(.student-plp-goals, .student-plp-tasks) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+  gap: 14px;
+  margin-block-start: 14px;
+}
+
 .student-plp :is(.student-plp-goal, .student-plp-task) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--sp-line);
+  padding: 16px 20px;
+  border: 2px solid var(--sp-line);
+  border-radius: 20px;
   overflow-wrap: anywhere;
 }
 
@@ -104,6 +111,24 @@
 .student-plp-tag.is-revise { color: #2a1700; background: #ffd25e; }
 
 .sp-page .student-plp-meta { display: flex; flex-wrap: wrap; gap: 2px 16px; color: var(--sp-muted); font-size: 0.9375rem; font-weight: 600; }
+
+.student-plp-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-weight: 700; }
+.student-plp-progress .sp-bar { flex: 1 1 140px; block-size: 12px; border-radius: 6px; }
+
+.student-plp-work {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--sp-soft);
+}
+
+.student-plp-work > div { flex: 1 1 200px; min-inline-size: 0; }
+.student-plp-tell { justify-self: start; }
+.student-plp-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .student-plp-steps li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 6px 0; }
 .student-plp-steps li::before { content: ''; flex: none; inline-size: 14px; block-size: 14px; margin-block-start: 4px; border: 2px solid var(--sp-brand); border-radius: 50%; }

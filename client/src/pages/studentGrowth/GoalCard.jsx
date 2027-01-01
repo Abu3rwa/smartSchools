@@ -3,14 +3,28 @@ import { HiOutlineCheck } from 'react-icons/hi2';
 import { studentGrowthApi } from '../../api/studentGrowthApi';
 import '../plp/PLP.css';
 import PlpGoalPracticeLinks from '../plp/PlpGoalPracticeLinks';
-import { useDates, useGrowthText, useRun } from './growthHooks';
+import { useDates, useGrowthText, useRun, useWorkName } from './growthHooks';
 import { GoalEditor, GoalReview, NewTask, TaskEditor } from './GoalForms';
 import { GoalTag, MoreMenu, Picker, Progress } from './parts';
 import { canEditGoal, canWriteGoal, daysFromNow, endOfDay, taskChanges, taskState } from './utils/growthRules';
 
 const CopyGoal = lazy(() => import('./CopyGoal'));
 
-const TaskRow = ({ task, canWrite, isOpened, busy, run }) => {
+/** The linked work and how far the student is. When it is finished, the task is done. */
+const WorkLine = ({ work }) => {
+    const { t } = useGrowthText();
+    const nameOf = useWorkName();
+    if (work.state === 'closed') return <p className="sg-small">{t(`work.kinds.${work.kind}`)}: {t('work.closed')}</p>;
+    return (
+        <p className="sg-row is-tight">
+            <span className="sg-small" dir="auto"><strong>{t(`work.kinds.${work.kind}`)}:</strong> {nameOf(work)}</span>
+            <span className={`sg-pill${['done', 'handed_in'].includes(work.state) ? ' is-done' : ''}`}>{t(`work.states.${work.state}`)}</span>
+            {work.score && <span className="sg-small">{t('work.score', work.score)}</span>}
+        </p>
+    );
+};
+
+const TaskRow = ({ task, goalId, canWrite, isOpened, busy, run }) => {
     const { t } = useGrowthText();
     const { day } = useDates();
     const [feedback, setFeedback] = useState('');
@@ -30,7 +44,7 @@ const TaskRow = ({ task, canWrite, isOpened, busy, run }) => {
     const removeTask = () => {
         if (window.confirm(t('tasks.deleteAsk', { name: task.title }))) run(() => studentGrowthApi.deleteTask(task.id));
     };
-    if (editing) return <li><TaskEditor task={task} busy={busy} onSave={save} onCancel={() => setEditing(false)} /></li>;
+    if (editing) return <li><TaskEditor task={task} goalId={goalId} busy={busy} onSave={save} onCancel={() => setEditing(false)} /></li>;
     return (
         <li ref={row} className={isOpened ? 'is-opened' : undefined}>
             <div className="sg-task-line">
@@ -49,6 +63,7 @@ const TaskRow = ({ task, canWrite, isOpened, busy, run }) => {
                     ]} />
                 )}
             </div>
+            {task.work && <WorkLine work={task.work} />}
             {task.instructions && <p className="sg-small" dir="auto">{task.instructions}</p>}
             {state !== 'sent' && task.studentNote && <p className="sg-small" dir="auto">{t('goals.wrote', { text: task.studentNote })}</p>}
             {task.feedback && <p className="sg-small" dir="auto"><strong>{t('tasks.feedback')}:</strong> {task.feedback}</p>}
@@ -180,10 +195,10 @@ export default function GoalCard({ goal, level, scope, classroom, isOpened, open
                     {goal.milestones.length > 0 && <Steps goal={goal} canWrite={canWrite && !busy} run={run} />}
                     {goal.tasks.length > 0 && (
                         <ul className="sg-tasks">
-                            {goal.tasks.map((task) => <TaskRow key={task.id} task={task} canWrite={canWrite} isOpened={task.id === openedTaskId} busy={busy} run={run} />)}
+                            {goal.tasks.map((task) => <TaskRow key={task.id} task={task} goalId={goal.id} canWrite={canWrite} isOpened={task.id === openedTaskId} busy={busy} run={run} />)}
                         </ul>
                     )}
-                    {canWrite && isNow && <NewTask busy={busy} onAdd={(task) => run(() => studentGrowthApi.addTask(goal.id, task))} />}
+                    {canWrite && isNow && <NewTask goalId={goal.id} busy={busy} onAdd={(task) => run(() => studentGrowthApi.addTask(goal.id, task))} />}
                     {practice && classroom.level === 'full' && <PlpGoalPracticeLinks goal={practiceGoal} canWrite={isHome} onSaved={reload} />}
                 </>
             )}

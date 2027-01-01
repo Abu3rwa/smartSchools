@@ -12,6 +12,7 @@ import { withoutCode } from '../../utils/questionQuality.js';
 import { unitResultsService } from '../curriculumLoop/unitResultsService.js';
 import { assertGoalWriteAccess } from '../plpAccessService.js';
 import { writePlpAudit } from '../plpAuditService.js';
+import { withTaskWork } from '../plpTaskWorkService.js';
 import { queueTaskNotification } from '../plpTaskNotificationService.js';
 import { countByStandard, loadClassPacks, uniqueQuestions } from '../skillpath/classPacks.js';
 import { fullName, recordForStudent } from './noteService.js';
@@ -38,6 +39,7 @@ export const taskDto = (task, now = new Date()) => ({
     feedback: task.teacherFeedback || '',
     followUp: task.teacherFollowUpAction || '',
     noticeFailed: task.notificationStatus === 'failed',
+    work: task.work || null,
     updatedAt: task.updatedAt
 });
 
@@ -81,7 +83,8 @@ export const loadGoals = async ({ req, scope, classes, studentId = '', statuses 
 
     const codes = [...new Set(goals.flatMap((goal) => goal.linkedTraitCodes || []))];
     const [tasks, traits, skills] = await Promise.all([
-        PlpTask.find({ school: req.schoolId, plpGoal: { $in: goals.map((goal) => goal._id) } }).sort({ createdAt: 1 }).lean(),
+        PlpTask.find({ school: req.schoolId, plpGoal: { $in: goals.map((goal) => goal._id) } }).sort({ createdAt: 1 }).lean()
+            .then((rows) => withTaskWork({ schoolId: req.schoolId, tasks: rows })),
         codes.length ? PlpTraitConfig.find({ school: req.schoolId, code: { $in: codes } }).select('name code').lean() : [],
         skillNames(goals)
     ]);

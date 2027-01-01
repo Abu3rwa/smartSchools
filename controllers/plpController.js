@@ -7,6 +7,7 @@ import PlpTraitConfig from '../models/PlpTraitConfig.js';
 import PlpInteraction from '../models/PlpInteraction.js';
 import PlpGoal from '../models/PlpGoal.js';
 import PlpTask from '../models/PlpTask.js';
+import { finishLinkedTasks } from '../services/plpTaskWorkService.js';
 import SelCompetency from '../models/SelCompetency.js';
 import CharacterTheme from '../models/CharacterTheme.js';
 import Notification from '../models/Notification.js';
@@ -705,6 +706,7 @@ export const exportRoundReports = asyncHandler(async (req, res) => {
     }
 
     const recordIds = records.map((record) => record._id);
+    await finishLinkedTasks({ schoolId: req.user.school, filter: { plpRecord: { $in: recordIds } } });
     const [goals, tasks, evidence] = await Promise.all([
         PlpGoal.find({ school: req.user.school, plpRecord: { $in: recordIds } }).lean(),
         PlpTask.find({ school: req.user.school, plpRecord: { $in: recordIds } }).lean(),
@@ -872,6 +874,7 @@ export const exportRecordDocx = asyncHandler(async (req, res) => {
         if (!record) return res.status(404).json({ success: false, message: 'Record not found' });
         await assertRecordAccess(req.user, record);
 
+        await finishLinkedTasks({ schoolId: req.user.school, filter: { plpRecord: record._id } });
         const [school, evidence, goals, tasks, traits] = await Promise.all([
             School.findById(req.user.school).select('name settings.branding.logoUrl').lean(),
             PlpEvidence.find({ school: req.user.school, plpRecord: record._id }).populate('traitId', 'name').sort({ createdAt: -1 }).lean(),
@@ -1095,6 +1098,7 @@ export const printRecordReport = asyncHandler(async (req, res) => {
         if (!record) return res.status(404).json({ success: false, message: 'Record not found' });
         await assertRecordAccess(req.user, record);
 
+        await finishLinkedTasks({ schoolId: req.user.school, filter: { plpRecord: record._id } });
         const [school, evidence, goals, tasks, traits] = await Promise.all([
             School.findById(req.user.school).select('name').lean(),
             PlpEvidence.find({ school: req.user.school, plpRecord: record._id })

@@ -89,6 +89,16 @@ export const useNoteLine = () => {
     };
 };
 
+/** What a linked piece of work is called. A spelling test has no title of its own. */
+export const useWorkName = () => {
+    const { t } = useGrowthText();
+    return (work) => {
+        if (!work.spelling) return work.title || t(`work.kinds.${work.kind}`);
+        const name = t(`work.spelling.${work.spelling.type}`);
+        return work.spelling.week ? t('work.week', { name, week: work.spelling.week }) : name;
+    };
+};
+
 export const placeName = (place, language) => (place ? (String(language).startsWith('ar') ? place.ar : place.en) || place.key : '');
 
 /** The repeated problem in one sentence, for the page and the support form. */

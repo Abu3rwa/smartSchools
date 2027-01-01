@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import PlpGoals from './components/PlpGoals';
+import PlpNextTask from './components/PlpNextTask';
 import PlpTasks from './components/PlpTasks';
 import usePlpText from './hooks/usePlpText';
 import useStudentPlp from './hooks/useStudentPlp';
@@ -20,6 +21,7 @@ const StudentPlpPage = () => {
       <header className="student-plp-head">
         <h1>{t('title')}</h1>
         <p>{t('intro')}</p>
+        <PlpNextTask plp={plp} />
         <nav className="student-plp-tabs" aria-label={t('tabs.label')}>
           {TABS.map((tab) => (
             <Link key={tab} to={`?tab=${tab}`} aria-current={tab === activeTab ? 'page' : undefined}>

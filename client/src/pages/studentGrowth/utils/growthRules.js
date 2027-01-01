@@ -126,6 +126,14 @@ export const canWriteGoal = (scope, classroom, goal) => goal.recordStatus !== 'l
 export const GOAL_GROUPS = { now: 'active', met: 'completed', later: 'carried_forward', away: 'archived' };
 export const groupOfGoal = (goal) => Object.keys(GOAL_GROUPS).find((key) => GOAL_GROUPS[key] === goal.status) || 'now';
 
+export const WORK_KINDS = ['spelling', 'reading', 'writing', 'academic'];
+/** A piece of work as one value for a dropdown, and back again. */
+export const workKey = (work) => (work ? `${work.kind}:${work.id}` : '');
+export const workFromKey = (key) => {
+    const [kind, targetId] = String(key || '').split(':');
+    return targetId ? { kind, targetId } : null;
+};
+
 const REVIEW_STATUSES = ['reviewed', 'completed', 'needs_revision'];
 const changed = (before, after) => String(before || '').trim() !== String(after || '').trim();
 
@@ -138,6 +146,7 @@ export const taskChanges = (task, form) => {
     if (changed(task.title, form.title)) update.title = form.title.trim();
     if (changed(task.instructions, form.instructions)) update.instructions = form.instructions.trim();
     if (changed(task.dueAt ? dayInput(new Date(task.dueAt)) : '', form.due)) update.dueDate = endOfDay(form.due);
+    if (form.work !== undefined && form.work !== workKey(task.work)) update.linkedWork = workFromKey(form.work);
     const words = {};
     if (changed(task.feedback, form.feedback)) words.teacherFeedback = form.feedback.trim();
     if (changed(task.followUp, form.followUp)) words.teacherFollowUpAction = form.followUp.trim();

@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { HiOutlinePlus, HiOutlineXMark } from 'react-icons/hi2';
-import { useGrowthText } from './growthHooks';
+import { studentGrowthApi } from '../../api/studentGrowthApi';
+import { useDates, useGrowth, useGrowthText, useWorkName } from './growthHooks';
 import { Field, Picker } from './parts';
-import { dayInput, daysFromNow, endOfDay } from './utils/growthRules';
+import { dayInput, daysFromNow, endOfDay, WORK_KINDS, workFromKey, workKey } from './utils/growthRules';
 
 const dayOf = (value) => (value ? dayInput(new Date(value)) : '');
 const MAX_STEPS = 10;
@@ -114,11 +115,41 @@ export const GoalReview = ({ goal, busy, onSave, onCancel }) => {
     );
 };
 
+/** The student's own spelling, reading, writing and Academic Excellence work. */
+const WorkPicker = ({ goalId, value, current = null, onChange }) => {
+    const { t } = useGrowthText();
+    const { day } = useDates();
+    const nameOf = useWorkName();
+    const load = useCallback((signal) => studentGrowthApi.taskWork(goalId, signal), [goalId]);
+    const { data, error, loading, reload } = useGrowth(load);
+    const rows = data || [];
+    const label = (row) => [nameOf(row), row.skill, row.dueAt && t('due.by', { date: day(row.dueAt) })].filter(Boolean).join(t('comma'));
+    const isListed = !value || rows.some((row) => workKey(row) === value);
+    return (
+        <div className="sg-field">
+            <label className="sg-label">{t('work.link')}
+                <select className="sg-select" value={value} disabled={loading} onChange={(event) => onChange(event.target.value, rows.find((row) => workKey(row) === event.target.value))}>
+                    <option value="">{t(loading ? 'work.loading' : 'work.none')}</option>
+                    {!isListed && <option value={value}>{current?.state === 'closed' ? t('work.closed') : current ? nameOf(current) : t('work.chosen')}</option>}
+                    {WORK_KINDS.map((kind) => [kind, rows.filter((row) => row.kind === kind)]).filter(([, list]) => list.length > 0).map(([kind, list]) => (
+                        <optgroup key={kind} label={t(`work.kinds.${kind}`)}>
+                            {list.map((row) => <option key={row.id} value={workKey(row)}>{label(row)}</option>)}
+                        </optgroup>
+                    ))}
+                </select>
+            </label>
+            {error
+                ? <p className="sg-error" role="alert">{t('work.error')} <button type="button" className="sg-button is-plain" onClick={reload}>{t('work.again')}</button></p>
+                : <p className="sg-small">{t(!loading && rows.length === 0 ? 'work.empty' : 'work.hint')}</p>}
+        </div>
+    );
+};
+
 /** New tasks start with a title; "More" adds the rest. Old ones open with everything. */
-export const TaskEditor = ({ task, busy, onSave, onCancel }) => {
+export const TaskEditor = ({ task, goalId, busy, onSave, onCancel }) => {
     const { t } = useGrowthText();
     const [form, setForm] = useState({
-        title: task.title, instructions: task.instructions, due: dayOf(task.dueAt), feedback: task.feedback, followUp: task.followUp, status: task.status
+        title: task.title, instructions: task.instructions, due: dayOf(task.dueAt), feedback: task.feedback, followUp: task.followUp, status: task.status, work: workKey(task.work)
     });
     const field = (key) => ({ value: form[key], onChange: (event) => setForm({ ...form, [key]: event.target.value }) });
     // Only the student sends a task, and a started task does not go back to "To do".
@@ -132,6 +163,7 @@ export const TaskEditor = ({ task, busy, onSave, onCancel }) => {
                 </div>
                 <Field label={t('tasks.due')} type="date" {...field('due')} />
             </div>
+            <WorkPicker goalId={goalId} value={form.work} current={task.work} onChange={(work) => setForm({ ...form, work })} />
             <Field long label={t('tasks.instructions')} {...field('instructions')} maxLength={4000} />
             <Field long label={t('tasks.feedback')} hint={t('tasks.feedbackHint')} {...field('feedback')} maxLength={2000} />
             <Field label={t('tasks.followUp')} {...field('followUp')} maxLength={2000} />
@@ -140,8 +172,10 @@ export const TaskEditor = ({ task, busy, onSave, onCancel }) => {
     );
 };
 
-export const NewTask = ({ busy, onAdd }) => {
+export const NewTask = ({ goalId, busy, onAdd }) => {
     const { t } = useGrowthText();
+    const nameOf = useWorkName();
+    const [work, setWork] = useState('');
     const [title, setTitle] = useState('');
     const [instructions, setInstructions] = useState('');
     const [due, setDue] = useState('');
@@ -149,12 +183,18 @@ export const NewTask = ({ busy, onAdd }) => {
     const add = async (event) => {
         event.preventDefault();
         if (!title.trim()) return;
-        const done = await onAdd({ title: title.trim(), instructions: instructions.trim(), dueDate: endOfDay(due) });
+        const done = await onAdd({ title: title.trim(), instructions: instructions.trim(), dueDate: endOfDay(due), linkedWork: workFromKey(work) });
         if (!done) return;
         setTitle('');
         setInstructions('');
         setDue('');
+        setWork('');
         setMore(false);
+    };
+    // The work gives a new task its name, which the teacher can still change.
+    const pickWork = (key, row) => {
+        setWork(key);
+        if (row && !title.trim()) setTitle(nameOf(row).slice(0, 200));
     };
     return (
         <form className="sg-field" onSubmit={add}>
@@ -165,6 +205,7 @@ export const NewTask = ({ busy, onAdd }) => {
             </div>
             {more && (
                 <>
+                    <WorkPicker goalId={goalId} value={work} onChange={pickWork} />
                     <Field label={t('tasks.due')} type="date" value={due} onChange={(event) => setDue(event.target.value)} />
                     <Field long label={t('tasks.instructions')} maxLength={4000} value={instructions} onChange={(event) => setInstructions(event.target.value)} />
                 </>

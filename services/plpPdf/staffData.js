@@ -1,6 +1,7 @@
 import PlpEvidence from '../../models/PlpEvidence.js';
 import PlpGoal from '../../models/PlpGoal.js';
 import PlpTask from '../../models/PlpTask.js';
+import { finishLinkedTasks } from '../plpTaskWorkService.js';
 import PlpTraitConfig from '../../models/PlpTraitConfig.js';
 import { toEntryDto } from '../behavior/teacherBehaviorService.js';
 import { buildPlpReportModel, formatReportDate } from '../plpReportModel.js';
@@ -14,6 +15,7 @@ const groupBy = (rows, keyOf) => rows.reduce((map, row) => map.set(keyOf(row), [
 /** Everything in the plans of these students, read for the whole group at once. Staff only. */
 export const loadStaffData = async ({ req, scope, classroom, studentIds, period, loadEvents = loadBehaviorEvents }) => {
     const inRecords = { school: req.schoolId, plpRecord: { $in: period.records.map((row) => row._id) } };
+    await finishLinkedTasks({ schoolId: req.schoolId, filter: { plpRecord: inRecords.plpRecord } });
     const [notes, goals, tasks, traits, events] = await Promise.all([
         PlpEvidence.find(inRecords).populate('traitId', 'name').populate('teacher', 'firstName lastName').sort({ createdAt: -1 }).lean(),
         PlpGoal.find(inRecords).sort({ createdAt: -1 }).lean(),
