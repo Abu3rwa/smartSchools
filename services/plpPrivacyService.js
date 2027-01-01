@@ -34,6 +34,50 @@ export const toStudentVisibleTask = (task) => ({
     createdAt: task.createdAt,
 });
 
+const person = (row) => (row ? { _id: row._id, firstName: row.firstName, lastName: row.lastName } : null);
+const trait = (row) => (row ? { _id: row._id, name: row.name, code: row.code, themeCode: row.themeCode } : null);
+
+// What the student's own page may read from a record. Only the fields named here
+// leave, so a new staff field on the record stays private by itself.
+export const STUDENT_RECORD_FIELDS = 'academicYear month theme cycle class teacher focusTrait level evidenceCount status submittedAt createdAt updatedAt';
+
+export const toStudentVisibleRecord = (record) => ({
+    _id: record._id,
+    academicYear: record.academicYear,
+    month: record.month,
+    theme: record.theme,
+    cycle: record.cycle
+        ? {
+            _id: record.cycle._id,
+            title: record.cycle.title,
+            cycleCode: record.cycle.cycleCode,
+            startDate: record.cycle.startDate || null,
+            endDate: record.cycle.endDate || null,
+            status: record.cycle.status,
+        }
+        : null,
+    class: record.class ? { _id: record.class._id, name: record.class.name, grade: record.class.grade } : null,
+    teacher: person(record.teacher),
+    focusTrait: trait(record.focusTrait),
+    level: record.level,
+    evidenceCount: record.evidenceCount || 0,
+    status: record.status,
+    submittedAt: record.submittedAt || null,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+});
+
+export const STUDENT_NOTE_FIELDS = 'plpRecord traitId type note createdAt';
+
+export const toStudentVisibleNote = (note) => ({
+    _id: note._id,
+    plpRecord: note.plpRecord,
+    traitId: trait(note.traitId),
+    type: note.type,
+    note: note.note,
+    createdAt: note.createdAt,
+});
+
 export const toPlpHistoryItem = (record) => ({
     _id: record._id,
     academicYear: record.academicYear,

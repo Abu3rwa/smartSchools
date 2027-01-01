@@ -2,7 +2,9 @@ import mongoose from 'mongoose';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { withTransaction } from '../utils/withTransaction.js';
 import { buildPlpPaginationMetadata, getPlpPagination } from '../services/plpPaginationService.js';
-import { toPlpHistoryItem, toStudentVisibleGoal, toStudentVisibleTask } from '../services/plpPrivacyService.js';
+import {
+    STUDENT_NOTE_FIELDS, STUDENT_RECORD_FIELDS, toPlpHistoryItem, toStudentVisibleGoal, toStudentVisibleNote, toStudentVisibleRecord, toStudentVisibleTask
+} from '../services/plpPrivacyService.js';
 import PlpCycle from '../models/PlpCycle.js';
 import PlpStudentRecord from '../models/PlpStudentRecord.js';
 import PlpGoal from '../models/PlpGoal.js';
@@ -1608,7 +1610,7 @@ const buildMyStudentRecordData = async ({ schoolId, studentProfile, record }) =>
             plpRecord: record._id,
             ...familyNoteFilter(),
             reviewStatus: { $in: ['confirmed', null] },
-        }).select('-originalNote -behaviorEntry -requestKey -aiRationale').populate('traitId', 'name code themeCode').sort({ createdAt: -1 }).lean(),
+        }).select(STUDENT_NOTE_FIELDS).populate('traitId', 'name code themeCode').sort({ createdAt: -1 }).lean(),
         PlpGoal.find({ school: schoolId, plpRecord: record._id }).sort({ createdAt: -1 }).lean(),
         PlpTask.find({ school: schoolId, student: studentProfile._id, plpRecord: record._id })
             .populate('assignedByTeacher', 'firstName lastName')
@@ -1616,8 +1618,8 @@ const buildMyStudentRecordData = async ({ schoolId, studentProfile, record }) =>
             .lean(),
     ]);
     return {
-        record,
-        evidence,
+        record: toStudentVisibleRecord(record),
+        evidence: evidence.map(toStudentVisibleNote),
         goals: goals.map(toStudentVisibleGoal),
         tasks: tasks.map(toStudentVisibleTask),
     };
@@ -1634,6 +1636,7 @@ export const getMyStudentRecord = asyncHandler(async (req, res) => {
     }
 
     const record = await PlpStudentRecord.findOne({ school: req.user.school, student: studentProfile._id })
+        .select(STUDENT_RECORD_FIELDS)
         .populate('teacher', 'firstName lastName')
         .populate('focusTrait', 'name code themeCode')
         .populate('cycle', 'title cycleCode startDate endDate status')
@@ -1673,6 +1676,7 @@ export const getMyStudentRecordHistory = asyncHandler(async (req, res) => {
     };
     const [pageRecords, total] = await Promise.all([
         PlpStudentRecord.find(filter)
+            .select(STUDENT_RECORD_FIELDS)
             .populate('cycle', 'title cycleCode status')
             .sort({ academicYear: -1, updatedAt: -1, _id: 1 })
             .skip(skip)
@@ -1705,6 +1709,7 @@ export const getMyStudentRecordById = asyncHandler(async (req, res) => {
         school: req.user.school,
         student: studentProfile._id,
     })
+        .select(STUDENT_RECORD_FIELDS)
         .populate('teacher', 'firstName lastName')
         .populate('focusTrait', 'name code themeCode')
         .populate('cycle', 'title cycleCode startDate endDate status')
@@ -1767,6 +1772,19 @@ export const submitTaskByStudent = asyncHandler(async (req, res) => {
         });
     }
 
+    // Closing a round locks its records. The work in them no longer changes.
+    const record = await PlpStudentRecord.findOne({ _id: task.plpRecord, school: req.user.school }).select('status').lean();
+    if (!record) {
+        return res.status(404).json({ success: false, message: 'Record not found' });
+    }
+    if (record.status === 'locked') {
+        return res.status(409).json({
+            success: false,
+            code: 'ROUND_CLOSED',
+            message: 'This round is closed, so you cannot send this task. Ask your teacher if you need help.',
+        });
+    }
+
     const previousStatus = task.status;
     task.studentCompletionNote = String(studentCompletionNote || '').trim();
     task.studentComment = String(studentComment || '').trim();
@@ -1794,9 +1812,10 @@ export const submitTaskByStudent = asyncHandler(async (req, res) => {
 
     const populated = await PlpTask.findById(task._id)
         .populate('plpGoal', 'title goalType')
-        .populate('assignedByTeacher', 'firstName lastName');
+        .populate('assignedByTeacher', 'firstName lastName')
+        .lean();
 
-    res.json({ success: true, data: populated });
+    res.json({ success: true, data: toStudentVisibleTask(populated) });
 });
 
 export const reviewTaskByTeacher = asyncHandler(async (req, res) => {
