@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
-import { HiOutlineArrowLeft, HiOutlineClock, HiOutlineFlag, HiOutlinePlus, HiOutlineUsers } from 'react-icons/hi2';
+import { HiOutlineArrowLeft, HiOutlineClock, HiOutlineFlag, HiOutlinePlus, HiOutlinePrinter, HiOutlineUsers } from 'react-icons/hi2';
 import { studentGrowthApi } from '../../api/studentGrowthApi';
 import supportService from '../../services/supportService';
 import { useCanAskSupport, useDates, useGrowth, useGrowthText, useNoteLine, usePatternText, useRun } from './growthHooks';
@@ -11,6 +11,8 @@ import GoalsView from './GoalsView';
 import RecordView from './RecordView';
 import { Avatar, Field, GoalTag, KindIcon, Loaded, MoreMenu, Picker, Progress } from './parts';
 import { GROWTH_PATH, KINDS, classText, timeline } from './utils/growthRules';
+
+const StudentPdf = lazy(() => import('./PdfDialog').then((file) => ({ default: file.StudentPdf })));
 
 const Side = ({ id, icon, title, children }) => (
     <section className="sg-card is-small" aria-labelledby={id}><h2 id={id}>{icon}{title}</h2>{children}</section>
@@ -191,6 +193,7 @@ export default function StudentView({ scope, classes, studentId, view, show, goa
     const { t } = useGrowthText();
     const patternText = usePatternText();
     const navigate = useNavigate();
+    const [printing, setPrinting] = useState(false);
     const load = useCallback((signal) => studentGrowthApi.student(studentId, signal), [studentId]);
     const page = useGrowth(load);
     const classId = page.data?.classroom?.id;
@@ -213,9 +216,11 @@ export default function StudentView({ scope, classes, studentId, view, show, goa
                                         <Link key={key} className="sg-chip is-round" aria-current={view === key ? 'page' : undefined} to={studentLink(studentId, `&view=${key}`)}>{t(`views.${key}`)}</Link>
                                     ))}
                                 </nav>
+                                {classroom.level === 'full' && <button type="button" className="sg-button" onClick={() => setPrinting(true)}><HiOutlinePrinter size={18} aria-hidden="true" />{t('pdf.button')}</button>}
                                 {(scope.canWritePlp || scope.canManageBehavior) && <Link className="sg-button is-main" to={writeLink}><HiOutlinePlus size={18} aria-hidden="true" />{t('student.newNote')}</Link>}
                             </div>
                         </div>
+                        {printing && <Suspense fallback={null}><StudentPdf student={data.student} recordId={view === 'record' ? recordId : ''} onClose={() => setPrinting(false)} /></Suspense>}
                         {view === 'goals' && <GoalsView scope={scope} classroom={classroom} data={data} traits={traits} openedGoalId={goalId} openedTaskId={taskId} reload={page.reload} />}
                         {view === 'record' && classroom.level === 'full' && (
                             <RecordView key={recordId} scope={scope} classroom={classroom} data={data} traits={traits} pickedId={recordId} opensEmail={opensEmail}

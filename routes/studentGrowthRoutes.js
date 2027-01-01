@@ -4,6 +4,7 @@ import { protect, authorize } from '../middleware/auth.js';
 import { requireSchoolContext } from '../middleware/tenantIsolation.js';
 import { canManageBehaviorAdmin } from '../services/behavior/accessService.js';
 import { listPlaces, savePlaces } from '../services/behavior/placesService.js';
+import { getPdfChoices, makeClassPdf, makeStudentPdf, saveFamilyWords } from '../services/plpPdf/pdfService.js';
 import { decideAward, listAwards } from '../services/studentGrowth/awardService.js';
 import { readDraft } from '../services/studentGrowth/draftService.js';
 import { getGoalLevels, getSuggestedGoals, giveGoal } from '../services/studentGrowth/goalService.js';
@@ -16,17 +17,21 @@ import {
     anyClassQuerySchema,
     awardBodySchema,
     awardsQuerySchema,
+    classPdfBodySchema,
     classQuerySchema,
     confirmNoteBodySchema,
     draftBodySchema,
+    familyWordsBodySchema,
     giveGoalBodySchema,
     noteBodySchema,
     noteParamSchema,
+    pdfChoicesQuerySchema,
     placesBodySchema,
     recordParamSchema,
     recordQuerySchema,
     scopeQuerySchema,
     studentParamSchema,
+    studentPdfBodySchema,
     suggestedGoalsQuerySchema
 } from '../validators/studentGrowthValidators.js';
 
@@ -61,6 +66,16 @@ router.get('/students/:studentId', validate({ paramsSchema: studentParamSchema }
 router.get('/students/:studentId/goal-levels',
     validate({ paramsSchema: studentParamSchema, querySchema: classQuerySchema }),
     respond((req) => getGoalLevels({ req, studentId: req.params.studentId, classId: req.query.classId })));
+
+// The Personal Learning Plan as pages to print. The browser saves the PDF.
+router.get('/students/:studentId/pdf', validate({ paramsSchema: studentParamSchema, querySchema: pdfChoicesQuerySchema }),
+    respond((req) => getPdfChoices({ req, studentId: req.params.studentId, period: req.query.period, recordId: req.query.recordId })));
+router.post('/students/:studentId/pdf', validate({ paramsSchema: studentParamSchema, bodySchema: studentPdfBodySchema }),
+    respond((req) => makeStudentPdf({ req, studentId: req.params.studentId, payload: req.body })));
+router.put('/students/:studentId/family-words', validate({ paramsSchema: studentParamSchema, bodySchema: familyWordsBodySchema }),
+    respond((req) => saveFamilyWords({ req, studentId: req.params.studentId, payload: req.body })));
+router.post('/pdf/class', validate({ bodySchema: classPdfBodySchema }),
+    respond((req) => makeClassPdf({ req, payload: req.body })));
 
 // Where a PLP record's page is now, for addresses saved before the pages were joined.
 router.get('/records/:recordId', validate({ paramsSchema: recordParamSchema, querySchema: recordQuerySchema }),

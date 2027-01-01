@@ -15,6 +15,15 @@ const traitScoreEntrySchema = new mongoose.Schema({
     overrideReason: { type: String, default: '' },
 }, { _id: false });
 
+// What the teacher writes for the family's PDF. It is not read with the record
+// unless it is asked for, and it is never a staff note.
+const familyWordsSchema = new mongoose.Schema({
+    message: { type: String, trim: true, default: '', maxlength: 400 },
+    homeHelp: { type: String, trim: true, default: '', maxlength: 300 },
+    updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    updatedAt: { type: Date },
+}, { _id: false });
+
 const plpStudentRecordSchema = new mongoose.Schema({
     school: { type: mongoose.Schema.Types.ObjectId, ref: 'School', required: true },
     academicYear: { type: String, required: true },
@@ -36,6 +45,7 @@ const plpStudentRecordSchema = new mongoose.Schema({
     awardDecisionReason: { type: String, default: '' },
     status: { type: String, enum: ['in_progress', 'submitted', 'locked'], default: 'in_progress' },
     submittedAt: { type: Date },
+    familyWords: { type: familyWordsSchema, select: false },
 }, { timestamps: true });
 
 plpStudentRecordSchema.plugin(tenantIsolationPlugin);

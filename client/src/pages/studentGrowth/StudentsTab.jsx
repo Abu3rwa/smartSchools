@@ -1,10 +1,12 @@
-import { useCallback, useState } from 'react';
+import { Suspense, lazy, useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { HiOutlineFlag } from 'react-icons/hi2';
+import { HiOutlineFlag, HiOutlinePrinter } from 'react-icons/hi2';
 import { studentGrowthApi } from '../../api/studentGrowthApi';
 import { useDates, useGrowth, useGrowthText } from './growthHooks';
 import { Avatar, KindIcon, Loaded, MoreMenu, Progress } from './parts';
 import { CLASS_TOOLS, KINDS, dueState } from './utils/growthRules';
+
+const ClassPdf = lazy(() => import('./PdfDialog').then((file) => ({ default: file.ClassPdf })));
 
 const Goal = ({ goal }) => {
     const { t } = useGrowthText();
@@ -16,6 +18,7 @@ export default function StudentsTab({ classroom, canSuggest, studentLink, toolLi
     const { t } = useGrowthText();
     const { day } = useDates();
     const [term, setTerm] = useState('');
+    const [printing, setPrinting] = useState(false);
     const load = useCallback((signal) => studentGrowthApi.students(classroom.id, signal), [classroom.id]);
     const page = useGrowth(load);
     const words = term.trim().toLowerCase();
@@ -29,11 +32,13 @@ export default function StudentsTab({ classroom, canSuggest, studentLink, toolLi
                 </div>
                 <div className="sg-row">
                     {canSuggest && <Link className="sg-button" to={toolLink('suggested')}><HiOutlineFlag size={18} aria-hidden="true" />{t('suggest.title')}</Link>}
+                    {classroom.level === 'full' && <button type="button" className="sg-button" onClick={() => setPrinting(true)}><HiOutlinePrinter size={18} aria-hidden="true" />{t('pdf.classButton')}</button>}
                     {classroom.level === 'full' && (
                         <MoreMenu label={t('round.more')} text={t('more')} items={CLASS_TOOLS.map((key) => ({ key, text: t(`round.tools.${key}`), to: toolLink(key) }))} />
                     )}
                 </div>
             </div>
+            {printing && <Suspense fallback={null}><ClassPdf classroom={classroom} onClose={() => setPrinting(false)} /></Suspense>}
             <Loaded state={page} empty={page.data?.students.length === 0 ? t('noStudents') : ''}>
                 {({ students }) => {
                     const shown = students.filter((row) => !words || `${row.name} ${row.code || ''}`.toLowerCase().includes(words));

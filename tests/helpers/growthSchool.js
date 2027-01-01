@@ -32,6 +32,11 @@ export const createGrowthSchool = () => {
         PlpSupervisorAssignment, PlpTask, PlpTraitConfig, School, Standard, Student, StudentBehavior, Subject, Teacher,
         TeacherPeriodAssignment, User
     ], { populate: true });
+    // The audit service keeps its own hold on the model, from before the stand-in.
+    const { insertOne } = PlpAuditLog.collection;
+    PlpAuditLog.collection.insertOne = async (row) => ({ acknowledged: true, insertedId: row._id });
+    const restore = db.restore;
+    db.restore = () => { PlpAuditLog.collection.insertOne = insertOne; restore(); };
     const names = [
         'school', 'other', 'homeroom', 'english', 'math', 'z', 'q', 'foreign', 'sami', 'hala', 'ruba', 'stranger',
         'kind', 'brave', 'skill', 'round1', 'round2', 'record1', 'record2', 'rubaRecord', 'strangerRecord'

@@ -4,6 +4,7 @@ import {
     Paragraph, Table, TableCell, TableRow, TextRun, WidthType, PageNumber, TableLayoutType,
 } from 'docx';
 import { buildPlpReportModel } from './plpReportModel.js';
+import { reportText } from './plpReportText.js';
 
 const ACCENT = '2F9E6F';
 const HEADER_FILL = 'E7F4EC';
@@ -12,6 +13,13 @@ const BORDERS = {
     top: RULE, bottom: RULE, left: RULE, right: RULE, insideHorizontal: RULE, insideVertical: RULE,
 };
 const CONTENT_WIDTH = 9360;
+
+/** In the page header, so Word repeats it on every page. */
+export const staffOnlyLine = () => new Paragraph({
+    alignment: AlignmentType.CENTER,
+    spacing: { after: 60 },
+    children: [new TextRun({ text: reportText('en').staffOnlyLong, bold: true, size: 20, color: 'B42318' })],
+});
 
 const safeFilename = (value) =>
     String(value || 'student')
@@ -164,7 +172,7 @@ export const buildPlpRoundReportDocx = async ({ record, goals, tasks, evidence =
             [12, 18, 14, 42, 14],
         ));
         if (model.observations.length > shown.length) {
-            children.push(paragraph(`${model.observations.length - shown.length} earlier entries are not printed here; the full log stays in the PLP record.`, { size: 18, color: '5C6F78', before: 80 }));
+            children.push(paragraph(`${model.observations.length - shown.length} earlier entries are not printed here; the full log stays in the Personal Learning Plan.`, { size: 18, color: '5C6F78', before: 80 }));
         }
     } else {
         children.push(paragraph('Nothing has been recorded for this student yet.', { italics: true, color: '5C6F78' }));
@@ -173,7 +181,7 @@ export const buildPlpRoundReportDocx = async ({ record, goals, tasks, evidence =
     children.push(new Paragraph({
         spacing: { before: 260 },
         children: [new TextRun({
-            text: `${model.period.award} for ${model.period.round}. Teacher notes and observation records are for staff use; share with families only when the school's PLP process calls for it.`,
+            text: `${model.period.award} for ${model.period.round}. Teacher notes and observation records are for staff only.`,
             size: 17,
             italics: true,
             color: '5C6F78',
@@ -183,7 +191,7 @@ export const buildPlpRoundReportDocx = async ({ record, goals, tasks, evidence =
     return Packer.toBuffer(new Document({
         styles: { default: { document: { run: { font: 'Aptos', size: 20 } }, heading1: { run: { font: 'Aptos Display', color: ACCENT, bold: true } } } },
         sections: [{
-            headers: { default: new Header({ children: [new Paragraph({ text: model.schoolName, alignment: AlignmentType.RIGHT, children: [new TextRun({ text: model.schoolName, size: 18, color: '5C6F78' })] })] }) },
+            headers: { default: new Header({ children: [staffOnlyLine(), new Paragraph({ text: model.schoolName, alignment: AlignmentType.RIGHT, children: [new TextRun({ text: model.schoolName, size: 18, color: '5C6F78' })] })] }) },
             footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'Page ', size: 18 }), PageNumber.CURRENT, new TextRun({ text: ' of ', size: 18 }), PageNumber.TOTAL_PAGES] })] }) },
             children,
         }],

@@ -118,77 +118,86 @@ export const createStudentSkillsService = ({
         rows.filter((row) => types.includes(row.sourceType)).map((row) => toId(row.sourceId))
     )];
 
-    const loadShownTests = async ({ schoolId, studentId, ids, now }) => {
+    const workKey = (studentId, sourceId) => `${toId(studentId)}:${toId(sourceId)}`;
+    const ofStudents = (studentIds) => (studentIds.length === 1 ? studentIds[0] : { $in: studentIds });
+    /** Rows by student and assignment. */
+    const byWork = (rows, studentIds) => {
+        const groups = new Map();
+        for (const row of rows) {
+            const key = workKey(row.student || studentIds[0], row.assignment);
+            groups.set(key, [...(groups.get(key) || []), row]);
+        }
+        return groups;
+    };
+
+    const loadShownTests = async ({ schoolId, studentIds, ids, now }) => {
         if (ids.length === 0) return [];
-        const own = { school: schoolId, student: studentId, assignment: { $in: ids } };
+        const own = { school: schoolId, student: ofStudents(studentIds), assignment: { $in: ids } };
         const [assignments, entries, sessions] = await Promise.all([
             models.StandardAssignment.find({ school: schoolId, _id: { $in: ids } })
                 .select('_id assessmentConfig practiceConfig.sessionType')
                 .lean(),
             models.StandardsGradebookEntry.find(own)
-                .select('assignment status metadata.pendingReviewCount')
+                .select('student assignment status metadata.pendingReviewCount')
                 .lean(),
-            models.PracticeSession.find(own).select('assignment status').lean()
+            models.PracticeSession.find(own).select('student assignment status').lean()
         ]);
-        const entriesById = groupBy(entries, 'assignment');
-        const sessionsById = groupBy(sessions, 'assignment');
-        return assignments
-            .filter((assignment) => isTestShown({
-                assignment,
-                entries: entriesById.get(toId(assignment)),
-                sessions: sessionsById.get(toId(assignment)),
-                now
+        const entriesByWork = byWork(entries, studentIds);
+        const sessionsByWork = byWork(sessions, studentIds);
+        return studentIds.flatMap((studentId) => assignments
+            .map((assignment) => ({ assignment, key: workKey(studentId, assignment) }))
+            .filter(({ assignment, key }) => isTestShown({
+                assignment, entries: entriesByWork.get(key), sessions: sessionsByWork.get(key), now
             }))
-            .map(toId);
+            .map(({ key }) => key));
     };
 
-    const loadShownForms = async ({ schoolId, studentId, ids }) => {
+    const loadShownForms = async ({ schoolId, studentIds, ids }) => {
         if (ids.length === 0) return [];
-        const own = { school: schoolId, student: studentId, assignment: { $in: ids } };
+        const own = { school: schoolId, student: ofStudents(studentIds), assignment: { $in: ids } };
         const [assignments, submissions, gradings, grades] = await Promise.all([
             models.Assignment.find({ school: schoolId, _id: { $in: ids } })
                 .select('_id metadata.googleForm.questions.questionId metadata.googleForm.questions.type metadata.googleForm.questions.points')
                 .lean(),
             models.GoogleFormSubmission.find(own)
-                .select('assignment answers.questionId answers.score answers.correct')
+                .select('student assignment answers.questionId answers.score answers.correct')
                 .lean(),
             models.GoogleFormGrading.find(own)
-                .select('assignment status questions.questionId questions.approvedScore')
+                .select('student assignment status questions.questionId questions.approvedScore')
                 .lean(),
-            models.Grade.find(own).select('assignment').lean()
+            models.Grade.find(own).select('student assignment').lean()
         ]);
-        const byAssignment = (rows) => new Map(rows.map((row) => [toId(row.assignment), row]));
-        const [submissionById, gradingById, gradeById] = [submissions, gradings, grades].map(byAssignment);
-        return assignments
-            .filter((assignment) => {
-                const id = toId(assignment);
-                return isFormShown({
-                    assignment,
-                    submission: submissionById.get(id),
-                    grading: gradingById.get(id),
-                    grade: gradeById.get(id)
-                });
-            })
-            .map(toId);
+        const [submissionByWork, gradingByWork, gradeByWork] = [submissions, gradings, grades].map((rows) => byWork(rows, studentIds));
+        return studentIds.flatMap((studentId) => assignments
+            .map((assignment) => ({ assignment, key: workKey(studentId, assignment) }))
+            .filter(({ assignment, key }) => isFormShown({
+                assignment,
+                submission: submissionByWork.get(key)?.at(-1),
+                grading: gradingByWork.get(key)?.at(-1),
+                grade: gradeByWork.get(key)?.at(-1)
+            }))
+            .map(({ key }) => key));
     };
 
-    /** The evidence rows whose result the student may already see. */
-    const onlyShownRows = async ({ schoolId, studentId, rows, now }) => {
+    /** The evidence rows whose result each student may already see. */
+    const onlyShownRows = async ({ schoolId, studentIds, rows, now }) => {
         const [tests, forms] = await Promise.all([
-            loadShownTests({ schoolId, studentId, ids: sourceIdsOf(rows, TEST_SOURCES), now }),
-            loadShownForms({ schoolId, studentId, ids: sourceIdsOf(rows, ['google_form']) })
+            loadShownTests({ schoolId, studentIds, ids: sourceIdsOf(rows, TEST_SOURCES), now }),
+            loadShownForms({ schoolId, studentIds, ids: sourceIdsOf(rows, ['google_form']) })
         ]);
         const shownTests = new Set(tests);
         const shownForms = new Set(forms);
         return rows.filter((row) => {
-            if (TEST_SOURCES.includes(row.sourceType)) return shownTests.has(toId(row.sourceId));
-            if (row.sourceType === 'google_form') return shownForms.has(toId(row.sourceId));
+            if (TEST_SOURCES.includes(row.sourceType)) return shownTests.has(workKey(row.studentId, row.sourceId));
+            if (row.sourceType === 'google_form') return shownForms.has(workKey(row.studentId, row.sourceId));
             return true;
         });
     };
 
-    /** One student's work on each standard of a subject, without results they may not see yet. */
-    const loadOwnWork = async ({ schoolId, school, schoolAcademicYear, studentId, classId, subjectId, academicYear, now }) => {
+    /** The students' work on each standard of a subject, without results they may not see yet. */
+    const loadOwnWork = async ({
+        schoolId, school, schoolAcademicYear, studentIds, classId, subjectId, academicYear, now, requested = null
+    }) => {
         const standards = await models.Standard.find({ school: schoolId, subject: subjectId })
             .select('_id code name masteryThreshold')
             .lean();
@@ -198,7 +207,7 @@ export const createStudentSkillsService = ({
             academicYear,
             school,
             schoolAcademicYear,
-            requested: null,
+            requested,
             standardsPeriod: value?.basic?.standardsPeriod
         }));
         const [evidence, policy] = await Promise.all([
@@ -209,28 +218,28 @@ export const createStudentSkillsService = ({
                 academicYear,
                 unit: { unitKey: '', title: '', items: [{ standards: standards.map(({ _id }) => ({ standardId: toId(_id) })) }] },
                 school,
-                studentIds: [toId(studentId)],
+                studentIds,
                 includesDate: period.then((value) => value.includes)
             }),
             policyLoader(schoolId)
         ]);
-        const rows = await onlyShownRows({
-            schoolId,
-            studentId,
-            rows: evidence.rows.filter((row) => toId(row.studentId) === toId(studentId)),
-            now
-        });
-        return { standards, policy, rowsByStandard: groupBy(rows, 'standardId'), settings: await settings, period: await period };
+        const asked = new Set(studentIds);
+        const rows = groupBy(await onlyShownRows({
+            schoolId, studentIds, rows: evidence.rows.filter((row) => asked.has(toId(row.studentId))), now
+        }), 'studentId');
+        const workOf = new Map(studentIds.map((studentId) => [studentId, groupBy(rows.get(studentId) || [], 'standardId')]));
+        return { standards, policy, workOf, settings: await settings, period: await period };
     };
 
     const loadSkills = async (scope) => {
         const { schoolId, classId, subjectId, academicYear, studentId } = scope;
-        const [{ standards, policy, rowsByStandard }, overrides] = await Promise.all([
-            loadOwnWork(scope),
+        const [{ standards, policy, workOf }, overrides] = await Promise.all([
+            loadOwnWork({ ...scope, studentIds: [toId(studentId)] }),
             models.StandardLevelOverride.find({
                 school: schoolId, class: classId, subject: subjectId, academicYear, student: studentId
             }).select('standard level').lean()
         ]);
+        const rowsByStandard = workOf.get(toId(studentId));
         const overrideByStandard = new Map(overrides.map((row) => [toId(row.standard), Number(row.level)]));
 
         const skills = [];
@@ -267,44 +276,47 @@ export const createStudentSkillsService = ({
     };
 
     /**
-     * The standards one student needs to practise: the ones the teacher's
-     * "Current status" view calls "Not yet", and the ones it calls "Almost".
-     * The same rules decide both; only results the student may see are used.
+     * What the teacher's "Current status" view says about each skill, for a
+     * group of students: studentId -> standardId -> status. Only results each
+     * student may already see are used.
      */
-    const getStandardsToPractise = async ({ schoolId, studentId, now = new Date(), ...scope }) => {
-        const { standards, policy, rowsByStandard, settings, period } = await loadOwnWork({ schoolId, studentId, now, ...scope });
-        const worked = standards.filter((standard) => rowsByStandard.has(toId(standard)));
+    const getReleasedStatuses = async ({ schoolId, studentIds: asked, now = new Date(), ...scope }) => {
+        const studentIds = [...new Set(asked.map(toId))];
+        if (studentIds.length === 0) return new Map();
+        const { standards, policy, workOf, settings, period } = await loadOwnWork({ schoolId, studentIds, now, ...scope });
         const newScoring = settings?.useNewScoring === true;
         const scoreSettings = newScoring ? prepareScoreSettings(settings) : null;
         const viewSources = defaultViewSources(settings);
+        const rowsFor = (studentId, standardId) => workOf.get(toId(studentId))?.get(standardId) || [];
+        const workedIds = standards.map(toId).filter((id) => studentIds.some((studentId) => rowsFor(studentId, id).length > 0));
         const practice = newScoring && countsSkillpath(scoreSettings)
-            ? await skillpathLoader({
-                schoolId, studentIds: [toId(studentId)], standardIds: worked.map(toId), includes: period.includes
-            })
+            ? await skillpathLoader({ schoolId, studentIds, standardIds: workedIds, includes: period.includes })
             : new Map();
         // Only a pass whose own result the student may already see.
-        const isShown = ({ sourceType, sourceId }, { standardId }) => (rowsByStandard.get(standardId) || [])
+        const isShown = ({ sourceType, sourceId }, { studentId, standardId }) => rowsFor(studentId, standardId)
             .some((row) => row.sourceType === sourceType && toId(row.sourceId) === toId(sourceId));
         const passedAtByCell = await passLoader({
             scope: {
-                schoolId, classId: scope.classId, subjectId: scope.subjectId, academicYear: scope.academicYear, studentId
+                schoolId, classId: scope.classId, subjectId: scope.subjectId, academicYear: scope.academicYear,
+                studentId: ofStudents(studentIds)
             },
-            rowsFor: (_studentId, standardId) => rowsByStandard.get(standardId) || [],
+            rowsFor,
             policy,
-            canUse: (result, cell) => cell.studentId === toId(studentId) && isShown(result, cell)
+            canUse: (result, cell) => workOf.has(cell.studentId) && isShown(result, cell)
         });
 
-        const statusOf = (standard) => {
+        const statusOf = (studentId, standard) => {
             const id = toId(standard);
-            const rows = rowsByStandard.get(id);
-            const passedAt = passedAtByCell.get(`${toId(studentId)}:${id}`) || null;
+            const rows = rowsFor(studentId, id);
+            const cell = `${studentId}:${id}`;
+            const passedAt = passedAtByCell.get(cell) || null;
             if (newScoring) {
                 return scoreCell(rows, scoreSettings, {
                     standardId: id,
                     now,
                     ...(passedAt ? { resetAt: passedAt } : {}),
                     ...(viewSources !== null ? { viewSources } : {}),
-                    ...(practice.has(`${toId(studentId)}:${id}`) ? { skillpath: practice.get(`${toId(studentId)}:${id}`) } : {})
+                    ...(practice.has(cell) ? { skillpath: practice.get(cell) } : {})
                 }).status;
             }
             const { status, basis } = currentStatusFor({
@@ -313,12 +325,23 @@ export const createStudentSkillsService = ({
             // The grid calls it "Almost" from the school's own Developing cut.
             return status === 'not_yet' && Number(basis.percent) >= (Number(policy?.developingPercent) || 50) ? 'approaching' : status;
         };
-        const statuses = worked.map((standard) => [toId(standard), statusOf(standard)]);
+        return new Map(studentIds.map((studentId) => [studentId, new Map(standards
+            .filter((standard) => rowsFor(studentId, toId(standard)).length > 0)
+            .map((standard) => [toId(standard), statusOf(studentId, standard)]))]));
+    };
+
+    /**
+     * The standards one student needs to practise: the ones the teacher's
+     * "Current status" view calls "Not yet", and the ones it calls "Almost".
+     * The same rules decide both; only results the student may see are used.
+     */
+    const getStandardsToPractise = async ({ studentId, ...scope }) => {
+        const statuses = [...(await getReleasedStatuses({ ...scope, studentIds: [studentId] })).get(toId(studentId))];
         const idsWith = (...wanted) => statuses.filter(([, status]) => wanted.includes(status)).map(([id]) => id);
         return { notYet: idsWith('not_yet'), almost: idsWith('approaching'), met: idsWith('met', 'meets', 'exceeds') };
     };
 
-    return { getMySkills, getStandardsToPractise };
+    return { getMySkills, getReleasedStatuses, getStandardsToPractise };
 };
 
-export const { getMySkills, getStandardsToPractise } = createStudentSkillsService();
+export const { getMySkills, getReleasedStatuses, getStandardsToPractise } = createStudentSkillsService();

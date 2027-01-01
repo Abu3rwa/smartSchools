@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PDF_PERIODS } from '../services/plpPdf/period.js';
 import { AWARD_RANGES } from '../services/studentGrowth/awardService.js';
 
 const id = z.string().regex(/^[a-fA-F0-9]{24}$/, 'Choose from the list.');
@@ -77,3 +78,18 @@ export const placesBodySchema = z.object({
         key: z.string().max(60).nullish(), en: z.string(), ar: z.string(), isActive: z.boolean().optional()
     }))
 });
+
+const pdfPeriod = z.enum(PDF_PERIODS).default('round');
+const pdfKind = z.enum(['family', 'staff']);
+const pdfLanguage = z.enum(['en', 'ar']).default('en');
+const familyMessage = z.string().trim().max(400, 'Keep this to 400 characters or fewer.');
+const homeHelp = z.string().trim().max(300, 'Keep this to 300 characters or fewer.');
+export const pdfChoicesQuerySchema = z.object({ period: pdfPeriod, recordId: id.optional(), academicYear });
+export const studentPdfBodySchema = z.object({
+    kind: pdfKind, language: pdfLanguage, period: pdfPeriod, recordId: id.nullish(), academicYear,
+    noteIds: z.array(id).max(50).optional(),
+    message: familyMessage.optional(),
+    homeHelp: homeHelp.optional()
+});
+export const classPdfBodySchema = z.object({ classId: id, kind: pdfKind, language: pdfLanguage, period: pdfPeriod, academicYear });
+export const familyWordsBodySchema = z.object({ recordId: id, message: familyMessage.default(''), homeHelp: homeHelp.default(''), academicYear });

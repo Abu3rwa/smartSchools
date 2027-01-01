@@ -158,6 +158,9 @@ export const recordTheme = ({ traitId, round, traits }) => {
     return themeOf(traitId) || themeOf(round?.spotlightTraits?.[0]) || 'confidence';
 };
 
+/** The notes ticked at first for the Family PDF: the newest ones that fit and name nobody else. */
+export const startingNotes = (notes, max) => notes.filter((note) => !note.isTooLong && note.names.length === 0).slice(0, max).map((note) => note.id);
+
 /** The word on a task, as the teacher sees it. */
 export const taskState = (task) => {
     if (task.done) return 'done';

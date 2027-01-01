@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
     canEditGoal, canWriteGoal, canWriteKind, classLabel, defaultVisibility, dueState, endOfDay, groupOfGoal,
-    missingPart, newAddress, newKey, openTab, recordAddress, recordTheme, sortTraits, tabsFor, taskChanges, taskState,
+    missingPart, newAddress, newKey, openTab, recordAddress, recordTheme, sortTraits, startingNotes, tabsFor, taskChanges, taskState,
     timeline
 } from './growthRules.js';
 
@@ -146,4 +146,10 @@ test('a new record takes the theme of its trait, then of its round', () => {
     assert.equal(recordTheme({ traitId: 'a', round: { spotlightTraits: ['b'] }, traits }), 'hope');
     assert.equal(recordTheme({ traitId: '', round: { spotlightTraits: [{ _id: 'b' }] }, traits }), 'wisdom');
     assert.equal(recordTheme({ traitId: '', round: null, traits }), 'confidence');
+});
+
+test('the PDF starts with the newest notes that fit and name no classmate', () => {
+    const note = (id, extra = {}) => ({ id, isTooLong: false, names: [], ...extra });
+    const notes = [note('1', { names: ['Hala'] }), note('2'), note('3', { isTooLong: true }), note('4'), note('5'), note('6')];
+    assert.deepEqual(startingNotes(notes, 3), ['2', '4', '5']);
 });

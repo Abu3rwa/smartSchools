@@ -435,7 +435,9 @@
     "AWARD_NOT_FOUND": "This award was not found. Refresh the page.",
     "ADMIN_ONLY": "Only an admin can change this.",
     "RECORD_NOT_FOUND": "This Personal Learning Plan was not found.",
-    "RECORD_NOT_YOURS": "You cannot open this Personal Learning Plan."
+    "RECORD_NOT_YOURS": "You cannot open this Personal Learning Plan.",
+    "PDF_NOT_YOURS": "Only the homeroom teacher, a supervisor or an admin can make this PDF.",
+    "CLASS_EMPTY": "This class has no students yet."
   },
   "countStudents_zero": "{{count}} students",
   "countStudents_one": "{{count}} student",
@@ -652,5 +654,55 @@
       "selected": "Award given",
       "not_selected": "Not now"
     }
+  },
+  "pdf": {
+    "button": "PDF",
+    "classButton": "Class PDF",
+    "title": "{{name}}: Personal Learning Plan",
+    "classTitle": "{{name}}: Personal Learning Plans",
+    "who": "Who is it for?",
+    "kinds": {
+      "family": "Family",
+      "staff": "Staff"
+    },
+    "about": {
+      "family": "Two simple pages. Problems, staff notes and scores are never in it.",
+      "staff": "Everything, for school staff only. Do not give it to families."
+    },
+    "time": "Which time?",
+    "language": "Language",
+    "periods": {
+      "round": "This round",
+      "semester_1": "Semester 1",
+      "semester_2": "Semester 2",
+      "full_year": "Full year"
+    },
+    "preview": "Preview of the PDF",
+    "notes": "Choose the notes to show (up to {{count}})",
+    "noNotes": "There are no shared notes in this time.",
+    "tooLong": "This note is too long for the page",
+    "names": "This note may name {{names}}",
+    "message": "From my teacher",
+    "homeHelp": "How home can help",
+    "letters": "{{used}} of {{limit}} letters",
+    "closed": "This round is closed, so the two texts are for this PDF only and are not saved.",
+    "notSaved": "The two texts are for this PDF only and are not saved.",
+    "checkNames": "Check that no other student is named.",
+    "print": "Print or save as PDF",
+    "howTo": "To save a file, choose \"Save as PDF\" in the print window.",
+    "saveWords": "Save the two texts",
+    "make": "Make the PDF",
+    "students_zero": "{{count}} students are in this file.",
+    "students_one": "{{count}} student is in this file.",
+    "students_two": "{{count}} students are in this file.",
+    "students_few": "{{count}} students are in this file.",
+    "students_many": "{{count}} students are in this file.",
+    "students_other": "{{count}} students are in this file.",
+    "noComment_zero": "{{count}} students have no teacher comment",
+    "noComment_one": "{{count}} student has no teacher comment",
+    "noComment_two": "{{count}} students have no teacher comment",
+    "noComment_few": "{{count}} students have no teacher comment",
+    "noComment_many": "{{count}} students have no teacher comment",
+    "noComment_other": "{{count}} students have no teacher comment"
   }
 }

@@ -21,9 +21,9 @@ import { asyncHandler } from '../middleware/errorHandler.js';
 import plpAiService from '../services/plpAiService.js';
 import { writePlpAudit } from '../services/plpAuditService.js';
 import { buildPlpPaginationMetadata, getPlpPagination } from '../services/plpPaginationService.js';
-import { buildPlpRoundZip } from '../services/plpRoundExportService.js';
+import { buildPlpRoundZip, staffOnlyLine } from '../services/plpRoundExportService.js';
 import { buildPlpReportModel } from '../services/plpReportModel.js';
-import { buildPlpReportHtml } from '../services/plpReportTemplate.js';
+import { buildPlpReportHtml, STAFF_PAGE_MARGIN } from '../services/plpReportTemplate.js';
 import { collectPracticeCandidates } from '../services/plpPracticeLinkService.js';
 import { matchStudentsInText, rosterNames } from '../services/plpObservationCaptureService.js';
 import {
@@ -38,11 +38,10 @@ import {
     applyNoteChange,
     resolveMinEvidenceCount,
     recomputeAwardCandidateForRecord,
-    normalizeThemeCode,
-    SCORE_SLOT_BY_ORDER,
 } from '../services/plpNoteScoreService.js';
 import { noteAddsPoints, noteVisibility, PROBLEM_NOTE_TYPE } from '../services/plpNoteRules.js';
 import { assertTeacherCanCaptureClass } from '../services/timetable/currentPeriodService.js';
+import { buildRecordScoreFieldByTraitId, clampTraitScore, listTraitScores, toPlainTraitScoreEntries } from '../services/plpTraitScores.js';
 import logger from '../utils/logger.js';
 import { sendPrintableHtml, withPrintPageCss } from '../utils/printableHtml.js';
 
@@ -116,13 +115,6 @@ const normalizeMonthOrFallback = (value, fallback = null) => {
     const parsed = Number(value);
     if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 12) return parsed;
     return fallback;
-};
-
-const clampTraitScore = (value) => {
-    const parsed = Number(value);
-    if (!Number.isFinite(parsed)) return null;
-    const rounded = Math.round(parsed * 10) / 10;
-    return Math.max(0, Math.min(5, rounded));
 };
 
 const normalizeScoreSource = (value) => {
@@ -210,42 +202,6 @@ const buildEvidenceBackedTraitScoreEntries = async ({ schoolId, record, rawEntri
     }
 
     return normalized;
-};
-
-const toPlainTraitScoreEntries = (entries) => {
-    if (!entries) return {};
-    if (entries instanceof Map) return Object.fromEntries(entries);
-    if (typeof entries.toObject === 'function') return entries.toObject();
-    return entries;
-};
-
-const buildThemeTraitList = (traits = []) => {
-    const grouped = {};
-    for (const trait of traits) {
-        const key = String(trait.themeCode || '').trim().toLowerCase() || 'other';
-        if (!grouped[key]) grouped[key] = [];
-        grouped[key].push(trait);
-    }
-    for (const key of Object.keys(grouped)) {
-        grouped[key].sort((a, b) => {
-            const displayOrderDiff = Number(a.displayOrder || 0) - Number(b.displayOrder || 0);
-            if (displayOrderDiff !== 0) return displayOrderDiff;
-            return String(a.name || '').localeCompare(String(b.name || ''));
-        });
-    }
-    return grouped;
-};
-
-const buildRecordScoreFieldByTraitId = ({ record, activeTraits }) => {
-    const byTheme = buildThemeTraitList(activeTraits);
-    const themeTraits = byTheme[normalizeThemeCode(record?.theme)] || [];
-    const map = new Map();
-    themeTraits.forEach((trait, index) => {
-        const scoreField = SCORE_SLOT_BY_ORDER[index] || null;
-        if (!scoreField) return;
-        map.set(String(trait._id), scoreField);
-    });
-    return map;
 };
 
 const refreshAwardCandidatesForMonth = async ({ schoolId, academicYear, month, configOverride = null }) => {
@@ -1089,16 +1045,10 @@ export const exportRecordDocx = asyncHandler(async (req, res) => {
             academicHierarchyRows.push(...unassignedTaskRows);
         }
 
-        const storedScores = toPlainTraitScoreEntries(record.traitScoreEntries);
-        const legacyFields = buildRecordScoreFieldByTraitId({ record, activeTraits: traits });
-        const scoreRows = traits.map((trait) => {
-            const saved = clampTraitScore(storedScores?.[String(trait._id)]?.score);
-            const legacy = clampTraitScore(record.scores?.[legacyFields.get(String(trait._id))]);
-            return [titleCase(trait.name), saved ?? legacy];
-        }).filter(([, score]) => score !== null && score !== undefined);
+        const scoreRows = listTraitScores({ record, traits }).map(([name, score]) => [titleCase(name), score]);
         const sections = [
             // new Paragraph({ text: text(school?.name, 'School'), heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER }),
-            new Paragraph({ text: 'PLP Report', heading: HeadingLevel.TITLE, alignment: AlignmentType.CENTER, spacing: { after: 240 } }),
+            new Paragraph({ text: 'Personal Learning Plan', heading: HeadingLevel.TITLE, alignment: AlignmentType.CENTER, spacing: { after: 240 } }),
             heading('Student Information'),
             table(['Field', 'Value'], [['Student', studentName], ['Student ID', record.student?.studentId], ['Class', record.class?.name], ['Academic Year', record.academicYear], ['Round', record.cycle?.title || `Month ${record.month}`], ['Teacher', teacherName]], [30, 70]),
             heading('Character / Social-Emotional Development'),
@@ -1116,7 +1066,7 @@ export const exportRecordDocx = asyncHandler(async (req, res) => {
         const doc = new Document({
             styles: { default: { document: { run: { font: 'Aptos', size: 20 } }, heading1: { run: { font: 'Aptos Display', color: '1F4E78', bold: true } } } },
             sections: [{
-                headers: { default: new Header({ children: [new Paragraph({ text: text(school?.name, 'School'), alignment: AlignmentType.RIGHT, spacing: { after: 100 } })] }) },
+                headers: { default: new Header({ children: [staffOnlyLine(), new Paragraph({ text: text(school?.name, 'School'), alignment: AlignmentType.RIGHT, spacing: { after: 100 } })] }) },
                 footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun('Page '), PageNumber.CURRENT, new TextRun(' of '), PageNumber.TOTAL_PAGES] })] }) },
                 children: sections,
             }],
@@ -1154,7 +1104,7 @@ export const printRecordReport = asyncHandler(async (req, res) => {
                 .lean(),
             PlpGoal.find({ school: req.user.school, plpRecord: record._id }).sort({ createdAt: -1 }).lean(),
             PlpTask.find({ school: req.user.school, plpRecord: record._id }).sort({ dueDate: 1, createdAt: -1 }).lean(),
-            PlpTraitConfig.find({ school: req.user.school, isActive: true }).select('_id name').sort({ displayOrder: 1, name: 1 }).lean(),
+            PlpTraitConfig.find({ school: req.user.school, isActive: true }).select('_id name themeCode displayOrder').sort({ displayOrder: 1, name: 1 }).lean(),
         ]);
 
         // Labels come from a fresh read of the student's own practice items, so a
@@ -1164,19 +1114,13 @@ export const printRecordReport = asyncHandler(async (req, res) => {
             studentId: record.student?._id,
         }).catch(() => []);
 
-        const storedScores = toPlainTraitScoreEntries(record.traitScoreEntries);
-        const legacyFields = buildRecordScoreFieldByTraitId({ record, activeTraits: traits });
-        const traitScores = traits.map((trait) => {
-            const saved = clampTraitScore(storedScores?.[String(trait._id)]?.score);
-            const legacy = clampTraitScore(record.scores?.[legacyFields.get(String(trait._id))]);
-            return [trait.name, saved ?? legacy];
-        }).filter(([, score]) => score !== null && score !== undefined);
+        const traitScores = listTraitScores({ record, traits });
 
         const model = buildPlpReportModel({
             record, goals, tasks, evidence, school, traitScores, practiceItems,
         });
         logger.info(`PLP printable report opened for record ${record._id} by user ${req.user._id}`);
-        return sendPrintableHtml(res, withPrintPageCss(buildPlpReportHtml(model)));
+        return sendPrintableHtml(res, withPrintPageCss(buildPlpReportHtml(model, { allNotes: true }), { margin: STAFF_PAGE_MARGIN }));
     } catch (error) {
         logger.error(`PLP printable report failed for record ${req.params.id} by user ${req.user?._id}`);
         if (error?.statusCode) throw error;

@@ -81,6 +81,11 @@ export const studentGrowthApi = {
     addSupervisorNote: (recordId, note) => post(`/plp/records/${recordId}/supervisor-note`, { note }),
     recordWord: (recordId) => saveFile(`/plp/records/${recordId}/export-docx`, {}, 'personal-learning-plan.docx'),
 
+    pdfChoices: (studentId, params, signal) => get(`${base}/students/${studentId}/pdf`, params, signal),
+    studentPdf: (studentId, payload, signal) => api.post(`${base}/students/${studentId}/pdf`, payload, { signal }).then(data),
+    classPdf: (payload) => post(`${base}/pdf/class`, payload),
+    saveFamilyWords: (studentId, payload) => put(`${base}/students/${studentId}/family-words`, payload),
+
     activities: (recordId, signal) => get(`/plp/records/${recordId}/activities`, {}, signal),
     addActivity: (recordId, payload) => post(`/plp/records/${recordId}/activities`, payload),
     updateActivity: (activityId, payload) => put(`/plp/activities/${activityId}`, payload),

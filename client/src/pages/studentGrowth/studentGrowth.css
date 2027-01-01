@@ -244,6 +244,15 @@ label.sg-label, div.sg-label { display: flex; flex-direction: column; gap: 6px; 
 .sg-details.is-part > summary::before { content: ""; flex: none; inline-size: 9px; block-size: 9px; margin-inline: 4px 12px; border: solid var(--sg-teal); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
 [dir='rtl'] .sg-details.is-part > summary::before { transform: rotate(135deg); }
 .sg-details.is-part[open] > summary::before { transform: rotate(45deg); }
+/* The PDF: choices beside the page, one above the other on a small screen */
+.sg-pdf { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.sg-pdf-form { display: flex; flex-direction: column; gap: 14px; min-inline-size: 0; }
+.sg-preview { position: sticky; inset-block-start: 0; display: flex; block-size: min(74dvh, 900px); border: 1px solid var(--sg-edge); border-radius: 12px; overflow: hidden; background: #ffffff; }
+.sg-preview iframe { inline-size: 100%; block-size: 100%; border: 0; }
+.sg-preview .sg-waiting { margin: auto; color: #33474f; }
+.sg-preview[aria-busy='true'] iframe { opacity: 0.55; }
+.sg-page .sg-note-tick { align-items: flex-start; padding-block: 8px; }
+.sg-note-tick > span { min-inline-size: 0; overflow-wrap: anywhere; }
 /* Panels shared with other pages keep their look, with room for a finger. */
 .sg-page :is(.btn, .plp-email-language-option) { min-block-size: 44px; }
 .sg-page .sg-details .plp-section { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
@@ -270,7 +279,8 @@ label.sg-label, div.sg-label { display: flex; flex-direction: column; gap: 6px; 
 .sg-page .sg-skills button[aria-pressed='true'] { border-color: var(--sg-teal); background: var(--sg-teal-soft); box-shadow: inset 0 0 0 1px var(--sg-teal); }
 
 @media (max-width: 960px) {
-    .sg-columns, .sg-columns.is-skills { grid-template-columns: minmax(0, 1fr); }
+    .sg-columns, .sg-columns.is-skills, .sg-pdf { grid-template-columns: minmax(0, 1fr); }
+    .sg-preview { position: static; }
     .sg-page .sg-skills { max-block-size: 280px; }
 }
 

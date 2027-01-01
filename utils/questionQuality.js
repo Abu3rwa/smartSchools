@@ -85,6 +85,17 @@ export const withoutCode = (value, standardCode) => {
         .replace(/^[\s:;,.·|–—-]+|[\s:;,·|–—-]+$/g, '');
 };
 
+/** The same for text whose standard is not known: every code that looks like one is taken out. */
+export const withoutAnyCode = (value, codes = []) => {
+    const known = codes.reduce((current, code) => withoutCode(current, code), text(value));
+    if (!CODE_PATTERNS.some((pattern) => pattern.test(known))) return known;
+    return CODE_PATTERNS
+        .reduce((current, pattern) => current.replace(new RegExp(pattern.source, `${pattern.flags}g`), ' '), known)
+        .replace(/\(\s*[.:-]*\s*\)|\[\s*[.:-]*\s*\]/g, ' ')
+        .replace(/[^\S\n]+/g, ' ')
+        .replace(/^[\s:;,.·|–—-]+|[\s:;,·|–—-]+$/g, '');
+};
+
 const isStock = (question, options) => {
     const stem = text(question.questionText);
     return [stem, text(question.instruction)].some((value) => STOCK_STEMS.some((pattern) => pattern.test(value)))

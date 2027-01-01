@@ -1,154 +1,158 @@
-const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;',
-}[character]));
+import { cssString, escapeHtml, icon, LOGO, paperDocument, tag, typed } from './plpPdf/paper.js';
+import { formatReportDate } from './plpReportModel.js';
+import { fill, reportText } from './plpReportText.js';
+
+// The staff report: every note, score, goal and task, for school staff only.
 
 const MAX_OBSERVATION_ROWS = 40;
 
-const multiline = (value) => (value ? String(value).split('\n').map((line) => `<p>${escapeHtml(line)}</p>`).join('') : '');
+// The bottom margin holds the student's name and the page number.
+export const STAFF_PAGE_MARGIN = '10mm 12mm 15mm';
 
-const chip = (text, tone = '') => `<span class="chip${tone ? ` ${tone}` : ''}">${escapeHtml(text)}</span>`;
+const chip = (words) => `<span class="tag is-plain">${escapeHtml(words)}</span>`;
 
-const bar = (label, value, maxValue, color = '#2f9e6f') => {
-    const width = maxValue > 0 ? Math.max(2, Math.round((value / maxValue) * 300)) : 0;
-    return `<div class="bar-row"><span class="bar-label">${escapeHtml(label)}</span>
-      <span class="bar-track"><span class="bar-fill" style="width:${width}px;background:${color}"></span></span>
-      <span class="bar-value">${escapeHtml(value)}</span></div>`;
-};
+const bar = (name, value, max, words = value) => `<div class="bar-row"><span class="bar-label" dir="auto">${escapeHtml(name)}</span>
+      <span class="bar-track"><span class="bar-fill" style="width:${max > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0}%"></span></span>
+      <strong>${escapeHtml(words)}</strong></div>`;
 
-const renderHeader = (model) => {
+const section = (title, content) => `<section><h2>${escapeHtml(title)}</h2>${content}</section>`;
+const empty = (words) => `<p class="empty">${escapeHtml(words)}</p>`;
+const fact = (name, value) => (value ? `<p class="fact"><strong>${escapeHtml(name)}:</strong> <span dir="auto">${escapeHtml(value).replace(/\n/g, '<br>')}</span></p>` : '');
+
+const renderHeader = (model, t, periodName) => {
     const { student, period } = model;
-    return `<header>
-      <p class="eyebrow">${escapeHtml(model.schoolName)} · ${escapeHtml(model.reportTitle)}</p>
-      <h1>${escapeHtml(student.name)}</h1>
-      <p class="meta">${escapeHtml(student.studentId)}${student.classLabel ? ` · ${escapeHtml(student.classLabel)}` : ''} · Form teacher: ${escapeHtml(student.teacher)}</p>
-      <p class="meta">${escapeHtml(period.round)} · Academic year ${escapeHtml(period.academicYear)} · Theme: ${escapeHtml(period.theme)} · Generated ${escapeHtml(new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(model.generatedAt))}</p>
-      <div class="chips">
-        ${chip(period.level, 'is-level')}${chip(period.status)}${chip(period.award, period.awardDecision === 'selected' ? 'is-award' : '')}
-      </div>
-      ${period.awardReason ? `<p class="kv"><strong>Award decision note:</strong> ${escapeHtml(period.awardReason)}</p>` : ''}
-    </header>`;
+    const line = [student.studentId, student.classLabel, `${t.report.teacher}: ${student.teacher}`].filter(Boolean);
+    return `<header>${LOGO}<div>
+      <p class="eyebrow" dir="auto">${escapeHtml(model.schoolName)} · ${escapeHtml(model.reportTitle)}</p>
+      <h1 dir="auto">${escapeHtml(student.name)}</h1>
+      <p class="small" dir="auto">${escapeHtml(line.join(' · '))}</p>
+      <p class="small">${escapeHtml([periodName, `${t.report.year} ${period.academicYear}`, `${t.report.made} ${formatReportDate(model.generatedAt, t.locale)}`].filter(Boolean).join(' · '))}</p>
+    </div></header>`;
 };
 
-const renderMetrics = (model) => `<section><h2>At a glance</h2><div class="metrics">
+const renderRoundHead = (model, t) => {
+    const { period } = model;
+    return `<div class="round"><h2 dir="auto">${escapeHtml(period.round)}</h2>
+      <div class="chips">${chip(period.status)}${chip(period.level)}${chip(`${t.report.themeIs}: ${period.theme}`)}${period.awardDecision === 'selected' ? `<span class="tag is-almost">${icon('award')}${escapeHtml(period.award)}</span>` : chip(period.award)}</div>
+      ${fact(t.report.awardNote, period.awardReason)}</div>`;
+};
+
+const renderMetrics = (model, t) => section(t.report.glance, `<div class="metrics">
     ${model.metrics.map((metric) => `<div class="metric"><span>${escapeHtml(metric.label)}</span><strong>${escapeHtml(metric.value)}</strong></div>`).join('')}
-  </div>${model.counters.overdueTasks ? `<p class="note">${model.counters.overdueTasks} task${model.counters.overdueTasks === 1 ? ' is' : 's are'} past the due date.</p>` : ''}</section>`;
+  </div>${model.counters.overdueTasks ? `<p class="late">${icon('problem')} ${escapeHtml(fill(t.report.late, { count: model.counters.overdueTasks }))}</p>` : ''}`);
 
-const renderTraits = (model) => {
-    if (!model.traitTally.length) {
-        return '<section><h2>Character strengths noticed</h2><p class="empty">No positive observations have been recorded for this round yet.</p></section>';
-    }
-    const maxValue = Math.max(...model.traitTally.map((row) => row.count));
-    return `<section><h2>Character strengths noticed</h2>
-    <p class="note">Each entry is a positive observation saved by a teacher during this round.</p>
-    ${model.traitTally.map((row) => bar(row.trait, row.count, maxValue)).join('')}</section>`;
-};
+const renderTraits = (model, t) => section(t.report.strengths, model.traitTally.length
+    ? `<p class="small">${escapeHtml(t.report.strengthsHelp)}</p>${model.traitTally.map((row) => bar(row.trait, row.count, model.traitTally[0].count)).join('')}`
+    : empty(t.report.strengthsNone));
 
-const renderScores = (model) => {
-    if (!model.scores.length) {
-        return '<section><h2>Trait scores</h2><p class="empty">No trait scores have been saved for this round.</p></section>';
-    }
-    return `<section><h2>Trait scores</h2><p class="note">Scored from 0 to 5 by the PLP teacher after reviewing the round's evidence.</p>
-    ${model.scores.map((row) => bar(row.trait, row.score, 5, '#4a7bd0')).join('')}</section>`;
-};
+const renderScores = (model, t) => section(t.report.scores, model.scores.length
+    ? `<p class="small">${escapeHtml(t.report.scoresHelp)}</p>${model.scores.map((row) => bar(row.trait, row.score, 5, `${row.score} / 5`)).join('')}`
+    : empty(t.report.scoresNone));
 
-const renderPractice = (goal) => {
-    if (!goal.practice.length) return '';
-    return `<div class="practice"><strong>Linked practice</strong><ul>${goal.practice.map((item) => `<li>${escapeHtml(item.label)}${item.detail ? ` <em>· ${escapeHtml(item.detail)}</em>` : ''} <span class="tag">${escapeHtml(item.kind)}</span></li>`).join('')}</ul></div>`;
-};
-
-const renderTaskTable = (tasks, emptyText) => {
-    if (!tasks.length) return `<p class="empty small">${escapeHtml(emptyText)}</p>`;
-    return `<table><thead><tr><th>Task</th><th>Status</th><th>Due</th><th>Teacher feedback</th></tr></thead><tbody>
-      ${tasks.map((task) => `<tr class="task-row"><td>${escapeHtml(task.title)}${task.instructions ? `<small>${escapeHtml(task.instructions)}</small>` : ''}${task.studentNote ? `<small>Student note: ${escapeHtml(task.studentNote)}</small>` : ''}</td>
-        <td>${escapeHtml(task.status)}${task.isOverdue ? '<small class="overdue">Past due</small>' : ''}</td>
-        <td>${escapeHtml(task.dueDate || 'No due date')}</td>
-        <td>${task.feedback ? multiline(task.feedback) : '<span class="muted">No feedback yet</span>'}</td></tr>`).join('')}
+const renderTasks = (tasks, t) => {
+    if (!tasks.length) return `<p class="small">${escapeHtml(t.report.noTasks)}</p>`;
+    const head = ['taskName', 'status', 'dueDate', 'feedback'].map((key) => `<th>${escapeHtml(t.report[key])}</th>`).join('');
+    return `<table class="grid"><thead><tr>${head}</tr></thead><tbody>
+      ${tasks.map((task) => `<tr><td>${typed(task.title)}${task.instructions ? `<div class="small">${typed(task.instructions)}</div>` : ''}${task.studentNote ? `<div class="small"><strong>${escapeHtml(t.report.wrote)}:</strong> ${typed(task.studentNote, 'span')}</div>` : ''}</td>
+        <td>${escapeHtml(task.status)}${task.isOverdue ? `<div>${tag('problem', t.report.pastDue)}</div>` : ''}</td>
+        <td>${escapeHtml(task.dueDate || t.report.noDue)}</td>
+        <td>${task.feedback ? typed(task.feedback) : `<span class="small">${escapeHtml(t.report.noFeedback)}</span>`}</td></tr>`).join('')}
     </tbody></table>`;
 };
 
-const renderGoals = (model) => {
-    if (!model.goals.length && !model.unassignedTasks.length) {
-        return '<section><h2>Goals and tasks</h2><p class="empty">No goals or tasks have been recorded for this round.</p></section>';
-    }
-    const cards = model.goals.map((goal) => `<article class="goal">
-      <div class="goal-head"><h3>${escapeHtml(goal.title)}</h3><div class="chips">${chip(goal.type)}${chip(goal.status, 'is-level')}</div></div>
-      ${goal.description ? `<p>${escapeHtml(goal.description)}</p>` : ''}
-      ${goal.baseline ? `<p class="kv"><strong>Where the student started:</strong> ${escapeHtml(goal.baseline)}</p>` : ''}
-      ${goal.successCriteria ? `<p class="kv"><strong>What success looks like:</strong> ${escapeHtml(goal.successCriteria)}</p>` : ''}
-      <p class="kv"><strong>Target:</strong> ${escapeHtml(goal.targetDate || 'Not set')} · <strong>Check-in:</strong> ${escapeHtml(goal.checkInDate || 'Not set')}</p>
-      ${goal.milestones.length ? `<ul class="milestones">${goal.milestones.map((milestone) => `<li>${escapeHtml(milestone.title)} ${chip(milestone.status)}${milestone.targetDate ? `<span class="muted"> · due ${escapeHtml(milestone.targetDate)}</span>` : ''}</li>`).join('')}</ul>` : ''}
-      ${goal.teacherNote ? `<p class="teacher-note"><strong>Teacher progress note:</strong> ${escapeHtml(goal.teacherNote)}</p>` : ''}
-      ${goal.review ? `<p class="kv"><strong>Last review:</strong> ${escapeHtml(goal.review)}${goal.reviewNote ? ` — ${escapeHtml(goal.reviewNote)}` : ''}</p>` : ''}
-      ${renderPractice(goal)}
-      ${renderTaskTable(goal.tasks, 'No tasks linked to this goal yet.')}
-    </article>`).join('');
-    const unassigned = model.unassignedTasks.length
-        ? `<article class="goal"><div class="goal-head"><h3>Tasks without a goal</h3></div>${renderTaskTable(model.unassignedTasks, '')}</article>`
-        : '';
-    return `<section><h2>Goals and tasks</h2>${cards}${unassigned}</section>`;
+const renderGoal = (goal, t) => {
+    const words = t.report;
+    const steps = goal.milestones.map((step) => `<li><span dir="auto">${escapeHtml(step.title)}</span> ${chip(step.status)}${step.targetDate ? ` <span class="small">${escapeHtml(fill(words.due, { date: step.targetDate }))}</span>` : ''}</li>`);
+    const practice = goal.practice.map((item) => `<li><span dir="auto">${escapeHtml(item.label)}${item.detail ? ` · ${escapeHtml(item.detail)}` : ''}</span> ${chip(item.kind)}</li>`);
+    return `<article class="goal is-${goal.kind}">
+      <div class="goal-head"><h3 dir="auto">${escapeHtml(goal.title)}</h3><div class="chips">${tag(goal.kind, goal.type)}${goal.isMet ? tag('met', goal.status) : chip(goal.status)}</div></div>
+      ${goal.description ? typed(goal.description) : ''}
+      ${fact(words.start, goal.baseline)}${fact(words.success, goal.successCriteria)}
+      <p class="fact"><strong>${escapeHtml(words.target)}:</strong> ${escapeHtml(goal.targetDate || t.notSet)} · <strong>${escapeHtml(words.check)}:</strong> ${escapeHtml(goal.checkInDate || t.notSet)}</p>
+      ${steps.length ? `<ul class="list">${steps.join('')}</ul>` : ''}
+      ${fact(words.progress, goal.teacherNote)}
+      ${fact(words.lastReview, [goal.review, goal.reviewNote].filter(Boolean).join(': '))}
+      ${practice.length ? `<p class="fact"><strong>${escapeHtml(words.linked)}</strong></p><ul class="list">${practice.join('')}</ul>` : ''}
+    </article>${renderTasks(goal.tasks, t)}`;
 };
 
-const renderObservations = (model) => {
-    if (!model.observations.length) {
-        return '<section><h2>Observation log</h2><p class="empty">Nothing has been recorded for this student yet.</p></section>';
-    }
-    const shown = model.observations.slice(0, MAX_OBSERVATION_ROWS);
+const renderGoals = (model, t) => {
+    if (!model.goals.length && !model.unassignedTasks.length) return section(t.report.goalsTitle, empty(t.report.goalsNone));
+    const loose = model.unassignedTasks.length ? `<h3>${escapeHtml(t.report.noGoalTasks)}</h3>${renderTasks(model.unassignedTasks, t)}` : '';
+    return section(t.report.goalsTitle, model.goals.map((goal) => renderGoal(goal, t)).join('') + loose);
+};
+
+const renderNotes = (model, t, allNotes) => {
+    if (!model.observations.length) return section(t.report.log, empty(t.report.logNone));
+    const shown = allNotes ? model.observations : model.observations.slice(0, MAX_OBSERVATION_ROWS);
     const omitted = model.observations.length - shown.length;
-    return `<section><h2>Observation log</h2>
-    <table class="log"><thead><tr><th>Date</th><th>Trait</th><th>Type</th><th>What was seen</th><th>Recorded by</th></tr></thead><tbody>
-      ${shown.map((row) => `<tr><td>${escapeHtml(row.date)}</td><td>${escapeHtml(row.trait)}</td>
-        <td>${escapeHtml(row.type)}${row.needsReview ? '<small class="overdue">Needs review</small>' : ''}</td>
-        <td>${escapeHtml(row.note)}</td><td>${escapeHtml(row.teacher)}</td></tr>`).join('')}
-    </tbody></table>
-    ${omitted > 0 ? `<p class="note">${omitted} earlier entr${omitted === 1 ? 'y is' : 'ies are'} not printed here; the full log stays in the PLP record.</p>` : ''}</section>`;
+    return section(t.report.log, `${shown.map((row) => `<article class="note is-${row.kind}">
+        <div class="chips">${tag(row.kind, row.type)}<strong dir="auto">${escapeHtml(row.trait)}</strong><span class="small">${escapeHtml(row.date)}</span>${row.needsReview ? chip(t.report.needsCheck) : ''}</div>
+        ${typed(row.note)}
+        <p class="small" dir="auto">${escapeHtml(t.report.readers)}: ${escapeHtml(row.readers)} · ${escapeHtml(t.report.writer)}: ${escapeHtml(row.teacher)}</p>
+      </article>`).join('')}
+    ${omitted > 0 ? `<p class="small">${escapeHtml(fill(t.report.omitted, { count: omitted }))}</p>` : ''}`);
 };
 
-export const buildPlpReportHtml = (model) => `<!doctype html><html><head><meta charset="utf-8"><style>
-    *{box-sizing:border-box}body{font:10pt Arial,sans-serif;color:#22333b;margin:0}
-    header{padding:0 0 14px;border-bottom:3px solid #2f9e6f;margin-bottom:16px}
-    .eyebrow{font-size:8pt;letter-spacing:1.6px;font-weight:bold;color:#2f9e6f;margin:0}
-    h1{font-size:24pt;margin:6px 0 4px;color:#173b2e}
-    h2{font-size:13.5pt;margin:20px 0 8px;color:#173b2e}
-    h3{font-size:11pt;margin:0;color:#173b2e}
-    .meta{margin:3px 0;color:#5c6f78;font-size:9pt}p{margin:5px 0;line-height:1.45}
-    .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-    .chip{display:inline-block;font-size:8pt;font-weight:bold;color:#3d5560;background:#eef3f1;border:1px solid #d8e4de;border-radius:999px;padding:3px 9px}
-    .chip.is-level{background:#e7f4ec;border-color:#bfe0cc;color:#1f6b45}
-    .chip.is-award{background:#fdf1dc;border-color:#f0dcb4;color:#8a5b12}
-    .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0 4px}
-    .metric{border:1px solid #dce8e1;border-radius:8px;padding:9px;break-inside:avoid}
-    .metric span{display:block;font-size:8pt;color:#5c6f78;margin-bottom:5px}.metric strong{font-size:12pt;color:#1f6b45}
-    .bar-row{display:flex;align-items:center;gap:10px;margin:5px 0;break-inside:avoid}
-    .bar-label{flex:0 0 190px;font-size:9pt}.bar-track{flex:1;height:14px;background:#eef2f1;border-radius:7px;overflow:hidden}
-    .bar-fill{display:block;height:100%;border-radius:7px}.bar-value{flex:0 0 46px;font-size:9pt;font-weight:bold;color:#3d5560}
-    .goal{border:1px solid #dbe6e0;border-left:4px solid #2f9e6f;border-radius:8px;padding:11px 14px;margin:10px 0;break-inside:avoid}
-    .goal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:5px}
-    .kv{font-size:9pt;color:#445761;margin:4px 0}
-    .milestones{margin:6px 0 6px 18px;padding:0;font-size:9pt}.milestones li{margin:3px 0}
-    .teacher-note{background:#f6f9f7;border-radius:6px;padding:7px 9px;font-size:9pt}
-    .practice{margin:8px 0;padding:8px 10px;background:#f2f7fb;border-radius:6px;font-size:9pt}
-    .practice ul{margin:4px 0 0 18px;padding:0}.practice li{margin:3px 0}
-    .practice .tag{color:#5c6f78;font-size:8pt;border:1px solid #d3e0ea;border-radius:999px;padding:1px 7px;margin-left:4px}
-    table{width:100%;border-collapse:collapse;margin:8px 0 4px;table-layout:fixed}
-    th,td{border:1px solid #d8e0e1;padding:6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
-    th{background:#eff5f1;color:#3d5560;font-size:8pt}td{font-size:8.5pt}
-    td small{display:block;color:#5c6f78;margin-top:3px}td small.overdue{color:#b3261e;font-weight:bold}
-    .muted{color:#8796a0}.note{font-size:8.5pt;color:#5c6f7a;margin:6px 0}
-    .empty{color:#5c6f7a;background:#f6f9f7;border-radius:6px;padding:9px;font-size:9pt}
-    .empty.small{padding:6px;margin:4px 0}
-    section{margin:14px 0;break-inside:avoid}
-    footer{border-top:1px solid #d8e0e1;padding-top:9px;margin-top:20px;font-size:8pt;color:#5c6f7a}
-    @page{size:A4;margin:14mm}
-  </style></head><body>
-    ${renderHeader(model)}
-    ${renderMetrics(model)}
-    ${renderTraits(model)}
-    ${renderScores(model)}
-    ${renderGoals(model)}
-    ${renderObservations(model)}
-    <footer>${escapeHtml(model.period.award)} for ${escapeHtml(model.period.round)}. This report contains teacher notes and observation records for staff use; share it with families only when the school's PLP process calls for it.</footer>
-  </body></html>`;
+/** Problems with their next step and the contact with the family. */
+const renderProblems = (problems, t) => {
+    if (!problems) return '';
+    const words = t.report;
+    if (!problems.length) return section(words.problems, empty(words.problemsNone));
+    return section(words.problems, problems.map((row) => `<article class="note is-problem">
+        <div class="chips">${tag('problem', row.category)}${chip(row.severity)}<span class="small">${escapeHtml([row.date, row.place].filter(Boolean).join(' · '))}</span></div>
+        ${typed(row.text || words.noNote)}
+        ${fact(words.next, row.next || words.noStep)}${fact(words.family, row.contact)}
+      </article>`).join(''));
+};
+
+const STAFF_CSS = `
+.sheet{width:100%;border-collapse:collapse}.sheet>thead{display:table-header-group}
+.sheet>thead>tr>td{padding:0 0 8px}.sheet>tbody>tr>td{padding:0}
+.sheet+.sheet{break-before:page}
+.staff-only{display:flex;align-items:center;justify-content:center;gap:6px;padding:4px 10px;border:1.5px solid #a11d14;border-radius:6px;color:#a11d14;background:#fdeae8;font-weight:700}
+header{display:flex;align-items:center;gap:12px;padding-bottom:10px;border-bottom:4px solid #ffd25e}
+.eyebrow{color:#0e5a72;font-size:9pt;font-weight:700}h1{font-size:20pt}h2{font-size:13pt;margin-bottom:6px}h3{font-size:11pt}
+section{margin-top:16px}.round{margin-top:16px;padding:8px 12px;border-radius:8px;background:#e9f2f5;break-after:avoid}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:5px 7px}
+.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.metric{padding:8px;border:1px solid #cfdde2;border-radius:8px;break-inside:avoid}
+.metric span{display:block;color:#47595f;font-size:8pt}.metric strong{color:#0e5a72;font-size:11pt}
+.late{margin-top:8px;color:#a11d14;font-weight:700}
+.bar-row{display:flex;align-items:center;gap:10px;margin-top:5px;break-inside:avoid}.bar-label{flex:0 0 32%}.bar-track{flex:1;height:11px;border:1px solid #9fb6bf;border-radius:6px;overflow:hidden}
+.bar-fill{display:block;height:100%;background:#0e5a72}.bar-row strong{flex:0 0 46px}
+.goal{margin-top:10px;padding:10px 12px;border:1px solid #cfdde2;border-inline-start:5px solid var(--ink);border-radius:8px;break-inside:avoid}
+.goal-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 10px;margin-bottom:4px}
+.fact{margin-top:4px}.list{margin:5px 0 0;padding-inline-start:20px}.list li{margin-top:3px}
+.note{margin-top:8px;padding:8px 12px;border:1px solid #cfdde2;border-inline-start:5px solid var(--ink);border-radius:8px;break-inside:avoid}.note>p{margin-top:4px}
+.grid{width:100%;margin-top:6px;border-collapse:collapse;table-layout:fixed}.grid th,.grid td{padding:5px 7px;border:1px solid #cfdde2;text-align:start;vertical-align:top;font-size:9pt}
+.grid th{color:#0e5a72;background:#e9f2f5}.grid tr{break-inside:avoid}.grid th:nth-child(1){width:38%}.grid th:nth-child(2){width:19%}.grid th:nth-child(3){width:15%}
+.empty{padding:8px 10px;border-radius:6px;background:#eef3f5}
+`;
+
+/**
+ * One file for one or more students. Each student is `{ models, problems, periodName }`
+ * with one model for each round. "Staff only" is in the table head, which the
+ * browser prints again on every page; the name and page number use page
+ * margins, which newer browsers print.
+ */
+export const buildStaffReportHtml = (students, { language = 'en', allNotes = true } = {}) => {
+    const t = reportText(language);
+    const sheets = students.map(({ models, problems, periodName = '' }, index) => {
+        const [first] = models;
+        return `<table class="sheet" style="page:student${index}"><thead><tr><td><div class="staff-only">${icon('lock')}${escapeHtml(t.staffOnlyLong)}<span dir="auto">· ${escapeHtml(first.student.name)}</span></div></td></tr></thead><tbody><tr><td>
+      ${renderHeader(first, t, periodName)}
+      ${models.map((model) => renderRoundHead(model, t) + renderMetrics(model, t) + renderTraits(model, t) + renderScores(model, t) + renderGoals(model, t) + renderNotes(model, t, allNotes)).join('')}
+      ${renderProblems(problems, t)}
+    </td></tr></tbody></table>`;
+    });
+    const pages = students.map(({ models: [{ student }] }, index) => `@page student${index}{@bottom-left{content:${cssString(student.name)};font:8pt sans-serif}`
+        + `@bottom-right{content:${cssString(`${t.page} `)} counter(page);font:8pt sans-serif}}`).join('');
+    return paperDocument({
+        text: t, title: `${t.plan}: ${students.length === 1 ? students[0].models[0].student.name : t.staffOnly}`, css: STAFF_CSS + pages, body: sheets.join('')
+    });
+};
+
+/** The report of one round. */
+export const buildPlpReportHtml = (model, { allNotes = false } = {}) => (
+    buildStaffReportHtml([{ models: [model] }], { language: model.language, allNotes })
+);
