@@ -10,11 +10,23 @@ const speechTimeoutMs = () => Number(process.env.VOICE_TTS_TIMEOUT_MS) || 25000;
 const baseUrl = () => String(process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
 const apiKey = () => process.env.OPENAI_API_KEY;
 
-const fail = (message, statusCode = 502, code = 'VOICE_SPEECH_FAILED') =>
-    Object.assign(new Error(message), { statusCode, code });
+const fail = (message, statusCode = 502, code = 'VOICE_SPEECH_FAILED', reason = '') =>
+    Object.assign(new Error(message), { statusCode, code, ...(reason ? { reason } : {}) });
+
+/** Why the AI company said no, in one word that is safe to show. Its own message stays in the log. */
+export const refusalReason = (status, error = {}) => {
+    const detail = `${error?.code || ''} ${error?.type || ''}`;
+    if (/insufficient_quota|billing/i.test(detail)) return 'no_money';
+    if (status === 401) return 'bad_key';
+    if (status === 403 || status === 404 || /model_not_found/i.test(detail)) return 'no_model';
+    if (status === 429 || status >= 500) return 'busy';
+    return 'refused';
+};
+const connectionReason = (error) => (error?.name === 'TimeoutError' ? 'too_slow' : 'no_connection');
 
 const extensionFor = (mimeType = '') => {
     if (/wav/i.test(mimeType)) return 'wav';
+    if (/mpeg|mp3/i.test(mimeType)) return 'mp3';
     if (/mp4|m4a|aac/i.test(mimeType)) return 'm4a';
     if (/ogg/i.test(mimeType)) return 'ogg';
     return 'webm';
@@ -120,13 +132,13 @@ export const transcribeWithWordTimes = async ({
         });
     } catch (error) {
         logger.warn('voice_transcribe_failed', { message: error?.message, model });
-        throw fail('The reading could not be checked just now. Try again.');
+        throw fail('The reading could not be checked just now. Try again.', 502, 'VOICE_SPEECH_FAILED', connectionReason(error));
     }
 
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
         logger.warn('voice_transcribe_rejected', { status: response.status, message: payload?.error?.message, model });
-        throw fail('The reading could not be checked just now. Try again.');
+        throw fail('The reading could not be checked just now. Try again.', 502, 'VOICE_SPEECH_FAILED', refusalReason(response.status, payload?.error));
     }
 
     return {
@@ -221,13 +233,13 @@ export const synthesizeSpeech = async ({
         });
     } catch (error) {
         logger.warn('voice_speech_failed', { message: error?.message });
-        throw fail('The tutor could not speak just now. Try again.');
+        throw fail('The tutor could not speak just now. Try again.', 502, 'VOICE_SPEECH_FAILED', connectionReason(error));
     }
 
     if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
         logger.warn('voice_speech_rejected', { status: response.status, message: payload?.error?.message });
-        throw fail('The tutor could not speak just now. Try again.');
+        throw fail('The tutor could not speak just now. Try again.', 502, 'VOICE_SPEECH_FAILED', refusalReason(response.status, payload?.error));
     }
 
     const value = {

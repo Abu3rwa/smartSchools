@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import process from 'node:process';
-import { estimateSpeechSeconds, synthesizeSpeech, synthesizeSpeechSegments, transcribeAudio } from '../services/voiceSpeech.js';
+import { estimateSpeechSeconds, refusalReason, synthesizeSpeech, synthesizeSpeechSegments, transcribeAudio, transcribeWithWordTimes } from '../services/voiceSpeech.js';
 
 const withEnv = async (values, run) => {
     const previous = {};
@@ -193,4 +193,25 @@ test('a batch that never succeeds rejects so the caller can fall back', async ()
             );
         });
     });
+});
+
+test('an MP3 is sent for checking as an MP3, not as a webm recording', async () => {
+    let sent;
+    await withEnv({ OPENAI_API_KEY: 'test-key' }, () => withFetch(async (url, options) => {
+        sent = options.body.get('file');
+        return new Response(JSON.stringify({ text: 'Hello', words: [], duration: 1 }), { status: 200 });
+    }, () => transcribeWithWordTimes({ buffer: Buffer.from('mp3'), mimeType: 'audio/mpeg' })));
+    assert.equal(sent.name, 'reading.mp3');
+});
+
+test('a refusal says why in one safe word, and never in the company\'s own words', async () => {
+    assert.equal(refusalReason(429, { code: 'insufficient_quota' }), 'no_money');
+    assert.equal(refusalReason(429, { code: 'rate_limit_exceeded' }), 'busy');
+    assert.equal(refusalReason(401), 'bad_key');
+    assert.equal(refusalReason(404, { code: 'model_not_found' }), 'no_model');
+    assert.equal(refusalReason(400), 'refused');
+    const refuse = async () => new Response(JSON.stringify({ error: { code: 'model_not_found', message: 'secret detail' } }), { status: 404 });
+    await withEnv({ OPENAI_API_KEY: 'test-key' }, () => withFetch(refuse, async () => {
+        await assert.rejects(synthesizeSpeech({ text: 'A refused voice' }), (error) => error.reason === 'no_model' && !error.message.includes('secret'));
+    }));
 });

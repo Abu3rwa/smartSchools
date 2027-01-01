@@ -225,6 +225,7 @@ export function useReadingTextsListData() {
     setAudioProgress({ done: 0, total });
     let generated = 0;
     let failed = 0;
+    let reason = '';
     try {
       // Each request generates one batch; the server reports what is still missing.
       while (!audioCancelled.current) {
@@ -233,16 +234,17 @@ export function useReadingTextsListData() {
         setCoverage(result.coverage || null);
         generated += Number(result.generated) || 0;
         failed += Number(result.failed) || 0;
+        reason ||= result.failures?.[0]?.reason || '';
         setAudioProgress({ done: generated, total });
         if (!(Number(result.remaining) > 0)) break;
         // No progress means the next call cannot move, so stop instead of looping.
         if (!(Number(result.generated) > 0) || failed > 0) break;
       }
       if (failed > 0) {
-        toast.error(t("reading:texts.fluency.generatedPartial", {
-          generated,
-          failed,
-        }));
+        toast.error([
+          t("reading:texts.fluency.generatedPartial", { generated, failed }),
+          reason && t(`reading:audioReasons.${reason}`, { defaultValue: "" }),
+        ].filter(Boolean).join(" "));
       } else if (generated > 0) {
         toast.success(t("reading:texts.fluency.generated", { n: generated }));
       } else if (!audioCancelled.current) {

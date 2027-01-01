@@ -405,3 +405,15 @@ test("the platform switch stops generation before any paid work", async (t) => {
   );
   assert.equal(synthesized, 0);
 });
+
+test("a part that fails tells the teacher why", async (t) => {
+  t.mock.method(SimplifiedText, "findOne", () => query(textDocument()));
+  t.mock.method(ReadingModelAudio, "find", () => query([]));
+  const credit = { assertHasCredit: async () => ({}), chargeUsage: async () => assert.fail("a failure is not charged") };
+  const speech = async () => ({ buffer: Buffer.from("x"), contentType: "audio/mpeg" });
+  const ask = (deps) => generateModelAudio({ schoolId, textId, userId: teacherId, blocks: [{ key: "p-0", level: null }] }, { credit, synthesize: speech, ...deps });
+  const refused = await ask({ synthesize: async () => { throw Object.assign(new Error("no"), { reason: "no_money" }); } });
+  assert.deepEqual([refused.generated, refused.failed, refused.failures[0].reason], [0, 1, "no_money"]);
+  const wrong = await ask({ transcribe: async () => transcriptWithTimes("Something else") });
+  assert.equal(wrong.failures[0].reason, "no_match");
+});

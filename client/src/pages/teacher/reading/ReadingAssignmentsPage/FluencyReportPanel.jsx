@@ -239,6 +239,7 @@ export default function FluencyReportPanel({ assignmentId }) {
     audioCancelled.current = false;
     let generated = 0;
     let failed = 0;
+    let reason = "";
     let pending = blocks.map((block) => ({ key: block.key, level: block.level }));
     try {
       // One request per batch. Regenerating must advance the list, because the
@@ -249,6 +250,7 @@ export default function FluencyReportPanel({ assignmentId }) {
         setCoverage(result.coverage || null);
         generated += Number(result.generated) || 0;
         failed += Number(result.failed) || 0;
+        reason ||= result.failures?.[0]?.reason || "";
         setAudioProgress({ done: generated, total: blocks.length });
         if (failed > 0 || !(Number(result.generated) > 0)) break;
         if (regenerate) {
@@ -259,10 +261,12 @@ export default function FluencyReportPanel({ assignmentId }) {
       }
       if (failed > 0) {
         toast.error(
-          t("reading:fluencyReport.audioPartial", {
-            generated,
-            failed,
-          }),
+          [
+            t("reading:fluencyReport.audioPartial", { generated, failed }),
+            reason && t(`reading:audioReasons.${reason}`, { defaultValue: "" }),
+          ]
+            .filter(Boolean)
+            .join(" "),
         );
       } else if (generated > 0) {
         toast.success(t("reading:fluencyReport.audioGenerated", { n: generated }));

@@ -48,6 +48,14 @@ const TTS_INSTRUCTIONS = [
   "Say only the passage. Do not add any other words.",
 ].join(" ");
 
+/** One word for the teacher: why a part has no voice. */
+const failureReason = (error) => {
+  if (error?.reason) return error.reason;
+  if (error?.code === "VOICE_NOT_CONFIGURED") return "not_set_up";
+  if (error?.code === "MODEL_AUDIO_ALIGNMENT_FAILED") return "no_match";
+  return "other";
+};
+
 const fail = (message, statusCode, code) =>
   Object.assign(new Error(message), {
     statusCode,
@@ -512,12 +520,14 @@ export async function generateModelAudio(
           level: block.level,
           key: block.key,
           code: error?.code || "",
+          reason: failureReason(error),
           message: String(error?.message || "").slice(0, 200),
         });
         logger.warn("reading_model_audio_failed", {
           textId: String(text._id),
           blockKey: block.key,
           level: block.level,
+          reason: failureReason(error),
           error: error?.message,
         });
       }

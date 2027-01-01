@@ -715,5 +715,17 @@
     "stars_many": "{{count}} of 3 stars",
     "stars_other": "{{count}} of 3 stars",
     "voicePromise": "Your recording is not saved. We check it, then we throw it away."
+  },
+  "audioReasons": {
+    "no_money": "The school's OpenAI account has no money left.",
+    "bad_key": "The OpenAI key is wrong or was removed.",
+    "no_model": "The OpenAI account cannot use this voice any more.",
+    "busy": "OpenAI is busy. Wait a minute and try again.",
+    "refused": "OpenAI refused the request.",
+    "too_slow": "OpenAI took too long to answer.",
+    "no_connection": "The server could not reach OpenAI.",
+    "not_set_up": "The OpenAI key is missing on the server.",
+    "no_match": "The voice did not say the same words as the text.",
+    "other": "The server could not save the audio."
   }
 }
