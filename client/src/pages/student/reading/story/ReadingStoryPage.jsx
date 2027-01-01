@@ -83,8 +83,11 @@ const ReadingStory = ({ textId, assignmentId: routeAssignmentId }) => {
   const level = levels[levelIndex];
   const paragraphs = useMemo(() => withVocabulary(
     storyParagraphs(level),
-    mergeVocabulary(content?.vocabularySubstitutions, level?.vocabularySubstitutions),
-  ), [level, content?.vocabularySubstitutions]);
+    // Levels a teacher wrote arrive with their own full word list.
+    content?.levelsAreTeacherWritten
+      ? level?.vocabularySubstitutions
+      : mergeVocabulary(content?.vocabularySubstitutions, level?.vocabularySubstitutions),
+  ), [level, content?.vocabularySubstitutions, content?.levelsAreTeacherWritten]);
   const languageCode = content?.text?.language || (i18n.dir() === 'rtl' ? 'ar' : 'en');
   const textDirection = isArabicLanguage(languageCode) ? 'rtl' : 'ltr';
   const direction = bookDirection({ uiLanguage: i18n.language, textLanguage: languageCode });

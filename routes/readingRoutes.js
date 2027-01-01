@@ -20,13 +20,10 @@ import {
   streamModelAudio,
 } from '../controllers/readingFluencyController.js';
 import {
-  uploadText,
   getTexts,
   getTextById,
   getSimplifiedForCurrentStudent,
   getSimplified,
-  assessLevel,
-  getStudentLevel,
   startReading,
   finishReading,
   recordReadingHeartbeat,
@@ -52,8 +49,7 @@ router.use(protect);
 router.use(requireSchoolContext);
 router.use(requireFeature('readingAssistant'));
 
-// Teacher/Admin: upload and manage texts
-router.post('/upload-text', authorize('teacher', 'admin'), aiFeatureRateLimiter, uploadText);
+// Teacher/Admin: import and manage texts
 router.post('/import-csv', authorize('teacher', 'admin'), importReadingCsv);
 router.get('/texts', authorize('teacher', 'admin'), getTexts);
 router.patch('/texts/:textId', authorize('teacher', 'admin'), express.json(), updateReading);
@@ -82,11 +78,6 @@ router.get('/simplify/:textId/:studentId', authorize('teacher', 'admin'), getSim
 router.post('/read-start', authorize('student'), startReading);
 router.post('/read-heartbeat', authorize('student'), readingHeartbeatRateLimiter, recordReadingHeartbeat);
 router.post('/read-finish', authorize('student'), finishReading);
-
-// Student: assess level
-router.post('/assess-level', authorize('student'), aiFeatureRateLimiter, assessLevel);
-// Student (own), Teacher, Admin: get student level
-router.get('/student-level/:studentId', authorize('student', 'teacher', 'admin'), getStudentLevel);
 
 // Student: update progress after comprehension quiz
 router.patch('/update-progress', authorize('student'), updateProgress);

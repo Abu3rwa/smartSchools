@@ -71,7 +71,6 @@ const PAGE_CATALOG = [
     { path: "/portal/reading", labelKey: "reading", section: "teaching" },
     { path: "/portal/reading/assignments", labelKey: "readingResults", section: "teaching" },
     { path: "/portal/reading/texts", labelKey: "reading", section: "teaching" },
-    { path: "/portal/reading/upload", labelKey: "reading", section: "teaching" },
     { path: "/portal/report-cards", labelKey: "reportCards", section: "assessment" },
     { path: "/portal/reports/analytics", labelKey: "reportAnalytics", section: "operations" },
     { path: "/portal/reports/generator", labelKey: "reportGenerator", section: "operations" },

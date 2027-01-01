@@ -9,7 +9,12 @@ import {
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import readingService from '../../../../services/readingService.js';
-import { buildReadingCsvTemplate, parseReadingCsv } from './readingCsvImport.js';
+import {
+  buildLevelledReadingCsvTemplate,
+  buildReadingCsvTemplate,
+  countParagraphs,
+  parseReadingCsv,
+} from './readingCsvImport.js';
 
 export default function ReadingCsvImportPanel({ onImported }) {
   const { t } = useTranslation(['reading']);
@@ -24,12 +29,12 @@ export default function ReadingCsvImportPanel({ onImported }) {
 
   const closeMenu = () => setMenuAnchor(null);
 
-  const downloadTemplate = () => {
-    const blob = new Blob([buildReadingCsvTemplate()], { type: 'text/csv;charset=utf-8' });
+  const downloadTemplate = (csv, name) => {
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'reading-lesson-template.csv';
+    link.download = name;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -66,6 +71,10 @@ export default function ReadingCsvImportPanel({ onImported }) {
       setImporting(false);
     }
   };
+
+  const levels = reading?.levels || [];
+  const paragraphsDiffer = new Set(levels.map(({ text }) => countParagraphs(text))).size > 1;
+  const losesSectionTitles = levels.length > 0 && reading.sections.some((section) => section.title);
 
   return (
     <section className="reading-import" aria-labelledby="reading-import-title">
@@ -109,10 +118,18 @@ export default function ReadingCsvImportPanel({ onImported }) {
           <MenuItem
             onClick={() => {
               closeMenu();
-              downloadTemplate();
+              downloadTemplate(buildReadingCsvTemplate(), 'reading-lesson-template.csv');
             }}
           >
             {t('reading:texts.downloadCsvTemplate')}
+          </MenuItem>
+          <MenuItem
+            onClick={() => {
+              closeMenu();
+              downloadTemplate(buildLevelledReadingCsvTemplate(), 'reading-levels-template.csv');
+            }}
+          >
+            {t('reading:texts.downloadLevelsTemplate')}
           </MenuItem>
           <MenuItem
             onClick={() => {
@@ -135,7 +152,13 @@ export default function ReadingCsvImportPanel({ onImported }) {
               {reading.subjectArea || t('reading:texts.noSubjectSpecified')}
               {reading.sections.length > 0
                 && ` · ${t('reading:texts.sectionCount', { total: reading.sections.length })}`}
+              {' · '}
+              {levels.length > 0
+                ? t('reading:texts.levelList', { levels: levels.map(({ level }) => level).join(', ') })
+                : t('reading:texts.singleLevel')}
             </span>
+            {paragraphsDiffer && <span>{t('reading:texts.levelParagraphsNote')}</span>}
+            {losesSectionTitles && <span>{t('reading:texts.levelSectionsNote')}</span>}
           </div>
           <label>
             <input type="checkbox" checked={isShared} onChange={(event) => setIsShared(event.target.checked)} />
@@ -158,6 +181,7 @@ export default function ReadingCsvImportPanel({ onImported }) {
         </summary>
         <p>{t('reading:texts.importDescription')}</p>
         <p>{t('reading:texts.csvHelp')}</p>
+        <p>{t('reading:texts.csvLevelsHelp')}</p>
       </details>
     </section>
   );

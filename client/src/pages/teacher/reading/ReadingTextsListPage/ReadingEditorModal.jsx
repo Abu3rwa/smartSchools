@@ -1,7 +1,21 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+/** The teacher's other levels. The main one is the passage above, so it is not repeated. */
+const toLevelTexts = (reading) => {
+  const versions = reading.simplifiedVersions || [];
+  const main = versions.find((version) => version.simplifiedText === reading.originalText);
+  if (!main) return { mainLevel: null, levelTexts: [] };
+  return {
+    mainLevel: main.targetLevel,
+    levelTexts: versions
+      .filter((version) => version !== main)
+      .map((version) => ({ level: version.targetLevel, text: version.simplifiedText })),
+  };
+};
+
 const toEditorData = (reading) => ({
+  ...toLevelTexts(reading),
   title: reading.title || '',
   subjectArea: reading.subjectArea || '',
   sourceDocument: reading.sourceDocument || '',
@@ -81,6 +95,7 @@ export default function ReadingEditorModal({ reading, saving, onClose, onSave })
       originalText: sections.map((section) => section.text).join('\n\n'),
       vocabularySubstitutions: form.vocabularySubstitutions.filter((item) => item.original.trim()),
       questions,
+      ...(form.levelTexts.length ? { levelTexts: form.levelTexts } : {}),
     };
     try {
       await onSave(payload);
@@ -99,7 +114,9 @@ export default function ReadingEditorModal({ reading, saving, onClose, onSave })
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="reading-editor-title">{t('reading:texts.editTitle', { title: reading.title })}</h2>
-        <p className="reading-editor-notice">{t('reading:texts.editNotice')}</p>
+        <p className="reading-editor-notice">{form.mainLevel === null
+          ? t('reading:texts.editNotice')
+          : t('reading:texts.editLevelsNotice', { level: form.mainLevel })}</p>
         <form onSubmit={submit}>
           <div className="reading-editor-grid">
             <label>{t('reading:texts.titleField')}<input required maxLength={200} value={form.title} onChange={(event) => update('title', event.target.value)} /></label>
@@ -121,6 +138,18 @@ export default function ReadingEditorModal({ reading, saving, onClose, onSave })
               </fieldset>
             ))}
           </section>
+
+          {form.levelTexts.length > 0 && (
+            <section className="reading-editor-group">
+              <div className="reading-editor-group-heading"><h3>{t('reading:texts.otherLevels')}</h3></div>
+              {form.levelTexts.map((item, index) => (
+                <label key={`level-${item.level}`}>
+                  {t('reading:texts.gradeShort', { level: item.level })}
+                  <textarea required rows={6} value={item.text} onChange={(event) => updateItem('levelTexts', index, 'text', event.target.value)} />
+                </label>
+              ))}
+            </section>
+          )}
 
           <section className="reading-editor-group">
             <div className="reading-editor-group-heading"><h3>{t('reading:texts.vocabularyField')}</h3><button type="button" className="btn btn-secondary btn-sm" onClick={() => update('vocabularySubstitutions', [...form.vocabularySubstitutions, EMPTY_VOCABULARY()])}>{t('reading:texts.addVocabulary')}</button></div>

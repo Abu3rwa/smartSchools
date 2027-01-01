@@ -2,19 +2,6 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import readingService from '../../services/readingService.js';
 import { registerLazyReducer } from '../lazyReducers';
 
-// Teacher: upload text
-export const uploadText = createAsyncThunk(
-  'reading/uploadText',
-  async (body, { rejectWithValue }) => {
-    try {
-      const res = await readingService.uploadText(body);
-      return res.data.data;
-    } catch (err) {
-      return rejectWithValue(err.response?.data?.message || 'Upload failed');
-    }
-  }
-);
-
 // Teacher: list texts
 export const fetchTexts = createAsyncThunk(
   'reading/fetchTexts',
@@ -138,7 +125,6 @@ const readingSlice = createSlice({
     assignmentResults: null,
     loading: false,
     resultsLoading: false,
-    uploading: false,
     error: null,
   },
   reducers: {
@@ -157,18 +143,6 @@ const readingSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(uploadText.pending, (state) => {
-        state.uploading = true;
-        state.error = null;
-      })
-      .addCase(uploadText.fulfilled, (state, { payload }) => {
-        state.uploading = false;
-        state.texts = [payload, ...state.texts];
-      })
-      .addCase(uploadText.rejected, (state, { payload }) => {
-        state.uploading = false;
-        state.error = payload;
-      })
       .addCase(fetchTexts.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -237,7 +211,6 @@ export const selectReadingAssignmentResults = (state) => state.reading.assignmen
 export const selectReadingResultsLoading = (state) => state.reading.resultsLoading;
 export const selectSimplifiedContent = (state) => state.reading.simplifiedContent;
 export const selectReadingLoading = (state) => state.reading.loading;
-export const selectReadingUploading = (state) => state.reading.uploading;
 export const selectReadingError = (state) => state.reading.error;
 
 export default registerLazyReducer('reading', readingSlice.reducer);

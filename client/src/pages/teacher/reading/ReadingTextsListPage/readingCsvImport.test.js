@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildReadingCsvTemplate, parseReadingCsv } from './readingCsvImport.js';
+import { buildLevelledReadingCsvTemplate, buildReadingCsvTemplate, countParagraphs, parseReadingCsv } from './readingCsvImport.js';
 
 test('template round-trips multiline text and optional MCQ, true/false, and short answer questions', () => {
   const reading = parseReadingCsv(buildReadingCsvTemplate());
@@ -96,4 +96,67 @@ test('CSV rejects inconsistent repeated lesson details', () => {
 
 test('CSV rejects unclosed quotes', () => {
   assert.throws(() => parseReadingCsv('title,original_text\nEssay,"passage'), /unclosed quoted value/);
+});
+
+test('a CSV without a level column has no levels', () => {
+  assert.deepEqual(parseReadingCsv(buildReadingCsvTemplate()).levels, []);
+  assert.deepEqual(parseReadingCsv('title,original_text\nStory,Once.').levels, []);
+});
+
+test('the levels template gives one reading at three levels with shared questions', () => {
+  const reading = parseReadingCsv(buildLevelledReadingCsvTemplate());
+  assert.deepEqual(reading.levels.map(({ level }) => level), [3, 4, 5]);
+  assert.equal(reading.originalText, reading.levels[2].text);
+  assert.equal(reading.questions.length, 3);
+  assert.deepEqual(reading.levels.map(({ text }) => countParagraphs(text)), [2, 2, 2]);
+  assert.equal(reading.levels[0].vocabularySubstitutions[0].definition, 'a place that helps animals');
+  assert.equal(reading.levels[1].vocabularySubstitutions[0].definition, 'a place that cares for animals');
+  assert.deepEqual(reading.vocabularySubstitutions, reading.levels[2].vocabularySubstitutions);
+});
+
+test('levels can be in any order, written in sections, and repeated on question rows', () => {
+  const reading = parseReadingCsv([
+    'title,level,section_order,section_title,section_text,question_type,question',
+    'Story,5,1,Start,The long first part.,,',
+    ',3,2,End,The end.,,',
+    ',3,1,Start,The start.,,',
+    ',5,2,End,The long last part.,,',
+    ',3,,,,short_answer,What happened?',
+  ].join('\n'));
+  assert.deepEqual(reading.levels.map(({ level, text }) => [level, text]), [
+    [3, 'The start.\n\nThe end.'],
+    [5, 'The long first part.\n\nThe long last part.'],
+  ]);
+  assert.deepEqual(reading.sections.map(({ text }) => text), ['The long first part.', 'The long last part.']);
+  assert.equal(reading.questions.length, 1);
+});
+
+test('a word on a row with no level goes to every level that has it, unless a level explains it', () => {
+  const reading = parseReadingCsv([
+    'title,level,original_text,vocabulary_words,vocabulary_definitions',
+    'Story,3,The bird is small.,bird,an animal that flies',
+    ',4,The bird is very small.,,',
+    ',5,The tiny sparrow rests.,,',
+    ',,,bird,a feathered animal',
+  ].join('\n'));
+  assert.deepEqual(
+    reading.levels.map(({ vocabularySubstitutions }) => vocabularySubstitutions.map(({ definition }) => definition)),
+    [['an animal that flies'], ['a feathered animal'], []],
+  );
+});
+
+test('level mistakes name the row or the level', () => {
+  const parse = (...rows) => () => parseReadingCsv(['title,level,original_text,vocabulary_words,vocabulary_definitions', ...rows].join('\n'));
+  assert.throws(parse('Story,easy,One.,,'), /Row 2: level must be a whole number from 1 to 12/);
+  assert.throws(parse('Story,3,One.,,', ',,Two.,,'), /Row 3: add a level for this passage text/);
+  assert.throws(parse('Story,3,One.,,', ',3,Two.,,'), /Level 3 has two different passages/);
+  assert.throws(parse('Story,3,One.,,', ',4,One.,,'), /Levels 3 and 4 have the same passage/);
+  assert.throws(parse('Story,3,One.,,', ',4,,,'), /Row 3: level 4 has no passage text/);
+  assert.throws(parse('Story,3,One.,Two,a number', ',4,Two.,,'), /Row 2: vocabulary item "Two" was not found in the level 3 passage/);
+});
+
+test('a file with only one level imports as an ordinary reading', () => {
+  const reading = parseReadingCsv('title,level,original_text\nStory,5,Once.');
+  assert.deepEqual(reading.levels, []);
+  assert.equal(reading.originalText, 'Once.');
 });

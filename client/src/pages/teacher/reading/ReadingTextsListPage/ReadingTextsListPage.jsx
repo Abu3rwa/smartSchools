@@ -5,7 +5,6 @@ import {
   HiOutlineCalendar,
   HiOutlineChevronDown,
   HiOutlineChevronUp,
-  HiOutlineDocumentAdd,
   HiOutlineDotsVertical,
   HiOutlineFolderOpen,
   HiOutlineSelector,
@@ -100,7 +99,6 @@ export default function ReadingTextsListPage() {
     cancelAudioGeneration,
     generateSelectedAudio,
     onBack,
-    onUpload,
     onResults,
   } = data;
 
@@ -204,10 +202,6 @@ export default function ReadingTextsListPage() {
             <HiOutlineFolderOpen size={16} />
             {t("reading:texts.results")}
           </button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={onUpload}>
-            <HiOutlineDocumentAdd size={16} />
-            {t("reading:texts.uploadText")}
-          </button>
         </div>
       </div>
 
@@ -222,9 +216,6 @@ export default function ReadingTextsListPage() {
           <HiOutlineBookOpen size={48} className="empty-icon" />
           <h3>{t("reading:texts.emptyTitle")}</h3>
           <p>{t("reading:texts.emptySubtitle")}</p>
-          <button type="button" className="btn btn-primary" onClick={onUpload}>
-            {t("reading:texts.uploadText")}
-          </button>
         </div>
       ) : (
         <>

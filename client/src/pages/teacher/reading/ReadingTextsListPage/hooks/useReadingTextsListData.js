@@ -416,7 +416,6 @@ export function useReadingTextsListData() {
     cancelAudioGeneration,
     generateSelectedAudio,
     onBack: () => navigate("/portal/dashboard"),
-    onUpload: () => navigate("/portal/reading/upload"),
     onResults: (textId) =>
       navigate(
         textId

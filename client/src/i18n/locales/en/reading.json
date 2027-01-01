@@ -13,7 +13,6 @@
     "subtitle": "Manage reading texts and assign them to classes.",
     "academicYear": "(Academic Year: {{year}})",
     "academicYearChip": "Academic Year {{year}}",
-    "uploadText": "Upload Text",
     "importTitle": "Import a reading lesson",
     "importDescription": "Import an essay or story with ordered sections, highlighted vocabulary, vocabulary pronunciation audio, and optional comprehension questions.",
     "downloadCsvTemplate": "Download CSV template",
@@ -79,7 +78,7 @@
     "deleteSuccess": "Reading removed from the library. Existing assignments are preserved.",
     "deleteFailed": "Could not remove this reading.",
     "emptyTitle": "No reading texts yet",
-    "emptySubtitle": "Upload your first reading text to get started.",
+    "emptySubtitle": "Import your first reading with a CSV file.",
     "assign": "Assign",
     "assignTitle": "Assign: {{title}}",
     "assignClass": "Class",
@@ -184,40 +183,14 @@
       "readingsInvalid": "Readings must be whole numbers, and the maximum cannot be lower than the minimum.",
       "accuracyInvalid": "Target accuracy must be a whole number from 0 to 100.",
       "paceInvalid": "Target pace must be a whole number from 0 to 400 words a minute."
-    }
-  },
-  "upload": {
-    "title": "Upload Reading Text",
-    "subtitle": "Upload a text and generate simplified versions and comprehension questions.",
-    "fields": {
-      "title": "Title",
-      "titlePlaceholder": "Enter a clear text title",
-      "subjectArea": "Subject Area",
-      "subjectAreaPlaceholder": "e.g. Science, Arabic, Islamic Studies",
-      "generatedHint": "Used to shape the reading and its questions.",
-      "sourceDocument": "Source Document",
-      "sourceDocumentPlaceholder": "Book, worksheet, or source reference",
-      "topicTags": "Topic Tags",
-      "topicTagsPlaceholder": "Comma-separated topics",
-      "targetClass": "Target Class (Optional)",
-      "noSpecificClass": "No specific class",
-      "grade": "Grade {{grade}}",
-      "classHint": "If selected, this text can be assigned faster to that class.",
-      "primaryLanguage": "Primary output language",
-      "secondaryLanguage": "Secondary language",
-      "textContent": "Text Content",
-      "textContentPlaceholder": "Paste the full reading text here...",
-      "generateVersions": "Generate simplified versions and questions",
-      "shareWithSchool": "Share this reading with teachers in my school"
     },
-    "actions": {
-      "uploadText": "Upload Text"
-    },
-    "toasts": {
-      "titleRequired": "Title is required.",
-      "textRequired": "Please paste or enter the text to upload.",
-      "uploadSuccess": "Text uploaded. Simplified versions and questions are being generated."
-    }
+    "downloadLevelsTemplate": "Download template with levels",
+    "levelList": "Levels: {{levels}}",
+    "levelParagraphsNote": "The levels do not have the same number of paragraphs. Read aloud works best when they match.",
+    "levelSectionsNote": "Students will not see section titles when a reading has levels.",
+    "csvLevelsHelp": "To give the same reading at two or more levels, add a level column with a grade from 1 to 12. Put each level on its own row, with its full text in original_text or in section rows that repeat the level. Word meanings on a row belong to that row's level; with no level, they go to every level that has the word. Questions are the same for all levels. Each student opens the level closest to their class grade and can choose another.",
+    "otherLevels": "Other levels",
+    "editLevelsNotice": "Changes apply to existing assignments too. The sections and word meanings here are for Grade {{level}}. The other levels have their own text below, and they keep the meanings of words that are still in the text."
   },
   "my": {
     "title": "My reading",

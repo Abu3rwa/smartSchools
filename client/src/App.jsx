@@ -150,7 +150,6 @@ const RevisionPlanViewPage = lazy(() => import("./pages/revisionPlans/RevisionPl
 const ReadingMyAssignmentsPage = lazy(() => import("./pages/student/reading/ReadingMyAssignmentsPage"));
 const ReadingTextsListPage = lazy(() => import("./pages/teacher/reading/ReadingTextsListPage"));
 const ReadingAssignmentsPage = lazy(() => import("./pages/teacher/reading/ReadingAssignmentsPage"));
-const ReadingUploadPage = lazy(() => import("./pages/teacher/reading/ReadingUploadPage"));
 const ReadingViewPage = lazy(() => import("./pages/student/reading/ReadingViewPage"));
 const ReadingFluencyPracticePage = lazy(() => import("./pages/student/reading/ReadingFluencyPracticePage"));
 const WritingFeedPage = lazy(() => import("./pages/student/writing/WritingFeedPage"));
@@ -1626,16 +1625,6 @@ function App() {
                 <RoleRoute roles={["teacher", "admin"]}>
                   <FeatureGate feature="readingAssistant" showUpgradePrompt>
                     <ReadingAssignmentsPage />
-                  </FeatureGate>
-                </RoleRoute>
-              }
-            />
-            <Route
-              path="reading/upload"
-              element={
-                <RoleRoute roles={["teacher", "admin"]}>
-                  <FeatureGate feature="readingAssistant" showUpgradePrompt>
-                    <ReadingUploadPage />
                   </FeatureGate>
                 </RoleRoute>
               }

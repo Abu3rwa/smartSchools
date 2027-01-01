@@ -1,8 +1,7 @@
 import api from "../config/api.js";
 
 export const readingService = {
-  // Teacher: upload text
-  uploadText: (body) => api.post("/reading/upload-text", body),
+  // Teacher: import a reading
   importCsv: (body) => api.post("/reading/import-csv", body),
 
   // Teacher: list texts
@@ -42,17 +41,6 @@ export const readingService = {
     api.get(`/reading/simplify/${textId}`, {
       params: { assignmentId },
     }),
-
-  // Teacher: get simplified for a student
-  getSimplifiedForStudent: (textId, studentId) =>
-    api.get(`/reading/simplify/${textId}/${studentId}`),
-
-  // Student: assess level
-  assessLevel: (body) => api.post("/reading/assess-level", body),
-
-  // Get student level (own or teacher view)
-  getStudentLevel: (studentId) =>
-    api.get(`/reading/student-level/${studentId}`),
 
   // Student: reading gate timer
   startReading: (body) => api.post("/reading/read-start", body),
