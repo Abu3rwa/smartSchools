@@ -83,9 +83,9 @@ export const removeAssignment = createAsyncThunk(
 // Get simplified content (student or teacher for student)
 export const fetchSimplified = createAsyncThunk(
   'reading/fetchSimplified',
-  async ({ textId, assignmentId }, { rejectWithValue }) => {
+  async ({ textId, assignmentId, level }, { rejectWithValue }) => {
     try {
-      const res = await readingService.getSimplified(textId, assignmentId);
+      const res = await readingService.getSimplified(textId, assignmentId, level);
       return res.data.data;
     } catch (err) {
       const data = err.response?.data;

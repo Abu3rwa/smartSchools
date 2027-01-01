@@ -59,6 +59,7 @@ const ReadingStory = ({ textId, assignmentId: routeAssignmentId }) => {
   const { t, i18n } = useTranslation(['reading']);
   const user = useSelector(selectUser);
   const studentId = user?._id || user?.id || '';
+  const [urlParams, setUrlParams] = useSearchParams();
   const data = useReadingViewData({ textId, assignmentId: routeAssignmentId });
   const { content, assignmentId, quizSubmitted: submitted, questionState } = data;
 
@@ -79,7 +80,23 @@ const ReadingStory = ({ textId, assignmentId: routeAssignmentId }) => {
   // The story
   const levels = useMemo(() => (content ? buildReadingLevels(content) : []), [content]);
   const recommended = findLevelIndex(levels, content?.targetLevel);
-  const levelIndex = Math.min(chosenLevel ?? recommended, Math.max(0, levels.length - 1));
+  const levelParam = Number(urlParams.get('level'));
+  const levelFromUrl = Number.isFinite(levelParam)
+    ? levels.findIndex((item) => Number(item?.targetLevel) === levelParam)
+    : -1;
+  useEffect(() => {
+    if (!levels.length || !Number.isFinite(levelParam) || levelFromUrl >= 0) return;
+    const fallback = levels[recommended]?.targetLevel ?? levels[0]?.targetLevel;
+    if (fallback === null || fallback === undefined) return;
+    setUrlParams((current) => {
+      const next = new URLSearchParams(current);
+      if (assignmentId) next.set('assignmentId', assignmentId);
+      next.set('level', String(fallback));
+      return next;
+    }, { replace: true });
+  }, [levels, levelParam, levelFromUrl, recommended, assignmentId, setUrlParams]);
+  const activeLevelIndex = levelFromUrl >= 0 ? levelFromUrl : chosenLevel;
+  const levelIndex = Math.min(activeLevelIndex ?? recommended, Math.max(0, levels.length - 1));
   const level = levels[levelIndex];
   const paragraphs = useMemo(() => withVocabulary(
     storyParagraphs(level),
@@ -235,6 +252,14 @@ const ReadingStory = ({ textId, assignmentId: routeAssignmentId }) => {
     setWord(null);
     setPlace(placeInLevel(placeOfPage(page), paragraphs.length, storyParagraphs(levels[index]).length));
     setChosenLevel(index);
+    setUrlParams((current) => {
+      const next = new URLSearchParams(current);
+      if (assignmentId) next.set('assignmentId', assignmentId);
+      const target = levels[index]?.targetLevel;
+      if (target === null || target === undefined) next.delete('level');
+      else next.set('level', String(target));
+      return next;
+    }, { replace: true });
   };
 
   const finishReading = async () => {
@@ -382,7 +407,10 @@ const ReadingStory = ({ textId, assignmentId: routeAssignmentId }) => {
           answers={answers}
           feedback={data.ctFeedback}
           onFeedback={feedbackFor}
-          readAloudTo={content.fluency?.enabled && content.fluency.parts > 0 ? `/portal/reading/${assignmentId}/practice` : null}
+          readAloudParts={Number(content?.fluency?.parts) || 0}
+          readAloudTo={content.fluency?.enabled && content.fluency.parts > 0
+            ? `/portal/reading/${assignmentId}/practice${level?.targetLevel === null || level?.targetLevel === undefined ? "" : `?level=${encodeURIComponent(level.targetLevel)}`}`
+            : null}
         />
       ) : (
         <>

@@ -31,6 +31,14 @@ function Score({ student }) {
   );
 }
 
+const LevelCell = ({ level }) => {
+  const { t } = useTranslation(["reading"]);
+  const hasLevel = level !== null && level !== undefined && level !== "" && Number.isFinite(Number(level));
+  return hasLevel
+    ? <span>{t("reading:workspace.level", { level: Number(level) })}</span>
+    : <span className="rw-muted">{t("reading:workspace.noLevelYet")}</span>;
+};
+
 const StudentRow = memo(function StudentRow({
   student, questions, thinking, gate, onView, formatDate, formatTime,
 }) {
@@ -53,6 +61,7 @@ const StudentRow = memo(function StudentRow({
         )}
       </th>
       <td><Score student={student} /></td>
+      <td><LevelCell level={student.completed?.level} /></td>
       <td>
         {marks.length > 0 ? (
           <span
@@ -104,6 +113,7 @@ function Answers({ student, students, questions, thinking, onBack, onView }) {
         </button>
         <h3>{studentFullName(student)}</h3>
         <Score student={student} />
+        <LevelCell level={student.completed?.level} />
         <span className="rw-spacer" />
         <button type="button" className="rw-btn" disabled={!previous} onClick={() => onView(String(previous._id))}>
           {t("reading:workspace.previous")}
@@ -211,6 +221,7 @@ export default function StudentWork({ results, studentId, onView, onBack, format
             <tr>
               <th scope="col">{t("reading:assignments.columns.student")}</th>
               <th scope="col">{t("reading:assignments.columns.score")}</th>
+              <th scope="col">{t("reading:assignments.columns.level")}</th>
               <th scope="col">{t("reading:assignments.columns.answers")}</th>
               <th scope="col">{t("reading:assignments.columns.status")}</th>
               <th scope="col">

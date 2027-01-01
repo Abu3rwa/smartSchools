@@ -270,7 +270,7 @@ test("read-finish allows the last few seconds the client counted", async (t) => 
   assert.equal(state.unlocked, true);
 });
 
-test("read-finish ignores the level the client sends", async (t) => {
+test("read-finish follows the level the student selected", async (t) => {
   const short = Array.from({ length: 400 }, (_, index) => `s${index}`).join(" ");
   const long = Array.from({ length: 1000 }, (_, index) => `l${index}`).join(" ");
   t.mock.method(ReadingAssignment, "findOne", () => query(gateAssignment({ minReadSeconds: null })));
@@ -290,9 +290,9 @@ test("read-finish ignores the level the client sends", async (t) => {
   }));
   t.mock.method(ReadingProgressState, "findOneAndUpdate", () => query({ readFinishedAt: new Date() }));
 
-  const state = await finishReading(schoolId, studentId, assignmentId, "2026-2027", { level: 5 });
-  assert.equal(state.requiredSeconds, 150);
-  assert.equal(state.wordCount, 1000);
+  const state = await finishReading(schoolId, studentId, assignmentId, "2026-2027", 5);
+  assert.equal(state.requiredSeconds, 60);
+  assert.equal(state.wordCount, 400);
   assert.equal(state.unlocked, true);
 });
 

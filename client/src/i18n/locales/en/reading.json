@@ -467,6 +467,7 @@
       "actions": "Actions",
       "student": "Student",
       "score": "Quiz score",
+      "level": "Level read",
       "status": "Submitted on",
       "answers": "Answers"
     },
@@ -678,6 +679,7 @@
     "score": "{{correct}} of {{total}} correct",
     "yourThinking": "Your Think answers",
     "nextAloud": "Next: read it aloud",
+    "nextAloudHint": "Read with your microphone ({{count}} parts)",
     "backToMine": "Back to my reading",
     "noResultTitle": "No result yet",
     "noResultYet": "Finish the steps before this one. Then your result shows here.",
@@ -758,6 +760,32 @@
     "marksLabel": "{{right}} right, {{wrong}} wrong, {{written}} written",
     "keyRight": "Right",
     "keyWrong": "Wrong",
-    "keyWritten": "Written answer"
+    "keyWritten": "Written answer",
+    "noLevelYet": "No level yet",
+    "notEnoughResults": "Not enough results yet",
+    "levels": {
+      "button": "Levels",
+      "title": "Reading levels · {{className}}",
+      "rule": "Suggested level uses the last {{count}} results per level (accuracy {{accuracy}}% and answers {{answers}}%+).",
+      "distribution": "Current level distribution",
+      "students": "Students",
+      "current": "Current level",
+      "suggested": "Suggested level",
+      "lastAccuracy": "Last read-aloud accuracy",
+      "lastAnswers": "Last answers score",
+      "control": "Level control",
+      "auto": "Automatic",
+      "manual": "Manual",
+      "save": "Save",
+      "saved": "Reading level updated.",
+      "saveFailed": "Could not update the reading level.",
+      "loadFailed": "Could not load class levels.",
+      "pickClass": "Choose one class to see levels.",
+      "showAll": "Show all students",
+      "noStudents": "No students found for this class.",
+      "history": "Level history",
+      "noHistory": "No level history yet.",
+      "pickStudent": "Select a student to see level history."
+    }
   }
 }

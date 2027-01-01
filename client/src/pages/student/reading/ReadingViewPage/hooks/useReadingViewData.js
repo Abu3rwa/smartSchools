@@ -23,6 +23,12 @@ const draftStore = createDraftStore({
   isFinished: (error) => error?.response?.data?.code === 'READING_ALREADY_SUBMITTED',
 });
 
+const parseReadingLevel = (value) => {
+  if (value === undefined || value === null || value === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
 /**
  * Chapter content and handlers. Call with explicit ids for the book, or without
  * arguments to follow the route on the scrolling reading page.
@@ -40,6 +46,7 @@ export function useReadingViewData(options = {}) {
   const routeAssignmentId = options.assignmentId !== undefined
     ? options.assignmentId
     : (location.state?.assignmentId || searchParams.get('assignmentId'));
+  const selectedLevel = options.level ?? parseReadingLevel(searchParams.get('level'));
   const enabled = options.enabled !== false && Boolean(textId);
 
   const [content, setContent] = useState(null);
@@ -103,7 +110,7 @@ export function useReadingViewData(options = {}) {
     const startedAt = Date.now();
     setLoading(true);
     setError(null);
-    dispatch(fetchSimplified({ textId, assignmentId: routeAssignmentId }))
+    dispatch(fetchSimplified({ textId, assignmentId: routeAssignmentId, level: selectedLevel }))
       .then((action) => {
         if (!active) return;
         if (fetchSimplified.fulfilled.match(action)) {
@@ -143,7 +150,7 @@ export function useReadingViewData(options = {}) {
     return () => {
       active = false;
     };
-  }, [dispatch, enabled, textId, routeAssignmentId, reloadToken, userId]);
+  }, [dispatch, enabled, textId, routeAssignmentId, reloadToken, userId, selectedLevel]);
 
   const assignmentId = routeAssignmentId || content?.assignmentId;
   const draftKey = draftKeyFor(userId, assignmentId);
@@ -165,7 +172,7 @@ export function useReadingViewData(options = {}) {
   const beatReading = useCallback(() => {
     if (!assignmentId) return Promise.resolve(null);
     return readingService
-      .recordReadingHeartbeat({ assignmentId })
+      .recordReadingHeartbeat({ assignmentId, level: selectedLevel })
       .then((res) => {
         const data = res.data?.data;
         if (!data) return null;
@@ -180,7 +187,7 @@ export function useReadingViewData(options = {}) {
         return data;
       })
       .catch(() => null);
-  }, [assignmentId]);
+  }, [assignmentId, selectedLevel]);
 
   useEffect(() => {
     const incoming = content?.readingGate || null;
@@ -188,7 +195,7 @@ export function useReadingViewData(options = {}) {
     if (!incoming?.enabled || incoming.unlocked || !assignmentId) return undefined;
     let active = true;
     readingService
-      .startReading({ assignmentId })
+      .startReading({ assignmentId, level: selectedLevel })
       .then((res) => {
         if (active && res.data?.data) {
           const started = res.data.data;
@@ -204,7 +211,7 @@ export function useReadingViewData(options = {}) {
     return () => {
       active = false;
     };
-  }, [content, assignmentId]);
+  }, [content, assignmentId, selectedLevel]);
 
   // The server owns credited time; ticking only smooths the countdown between beats.
   useEffect(() => {
@@ -237,7 +244,7 @@ export function useReadingViewData(options = {}) {
     setGateFinishing(true);
     try {
       await beatReading();
-      const res = await readingService.finishReading({ assignmentId });
+      const res = await readingService.finishReading({ assignmentId, level: selectedLevel });
       setReadingGate((prev) => ({ ...(prev || {}), ...(res.data?.data || {}), unlocked: true }));
       reload();
       return true;
@@ -252,7 +259,7 @@ export function useReadingViewData(options = {}) {
     } finally {
       setGateFinishing(false);
     }
-  }, [assignmentId, beatReading, reload, t]);
+  }, [assignmentId, beatReading, reload, selectedLevel, t]);
 
   const handleGetFeedback = useCallback(
     (index, question, textExcerpt) => {
@@ -305,6 +312,7 @@ export function useReadingViewData(options = {}) {
           answers,
           shortAnswers,
           assignmentId,
+          level: selectedLevel,
         })
       ))
       .then((result) => {
@@ -338,7 +346,7 @@ export function useReadingViewData(options = {}) {
         return false;
       })
       .finally(() => setProgressSubmitting(false));
-  }, [content, comprehensionQuestions, criticalThinkingQuestions, quizAnswers, ctAnswers, assignmentId, draftKey, dispatch, t]);
+  }, [content, comprehensionQuestions, criticalThinkingQuestions, quizAnswers, ctAnswers, assignmentId, draftKey, dispatch, selectedLevel, t]);
 
   const clearSubmitError = useCallback(() => setSubmitError(null), []);
 

@@ -24,6 +24,15 @@ const studentReadingProfileSchema = new mongoose.Schema(
         accuracy: { type: Number },
       },
     ],
+    levelHistory: [
+      {
+        changedAt: { type: Date, default: Date.now },
+        fromLevel: { type: Number, default: null },
+        toLevel: { type: Number, default: null },
+        mode: { type: String, enum: ['manual', 'auto'], required: true },
+        changedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+      },
+    ],
   },
   { timestamps: true }
 );

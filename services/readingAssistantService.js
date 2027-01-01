@@ -149,12 +149,17 @@ export async function getSimplifiedForStudent(
     requireAssignment = false,
     assignmentId = null,
     includeVocabulary = true,
+    requestedLevel = null,
   } = options;
 
   const text = await SimplifiedText.findOne({ _id: textId, school: schoolId });
   if (!text) throw new Error("Text not found");
 
-  const { level: targetLevel, isForStudent } = await studentLevelFor({ schoolId, studentId, text });
+  const { level: recommendedLevel, isForStudent } = await studentLevelFor({ schoolId, studentId, text });
+  const requested = Number(requestedLevel);
+  const wantsRequestedLevel = Number.isFinite(requested);
+  const requestedExists = wantsRequestedLevel
+    && (text.simplifiedVersions || []).some((version) => Number(version?.targetLevel) === requested);
 
   let assignmentFluency = null;
   let readingGate = null;
@@ -225,7 +230,7 @@ export async function getSimplifiedForStudent(
         readStartedAt: state?.readStartedAt || null,
         readFinishedAt: state?.readFinishedAt || null,
         readSeconds: Math.floor(creditedReadSeconds(state)),
-        requiredSeconds: requiredReadSeconds(gate, recommendedWordCount(text, targetLevel)),
+        requiredSeconds: requiredReadSeconds(gate, recommendedWordCount(text, requestedExists ? requested : recommendedLevel)),
         unlocked: Boolean(state?.readFinishedAt || completion || nothingToLock),
       };
     }
@@ -327,12 +332,13 @@ export async function getSimplifiedForStudent(
       text: text.toObject(),
       simplifiedContent: text.originalText,
       vocabularySubstitutions,
-      targetLevel: text.originalComplexity || targetLevel,
+      targetLevel: text.originalComplexity || recommendedLevel,
+      selectedLevel: text.originalComplexity || recommendedLevel,
       levelIsRecommended: false,
       availableLevels: [],
       readingLevels: [
         {
-          targetLevel: text.originalComplexity || targetLevel,
+          targetLevel: text.originalComplexity || recommendedLevel,
           text: text.originalText,
           sections: orderedSections,
           vocabularySubstitutions,
@@ -352,14 +358,17 @@ export async function getSimplifiedForStudent(
     };
   }
 
-  const best = closestVersion(versions, targetLevel);
+  const recommended = closestVersion(versions, recommendedLevel);
+  const selected = wantsRequestedLevel
+    ? (versions.find((version) => Number(version.targetLevel) === requested) || recommended)
+    : recommended;
   const ordered = [...versions].sort((a, b) => a.targetLevel - b.targetLevel);
   // A teacher gives each level its own meanings, so every level gets its own full list.
   // AI versions share one list, and the version adds the words it simplified.
   const levelsAreTeacherWritten = Boolean(mainVersionOf(text));
   const sharedVocabulary = levelsAreTeacherWritten
     ? ordered.flatMap((version) => [...(version.vocabularySubstitutions || [])])
-    : [...(text.vocabularySubstitutions || []), ...(best.vocabularySubstitutions || [])];
+    : [...(text.vocabularySubstitutions || []), ...(selected.vocabularySubstitutions || [])];
   const vocabularyByOriginal = new Map();
   for (const item of sharedVocabulary) {
     const key = vocabularyKey(item.original);
@@ -369,7 +378,7 @@ export async function getSimplifiedForStudent(
     [...vocabularyByOriginal.values()],
     levelsAreTeacherWritten
       ? ordered.map((version) => version.simplifiedText).join("\n\n")
-      : best.simplifiedText
+      : selected.simplifiedText
   );
   const vocabularyOf = (version) => (levelsAreTeacherWritten
     ? vocabularyForLevel(enriched, version)
@@ -377,10 +386,11 @@ export async function getSimplifiedForStudent(
 
   return {
     text: text.toObject(),
-    simplifiedContent: best.simplifiedText,
-    vocabularySubstitutions: levelsAreTeacherWritten ? vocabularyOf(best) : enriched,
+    simplifiedContent: selected.simplifiedText,
+    vocabularySubstitutions: levelsAreTeacherWritten ? vocabularyOf(selected) : enriched,
     levelsAreTeacherWritten,
-    targetLevel: best.targetLevel,
+    targetLevel: recommended.targetLevel,
+    selectedLevel: selected.targetLevel,
     levelIsRecommended: isForStudent,
     availableLevels: versions.map((v) => v.targetLevel),
     readingLevels: ordered.map((version) => ({
@@ -425,10 +435,13 @@ export const HEARTBEAT_CAP_SECONDS = 15;
 const HEARTBEAT_MIN_GAP_SECONDS = 3;
 const FINISH_SLACK_SECONDS = 5;
 
-/** The server decides the time from the student's level, never from the request. */
-async function requiredSecondsFor(schoolId, studentId, text, gate) {
+/** Reading time follows the exact level the student is reading when available. */
+async function requiredSecondsFor(schoolId, studentId, text, gate, requestedLevel = null) {
   const { level } = await studentLevelFor({ schoolId, studentId, text });
-  const wordCount = recommendedWordCount(text, level);
+  const requested = Number(requestedLevel);
+  const requestedExists = Number.isFinite(requested)
+    && (text?.simplifiedVersions || []).some((version) => Number(version?.targetLevel) === requested);
+  const wordCount = recommendedWordCount(text, requestedExists ? requested : level);
   return { wordCount, requiredSeconds: requiredReadSeconds(gate, wordCount) };
 }
 
@@ -468,7 +481,7 @@ export async function assertReadingUnlocked(schoolId, studentId, assignment, sco
   throw gateLockedError();
 }
 
-export async function startReading(schoolId, studentId, assignmentId, academicYear = null) {
+export async function startReading(schoolId, studentId, assignmentId, academicYear = null, level = null) {
   const assignment = await ReadingAssignment.findOne(
     gateAssignmentQuery(schoolId, studentId, assignmentId, academicYear)
   ).select("_id text readingGate isPublished publishAt").lean();
@@ -515,7 +528,7 @@ export async function startReading(schoolId, studentId, assignmentId, academicYe
   const text = await SimplifiedText.findOne({ _id: assignment.text, school: schoolId })
     .select("originalText simplifiedVersions")
     .lean();
-  const { requiredSeconds } = await requiredSecondsFor(schoolId, studentId, text, gate);
+  const { requiredSeconds } = await requiredSecondsFor(schoolId, studentId, text, gate, level);
   return {
     ...gate,
     readStartedAt: state?.readStartedAt || now,
@@ -530,7 +543,8 @@ export async function finishReading(
   schoolId,
   studentId,
   assignmentId,
-  academicYear = null
+  academicYear = null,
+  level = null
 ) {
   const assignment = await ReadingAssignment.findOne(
     gateAssignmentQuery(schoolId, studentId, assignmentId, academicYear)
@@ -551,7 +565,8 @@ export async function finishReading(
     schoolId,
     studentId,
     text,
-    gate
+    gate,
+    level
   );
   const now = new Date();
   const [state, completion] = await Promise.all([
@@ -645,7 +660,8 @@ export async function recordReadingHeartbeat(
   schoolId,
   studentId,
   assignmentId,
-  academicYear = null
+  academicYear = null,
+  level = null
 ) {
   const assignment = await ReadingAssignment.findOne(
     gateAssignmentQuery(schoolId, studentId, assignmentId, academicYear)
@@ -720,7 +736,7 @@ export async function recordReadingHeartbeat(
   const text = await SimplifiedText.findOne({ _id: assignment.text, school: schoolId })
     .select("originalText simplifiedVersions")
     .lean();
-  const { requiredSeconds } = await requiredSecondsFor(schoolId, studentId, text, gate);
+  const { requiredSeconds } = await requiredSecondsFor(schoolId, studentId, text, gate, level);
   return {
     readSeconds: Number(current?.readSeconds) || 0,
     required: requiredSeconds,
@@ -823,7 +839,8 @@ export async function updateProgress(
   schoolId,
   assignmentId = null,
   academicYear = null,
-  shortAnswers = {}
+  shortAnswers = {},
+  completionLevel = null
 ) {
   let assignment;
   if (assignmentId) {
@@ -894,6 +911,9 @@ export async function updateProgress(
   }
 
   if (assignmentId) {
+    const levelToStore = Number.isFinite(Number(completionLevel))
+      ? Number(completionLevel)
+      : null;
     await ReadingCompletion.findOneAndUpdate(
       { school: schoolId, student: studentId, assignment: assignmentId },
       {
@@ -901,6 +921,7 @@ export async function updateProgress(
         student: studentId,
         assignment: assignmentId,
         text: textId,
+        level: levelToStore,
         correctCount,
         totalCount,
         responses: Object.entries(shortAnswers).map(([questionId, answer]) => ({ questionId, answer })),
@@ -1840,7 +1861,7 @@ export async function getAssignmentResults(schoolId, assignmentId) {
 
   const rosterIds = (assignment.students || []).map(String);
   const completions = await ReadingCompletion.find({ school: schoolId, assignment: assignment._id })
-    .select("student correctCount totalCount responses completedAt")
+    .select("student correctCount totalCount responses completedAt level")
     .lean();
   const progressRows = await ReadingProgressState.find({
     school: schoolId,

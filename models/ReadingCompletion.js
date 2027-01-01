@@ -7,6 +7,7 @@ const readingCompletionSchema = new mongoose.Schema(
     student: { type: mongoose.Schema.Types.ObjectId, ref: 'Student', required: true },
     assignment: { type: mongoose.Schema.Types.ObjectId, ref: 'ReadingAssignment', required: true },
     text: { type: mongoose.Schema.Types.ObjectId, ref: 'SimplifiedText', required: true },
+    level: { type: Number, default: null },
     correctCount: { type: Number, required: true },
     totalCount: { type: Number, required: true },
     responses: [{

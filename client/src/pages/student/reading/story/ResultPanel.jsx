@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { HiMicrophone } from 'react-icons/hi';
 import useReadingDates from '../myReading/useReadingDates.js';
 import { ThinkFeedback } from './ThinkPanel.jsx';
 import { missedQuestions, resultMessageKey } from './storySteps.js';
 
 const ResultPanel = ({
-  score, completedAt, updated, quiz, results, onOpenQuestion, thinking, answers, feedback, onFeedback, readAloudTo,
+  score, completedAt, updated, quiz, results, onOpenQuestion, thinking, answers, feedback, onFeedback, readAloudTo, readAloudParts = 0,
 }) => {
   const { t } = useTranslation(['reading']);
   const finishedOn = useReadingDates().day(completedAt);
@@ -52,7 +53,15 @@ const ResultPanel = ({
           );
         })}
       </div>
-      {readAloudTo ? <Link className="rs-button rs-button--dark" to={readAloudTo}>{t('reading:story.nextAloud')}</Link> : null}
+      {readAloudTo ? (
+        <Link className="rs-button rs-button--dark rs-button--aloud" to={readAloudTo}>
+          <HiMicrophone aria-hidden="true" />
+          <span className="rs-button-copy">
+            <span className="rs-button-title">{t('reading:story.nextAloud')}</span>
+            <span className="rs-button-sub">{t('reading:story.nextAloudHint', { count: readAloudParts })}</span>
+          </span>
+        </Link>
+      ) : null}
       <Link className="rs-link" to="/portal/reading">{t('reading:story.backToMine')}</Link>
     </>
   );

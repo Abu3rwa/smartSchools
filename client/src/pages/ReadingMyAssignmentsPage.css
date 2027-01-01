@@ -130,7 +130,32 @@
 .rd-page .rd-card-quiet { color: var(--sp-muted); }
 
 /* Taller than its line, so a finger can hit it, without moving the lines around it. */
-.rd-card-aloud { align-self: flex-start; margin-block: -11px; padding-block: 11px; font-weight: 600; }
+.rd-card-aloud {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-block-size: 40px;
+  margin-block: 4px;
+  padding: 8px 14px;
+  border: 2px solid #0d2b45;
+  border-radius: 12px;
+  color: #0d2b45;
+  background: transparent;
+  font-weight: 700;
+  text-decoration: none;
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+.rd-card-aloud:visited { color: #0d2b45; text-decoration: none; }
+.rd-card-aloud:hover,
+.rd-card-aloud:focus-visible {
+  border-color: #145384;
+  color: #ffffff;
+  background: #145384;
+}
+.rd-card-aloud:active {
+  border-color: #0a2238;
+  background: #0a2238;
+}
 .rd-page .rd-steps a { position: relative; color: inherit; }
 .rd-steps a::after { content: ''; position: absolute; inset-block: -14px -26px; inset-inline: -46px -10px; }
 

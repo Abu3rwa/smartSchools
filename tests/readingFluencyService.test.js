@@ -7,7 +7,10 @@ import { URL } from "node:url";
 import ReadingAssignment from "../models/ReadingAssignment.js";
 import ReadingFluencyAttempt from "../models/ReadingFluencyAttempt.js";
 import ReadingFluencyProgress from "../models/ReadingFluencyProgress.js";
+import Class from "../models/Class.js";
+import ReadingCompletion from "../models/ReadingCompletion.js";
 import SimplifiedText from "../models/SimplifiedText.js";
+import Student from "../models/Student.js";
 import StudentReadingProfile from "../models/StudentReadingProfile.js";
 import {
   DAILY_ATTEMPT_LIMIT,
@@ -102,7 +105,11 @@ const consentedProfile = () => ({
 
 const stubReading = (t, overrides = {}) => {
   t.mock.method(ReadingAssignment, "findOne", () => query(overrides.assignment ?? assignment()));
-  t.mock.method(SimplifiedText, "findOne", () => query(textDocument()));
+  t.mock.method(SimplifiedText, "findOne", () => query(overrides.text ?? textDocument()));
+  t.mock.method(Student, "findOne", () => query(overrides.student ?? { currentClass: null }));
+  t.mock.method(Class, "findOne", () => query(overrides.classDoc ?? null));
+  t.mock.method(ReadingCompletion, "find", () => query([]));
+  t.mock.method(ReadingFluencyAttempt, "find", () => query([]));
   t.mock.method(
     StudentReadingProfile,
     "findOne",
@@ -926,6 +933,83 @@ test("an unknown level is refused before any paid work", async (t) => {
     (error) => error.statusCode === 400 && error.code === "FLUENCY_INVALID_LEVEL"
   );
   assert.equal(transcribed, 0);
+});
+
+test("any existing text level can be scored when the assignment part is not fixed", async (t) => {
+  const text = {
+    ...textDocument(),
+    simplifiedVersions: [
+      { targetLevel: 3, simplifiedText: PASSAGE, sections: [], vocabularySubstitutions: [] },
+      { targetLevel: 8, simplifiedText: PASSAGE, sections: [], vocabularySubstitutions: [] },
+    ],
+  };
+  stubReading(t, { text });
+  stubAttemptStore(t);
+  const { credit } = silentCredit();
+
+  const result = await scoreAttempt(attemptArgs({ level: 3 }), {
+    transcribe: async () => perfectTranscript(),
+    runTransaction: async (run) => run({}),
+    credit,
+  });
+
+  assert.equal(result.attempt.status, "scored");
+  assert.equal(result.attempt.level, 3);
+});
+
+test("a fixed part level still rejects a different requested level", async (t) => {
+  const text = {
+    ...textDocument(),
+    simplifiedVersions: [
+      { targetLevel: 3, simplifiedText: PASSAGE, sections: [], vocabularySubstitutions: [] },
+      { targetLevel: 8, simplifiedText: PASSAGE, sections: [], vocabularySubstitutions: [] },
+    ],
+  };
+  const fixed = assignment({ fluency: fluency({ parts: [{ key: "p-0", level: 8 }] }) });
+  stubReading(t, { assignment: fixed, text });
+  stubAttemptStore(t);
+  const { credit } = silentCredit();
+  let transcribed = 0;
+
+  await assert.rejects(
+    scoreAttempt(attemptArgs({ level: 3 }), {
+      transcribe: async () => { transcribed += 1; return perfectTranscript(); },
+      runTransaction: async (run) => run({}),
+      credit,
+    }),
+    (error) => error.statusCode === 409 && error.code === "FLUENCY_LEVEL_MISMATCH"
+  );
+  assert.equal(transcribed, 0);
+});
+
+test("misheard names are excluded from accuracy and issue lists", async (t) => {
+  const passage = "The teacher saw Omar in class and Omar answered quickly.";
+  const text = {
+    ...textDocument(),
+    originalText: passage,
+    simplifiedVersions: [],
+  };
+  stubReading(t, { text });
+  stubAttemptStore(t);
+  const { credit } = silentCredit();
+
+  const heard = passage.replace(/Omar/g, "Amar");
+  const result = await scoreAttempt(attemptArgs(), {
+    transcribe: async () => ({
+      text: heard,
+      words: timedWords(heard, { wordSeconds: 0.3 }),
+      segments: [],
+      duration: 10,
+      model: "whisper-1",
+    }),
+    runTransaction: async (run) => run({}),
+    credit,
+  });
+
+  assert.equal(result.attempt.status, "scored");
+  assert.equal(result.attempt.accuracy, 100);
+  assert.equal(result.attempt.issues.length, 0);
+  assert.ok(result.attempt.statusMap.includes("n"));
 });
 
 const stubListenStore = (t, { lastListenAt = null, listens = 0 } = {}) => {

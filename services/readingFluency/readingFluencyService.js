@@ -89,14 +89,14 @@ const loadAssignment = async ({
     return assignment;
 };
 
-const readingContentFor = async ({ assignment, studentId, schoolId, academicYear }) => {
+const readingContentFor = async ({ assignment, studentId, schoolId, academicYear, requestedLevel = null }) => {
     try {
         return await getSimplifiedForStudent(
             textIdOf(assignment),
             studentId,
             schoolId,
             academicYear,
-            { requireAssignment: false, includeVocabulary: false }
+            { requireAssignment: false, includeVocabulary: false, requestedLevel }
         );
     } catch (error) {
         if (error?.statusCode) throw error;
@@ -108,19 +108,26 @@ const referenceForPart = ({ levels, content, part, blockKey, requestedLevel }) =
     let levelIndex;
     if (part.level !== null && part.level !== undefined) {
         levelIndex = levels.findIndex((level) => level.targetLevel === part.level);
+    } else if (requestedLevel !== null
+        && requestedLevel !== undefined
+        && requestedLevel !== ''
+        && requestedLevel !== 'null') {
+        levelIndex = levels.findIndex((level) => Number(level.targetLevel) === Number(requestedLevel));
     } else {
-        levelIndex = findLevelIndex(levels, content.targetLevel);
+        levelIndex = findLevelIndex(levels, content.selectedLevel ?? content.targetLevel);
     }
     const level = levels[levelIndex];
     if (!level) {
-        throw fail('That part is no longer in this reading.', 409, 'FLUENCY_PART_MISSING');
+        throw fail('That level is not available in this reading.', 400, 'FLUENCY_INVALID_LEVEL');
     }
 
     const wantsLevel = requestedLevel !== null
         && requestedLevel !== undefined
         && requestedLevel !== ''
         && requestedLevel !== 'null';
-    if (wantsLevel && Number(requestedLevel) !== Number(level.targetLevel)) {
+    if (part.level !== null && part.level !== undefined
+        && wantsLevel
+        && Number(requestedLevel) !== Number(level.targetLevel)) {
         throw fail(
             'This reading changed while you were practising. Reload the page and try again.',
             409,
@@ -225,6 +232,10 @@ export const findPartAudio = ({ audioRows, partKey, level, textHash, text }) => 
 const publicAttempt = (attempt, settings) => ({
     id: String(attempt._id || ''),
     blockKey: String(attempt.blockKey || ''),
+    level: attempt.level !== null && attempt.level !== undefined && attempt.level !== ''
+        && Number.isFinite(Number(attempt.level))
+        ? Number(attempt.level)
+        : null,
     attemptNumber: Number(attempt.attemptNumber) || 1,
     status: attempt.status,
     notHeardReason: attempt.notHeardReason || null,
@@ -587,13 +598,27 @@ export async function getStudentAssignmentView({
     schoolId,
     studentId,
     assignmentId,
+    level = null,
     academicYear = null,
     timeZone = DEFAULT_SCHOOL_TIMEZONE
 }) {
     const assignment = await loadAssignment({ schoolId, studentId, assignmentId, academicYear });
     const settings = settingsFor(assignment);
-    const content = await readingContentFor({ assignment, studentId, schoolId, academicYear });
+    const content = await readingContentFor({
+        assignment,
+        studentId,
+        schoolId,
+        academicYear,
+        requestedLevel: level
+    });
     const levels = buildReadingLevels(content);
+    if (level !== null
+        && level !== undefined
+        && level !== ''
+        && level !== 'null'
+        && !levels.some((item) => Number(item?.targetLevel) === Number(level))) {
+        throw fail('That level is not available in this reading.', 400, 'FLUENCY_INVALID_LEVEL');
+    }
 
     const partKeys = settings.parts.map((part) => part.key);
     const [progressRows, attemptRows, audioRows, profile] = await Promise.all([
@@ -653,7 +678,7 @@ export async function getStudentAssignmentView({
                 content,
                 part,
                 blockKey: part.key,
-                requestedLevel: null
+                requestedLevel: level
             });
             return {
                 key: part.key,
@@ -714,7 +739,24 @@ export async function getStudentAssignmentView({
             partsTotal: parts.length,
             partsDone: totals.partsDone,
             readings: totals.readings,
-            allPartsDone: parts.length > 0 && totals.partsDone === parts.length
+            allPartsDone: parts.length > 0 && totals.partsDone === parts.length,
+            selectedLevel: content?.selectedLevel !== null
+                && content?.selectedLevel !== undefined
+                && content?.selectedLevel !== ''
+                && Number.isFinite(Number(content.selectedLevel))
+                ? Number(content.selectedLevel)
+                : null,
+            recommendedLevel: content?.targetLevel !== null
+                && content?.targetLevel !== undefined
+                && content?.targetLevel !== ''
+                && Number.isFinite(Number(content.targetLevel))
+                ? Number(content.targetLevel)
+                : null,
+            availableLevels: [...new Set(
+                (levels || [])
+                    .map((item) => Number(item?.targetLevel))
+                    .filter((value) => Number.isFinite(value))
+            )]
         },
         parts,
         daily: { used: todayAttempts, limit: DAILY_ATTEMPT_LIMIT },

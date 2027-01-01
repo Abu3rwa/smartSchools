@@ -180,6 +180,20 @@
 .rw-mark.is-wrong { background: var(--status-error-bg); color: var(--accent-red); }
 .rw-mark.is-written { background: var(--rw-tint); color: var(--text-accent); }
 .rw-key { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 10px !important; color: var(--text-muted); font-size: 13px; }
+.rw-levels { display: grid; gap: 14px; }
+.rw-levels-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+.rw-levels-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-primary); }
+.rw-levels-chart { width: 100%; height: 260px; }
+.rw-levels-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rw-levels-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rw-levels-controls select {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border-color-hover);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
 
 .rw-answers-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
 .rw-answers { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }

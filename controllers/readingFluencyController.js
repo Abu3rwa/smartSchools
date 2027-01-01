@@ -28,10 +28,17 @@ const currentStudent = async (req) => {
 export const getFluencyAssignment = asyncHandler(async (req, res) => {
   const student = await currentStudent(req);
   assertObjectId(req.params.assignmentId, "assignment");
+  const parsedLevel = req.query?.level === undefined || req.query?.level === null || req.query?.level === ""
+    ? null
+    : Number(req.query.level);
+  if (Number.isNaN(parsedLevel)) {
+    throw Object.assign(new Error("level must be a number."), { statusCode: 400 });
+  }
   const data = await fluencyService.getStudentAssignmentView({
     schoolId: req.schoolId,
     studentId: student._id,
     assignmentId: req.params.assignmentId,
+    level: parsedLevel,
     academicYear: resolveAcademicYearForRequest(req),
     timeZone: await getSchoolTimeZone(req.schoolId),
   });

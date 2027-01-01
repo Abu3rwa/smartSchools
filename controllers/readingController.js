@@ -8,6 +8,13 @@ import ReadingAnswerDraft from "../models/ReadingAnswerDraft.js";
 import { stripLockedQuestions } from "../services/readingGate/response.js";
 import { checkQuestionsOf, readingResults } from "../services/readingResults.js";
 import { resolveAcademicYearForRequest } from "../helpers/academicYearScope.js";
+import * as readingLevelWorkspaceService from "../services/readingLevelWorkspaceService.js";
+
+const parseReadingLevel = (value) => {
+  if (value === undefined || value === null || value === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+};
 
 /**
  * @desc    List all texts (teacher)
@@ -105,7 +112,11 @@ export const getSimplifiedForCurrentStudent = asyncHandler(async (req, res) => {
     student._id,
     req.schoolId,
     effectiveAcademicYear,
-    { requireAssignment: true, assignmentId: req.query.assignmentId || null }
+    {
+      requireAssignment: true,
+      assignmentId: req.query.assignmentId || null,
+      requestedLevel: parseReadingLevel(req.query.level),
+    }
   );
   const completion = await ReadingCompletion.findOne({
     school: req.schoolId,
@@ -181,7 +192,8 @@ export const getSimplified = asyncHandler(async (req, res) => {
     textId,
     studentId,
     req.schoolId,
-    effectiveAcademicYear
+    effectiveAcademicYear,
+    { requestedLevel: parseReadingLevel(req.query.level) }
   );
   res.status(200).json({ success: true, data: result });
 });
@@ -208,12 +220,17 @@ export const startReading = asyncHandler(async (req, res) => {
   if (!assignmentId) {
     return res.status(400).json({ success: false, message: "assignmentId is required" });
   }
+  const level = parseReadingLevel(req.body?.level);
+  if (Number.isNaN(level)) {
+    return res.status(400).json({ success: false, message: "level must be a number." });
+  }
 
   const data = await readingAssistantService.startReading(
     req.schoolId,
     student._id,
     assignmentId,
-    effectiveAcademicYear
+    effectiveAcademicYear,
+    level
   );
   res.status(200).json({ success: true, data });
 });
@@ -240,12 +257,17 @@ export const finishReading = asyncHandler(async (req, res) => {
   if (!assignmentId) {
     return res.status(400).json({ success: false, message: "assignmentId is required" });
   }
+  const level = parseReadingLevel(req.body?.level);
+  if (Number.isNaN(level)) {
+    return res.status(400).json({ success: false, message: "level must be a number." });
+  }
 
   const data = await readingAssistantService.finishReading(
     req.schoolId,
     student._id,
     assignmentId,
-    effectiveAcademicYear
+    effectiveAcademicYear,
+    level
   );
   res.status(200).json({ success: true, data });
 });
@@ -272,12 +294,17 @@ export const recordReadingHeartbeat = asyncHandler(async (req, res) => {
   if (!assignmentId) {
     return res.status(400).json({ success: false, message: "assignmentId is required" });
   }
+  const level = parseReadingLevel(req.body?.level);
+  if (Number.isNaN(level)) {
+    return res.status(400).json({ success: false, message: "level must be a number." });
+  }
 
   const data = await readingAssistantService.recordReadingHeartbeat(
     req.schoolId,
     student._id,
     assignmentId,
-    effectiveAcademicYear
+    effectiveAcademicYear,
+    level
   );
   res.status(200).json({ success: true, data });
 });
@@ -302,6 +329,13 @@ export const updateProgress = asyncHandler(async (req, res) => {
   }
 
   const { textId, answers, shortAnswers = {}, assignmentId } = req.body;
+  const submittedLevel = parseReadingLevel(req.body?.level);
+  if (Number.isNaN(submittedLevel)) {
+    return res.status(400).json({
+      success: false,
+      message: "level must be a number.",
+    });
+  }
   if (!textId || !assignmentId || !answers || typeof answers !== "object" || Array.isArray(answers)
     || !shortAnswers || typeof shortAnswers !== "object" || Array.isArray(shortAnswers)) {
     return res.status(400).json({
@@ -311,9 +345,20 @@ export const updateProgress = asyncHandler(async (req, res) => {
   }
 
   const text = await SimplifiedText.findOne({ _id: textId, school: req.schoolId })
-    .select("comprehensionQuestions criticalThinkingQuestions")
+    .select("comprehensionQuestions criticalThinkingQuestions simplifiedVersions")
     .lean();
   if (!text) return res.status(404).json({ success: false, message: "Reading not found" });
+  const levelTargets = (text.simplifiedVersions || [])
+    .map((version) => Number(version?.targetLevel))
+    .filter((level) => Number.isFinite(level));
+  const completionLevel = levelTargets.length ? submittedLevel : null;
+  if (completionLevel !== null && !levelTargets.includes(completionLevel)) {
+    return res.status(400).json({
+      success: false,
+      message: "That level is not available for this reading.",
+      code: "READING_LEVEL_INVALID",
+    });
+  }
   const assignment = await ReadingAssignment.findOne({
     _id: assignmentId,
     school: req.schoolId,
@@ -367,7 +412,8 @@ export const updateProgress = asyncHandler(async (req, res) => {
     req.schoolId,
     assignmentId || null,
     effectiveAcademicYear,
-    { ...shortAnswers, ...answers }
+    { ...shortAnswers, ...answers },
+    completionLevel
   );
   const { questionResults } = readingResults(questions, {
     completedAt: new Date(),
@@ -650,5 +696,29 @@ export const getAssignmentResults = asyncHandler(async (req, res) => {
     req.schoolId,
     req.params.assignmentId
   );
+  res.status(200).json({ success: true, data });
+});
+
+export const getClassReadingLevels = asyncHandler(async (req, res) => {
+  const data = await readingLevelWorkspaceService.getClassLevelReport({
+    schoolId: req.schoolId,
+    classId: req.params.classId,
+    userId: req.user._id,
+    isAdmin: req.user.role === "admin",
+    academicYear: resolveAcademicYearForRequest(req),
+  });
+  res.status(200).json({ success: true, data });
+});
+
+export const updateStudentReadingLevel = asyncHandler(async (req, res) => {
+  const data = await readingLevelWorkspaceService.updateStudentReadingLevel({
+    schoolId: req.schoolId,
+    studentId: req.params.studentId,
+    userId: req.user._id,
+    isAdmin: req.user.role === "admin",
+    mode: req.body?.mode,
+    level: req.body?.level,
+    academicYear: resolveAcademicYearForRequest(req),
+  });
   res.status(200).json({ success: true, data });
 });

@@ -240,15 +240,34 @@ const primaryForm = (unit) => (unit?.variants?.[0] || []).join(' ');
 export const normalizeReference = (text) => {
     const source = String(text || '');
     const matches = [...source.matchAll(TOKEN_PATTERN)];
+    const lowercaseTokens = new Set(
+        matches
+            .map((match) => match[0])
+            .filter((raw) => /^\p{Ll}/u.test(raw))
+            .map((raw) => canonicalToken(raw))
+            .filter(Boolean)
+    );
+    let sentenceStart = true;
     const words = matches.map((match, index) => {
         const raw = match[0];
         const nextIndex = matches[index + 1]?.index ?? source.length;
         const after = source.slice(match.index + raw.length, nextIndex);
         const variants = variantsForToken(raw);
+        const canonical = canonicalToken(raw);
+        const looksLikeName = /^(?!I$)\p{Lu}[\p{L}\p{M}'’\u002d\u2013\u2014]*$/u.test(raw);
+        const sentenceEnd = /[.!?]/.test(after);
+        const isName = Boolean(
+            !sentenceStart
+            && canonical
+            && looksLikeName
+            && !lowercaseTokens.has(canonical)
+        );
+        sentenceStart = sentenceEnd;
         return {
             display: raw,
             variants: variants.length ? variants : [[canonicalToken(raw)]],
-            sentenceEnd: /[.!?]/.test(after)
+            sentenceEnd,
+            isName
         };
     });
     return {

@@ -7,7 +7,8 @@ export const STATUS = Object.freeze({
     CORRECT: 'c',
     ENDING: 'e',
     SWAPPED: 's',
-    SKIPPED: 'k'
+    SKIPPED: 'k',
+    NEUTRAL: 'n'
 });
 
 const MAX_SUBSTITUTION_COST = 1.6;
@@ -134,13 +135,32 @@ const collectIssues = ({ statuses, matches, heard, lastReached }) => {
     }
     const issues = [];
     for (let index = 0; index <= lastReached; index += 1) {
-        if (statuses[index] === STATUS.CORRECT) continue;
+        if (![STATUS.SWAPPED, STATUS.SKIPPED, STATUS.ENDING].includes(statuses[index])) continue;
         issues.push({
             i: index,
             heard: statuses[index] === STATUS.SKIPPED ? '' : (heardByRef.get(index) || '')
         });
     }
     return issues;
+};
+
+const neutralizeNameStatuses = ({ statuses, reference, lastReached }) => {
+    let reached = lastReached;
+    while (
+        reached + 1 < statuses.length
+        && reference?.words?.[reached + 1]?.isName
+        && statuses[reached + 1] === STATUS.SKIPPED
+    ) {
+        reached += 1;
+    }
+
+    for (let index = 0; index <= reached; index += 1) {
+        if (!reference?.words?.[index]?.isName) continue;
+        if ([STATUS.SWAPPED, STATUS.ENDING, STATUS.SKIPPED].includes(statuses[index])) {
+            statuses[index] = STATUS.NEUTRAL;
+        }
+    }
+    return reached;
 };
 
 /**
@@ -252,11 +272,15 @@ export const alignReferenceToTranscript = (reference, transcript) => {
         if (statuses[index] !== STATUS.SKIPPED) lastReached = index;
     }
 
-    const wordsAttempted = lastReached + 1;
+    const adjustedLastReached = neutralizeNameStatuses({ statuses, reference, lastReached });
+    const wordsAttempted = adjustedLastReached + 1;
+    const accuracyWordsAttempted = statuses
+        .slice(0, wordsAttempted)
+        .filter((status) => status !== STATUS.NEUTRAL).length;
     const wordsCorrect = statuses
         .slice(0, wordsAttempted)
         .filter((status) => status === STATUS.CORRECT).length;
-    const alignedCount = statuses.filter((status) => status !== STATUS.SKIPPED).length;
+    const alignedCount = statuses.filter((status) => ![STATUS.SKIPPED, STATUS.NEUTRAL].includes(status)).length;
     const { insertions, repeats, corrections } = classifyInsertions({
         heard,
         insertionIndices,
@@ -275,10 +299,11 @@ export const alignReferenceToTranscript = (reference, transcript) => {
         repeats,
         selfCorrections: repeats + corrections,
         wordsAttempted,
+        accuracyWordsAttempted,
         wordsCorrect,
-        errors: wordsAttempted - wordsCorrect,
+        errors: Math.max(0, accuracyWordsAttempted - wordsCorrect),
         alignedCount,
-        lastReached,
+        lastReached: adjustedLastReached,
         refByHeard
     };
 };

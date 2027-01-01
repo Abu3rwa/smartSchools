@@ -37,9 +37,9 @@ export const readingService = {
     api.patch(`/reading/assignments/${assignmentId}/publish`, body),
 
   // Student: get simplified text
-  getSimplified: (textId, assignmentId) =>
+  getSimplified: (textId, assignmentId, level = null) =>
     api.get(`/reading/simplify/${textId}`, {
-      params: { assignmentId },
+      params: { assignmentId, level: level ?? undefined },
     }),
 
   // Student: reading gate timer
@@ -65,8 +65,10 @@ export const readingService = {
   evaluateAnswer: (body) => api.post("/reading/evaluate-answer", body),
 
   // Student: reading-aloud practice
-  getFluencyAssignment: (assignmentId) =>
-    api.get(`/reading/fluency/assignments/${assignmentId}`),
+  getFluencyAssignment: (assignmentId, level = null) =>
+    api.get(`/reading/fluency/assignments/${assignmentId}`, {
+      params: { level: level ?? undefined },
+    }),
   recordFluencyListen: (body) => api.post("/reading/fluency/listens", body),
   recordFluencyConsent: () => api.post("/reading/fluency/consent"),
   scoreFluencyAttempt: ({
@@ -130,6 +132,12 @@ export const readingService = {
     api.get(`/reading/fluency/assignments/${assignmentId}/export.csv`, {
       responseType: "blob",
     }),
+
+  // Teacher/Admin: class reading levels
+  getClassReadingLevels: (classId) =>
+    api.get(`/reading/levels/classes/${classId}`),
+  updateStudentReadingLevel: (studentId, body) =>
+    api.patch(`/reading/levels/students/${studentId}`, body),
 };
 
 export default readingService;

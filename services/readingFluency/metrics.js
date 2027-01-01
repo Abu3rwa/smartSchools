@@ -56,9 +56,10 @@ export const smoothnessFor = (longPauses, wordsCorrect) => {
 export const computeMetrics = ({ reference, transcript, alignment }) => {
     const refWordCount = reference?.words?.length || 0;
     const wordsAttempted = Number(alignment?.wordsAttempted) || 0;
+    const accuracyWordsAttempted = Number(alignment?.accuracyWordsAttempted) || wordsAttempted;
     const wordsCorrect = Number(alignment?.wordsCorrect) || 0;
     const completionRatio = refWordCount ? wordsAttempted / refWordCount : 0;
-    const accuracyRatio = wordsAttempted ? wordsCorrect / wordsAttempted : 0;
+    const accuracyRatio = accuracyWordsAttempted ? wordsCorrect / accuracyWordsAttempted : 0;
 
     const timed = (transcript?.words || []).filter(
         (word) => Number.isFinite(word?.start) && Number.isFinite(word?.end)
@@ -79,7 +80,7 @@ export const computeMetrics = ({ reference, transcript, alignment }) => {
         refWordCount,
         wordsAttempted,
         wordsCorrect,
-        errors: wordsAttempted - wordsCorrect,
+        errors: Math.max(0, accuracyWordsAttempted - wordsCorrect),
         accuracy: Math.round(accuracyRatio * 100),
         completion: Math.round(completionRatio * 100),
         counted: completionRatio >= 0.8,

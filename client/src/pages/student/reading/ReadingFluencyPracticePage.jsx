@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { HiChevronLeft } from 'react-icons/hi';
 import ActionBar from './aloud/ActionBar.jsx';
@@ -16,8 +16,11 @@ const CLOSED_CODES = ['FLUENCY_ASSIGNMENT_NOT_FOUND', 'FLUENCY_DISABLED'];
 /** Read aloud: listen to a part, read it to the microphone, see how it went. */
 const ReadingFluencyPracticePage = () => {
   const { assignmentId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const levelParam = Number(searchParams.get('level'));
+  const selectedLevel = Number.isFinite(levelParam) ? levelParam : null;
   const { t } = useTranslation(['reading']);
-  const { audioRef, ...aloud } = useReadAloud(assignmentId);
+  const { audioRef, ...aloud } = useReadAloud(assignmentId, selectedLevel);
   const { view, activePart, activeIndex, loadError, stage, result } = aloud;
   const ready = Boolean(view && activePart);
   const closed = CLOSED_CODES.includes(loadError?.code);
@@ -64,6 +67,25 @@ const ReadingFluencyPracticePage = () => {
                     : t('reading:fluency.partMetaMany', { words: activePart.wordCount, minutes })}
                 </span>
               </div>
+              {Array.isArray(view?.assignment?.availableLevels) && view.assignment.availableLevels.length > 1 ? (
+                <label className="ra-level-select">
+                  <span>{t('reading:view.levelsLabel')}</span>
+                  <select
+                    value={view.assignment.selectedLevel ?? selectedLevel ?? ''}
+                    onChange={(event) => {
+                      const next = new URLSearchParams(searchParams);
+                      next.set('level', event.target.value);
+                      setSearchParams(next, { replace: true });
+                    }}
+                  >
+                    {view.assignment.availableLevels.map((level) => (
+                      <option key={level} value={level}>
+                        {t('reading:view.gradeLevel', { level })}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
               {showsMarks ? (
                 <MarkedText part={activePart} attempt={result.attempt} onHear={aloud.hearWord} />
               ) : (

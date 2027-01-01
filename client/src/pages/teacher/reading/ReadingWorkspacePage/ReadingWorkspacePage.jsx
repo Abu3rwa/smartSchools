@@ -26,6 +26,7 @@ import "./ReadingWorkspacePage.css";
 const AssignForm = lazy(() => import("./AssignForm.jsx"));
 const ReadingCsvImportPanel = lazy(() => import("../ReadingTextsListPage/ReadingCsvImportPanel.jsx"));
 const ReadingEditorModal = lazy(() => import("../ReadingTextsListPage/ReadingEditorModal.jsx"));
+const ReadingLevelsView = lazy(() => import("./ReadingLevelsView.jsx"));
 
 const CLASS_STORAGE = "rw-class";
 const readStoredClass = () => {
@@ -103,6 +104,7 @@ export default function ReadingWorkspacePage() {
   }
 
   const importing = view === "import";
+  const levelsView = view === "levels";
   const assigning = view === "assign" && Boolean(selected?.inLibrary);
   // Below 900px only one column shows: the list until something is chosen.
   const showDetail = Boolean(assignmentParam || textParam || view);
@@ -161,8 +163,8 @@ export default function ReadingWorkspacePage() {
 
   const openPanel = (next) => go({
     class: classKey,
-    assignment: selected?.assignmentId || "",
-    text: selected?.assignmentId ? "" : selected?.textId || "",
+    assignment: next === "levels" ? "" : (selected?.assignmentId || ""),
+    text: next === "levels" ? "" : (selected?.assignmentId ? "" : selected?.textId || ""),
     student: "",
     view: next,
   });
@@ -263,6 +265,9 @@ export default function ReadingWorkspacePage() {
         <button type="button" className="rw-btn is-primary" onClick={() => openPanel("import")}>
           {t("reading:texts.importReading")}
         </button>
+        <button type="button" className="rw-btn" onClick={() => openPanel("levels")}>
+          {t("reading:workspace.levels.button")}
+        </button>
       </header>
 
       {(data.textsFailed || data.assignmentsFailed) && (
@@ -310,6 +315,13 @@ export default function ReadingWorkspacePage() {
               <ReadingCsvImportPanel
                 onImported={data.refreshTexts}
                 onClose={() => openPanel("")}
+              />
+            </Suspense>
+          ) : levelsView ? (
+            <Suspense fallback={panelFallback}>
+              <ReadingLevelsView
+                classId={realClass ? classKey : null}
+                className={classNames.get(classKey) || ""}
               />
             </Suspense>
           ) : loading ? (

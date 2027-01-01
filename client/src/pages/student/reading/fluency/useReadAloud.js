@@ -28,7 +28,7 @@ const preservePitch = (audio) => {
  * Everything the read-aloud screen knows and does: loading, the model voice and its yellow
  * word, the recording, sending it once, and the result. The components only draw it.
  */
-export const useReadAloud = (assignmentId) => {
+export const useReadAloud = (assignmentId, selectedLevel = null) => {
   const { t } = useTranslation(["reading"]);
 
   const [view, setView] = useState(null);
@@ -64,7 +64,7 @@ export const useReadAloud = (assignmentId) => {
     setLoading(true);
     setLoadError(null);
     readingService
-      .getFluencyAssignment(assignmentId)
+      .getFluencyAssignment(assignmentId, selectedLevel)
       .then((response) => {
         if (!active) return;
         const data = response.data.data;
@@ -89,7 +89,7 @@ export const useReadAloud = (assignmentId) => {
     return () => {
       active = false;
     };
-  }, [assignmentId]);
+  }, [assignmentId, selectedLevel]);
 
   useEffect(
     () => () => {
@@ -119,7 +119,7 @@ export const useReadAloud = (assignmentId) => {
       if (Date.now() - lastAudioRefreshRef.current < 30000) return;
       lastAudioRefreshRef.current = Date.now();
       readingService
-        .getFluencyAssignment(assignmentId)
+        .getFluencyAssignment(assignmentId, selectedLevel)
         .then((response) => {
           const data = response.data?.data;
           if (data) setView(data);
@@ -132,7 +132,7 @@ export const useReadAloud = (assignmentId) => {
       document.removeEventListener("visibilitychange", refreshAudio);
       window.removeEventListener("focus", refreshAudio);
     };
-  }, [assignmentId]);
+  }, [assignmentId, selectedLevel]);
 
   const activeIndex = useMemo(
     () => (view?.parts || []).findIndex((part) => part.key === activeKey),
@@ -219,6 +219,13 @@ export const useReadAloud = (assignmentId) => {
     setWord(null);
     if (recorder.phase === "review") recorder.discard();
   }, [activeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    setResult(null);
+    setHistory(null);
+    setSendError("");
+    setStage("listen");
+  }, [selectedLevel]);
 
   const loadHistory = useCallback(
     (key) => {

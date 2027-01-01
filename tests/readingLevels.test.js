@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import Class from "../models/Class.js";
+import ReadingCompletion from "../models/ReadingCompletion.js";
+import ReadingFluencyAttempt from "../models/ReadingFluencyAttempt.js";
 import ReadingModelAudio from "../models/ReadingModelAudio.js";
 import SimplifiedText from "../models/SimplifiedText.js";
 import Student from "../models/Student.js";
@@ -20,6 +22,7 @@ import {
   getSimplifiedForStudent,
   updateReading
 } from "../services/readingAssistantService.js";
+import { buildSuggestedLevelSummary } from "../services/readingLevels.js";
 import {
   buildLevelsForTextDocument,
   buildReadingLevels,
@@ -75,6 +78,8 @@ const openAs = async (t, text, { grade = null, measured } = {}) => {
   t.mock.method(StudentReadingProfile, "findOne", () => query(
     measured === undefined ? null : { currentReadingLevel: measured }
   ));
+  t.mock.method(ReadingCompletion, "find", () => query([]));
+  t.mock.method(ReadingFluencyAttempt, "find", () => query([]));
   t.mock.method(Student, "findOne", () => query({ currentClass: grade === null ? null : classId }));
   t.mock.method(Class, "findOne", () => query(grade === null ? null : { grade }));
   for (const model of [VocabWord, VocabWordSource, WordAudio]) t.mock.method(model, "find", () => query([]));
@@ -267,6 +272,41 @@ test("between two equally near levels the easier one wins, for the page and the 
   const versions = [{ targetLevel: 6, simplifiedText: "a b c" }, { targetLevel: 4, simplifiedText: "a" }];
   assert.equal(closestVersion(versions, 5).targetLevel, 4);
   assert.equal(recommendedWordCount({ originalText: "a b c", simplifiedVersions: versions }, 5), 1);
+});
+
+test("suggested level uses the last three results and both score thresholds", async (t) => {
+  t.mock.method(ReadingCompletion, "find", () => query([
+    { assignment: "a-1", level: 4, correctCount: 9, totalCount: 10, completedAt: new Date("2026-01-08") },
+    { assignment: "a-2", level: 4, correctCount: 9, totalCount: 10, completedAt: new Date("2026-01-07") },
+    { assignment: "a-3", level: 4, correctCount: 9, totalCount: 10, completedAt: new Date("2026-01-06") },
+    { assignment: "a-4", level: 5, correctCount: 9, totalCount: 10, completedAt: new Date("2026-01-05") },
+    { assignment: "a-5", level: 5, correctCount: 9, totalCount: 10, completedAt: new Date("2026-01-04") },
+  ]));
+  t.mock.method(ReadingFluencyAttempt, "find", () => query([
+    { assignment: "a-1", level: 4, accuracy: 96, createdAt: new Date("2026-01-08") },
+    { assignment: "a-2", level: 4, accuracy: 95, createdAt: new Date("2026-01-07") },
+    { assignment: "a-3", level: 4, accuracy: 96, createdAt: new Date("2026-01-06") },
+  ]));
+
+  const summary = await buildSuggestedLevelSummary({ schoolId, studentId });
+
+  assert.equal(summary.suggestedLevel, 4);
+  assert.equal(summary.insufficientData, false);
+  assert.equal(summary.levels.find((row) => row.level === 4)?.eligible, true);
+  assert.equal(summary.levels.find((row) => row.level === 5)?.enoughResults, false);
+});
+
+test("suggested level reports not-enough-data when every level has fewer than three results", async (t) => {
+  t.mock.method(ReadingCompletion, "find", () => query([
+    { assignment: "a-1", level: 3, correctCount: 10, totalCount: 10, completedAt: new Date("2026-01-08") },
+    { assignment: "a-2", level: 3, correctCount: 9, totalCount: 10, completedAt: new Date("2026-01-07") },
+  ]));
+  t.mock.method(ReadingFluencyAttempt, "find", () => query([]));
+
+  const summary = await buildSuggestedLevelSummary({ schoolId, studentId });
+
+  assert.equal(summary.suggestedLevel, null);
+  assert.equal(summary.insufficientData, true);
 });
 
 test("the level check and the upload page have no address any more", () => {

@@ -35,7 +35,9 @@ import {
   getMyBook,
   getTeacherAssignments,
   getAssignmentResults,
+  getClassReadingLevels,
   removeAssignment,
+  updateStudentReadingLevel,
   updateAssignmentPublish,
   importReadingCsv,
   updateReading,
@@ -61,6 +63,8 @@ router.get('/texts/:textId', authorize('teacher', 'admin'), getTextById);
 router.post('/assign', authorize('teacher', 'admin'), createAssignment);
 router.get('/assignments/teacher', authorize('teacher', 'admin'), getTeacherAssignments);
 router.get('/assignments/:assignmentId/results', authorize('teacher', 'admin'), getAssignmentResults);
+router.get('/levels/classes/:classId', authorize('teacher', 'admin'), getClassReadingLevels);
+router.patch('/levels/students/:studentId', authorize('teacher', 'admin'), express.json(), updateStudentReadingLevel);
 router.delete('/assignments/:assignmentId', authorize('teacher', 'admin'), removeAssignment);
 router.patch('/assignments/:assignmentId/publish', authorize('teacher', 'admin'), express.json(), updateAssignmentPublish);
 
