@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildLevelledReadingCsvTemplate, buildReadingCsvTemplate, countParagraphs, parseReadingCsv } from './readingCsvImport.js';
+import { buildLevelledReadingCsvTemplate, buildReadingCsvTemplate, parseReadingCsv, readAloudPartsOf } from './readingCsvImport.js';
 
 test('template round-trips multiline text and optional MCQ, true/false, and short answer questions', () => {
   const reading = parseReadingCsv(buildReadingCsvTemplate());
@@ -108,7 +108,11 @@ test('the levels template gives one reading at three levels with shared question
   assert.deepEqual(reading.levels.map(({ level }) => level), [3, 4, 5]);
   assert.equal(reading.originalText, reading.levels[2].text);
   assert.equal(reading.questions.length, 3);
-  assert.deepEqual(reading.levels.map(({ text }) => countParagraphs(text)), [2, 2, 2]);
+  assert.deepEqual(reading.levels.map(readAloudPartsOf), ['2 sections', '2 sections', '2 sections']);
+  assert.equal(readAloudPartsOf({ text: 'One.\n\nTwo.\n\nThree.', sections: [] }), '3 paragraphs');
+  for (const { sections } of reading.levels) {
+    assert.deepEqual(sections.map(({ title }) => title), ['A Small Discovery', 'A Kind Choice']);
+  }
   assert.equal(reading.levels[0].vocabularySubstitutions[0].definition, 'a place that helps animals');
   assert.equal(reading.levels[1].vocabularySubstitutions[0].definition, 'a place that cares for animals');
   assert.deepEqual(reading.vocabularySubstitutions, reading.levels[2].vocabularySubstitutions);

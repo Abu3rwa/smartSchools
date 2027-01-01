@@ -61,7 +61,7 @@ export const buildLevelsForTextDocument = (text) => {
     readingLevels: (source.simplifiedVersions || []).map((version) => ({
       targetLevel: version.targetLevel,
       text: version.simplifiedText,
-      sections: [],
+      sections: version.sections || [],
       vocabularySubstitutions: version.vocabularySubstitutions || [],
     })),
     simplifiedContent: source.originalText,

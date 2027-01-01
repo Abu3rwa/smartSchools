@@ -213,8 +213,10 @@ const readVocabulary = (entries, passages) => {
   });
 };
 
-/** Paragraphs in a passage, counted the way the student story page splits them. */
-export const countParagraphs = (text) => String(text || '').split(/\n{2,}/).filter((part) => part.trim()).length;
+/** The parts students read aloud: the sections, or the paragraphs of a plain passage. */
+export const readAloudPartsOf = ({ text, sections }) => (sections?.length
+  ? `${sections.length} sections`
+  : `${String(text || '').split(/\n{2,}/).filter((part) => part.trim()).length} paragraphs`);
 
 export const parseReadingCsv = (csvText) => {
   const source = String(csvText || '');
@@ -298,7 +300,9 @@ export const parseReadingCsv = (csvText) => {
     isShared: parseBoolean(getField(first, 'is_shared'), 'is_shared'),
     vocabularySubstitutions: main.vocabularySubstitutions,
     levels: passages.length > 1
-      ? passages.map(({ level, text, vocabularySubstitutions }) => ({ level, text, vocabularySubstitutions }))
+      ? passages.map(({ level, text, sections, vocabularySubstitutions }) => ({
+        level, text, sections, vocabularySubstitutions,
+      }))
       : [],
     questions,
   };
@@ -358,27 +362,39 @@ export const buildReadingCsvTemplate = () => buildTemplate([
   TEMPLATE_QUESTIONS[2],
 ]);
 
-/** The same story at three levels, with one set of questions. */
+/** The same story at three levels, each in the same two sections, with one set of questions. */
 export const buildLevelledReadingCsvTemplate = () => buildTemplate([
   {
     ...TEMPLATE_DETAILS,
-    level: '3',
-    original_text: 'Mina saw a small bird. It was under a tree.\n\nThe bird was hurt. Mina took it to the animal shelter.',
+    level: '3', section_order: '1', section_title: 'A Small Discovery',
+    section_text: 'Mina saw a small bird. It was under a tree.',
     vocabulary_words: 'shelter', vocabulary_simplifications: 'safe place', vocabulary_definitions: 'a place that helps animals',
     ...TEMPLATE_QUESTIONS[0],
   },
   {
-    level: '4',
-    original_text: 'Mina found a small bird under a tree. It could not fly.\n\nShe picked it up gently and carried it to the animal shelter.',
-    vocabulary_words: 'shelter|gently', vocabulary_simplifications: 'safe place|softly',
-    vocabulary_definitions: 'a place that cares for animals|in a soft and careful way',
+    level: '3', section_order: '2', section_title: 'A Kind Choice',
+    section_text: 'The bird was hurt. Mina took it to the animal shelter.',
     ...TEMPLATE_QUESTIONS[1],
   },
   {
-    level: '5',
-    original_text: 'While she was walking home, Mina discovered a small bird under a tree. Its wing was injured, so it could not fly.\n\nShe lifted it gently and carried it to the animal shelter, where a vet could help.',
+    level: '4', section_order: '1', section_title: 'A Small Discovery',
+    section_text: 'Mina found a small bird under a tree. It could not fly.',
+    vocabulary_words: 'shelter|gently', vocabulary_simplifications: 'safe place|softly',
+    vocabulary_definitions: 'a place that cares for animals|in a soft and careful way',
+    ...TEMPLATE_QUESTIONS[2],
+  },
+  {
+    level: '4', section_order: '2', section_title: 'A Kind Choice',
+    section_text: 'She picked it up gently and carried it to the animal shelter.',
+  },
+  {
+    level: '5', section_order: '1', section_title: 'A Small Discovery',
+    section_text: 'While she was walking home, Mina discovered a small bird under a tree. Its wing was injured, so it could not fly.',
     vocabulary_words: 'discovered|injured', vocabulary_simplifications: 'found|hurt',
     vocabulary_definitions: 'found something for the first time|hurt in a part of the body',
-    ...TEMPLATE_QUESTIONS[2],
+  },
+  {
+    level: '5', section_order: '2', section_title: 'A Kind Choice',
+    section_text: 'She lifted it gently and carried it to the animal shelter, where a vet could help.',
   },
 ]);

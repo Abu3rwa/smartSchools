@@ -48,7 +48,9 @@ import {
 } from "./readingGate/publish.js";
 import { mergeVocabularyEntries, vocabularyKey } from "./readingVocabulary.js";
 import {
+  cleanSections,
   cleanVocabulary,
+  joinSections,
   mainVersionOf,
   studentLevelFor,
   trimPassage,
@@ -310,9 +312,10 @@ export async function getSimplifiedForStudent(
       : (Array.isArray(items) ? items : [])
   );
 
-  const orderedSections = [...(text.sections || [])]
+  const orderedSectionsOf = (source) => [...(source.sections || [])]
     .sort((a, b) => a.order - b.order)
     .map((section) => ({ order: section.order, title: section.title || "", text: section.text }));
+  const orderedSections = orderedSectionsOf(text);
 
   const versions = text.simplifiedVersions || [];
   if (versions.length === 0) {
@@ -383,7 +386,7 @@ export async function getSimplifiedForStudent(
     readingLevels: ordered.map((version) => ({
       targetLevel: version.targetLevel,
       text: version.simplifiedText,
-      sections: [],
+      sections: orderedSectionsOf(version),
       vocabularySubstitutions: vocabularyOf(version),
       wordCount: countWords(version.simplifiedText),
     })),
@@ -1535,20 +1538,8 @@ function buildReadingPayload(payload = {}) {
   }
   const title = String(payload?.title || "").trim();
   const providedOriginalText = trimPassage(payload?.originalText);
-  if (payload.sections !== undefined && !Array.isArray(payload.sections)) {
-    throw Object.assign(new Error("sections must be a list."), { statusCode: 400 });
-  }
-  const sections = (payload.sections || []).map((section, index) => {
-    const order = Number(section?.order);
-    const sectionTitle = String(section?.title || "").trim();
-    const text = trimPassage(section?.text);
-    const audioUrl = String(section?.audioUrl || "").trim();
-    if (!Number.isInteger(order) || order !== index + 1 || order > 100) {
-      throw Object.assign(new Error("Section orders must start at 1 and have no gaps."), { statusCode: 400 });
-    }
-    if (!text.trim() || text.length > 50000 || sectionTitle.length > 200) {
-      throw Object.assign(new Error(`Section ${index + 1} needs text (up to 50,000 characters) and a title up to 200 characters.`), { statusCode: 400 });
-    }
+  const sections = cleanSections(payload.sections).map((section, index) => {
+    const audioUrl = String(payload.sections[index]?.audioUrl || "").trim();
     if (audioUrl) {
       let parsedUrl;
       try {
@@ -1560,13 +1551,10 @@ function buildReadingPayload(payload = {}) {
         throw Object.assign(new Error(`Section ${index + 1} audio URL must be a valid HTTPS URL of 1,000 characters or fewer.`), { statusCode: 400 });
       }
     }
-    return { order, title: sectionTitle, text, audioUrl };
+    return { ...section, audioUrl };
   });
-  if (sections.length > 100) {
-    throw Object.assign(new Error("A reading can include no more than 100 sections."), { statusCode: 400 });
-  }
   const originalText = sections.length
-    ? sections.map((section) => section.text).join("\n\n")
+    ? joinSections(sections)
     : providedOriginalText;
   if (!title || title.length > 200 || !originalText.trim() || originalText.length > 200000) {
     throw Object.assign(new Error("A title (up to 200 characters) and passage (up to 200,000 characters) are required."), { statusCode: 400 });

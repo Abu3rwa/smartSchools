@@ -16,6 +16,7 @@ export const MAX_LEVEL = 12;
 const FALLBACK_LEVEL = 8;
 const MAX_PASSAGE_LENGTH = 200000;
 const MAX_VOCABULARY = 30;
+const MAX_SECTIONS = 100;
 
 const fail = (message) => Object.assign(new Error(message), { statusCode: 400 });
 const plain = (value) => (typeof value?.toObject === "function" ? value.toObject() : value);
@@ -61,6 +62,42 @@ const cleanPassage = (value, level) => {
   return text;
 };
 
+export const joinSections = (sections) => sections.map((section) => section.text).join("\n\n");
+
+/** Ordered sections with their titles; `place` names the level in the error message. */
+export const cleanSections = (items, place = "") => {
+  if (items !== undefined && !Array.isArray(items)) throw fail("sections must be a list.");
+  const list = items || [];
+  if (list.length > MAX_SECTIONS) throw fail(`A reading can include no more than ${MAX_SECTIONS} sections.`);
+  return list.map((section, index) => {
+    const order = Number(section?.order);
+    const title = String(section?.title || "").trim();
+    const text = trimPassage(section?.text);
+    if (!Number.isInteger(order) || order !== index + 1) {
+      throw fail(`${place}Section orders must start at 1 and have no gaps.`);
+    }
+    if (!text.trim() || text.length > 50000 || title.length > 200) {
+      throw fail(`${place}Section ${index + 1} needs text (up to 50,000 characters) and a title up to 200 characters.`);
+    }
+    return { order, title, text };
+  });
+};
+
+/** One section without a title is plain text, which the editor always sends as a section. */
+const sectionsToStore = (sections) => (sections.length === 1 && !sections[0].title
+  ? []
+  : sections.map(({ order, title, text }) => ({ order, title, text })));
+
+/** A level's text and sections; the text may be left out when the sections hold it. */
+const levelPassage = (item, level) => {
+  const sections = cleanSections(item?.sections, `Level ${level}: `);
+  const simplifiedText = cleanPassage(sections.length ? joinSections(sections) : item?.text, level);
+  if (sections.length && item.text && trimPassage(item.text) !== simplifiedText) {
+    throw fail(`Level ${level}: the text must match its sections.`);
+  }
+  return { simplifiedText, sections: sectionsToStore(sections) };
+};
+
 const assertDifferentPassages = (versions) => {
   const levelByText = new Map();
   for (const { targetLevel, simplifiedText } of versions) {
@@ -72,7 +109,7 @@ const assertDifferentPassages = (versions) => {
 };
 
 /** The versions to store for the `levels` list of an imported reading. */
-export const versionsFromLevels = (levels, { originalText, vocabularySubstitutions }) => {
+export const versionsFromLevels = (levels, { originalText, sections, vocabularySubstitutions }) => {
   if (levels === undefined || levels === null) return [];
   if (!Array.isArray(levels)) throw fail("levels must be a list.");
   if (levels.length === 0) return [];
@@ -85,10 +122,11 @@ export const versionsFromLevels = (levels, { originalText, vocabularySubstitutio
     }
     if (seen.has(level)) throw fail(`Level ${level} is in the list twice.`);
     seen.add(level);
-    const simplifiedText = cleanPassage(item.text, level);
+    const passage = levelPassage(item, level);
+    const { simplifiedText } = passage;
     return {
       targetLevel: level,
-      simplifiedText,
+      ...passage,
       vocabularySubstitutions: cleanVocabulary(
         item.vocabularySubstitutions,
         simplifiedText,
@@ -102,6 +140,7 @@ export const versionsFromLevels = (levels, { originalText, vocabularySubstitutio
     throw fail("The reading's own passage must be the highest level.");
   }
   highest.vocabularySubstitutions = vocabularySubstitutions;
+  highest.sections = sectionsToStore(sections || []);
   assertDifferentPassages(versions);
   return versions;
 };
@@ -119,23 +158,24 @@ export const mainVersionOf = (text) => (
 export const versionsAfterEdit = (reading, document, levelTexts) => {
   if (levelTexts !== undefined && !Array.isArray(levelTexts)) throw fail("levelTexts must be a list.");
   const main = mainVersionOf(reading);
-  const edited = new Map((levelTexts || []).map((item) => [Number(item?.level), item?.text]));
+  const edited = new Map((levelTexts || []).map((item) => [Number(item?.level), item]));
   const versions = [...reading.simplifiedVersions].map((stored) => {
     const version = plain(stored);
     if (stored === main) {
       return {
         ...version,
         simplifiedText: document.originalText,
+        sections: sectionsToStore(document.sections || []),
         vocabularySubstitutions: document.vocabularySubstitutions,
       };
     }
     if (!edited.has(version.targetLevel)) return version;
-    const simplifiedText = cleanPassage(edited.get(version.targetLevel), version.targetLevel);
+    const passage = levelPassage(edited.get(version.targetLevel), version.targetLevel);
     return {
       ...version,
-      simplifiedText,
+      ...passage,
       vocabularySubstitutions: (version.vocabularySubstitutions || [])
-        .filter((item) => passageHasTerm(simplifiedText, item.original)),
+        .filter((item) => passageHasTerm(passage.simplifiedText, item.original)),
     };
   });
   assertDifferentPassages(versions);

@@ -10,7 +10,11 @@ const toLevelTexts = (reading) => {
     mainLevel: main.targetLevel,
     levelTexts: versions
       .filter((version) => version !== main)
-      .map((version) => ({ level: version.targetLevel, text: version.simplifiedText })),
+      .map((version) => ({
+        level: version.targetLevel,
+        text: version.simplifiedText,
+        sections: (version.sections || []).map(({ order, title, text }) => ({ order, title: title || '', text })),
+      })),
   };
 };
 
@@ -62,6 +66,12 @@ export default function ReadingEditorModal({ reading, saving, onClose, onSave })
     ...current,
     [key]: current[key].map((item, itemIndex) => itemIndex === index ? { ...item, [field]: value } : item),
   }));
+  const updateLevelSection = (levelIndex, index, field, value) => setForm((current) => ({
+    ...current,
+    levelTexts: current.levelTexts.map((item, itemIndex) => itemIndex === levelIndex
+      ? { ...item, sections: item.sections.map((section, at) => at === index ? { ...section, [field]: value } : section) }
+      : item),
+  }));
   const removeItem = (key, index) => setForm((current) => ({
     ...current,
     [key]: current[key].filter((_, itemIndex) => itemIndex !== index)
@@ -95,7 +105,11 @@ export default function ReadingEditorModal({ reading, saving, onClose, onSave })
       originalText: sections.map((section) => section.text).join('\n\n'),
       vocabularySubstitutions: form.vocabularySubstitutions.filter((item) => item.original.trim()),
       questions,
-      ...(form.levelTexts.length ? { levelTexts: form.levelTexts } : {}),
+      ...(form.levelTexts.length ? {
+        levelTexts: form.levelTexts.map(({ level, text, sections: parts }) => (
+          parts.length ? { level, sections: parts } : { level, text }
+        )),
+      } : {}),
     };
     try {
       await onSave(payload);
@@ -142,11 +156,19 @@ export default function ReadingEditorModal({ reading, saving, onClose, onSave })
           {form.levelTexts.length > 0 && (
             <section className="reading-editor-group">
               <div className="reading-editor-group-heading"><h3>{t('reading:texts.otherLevels')}</h3></div>
-              {form.levelTexts.map((item, index) => (
-                <label key={`level-${item.level}`}>
-                  {t('reading:texts.gradeShort', { level: item.level })}
-                  <textarea required rows={6} value={item.text} onChange={(event) => updateItem('levelTexts', index, 'text', event.target.value)} />
-                </label>
+              {form.levelTexts.map((item, levelIndex) => (
+                <fieldset className="reading-editor-item" key={`level-${item.level}`}>
+                  <legend>{t('reading:texts.gradeShort', { level: item.level })}</legend>
+                  {item.sections.length === 0 && (
+                    <label>{t('reading:texts.levelText')}<textarea required rows={6} value={item.text} onChange={(event) => updateItem('levelTexts', levelIndex, 'text', event.target.value)} /></label>
+                  )}
+                  {item.sections.map((section, index) => (
+                    <div key={`level-${item.level}-${section.order}`}>
+                      <label>{t('reading:texts.sectionTitleField')}<input maxLength={200} value={section.title} onChange={(event) => updateLevelSection(levelIndex, index, 'title', event.target.value)} /></label>
+                      <label>{t('reading:texts.sectionTextField')}<textarea required maxLength={50000} rows={5} value={section.text} onChange={(event) => updateLevelSection(levelIndex, index, 'text', event.target.value)} /></label>
+                    </div>
+                  ))}
+                </fieldset>
               ))}
             </section>
           )}

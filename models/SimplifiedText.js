@@ -54,6 +54,15 @@ const simplifiedTextSchema = new mongoose.Schema(
       {
         targetLevel: { type: Number, required: true },
         simplifiedText: { type: String, required: true },
+        // Titled sections of this level; empty for plain text and for older versions.
+        sections: [
+          {
+            _id: false,
+            order: { type: Number, required: true, min: 1, max: 100 },
+            title: { type: String, trim: true, maxlength: 200, default: "" },
+            text: { type: String, required: true, maxlength: 50000 },
+          },
+        ],
         vocabularySubstitutions: [
           { original: { type: String, trim: true }, simple: { type: String, trim: true }, definition: { type: String, trim: true } },
         ],

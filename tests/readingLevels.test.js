@@ -20,6 +20,11 @@ import {
   getSimplifiedForStudent,
   updateReading
 } from "../services/readingAssistantService.js";
+import {
+  buildLevelsForTextDocument,
+  buildReadingLevels,
+  readingBlocksFor
+} from "../utils/readingBlocks.js";
 import { closestVersion, recommendedWordCount } from "../services/readingGate/settings.js";
 
 const schoolId = "507f1f77bcf86cd799439101";
@@ -99,6 +104,10 @@ test("both templates the page offers can be imported", async (t) => {
   const levelled = await create(buildLevelledReadingCsvTemplate());
   assert.deepEqual(levelled.simplifiedVersions.map((version) => version.targetLevel), [3, 4, 5]);
   assert.equal(levelled.comprehensionQuestions.length, 2);
+  for (const version of levelled.simplifiedVersions) {
+    assert.deepEqual(version.sections.map((section) => section.title), ["A Small Discovery", "A Kind Choice"]);
+    assert.equal(version.sections.map((section) => section.text).join("\n\n"), version.simplifiedText);
+  }
   const single = await create(buildReadingCsvTemplate());
   assert.equal(single.simplifiedVersions.length, 0);
   assert.deepEqual(single.sections.map((section) => section.title), ["A Small Discovery", "A Kind Choice"]);
@@ -204,6 +213,54 @@ test("AI versions are still cleared when their passage changes", async (t) => {
   reading.simplifiedVersions = [{ targetLevel: 6, simplifiedText: "An AI version." }];
   assert.deepEqual(await edit(t, reading, {}), ["An AI version."]);
   assert.deepEqual(await edit(t, reading, { originalText: "A new bird." }), []);
+});
+
+const SECTIONS = {
+  3: [{ order: 1, title: "Start", text: "A small bird." }, { order: 2, title: "", text: "It flies." }],
+  5: [{ order: 1, title: "The start", text: "A tiny sparrow." }, { order: 2, title: "The end", text: "It flies away." }]
+};
+const joined = (level) => SECTIONS[level].map((section) => section.text).join("\n\n");
+const withSections = () => ({
+  originalText: joined(5),
+  sections: SECTIONS[5],
+  vocabularySubstitutions: [],
+  levels: [3, 5].map((level) => ({ level, text: joined(level), sections: SECTIONS[level], vocabularySubstitutions: [] }))
+});
+
+test("students see the section titles of the level they read, and read aloud uses the same sections", async (t) => {
+  const text = await imported(t, withSections());
+  const view = await openAs(t, text, { grade: 5 });
+  assert.deepEqual(view.readingLevels.map((level) => level.sections), [SECTIONS[3], SECTIONS[5]]);
+  const blocks = (levels) => levels.map((level) => readingBlocksFor(level).map(({ key, title }) => [key, title]));
+  assert.deepEqual(blocks(buildLevelsForTextDocument(text)), [
+    [["s-1", "Start"], ["s-2", ""]],
+    [["s-1", "The start"], ["s-2", "The end"]]
+  ]);
+  assert.deepEqual(blocks(buildReadingLevels(view)), blocks(buildLevelsForTextDocument(text)));
+});
+
+test("an edit keeps every level's section titles, and can change them", async (t) => {
+  const reading = await imported(t, withSections());
+  const titles = () => reading.simplifiedVersions.map((version) => version.sections.map((section) => section.title));
+  const same = { originalText: undefined, sections: SECTIONS[5], vocabularySubstitutions: [] };
+  await edit(t, reading, same);
+  assert.deepEqual(titles(), [["Start", ""], ["The start", "The end"]]);
+  const texts = await edit(t, reading, {
+    ...same,
+    sections: [{ order: 1, title: "New", text: "A tiny sparrow." }, SECTIONS[5][1]],
+    levelTexts: [{ level: 3, sections: [SECTIONS[3][0], { order: 2, title: "Last", text: "It can fly." }] }]
+  });
+  assert.deepEqual(titles(), [["Start", "Last"], ["New", "The end"]]);
+  assert.equal(texts[0], "A small bird.\n\nIt can fly.");
+});
+
+test("a level without sections stays plain text after an edit", async (t) => {
+  const reading = await imported(t);
+  await edit(t, reading, { sections: [{ order: 1, title: "", text: LEVELS[2].text }] });
+  assert.deepEqual(reading.simplifiedVersions.map((version) => version.sections.length), [0, 0, 0]);
+  await assert.rejects(imported(t, {
+    levels: [{ ...LEVELS[0], sections: [{ order: 2, title: "", text: LEVELS[0].text }] }, LEVELS[2]]
+  }), /Level 3: Section orders must start at 1/);
 });
 
 test("between two equally near levels the easier one wins, for the page and the timer", () => {

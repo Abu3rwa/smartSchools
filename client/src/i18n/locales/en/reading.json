@@ -186,11 +186,11 @@
     },
     "downloadLevelsTemplate": "Download template with levels",
     "levelList": "Levels: {{levels}}",
-    "levelParagraphsNote": "The levels do not have the same number of paragraphs. Read aloud works best when they match.",
-    "levelSectionsNote": "Students will not see section titles when a reading has levels.",
-    "csvLevelsHelp": "To give the same reading at two or more levels, add a level column with a grade from 1 to 12. Put each level on its own row, with its full text in original_text or in section rows that repeat the level. Word meanings on a row belong to that row's level; with no level, they go to every level that has the word. Questions are the same for all levels. Each student opens the level closest to their class grade and can choose another.",
+    "csvLevelsHelp": "To give the same reading at two or more levels, add a level column with a grade from 1 to 12. Put each level on its own row, with its full text in original_text or in section rows that repeat the level. Each level can have its own section titles. Word meanings on a row belong to that row's level; with no level, they go to every level that has the word. Questions are the same for all levels. Each student opens the level closest to their class grade and can choose another.",
     "otherLevels": "Other levels",
-    "editLevelsNotice": "Changes apply to existing assignments too. The sections and word meanings here are for Grade {{level}}. The other levels have their own text below, and they keep the meanings of words that are still in the text."
+    "editLevelsNotice": "Changes apply to existing assignments too. The sections and word meanings here are for Grade {{level}}. The other levels have their own text below, and they keep the meanings of words that are still in the text.",
+    "levelText": "Text",
+    "levelPartsNote": "The levels do not have the same number of sections or paragraphs. Read aloud works best when they match."
   },
   "my": {
     "title": "My reading",

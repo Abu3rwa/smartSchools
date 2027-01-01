@@ -12,8 +12,8 @@ import readingService from '../../../../services/readingService.js';
 import {
   buildLevelledReadingCsvTemplate,
   buildReadingCsvTemplate,
-  countParagraphs,
   parseReadingCsv,
+  readAloudPartsOf,
 } from './readingCsvImport.js';
 
 export default function ReadingCsvImportPanel({ onImported }) {
@@ -73,8 +73,7 @@ export default function ReadingCsvImportPanel({ onImported }) {
   };
 
   const levels = reading?.levels || [];
-  const paragraphsDiffer = new Set(levels.map(({ text }) => countParagraphs(text))).size > 1;
-  const losesSectionTitles = levels.length > 0 && reading.sections.some((section) => section.title);
+  const partsDiffer = new Set(levels.map(readAloudPartsOf)).size > 1;
 
   return (
     <section className="reading-import" aria-labelledby="reading-import-title">
@@ -157,8 +156,7 @@ export default function ReadingCsvImportPanel({ onImported }) {
                 ? t('reading:texts.levelList', { levels: levels.map(({ level }) => level).join(', ') })
                 : t('reading:texts.singleLevel')}
             </span>
-            {paragraphsDiffer && <span>{t('reading:texts.levelParagraphsNote')}</span>}
-            {losesSectionTitles && <span>{t('reading:texts.levelSectionsNote')}</span>}
+            {partsDiffer && <span>{t('reading:texts.levelPartsNote')}</span>}
           </div>
           <label>
             <input type="checkbox" checked={isShared} onChange={(event) => setIsShared(event.target.checked)} />
