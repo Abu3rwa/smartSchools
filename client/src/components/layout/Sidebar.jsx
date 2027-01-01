@@ -709,14 +709,6 @@ const Sidebar = () => {
       section: "teaching",
     },
     {
-      path: "/portal/reading/assignments",
-      icon: NavLayers,
-      labelKey: "readingResults",
-      roles: ["admin", "teacher"],
-      feature: "readingAssistant",
-      section: "teaching",
-    },
-    {
       path: "/portal/writing/assignments",
       icon: NavPencil,
       labelKey: "writing",

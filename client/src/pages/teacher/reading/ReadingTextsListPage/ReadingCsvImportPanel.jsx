@@ -1,11 +1,4 @@
 import { useRef, useState } from 'react';
-import { Menu, MenuItem } from '@mui/material';
-import {
-  HiOutlineChevronDown,
-  HiOutlineDotsVertical,
-  HiOutlineInformationCircle,
-  HiOutlineUpload,
-} from 'react-icons/hi';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import readingService from '../../../../services/readingService.js';
@@ -16,18 +9,14 @@ import {
   readAloudPartsOf,
 } from './readingCsvImport.js';
 
-export default function ReadingCsvImportPanel({ onImported }) {
+export default function ReadingCsvImportPanel({ onImported, onClose }) {
   const { t } = useTranslation(['reading']);
   const inputRef = useRef(null);
-  const [menuAnchor, setMenuAnchor] = useState(null);
-  const [helpOpen, setHelpOpen] = useState(false);
   const [reading, setReading] = useState(null);
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState('');
   const [importing, setImporting] = useState(false);
   const [isShared, setIsShared] = useState(false);
-
-  const closeMenu = () => setMenuAnchor(null);
 
   const downloadTemplate = (csv, name) => {
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -76,16 +65,14 @@ export default function ReadingCsvImportPanel({ onImported }) {
   const partsDiffer = new Set(levels.map(readAloudPartsOf)).size > 1;
 
   return (
-    <section className="reading-import" aria-labelledby="reading-import-title">
-      <div className="reading-import-intro">
-        <span className="reading-import-icon" aria-hidden="true">
-          <HiOutlineUpload size={15} />
-        </span>
+    <section className="rw-import" aria-labelledby="reading-import-title">
+      <div className="rw-import-head">
         <h2 id="reading-import-title">{t('reading:texts.importTitle')}</h2>
+        <button type="button" className="rw-btn" onClick={onClose}>{t('reading:common.close')}</button>
       </div>
-      <div className="reading-import-actions">
-        <label className="btn btn-secondary btn-sm reading-csv-file-label">
-          <HiOutlineUpload size={15} aria-hidden="true" />
+      <p className="rw-muted">{t('reading:texts.importDescription')}</p>
+      <div className="rw-actions">
+        <label className="rw-btn is-primary rw-file">
           {t('reading:texts.chooseCsv')}
           <input
             ref={inputRef}
@@ -95,51 +82,22 @@ export default function ReadingCsvImportPanel({ onImported }) {
             aria-label={t('reading:texts.chooseCsvAriaLabel')}
           />
         </label>
-        {fileName && <span className="reading-csv-file-name">{fileName}</span>}
         <button
           type="button"
-          className="reading-kebab"
-          aria-label={t('reading:texts.importMenuAria')}
-          aria-haspopup="menu"
-          aria-expanded={Boolean(menuAnchor)}
-          onClick={(event) => setMenuAnchor(event.currentTarget)}
+          className="rw-btn"
+          onClick={() => downloadTemplate(buildReadingCsvTemplate(), 'reading-lesson-template.csv')}
         >
-          <HiOutlineDotsVertical size={18} />
+          {t('reading:texts.downloadCsvTemplate')}
         </button>
-        <Menu
-          open={Boolean(menuAnchor)}
-          anchorEl={menuAnchor}
-          onClose={closeMenu}
-          slotProps={{ paper: { className: 'reading-row-menu' } }}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        <button
+          type="button"
+          className="rw-btn"
+          onClick={() => downloadTemplate(buildLevelledReadingCsvTemplate(), 'reading-levels-template.csv')}
         >
-          <MenuItem
-            onClick={() => {
-              closeMenu();
-              downloadTemplate(buildReadingCsvTemplate(), 'reading-lesson-template.csv');
-            }}
-          >
-            {t('reading:texts.downloadCsvTemplate')}
-          </MenuItem>
-          <MenuItem
-            onClick={() => {
-              closeMenu();
-              downloadTemplate(buildLevelledReadingCsvTemplate(), 'reading-levels-template.csv');
-            }}
-          >
-            {t('reading:texts.downloadLevelsTemplate')}
-          </MenuItem>
-          <MenuItem
-            onClick={() => {
-              closeMenu();
-              setHelpOpen(true);
-            }}
-          >
-            {t('reading:texts.importHelpSummary')}
-          </MenuItem>
-        </Menu>
+          {t('reading:texts.downloadLevelsTemplate')}
+        </button>
       </div>
+      {fileName && <p className="rw-muted">{fileName}</p>}
       {error && <p className="reading-csv-error" role="alert">{error}</p>}
       {reading && (
         <div className="reading-csv-preview">
@@ -162,25 +120,16 @@ export default function ReadingCsvImportPanel({ onImported }) {
             <input type="checkbox" checked={isShared} onChange={(event) => setIsShared(event.target.checked)} />
             {t('reading:texts.shareWithSchool')}
           </label>
-          <button type="button" className="btn btn-primary btn-sm" onClick={handleImport} disabled={importing}>
+          <button type="button" className="rw-btn is-primary" onClick={handleImport} disabled={importing}>
             {importing ? t('reading:texts.importing') : t('reading:texts.importReading')}
           </button>
         </div>
       )}
-      <details
-        className="reading-import-help"
-        open={helpOpen}
-        onToggle={(event) => setHelpOpen(event.currentTarget.open)}
-      >
-        <summary>
-          <HiOutlineInformationCircle size={14} aria-hidden="true" />
-          {t('reading:texts.importHelpSummary')}
-          <HiOutlineChevronDown size={13} className="reading-help-caret" aria-hidden="true" />
-        </summary>
-        <p>{t('reading:texts.importDescription')}</p>
+      <div className="rw-import-help">
+        <h3>{t('reading:texts.importHelpSummary')}</h3>
         <p>{t('reading:texts.csvHelp')}</p>
         <p>{t('reading:texts.csvLevelsHelp')}</p>
-      </details>
+      </div>
     </section>
   );
 }

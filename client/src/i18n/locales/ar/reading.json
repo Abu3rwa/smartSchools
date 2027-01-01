@@ -469,7 +469,9 @@
       "score": "درجة الاختبار",
       "status": "تاريخ التقديم",
       "answers": "الإجابات"
-    }
+    },
+    "emptyTitle": "لا توجد واجبات قراءة بعد",
+    "emptySubtitle": "عيّن قراءة لتظهر أعمال الطلاب هنا."
   },
   "fluencyReport": {
     "loadFailed": "تعذّر تحميل نتائج تدريب القراءة.",
@@ -727,5 +729,35 @@
     "not_set_up": "مفتاح OpenAI غير موجود على الخادم.",
     "no_match": "لم يقل الصوت كلمات النص نفسها.",
     "other": "لم يتمكن الخادم من حفظ الصوت."
+  },
+  "workspace": {
+    "title": "القراءة",
+    "level": "المستوى {{level}}",
+    "share": "مشاركة",
+    "showAll": "كل القراءات",
+    "show": "عرض",
+    "sortBy": "ترتيب حسب",
+    "ascending": "تصاعدي",
+    "descending": "تنازلي",
+    "notAssigned": "غير معيّنة",
+    "removedShort": "أُزيلت",
+    "scheduled": "مجدولة",
+    "addedOn": "أُضيفت {{date}}",
+    "status": "الحالة",
+    "studentWork": "أعمال الطلاب",
+    "readingAloud": "القراءة بصوت عالٍ",
+    "tryAgain": "حاول مجددًا",
+    "loadFailed": "تعذّر التحميل. تحقق من الاتصال ثم حاول مجددًا.",
+    "notAssignedHint": "هذه القراءة غير معيّنة لهذا الفصل بعد.",
+    "allReadings": "كل القراءات",
+    "leaveConfirm": "هل تريد مغادرة هذه الشاشة؟ ستفقد تغييراتك أو يتوقف إنشاء الصوت.",
+    "viewAnswers": "عرض الإجابات",
+    "allStudents": "كل الطلاب",
+    "previous": "السابق",
+    "nextStudent": "الطالب التالي",
+    "marksLabel": "صحيحة {{right}}، خاطئة {{wrong}}، مكتوبة {{written}}",
+    "keyRight": "صحيحة",
+    "keyWrong": "خاطئة",
+    "keyWritten": "إجابة مكتوبة"
   }
 }

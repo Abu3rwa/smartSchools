@@ -1,20 +1,9 @@
-import { useState, useEffect, useRef, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
-import { useDispatch, useSelector } from "react-redux";
-import {
-  fetchTexts,
-  fetchTeacherAssignments,
-  createAssignment,
-  selectReadingTexts,
-  selectReadingAssignments,
-  selectReadingLoading,
-  selectReadingError,
-} from "../../../../../store/slices/readingSlice.js";
-import { selectClasses } from "../../../../../store/slices/classSlice.js";
-import { selectCurrentAcademicYear } from "../../../../../store/slices/uiSlice.js";
-import readingService from "../../../../../services/readingService.js";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useDispatch } from "react-redux";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
+import { createAssignment } from "../../../../../store/slices/readingSlice.js";
+import readingService from "../../../../../services/readingService.js";
 
 const isEnglishText = (text) => {
   const language = String(text?.language || "").trim().toLowerCase();
@@ -60,19 +49,12 @@ const partsFromCoverage = (coverage) => {
   return [...byKey.values()];
 };
 
-export function useReadingTextsListData() {
+/** The assign form's state, reading gate, reading aloud practice and model voice. */
+export function useAssignReading({ text, initialClassId = "", onCreated }) {
   const { t } = useTranslation(["reading"]);
-  const navigate = useNavigate();
   const dispatch = useDispatch();
-  const texts = useSelector(selectReadingTexts) || [];
-  const assignments = useSelector(selectReadingAssignments) || [];
-  const classes = useSelector(selectClasses) || [];
-  const academicYear = useSelector(selectCurrentAcademicYear);
-  const loading = useSelector(selectReadingLoading);
-  const error = useSelector(selectReadingError);
 
-  const [assignModal, setAssignModal] = useState(null);
-  const [assignClassId, setAssignClassId] = useState("");
+  const [assignClassId, setAssignClassId] = useState(initialClassId);
   const [assignDueDate, setAssignDueDate] = useState("");
   const [assignInstructions, setAssignInstructions] = useState("");
   const [assignPublished, setAssignPublished] = useState(true);
@@ -87,16 +69,13 @@ export function useReadingTextsListData() {
   const [audioProgress, setAudioProgress] = useState(null);
   const audioCancelled = useRef(false);
   const coverageRequest = useRef(0);
+  const coverageAsked = useRef(false);
   const partsChosen = useRef(false);
 
-  useEffect(() => {
-    dispatch(fetchTexts());
-    dispatch(fetchTeacherAssignments({ academicYear }));
-  }, [dispatch, academicYear]);
-
-  useEffect(() => {
-    if (error) toast.error(error);
-  }, [error]);
+  // Leaving the form stops the generation loop after the batch in flight.
+  useEffect(() => () => {
+    audioCancelled.current = true;
+  }, []);
 
   const coverageParts = useMemo(() => partsFromCoverage(coverage), [coverage]);
 
@@ -112,24 +91,12 @@ export function useReadingTextsListData() {
     ));
   }, [coverageParts, fluency]);
 
-  const openAssignModal = (text) => {
-    setAssignModal(text);
-    setAssignClassId("");
-    setAssignDueDate("");
-    setAssignInstructions("");
-    setAssignPublished(true);
-    setAssignPublishAt("");
-    setReadingGate(null);
-    setFluency(null);
-    partsChosen.current = false;
-    setCoverage(null);
-    setCoverageError("");
+  const loadCoverage = () => {
+    if (coverageAsked.current) return;
+    coverageAsked.current = true;
     const request = coverageRequest.current + 1;
     coverageRequest.current = request;
-    if (!isEnglishText(text)) {
-      setCoverageLoading(false);
-      return;
-    }
+    setCoverageError("");
     setCoverageLoading(true);
     readingService.getModelAudioCoverage(text._id)
       .then((response) => {
@@ -138,6 +105,7 @@ export function useReadingTextsListData() {
       })
       .catch((requestError) => {
         if (coverageRequest.current !== request) return;
+        coverageAsked.current = false;
         setCoverageError(
           requestError.response?.data?.message || t("reading:texts.fluency.coverageFailed"),
         );
@@ -147,21 +115,11 @@ export function useReadingTextsListData() {
       });
   };
 
-  const closeAssignModal = () => {
-    coverageRequest.current += 1;
-    setAssignModal(null);
-    setAssignPublished(true);
-    setAssignPublishAt("");
-    setFluency(null);
-    setCoverage(null);
-    setCoverageError("");
-    setCoverageLoading(false);
-  };
-
   const enableFluency = () => {
-    if (!isEnglishText(assignModal)) return;
+    if (!isEnglishText(text)) return;
     partsChosen.current = false;
     setFluency(defaultFluency());
+    loadCoverage();
   };
 
   const enableReadingGate = () => setReadingGate({
@@ -214,7 +172,7 @@ export function useReadingTextsListData() {
   }, [coverage, fluency]);
 
   const generateSelectedAudio = async () => {
-    if (!assignModal || !coverage || !fluency || selectedCoverage.missing === 0) return;
+    if (!text || !coverage || !fluency || selectedCoverage.missing === 0) return;
     const selected = new Set(fluency.parts);
     const blocks = (coverage.levels || []).flatMap((level) => (level.blocks || [])
       .filter((block) => selected.has(block.key) && !block.generated)
@@ -229,7 +187,7 @@ export function useReadingTextsListData() {
     try {
       // Each request generates one batch; the server reports what is still missing.
       while (!audioCancelled.current) {
-        const response = await readingService.generateModelAudio(assignModal._id, blocks);
+        const response = await readingService.generateModelAudio(text._id, blocks);
         const result = response.data?.data || {};
         setCoverage(result.coverage || null);
         generated += Number(result.generated) || 0;
@@ -267,7 +225,7 @@ export function useReadingTextsListData() {
 
   const handleAssignSubmit = (e) => {
     e.preventDefault();
-    if (!assignModal || !assignClassId) {
+    if (!text || !assignClassId) {
       toast.error(t("reading:texts.toasts.selectClass"));
       return;
     }
@@ -289,7 +247,7 @@ export function useReadingTextsListData() {
     }
 
     const payload = {
-      textId: assignModal._id,
+      textId: text._id,
       classId: assignClassId,
       dueDate: assignDueDate || undefined,
       instructions: assignInstructions.trim() || undefined,
@@ -364,8 +322,8 @@ export function useReadingTextsListData() {
       .then((result) => {
         if (result.type === "reading/createAssignment/fulfilled") {
           toast.success(t("reading:texts.toasts.assignmentCreated"));
-          closeAssignModal();
-          dispatch(fetchTeacherAssignments({ academicYear }));
+          coverageRequest.current += 1;
+          onCreated(result.payload, assignClassId);
         } else if (result.type === "reading/createAssignment/rejected") {
           toast.error(result.payload || t("reading:texts.toasts.assignmentCreateFailed"));
         }
@@ -373,17 +331,18 @@ export function useReadingTextsListData() {
       .finally(() => setAssignSubmitting(false));
   };
 
-  const assignmentCountByText = (textId) =>
-    assignments.filter((a) => a.text?._id === textId).length;
+  const dirty = Boolean(
+    assignClassId !== initialClassId
+    || assignDueDate
+    || assignInstructions
+    || !assignPublished
+    || assignPublishAt
+    || readingGate
+    || fluency,
+  );
 
   return {
-    texts,
-    classes,
-    academicYear,
-    loading,
-    assignModal,
-    setAssignModal,
-    closeAssignModal,
+    dirty,
     assignClassId,
     setAssignClassId,
     assignDueDate,
@@ -395,15 +354,13 @@ export function useReadingTextsListData() {
     assignPublishAt,
     setAssignPublishAt,
     assignSubmitting,
-    openAssignModal,
     handleAssignSubmit,
-    assignmentCountByText,
     readingGate,
     enableReadingGate,
     disableReadingGate: () => setReadingGate(null),
     setReadingGateField,
     fluency,
-    fluencyAvailable: isEnglishText(assignModal),
+    fluencyAvailable: isEnglishText(text),
     enableFluency,
     disableFluency,
     toggleFluencyPart,
@@ -417,12 +374,5 @@ export function useReadingTextsListData() {
     audioProgress,
     cancelAudioGeneration,
     generateSelectedAudio,
-    onBack: () => navigate("/portal/dashboard"),
-    onResults: (textId) =>
-      navigate(
-        textId
-          ? `/portal/reading/assignments?text=${encodeURIComponent(textId)}`
-          : "/portal/reading/assignments",
-      ),
   };
 }

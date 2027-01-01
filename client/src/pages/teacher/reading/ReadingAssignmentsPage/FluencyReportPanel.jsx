@@ -95,7 +95,7 @@ function PaceCell({ first, latest, change }) {
   );
 }
 
-export default function FluencyReportPanel({ assignmentId }) {
+export default function FluencyReportPanel({ assignmentId, onBusyChange }) {
   const { t, i18n } = useTranslation(["reading"]);
   const [report, setReport] = useState(null);
   const [hardWords, setHardWords] = useState([]);
@@ -111,6 +111,16 @@ export default function FluencyReportPanel({ assignmentId }) {
   const [generatingAudio, setGeneratingAudio] = useState(false);
   const [audioProgress, setAudioProgress] = useState(null);
   const audioCancelled = useRef(false);
+
+  // Leaving the report stops the generation loop after the batch in flight.
+  useEffect(() => () => {
+    audioCancelled.current = true;
+  }, []);
+
+  useEffect(() => {
+    onBusyChange?.(generatingAudio);
+    return () => onBusyChange?.(false);
+  }, [generatingAudio, onBusyChange]);
 
   useEffect(() => {
     let active = true;

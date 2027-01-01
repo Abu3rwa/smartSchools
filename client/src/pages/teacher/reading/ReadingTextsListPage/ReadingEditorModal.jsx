@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import './ReadingEditorModal.css';
 
 /** The teacher's other levels. The main one is the passage above, so it is not repeated. */
 const toLevelTexts = (reading) => {

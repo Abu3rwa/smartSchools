@@ -121,6 +121,7 @@ const readingSlice = createSlice({
     texts: [],
     currentText: null,
     assignments: [],
+    assignmentsStatus: 'idle',
     simplifiedContent: null,
     assignmentResults: null,
     loading: false,
@@ -161,8 +162,15 @@ const readingSlice = createSlice({
       .addCase(createAssignment.fulfilled, (state, { payload }) => {
         state.assignments = [payload, ...state.assignments];
       })
+      .addCase(fetchTeacherAssignments.pending, (state) => {
+        state.assignmentsStatus = 'loading';
+      })
       .addCase(fetchTeacherAssignments.fulfilled, (state, { payload }) => {
+        state.assignmentsStatus = 'ready';
         state.assignments = payload || [];
+      })
+      .addCase(fetchTeacherAssignments.rejected, (state) => {
+        state.assignmentsStatus = 'failed';
       })
       .addCase(removeAssignment.fulfilled, (state, { payload }) => {
         const target = state.assignments.find(
@@ -207,6 +215,7 @@ export const { clearSimplifiedContent, clearCurrentText, clearAssignmentResults,
 export const selectReadingTexts = (state) => state.reading.texts;
 export const selectCurrentReadingText = (state) => state.reading.currentText;
 export const selectReadingAssignments = (state) => state.reading.assignments;
+export const selectReadingAssignmentsStatus = (state) => state.reading.assignmentsStatus;
 export const selectReadingAssignmentResults = (state) => state.reading.assignmentResults;
 export const selectReadingResultsLoading = (state) => state.reading.resultsLoading;
 export const selectSimplifiedContent = (state) => state.reading.simplifiedContent;

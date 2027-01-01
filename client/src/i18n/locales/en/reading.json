@@ -469,7 +469,9 @@
       "score": "Quiz score",
       "status": "Submitted on",
       "answers": "Answers"
-    }
+    },
+    "emptyTitle": "No reading assignments yet",
+    "emptySubtitle": "Assign a reading to see student work here."
   },
   "fluencyReport": {
     "loadFailed": "Could not load reading practice results.",
@@ -727,5 +729,35 @@
     "not_set_up": "The OpenAI key is missing on the server.",
     "no_match": "The voice did not say the same words as the text.",
     "other": "The server could not save the audio."
+  },
+  "workspace": {
+    "title": "Reading",
+    "level": "Level {{level}}",
+    "share": "Share",
+    "showAll": "All readings",
+    "show": "Show",
+    "sortBy": "Sort by",
+    "ascending": "Smallest first",
+    "descending": "Largest first",
+    "notAssigned": "Not assigned",
+    "removedShort": "Removed",
+    "scheduled": "Scheduled",
+    "addedOn": "Added {{date}}",
+    "status": "Status",
+    "studentWork": "Student work",
+    "readingAloud": "Reading aloud",
+    "tryAgain": "Try again",
+    "loadFailed": "Could not load this. Check your connection and try again.",
+    "notAssignedHint": "This class does not have this reading yet.",
+    "allReadings": "All readings",
+    "leaveConfirm": "Leave this screen? Your changes or the voice being generated will be stopped.",
+    "viewAnswers": "View answers",
+    "allStudents": "All students",
+    "previous": "Previous",
+    "nextStudent": "Next student",
+    "marksLabel": "{{right}} right, {{wrong}} wrong, {{written}} written",
+    "keyRight": "Right",
+    "keyWrong": "Wrong",
+    "keyWritten": "Written answer"
   }
 }

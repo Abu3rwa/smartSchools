@@ -148,8 +148,7 @@ const RevisionPlansListPage = lazy(() => import("./pages/revisionPlans/RevisionP
 const RevisionPlanCreatePage = lazy(() => import("./pages/revisionPlans/RevisionPlanCreatePage"));
 const RevisionPlanViewPage = lazy(() => import("./pages/revisionPlans/RevisionPlanViewPage"));
 const ReadingMyAssignmentsPage = lazy(() => import("./pages/student/reading/ReadingMyAssignmentsPage"));
-const ReadingTextsListPage = lazy(() => import("./pages/teacher/reading/ReadingTextsListPage"));
-const ReadingAssignmentsPage = lazy(() => import("./pages/teacher/reading/ReadingAssignmentsPage"));
+const ReadingWorkspacePage = lazy(() => import("./pages/teacher/reading/ReadingWorkspacePage"));
 const ReadingViewPage = lazy(() => import("./pages/student/reading/ReadingViewPage"));
 const ReadingFluencyPracticePage = lazy(() => import("./pages/student/reading/ReadingFluencyPracticePage"));
 const WritingFeedPage = lazy(() => import("./pages/student/writing/WritingFeedPage"));
@@ -350,6 +349,12 @@ const PasswordChangeRoute = ({ children }) => {
 };
 
 // Role Route - requires specific role(s)
+/** Old links to the results page open the one Reading page, query string included. */
+const ReadingAssignmentsRedirect = () => {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: "/portal/reading/texts", search }} replace />;
+};
+
 const RoleRoute = ({ roles = [], permissions = [], activeRoleOnly = false, children }) => {
   const user = useSelector(selectUser);
   const { loading } = useSelector(selectAuth);
@@ -1614,7 +1619,7 @@ function App() {
               element={
                 <RoleRoute roles={["teacher", "admin"]}>
                   <FeatureGate feature="readingAssistant" showUpgradePrompt>
-                    <ReadingTextsListPage />
+                    <ReadingWorkspacePage />
                   </FeatureGate>
                 </RoleRoute>
               }
@@ -1624,7 +1629,7 @@ function App() {
               element={
                 <RoleRoute roles={["teacher", "admin"]}>
                   <FeatureGate feature="readingAssistant" showUpgradePrompt>
-                    <ReadingAssignmentsPage />
+                    <ReadingAssignmentsRedirect />
                   </FeatureGate>
                 </RoleRoute>
               }
