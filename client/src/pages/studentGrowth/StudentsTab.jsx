@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { HiOutlineFlag } from 'react-icons/hi2';
 import { studentGrowthApi } from '../../api/studentGrowthApi';
 import { useDates, useGrowth, useGrowthText } from './growthHooks';
-import { Avatar, KindIcon, Loaded, Progress } from './parts';
-import { KINDS, dueState } from './utils/growthRules';
+import { Avatar, KindIcon, Loaded, MoreMenu, Progress } from './parts';
+import { CLASS_TOOLS, KINDS, dueState } from './utils/growthRules';
 
 const Goal = ({ goal }) => {
     const { t } = useGrowthText();
@@ -12,7 +12,7 @@ const Goal = ({ goal }) => {
     return <div className="sg-goal-cell"><span dir="auto">{goal.title}</span><Progress done={goal.done} total={goal.total} short /></div>;
 };
 
-export default function StudentsTab({ classroom, canSuggest, studentLink, suggestedLink, picker }) {
+export default function StudentsTab({ classroom, canSuggest, studentLink, toolLink, picker }) {
     const { t } = useGrowthText();
     const { day } = useDates();
     const [term, setTerm] = useState('');
@@ -28,8 +28,10 @@ export default function StudentsTab({ classroom, canSuggest, studentLink, sugges
                     <input type="search" className="sg-input sg-find" aria-label={t('findStudent')} placeholder={t('findStudent')} value={term} onChange={(event) => setTerm(event.target.value)} />
                 </div>
                 <div className="sg-row">
-                    {canSuggest && <Link className="sg-button" to={suggestedLink}><HiOutlineFlag size={18} aria-hidden="true" />{t('suggest.title')}</Link>}
-                    <Link className="sg-button" to="/portal/plp/records">{t('records')}</Link>
+                    {canSuggest && <Link className="sg-button" to={toolLink('suggested')}><HiOutlineFlag size={18} aria-hidden="true" />{t('suggest.title')}</Link>}
+                    {classroom.level === 'full' && (
+                        <MoreMenu label={t('round.more')} text={t('more')} items={CLASS_TOOLS.map((key) => ({ key, text: t(`round.tools.${key}`), to: toolLink(key) }))} />
+                    )}
                 </div>
             </div>
             <Loaded state={page} empty={page.data?.students.length === 0 ? t('noStudents') : ''}>

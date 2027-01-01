@@ -1,6 +1,8 @@
 // Small rules of the Student growth page, kept free of React so they can be tested.
 
 export const GROWTH_PATH = '/portal/student-growth';
+/** What a homeroom teacher can do for a whole class, from "More" on the Students tab. */
+export const CLASS_TOOLS = ['round', 'leaderboard', 'csv'];
 export const KINDS = ['positive', 'observation', 'reflection', 'problem'];
 export const FIRST_CATEGORIES = ['disruptive', 'disrespectful', 'tardiness', 'technology_misuse', 'bullying'];
 export const MORE_CATEGORIES = ['truancy', 'academic_dishonesty', 'dress_code', 'other'];
@@ -20,6 +22,10 @@ const OLD_TABS = {
 export const newAddress = (oldPath, search = '') => {
     if (oldPath === 'logger') return `${GROWTH_PATH}?tab=write`;
     if (oldPath === 'behavior') return `${GROWTH_PATH}?tab=follow-up`;
+    if (oldPath === 'records') {
+        const teacherId = new URLSearchParams(search).get('teacherId');
+        return `${GROWTH_PATH}?tab=students${teacherId ? `&teacherId=${encodeURIComponent(teacherId)}` : ''}`;
+    }
     const tab = new URLSearchParams(search).get('tab');
     return `${GROWTH_PATH}?${OLD_TABS[tab] || OLD_TABS.classboard}`;
 };
@@ -100,10 +106,57 @@ export const dueState = (value, now = new Date()) => {
     return due < today ? 'late' : 'later';
 };
 
-export const canEditGoal = (scope, classroom, goal) => Boolean(scope?.canWritePlp)
-    && goal.recordStatus === 'in_progress'
+/** Where the page of an old record is now, from the server's answer about the record. */
+export const recordAddress = ({ studentId, classId, recordId, goalId, isThisYear }, taskId = '') => {
+    const student = `${GROWTH_PATH}?tab=students&student=${studentId}&class=${classId}`;
+    if (!isThisYear) return `${student}&view=record&record=${recordId}`;
+    return `${student}&view=goals${goalId ? `&goal=${goalId}` : ''}${goalId && taskId ? `&task=${encodeURIComponent(taskId)}` : ''}`;
+};
+
+const isOwnGoal = (scope, classroom, goal) => Boolean(scope?.canWritePlp)
     && (classroom?.level === 'full' || (classroom?.level === 'subject' && goal.kind === 'academic'
         && classroom.subjects.some((row) => row.id === goal.subject?.id)));
+
+/** Checking a goal and deleting it need an open round. */
+export const canEditGoal = (scope, classroom, goal) => goal.recordStatus === 'in_progress' && isOwnGoal(scope, classroom, goal);
+
+/** Words, dates and tasks can still change after the round is sent, until it is locked. */
+export const canWriteGoal = (scope, classroom, goal) => goal.recordStatus !== 'locked' && isOwnGoal(scope, classroom, goal);
+
+export const GOAL_GROUPS = { now: 'active', met: 'completed', later: 'carried_forward', away: 'archived' };
+export const groupOfGoal = (goal) => Object.keys(GOAL_GROUPS).find((key) => GOAL_GROUPS[key] === goal.status) || 'now';
+
+const REVIEW_STATUSES = ['reviewed', 'completed', 'needs_revision'];
+const changed = (before, after) => String(before || '').trim() !== String(after || '').trim();
+
+/**
+ * What to save after a task was edited. A checked task goes through the
+ * review, which tells the student; everything else is a plain change.
+ */
+export const taskChanges = (task, form) => {
+    const update = {};
+    if (changed(task.title, form.title)) update.title = form.title.trim();
+    if (changed(task.instructions, form.instructions)) update.instructions = form.instructions.trim();
+    if (changed(task.dueAt ? dayInput(new Date(task.dueAt)) : '', form.due)) update.dueDate = endOfDay(form.due);
+    const words = {};
+    if (changed(task.feedback, form.feedback)) words.teacherFeedback = form.feedback.trim();
+    if (changed(task.followUp, form.followUp)) words.teacherFollowUpAction = form.followUp.trim();
+    const review = form.status !== task.status && REVIEW_STATUSES.includes(form.status);
+    if (!review) {
+        Object.assign(update, words);
+        if (form.status !== task.status) update.status = form.status;
+    }
+    return {
+        update: Object.keys(update).length > 0 ? update : null,
+        review: review ? { status: form.status, ...words } : null
+    };
+};
+
+/** A new record takes the theme of its trait, or of the round's first trait. */
+export const recordTheme = ({ traitId, round, traits }) => {
+    const themeOf = (id) => traits.find((row) => row._id === String(id?._id || id || ''))?.themeCode;
+    return themeOf(traitId) || themeOf(round?.spotlightTraits?.[0]) || 'confidence';
+};
 
 /** The word on a task, as the teacher sees it. */
 export const taskState = (task) => {

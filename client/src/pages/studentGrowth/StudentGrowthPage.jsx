@@ -8,7 +8,7 @@ import { selectUser } from '../../store/slices/authSlice';
 import { selectCurrentAcademicYear } from '../../store/slices/uiSlice';
 import { useGrowth, useGrowthText } from './growthHooks';
 import { Loaded, Picker } from './parts';
-import { GROWTH_PATH, classText, openTab, sortTraits, tabsFor } from './utils/growthRules';
+import { CLASS_TOOLS, GROWTH_PATH, classText, openTab, sortTraits, tabsFor } from './utils/growthRules';
 import './studentGrowth.css';
 
 const WriteTab = lazy(() => import('./WriteTab'));
@@ -16,13 +16,14 @@ const FollowUpTab = lazy(() => import('./FollowUpTab'));
 const StudentsTab = lazy(() => import('./StudentsTab'));
 const StudentView = lazy(() => import('./StudentView'));
 const SuggestedGoals = lazy(() => import('./SuggestedGoals'));
+const ClassTools = lazy(() => import('./ClassTools'));
 const AwardsTab = lazy(() => import('./AwardsTab'));
 const SettingsTab = lazy(() => import('./SettingsTab'));
 const BehaviorLogWorkspace = lazy(() => import('../behavior/BehaviorManagementPage/BehaviorLogWorkspace'));
 const PlpSupervisorDashboard = lazy(() => import('../plp/PlpSupervisorDashboard'));
 
 const CLASS_KEY = 'studentGrowth.class';
-const VIEWS = ['everything', 'goals', 'support'];
+const VIEWS = ['everything', 'goals', 'record', 'support'];
 const rememberedClass = () => { try { return sessionStorage.getItem(CLASS_KEY) || ''; } catch { return ''; } };
 const rememberClass = (id) => { try { sessionStorage.setItem(CLASS_KEY, id); } catch { /* the choice is only a convenience */ } };
 
@@ -80,7 +81,9 @@ const Page = ({ scope, reloadScope, traitState }) => {
     }, [loadCount]);
     const onCount = useCallback((count) => { if (!classId) setWaiting(count); }, [classId]);
 
-    const studentLink = (id, extra = '', inClass = '') => `${GROWTH_PATH}?tab=students&student=${id}${inClass ? `&class=${inClass}` : ''}${extra}`;
+    const teacherPart = scope.teacher ? `&teacherId=${scope.teacher.id}` : '';
+    const listLink = `${GROWTH_PATH}?tab=students${teacherPart}`;
+    const studentLink = (id, extra = '', inClass = '') => `${GROWTH_PATH}?tab=students&student=${id}${inClass ? `&class=${inClass}` : ''}${extra}${teacherPart}`;
     const showsClass = classes.length > 0 && tab !== 'settings' && !studentId && !['teachers', 'records', 'cases'].includes(view);
     const picker = showsClass && (
         <Picker
@@ -97,7 +100,7 @@ const Page = ({ scope, reloadScope, traitState }) => {
         }
         if (view === 'teachers' && tab === 'students') return <PlpSupervisorDashboard />;
         if (['records', 'cases'].includes(view) && tab === 'follow-up') return <BehaviorRecords user={user} cases={view === 'cases'} />;
-        if (!classes.length) return <div className="sg-card sg-message"><p>{t('noClasses')}</p></div>;
+        if (!classes.length) return <div className="sg-card sg-message"><p>{t(scope.teacher ? 'teacherNoClasses' : 'noClasses')}</p></div>;
         if (tab === 'write') {
             const about = params.get('about') || '';
             return <WriteTab key={`${classroom.id}-${about}`} scope={scope} classroom={classroom} traits={traits} about={about} studentLink={studentLink} />;
@@ -114,24 +117,33 @@ const Page = ({ scope, reloadScope, traitState }) => {
                     view={VIEWS.includes(view) ? view : 'everything'}
                     show={params.get('show') || ''}
                     goalId={params.get('goal') || ''}
+                    taskId={params.get('task') || ''}
+                    recordId={params.get('record') || ''}
+                    opensEmail={params.get('open') === 'email'}
                     traits={traits}
                     studentLink={studentLink}
                     writeLink={`${GROWTH_PATH}?tab=write&about=${studentId}`}
-                    backLink={`${GROWTH_PATH}?tab=students`}
+                    backLink={listLink}
                     onClass={setClass}
                 />
             );
         }
         const canSuggest = scope.canWritePlp && classroom.subjects.length > 0;
         if (view === 'suggested' && canSuggest) return <SuggestedGoals key={classroom.id} classroom={classroom} backLink={`${GROWTH_PATH}?tab=students`} />;
-        return <StudentsTab picker={links.length ? null : picker} classroom={classroom} canSuggest={canSuggest} studentLink={studentLink} suggestedLink={`${GROWTH_PATH}?tab=students&view=suggested`} />;
+        if (CLASS_TOOLS.includes(view) && classroom.level === 'full') {
+            return (
+                <ClassTools tool={view} scope={scope} classroom={classroom} traits={traits} picker={picker} backLink={listLink}
+                    recordLink={(id, record) => studentLink(id, `&view=record&record=${record}`, classroom.id)} />
+            );
+        }
+        return <StudentsTab picker={links.length ? null : picker} classroom={classroom} canSuggest={canSuggest} studentLink={studentLink} toolLink={(key) => `${listLink}&view=${key}`} />;
     };
 
     const links = tab === 'follow-up' && scope.behaviorEnabled
         ? [['', 'follow.today'], ['records', 'follow.records'], ['cases', 'follow.cases']]
         : tab === 'students' && !studentId && user?.role !== 'teacher' ? [['', 'studentsList'], ['teachers', 'teachersList']] : [];
     // The class list has its own row of tools, so the class goes there.
-    const inList = tab === 'students' && !studentId && !view && !links.length;
+    const inList = tab === 'students' && !studentId && (CLASS_TOOLS.includes(view) || (!view && !links.length));
     const intro = { write: 'intro.write', 'follow-up': 'intro.follow', awards: 'intro.awards' }[tab];
 
     return (
@@ -159,6 +171,12 @@ const Page = ({ scope, reloadScope, traitState }) => {
                     {picker}
                 </div>
             )}
+            {scope.teacher?.name && (
+                <div className="sg-row sg-notice">
+                    <p>{t('teacherOnly', { name: scope.teacher.name })}</p>
+                    <Link className="sg-link" to={`${GROWTH_PATH}?tab=students&view=teachers`}>{t('teacherAll')}</Link>
+                </div>
+            )}
             <Suspense key={`${tab}-${view}`} fallback={<PageSkeleton />}>{content()}</Suspense>
         </>
     );
@@ -167,7 +185,10 @@ const Page = ({ scope, reloadScope, traitState }) => {
 export default function StudentGrowthPage() {
     const { i18n } = useGrowthText();
     const academicYear = useSelector(selectCurrentAcademicYear);
-    const loadScope = useCallback((signal) => studentGrowthApi.scope(academicYear, signal), [academicYear]);
+    const teacherId = useSearchParams()[0].get('teacherId') || '';
+    const loadScope = useCallback((signal) => studentGrowthApi.scope({
+        ...(academicYear ? { academicYear } : {}), ...(teacherId ? { teacherId } : {})
+    }, signal), [academicYear, teacherId]);
     const loadTraits = useCallback((signal) => studentGrowthApi.traits(signal), []);
     const scope = useGrowth(loadScope);
     const traitState = useGrowth(loadTraits);

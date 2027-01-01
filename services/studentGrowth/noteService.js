@@ -50,6 +50,8 @@ const noteDto = (row, user) => ({
     classId: toId(row.class),
     author: fullName(row.teacher),
     isMine: toId(row.teacher) === toId(user),
+    // Words the AI sorted are kept as they were; the note can only be deleted.
+    canReword: row.source !== 'ai_classified',
     problem: null
 });
 

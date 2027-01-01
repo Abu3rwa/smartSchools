@@ -3,6 +3,7 @@ const MOVED_PATHS = {
     '/portal/practice/sb-results': '/portal/my-results',
     '/portal/behavior': '/portal/student-growth',
     '/portal/plp/logger': '/portal/student-growth',
+    '/portal/plp/records': '/portal/student-growth',
     // Students still have this page, so it moves only for people who lost it.
     '/portal/plp': '/portal/student-growth'
 };

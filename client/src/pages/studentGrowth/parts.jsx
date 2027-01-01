@@ -1,5 +1,8 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
-    HiOutlineAcademicCap, HiOutlineExclamationTriangle, HiOutlineEye, HiOutlineFaceSmile, HiOutlineLightBulb, HiOutlineStar
+    HiOutlineAcademicCap, HiOutlineEllipsisHorizontal, HiOutlineExclamationTriangle, HiOutlineEye, HiOutlineFaceSmile, HiOutlineLightBulb, HiOutlineStar,
+    HiOutlineXMark
 } from 'react-icons/hi2';
 import { errorText, useGrowthText } from './growthHooks';
 import { initials } from './utils/growthRules';
@@ -61,6 +64,81 @@ export const Choices = ({ label, options, value, onPick, tone = '' }) => (
         ))}
     </div>
 );
+
+/**
+ * A short list of actions behind one button. Escape, a click outside and
+ * leaving with Tab close it. `items` may hold empty places.
+ */
+export const MoreMenu = ({ label, text = '', items }) => {
+    const [open, setOpen] = useState(false);
+    const box = useRef(null);
+    const opener = useRef(null);
+    const id = useId();
+    const shown = items.filter(Boolean);
+    useEffect(() => {
+        if (!open) return undefined;
+        const outside = (event) => { if (!box.current?.contains(event.target)) setOpen(false); };
+        document.addEventListener('pointerdown', outside);
+        return () => document.removeEventListener('pointerdown', outside);
+    }, [open]);
+    if (!shown.length) return null;
+    return (
+        <div
+            className="sg-menu"
+            ref={box}
+            onBlur={(event) => { if (event.relatedTarget && !box.current.contains(event.relatedTarget)) setOpen(false); }}
+            onKeyDown={(event) => { if (event.key === 'Escape' && open) { setOpen(false); opener.current.focus(); } }}
+        >
+            <button ref={opener} type="button" className={`sg-button${text ? '' : ' is-icon'}`} aria-label={label} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+                <HiOutlineEllipsisHorizontal size={20} aria-hidden="true" />{text}
+            </button>
+            {open && (
+                <ul id={id}>
+                    {shown.map(({ key, text: words, to, onClick, danger, disabled }) => (
+                        <li key={key}>
+                            {to
+                                ? <Link to={to} onClick={() => setOpen(false)}>{words}</Link>
+                                : <button type="button" className={danger ? 'is-danger' : undefined} disabled={disabled} onClick={() => { setOpen(false); opener.current.focus(); onClick(); }}>{words}</button>}
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+};
+
+export const Dialog = ({ title, onClose, children, wide = false }) => {
+    const { t } = useGrowthText();
+    const box = useRef(null);
+    const id = useId();
+    useEffect(() => {
+        const element = box.current;
+        element.showModal();
+        return () => element.close();
+    }, []);
+    return (
+        <dialog ref={box} className={`sg-dialog${wide ? ' is-wide' : ''}`} aria-labelledby={id} onCancel={(event) => { event.preventDefault(); onClose(); }}>
+            <header className="sg-between">
+                <h2 id={id}>{title}</h2>
+                <button type="button" className="sg-button is-icon is-plain" aria-label={t('close')} onClick={onClose}><HiOutlineXMark size={22} aria-hidden="true" /></button>
+            </header>
+            {children}
+        </dialog>
+    );
+};
+
+/** A label, its field and, when the words need it, who reads them. */
+export const Field = ({ label, hint, long = false, ...field }) => {
+    const id = useId();
+    const Box = long ? 'textarea' : 'input';
+    return (
+        <div className="sg-field">
+            <label className="sg-label" htmlFor={id}>{label}</label>
+            <Box id={id} className="sg-input" dir="auto" aria-describedby={hint ? `${id}-hint` : undefined} {...(long ? { rows: 3 } : {})} {...field} />
+            {hint && <p id={`${id}-hint`} className="sg-small">{hint}</p>}
+        </div>
+    );
+};
 
 /** Loading, failed and empty in one place; the children show once there is data. */
 export const Loaded = ({ state, empty, children }) => {

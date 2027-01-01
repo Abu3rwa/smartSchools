@@ -23,7 +23,8 @@ const DONE_TASKS = new Set(['completed', 'reviewed']);
 const UNSENT_TASKS = ['assigned', 'in_progress', 'needs_revision'];
 
 const GOAL_FIELDS = 'plpRecord goalType title description successCriteria linkedTraitCodes linkedSubjectId linkedStandardIds '
-    + 'targetDate checkInDate lastReviewedAt reviewOutcome reviewNote status createdAt milestones';
+    + 'targetDate checkInDate lastReviewedAt reviewOutcome reviewNote status createdAt milestones baselineNote '
+    + 'teacherProgressNote linkedPractice';
 
 export const taskDto = (task, now = new Date()) => ({
     id: toId(task),
@@ -35,6 +36,8 @@ export const taskDto = (task, now = new Date()) => ({
     dueAt: task.dueDate || null,
     studentNote: [task.studentCompletionNote, task.studentComment].filter(Boolean).join('\n'),
     feedback: task.teacherFeedback || '',
+    followUp: task.teacherFollowUpAction || '',
+    noticeFailed: task.notificationStatus === 'failed',
     updatedAt: task.updatedAt
 });
 
@@ -108,6 +111,17 @@ export const loadGoals = async ({ req, scope, classes, studentId = '', statuses 
             subject: goal.linkedSubjectId ? { id: toId(goal.linkedSubjectId), name: goal.linkedSubjectId.name || '' } : null,
             skill: standardId ? { id: standardId, name: skills.get(standardId) || '' } : null,
             check: checkOf(goal, now),
+            startingPoint: goal.baselineNote || '',
+            progressNote: goal.teacherProgressNote || '',
+            targetDate: goal.targetDate || null,
+            checkInDate: goal.checkInDate || null,
+            milestones: (goal.milestones || []).map(({ title, status, targetDate, completedAt }) => ({
+                title, status, targetDate: targetDate || null, completedAt: completedAt || null
+            })),
+            review: goal.lastReviewedAt
+                ? { at: goal.lastReviewedAt, outcome: goal.reviewOutcome || '', note: goal.reviewNote || '' }
+                : null,
+            practice: goal.linkedPractice || [],
             createdAt: goal.createdAt,
             tasks: own,
             tasksDone: own.filter((task) => task.done).length

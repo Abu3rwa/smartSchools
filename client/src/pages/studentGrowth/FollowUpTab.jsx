@@ -171,7 +171,7 @@ export default function FollowUpTab({ classId, traits, studentLink, onCount }) {
                                             <div className="sg-step"><p>{t(`next.${row.step}`)}</p>{row.step !== 'read' && <Due at={row.at} />}</div>
                                             <div className="sg-row sg-acts">
                                                 <Link className="sg-button is-main" to={goalLink(row)}>{t(row.step === 'check' ? 'follow.openGoal' : 'follow.openTask')}</Link>
-                                                {row.step === 'late' && <Link className="sg-button" to={`/portal/plp/records/${row.recordId}`}>{t('messageFamily')}</Link>}
+                                                {row.step === 'late' && <Link className="sg-button" to={studentLink(row.studentId, `&view=record&record=${row.recordId}&open=email`, row.classId)}>{t('messageFamily')}</Link>}
                                             </div>
                                         </li>
                                     ))}

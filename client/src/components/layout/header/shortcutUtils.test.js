@@ -21,7 +21,7 @@ test('a page the user cannot open is still left out', () => {
 });
 
 test('old Behavior, PLP and Observation Log shortcuts give staff one Student growth shortcut', () => {
-    const saved = { rawPaths: ['/portal/behavior', '/portal/plp', '/portal/plp/logger'], maxShortcuts: 5 };
+    const saved = { rawPaths: ['/portal/behavior', '/portal/plp', '/portal/plp/logger', '/portal/plp/records'], maxShortcuts: 5 };
     assert.deepEqual(
         normalizeShortcutPaths({ ...saved, availablePaths: new Set(['/portal/student-growth']) }),
         ['/portal/student-growth'],

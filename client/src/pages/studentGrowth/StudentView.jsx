@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { HiOutlineArrowLeft, HiOutlineClock, HiOutlineFlag, HiOutlinePlus, HiOutlineUsers } from 'react-icons/hi2';
 import { studentGrowthApi } from '../../api/studentGrowthApi';
 import supportService from '../../services/supportService';
-import { useCanAskSupport, useDates, useGrowth, useGrowthText, useNoteLine, usePatternText } from './growthHooks';
+import { useCanAskSupport, useDates, useGrowth, useGrowthText, useNoteLine, usePatternText, useRun } from './growthHooks';
 import AskSupport from './AskSupport';
+import { Buttons } from './GoalForms';
 import GoalsView from './GoalsView';
-import { Avatar, GoalTag, KindIcon, Loaded, Picker, Progress } from './parts';
-import { KINDS, classText, timeline } from './utils/growthRules';
+import RecordView from './RecordView';
+import { Avatar, Field, GoalTag, KindIcon, Loaded, MoreMenu, Picker, Progress } from './parts';
+import { GROWTH_PATH, KINDS, classText, timeline } from './utils/growthRules';
 
 const Side = ({ id, icon, title, children }) => (
     <section className="sg-card is-small" aria-labelledby={id}><h2 id={id}>{icon}{title}</h2>{children}</section>
@@ -49,14 +51,87 @@ const Support = ({ classId, student, note }) => {
     );
 };
 
-const Everything = ({ data, classId, show, goalsLink }) => {
+const NoteEditor = ({ note, traits, busy, onSave, onCancel }) => {
+    const { t } = useGrowthText();
+    const [text, setText] = useState(note.text);
+    const [traitId, setTraitId] = useState(note.trait?.id || '');
+    const [readers, setReaders] = useState(note.visibility);
+    // A trait that is no longer used stays on its old note until it is changed.
+    const choices = traits.map((row) => [row._id, row.name]);
+    if (note.trait && !choices.some(([id]) => id === note.trait.id)) choices.push([note.trait.id, note.trait.name]);
+    const save = (event) => {
+        event.preventDefault();
+        onSave({
+            ...(text.trim() === note.text ? {} : { note: text.trim() }),
+            ...(traitId === (note.trait?.id || '') ? {} : { traitId: traitId || null }),
+            ...(readers === note.visibility ? {} : { visibility: readers })
+        });
+    };
+    return (
+        <form className="sg-edit" aria-label={t('student.editNote')} onSubmit={save}>
+            <Field long label={t('write.note')} value={text} maxLength={1000} required autoFocus onChange={(event) => setText(event.target.value)} />
+            <div className="sg-row">
+                <Picker label={t('columns.trait')} value={traitId} onChange={setTraitId} options={[...choices, ['', t('write.noTrait')]]} />
+                {note.kind !== 'problem' && <Picker label={t('write.readers')} value={readers} onChange={setReaders} options={['staff', 'family'].map((key) => [key, t(`readers.${key}`)])} />}
+            </div>
+            <Buttons busy={busy} onCancel={onCancel} />
+        </form>
+    );
+};
+
+/** One note, with its changes for the homeroom teacher. Behavior keeps its own records. */
+const Note = ({ row: { note, at }, traits, canChange, isClosed, reload }) => {
     const { t } = useGrowthText();
     const { day, time } = useDates();
     const line = useNoteLine();
+    const { busy, error, run } = useRun();
+    const [editing, setEditing] = useState(false);
+    const act = async (action) => { if (await run(action)) { setEditing(false); reload(); } };
+    const isBehavior = !note.id.startsWith('note:');
+    const removeNote = () => {
+        if (window.confirm(t('student.deleteNoteAsk'))) act(() => studentGrowthApi.deleteNote(note.noteId));
+    };
+    const items = isBehavior
+        ? [{ key: 'behavior', text: t('student.inBehavior'), to: `${GROWTH_PATH}?tab=follow-up&view=records` }]
+        : [
+            canChange && !isClosed && note.canReword && { key: 'edit', text: t('edit'), onClick: () => setEditing(true) },
+            canChange && !isClosed && { key: 'delete', text: t('delete'), danger: true, onClick: removeNote }
+        ];
+    return (
+        <li>
+            <span className={`sg-dot is-${note.kind}`}><KindIcon kind={note.kind} /></span>
+            <div>
+                <div className="sg-between is-top">
+                    <strong className={`sg-ink-${note.kind}`}>{t(`kinds.${note.kind}`)}</strong>
+                    <span className="sg-small">{day(at)}{t('comma')}{time(at)}</span>
+                </div>
+                {editing
+                    ? <NoteEditor note={note} traits={traits} busy={busy} onCancel={() => setEditing(false)}
+                        onSave={(change) => (Object.keys(change).length ? act(() => studentGrowthApi.updateNote(note.noteId, change)) : setEditing(false))} />
+                    : (
+                        <div className="sg-task-line">
+                            <div>
+                                <p dir="auto">{note.text || t('noText')}</p>
+                                <p className="sg-small">{[line(note), note.author].filter(Boolean).join('. ')}</p>
+                            </div>
+                            <MoreMenu label={t('student.noteMore', { kind: t(`kinds.${note.kind}`), date: day(at) })} items={items} />
+                        </div>
+                    )}
+                {error && <p role="alert" className="sg-error">{error}</p>}
+                {note.originalText && <details className="sg-details"><summary>{t('student.ownWords')}</summary><p dir="auto">{note.originalText}</p></details>}
+            </div>
+        </li>
+    );
+};
+
+const Everything = ({ data, classId, show, goalsLink, traits, canChange, reload }) => {
+    const { t } = useGrowthText();
+    const { day } = useDates();
     const patternText = usePatternText();
     const [filter, setFilter] = useState(KINDS.includes(show) ? show : 'all');
     const rows = timeline(data.notes, data.goals, filter, data.familyNoteIds);
-    const now = data.goals.filter((row) => row.status !== 'completed');
+    const now = data.goals.filter((row) => row.status === 'active');
+    const closed = new Set(data.records.filter((row) => row.status === 'locked').map((row) => row.id));
     const family = data.familyNoteIds.length;
     return (
         <>
@@ -83,20 +158,7 @@ const Everything = ({ data, classId, show, goalsLink }) => {
                                     </div>
                                 </li>
                             ) : (
-                                <li key={row.id}>
-                                    <span className={`sg-dot is-${row.note.kind}`}><KindIcon kind={row.note.kind} /></span>
-                                    <div>
-                                        <div className="sg-between is-top">
-                                            <strong className={`sg-ink-${row.note.kind}`}>{t(`kinds.${row.note.kind}`)}</strong>
-                                            <span className="sg-small">{day(row.at)}{t('comma')}{time(row.at)}</span>
-                                        </div>
-                                        <p dir="auto">{row.note.text || t('noText')}</p>
-                                        <p className="sg-small">{[line(row.note), row.note.author].filter(Boolean).join('. ')}</p>
-                                        {row.note.originalText && (
-                                            <details className="sg-details"><summary>{t('student.ownWords')}</summary><p dir="auto">{row.note.originalText}</p></details>
-                                        )}
-                                    </div>
-                                </li>
+                                <Note key={row.id} row={row} traits={traits} canChange={canChange} isClosed={closed.has(row.note.recordId)} reload={reload} />
                             )))}
                         </ul>
                     )}
@@ -125,9 +187,10 @@ const Everything = ({ data, classId, show, goalsLink }) => {
     );
 };
 
-export default function StudentView({ scope, classes, studentId, view, show, goalId, traits, studentLink, writeLink, backLink, onClass }) {
+export default function StudentView({ scope, classes, studentId, view, show, goalId, taskId, recordId, opensEmail, traits, studentLink, writeLink, backLink, onClass }) {
     const { t } = useGrowthText();
     const patternText = usePatternText();
+    const navigate = useNavigate();
     const load = useCallback((signal) => studentGrowthApi.student(studentId, signal), [studentId]);
     const page = useGrowth(load);
     const classId = page.data?.classroom?.id;
@@ -146,16 +209,21 @@ export default function StudentView({ scope, classes, studentId, view, show, goa
                             </div>
                             <div className="sg-row">
                                 <nav className="sg-row is-tight" aria-label={data.student.name}>
-                                    {['everything', 'goals', 'support'].map((key) => (
+                                    {['everything', 'goals', ...(classroom.level === 'full' ? ['record'] : []), 'support'].map((key) => (
                                         <Link key={key} className="sg-chip is-round" aria-current={view === key ? 'page' : undefined} to={studentLink(studentId, `&view=${key}`)}>{t(`views.${key}`)}</Link>
                                     ))}
                                 </nav>
                                 {(scope.canWritePlp || scope.canManageBehavior) && <Link className="sg-button is-main" to={writeLink}><HiOutlinePlus size={18} aria-hidden="true" />{t('student.newNote')}</Link>}
                             </div>
                         </div>
-                        {view === 'goals' && <GoalsView scope={scope} classroom={classroom} data={data} traits={traits} openedGoalId={goalId} reload={page.reload} />}
+                        {view === 'goals' && <GoalsView scope={scope} classroom={classroom} data={data} traits={traits} openedGoalId={goalId} openedTaskId={taskId} reload={page.reload} />}
+                        {view === 'record' && classroom.level === 'full' && (
+                            <RecordView key={recordId} scope={scope} classroom={classroom} data={data} traits={traits} pickedId={recordId} opensEmail={opensEmail}
+                                onPick={(id) => navigate(studentLink(studentId, `&view=record${id ? `&record=${id}` : ''}`), { replace: true })} reload={page.reload} />
+                        )}
                         {view === 'support' && <Support classId={classroom.id} student={data.student} note={data.pattern ? patternText(data.pattern) : ''} />}
-                        {view === 'everything' && <Everything key={show} data={data} classId={classroom.id} show={show} goalsLink={studentLink(studentId, '&view=goals')} />}
+                        {view === 'everything' && <Everything key={show} data={data} classId={classroom.id} show={show} goalsLink={studentLink(studentId, '&view=goals')}
+                            traits={traits} canChange={scope.canWritePlp && classroom.level === 'full'} reload={page.reload} />}
                     </>
                 );
             }}

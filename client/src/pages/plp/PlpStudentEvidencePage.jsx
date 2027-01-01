@@ -53,7 +53,7 @@ export default function PlpStudentEvidencePage() {
         <div className="plp-page">
             <div className="plp-header">
                 <div>
-                    <Link to="/portal/plp/records" className="btn btn-secondary btn-sm">Back to Classboard</Link>
+                    <Link to={`/portal/student-growth?tab=students&student=${studentId}`} className="btn btn-secondary btn-sm">Back to student</Link>
                     <h1>{student ? `${student.firstName || ''} ${student.lastName || ''}`.trim() : 'Student Evidence History'}</h1>
                     <p style={{ margin: 0, color: 'var(--text-muted)' }}>All recorded PLP evidence across periods.</p>
                 </div>

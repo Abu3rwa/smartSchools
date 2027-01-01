@@ -228,7 +228,8 @@ const runPipeline = (rows, pipeline) => pipeline.reduce((current, stage) => {
     throw new Error(`memoryDb: unsupported stage ${operator}`);
 }, rows.map(plain));
 
-export const createMemoryDb = (models) => {
+/** `populate: true` follows refs on lean reads, for pages that show names. */
+export const createMemoryDb = (models, { populate: follows = false } = {}) => {
     const stores = new Map(models.map((model) => [model.modelName, []]));
     const rowsOf = (model) => stores.get(model.modelName);
     const checkUnique = (model, candidate) => {
@@ -273,15 +274,28 @@ export const createMemoryDb = (models) => {
         };
         return doc;
     };
+    const populated = (model, row, paths) => paths.reduce((current, [path, spec]) => {
+        const schemaPath = model.schema.path(path);
+        const ref = schemaPath?.options?.ref || schemaPath?.caster?.options?.ref || schemaPath?.embeddedSchemaType?.options?.ref;
+        const found = (value) => {
+            const target = (stores.get(ref) || []).find((entry) => value && String(entry._id) === String(value));
+            return target ? project(plain(target), spec) : null;
+        };
+        const value = current[path];
+        return { ...current, [path]: Array.isArray(value) ? value.map(found).filter(Boolean) : found(value) };
+    }, row);
     const queryFor = (model, resolveRows, { single = false } = {}) => {
-        const state = { lean: false };
+        const state = { lean: false, populate: [] };
         const query = {
             // A second select adds to the first, as in Mongoose.
             select: (spec) => { state.select = state.select ? `${fieldNames(state.select)} ${fieldNames(spec)}` : spec; return query; },
             sort: (spec) => { state.sort = spec; return query; },
             limit: (count) => { state.limit = count; return query; },
             skip: (count) => { state.skip = count; return query; },
-            populate: () => query, session: () => query, setOptions: () => query,
+            populate: (path, spec) => { if (follows) state.populate.push([path, spec]); return query; },
+            session: () => query, setOptions: () => query,
+            distinct: async (path) => [...new Map((await resolveRows()).flatMap((row) => valuesAt(row, path))
+                .filter((value) => value !== undefined && value !== null && !Array.isArray(value)).map((value) => [String(value), value])).values()],
             lean: () => { state.lean = true; return query; },
             exec: async () => {
                 let rows = await resolveRows();
@@ -289,7 +303,7 @@ export const createMemoryDb = (models) => {
                 if (state.skip) rows = rows.slice(state.skip);
                 if (state.limit) rows = rows.slice(0, state.limit);
                 if (single) rows = rows.slice(0, 1);
-                const out = rows.map((row) => (state.lean ? project(plain(row), state.select) : hydrate(model, row)));
+                const out = rows.map((row) => (state.lean ? populated(model, project(plain(row), state.select), state.populate) : hydrate(model, row)));
                 return single ? out[0] || null : out;
             },
             then: (resolve, reject) => query.exec().then(resolve, reject),

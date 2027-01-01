@@ -3,6 +3,7 @@ import Student from '../../models/Student.js';
 import { toEntryDto } from '../behavior/teacherBehaviorService.js';
 import { goalWork, loadGoals } from './goalService.js';
 import { classStudents, fullName, listNotes, loadBehaviorEvents, startOfMonth } from './noteService.js';
+import { listStudentRecords } from './recordService.js';
 import { classesFor, getGrowthScope, growthError, requireClass } from './scopeService.js';
 
 const toId = (value) => (value ? String(value._id || value) : '');
@@ -156,9 +157,9 @@ export const getStudentPage = async ({ req, studentId }) => {
         .select('firstName lastName studentId currentClass status').lean();
     if (!student) throw growthError(404, 'Student not found.', 'STUDENT_NOT_FOUND');
     const { scope, classroom } = await requireClass(req, toId(student.currentClass));
-    const [notes, goals, recent] = await Promise.all([
+    const [notes, goals, recent, records] = await Promise.all([
         listNotes({ req, classId: classroom.id, studentId, limit: 200 }),
-        loadGoals({ req, scope, classes: [classroom], studentId, statuses: ['active', 'completed', 'carried_forward'] }),
+        loadGoals({ req, scope, classes: [classroom], studentId, statuses: ['active', 'completed', 'carried_forward', 'archived'] }),
         loadBehaviorEvents({
             req,
             scope,
@@ -166,7 +167,8 @@ export const getStudentPage = async ({ req, studentId }) => {
             studentId,
             match: { incidentDate: { $gte: new Date(Date.now() - PATTERN_DAYS * DAY_MS) }, incidentType: { $ne: 'positive' } },
             limit: 100
-        })
+        }),
+        classroom.level === 'full' ? listStudentRecords({ req, studentId }) : []
     ]);
     const family = notes.filter((note) => note.id.startsWith('note:') && !note.needsCheck && note.visibility === 'family');
     const evidenceFor = (goal) => {
@@ -178,7 +180,8 @@ export const getStudentPage = async ({ req, studentId }) => {
         classroom,
         counts: countKinds(notes),
         notes,
-        familyNoteIds: family.map((note) => note.id),
+        familyNoteIds: family.map((note) => note.noteId),
+        records,
         goals: goals.map((goal) => (goal.kind === 'character' ? { ...goal, noteCount: evidenceFor(goal) } : goal)),
         pattern: findPatterns(recent.items.filter((row) => row.student).map(eventRow))[0] || null
     };

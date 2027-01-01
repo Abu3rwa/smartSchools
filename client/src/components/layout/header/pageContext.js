@@ -67,7 +67,6 @@ const PAGE_CATALOG = [
     { path: "/portal/parent/timetable", labelKey: "parentTimetable", section: "operations" },
     { path: "/portal/parent/updates", labelKey: "parentUpdates", section: "communication" },
     { path: "/portal/plp", labelKey: "plp", section: "support" },
-    { path: "/portal/plp/records", labelKey: "plp", section: "support" },
     { path: "/portal/practice", labelKey: "myWork", section: "assessment" },
     { path: "/portal/reading", labelKey: "reading", section: "teaching" },
     { path: "/portal/reading/assignments", labelKey: "readingResults", section: "teaching" },

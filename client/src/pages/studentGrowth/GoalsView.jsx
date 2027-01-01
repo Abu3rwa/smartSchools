@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { HiOutlineCheck, HiOutlinePlus } from 'react-icons/hi2';
+import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import { HiOutlinePlus } from 'react-icons/hi2';
 import { studentGrowthApi } from '../../api/studentGrowthApi';
-import { errorText, useDates, useGrowth, useGrowthText } from './growthHooks';
-import { GoalTag, Picker, Progress } from './parts';
-import { canEditGoal, dayInput, daysFromNow, endOfDay, firstTasks, newKey, taskState } from './utils/growthRules';
+import { errorText, useGrowth, useGrowthText } from './growthHooks';
+import ActivityIdeas from './ActivityIdeas';
+import GoalCard from './GoalCard';
+import { Picker } from './parts';
+import { GOAL_GROUPS, dayInput, daysFromNow, endOfDay, firstTasks, groupOfGoal, newKey } from './utils/growthRules';
 
 const useSkills = (classroom, subjectId) => {
     const load = useCallback((signal) => (subjectId
@@ -130,115 +131,18 @@ const Suggestion = ({ classroom, student, onGiven }) => {
     );
 };
 
-const TaskRow = ({ task, canEdit, run }) => {
-    const { t } = useGrowthText();
-    const { day } = useDates();
-    const [feedback, setFeedback] = useState('');
-    const state = taskState(task);
-    return (
-        <li>
-            <div className="sg-between is-top">
-                <span dir="auto">{task.title}</span>
-                <span className={`sg-pill is-${state}`}>{t(`taskStates.${state}`)}</span>
-            </div>
-            {!task.done && task.dueAt && <p className="sg-small">{t('due.by', { date: day(task.dueAt) })}</p>}
-            {state === 'sent' && (
-                <div className="sg-sent">
-                    <p dir="auto">{task.studentNote ? t('goals.wrote', { text: task.studentNote }) : t('goals.sentNoNote')}</p>
-                    {canEdit && (
-                        <>
-                            <input className="sg-input" maxLength={500} aria-label={t('goals.feedback')} placeholder={t('goals.feedback')} value={feedback} onChange={(event) => setFeedback(event.target.value)} />
-                            <div className="sg-row">
-                                <button type="button" className="sg-button is-main" onClick={() => run(() => studentGrowthApi.reviewTask(task.id, { status: 'completed', teacherFeedback: feedback }))}>
-                                    <HiOutlineCheck size={18} aria-hidden="true" />{t('goals.accept')}
-                                </button>
-                                <button type="button" className="sg-button" onClick={() => run(() => studentGrowthApi.reviewTask(task.id, { status: 'needs_revision', teacherFeedback: feedback }))}>{t('taskStates.again')}</button>
-                            </div>
-                        </>
-                    )}
-                </div>
-            )}
-        </li>
-    );
-};
-
-const GoalCard = ({ goal, level, canEdit, isOpened, reload }) => {
-    const { t } = useGrowthText();
-    const { day } = useDates();
-    const [draft, setDraft] = useState('');
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
-    const card = useRef(null);
-    useEffect(() => { if (isOpened) card.current?.scrollIntoView({ block: 'center' }); }, [isOpened]);
-    const met = goal.status === 'completed';
-    const run = async (action) => {
-        if (busy) return;
-        setBusy(true);
-        setError('');
-        try {
-            await action();
-            setDraft('');
-            reload();
-        } catch (failure) {
-            setError(errorText(failure, t));
-        } finally {
-            setBusy(false);
-        }
-    };
-    const about = goal.kind === 'character'
-        ? goal.traits.map((row) => row.name).join(t('comma'))
-        : [goal.subject?.name, goal.skill?.name].filter(Boolean).join(': ');
-    const seen = goal.kind === 'character'
-        ? (goal.traits.length ? t('goals.noteCount', { count: goal.noteCount || 0 }) : '')
-        : (goal.skill && level ? t('goals.classWork', { level: t(`levels.${level.status || 'none'}`) }) : '');
-    return (
-        <section ref={card} className={`sg-card sg-goal is-${goal.kind}${isOpened ? ' is-opened' : ''}`} aria-label={goal.title} aria-busy={busy}>
-            <div className="sg-row is-tight"><GoalTag kind={goal.kind} /><span className="sg-muted" dir="auto">{about}</span></div>
-            <h3 dir="auto">{goal.title}</h3>
-            {seen && <p>{seen}</p>}
-            <Progress done={goal.tasksDone} total={goal.tasks.length} />
-            {goal.tasks.length > 0 && <ul className="sg-tasks">{goal.tasks.map((task) => <TaskRow key={task.id} task={task} canEdit={canEdit && !busy} run={run} />)}</ul>}
-            {canEdit && !met && (
-                <form className="sg-row" onSubmit={(event) => { event.preventDefault(); if (draft.trim()) run(() => studentGrowthApi.addTask(goal.id, { title: draft.trim() })); }}>
-                    <input className="sg-input sg-grow" maxLength={200} aria-label={t('goals.newTask')} placeholder={t('goals.newTask')} value={draft} onChange={(event) => setDraft(event.target.value)} />
-                    <button type="submit" className="sg-button" disabled={busy || !draft.trim()}><HiOutlinePlus size={18} aria-hidden="true" />{t('add')}</button>
-                </form>
-            )}
-            {error && <p role="alert" className="sg-error">{error}</p>}
-            <div className="sg-goal-end">
-                <span className={goal.check?.due && !met ? 'sg-late' : 'sg-muted'}>{met ? t('goals.met') : goal.check?.at ? t('goals.checkBy', { date: day(goal.check.at) }) : t('goals.noCheck')}</span>
-                <span className="sg-row">
-                    <Link className="sg-link" to={`/portal/plp/records/${goal.recordId}?goalId=${goal.id}`}>{t('goals.more')}</Link>
-                    {canEdit && (
-                        <>
-                            <button type="button" className="sg-button" disabled={busy}
-                                onClick={() => run(() => studentGrowthApi.reviewGoal(goal.id, { outcome: 'continue', checkInDate: endOfDay(daysFromNow(14)) }))}>{t(met ? 'goals.reopen' : 'goals.keep')}</button>
-                            {!met && (
-                                <button type="button" className="sg-button is-main" disabled={busy} onClick={() => run(() => studentGrowthApi.reviewGoal(goal.id, { outcome: 'complete' }))}>
-                                    <HiOutlineCheck size={18} aria-hidden="true" />{t('goals.met')}
-                                </button>
-                            )}
-                        </>
-                    )}
-                </span>
-            </div>
-            {goal.recordStatus !== 'in_progress' && <p className="sg-small">{t('goals.closed')}</p>}
-        </section>
-    );
-};
-
-export default function GoalsView({ scope, classroom, data, traits, openedGoalId, reload }) {
+export default function GoalsView({ scope, classroom, data, traits, openedGoalId, openedTaskId, reload }) {
     const { t } = useGrowthText();
     const opened = data.goals.find((row) => row.id === openedGoalId);
     const [kind, setKind] = useState('all');
-    const [state, setState] = useState(opened?.status === 'completed' ? 'met' : 'now');
+    const [state, setState] = useState(opened ? groupOfGoal(opened) : 'now');
     const [adding, setAdding] = useState(false);
     const hasSkill = data.goals.some((row) => row.kind === 'academic' && row.skill);
     const loadLevels = useCallback((signal) => (hasSkill
         ? studentGrowthApi.goalLevels(data.student.id, classroom.id, signal) : Promise.resolve({})), [hasSkill, data.student.id, classroom.id]);
     const levels = useGrowth(loadLevels).data || {};
     const goals = useMemo(() => data.goals.filter((row) => (kind === 'all' || row.kind === kind)
-        && (row.status === 'completed') === (state === 'met')), [data.goals, kind, state]);
+        && groupOfGoal(row) === state), [data.goals, kind, state]);
     const canGive = scope.canWritePlp && (classroom.level === 'full' || classroom.subjects.length > 0);
     const given = () => { setAdding(false); setKind('all'); setState('now'); reload(); };
 
@@ -247,7 +151,7 @@ export default function GoalsView({ scope, classroom, data, traits, openedGoalId
             <div className="sg-between">
                 <div className="sg-row" role="group" aria-label={t('filters')}>
                     <Picker label={t('goals.kind')} value={kind} onChange={setKind} options={[['all', t('goals.all')], ['character', t('goalKinds.character')], ['academic', t('goalKinds.academic')]]} />
-                    <Picker label={t('goals.status')} value={state} onChange={setState} options={[['now', t('goals.now')], ['met', t('goals.metList')]]} />
+                    <Picker label={t('goals.status')} value={state} onChange={setState} options={Object.keys(GOAL_GROUPS).map((key) => [key, t(`goals.groups.${key}`, { count: data.goals.filter((row) => groupOfGoal(row) === key).length })])} />
                 </div>
                 {canGive && <button type="button" className="sg-button" aria-expanded={adding} onClick={() => setAdding(!adding)}><HiOutlinePlus size={18} aria-hidden="true" />{t('goals.new')}</button>}
             </div>
@@ -260,10 +164,12 @@ export default function GoalsView({ scope, classroom, data, traits, openedGoalId
                 : (
                     <div className="sg-goals">
                         {goals.map((goal) => (
-                            <GoalCard key={goal.id} goal={goal} level={goal.skill && levels[goal.skill.id]} canEdit={canEditGoal(scope, classroom, goal)} isOpened={goal.id === openedGoalId} reload={reload} />
+                            <GoalCard key={goal.id} goal={goal} level={goal.skill && levels[goal.skill.id]} scope={scope} classroom={classroom}
+                                isOpened={goal.id === openedGoalId} openedTaskId={goal.id === openedGoalId ? openedTaskId : ''} reload={reload} />
                         ))}
                     </div>
                 )}
+            {classroom.level === 'full' && data.records.length > 0 && <ActivityIdeas scope={scope} classroom={classroom} data={data} traits={traits} reload={reload} />}
         </>
     );
 }

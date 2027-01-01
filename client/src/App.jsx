@@ -222,8 +222,8 @@ const HRSettingsPage = lazy(() => import("./pages/hr/HRSettingsPage"));
 // PLP – Character Development
 const PlpHubPage = lazy(() => import("./pages/plp/PlpHubPage"));
 const StudentGrowthPage = lazy(() => import("./pages/studentGrowth/StudentGrowthPage"));
-const PlpTeacherClassboardPage = lazy(() => import("./pages/plp/PlpTeacherClassboardPage"));
-const PlpRecordDetailPage = lazy(() => import("./pages/plp/PlpRecordDetailPage"));
+const OldRecordPage = lazy(() => import("./pages/studentGrowth/OldRecordPage"));
+const OldRecordsPage = lazy(() => import("./pages/studentGrowth/OldRecordsPage"));
 const PlpStudentEvidencePage = lazy(() => import("./pages/plp/PlpStudentEvidencePage"));
 
 const RouteLoadingFallback = ({ label }) => (
@@ -2037,7 +2037,7 @@ function App() {
               path="plp/records"
               element={
                 <RoleRoute roles={["admin", "teacher", "department_principal"]}>
-                  <PlpTeacherClassboardPage />
+                  <OldRecordsPage />
                 </RoleRoute>
               }
             />
@@ -2045,7 +2045,7 @@ function App() {
               path="plp/records/:id"
               element={
                 <RoleRoute roles={["admin", "teacher", "department_principal"]}>
-                  <PlpRecordDetailPage />
+                  <OldRecordPage />
                 </RoleRoute>
               }
             />

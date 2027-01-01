@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { selectUser } from '../../store/slices/authSlice';
@@ -33,12 +33,39 @@ export const errorText = (error, t) => {
     return known || error?.response?.data?.message || t('errors.other');
 };
 
+/** Runs one save at a time and keeps its error. Resolves true when it worked. */
+export const useRun = () => {
+    const { t } = useGrowthText();
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const going = useRef(false);
+    const run = async (action) => {
+        if (going.current) return false;
+        going.current = true;
+        setBusy(true);
+        setError('');
+        try {
+            await action();
+            return true;
+        } catch (failure) {
+            setError(errorText(failure, t));
+            return false;
+        } finally {
+            going.current = false;
+            setBusy(false);
+        }
+    };
+    return { busy, error, setError, run };
+};
+
 export const useDates = () => {
     const { i18n } = useTranslation();
     const language = i18n.language;
     const day = useCallback((value) => new Date(value).toLocaleDateString(language, { day: 'numeric', month: 'long' }), [language]);
     const time = useCallback((value) => new Date(value).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' }), [language]);
-    return { day, time, language };
+    const fullDay = useCallback((value) => new Date(value).toLocaleDateString(language, { day: 'numeric', month: 'long', year: 'numeric' }), [language]);
+    const monthName = useCallback((month) => new Date(2026, month - 1, 1).toLocaleDateString(language, { month: 'long' }), [language]);
+    return { day, time, fullDay, monthName, language };
 };
 
 /** What is written under a note: the problem's facts, or its trait and readers. */
@@ -82,4 +109,14 @@ export const useCanAskSupport = () => {
     const user = useSelector(selectUser);
     const features = useSelector(selectSchoolFeatures);
     return ['admin', 'teacher'].includes(user?.role) && Boolean(features.studentSupport);
+};
+
+/** "Round 2", or the month of a record from before rounds. The year shows only when it is an older one. */
+export const useRecordName = (thisYear = '') => {
+    const { t } = useGrowthText();
+    const { monthName } = useDates();
+    return (row) => {
+        const name = row.round?.title || t('record.month', { month: monthName(row.month) });
+        return thisYear && row.academicYear !== thisYear ? `${name}${t('comma')}${row.academicYear}` : name;
+    };
 };

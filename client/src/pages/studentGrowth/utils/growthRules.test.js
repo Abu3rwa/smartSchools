@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-    canEditGoal, canWriteKind, classLabel, defaultVisibility, dueState, endOfDay, missingPart, newAddress,
-    newKey, openTab, sortTraits, tabsFor, taskState, timeline
+    canEditGoal, canWriteGoal, canWriteKind, classLabel, defaultVisibility, dueState, endOfDay, groupOfGoal,
+    missingPart, newAddress, newKey, openTab, recordAddress, recordTheme, sortTraits, tabsFor, taskChanges, taskState,
+    timeline
 } from './growthRules.js';
 
 const homeroom = { id: 'z', level: 'full', subjects: [] };
@@ -98,4 +99,51 @@ test('class names and save keys', () => {
     assert.equal(classLabel({ name: 'Grade 5', section: 'Z' }), 'Grade 5 Z');
     assert.equal(classLabel({ name: '5-Z', section: 'Z' }), '5-Z');
     assert.match(newKey(), /^[a-zA-Z0-9_-]{16,80}$/);
+});
+
+test('an old record address opens the student, the goal and the task', () => {
+    const place = { studentId: 's', classId: 'c', recordId: 'r', goalId: 'g', isThisYear: true };
+    assert.equal(recordAddress(place), '/portal/student-growth?tab=students&student=s&class=c&view=goals&goal=g');
+    assert.equal(recordAddress(place, 't'), '/portal/student-growth?tab=students&student=s&class=c&view=goals&goal=g&task=t');
+    assert.equal(recordAddress({ ...place, goalId: '' }, 't'), '/portal/student-growth?tab=students&student=s&class=c&view=goals');
+    assert.equal(recordAddress({ ...place, isThisYear: false }), '/portal/student-growth?tab=students&student=s&class=c&view=record&record=r');
+});
+
+test('the old record list opens the students, and keeps the teacher a supervisor chose', () => {
+    assert.equal(newAddress('records'), '/portal/student-growth?tab=students');
+    assert.equal(newAddress('records', '?teacherId=abc&x=1'), '/portal/student-growth?tab=students&teacherId=abc');
+});
+
+test('words and tasks of a goal stay open until its round is locked; a review needs an open round', () => {
+    const scope = { canWritePlp: true };
+    const home = { level: 'full', subjects: [] };
+    const can = (rule) => ['in_progress', 'submitted', 'locked'].map((recordStatus) => rule(scope, home, { recordStatus, kind: 'character' }));
+    assert.deepEqual(can(canWriteGoal), [true, true, false]);
+    assert.deepEqual(can(canEditGoal), [true, false, false]);
+    const subject = { level: 'subject', subjects: [{ id: 'eng' }] };
+    const academic = (id) => ({ recordStatus: 'in_progress', kind: 'academic', subject: { id } });
+    assert.equal(canWriteGoal(scope, subject, academic('eng')), true);
+    assert.equal(canWriteGoal(scope, subject, academic('math')), false);
+    assert.equal(canWriteGoal(scope, subject, { recordStatus: 'in_progress', kind: 'character' }), false);
+    assert.equal(canWriteGoal({ canWritePlp: false }, home, academic('eng')), false);
+});
+
+test('every goal status has its own list', () => {
+    assert.deepEqual(['active', 'completed', 'carried_forward', 'archived'].map((status) => groupOfGoal({ status })), ['now', 'met', 'later', 'away']);
+});
+
+test('a checked task goes through the review, and only what changed is saved', () => {
+    const task = { title: 'Read', instructions: '', dueAt: null, feedback: 'Good', followUp: '', status: 'submitted_by_student' };
+    const form = { title: 'Read', instructions: '', due: '', feedback: 'Good', followUp: '', status: 'submitted_by_student' };
+    assert.deepEqual(taskChanges(task, form), { update: null, review: null });
+    assert.deepEqual(taskChanges(task, { ...form, feedback: 'Great', status: 'completed' }), { update: null, review: { status: 'completed', teacherFeedback: 'Great' } });
+    assert.deepEqual(taskChanges(task, { ...form, title: 'Read more ', feedback: 'Great' }), { update: { title: 'Read more', teacherFeedback: 'Great' }, review: null });
+    assert.deepEqual(taskChanges(task, { ...form, status: 'in_progress' }), { update: { status: 'in_progress' }, review: null });
+});
+
+test('a new record takes the theme of its trait, then of its round', () => {
+    const traits = [{ _id: 'a', themeCode: 'hope' }, { _id: 'b', themeCode: 'wisdom' }];
+    assert.equal(recordTheme({ traitId: 'a', round: { spotlightTraits: ['b'] }, traits }), 'hope');
+    assert.equal(recordTheme({ traitId: '', round: { spotlightTraits: [{ _id: 'b' }] }, traits }), 'wisdom');
+    assert.equal(recordTheme({ traitId: '', round: null, traits }), 'confidence');
 });

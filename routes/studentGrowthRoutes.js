@@ -9,7 +9,8 @@ import { readDraft } from '../services/studentGrowth/draftService.js';
 import { getGoalLevels, getSuggestedGoals, giveGoal } from '../services/studentGrowth/goalService.js';
 import { confirmNote, getWritePage, saveNote } from '../services/studentGrowth/noteService.js';
 import { getClassTable, getFollowUp, getStudentPage } from '../services/studentGrowth/overviewService.js';
-import { getGrowthScope, growthError } from '../services/studentGrowth/scopeService.js';
+import { findRecordPlace } from '../services/studentGrowth/recordService.js';
+import { getGrowthScope, getTeacherScope, growthError } from '../services/studentGrowth/scopeService.js';
 import { validateTeacherBehavior as validate } from '../validators/teacherBehaviorValidators.js';
 import {
     anyClassQuerySchema,
@@ -22,6 +23,9 @@ import {
     noteBodySchema,
     noteParamSchema,
     placesBodySchema,
+    recordParamSchema,
+    recordQuerySchema,
+    scopeQuerySchema,
     studentParamSchema,
     suggestedGoalsQuerySchema
 } from '../validators/studentGrowthValidators.js';
@@ -36,8 +40,8 @@ const respond = (action, status = 200) => asyncHandler(async (req, res) => {
     res.status(status).json({ success: true, data: await action(req) });
 });
 
-router.get('/scope', respond(async (req) => ({
-    ...await getGrowthScope(req), places: await listPlaces(req.schoolId)
+router.get('/scope', validate({ querySchema: scopeQuerySchema }), respond(async (req) => ({
+    ...await (req.query.teacherId ? getTeacherScope(req, req.query.teacherId) : getGrowthScope(req)), places: await listPlaces(req.schoolId)
 })));
 router.get('/write', validate({ querySchema: classQuerySchema }),
     respond((req) => getWritePage({ req, classId: req.query.classId })));
@@ -57,6 +61,10 @@ router.get('/students/:studentId', validate({ paramsSchema: studentParamSchema }
 router.get('/students/:studentId/goal-levels',
     validate({ paramsSchema: studentParamSchema, querySchema: classQuerySchema }),
     respond((req) => getGoalLevels({ req, studentId: req.params.studentId, classId: req.query.classId })));
+
+// Where a PLP record's page is now, for addresses saved before the pages were joined.
+router.get('/records/:recordId', validate({ paramsSchema: recordParamSchema, querySchema: recordQuerySchema }),
+    respond((req) => findRecordPlace({ req, recordId: req.params.recordId, ...req.query })));
 
 router.get('/suggested-goals', validate({ querySchema: suggestedGoalsQuerySchema }),
     respond((req) => getSuggestedGoals({ req, classId: req.query.classId, subjectId: req.query.subjectId })));

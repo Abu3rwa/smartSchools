@@ -1736,6 +1736,8 @@ export const getMyStudentTasks = asyncHandler(async (req, res) => {
     res.json({ success: true, data: tasks.map(toStudentVisibleTask) });
 });
 
+const FINISHED_TASK_STATUSES = ['completed', 'reviewed'];
+
 export const submitTaskByStudent = asyncHandler(async (req, res) => {
     const { taskId } = req.params;
     const { studentCompletionNote, studentComment, completionEvidenceLinks } = req.body;
@@ -1755,6 +1757,14 @@ export const submitTaskByStudent = asyncHandler(async (req, res) => {
     const task = await PlpTask.findOne({ _id: taskId, school: req.user.school, student: studentProfile._id });
     if (!task) {
         return res.status(404).json({ success: false, message: 'Task not found' });
+    }
+    // The teacher has finished with it, so sending it again would open it again.
+    if (FINISHED_TASK_STATUSES.includes(task.status)) {
+        return res.status(409).json({
+            success: false,
+            code: 'TASK_FINISHED',
+            message: 'Your teacher has already checked this task, so you cannot send it again. Ask your teacher if you want to change it.',
+        });
     }
 
     const previousStatus = task.status;

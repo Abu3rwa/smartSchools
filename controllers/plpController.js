@@ -633,7 +633,7 @@ const buildAccessibleRecordsFilter = async ({ user, query }) => {
     }
     if (classId) filter.class = classId;
 
-    const isAdmin = ['admin', 'department_principal'].includes(user.role);
+    const isAdmin = user.role === 'admin';
     const isSupervisor = user.role === 'department_principal';
 
     if (!isAdmin) {
@@ -777,7 +777,7 @@ export const getLeaderboard = asyncHandler(async (req, res) => {
     }
     if (classId) filter.class = classId;
 
-    const isAdmin = ['admin', 'department_principal'].includes(req.user.role);
+    const isAdmin = req.user.role === 'admin';
     const isSupervisor = req.user.role === 'department_principal';
 
     if (!isAdmin) {

@@ -83,8 +83,8 @@ test('the PLP page loads the student page only when it is opened', () => {
 test('the Student growth page loads no tab until it is opened', () => {
   const growth = loadedWith(page('studentGrowth/StudentGrowthPage.jsx'));
   const tabs = [
-    ...['WriteTab', 'FollowUpTab', 'StudentsTab', 'StudentView', 'SuggestedGoals', 'AwardsTab', 'SettingsTab'].map((tab) => `studentGrowth/${tab}`),
-    'plp/PlpTeacherClassboardPage', 'plp/PlpSupervisorDashboard', 'plp/PlpAdminConfigPage', 'plp/PlpSupervisorAssignmentsPage',
+    ...['WriteTab', 'FollowUpTab', 'StudentsTab', 'StudentView', 'SuggestedGoals', 'AwardsTab', 'SettingsTab', 'ClassTools'].map((tab) => `studentGrowth/${tab}`),
+    'plp/PlpSupervisorDashboard', 'plp/PlpAdminConfigPage', 'plp/PlpSupervisorAssignmentsPage',
     'behavior/BehaviorManagementPage/BehaviorLogWorkspace'
   ];
   for (const tab of tabs) {

@@ -24,7 +24,6 @@
   "noStudents": "This class has no students yet.",
   "noText": "No words were written.",
   "noGoal": "No goal yet",
-  "records": "PLP records and reports",
   "studentsList": "Students",
   "teachersList": "Teachers' records",
   "askSupport": "Ask for support",
@@ -71,8 +70,8 @@
     "family": "Staff and family"
   },
   "goes": {
-    "plp": "Saved in the PLP.",
-    "both": "Saved once. It shows in Behavior and in the PLP."
+    "plp": "Saved in the student's Personal Learning Plan.",
+    "both": "Saved once. It shows in Behavior and in the Personal Learning Plan."
   },
   "reads": {
     "staff": "The family cannot read this note.",
@@ -191,7 +190,8 @@
   "views": {
     "everything": "Everything",
     "goals": "Goals and tasks",
-    "support": "Support"
+    "support": "Support",
+    "record": "Record"
   },
   "student": {
     "back": "Back to the class",
@@ -211,7 +211,11 @@
     "familyCount_two": "{{count}} notes. Problems are never shown here.",
     "familyCount_few": "{{count}} notes. Problems are never shown here.",
     "familyCount_many": "{{count}} notes. Problems are never shown here.",
-    "familyCount_other": "{{count}} notes. Problems are never shown here."
+    "familyCount_other": "{{count}} notes. Problems are never shown here.",
+    "editNote": "Edit note",
+    "deleteNoteAsk": "Delete this note? You cannot get it back.",
+    "inBehavior": "Open behavior records",
+    "noteMore": "Change this note: {{kind}}, {{date}}"
   },
   "support": {
     "title": "Student Support",
@@ -229,8 +233,6 @@
     "kind": "Kind of goal",
     "status": "Status",
     "all": "All goals",
-    "now": "Working on now",
-    "metList": "Goals met",
     "new": "New goal",
     "goal": "Goal",
     "write": "Write the goal in simple words",
@@ -255,15 +257,49 @@
     "keep": "Keep going",
     "reopen": "Work on it again",
     "met": "Goal met",
-    "more": "Edit or copy",
+    "more": "More for this goal: {{name}}",
     "none": "No goals here yet.",
-    "closed": "This PLP record is closed, so the goal cannot change.",
     "noteCount_zero": "{{count}} notes with this trait since the goal began",
     "noteCount_one": "{{count}} note with this trait since the goal began",
     "noteCount_two": "{{count}} notes with this trait since the goal began",
     "noteCount_few": "{{count}} notes with this trait since the goal began",
     "noteCount_many": "{{count}} notes with this trait since the goal began",
-    "noteCount_other": "{{count}} notes with this trait since the goal began"
+    "noteCount_other": "{{count}} notes with this trait since the goal began",
+    "groups": {
+      "now": "Working on now ({{count}})",
+      "met": "Goals met ({{count}})",
+      "later": "For later ({{count}})",
+      "away": "Put away ({{count}})"
+    },
+    "edit": "Edit goal",
+    "target": "Finish by",
+    "why": "Why this goal?",
+    "start": "Where the student started",
+    "startHint": "The Family PDF shows this.",
+    "success": "How we know the goal is met",
+    "progressNote": "How it is going",
+    "progressHint": "The family can read this in the progress report.",
+    "steps": "Small steps",
+    "stepName": "Step {{number}}",
+    "stepDate": "Date for step {{number}}",
+    "stepStatus": "Status of step: {{name}}",
+    "removeStep": "Remove step: {{name}}",
+    "newStep": "New step",
+    "review": "Review goal",
+    "outcome": "What happens next?",
+    "reviewNote": "Review note",
+    "reviewHint": "Only staff can read this.",
+    "about": "More about this goal",
+    "lastReview": "Last review",
+    "linkPractice": "Link practice",
+    "carry": "Keep for later",
+    "putAway": "Put away",
+    "deleteAsk": "Delete the goal \"{{name}}\"? You cannot get it back.",
+    "deleteTasksFirst": "This goal has tasks. Delete the tasks first, or put the goal away.",
+    "record": {
+      "submitted": "This round was sent. You can still change words, dates and tasks.",
+      "locked": "This round is closed, so the goal cannot change."
+    }
   },
   "taskStates": {
     "done": "Done",
@@ -284,7 +320,7 @@
     "fix": "Fix one mistake in your old work"
   },
   "skipped": {
-    "locked": "{{name}}: the PLP record is closed.",
+    "locked": "{{name}}: the Personal Learning Plan is closed.",
     "has_goal": "{{name}} already has this goal."
   },
   "suggest": {
@@ -390,14 +426,16 @@
     "STUDENT_NOT_FOUND": "This student was not found.",
     "TRAIT_UNKNOWN": "Choose a trait from the list.",
     "NOTE_CHECKED": "This note was already checked.",
-    "RECORD_LOCKED": "This PLP record is closed.",
+    "RECORD_LOCKED": "This Personal Learning Plan is closed.",
     "PLACE_NAME_MISSING": "Write the name in both languages.",
     "PLACE_DUPLICATE": "This place is already on the list.",
     "PLACES_EMPTY": "Keep at least one place.",
     "REASON_REQUIRED": "Write a short reason.",
     "AWARD_NOT_YOURS": "You can decide awards only for your homeroom class.",
     "AWARD_NOT_FOUND": "This award was not found. Refresh the page.",
-    "ADMIN_ONLY": "Only an admin can change this."
+    "ADMIN_ONLY": "Only an admin can change this.",
+    "RECORD_NOT_FOUND": "This Personal Learning Plan was not found.",
+    "RECORD_NOT_YOURS": "You cannot open this Personal Learning Plan."
   },
   "countStudents_zero": "{{count}} students",
   "countStudents_one": "{{count}} student",
@@ -420,5 +458,199 @@
     "count_other": "{{count}} problems in two weeks.",
     "place": "{{count}} of {{total}} in this place: {{place}}.",
     "category": "{{count}} of {{total}} were: {{name}}."
+  },
+  "close": "Close",
+  "edit": "Edit",
+  "delete": "Delete",
+  "teacherOnly": "You see only the classes of {{name}}.",
+  "teacherAll": "See all my classes",
+  "teacherNoClasses": "This teacher has no class that you can open.",
+  "goalStates": {
+    "active": "Working on now",
+    "completed": "Goal met",
+    "carried_forward": "Kept for later",
+    "archived": "Put away"
+  },
+  "outcomes": {
+    "continue": "Keep going",
+    "revise": "Change the goal",
+    "complete": "Goal met"
+  },
+  "stepStates": {
+    "pending": "To do",
+    "achieved": "Done",
+    "adjusted": "Changed"
+  },
+  "taskStatuses": {
+    "assigned": "To do",
+    "in_progress": "Started",
+    "submitted_by_student": "Sent by the student",
+    "reviewed": "Read by the teacher",
+    "completed": "Done",
+    "needs_revision": "Try again"
+  },
+  "tasks": {
+    "title": "Task",
+    "due": "Due date",
+    "instructions": "Instructions for the student",
+    "feedback": "Feedback",
+    "feedbackHint": "The student can read this.",
+    "followUp": "What to do next",
+    "edit": "Edit task: {{name}}",
+    "more": "More for this task: {{name}}",
+    "start": "Mark as started",
+    "finish": "Mark as done",
+    "markRead": "Mark as read",
+    "deleteAsk": "Delete the task \"{{name}}\"?",
+    "noticeFailed": "The message about this task was not sent.",
+    "resend": "Send again",
+    "dateAndHelp": "Date and instructions"
+  },
+  "copy": {
+    "title": "Copy to other students",
+    "withTasks_zero": "The goal and its {{count}} tasks are copied.",
+    "withTasks_one": "The goal and its {{count}} task are copied.",
+    "withTasks_two": "The goal and its {{count}} tasks are copied.",
+    "withTasks_few": "The goal and its {{count}} tasks are copied.",
+    "withTasks_many": "The goal and its {{count}} tasks are copied.",
+    "withTasks_other": "The goal and its {{count}} tasks are copied.",
+    "noTasks": "Only the goal is copied. It has no tasks.",
+    "never": "Notes, feedback and student work are never copied.",
+    "who": "Who gets this goal?",
+    "none": "No other student in this class has a round open. Start the round for the class first.",
+    "dates": "Copy the due dates too",
+    "give_zero": "Copy to {{count}} students",
+    "give_one": "Copy to {{count}} student",
+    "give_two": "Copy to {{count}} students",
+    "give_few": "Copy to {{count}} students",
+    "give_many": "Copy to {{count}} students",
+    "give_other": "Copy to {{count}} students",
+    "done_zero": "Copied to {{count}} students.",
+    "done_one": "Copied to {{count}} student.",
+    "done_two": "Copied to {{count}} students.",
+    "done_few": "Copied to {{count}} students.",
+    "done_many": "Copied to {{count}} students.",
+    "done_other": "Copied to {{count}} students.",
+    "noticeFailed": "Some students were not told about it. Open the goal and press \"Send again\" on the task."
+  },
+  "ideas": {
+    "title": "Activity ideas",
+    "add": "Add idea",
+    "name": "Activity",
+    "noGoal": "No goal",
+    "none": "No ideas yet. Write notes, or add your own idea.",
+    "needGoal": "Add a goal first. Then you can give this as a task.",
+    "forGoal": "For which goal?",
+    "give": "Give as a task",
+    "fromTeacher": "Added by a teacher",
+    "fromNotes": "From the notes",
+    "more": "More for this idea: {{name}}",
+    "deleteAsk": "Delete the idea \"{{name}}\"?"
+  },
+  "recordStates": {
+    "in_progress": "Open",
+    "submitted": "Sent",
+    "locked": "Closed"
+  },
+  "recordLevels": {
+    "emerging": "Beginning",
+    "developing": "Growing",
+    "strong": "Strong"
+  },
+  "record": {
+    "round": "Round",
+    "monthName": "Month",
+    "month": "Plan of {{month}}",
+    "roundAndMonth": "Round and month",
+    "noRound": "No round",
+    "noRounds": "No round is open now. An admin can open one in Settings.",
+    "none": "This student has no record yet.",
+    "start": "Start a round",
+    "startIt": "Start",
+    "trait": "Main trait",
+    "noTrait": "No main trait",
+    "teacher": "Teacher",
+    "score": "Trait score",
+    "level": "Level",
+    "sentOn": "Sent on",
+    "submit": "Send for review",
+    "unlock": "Open again",
+    "unlockWhy": "Why do you open it again?",
+    "more": "More for this record",
+    "word": "Save as Word (staff only)",
+    "delete": "Delete record",
+    "deleteAsk": "Delete this record with its notes, goals and tasks? You cannot get it back.",
+    "timeline": "What happened in this round",
+    "noTimeline": "Nothing has happened yet.",
+    "supervisorNote": "Supervisor note",
+    "supervisorHint": "Only staff can read this.",
+    "addNote": "Add note",
+    "nowIs": "Now: {{status}}",
+    "email": "Email the family"
+  },
+  "actions": {
+    "comment": "Comment",
+    "status_change": "Status changed",
+    "feedback": "Feedback to the student",
+    "ai_suggestion_applied": "Suggestion used",
+    "supervisor_note": "Supervisor note"
+  },
+  "scores": {
+    "title": "Trait scores (staff only)",
+    "help": "The app suggests a score from 1 to 5 from your notes. Check it, then save.",
+    "trait": "Trait",
+    "notes": "Notes",
+    "suggested": "Suggested",
+    "saved": "Saved",
+    "nothing": "None",
+    "save": "Save suggested scores",
+    "needNotes": "Write notes with a trait first. Then the app can suggest scores.",
+    "sure": {
+      "high": "Very sure",
+      "medium": "Quite sure",
+      "low": "Not sure"
+    }
+  },
+  "round": {
+    "more": "Class tools",
+    "tools": {
+      "round": "Round and records",
+      "leaderboard": "Most notes",
+      "csv": "Save notes as CSV"
+    },
+    "all": "All rounds",
+    "allTraits": "All traits",
+    "start": "Start for {{name}}",
+    "started_zero": "Started for {{count}} students.",
+    "started_one": "Started for {{count}} student.",
+    "started_two": "Started for {{count}} students.",
+    "started_few": "Started for {{count}} students.",
+    "started_many": "Started for {{count}} students.",
+    "started_other": "Started for {{count}} students.",
+    "already_zero": "{{count}} students already had it.",
+    "already_one": "{{count}} student already had it.",
+    "already_two": "{{count}} students already had it.",
+    "already_few": "{{count}} students already had it.",
+    "already_many": "{{count}} students already had it.",
+    "already_other": "{{count}} students already had it.",
+    "export": "Save Word reports (staff only)",
+    "none": "No records here yet.",
+    "csv": "Save notes as CSV",
+    "csvHelp": "One file with the notes of one trait. It is for staff only.",
+    "download": "Save file",
+    "columns": {
+      "student": "Student",
+      "round": "Round",
+      "traits": "Traits seen",
+      "notes": "Notes",
+      "award": "Award",
+      "status": "Status",
+      "place": "Place"
+    },
+    "awards": {
+      "none": "No decision",
+      "selected": "Award given",
+      "not_selected": "Not now"
+    }
   }
 }

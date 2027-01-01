@@ -8,6 +8,9 @@ const day = z.string().refine((value) => !Number.isNaN(Date.parse(value)), 'Choo
 
 export const classQuerySchema = z.object({ classId: id, academicYear });
 export const anyClassQuerySchema = z.object({ classId: id.optional(), academicYear });
+export const scopeQuerySchema = z.object({ teacherId: id.optional(), academicYear });
+export const recordParamSchema = z.object({ recordId: id });
+export const recordQuerySchema = z.object({ goalId: id.optional(), taskId: id.optional(), academicYear });
 export const studentParamSchema = z.object({ studentId: id });
 export const suggestedGoalsQuerySchema = z.object({ classId: id, subjectId: id, academicYear });
 export const awardsQuerySchema = z.object({

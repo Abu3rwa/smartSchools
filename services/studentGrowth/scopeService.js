@@ -1,6 +1,7 @@
 import Class from '../../models/Class.js';
 import PlpSupervisorAssignment from '../../models/PlpSupervisorAssignment.js';
 import Subject from '../../models/Subject.js';
+import User from '../../models/User.js';
 import { getTeacherAssignments, getTeacherClassIds, resolveTeacherProfile } from '../../helpers/teacherScoping.js';
 import { resolveRequestedAcademicYear } from '../../utils/academicYear.js';
 import { canManageBehaviorAdmin } from '../behavior/accessService.js';
@@ -47,10 +48,13 @@ const teacherAccess = async (req, academicYear) => {
     };
 };
 
+const supervisedTeachers = async (req) => (await PlpSupervisorAssignment.find({
+    school: req.schoolId, supervisor: req.user._id, active: true
+}).select('teacher').lean()).map((row) => row.teacher);
+
 const supervisorAccess = async (req, academicYear) => {
-    const rows = await PlpSupervisorAssignment.find({ school: req.schoolId, supervisor: req.user._id, active: true })
-        .select('teacher').lean();
-    const lists = await Promise.all(rows.map((row) => getTeacherHomeroomClassIds(req.schoolId, row.teacher, academicYear)));
+    const teachers = await supervisedTeachers(req);
+    const lists = await Promise.all(teachers.map((teacher) => getTeacherHomeroomClassIds(req.schoolId, teacher, academicYear)));
     return { classIds: [...new Set(lists.flat())], levelOf: () => 'full' };
 };
 
@@ -110,6 +114,38 @@ const scopes = new WeakMap();
 export const getGrowthScope = (req) => {
     if (!scopes.has(req)) scopes.set(req, loadScope(req));
     return scopes.get(req);
+};
+
+/** The page for one teacher's homeroom classes, as a supervisor opens it from the list of teachers. */
+export const getTeacherScope = async (req, teacherId) => {
+    const scope = await getGrowthScope(req);
+    const [own, teacher] = await Promise.all([
+        getTeacherHomeroomClassIds(req.schoolId, teacherId, scope.academicYear),
+        User.findOne({ _id: teacherId, school: req.schoolId }).select('firstName lastName').lean()
+    ]);
+    const classes = scope.classes.filter((row) => row.level === 'full' && own.includes(row.id));
+    return {
+        ...scope,
+        classes,
+        teacher: {
+            id: String(teacherId),
+            name: classes.length ? [teacher?.firstName, teacher?.lastName].filter(Boolean).join(' ') : ''
+        }
+    };
+};
+
+/**
+ * The PLP records this person may open, in any school year. The same people
+ * as in plpAccessService: homeroom teachers, their supervisors and admins.
+ */
+export const openRecordFilter = async (req) => {
+    const base = { school: req.schoolId };
+    if (isAdmin(req.user)) return base;
+    if (req.user.role === 'teacher') {
+        return { ...base, class: { $in: await getTeacherHomeroomClassIds(req.schoolId, req.user._id) } };
+    }
+    if (req.user.role === 'department_principal') return { ...base, teacher: { $in: await supervisedTeachers(req) } };
+    return { ...base, _id: { $in: [] } };
 };
 
 /** The class asked for, or an error when it is not one of theirs. */

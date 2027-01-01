@@ -8,6 +8,7 @@ import {
 import { selectCurrentAcademicYear } from '../../store/slices/uiSlice';
 import './PLP.css';
 import PlpPagination from './PlpPagination';
+import { newAddress } from '../studentGrowth/utils/growthRules';
 
 export default function PlpSupervisorDashboard() {
     const dispatch = useDispatch();
@@ -54,7 +55,7 @@ export default function PlpSupervisorDashboard() {
                             <p>{teacher.email}</p>
                             <p style={{ fontWeight: 600 }}>Records on this page: {total} &nbsp;|&nbsp; Submitted: {submitted}</p>
                             <div className="plp-action-row">
-                                <Link to={`/portal/plp/records?teacherId=${teacher._id}`} className="btn btn-secondary btn-sm">View Records</Link>
+                                <Link to={newAddress('records', `?teacherId=${teacher._id}`)} className="btn btn-secondary btn-sm">View Records</Link>
                             </div>
                         </div>
                     ))}
