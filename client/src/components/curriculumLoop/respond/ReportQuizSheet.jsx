@@ -6,7 +6,7 @@ import QuestionsEditor from './QuestionsEditor';
 import StudentPicker from './StudentPicker';
 import usePracticeDraft from './usePracticeDraft';
 import { sendErrorKey, toQuestions } from './respondModel';
-import { CountsNote, SheetLoadError, SheetLoading, SkillLine } from './SheetParts';
+import { CountsNote, NotifyTick, SheetLoadError, SheetLoading, SkillLine } from './SheetParts';
 
 /**
  * The quiz that finishes support. Questions are ready, so when they are fine it
@@ -18,6 +18,7 @@ const ReportQuizSheet = ({ target, saved = '', cancelLabel = '', onClose, onSent
     const draft = usePracticeDraft({ scope: target.scope, students, wantsCheck: false, roundId, purpose: 'quiz', checkOnly: true });
     const [sending, setSending] = useState(false);
     const [failure, setFailure] = useState('');
+    const [notify, setNotify] = useState(true);
     const isLimited = Boolean(draft.preview) && draft.choices.length === 0;
     const isReady = Boolean(draft.preview) && !isLimited;
     const leftOut = isReady ? students.length - draft.choices.length : 0;
@@ -32,7 +33,8 @@ const ReportQuizSheet = ({ target, saved = '', cancelLabel = '', onClose, onSent
                     sendKey: draft.sendKey,
                     studentIds: draft.tickedIds,
                     questions: toQuestions(draft.practice),
-                    title: t('options.quizTitle', { skill: target.title })
+                    title: t('options.quizTitle', { skill: target.title }),
+                    notifyStudents: notify
                 }
             });
             onSent({
@@ -101,6 +103,7 @@ const ReportQuizSheet = ({ target, saved = '', cancelLabel = '', onClose, onSent
                         missing={draft.missing}
                         hint={t('question.hint')}
                     />
+                    <NotifyTick checked={notify} onChange={setNotify} />
                     {failure && <div className="rs-box error" role="alert"><b>{t('failed.title')}</b>{t(`failed.${failure}`)}</div>}
                 </>
             )}

@@ -29,6 +29,23 @@ const MAX_TEACHING = 2000;
 const ANSWER_LABELS = { en: 'Answer:', ar: 'الإجابة:' };
 const toLines = (value) => String(value || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join('\n');
 
+const PLAIN_TEXT_RULE = 'Write plain text only: no Markdown, asterisks or backticks.';
+
+// Slides and questions show text as written, so Markdown would reach students as symbols.
+export const stripMarkdown = (value) => String(value || '')
+    .replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '$1')
+    .replace(/(?<![\w*])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?![\w*])/g, '$1')
+    .replace(/`([^`\n]+)`/g, '$1');
+
+const plainQuestion = (question) => ({
+    ...question,
+    questionText: stripMarkdown(question?.questionText),
+    explanation: stripMarkdown(question?.explanation),
+    options: Array.isArray(question?.options)
+        ? question.options.map((option) => ({ ...option, text: stripMarkdown(option?.text) }))
+        : []
+});
+
 const modelName = () => process.env.OPENAI_MODEL || 'gpt-5.4-mini';
 
 export const toMistakes = ({ rows, studentIds, standardId, scrub = (text) => text }) => (
@@ -79,6 +96,7 @@ Write ${count} new questions in ${LANGUAGES[language]}.
 - If a question needs a text, write a short original one inside "questionText".
 - "explanation" says in one short sentence why the answer is right.
 - Never mention a standard code, a test or an exam.
+- ${PLAIN_TEXT_RULE}
 ${avoid.length > 0 ? `\nDo not write these again:\n${avoid.map((text) => `- ${text}`).join('\n')}\n` : ''}
 ${PRIVACY_RULES}
 
@@ -105,6 +123,7 @@ Write in ${LANGUAGES[language]}:
 - "explanation": 2 to 4 short sentences that explain the skill to the students in simple words. Put each sentence on its own line. Help with the mistakes above, but never mention that anyone made them.
 - "example": one new worked example. First the question, then "steps" as 1 to 3 short lines of thinking, then the answer. Never copy or reword a question listed above.
 - Never mention a standard code, a test or an exam.
+- ${PLAIN_TEXT_RULE}
 
 ${PRIVACY_RULES}
 
@@ -224,7 +243,7 @@ export const createMistakeQuestionService = ({
         for (const raw of Array.isArray(reply?.parsed?.questions) ? reply.parsed.questions : []) {
             if (written.length === count) break;
             if (!['multiple_choice', 'true_false'].includes(raw?.questionType)) continue;
-            const { questions: [question] } = sanitizeQuestions([raw]);
+            const { questions: [question] } = sanitizeQuestions([plainQuestion(raw)]);
             const key = toKey(question?.questionText);
             if (!question || taken.has(key) || !isSafe(question)) continue;
             if (findQuestionProblem(question, { standardCode: context.standardCode })) continue;
@@ -250,10 +269,10 @@ export const createMistakeQuestionService = ({
         });
         const { explanation, example } = reply?.parsed || {};
         const teaching = {
-            explanation: toLines(explanation),
-            example: toLines(example?.question && example?.answer
+            explanation: toLines(stripMarkdown(explanation)),
+            example: toLines(stripMarkdown(example?.question && example?.answer
                 ? [example.question, ...(Array.isArray(example.steps) ? example.steps : []), `${ANSWER_LABELS[language]} ${example.answer}`].join('\n')
-                : '')
+                : ''))
         };
         const isUsable = Object.values(teaching).every((value) => (
             value && value.length <= MAX_TEACHING && inspectGeneratedText(value).ok && !showsCode(value, context.standardCode)

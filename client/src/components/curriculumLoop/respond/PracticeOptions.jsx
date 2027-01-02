@@ -60,10 +60,7 @@ export const MoreOptions = ({ options, onChange, titleHint = '' }) => {
                     <span className="rs-hint">{t('options.titleHint')}</span>
                 </label>
             )}
-            <label className="rs-tick plain">
-                <input type="checkbox" checked={options.notifyStudents} onChange={(event) => onChange({ notifyStudents: event.target.checked })} />
-                <span><b>{t('options.notify')}</b><small>{t('options.notifyText')}</small></span>
-            </label>
+            <NotifyTick checked={options.notifyStudents} onChange={(notifyStudents) => onChange({ notifyStudents })} />
         </details>
     );
 };

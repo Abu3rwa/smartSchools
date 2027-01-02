@@ -164,6 +164,36 @@ export const createRespondService = ({
         return sentAt;
     };
 
+    // A quiz sent from these windows that a student has not handed in yet, so
+    // nobody gets a second one. Deleting the quiz in Standards frees them.
+    const loadOpenChecks = async ({ req, classId, subjectId, standardId, studentIds }) => {
+        const quizzes = await models.StandardAssignment.find({
+            school: req.schoolId,
+            class: classId,
+            subject: subjectId,
+            standard: standardId,
+            isActive: true,
+            sendKey: { $type: 'string' },
+            'practiceConfig.sessionType': 'assessment',
+            'questionWorkflow.status': 'published'
+        }).select('students createdAt').sort({ createdAt: 1 }).lean();
+        const sentAt = new Map();
+        if (quizzes.length === 0) return sentAt;
+
+        const handedIn = await models.StandardsGradebookEntry.find({
+            school: req.schoolId,
+            assignment: { $in: quizzes.map((quiz) => quiz._id) },
+            status: { $in: ['submitted', 'released'] }
+        }).select('assignment student').lean();
+        const done = new Set(handedIn.map((entry) => `${toId(entry.assignment)}:${toId(entry.student)}`));
+        for (const quiz of quizzes) {
+            for (const studentId of (quiz.students || []).map(toId)) {
+                if (studentIds.includes(studentId) && !done.has(`${toId(quiz._id)}:${studentId}`)) sentAt.set(studentId, quiz.createdAt);
+            }
+        }
+        return sentAt;
+    };
+
     const loadQuestionsOf = async ({ req, actions }) => {
         const pools = await Promise.all(actions.map((action) => (
             models.StandardQuestionPool.findOne({ school: req.schoolId, assignment: action.refId })
@@ -219,12 +249,13 @@ export const createRespondService = ({
         await authorize({ req, classId, subjectId });
         const ids = uniqueIds(studentIds);
         const cycle = await loadUnitScope({ req, classId, subjectId, academicYear, unitKey, standardId });
-        const [context, atLimit, missedTexts, accounts, openPractice, asked, used] = await Promise.all([
+        const [context, atLimit, missedTexts, accounts, openPractice, openChecks, asked, used] = await Promise.all([
             materials.loadStandardContext({ req, cycle }),
             materials.listStudentsAtLimit({ req, cycle, studentIds: ids }),
             materials.loadMissedTexts({ req, cycle, studentIds: ids }),
             models.Student.find({ _id: { $in: ids }, school: req.schoolId, currentClass: classId }).select('user').lean(),
             loadOpenPractice({ req, classId, subjectId, standardId, studentIds: ids }),
+            loadOpenChecks({ req, classId, subjectId, standardId, studentIds: ids }),
             roundId ? loadAskedQuestions({ req, id: roundId }) : [],
             loadUsedInSupport({ req, cycle, type: isLesson ? 'practice' : 'live_lesson' })
         ]);
@@ -251,7 +282,8 @@ export const createRespondService = ({
                 id: toId(student._id),
                 hasAccount: Boolean(student.user),
                 quizLimitReached: atLimit.includes(toId(student._id)),
-                openPracticeSince: openPractice.get(toId(student._id)) || null
+                openPracticeSince: openPractice.get(toId(student._id)) || null,
+                ...(openChecks.has(toId(student._id)) ? { openCheckSince: openChecks.get(toId(student._id)) } : {})
             }))
         };
     };
@@ -284,7 +316,7 @@ export const createRespondService = ({
         { code: 'RESPOND_REPEATED_QUESTION' }
     );
 
-    const createItem = async ({ req, cycle, teacherId, context, students, questions, sessionType, dueDate = null, title, sendKey, supportLink }) => {
+    const createItem = async ({ req, cycle, teacherId, context, students, questions, sessionType, dueDate = null, title, sendKey, supportLink, notifyStudents = true }) => {
         const { assignment } = await createAssignment({
             schoolId: req.schoolId,
             actorUserId: req.user?._id || null,
@@ -301,7 +333,7 @@ export const createRespondService = ({
             gradebookCategory: null,
             aiLanguages: ['en'],
             notifyParents: false,
-            notifyStudents: true,
+            notifyStudents,
             sendKey,
             supportLink,
             title: title || buildTitle({ standard: context.standard, classDoc: context.classDoc, sessionType }),
@@ -438,7 +470,7 @@ export const createRespondService = ({
         const teacherId = await materials.resolvePackTeacher({ req, cycle: scope, classDoc: context.classDoc });
 
         const { round, cycle } = await startRound({ req, classId, subjectId, academicYear, unitKey, standardId, body });
-        const item = { teacherId, context, students: round.studentIds };
+        const item = { teacherId, context, students: round.studentIds, notifyStudents: body.notifyStudents !== false };
 
         let assignment = null;
         let result;
@@ -466,7 +498,7 @@ export const createRespondService = ({
                 req, cycle, practiceId: assignment._id, sendResult: result, atLimit, ...item, questions: check, title: body.checkTitle
             }) || result;
         }
-        if (body.notifyStudents !== false) notifyStudents({ req, assignment, studentIds: round.studentIds });
+        if (item.notifyStudents) notifyStudents({ req, assignment, studentIds: round.studentIds });
         return result;
     };
 
@@ -522,12 +554,18 @@ export const createRespondService = ({
         assertCondition(enrolled.length === studentIds.length, 400, 'One of these students is not in this class', {
             code: 'RETEACH_CYCLE_UNKNOWN_STUDENT'
         });
+        const waiting = await loadOpenChecks({ req, classId, subjectId, standardId, studentIds });
+        assertCondition(waiting.size === 0, 409, 'This student already has a quiz that is not finished', {
+            code: 'RESPOND_QUIZ_OPEN', details: { studentIds: [...waiting.keys()] }
+        });
         const teacherId = await materials.resolvePackTeacher({ req, cycle: scope, classDoc: context.classDoc });
 
+        const notify = body.notifyStudents !== false;
         const assignment = await createKeyedQuiz({
-            req, cycle: scope, teacherId, context, students: studentIds, questions, title: body.title, sendKey: body.sendKey
+            req, cycle: scope, teacherId, context, students: studentIds, questions, title: body.title, sendKey: body.sendKey,
+            notifyStudents: notify
         });
-        notifyStudents({ req, assignment, studentIds, typeName: 'Quick check' });
+        if (notify) notifyStudents({ req, assignment, studentIds, typeName: 'Quick check' });
         return { assignmentId: toId(assignment._id), studentCount: studentIds.length };
     };
 
@@ -711,13 +749,14 @@ export const createRespondService = ({
         const assignment = await createKeyedQuiz({
             req, cycle, teacherId, context, students: studentIds, questions, sendKey,
             title: quizTitle({ title: body.title, standard: context.standard }),
-            supportLink: { reteachCycle: cycle._id, unlockAfter: null }
+            supportLink: { reteachCycle: cycle._id, unlockAfter: null },
+            notifyStudents: body.notifyStudents !== false
         });
         const isRecorded = await recordReportQuiz({ req, roundId: cycle._id, quizId: assignment._id, studentIds, sendKey });
         if (!isRecorded) await discardAssess({ req, id: assignment._id });
         assertCondition(isRecorded, 409, 'This support round is closed', { code: 'RETEACH_CYCLE_CLOSED' });
         await takeBackLockedQuizzes({ req, cycle, studentIds });
-        notifyStudents({ req, assignment, studentIds, typeName: 'Quiz' });
+        if (body.notifyStudents !== false) notifyStudents({ req, assignment, studentIds, typeName: 'Quiz' });
         return { roundId: toId(cycle._id), assignmentId: toId(assignment._id), studentCount: studentIds.length };
     };
 

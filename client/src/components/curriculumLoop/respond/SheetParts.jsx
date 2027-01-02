@@ -20,6 +20,17 @@ export const CountsNote = ({ textKey = 'quiz.counts' }) => {
     return <p className="rs-counts" role="note">{t(textKey)}</p>;
 };
 
+/** Whether sending also tells the students. It says where the message goes. */
+export const NotifyTick = ({ checked, onChange }) => {
+    const { t } = useTranslation('respond');
+    return (
+        <label className="rs-tick plain">
+            <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+            <span><b>{t('options.notify')}</b><small>{t('options.notifyText')}</small></span>
+        </label>
+    );
+};
+
 export const SheetLoading = () => {
     const { t } = useTranslation('respond');
     return (

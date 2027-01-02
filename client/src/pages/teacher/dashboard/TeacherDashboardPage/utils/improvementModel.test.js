@@ -176,6 +176,12 @@ test('the report quiz window lists who may take it now, with the ready ones tick
     assert.deepEqual(target.students.map((row) => [row.id, row.ticked]), [['s2', true], ['s3', false]]);
 });
 
+test('a student helped by a lesson is offered the report quiz on the dashboard too', () => {
+    const entry = classEntry({ standardSummaries: [summary('a', [])], cycles: [atSteps({ s1: 'helped' })] });
+    assert.deepEqual(selectCheckIns([entry]).map((item) => [item.studentId, item.kind]), [['s1', 'report_quiz']]);
+    assert.deepEqual(quizTarget({ entry, cycleId: 'round-1' }, 2026).students.map((row) => [row.id, row.ticked]), [['s1', true]]);
+});
+
 test('one student shows every not-yet standard in the class, and which already have help', () => {
     const entry = classEntry({ cycles: [cycle({ studentIds: ['s1'] })] });
     assert.deepEqual(studentNeeds(entry, 's1').map((row) => [row.title, row.inSupport]), [

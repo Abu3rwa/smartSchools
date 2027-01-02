@@ -6,18 +6,21 @@ import QuestionsEditor from './QuestionsEditor';
 import StudentPicker from './StudentPicker';
 import usePracticeDraft from './usePracticeDraft';
 import { sendErrorKey, toQuestions } from './respondModel';
-import { CountsNote, SheetLoadError, SheetLoading, SkillLine } from './SheetParts';
+import { CountsNote, NotifyTick, SheetLoadError, SheetLoading, SkillLine } from './SheetParts';
 
 /** A quiz for students with no score on this skill yet. It starts no support. */
 const AssessSheet = ({ target, onClose, onSent, onSeeDetails }) => {
     const { t, i18n } = useTranslation('respond');
     const draft = usePracticeDraft({
-        scope: target.scope, students: target.students, wantsCheck: false, tickAll: true, checkOnly: true
+        scope: target.scope, students: target.students, wantsCheck: false, checkOnly: true
     });
     const [sending, setSending] = useState(false);
     const [failure, setFailure] = useState('');
+    const [notify, setNotify] = useState(true);
     const nobody = Boolean(draft.preview) && draft.choices.length === 0;
+    const sentCount = draft.choices.filter((student) => student.openCheckSince).length;
     const isReady = Boolean(draft.preview) && !nobody;
+    const canSend = isReady && sentCount < draft.choices.length;
 
     const send = async () => {
         setSending(true);
@@ -29,7 +32,8 @@ const AssessSheet = ({ target, onClose, onSent, onSeeDetails }) => {
                     sendKey: draft.sendKey,
                     studentIds: draft.tickedIds,
                     questions: toQuestions(draft.practice),
-                    title: t('options.quizTitle', { skill: target.title })
+                    title: t('options.quizTitle', { skill: target.title }),
+                    notifyStudents: notify
                 }
             });
             onSent({ kind: 'check', assignmentId, studentCount, rounds: [] });
@@ -51,7 +55,7 @@ const AssessSheet = ({ target, onClose, onSent, onSeeDetails }) => {
             busy={sending}
             onClose={onClose}
             testId="assess"
-            actions={isReady && (
+            actions={canSend && (
                 <button type="button" className="rs-btn primary" onClick={send} disabled={sending || Boolean(draft.problem)}>{label}</button>
             )}
         >
@@ -60,15 +64,23 @@ const AssessSheet = ({ target, onClose, onSent, onSeeDetails }) => {
             {nobody && <div className="rs-box"><b>{t('practice.nobodyTitle')}</b>{t('practice.nobodyText')}</div>}
             {isReady && (
                 <>
-                    <p>{t('assess.text')}</p>
-                    <CountsNote textKey="quiz.countsAssess" />
+                    {canSend && (
+                        <>
+                            <p>{t('assess.text')}</p>
+                            <CountsNote textKey="quiz.countsAssess" />
+                        </>
+                    )}
                     <StudentPicker
                         students={draft.choices}
                         onTick={draft.tick}
                         onTickAll={draft.tickAll}
                         locale={i18n.resolvedLanguage || i18n.language}
-                        hint={t('assess.ticked')}
+                        hint={sentCount > 0 ? t('assess.sentText') : t('assess.ticked')}
                     />
+                </>
+            )}
+            {canSend && (
+                <>
                     <QuestionsEditor
                         title={t('question.check')}
                         entries={draft.practice}
@@ -83,6 +95,7 @@ const AssessSheet = ({ target, onClose, onSent, onSeeDetails }) => {
                         missing={draft.missing}
                         hint={t('question.hint')}
                     />
+                    <NotifyTick checked={notify} onChange={setNotify} />
                     {failure && <div className="rs-box error" role="alert"><b>{t('failed.title')}</b>{t(`failed.${failure}`)}</div>}
                 </>
             )}

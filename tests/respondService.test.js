@@ -20,7 +20,7 @@ const chain = (value) => {
     return query;
 };
 
-const harness = ({ failPractice = false, failLesson = false, failCheck = false, cap = false, started = [], finished = started, assignments = [], sessions = [], ready = null, practised = [] } = {}) => {
+const harness = ({ failPractice = false, failLesson = false, failCheck = false, cap = false, started = [], finished = started, assignments = [], sessions = [], ready = null, practised = [], handedIn = [] } = {}) => {
     const roundDocs = [];
     const items = [];
     const notices = [];
@@ -47,7 +47,9 @@ const harness = ({ failPractice = false, failLesson = false, failCheck = false, 
         }
     };
     const StandardAssignment = {
-        find: () => chain(assignments),
+        find: (filter) => chain(filter.sendKey
+            ? items.filter((item) => item.isActive && item.sendKey && item.practiceConfig.sessionType === 'assessment')
+            : assignments),
         findOne: ({ _id, sendKey }) => chain(items.find((item) => (
             sendKey ? item.sendKey === sendKey : item._id === _id && item.isActive
         )) || null),
@@ -86,7 +88,7 @@ const harness = ({ failPractice = false, failLesson = false, failCheck = false, 
             find: ({ assignment }) => chain(items.filter((item) => assignment.$in.includes(item._id)).map((item) => ({ questions: item.importedQuestions }))),
             exists: async ({ assignment }) => items.some((item) => item._id === assignment && item.hasQuestions)
         },
-        StandardsGradebookEntry: { distinct: async () => [] },
+        StandardsGradebookEntry: { distinct: async () => [], find: () => chain(handedIn) },
         Notification: { deleteMany: async (filter) => { removed.push(filter); } },
         Student: { find: ({ _id }) => chain(_id.$in.filter((id) => id !== 'left').map((id) => ({ _id: id, user: id === 's3' ? null : `u-${id}` }))) }
     };
@@ -385,6 +387,32 @@ test('Assess refuses students of another class, weak questions and skills outsid
     await assert.rejects(service.assess({ req, ...SCOPE, body: assessBody({ questions: [question('Which sentence shows X.1.A?')] }) }), { code: 'RESPOND_WEAK_QUESTION' });
     await assert.rejects(service.assess({ req, ...SCOPE, standardId: 'std9', body: assessBody() }), { code: 'UNIT_STANDARD_NOT_FOUND' });
     assert.equal(items.length, 0);
+});
+
+test('a second check waits until the first is handed in, and the preview says so', async () => {
+    const handedIn = [];
+    const { service, items } = harness({ handedIn });
+    await service.assess({ req, ...SCOPE, body: assessBody() });
+    const again = assessBody({ sendKey: 'assess-2', studentIds: ['s1'] });
+
+    await assert.rejects(service.assess({ req, ...SCOPE, body: again }), { code: 'RESPOND_QUIZ_OPEN', statusCode: 409 });
+    const preview = await service.getPreview({ req, ...SCOPE, studentIds: ['s1', 's2'] });
+    assert.deepEqual(preview.students.map((student) => student.openCheckSince || null), [NOW, null]);
+    assert.equal(items.length, 1);
+
+    handedIn.push({ assignment: 'item1', student: 's1' });
+    await service.assess({ req, ...SCOPE, body: again });
+    assert.equal(items.length, 2);
+});
+
+test('with Tell the students off, a send notifies nobody and remembers the choice', async () => {
+    const check = harness();
+    await check.service.assess({ req, ...SCOPE, body: assessBody({ notifyStudents: false }) });
+    const practice = harness();
+    await practice.service.send({ req, ...SCOPE, body: body({ notifyStudents: false }) });
+
+    assert.equal(check.notices.length + practice.notices.length, 0);
+    assert.ok([...check.items, ...practice.items].every((item) => item.notifyStudents === false));
 });
 
 const lessonBody = (overrides = {}) => ({

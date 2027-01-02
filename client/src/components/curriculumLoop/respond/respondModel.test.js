@@ -23,6 +23,7 @@ import {
     splitReady,
     toEntries,
     toQuestions,
+    toAssessChoices,
     toQuizChoices,
     toStudentChoices
 } from './respondModel.js';
@@ -119,6 +120,14 @@ test('the prompt carries the mistakes without a standard code', () => {
     assert.match(prompt, /Student 1: level 1 of 4/);
     assert.match(prompt, /Wrong answer chosen by 2: no/);
     assert.match(prompt, /Arabic/);
+});
+
+test('the assess window locks a student who has not handed in the last quiz', () => {
+    const students = [{ id: 's1', name: 'One' }, { id: 's2', name: 'Two' }];
+    const preview = { students: [{ id: 's1', openCheckSince: '2027-01-02' }, { id: 's2' }] };
+    assert.deepEqual(toAssessChoices({ students, preview }).map((row) => [row.id, row.ticked, row.openCheckSince]), [
+        ['s1', false, '2027-01-02'], ['s2', true, null]
+    ]);
 });
 
 test('students who still have this practice start unticked; students who left the class are dropped', () => {

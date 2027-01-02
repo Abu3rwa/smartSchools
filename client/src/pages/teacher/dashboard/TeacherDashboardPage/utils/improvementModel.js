@@ -16,7 +16,8 @@ import {
     needHelpAgain,
     outcomesOf,
     roundStage,
-    studentsAt
+    studentsAt,
+    waitingForQuiz
 } from '../../../../../utils/supportSteps.js';
 import { percentOf } from '../../../../../utils/classLevel.js';
 import { oldResultDays } from '../../../../../utils/resultAge.js';
@@ -174,7 +175,7 @@ const deservesPraise = (cycle, now = Date.now()) => {
 const CHECK_IN_SOURCES = [
     inRounds('help_again', (cycle) => studentsAt(cycle, STEPS.QUIZ_NOT_PASSED)),
     inRounds('more_help', (cycle) => studentsAt(cycle, STEPS.NOT_READY)),
-    inRounds('report_quiz', (cycle) => studentsAt(cycle, STEPS.READY_FOR_QUIZ)),
+    inRounds('report_quiz', waitingForQuiz),
     inRounds('mark', (cycle) => studentsAt(cycle, STEPS.WAITING_FOR_MARKING)),
     studentsToSupport,
     inRounds('remind', (cycle) => latePractice(cycle)),
@@ -349,7 +350,7 @@ export const studentTarget = ({ entry, studentId, standardId = '' }, academicYea
 export const quizTarget = ({ entry, cycleId }, academicYear) => {
     const cycle = entry.cycles.find((candidate) => candidate.id === cycleId);
     const standard = entry.standards.find((candidate) => candidate.id === cycle.standardId);
-    const ready = idsAt(cycle, STEPS.READY_FOR_QUIZ);
+    const ready = waitingForQuiz(cycle).map((student) => String(student.studentId));
     const target = targetFor({
         entry, academicYear, standardId: cycle.standardId, title: standardLabel(standard),
         studentIds: canTakeQuiz(cycle).map((student) => student.studentId)

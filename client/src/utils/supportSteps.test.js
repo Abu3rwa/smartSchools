@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { STEPS, canTakeQuiz, coveredIds, markingLink, progressLine, roundStage } from './supportSteps.js';
+import { STEPS, canTakeQuiz, coveredIds, markingLink, progressLine, roundStage, waitingForQuiz } from './supportSteps.js';
 
 const texts = (language, file) => JSON.parse(readFileSync(new URL(`../i18n/locales/${language}/${file}.json`, import.meta.url)));
 const round = (...steps) => ({
@@ -31,6 +31,11 @@ test('a second quiz waits until the first is finished and marked', () => {
     assert.deepEqual(ids, ['s0', 's3']);
     const [notHelped] = round('practice_sent').outcomes.students;
     assert.deepEqual(canTakeQuiz({ outcomes: { students: [{ ...notHelped, hadHelp: false }] } }), []);
+});
+
+test('a student helped by a lesson is offered the report quiz, like one who is ready for it', () => {
+    const steps = ['helped', 'ready_for_quiz', 'practice_sent', 'quiz_not_passed', 'quiz_sent', 'done'];
+    assert.deepEqual(waitingForQuiz(round(...steps)).map(({ studentId }) => studentId), ['s0', 's1']);
 });
 
 test('Mark opens the results of that quiz', () => {

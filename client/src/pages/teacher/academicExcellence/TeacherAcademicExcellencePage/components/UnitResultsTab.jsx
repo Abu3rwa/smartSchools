@@ -49,7 +49,7 @@ import {
   studentsNeedingHelp
 } from '../utils/decisionQueue';
 import { classSummary, reportedTally, tallyByStandard } from '../utils/classSummary';
-import { STEPS, studentsAt } from '../../../../../utils/supportSteps';
+import { waitingForQuiz } from '../../../../../utils/supportSteps';
 import { homeUnitsOf, withUnitStandards } from '../utils/homeUnit';
 import { withoutTarget } from '../utils/pageLink';
 import { buildSinceLastLook } from '../utils/sinceLastLook';
@@ -522,7 +522,7 @@ const UnitResultsTab = ({
 
   // The same step gives the same button here and on the dashboard.
   const quizFor = (cycle) => {
-    if (cycle?.status !== 'open' || studentsAt(cycle, STEPS.READY_FOR_QUIZ).length === 0) return undefined;
+    if (cycle?.status !== 'open' || waitingForQuiz(cycle).length === 0) return undefined;
     if (!homeUnit(cycle.standardId)) return undefined;
     return () => {
       setCellTarget(null);
@@ -1053,7 +1053,7 @@ const UnitResultsTab = ({
           ? quizFor(entry.cycles.find((cycle) => (
             cycle.status === 'open'
             && String(cycle.standardId) === String(drawerTarget.standard.id)
-            && studentsAt(cycle, STEPS.READY_FOR_QUIZ).some((student) => String(student.studentId) === String(drawerTarget.student.id))
+            && waitingForQuiz(cycle).some((student) => String(student.studentId) === String(drawerTarget.student.id))
           )))
           : undefined}
         onCopyPrompt={drawerTarget

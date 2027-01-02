@@ -246,6 +246,13 @@ export const toStudentChoices = ({ students, preview, tickAll = false }) => {
     });
 };
 
+/** Assess: a student who has not handed in an earlier quiz on this skill is not sent another. */
+export const toAssessChoices = ({ students, preview }) => toStudentChoices({ students, preview, tickAll: true })
+    .map((student) => {
+        const openCheckSince = preview.students.find(({ id }) => id === student.id).openCheckSince || null;
+        return { ...student, openCheckSince, ticked: !openCheckSince };
+    });
+
 /** The report quiz: a student at the school's limit cannot get one, and one who just had help is ticked. */
 export const toQuizChoices = ({ students, preview }) => toStudentChoices({ students, preview, tickAll: true })
     .filter((student) => !student.quizLimitReached)

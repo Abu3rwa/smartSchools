@@ -36,6 +36,7 @@
     "untickAll": "Untick all",
     "tickAll": "Tick all",
     "hasPractice": "Has practice from {{date}}",
+    "hasCheck": "Quiz sent {{date}}, not handed in",
     "allTicked": "Everyone who is not there yet is ticked.",
     "someWaiting_zero": "{{count}} students are not ticked because they still have this practice to do.",
     "someWaiting_one": "{{count}} student is not ticked because they still have this practice to do.",
@@ -275,7 +276,7 @@
     "titleHint": "Leave it empty for an automatic name. Never add a standard code.",
     "autoTitle": "Practice: {{skill}}",
     "notify": "Tell the students",
-    "notifyText": "They get a message in the app. Parents are not notified.",
+    "notifyText": "They get a message in the app, and by email if they have an address. Parents are not notified.",
     "quizTitle": "Quiz: {{skill}}"
   },
   "summary": {
@@ -380,6 +381,7 @@
     "title": "Assess",
     "text": "A short quiz for students who have no score on this skill yet. The results show who needs help.",
     "ticked": "Everyone without a score is ticked.",
+    "sentText": "A student who has not handed in the last quiz on this skill cannot be sent another. To send a different one, delete the earlier quiz in Assign Standards.",
     "need_zero": "{{count}} students have no score yet",
     "need_one": "{{count}} student has no score yet",
     "need_two": "{{count}} students have no score yet",

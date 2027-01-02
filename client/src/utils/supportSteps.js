@@ -38,6 +38,12 @@ export const canTakeQuiz = (cycle) => outcomesOf(cycle).filter((student) => (
     student.hadHelp && !HAS_QUIZ_OPEN.includes(student.step)
 ));
 
+// A lesson leaves a student at `helped`: there is nothing else to do before the quiz.
+const NEXT_IS_QUIZ = [STEPS.READY_FOR_QUIZ, STEPS.HELPED];
+
+/** The students the report quiz is offered for, and ticked for. */
+export const waitingForQuiz = (cycle) => canTakeQuiz(cycle).filter((student) => NEXT_IS_QUIZ.includes(student.step));
+
 const POINTS = ['helped', 'quiz', 'done'];
 const STATES_BY_STEP = {
     helped: ['done', 'next', 'next'],

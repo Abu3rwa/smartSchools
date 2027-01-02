@@ -6,6 +6,7 @@ import {
     sendProblem,
     shareOut,
     splitReady,
+    toAssessChoices,
     toQuestions,
     toQuizChoices,
     toStudentChoices
@@ -47,7 +48,8 @@ const usePracticeDraft = ({ scope, students, wantsCheck, sizes = null, tickAll =
                     checkTarget: preview.checkLimitReached ? 0 : recheckCount,
                     checkOnly
                 });
-                setChoices(purpose === 'quiz' ? toQuizChoices({ students, preview }) : toStudentChoices({ students, preview, tickAll }));
+                const toChoices = checkOnly ? toAssessChoices : toStudentChoices;
+                setChoices(purpose === 'quiz' ? toQuizChoices({ students, preview }) : toChoices({ students, preview, tickAll }));
                 setPractice(ready.practice);
                 setCheck(ready.check);
                 setLoaded({ attempt, preview, error: false });
@@ -136,7 +138,7 @@ const usePracticeDraft = ({ scope, students, wantsCheck, sizes = null, tickAll =
         },
         tickAll: (isTicked) => {
             setChanged(true);
-            setChoices((list) => list.map((student) => ({ ...student, ticked: isTicked })));
+            setChoices((list) => list.map((student) => ({ ...student, ticked: isTicked && !student.openCheckSince })));
         },
         send
     };

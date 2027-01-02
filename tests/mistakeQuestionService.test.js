@@ -123,6 +123,25 @@ test('the AI writes an explanation and a worked example without names, and its c
     assert.equal(usage[0].feature, 'support_lesson_teaching');
 });
 
+test('Markdown the model adds is removed, and blanks and sums are left as written', async () => {
+    const { service, prompts } = harness({
+        teaching: {
+            explanation: 'Add **-s** or **-es**: *carry* becomes `carries`.',
+            example: { question: 'She ___ and he ___.', steps: ['2*3*4 and 3 * 4 * 5 stay.'], answer: '**runs**' }
+        },
+        questions: [written('Pick the **best** word.', { options: ['*is*', 'x', 'y', 'z'].map((text, index) => ({ label: 'ABCD'[index], text })) })]
+    });
+
+    assert.deepEqual(await service.writeTeaching({ req, ...SCOPE, studentIds: ['s1'] }), {
+        explanation: 'Add -s or -es: carry becomes carries.',
+        example: 'She ___ and he ___.\n2*3*4 and 3 * 4 * 5 stay.\nAnswer: runs'
+    });
+    const { questions: [question] } = await service.writeQuestions({ req, ...SCOPE, studentIds: ['s1'], count: 1 });
+    assert.equal(question.questionText, 'Pick the best word.');
+    assert.equal(question.options[0].text, 'is');
+    assert.ok(prompts.every((prompt) => /no Markdown/.test(prompt)));
+});
+
 test('teaching that shows a code or is missing a part is refused', async () => {
     const example = { question: 'Q?', steps: [], answer: 'A' };
     for (const teaching of [{ explanation: 'This is RL.5.3.', example }, { explanation: 'Good.', example: {} }]) {
