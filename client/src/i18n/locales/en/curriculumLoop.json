@@ -148,6 +148,7 @@
         "google_form": "Google Form quiz",
         "in_app_quiz": "In-app quiz",
         "live_lesson": "Live lesson",
+        "reading_lesson": "Reading lesson",
         "teacher_check": "Teacher check"
       },
       "questionTags": "Question tags"
@@ -1286,9 +1287,9 @@
       "more": "Show advanced options",
       "less": "Hide advanced options",
       "notes": {
-        "inApp": "Includes quizzes, tests, homework and classwork done in the app.",
+        "inApp": "Includes quizzes, tests, homework and classwork done in the app, and reading lessons that count for the report level.",
         "homework": "No effect yet: homework done in the app counts under In-app assessments.",
-        "classwork": "Covers teachers' quick scores only. Classwork done in the app counts under In-app assessments.",
+        "classwork": "Covers teachers' quick scores, and reading lessons that count for teaching status only. Classwork done in the app counts under In-app assessments.",
         "quiz": "Covers gradebook quiz marks only.",
         "quizOff": "No effect now: gradebook quiz marks are switched off above.",
         "liveOff": "No effect now: live lesson answers are not used above."
@@ -1349,6 +1350,7 @@
     "fields": {
       "useNewScoring": "Use new scoring",
       "liveLessons": "Live lesson answers",
+      "readingLessons": "Reading lesson answers",
       "gradebookMarks": "Gradebook quiz marks",
       "sources": "Teaching status",
       "reportSources": "Report level",
@@ -1405,6 +1407,7 @@
     "hints": {
       "useNewScoring": "Changes what teachers see in class, not report levels.",
       "liveLessons": "Answers students give during a live lesson.",
+      "readingLessons": "Answers to reading questions that have a standard. The teacher chooses if an assigned reading also counts for the report level.",
       "gradebookMarks": "Quiz marks typed into the gradebook, if the quiz is linked to standards.",
       "evidenceRule": "The app starts with the most recent work.",
       "minQuestions": "With fewer questions, teachers see an early read instead of a status.",

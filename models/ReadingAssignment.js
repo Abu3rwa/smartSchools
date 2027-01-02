@@ -1,6 +1,9 @@
 import mongoose from 'mongoose';
 import { tenantIsolationPlugin } from '../middleware/tenantIsolation.js';
 
+/** What an assigned reading's answers count for in Academic Excellence. */
+export const READING_EVIDENCE_USES = ['teaching_only', 'reported_level'];
+
 const readingAssignmentSchema = new mongoose.Schema(
   {
     school: { type: mongoose.Schema.Types.ObjectId, ref: 'School', required: true },
@@ -16,6 +19,7 @@ const readingAssignmentSchema = new mongoose.Schema(
     // Readings created before publishing existed are treated as published.
     isPublished: { type: Boolean, default: true },
     publishAt: { type: Date, default: null },
+    evidenceUse: { type: String, enum: READING_EVIDENCE_USES, default: 'teaching_only' },
     readingGate: {
       enabled: { type: Boolean, default: false },
       minReadSeconds: { type: Number, default: null, min: 0, max: 1800 },

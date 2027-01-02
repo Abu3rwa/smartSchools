@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import ModelAudioPreview from "../ModelAudioPreview.jsx";
+import { readingHasStandards } from "../ReadingTextsListPage/readingTablePresentation.js";
+import { EVIDENCE_USES } from "./workspaceModel.js";
 import { useAssignReading } from "./hooks/useAssignReading.js";
 
 const formatCents = (value) => {
@@ -22,6 +24,8 @@ export default function AssignForm({ text, classes, initialClassId, onCreated, o
     setAssignPublished,
     assignPublishAt,
     setAssignPublishAt,
+    evidenceUse,
+    setEvidenceUse,
     assignSubmitting,
     handleAssignSubmit,
     readingGate,
@@ -82,6 +86,23 @@ export default function AssignForm({ text, classes, initialClassId, onCreated, o
         />
       </div>
 
+      </div>
+
+      <div className="form-group">
+        <label htmlFor="assign-evidence">{t("reading:evidence.label")}</label>
+        <select
+          id="assign-evidence"
+          value={evidenceUse}
+          onChange={(e) => setEvidenceUse(e.target.value)}
+          aria-describedby="assign-evidence-hint"
+        >
+          {EVIDENCE_USES.map((use) => (
+            <option key={use} value={use}>{t(`reading:evidence.${use}`)}</option>
+          ))}
+        </select>
+        <small id="assign-evidence-hint">
+          {t(readingHasStandards(text) ? "reading:evidence.hint" : "reading:evidence.noStandards")}
+        </small>
       </div>
 
       <div className="fluency-toggle-row">

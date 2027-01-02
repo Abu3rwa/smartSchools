@@ -44,6 +44,8 @@ export const isEvidenceTypeEnabled = (evidence, category) => {
 
 export const liveLessonEvidenceMode = (evidence) => evidenceSettings(evidence).liveLessons;
 
+export const readingLessonsEnabled = (evidence) => evidenceSettings(evidence).readingLessons;
+
 export const gradebookMarksEnabled = (evidence) => evidenceSettings(evidence).gradebookMarks === true;
 
 export default {
@@ -53,5 +55,6 @@ export default {
     rowFlagsForMode,
     isEvidenceTypeEnabled,
     liveLessonEvidenceMode,
+    readingLessonsEnabled,
     gradebookMarksEnabled
 };

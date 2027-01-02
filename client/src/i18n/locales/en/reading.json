@@ -20,13 +20,14 @@
     "chooseCsvAriaLabel": "Choose a reading CSV file",
     "importMenuAria": "Import options",
     "questionCount": "Questions: {{total}}",
+    "standardCount": "Questions with a standard: {{total}}",
     "sectionCount": "Sections: {{total}}",
     "noSubjectSpecified": "No subject specified",
     "shareWithSchool": "Share with teachers in my school",
     "importReading": "Import reading",
     "importing": "Importing...",
     "importHelpSummary": "CSV format",
-    "csvHelp": "Use one CSV per reading. For a single passage, use original_text as before. For a reading with sections, add one row per section using section_order, section_title (optional), and section_text; leave original_text empty. Add question rows as needed. Add vocabulary_words and vocabulary_definitions separated by | on any row to highlight words or phrases; vocabulary_simplifications is optional. Keep the lists in the same order. Line breaks and indentation are preserved.",
+    "csvHelp": "Use one CSV per reading. For a single passage, use original_text as before. For a reading with sections, add one row per section using section_order, section_title (optional), and section_text; leave original_text empty. Add question rows as needed. Add vocabulary_words and vocabulary_definitions separated by | on any row to highlight words or phrases; vocabulary_simplifications is optional. Keep the lists in the same order. Line breaks and indentation are preserved. To count answers in Academic Excellence, add the optional standard column with one standard code for each question.",
     "importSuccess": "Reading lesson imported.",
     "importFailed": "Could not import this reading lesson.",
     "shareReading": "Share with school",
@@ -68,6 +69,7 @@
     "trueOption": "True",
     "falseOption": "False",
     "promptField": "Optional prompt",
+    "standardField": "Standard code (optional)",
     "addQuestion": "Add question",
     "removeQuestion": "Remove question",
     "saving": "Saving...",
@@ -786,6 +788,19 @@
       "history": "Level history",
       "noHistory": "No level history yet.",
       "pickStudent": "Select a student to see level history."
+    }
+  },
+  "evidence": {
+    "label": "Counts for",
+    "teaching_only": "Teaching status only",
+    "reported_level": "Teaching status and reported level",
+    "hint": "Multiple choice and true/false answers count for the standard of each question.",
+    "noStandards": "No multiple choice or true/false question here has a standard, so answers will not appear in Academic Excellence.",
+    "saved": "Saved.",
+    "failed": "Could not save this choice.",
+    "confirm": {
+      "reported_level": "Count “{{title}}” for the reported level too? Students have already handed it in, so their reported levels can change.",
+      "teaching_only": "Count “{{title}}” for teaching status only? Students have already handed it in, so their reported levels can change."
     }
   }
 }

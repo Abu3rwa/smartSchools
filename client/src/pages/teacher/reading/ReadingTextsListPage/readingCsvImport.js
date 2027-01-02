@@ -261,7 +261,11 @@ export const parseReadingCsv = (csvText) => {
   for (const [index, record] of records.entries()) {
     const type = getField(record, 'question_type').trim().toLowerCase().replace(/[\s-]+/g, '_');
     const question = getField(record, 'question').trim();
-    if (!type && !question) continue;
+    const standardCode = (getField(record, 'standard').trim() || getField(record, 'standard_code').trim()).toUpperCase();
+    if (!type && !question) {
+      if (standardCode) throw new Error(`Row ${index + 2}: a standard needs a question on the same row.`);
+      continue;
+    }
     if (!type || !question) throw new Error(`Row ${index + 2}: question_type and question are both required.`);
     const order = getField(record, 'order').trim() ? Number(record.order) : questions.length + 1;
     if (!Number.isInteger(order) || order < 1) throw new Error(`Row ${index + 2}: order must be a positive whole number.`);
@@ -274,15 +278,15 @@ export const parseReadingCsv = (csvText) => {
       const answer = getField(record, 'correct_answer').trim().toLocaleLowerCase();
       const correctIndex = options.findIndex((option) => option.toLocaleLowerCase() === answer);
       if (correctIndex < 0) throw new Error(`Row ${index + 2}: correct_answer must exactly match one of the MCQ options.`);
-      questions.push({ type: 'multiple_choice', question, options, correctIndex, order });
+      questions.push({ type: 'multiple_choice', question, options, correctIndex, order, standardCode });
     } else if (['true_false', 'tf'].includes(type)) {
       const answer = getField(record, 'correct_answer').trim().toLowerCase();
       if (!['true', 'false'].includes(answer)) {
         throw new Error(`Row ${index + 2}: true/false correct_answer must be True or False.`);
       }
-      questions.push({ type: 'true_false', question, correctAnswer: answer === 'true', order });
+      questions.push({ type: 'true_false', question, correctAnswer: answer === 'true', order, standardCode });
     } else if (['short_answer', 'short_response'].includes(type)) {
-      questions.push({ type: 'short_answer', question, prompt: getField(record, 'prompt').trim(), order });
+      questions.push({ type: 'short_answer', question, prompt: getField(record, 'prompt').trim(), order, standardCode });
     } else {
       throw new Error(`Row ${index + 2}: question_type must be mcq, true_false, or short_answer.`);
     }
@@ -317,7 +321,7 @@ const TEMPLATE_HEADERS = [
   'title', 'level', 'original_text', 'section_order', 'section_title', 'section_text',
   'subject_area', 'source_document', 'topic_tags', 'language', 'is_shared',
   'vocabulary_words', 'vocabulary_simplifications', 'vocabulary_definitions',
-  'question_type', 'question', 'prompt', 'options', 'correct_answer', 'order',
+  'question_type', 'question', 'prompt', 'options', 'correct_answer', 'order', 'standard',
 ];
 
 const buildTemplate = (records) => {

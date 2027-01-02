@@ -360,6 +360,7 @@ export default function ReadingWorkspacePage() {
                 loadResults: data.loadResults,
                 onRemove: data.removeAssignment,
                 onPublish: data.updatePublish,
+                onEvidenceUse: data.updateEvidenceUse,
                 onTab: openPanel,
                 onStudent: openStudent,
                 onBusyChange: setAudioBusy,

@@ -39,11 +39,13 @@ import {
   removeAssignment,
   updateStudentReadingLevel,
   updateAssignmentPublish,
+  updateAssignmentEvidenceUse,
   importReadingCsv,
   updateReading,
   deleteReading,
   updateReadingSharing,
 } from '../controllers/readingController.js';
+import { clearTeacherSummaryAfterWrite } from '../services/curriculumLoop/teacherSummaryCache.js';
 
 const router = express.Router();
 
@@ -67,6 +69,13 @@ router.get('/levels/classes/:classId', authorize('teacher', 'admin'), getClassRe
 router.patch('/levels/students/:studentId', authorize('teacher', 'admin'), express.json(), updateStudentReadingLevel);
 router.delete('/assignments/:assignmentId', authorize('teacher', 'admin'), removeAssignment);
 router.patch('/assignments/:assignmentId/publish', authorize('teacher', 'admin'), express.json(), updateAssignmentPublish);
+router.patch(
+  '/assignments/:assignmentId/evidence-use',
+  authorize('teacher', 'admin'),
+  express.json(),
+  clearTeacherSummaryAfterWrite,
+  updateAssignmentEvidenceUse
+);
 
 // Student: my assigned readings
 router.get('/assignments', authorize('student'), myAssignments);

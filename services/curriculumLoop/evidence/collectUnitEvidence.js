@@ -10,10 +10,12 @@ import { gradebookEvidenceSource } from './gradebookEvidenceSource.js';
 import { googleFormEvidenceSource } from './googleFormEvidenceSource.js';
 import { inAppQuizEvidenceSource } from './inAppQuizEvidenceSource.js';
 import { liveLessonEvidenceSource } from './liveLessonEvidenceSource.js';
+import { readingLessonEvidenceSource } from './readingLessonEvidenceSource.js';
 import { teacherCheckEvidenceSource } from './teacherCheckEvidenceSource.js';
 import { shareStandardAssignments } from './standardAssignmentsLoader.js';
 import { setAsideKeyOf } from '../setAsideKey.js';
 import { countsForReport } from '../decisions/standardLevelPolicy.js';
+import { readingMarks } from '../quizMarks.js';
 import { applyQuestionFlagsToRow } from './questionFlags.js';
 import StandardEvidenceSetAside from '../../../models/StandardEvidenceSetAside.js';
 import StandardQuestionFlag from '../../../models/StandardQuestionFlag.js';
@@ -30,6 +32,7 @@ export const linkKeyFor = (sourceType, sourceId) => {
     if (sourceType === 'in_app_quiz') return `standard_assignment:${toId(sourceId)}`;
     if (sourceType === 'google_form') return `google_form:${toId(sourceId)}`;
     if (sourceType === 'live_lesson') return `live_lesson:${toId(sourceId)}`;
+    if (sourceType === 'reading_lesson') return `reading_lesson:${toId(sourceId)}`;
     if (sourceType === 'teacher_check') return `teacher_check:${toId(sourceId)}`;
     return `gradebook_assessment:${toId(sourceId)}`;
 };
@@ -59,6 +62,7 @@ export const createCollectUnitEvidence = ({
     formSource = googleFormEvidenceSource,
     inAppQuizSource = inAppQuizEvidenceSource,
     liveLessonSource = liveLessonEvidenceSource,
+    readingLessonSource = readingLessonEvidenceSource,
     teacherCheckSource = teacherCheckEvidenceSource,
     loadRoster = listClassStudents,
     evidenceSettingsLoader = getEffectiveEvidenceSettings,
@@ -118,7 +122,7 @@ export const createCollectUnitEvidence = ({
             readAssignments: shareStandardAssignments({ models, schoolId, classId, subjectId, academicYear })
         };
 
-        const [includesDate, testResult, practiceResult, quizResult, formResult, inAppQuizResult, liveLessonResult, teacherCheckResult, setAsides, links, questionFlags] = await Promise.all([
+        const [includesDate, testResult, practiceResult, quizResult, formResult, inAppQuizResult, liveLessonResult, readingLessonResult, teacherCheckResult, setAsides, links, questionFlags] = await Promise.all([
             periodFilter,
             testSource.collect(scope),
             practiceSource.collect(scope),
@@ -126,6 +130,7 @@ export const createCollectUnitEvidence = ({
             formSource.collect(scope),
             inAppQuizSource.collect(scope),
             liveLessonSource.collect(scope),
+            readingLessonSource.collect(scope),
             teacherCheckSource.collect(scope),
             models.StandardEvidenceSetAside.find({
                 school: schoolId,
@@ -201,6 +206,7 @@ export const createCollectUnitEvidence = ({
             ...formResult.rows,
             ...inAppQuizResult.rows,
             ...liveLessonResult.rows,
+            ...readingLessonResult.rows,
             ...teacherCheckResult.rows
         ]
             .map((row) => {
@@ -239,6 +245,9 @@ export const createCollectUnitEvidence = ({
             standardsBySourceKey.get(key).add(standardId);
         }
 
+        // The gradebook has no marks for a reading, so they come from its answers.
+        const readingMarksOf = readingMarks(rows.filter(countsForReport));
+
         const sourceByKey = new Map();
         for (const source of [
             ...testResult.sources,
@@ -247,6 +256,7 @@ export const createCollectUnitEvidence = ({
             ...formResult.sources,
             ...inAppQuizResult.sources,
             ...liveLessonResult.sources,
+            ...readingLessonResult.sources,
             ...teacherCheckResult.sources
         ]) {
             const key = sourceLinkKey(source);
@@ -261,7 +271,8 @@ export const createCollectUnitEvidence = ({
                 countsForReport: reportSourceKeys.has(key),
                 workType: String(source.workType || ''),
                 linked: roleByLinkKey.has(key),
-                standardIds: [...(standardsBySourceKey.get(key) || [])]
+                standardIds: [...(standardsBySourceKey.get(key) || [])],
+                ...(readingMarksOf(source) ? { marks: readingMarksOf(source) } : {})
             });
         }
 

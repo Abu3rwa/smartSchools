@@ -22,6 +22,10 @@ export const publishStateOf = (assignment, now = Date.now()) => {
   return 'published';
 };
 
+/** What an assignment's answers count for. Older assignments have no saved choice. */
+export const EVIDENCE_USES = ['teaching_only', 'reported_level'];
+export const evidenceUseOf = (assignment) => assignment?.evidenceUse || EVIDENCE_USES[0];
+
 const isRemoved = (assignment) => assignment?.isActive === false;
 
 export const classOptions = (classes, assignments) => {

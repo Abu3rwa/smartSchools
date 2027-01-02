@@ -41,6 +41,7 @@ const toEditorData = (reading) => ({
         ? (question.correctIndex === 0 ? 'True' : 'False')
         : question.options?.[question.correctIndex] || '',
       prompt: '',
+      standardCode: question.standardCode || '',
     })),
     ...(reading.criticalThinkingQuestions || []).map((question) => ({
       _id: question._id ? String(question._id) : '',
@@ -49,13 +50,14 @@ const toEditorData = (reading) => ({
       options: '',
       correctAnswer: '',
       prompt: question.prompt || '',
+      standardCode: question.standardCode || '',
     })),
   ],
 });
 
 const EMPTY_SECTION = () => ({ title: '', text: '' });
 const EMPTY_VOCABULARY = () => ({ original: '', simple: '', definition: '' });
-const EMPTY_QUESTION = () => ({ type: 'multiple_choice', question: '', options: '', correctAnswer: '', prompt: '' });
+const EMPTY_QUESTION = () => ({ type: 'multiple_choice', question: '', options: '', correctAnswer: '', prompt: '', standardCode: '' });
 
 export default function ReadingEditorModal({ reading, saving, onClose, onSave }) {
   const { t } = useTranslation(['reading']);
@@ -84,16 +86,16 @@ export default function ReadingEditorModal({ reading, saving, onClose, onSave })
     setError('');
     const sections = form.sections.map((section, index) => ({ ...section, order: index + 1 }));
     const questions = form.questions.map((question, index) => {
-      const storedId = question._id ? { _id: question._id } : {};
+      const shared = { ...(question._id ? { _id: question._id } : {}), standardCode: question.standardCode.trim() };
       if (question.type === 'short_answer') {
-        return { ...storedId, type: question.type, question: question.question, prompt: question.prompt, order: index + 1 };
+        return { ...shared, type: question.type, question: question.question, prompt: question.prompt, order: index + 1 };
       }
       if (question.type === 'true_false') {
-        return { ...storedId, type: question.type, question: question.question, correctAnswer: question.correctAnswer === 'True', order: index + 1 };
+        return { ...shared, type: question.type, question: question.question, correctAnswer: question.correctAnswer === 'True', order: index + 1 };
       }
       const options = question.options.split('|').map((option) => option.trim()).filter(Boolean);
       const correctIndex = options.findIndex((option) => option.toLocaleLowerCase() === question.correctAnswer.trim().toLocaleLowerCase());
-      return { ...storedId, type: question.type, question: question.question, options, correctIndex, order: index + 1 };
+      return { ...shared, type: question.type, question: question.question, options, correctIndex, order: index + 1 };
     });
     const payload = {
       title: form.title,
@@ -204,6 +206,7 @@ export default function ReadingEditorModal({ reading, saving, onClose, onSave })
                 </>}
                 {question.type === 'true_false' && <label>{t('reading:texts.correctAnswerField')}<select value={question.correctAnswer} onChange={(event) => updateItem('questions', index, 'correctAnswer', event.target.value)}><option value="True">{t('reading:texts.trueOption')}</option><option value="False">{t('reading:texts.falseOption')}</option></select></label>}
                 {question.type === 'short_answer' && <label>{t('reading:texts.promptField')}<textarea value={question.prompt} onChange={(event) => updateItem('questions', index, 'prompt', event.target.value)} /></label>}
+                <label>{t('reading:texts.standardField')}<input dir="ltr" maxLength={80} value={question.standardCode} onChange={(event) => updateItem('questions', index, 'standardCode', event.target.value)} /></label>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => removeItem('questions', index)}>{t('reading:texts.removeQuestion')}</button>
               </fieldset>
             ))}

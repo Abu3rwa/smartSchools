@@ -60,6 +60,7 @@ const SettingsSections = ({ active, history }) => {
           <Group title={t("settings.counts.typesHeading")} scope="both" help={t("settings.counts.typesHelp")}>
             {ASSIGNMENT_TYPES.map((type) => <ChoiceField key={type} id={`types.${type}`} />)}
             <ChoiceField id="liveLessons" />
+            <Field id="readingLessons" />
             <Field id="gradebookMarks" />
             <p className="ae-set-help">{t("settings.counts.testsNote")}</p>
           </Group>

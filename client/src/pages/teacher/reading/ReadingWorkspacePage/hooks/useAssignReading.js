@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { createAssignment } from "../../../../../store/slices/readingSlice.js";
 import readingService from "../../../../../services/readingService.js";
+import { EVIDENCE_USES } from "../workspaceModel.js";
 
 const isEnglishText = (text) => {
   const language = String(text?.language || "").trim().toLowerCase();
@@ -59,6 +60,7 @@ export function useAssignReading({ text, initialClassId = "", onCreated }) {
   const [assignInstructions, setAssignInstructions] = useState("");
   const [assignPublished, setAssignPublished] = useState(true);
   const [assignPublishAt, setAssignPublishAt] = useState("");
+  const [evidenceUse, setEvidenceUse] = useState(EVIDENCE_USES[0]);
   const [assignSubmitting, setAssignSubmitting] = useState(false);
   const [readingGate, setReadingGate] = useState(null);
   const [fluency, setFluency] = useState(null);
@@ -253,6 +255,7 @@ export function useAssignReading({ text, initialClassId = "", onCreated }) {
       instructions: assignInstructions.trim() || undefined,
       isPublished: assignPublished,
       publishAt: publishDate ? publishDate.toISOString() : null,
+      evidenceUse,
     };
 
     if (fluency) {
@@ -337,6 +340,7 @@ export function useAssignReading({ text, initialClassId = "", onCreated }) {
     || assignInstructions
     || !assignPublished
     || assignPublishAt
+    || evidenceUse !== EVIDENCE_USES[0]
     || readingGate
     || fluency,
   );
@@ -353,6 +357,8 @@ export function useAssignReading({ text, initialClassId = "", onCreated }) {
     setAssignPublished,
     assignPublishAt,
     setAssignPublishAt,
+    evidenceUse,
+    setEvidenceUse,
     assignSubmitting,
     handleAssignSubmit,
     readingGate,

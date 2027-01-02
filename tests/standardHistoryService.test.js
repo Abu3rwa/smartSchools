@@ -445,6 +445,29 @@ test("a live-lesson miss shows letters instead of the stored option ids", async 
   assert.equal(miss.chosenAnswer, "B. table");
 });
 
+test("a reading lesson question shows its own text, never its id", async () => {
+  const { service } = makeHarness({
+    rows: [row({
+      sourceType: "reading_lesson",
+      sourceId: "assignment-1",
+      questions: [{
+        questionKey: "507f1f77bcf86cd799439099", isCorrect: false, questionType: "multiple_choice", questionNumber: 2,
+        questionText: "Where did Mina go?", chosenOption: "Home", correctAnswer: "The shelter",
+        options: [{ label: "A", text: "Home" }, { label: "B", text: "The shelter" }],
+      }],
+    })],
+  });
+  const history = await service.getHistory({
+    req, classId: ids.class, subjectId: ids.subject, academicYear: "2026/2027", unitKey: "u1",
+    standardId: ids.standard, studentId: ids.student,
+  });
+  const shown = JSON.stringify(history.entries[0]);
+  assert.match(shown, /Where did Mina go\?/);
+  assert.match(shown, /A\. Home/);
+  assert.match(shown, /B\. The shelter/);
+  assert.doesNotMatch(shown, /"questionText":"507f/);
+});
+
 test("a blank answer is flagged, and missing options or typed answers are told apart", async () => {
   const [entry] = await historyOf([
     row({

@@ -29,6 +29,9 @@ export const resolveEvidencePurpose = ({
     // in-class check rather than leaving it unclassified.
     if (sourceType === 'google_form') return 'formative';
 
+    // A reading is practice unless the teacher chose that it counts for the report.
+    if (sourceType === 'reading_lesson') return 'formative';
+
     // A teacher's quick score is their own teaching judgement by default.
     if (sourceType === 'teacher_check') return 'formative';
 

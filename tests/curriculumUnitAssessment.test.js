@@ -500,6 +500,8 @@ test('deriveRoleFromType maps purpose to a display role by type', () => {
     assert.equal(deriveRoleFromType({ sourceType: 'gradebook_assessment', purpose: 'formative' }), 'quick_check');
     assert.equal(deriveRoleFromType({ sourceType: 'google_form', purpose: 'unclassified' }), null);
     assert.equal(deriveRoleFromType({ sourceType: 'live_lesson', purpose: 'summative' }), null);
+    assert.equal(deriveRoleFromType({ sourceType: 'reading_lesson', purpose: 'summative' }), null);
+    assert.equal(deriveRoleFromType({ sourceType: 'reading_lesson', purpose: 'formative' }), null);
 });
 
 test('the hub reports a missing current map instead of an empty unit', async () => {

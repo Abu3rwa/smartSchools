@@ -13,7 +13,7 @@ import {
 } from "./readingFluency/modelAudioService.js";
 import StudentReadingProfile from "../models/StudentReadingProfile.js";
 import SimplifiedText from "../models/SimplifiedText.js";
-import ReadingAssignment from "../models/ReadingAssignment.js";
+import ReadingAssignment, { READING_EVIDENCE_USES } from "../models/ReadingAssignment.js";
 import ReadingCompletion from "../models/ReadingCompletion.js";
 import ReadingAnswerDraft from "../models/ReadingAnswerDraft.js";
 import ReadingFluencyProgress from "../models/ReadingFluencyProgress.js";
@@ -46,6 +46,10 @@ import {
   sanitizePublishPatch,
   sanitizePublishSettings
 } from "./readingGate/publish.js";
+import {
+  findSchoolStandards,
+  normalizeStandardCode
+} from "./curriculumLoop/csvImport/curriculumCsvStandardMatcher.js";
 import { mergeVocabularyEntries, vocabularyKey } from "./readingVocabulary.js";
 import {
   cleanSections,
@@ -1062,6 +1066,18 @@ Respond with ONLY the feedback text. No labels, no "Feedback:" prefix. Write dir
   return { feedback };
 }
 
+const evidenceUseOf = (assignment) => assignment.evidenceUse || "teaching_only";
+
+const checkEvidenceUse = (value) => {
+  if (!READING_EVIDENCE_USES.includes(value)) {
+    throw Object.assign(
+      new Error("Choose teaching status only, or teaching status and reported level."),
+      { statusCode: 400, code: "READING_EVIDENCE_USE_INVALID" }
+    );
+  }
+  return value;
+};
+
 /**
  * Create assignment: teacher assigns text to a class or specific students.
  */
@@ -1082,7 +1098,8 @@ export async function createAssignment(
     fluency,
     readingGate,
     isPublished,
-    publishAt
+    publishAt,
+    evidenceUse = "teaching_only"
   } = payload;
 
   if (!textId) throw new Error("textId is required");
@@ -1092,6 +1109,7 @@ export async function createAssignment(
     ? null
     : sanitizeReadingGate(readingGate);
   const publishSettings = sanitizePublishSettings({ isPublished, publishAt });
+  checkEvidenceUse(evidenceUse);
 
   let fluencySettings;
   if (fluency !== undefined && fluency !== null) {
@@ -1164,6 +1182,7 @@ export async function createAssignment(
     instructions: instructions?.trim(),
     isPublished: publishSettings.isPublished,
     publishAt: publishSettings.publishAt,
+    evidenceUse,
     ...(gateSettings ? { readingGate: gateSettings } : {}),
     ...(fluencySettings ? { fluency: fluencySettings } : {}),
   });
@@ -1222,6 +1241,32 @@ export async function updateAssignmentPublish(
     isPublished: assignment.isPublished !== false,
     publishAt: assignment.publishAt || null,
   };
+}
+
+/**
+ * What the answers of one assignment count for. Same owner rule as publishing.
+ */
+export async function updateAssignmentEvidenceUse(
+  schoolId,
+  assignmentId,
+  userId,
+  isAdmin = false,
+  payload = {}
+) {
+  const evidenceUse = checkEvidenceUse(payload.evidenceUse);
+  const assignment = await ReadingAssignment.findOne({ school: schoolId, _id: assignmentId });
+  if (!assignment) {
+    throw Object.assign(new Error("Reading assignment not found"), { statusCode: 404 });
+  }
+  if (!isAdmin && String(assignment.assignedBy) !== String(userId)) {
+    throw Object.assign(
+      new Error("Only the teacher who assigned this reading or a school admin can change what it counts for."),
+      { statusCode: 403 }
+    );
+  }
+  assignment.evidenceUse = evidenceUse;
+  await assignment.save();
+  return { _id: assignment._id, evidenceUse };
 }
 
 /**
@@ -1288,6 +1333,8 @@ export async function getAssignmentsForStudent(studentId, schoolId, academicYear
     );
     return {
       ...a,
+      // The teacher's own choice; students are not told.
+      evidenceUse: undefined,
       completed: Boolean(completion),
       score: completion && completion.totalCount > 0
         ? { correctCount: completion.correctCount, totalCount: completion.totalCount }
@@ -1491,7 +1538,7 @@ export async function getTexts(schoolId, filters = {}) {
   if (filters.subjectArea) query.subjectArea = filters.subjectArea;
   const list = await SimplifiedText.find(query)
     .select(
-      "title subjectArea originalComplexity topicTags createdAt simplifiedVersions.targetLevel createdBy isShared comprehensionQuestions._id criticalThinkingQuestions._id"
+      "title subjectArea originalComplexity topicTags createdAt simplifiedVersions.targetLevel createdBy isShared comprehensionQuestions._id comprehensionQuestions.standardCode criticalThinkingQuestions._id"
     )
     .populate("createdBy", "firstName lastName")
     .sort({ createdAt: -1 })
@@ -1626,6 +1673,12 @@ function buildReadingPayload(payload = {}) {
       seenQuestionIds.add(rawQuestionId);
       questionId = rawQuestionId;
     }
+    const standardCode = normalizeStandardCode(item.standardCode);
+    if (standardCode.length > 80) {
+      throw Object.assign(new Error(`Question ${index + 1}: the standard code cannot exceed 80 characters.`), { statusCode: 400 });
+    }
+    // Left out when the sender does not know about standards, so an edit can keep the saved one.
+    const standard = item.standardCode === undefined ? {} : { standardCode };
     const rawOrder = item.order == null ? "" : String(item.order).trim();
     const order = rawOrder ? Number(rawOrder) : index + 1;
     if (!Number.isInteger(order) || order < 1) {
@@ -1642,6 +1695,7 @@ function buildReadingPayload(payload = {}) {
         prompt,
         type,
         order,
+        ...standard,
       });
       continue;
     }
@@ -1674,6 +1728,7 @@ function buildReadingPayload(payload = {}) {
       options,
       correctIndex,
       order,
+      ...standard,
     });
   }
 
@@ -1697,8 +1752,38 @@ function buildReadingPayload(payload = {}) {
   };
 }
 
+/** Every new code must be one of the school's active standards. `known` codes are already saved. */
+const assertStandardCodes = async (schoolId, questions = [], known = new Set()) => {
+  const tagged = questions
+    .map((question, index) => ({ number: index + 1, code: normalizeStandardCode(question.standardCode) }))
+    .filter(({ code }) => code && !known.has(code));
+  if (tagged.length === 0) return;
+  const standards = await findSchoolStandards({
+    schoolId,
+    codes: [...new Set(tagged.map(({ code }) => code))],
+  });
+  const found = new Set(standards.map((standard) => normalizeStandardCode(standard.code)));
+  const unknown = tagged.filter(({ code }) => !found.has(code));
+  if (unknown.length === 0) return;
+  throw Object.assign(
+    new Error(unknown
+      .map(({ number, code }) => `Question ${number}: standard "${code}" is not an active standard in your school.`)
+      .join(" ")),
+    { statusCode: 400, code: "READING_STANDARD_UNKNOWN" }
+  );
+};
+
+const keepSavedStandards = (incoming, stored = []) => {
+  const savedById = new Map((stored || []).map((question) => [String(question._id), question.standardCode]));
+  for (const question of incoming) {
+    const saved = savedById.get(String(question._id || ""));
+    if (question.standardCode === undefined && saved) question.standardCode = saved;
+  }
+};
+
 export async function createReadingFromCsv(schoolId, userId, payload) {
   const document = buildReadingPayload(payload);
+  await assertStandardCodes(schoolId, payload.questions);
   return SimplifiedText.create({
     ...document,
     simplifiedVersions: versionsFromLevels(payload.levels, document),
@@ -1737,6 +1822,13 @@ export async function updateReading(textId, schoolId, userId, isAdmin, payload) 
   const document = buildReadingPayload(payload);
   reconcileQuestionIds(document.comprehensionQuestions, reading.comprehensionQuestions);
   reconcileQuestionIds(document.criticalThinkingQuestions, reading.criticalThinkingQuestions);
+  keepSavedStandards(document.comprehensionQuestions, reading.comprehensionQuestions);
+  keepSavedStandards(document.criticalThinkingQuestions, reading.criticalThinkingQuestions);
+  // A standard archived since then must not block an edit, so saved codes are not checked again.
+  await assertStandardCodes(schoolId, payload.questions, new Set(
+    [...(reading.comprehensionQuestions || []), ...(reading.criticalThinkingQuestions || [])]
+      .map((question) => normalizeStandardCode(question.standardCode))
+  ));
   if (mainVersionOf(reading)) {
     document.simplifiedVersions = versionsAfterEdit(reading, document, payload.levelTexts);
   } else if (document.originalText === reading.originalText) {
@@ -1838,6 +1930,7 @@ export async function getAssignmentsForTeacher(schoolId, filters = {}, academicY
       isActive: assignment.isActive !== false,
       isPublished: assignment.isPublished !== false,
       publishAt: assignment.publishAt || null,
+      evidenceUse: evidenceUseOf(assignment),
       studentCount: (assignment.students || []).length,
       completedCount: stats.completed,
       averagePercent: stats.possible > 0 ? Math.round((stats.correct / stats.possible) * 100) : null,
@@ -1910,6 +2003,7 @@ export async function getAssignmentResults(schoolId, assignmentId) {
       dueDate: assignment.dueDate || null,
       instructions: assignment.instructions || "",
       isActive: assignment.isActive !== false,
+      evidenceUse: evidenceUseOf(assignment),
       createdAt: assignment.createdAt,
       className: assignment.class?.name || "",
       fluency: assignment.fluency || null,

@@ -96,6 +96,7 @@ export const evidenceSourceKey = (row = {}) => {
     if (type === 'live_lesson') return 'live_lesson';
     if (type === 'google_form') return 'google_form';
     if (type === 'teacher_check') return 'classwork';
+    if (type === 'reading_lesson') return row.teachingOnly ? 'classwork' : 'in_app';
     if (type === SKILLPATH_SOURCE_KEY) return SKILLPATH_SOURCE_KEY;
     const category = String(row.category || row.gradeType || row.assignmentType || '').trim().toLowerCase();
     if (ASSIGNMENT_CATEGORY_KEYS[category]) return ASSIGNMENT_CATEGORY_KEYS[category];
