@@ -18,5 +18,11 @@ export const createTtlCache = ({ ttlMs, maxEntries, now = Date.now }) => {
         entries.set(key, { value, expiresAt: now() + ttlMs });
     };
 
-    return { get, set, remove: (key) => entries.delete(key) };
+    const removeByPrefix = (prefix) => {
+        for (const key of [...entries.keys()]) {
+            if (String(key).startsWith(prefix)) entries.delete(key);
+        }
+    };
+
+    return { get, set, remove: (key) => entries.delete(key), removeByPrefix };
 };

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { HiOutlineMail, HiOutlineQuestionMarkCircle, HiOutlineSwitchHorizontal } from 'react-icons/hi';
+import { HiOutlineQuestionMarkCircle, HiOutlineSwitchHorizontal } from 'react-icons/hi';
 import { getGreeting } from '../../utils/teacherDashboardPresentation';
 
 const CountChip = ({ to, icon: Icon, label, count }) => (
@@ -13,7 +13,7 @@ const CountChip = ({ to, icon: Icon, label, count }) => (
 
 const ClassFilter = ({ options, value, onChange, t }) => (
     <div className="ti-filter" role="group" aria-label={t('filter.label')}>
-        {[{ id: '', name: t('filter.all') }, ...options].map((option) => (
+        {options.map((option) => (
             <button
                 key={option.id}
                 type="button"
@@ -30,7 +30,6 @@ const ImprovementHeader = ({
     firstName,
     dateLabel,
     doNextCount,
-    inboxCount,
     subRequestsCount,
     classOptions,
     classId,
@@ -51,9 +50,6 @@ const ImprovementHeader = ({
                 </p>
             </div>
             <div className="ti-header-tools">
-                {inboxCount > 0 && (
-                    <CountChip to="/portal/inbox" icon={HiOutlineMail} label={t('header.inbox')} count={inboxCount} />
-                )}
                 {subRequestsCount > 0 && (
                     <CountChip
                         to="/portal/substitutions"

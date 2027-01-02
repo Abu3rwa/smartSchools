@@ -6,7 +6,7 @@ import { isTooFew } from '../../../../../../utils/classLevel';
 import { shortCodes } from '../../../../../../utils/standardCodes';
 import SectionCard from '../SectionCard';
 import useClassLevels from '../../hooks/useClassLevels';
-import { academicExcellenceLink, filterByClass, lowestStandards, splitClassLevels } from '../../utils/improvementModel';
+import { academicExcellenceLink, lowestStandards, splitClassLevels } from '../../utils/improvementModel';
 import { RING_LEVELS, ringLevelsOf } from '../../utils/levelRing';
 import { ClassRing, EmptyRing } from './ClassRing';
 import QuizEvidence from './QuizEvidence';
@@ -96,12 +96,12 @@ const LevelsLegend = ({ entries, t }) => {
  * its own numbers, after the rest of the dashboard; `onlyWithLevels` keeps it
  * away until some class has a level.
  */
-const ClassLevelsCard = ({ academicYear, classId, showsClass, version, onlyWithLevels = false }) => {
+const ClassLevelsCard = ({ academicYear, classId, showsClass = false, version, onlyWithLevels = false }) => {
     const { t, i18n } = useTranslation('dashboard', { keyPrefix: 'teacherDashboard.improvement.classLevels' });
     const [picked, setPicked] = useState('');
-    const { classes, period, loading, error, retry } = useClassLevels({ academicYear, period: picked, version });
+    const { classes, period, loading, error, retry } = useClassLevels({ academicYear, classId, period: picked, version });
 
-    const { withLevels, withoutResults, failed } = splitClassLevels(filterByClass(classes || [], classId));
+    const { withLevels, withoutResults, failed } = splitClassLevels(classes || []);
     const enough = withLevels.filter((item) => !isTooFew(item.scored));
     const tooFew = withLevels.filter((item) => isTooFew(item.scored));
     const ringCount = withLevels.length + withoutResults.length;

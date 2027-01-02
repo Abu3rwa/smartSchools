@@ -1,6 +1,7 @@
 import Class from '../../models/Class.js';
 import CurriculumMap from '../../models/CurriculumMap.js';
 import Grade from '../../models/Grade.js';
+import Standard from '../../models/Standard.js';
 import StandardAssignment from '../../models/StandardAssignment.js';
 import Subject from '../../models/Subject.js';
 import { RETEACH_CLOSED_REASONS, STUDENT_MESSAGE_KINDS } from '../../constants/curriculumLoop.js';
@@ -108,7 +109,7 @@ const unitOfMap = (map) => {
  * those services return; it decides nothing itself.
  */
 export const createTeacherSummaryService = ({
-    models = { Class, CurriculumMap, Grade, StandardAssignment, Subject },
+    models = { Class, CurriculumMap, Grade, Standard, StandardAssignment, Subject },
     results = unitResultsService,
     cycles = reteachCycleService,
     messages = studentMessageService,
@@ -126,7 +127,7 @@ export const createTeacherSummaryService = ({
 
         const classIds = assignments.map((assignment) => assignment.classId);
         const subjectIds = assignments.map((assignment) => assignment.subjectId);
-        const [classes, subjects, maps] = await Promise.all([
+        const [classes, subjects, maps, assessedSubjects] = await Promise.all([
             models.Class.find({ _id: { $in: classIds }, school: req.schoolId, academicYear, isActive: true })
                 .select('name').lean(),
             models.Subject.find({ _id: { $in: subjectIds }, school: req.schoolId }).select('name').lean(),
@@ -136,8 +137,10 @@ export const createTeacherSummaryService = ({
                 isCurrent: true,
                 classId: { $in: classIds },
                 subject: { $in: subjectIds }
-            }).select('classId subject currentUnitKey sections.unitKey sections.title').lean()
+            }).select('classId subject currentUnitKey sections.unitKey sections.title').lean(),
+            models.Standard.distinct('subject', { school: req.schoolId, subject: { $in: subjectIds } })
         ]);
+        const subjectsWithStandards = new Set(assessedSubjects.map(toId));
 
         const classNames = new Map(classes.map((row) => [toId(row._id), row.name]));
         const subjectNames = new Map(subjects.map((row) => [toId(row._id), row.name]));
@@ -152,6 +155,8 @@ export const createTeacherSummaryService = ({
                 subjectName: subjectNames.get(pair.subjectId),
                 ...unitOfMap(mapByPair.get(pairKey(pair.classId, pair.subjectId)))
             }))
+            // A subject with no standards and no curriculum map (homeroom) can never have results.
+            .filter(({ subjectId, unitKey }) => unitKey || subjectsWithStandards.has(subjectId))
             .sort((a, b) => a.className.localeCompare(b.className) || a.subjectName.localeCompare(b.subjectName));
     };
 
@@ -250,44 +255,56 @@ export const createTeacherSummaryService = ({
         };
     };
 
-    // Every class the signed-in teacher has this year, each read by `load`.
-    const loadClasses = async ({ req, academicYear, ...options }) => {
+    // The signed-in teacher's classes this year, each read by `load`. Without a
+    // `classId` every class is read; with one, only that class ('default', or a
+    // class the teacher does not have, means the first).
+    const loadClasses = async ({ req, academicYear, classId, ...options }) => {
         const teacher = await resolveTeacher(req);
         assertCondition(teacher, 404, 'Teacher profile not found', { code: 'TEACHER_PROFILE_NOT_FOUND' });
 
-        const pairs = await loadPairs({ req, teacherId: teacher._id, academicYear });
+        const allPairs = await loadPairs({ req, teacherId: teacher._id, academicYear });
+        const names = new Map(allPairs.map((pair) => [pair.classId, pair.className]));
+        const classOptions = [...names].map(([id, name]) => ({ id, name }));
+        let chosen = '';
+        if (classId) chosen = names.has(classId) ? classId : classOptions[0]?.id || '';
+        const pairs = chosen ? allPairs.filter((pair) => pair.classId === chosen) : allPairs;
         const loaded = await mapWithConcurrency(
             pairs,
             concurrency,
             (pair) => loadPairOrMarkFailed({ req, academicYear, pair, ...options })
         );
         const { classes, complete } = await addQuizMarks({ req, academicYear, classes: loaded });
-        return { classes, complete: complete && classes.every((entry) => entry.status !== 'failed') };
+        return {
+            classes,
+            classOptions,
+            classId: chosen,
+            complete: complete && classes.every((entry) => entry.status !== 'failed')
+        };
     };
 
-    const getSummary = async ({ req, academicYear, refresh = false }) => {
+    const getSummary = async ({ req, academicYear, classId, refresh = false }) => {
         const year = resolveYear(academicYear, req.school);
-        const cached = refresh ? null : cache.read(req, year);
+        const cached = refresh ? null : cache.read(req, year, classId || '');
         if (cached) return cached;
 
-        const { classes, complete } = await loadClasses({ req, academicYear: year });
-        const summary = { academicYear: year, classes };
-        if (complete) cache.write(req, summary);
+        const { complete, ...loaded } = await loadClasses({ req, academicYear: year, classId });
+        const summary = { academicYear: year, ...loaded };
+        if (complete) cache.write(req, summary, classId || '');
         return summary;
     };
 
     /** `viewPeriod` empty means the school's default, and the answer names it. */
-    const getClassLevels = async ({ req, academicYear, viewPeriod = '', refresh = false }) => {
+    const getClassLevels = async ({ req, academicYear, classId, viewPeriod = '', refresh = false }) => {
         const year = resolveYear(academicYear, req.school);
-        const cached = refresh ? null : levelsCache.read(req, year, viewPeriod);
+        const cached = refresh ? null : levelsCache.read(req, year, viewPeriod, classId || '');
         if (cached) return cached;
 
-        const { classes, complete } = await loadClasses({
-            req, academicYear: year, load: loadPairLevels, viewPeriod: viewPeriod || null
+        const { complete, ...loaded } = await loadClasses({
+            req, academicYear: year, classId, load: loadPairLevels, viewPeriod: viewPeriod || null
         });
-        const period = viewPeriod || classes.find((entry) => entry.period)?.period || null;
-        const summary = { academicYear: year, period, classes };
-        if (complete) levelsCache.write(req, summary, viewPeriod);
+        const period = viewPeriod || loaded.classes.find((entry) => entry.period)?.period || null;
+        const summary = { academicYear: year, period, ...loaded };
+        if (complete) levelsCache.write(req, summary, viewPeriod, classId || '');
         return summary;
     };
 

@@ -153,12 +153,10 @@
         "doNext_few": "{{count}} خطوات تالية",
         "doNext_many": "{{count}} خطوة تالية",
         "doNext_other": "{{count}} خطوة تالية",
-        "inbox": "البريد",
         "subRequests": "طلبات البديل"
       },
       "filter": {
-        "label": "اختر صفًا",
-        "all": "كل الصفوف"
+        "label": "اختر صفًا"
       },
       "status": {
         "failed": "تعذر تحميل نتائج صفوفك.",

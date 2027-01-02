@@ -153,12 +153,10 @@
         "doNext_few": "{{count}} things to do next",
         "doNext_many": "{{count}} things to do next",
         "doNext_other": "{{count}} things to do next",
-        "inbox": "Inbox",
         "subRequests": "Sub requests"
       },
       "filter": {
-        "label": "Choose a class",
-        "all": "All classes"
+        "label": "Choose a class"
       },
       "status": {
         "failed": "Could not load your class results.",

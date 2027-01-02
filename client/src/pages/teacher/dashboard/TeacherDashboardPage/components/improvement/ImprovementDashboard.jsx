@@ -1,13 +1,12 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { selectUser } from '../../../../../../store/slices/authSlice';
-import { fetchSubPendingCountThunk, selectPendingCount } from '../../../../../../store/slices/substitutionsSlice';
+import { selectPendingCount } from '../../../../../../store/slices/substitutionsSlice';
 import { selectCurrentAcademicYear } from '../../../../../../store/slices/uiSlice';
 import useRespond from '../../../../../../components/curriculumLoop/respond/useRespond';
 import useAddStudents from '../../hooks/useAddStudents';
-import useInboxAttention from '../../hooks/useInboxAttention';
 import useLessonPlanShortcut from '../../hooks/useLessonPlanShortcut';
 import useNowMinutes from '../../hooks/useNowMinutes';
 import useStudentMessages from '../../hooks/useStudentMessages';
@@ -15,8 +14,6 @@ import useTeacherSummary from '../../hooks/useTeacherSummary';
 import useTimetable from '../../hooks/useTimetable';
 import {
     academicExcellenceLink,
-    filterByClass,
-    listClassFilters,
     prepareNextClass,
     quizTarget,
     rowsOfClass,
@@ -50,6 +47,16 @@ const TARGETS = { practice: respondTarget, teach: respondTarget, student: studen
 
 const NO_CLASSES = [];
 
+const lastClassKey = (userId) => `dashboard.lastClass:${userId}`;
+
+const readLastClass = (userId) => {
+    try {
+        return window.localStorage.getItem(lastClassKey(userId)) || '';
+    } catch {
+        return '';
+    }
+};
+
 const toGroupTarget = ({ entry, group }, academicYear) => ({
     classId: entry.classId,
     subjectId: entry.subjectId,
@@ -71,17 +78,21 @@ const FailedClassesNote = ({ classes, onRetry, t }) => (
 const ImprovementDashboard = () => {
     const { t, i18n } = useTranslation('dashboard', { keyPrefix: 'teacherDashboard.improvement' });
     const { t: tFallback } = useTranslation('dashboard', { keyPrefix: 'teacherDashboard.fallbacks' });
-    const dispatch = useDispatch();
     const user = useSelector(selectUser);
+    const userId = user?._id || user?.id || '';
     const pendingCount = useSelector(selectPendingCount);
     const academicYear = useSelector(selectCurrentAcademicYear);
-    const inboxCount = useInboxAttention();
     const nowMinutes = useNowMinutes();
-    const timetable = useTimetable();
-    const summary = useTeacherSummary(academicYear);
+    const timetable = useTimetable(userId);
+    // One class at a time: the one tapped, else the next one today, else the
+    // one looked at last, else the first.
+    const [picked, setPicked] = useState('');
+    const [lastClass] = useState(() => readLastClass(userId));
+    const dayNext = getNextClass(timetable.todaySchedule, nowMinutes);
+    const wanted = picked || (timetable.loading ? null : String(dayNext?.row?.class?._id || '') || lastClass);
+    const summary = useTeacherSummary(academicYear, wanted);
     const { send, sendingKey } = useStudentMessages({ onSent: summary.reload });
     const { openLessonPlan, opening } = useLessonPlanShortcut();
-    const [classId, setClassId] = useState('');
     const [groupTarget, setGroupTarget] = useState(null);
     const [showsRounds, setShowsRounds] = useState(false);
     const [showsGuide, setShowsGuide] = useState(false);
@@ -90,32 +101,34 @@ const ImprovementDashboard = () => {
     const { addStudents, addingId } = useAddStudents({ onAdded: summary.reload });
 
     useEffect(() => {
-        dispatch(fetchSubPendingCountThunk());
-    }, [dispatch]);
+        if (!userId || !summary.classId) return;
+        try {
+            window.localStorage.setItem(lastClassKey(userId), summary.classId);
+        } catch {
+            // Storage can be full or blocked; the first class is the fallback.
+        }
+    }, [userId, summary.classId]);
 
     const locale = i18n.resolvedLanguage || i18n.language;
     const allClasses = summary.classes || NO_CLASSES;
-    const classOptions = useMemo(() => listClassFilters(allClasses), [allClasses]);
-    // Without results there is no filter on screen, so the day line shows every class.
-    const chosenClass = classOptions.find((option) => option.id === classId);
-    const next = getNextClass(rowsOfClass(timetable.todaySchedule, chosenClass?.id), nowMinutes);
+    const classOptions = summary.classOptions || NO_CLASSES;
+    // Until the teacher taps a class, the day line follows the whole day.
+    const chosenClass = classOptions.find((option) => option.id === picked);
+    const next = chosenClass
+        ? getNextClass(rowsOfClass(timetable.todaySchedule, chosenClass.id), nowMinutes)
+        : dayNext;
     const nextRow = next?.row;
 
     const preparation = useMemo(() => prepareNextClass(allClasses, nextRow), [allClasses, nextRow]);
-    const view = useMemo(() => {
-        const classes = filterByClass(allClasses, classId);
-        return {
-            classes,
-            // With one class on screen its name would only repeat the filter.
-            showsClass: listClassFilters(classes).length > 1,
-            failed: classes.filter((entry) => entry.status === 'failed'),
-            hasScores: classes.some((entry) => entry.status === 'ready'),
-            doNext: selectDoNext(classes),
-            checkIns: selectCheckIns(classes),
-            support: summarizeSupport(classes),
-            rounds: selectRounds(classes)
-        };
-    }, [allClasses, classId]);
+    const view = useMemo(() => ({
+        classes: allClasses,
+        failed: allClasses.filter((entry) => entry.status === 'failed'),
+        hasScores: allClasses.some((entry) => entry.status === 'ready'),
+        doNext: selectDoNext(allClasses),
+        checkIns: selectCheckIns(allClasses),
+        support: summarizeSupport(allClasses),
+        rounds: selectRounds(allClasses)
+    }), [allClasses]);
 
     const respond = (kind, item) => openRespond(kind, TARGETS[kind](item, academicYear), {
         onSeeDetails: () => navigate(academicExcellenceLink(item))
@@ -130,11 +143,10 @@ const ImprovementDashboard = () => {
                 firstName={user?.firstName || tFallback('teacherName')}
                 dateLabel={getTodayLabel(locale)}
                 doNextCount={view.doNext.length}
-                inboxCount={inboxCount}
                 subRequestsCount={pendingCount?.count ?? 0}
                 classOptions={classOptions}
-                classId={classId}
-                onSelectClass={setClassId}
+                classId={picked || summary.classId}
+                onSelectClass={setPicked}
                 onOpenGuide={() => setShowsGuide(true)}
             />
 
@@ -182,13 +194,13 @@ const ImprovementDashboard = () => {
             {canShowResults && view.failed.length > 0 && (
                 <FailedClassesNote classes={view.failed} onRetry={summary.reload} t={t} />
             )}
-            {canShowResults && (
+            {/* Read beside the summary, not after it. */}
+            {wanted !== null && !summary.error && !allFailed && (
                 <ClassLevelsCard
                     academicYear={academicYear}
-                    classId={classId}
-                    showsClass={view.showsClass}
+                    classId={wanted}
                     version={summary.version}
-                    onlyWithLevels={!view.hasScores}
+                    onlyWithLevels={summary.loading || !view.hasScores}
                 />
             )}
             {canShowResults && !view.hasScores && <FirstQuizCard />}
@@ -199,13 +211,13 @@ const ImprovementDashboard = () => {
                             items={view.checkIns}
                             support={view.support}
                             hasRounds={view.rounds.length > 0}
-                            showsClass={view.showsClass}
+                            showsClass={false}
                             sendingKey={sendingKey}
                             onSend={send}
                             onRespond={respond}
                             onShowRounds={() => setShowsRounds(true)}
                         />
-                        <DoNextCard items={view.doNext} showsClass={view.showsClass} onRespond={respond} />
+                        <DoNextCard items={view.doNext} showsClass={false} onRespond={respond} />
                     </div>
                 </>
             )}

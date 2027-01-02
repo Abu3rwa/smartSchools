@@ -216,8 +216,9 @@ export const curriculumLoopService = {
         return toData(response);
     },
 
-    async getTeacherSummary({ academicYear, refresh = false }) {
+    async getTeacherSummary({ academicYear, classId = '', refresh = false }) {
         const params = {};
+        if (classId) params.classId = classId;
         if (academicYear) params.academicYear = academicYear;
         if (refresh) params.refresh = '1';
         const response = await api.get('/curriculum-loop/teacher-summary', { params, skipErrorToast: true });
@@ -225,8 +226,9 @@ export const curriculumLoopService = {
     },
 
     /** Report levels on all standards of each class; no period means the school's default. */
-    async getTeacherClassLevels({ academicYear, period = '', refresh = false }) {
+    async getTeacherClassLevels({ academicYear, period = '', classId = '', refresh = false }) {
         const params = {};
+        if (classId) params.classId = classId;
         if (academicYear) params.academicYear = academicYear;
         if (period) params.period = period;
         if (refresh) params.refresh = '1';

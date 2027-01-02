@@ -77,6 +77,7 @@ const setup = ({ levelCount = 4, fails = () => false, schoolDefault = 'full_year
     const service = createTeacherSummaryService({
         models: {
             Class: finder(CLASSES, queries), Subject: finder(SUBJECTS, queries), CurriculumMap: finder([], queries),
+            Standard: { distinct: async (field, query) => query.subject.$in },
             StandardAssignment: finder([], queries), Grade: finder([], queries)
         },
         results,

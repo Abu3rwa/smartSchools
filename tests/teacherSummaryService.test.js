@@ -57,7 +57,8 @@ const setup = (options = {}) => {
     const service = createTeacherSummaryService({
         models: {
             Class: track('class', options.classes || [{ _id: 'class-1', name: 'Grade 5-R' }]),
-            Subject: track('subject', [{ _id: 'english', name: 'English' }]),
+            Subject: track('subject', options.subjects || [{ _id: 'english', name: 'English' }]),
+            Standard: { distinct: async () => options.subjectsWithStandards || ['english'] },
             StandardAssignment: track('practice', options.practice || []),
             Grade: {
                 find: (query) => {
@@ -334,4 +335,35 @@ test('a failed marks query still returns the summary, and is not cached', async 
     assert.equal(entry.report.quizzes[0].averagePercent, null);
     await service.getSummary({ req: request() });
     assert.equal(calls.teacher, 2);
+});
+
+const twoClasses = {
+    assignments: [
+        { classId: 'class-1', subjectId: 'english' },
+        { classId: 'class-1', subjectId: 'homeroom' },
+        { classId: 'class-2', subjectId: 'english' }
+    ],
+    classes: [{ _id: 'class-1', name: 'A' }, { _id: 'class-2', name: 'B' }],
+    subjects: [{ _id: 'english', name: 'English' }, { _id: 'homeroom', name: 'Homeroom' }],
+    maps: []
+};
+
+test('asked for one class, reads only that one and still names them all', async () => {
+    const { service, calls } = setup(twoClasses);
+    const summary = await service.getSummary({ req: request(), classId: 'class-2' });
+    assert.deepEqual(summary.classOptions, [{ id: 'class-1', name: 'A' }, { id: 'class-2', name: 'B' }]);
+    assert.equal(summary.classId, 'class-2');
+    assert.deepEqual(summary.classes.map((entry) => entry.classId), ['class-2']);
+    assert.equal(calls.class.length, 1);
+
+    const first = await service.getSummary({ req: request(), classId: 'default' });
+    assert.equal(first.classId, 'class-1');
+    await service.getSummary({ req: request(), classId: 'class-2' });
+    assert.equal(calls.teacher, 2);
+});
+
+test('a subject with no standards and no map is not read', async () => {
+    const { service } = setup(twoClasses);
+    const { classes } = await service.getSummary({ req: request() });
+    assert.deepEqual(classes.map((entry) => entry.subjectId), ['english', 'english']);
 });

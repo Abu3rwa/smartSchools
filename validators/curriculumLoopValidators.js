@@ -58,6 +58,8 @@ export const adminSummaryQuerySchema = z.object({
 }).passthrough();
 
 export const teacherSummaryQuerySchema = adminSummaryQuerySchema.extend({
+    // One class to read; 'default' means the teacher's first. Left out, every class.
+    classId: z.union([z.literal('default'), objectIdString]).optional(),
     refresh: z.literal('1').optional()
 });
 
