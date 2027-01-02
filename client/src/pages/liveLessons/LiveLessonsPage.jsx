@@ -33,6 +33,8 @@ import ShareDialog from "./components/ShareDialog";
 import MoveDialog from "./components/MoveDialog";
 import ImportEditorDialog from "./components/ImportEditorDialog";
 import {
+  LESSON_PAGE_SIZE,
+  defaultLessonListState,
   defaultListState,
   downloadLessonCsv,
   downloadTemplate,
@@ -124,7 +126,7 @@ const LiveLessonsPage = () => {
   });
   const [aiDrafts, setAiDrafts] = useState([]);
   const [discardingDraftId, setDiscardingDraftId] = useState("");
-  const [lessonListState, setLessonListState] = useState(defaultListState);
+  const [lessonListState, setLessonListState] = useState(defaultLessonListState);
   const [sessionListState, setSessionListState] = useState(defaultListState);
   const [sessionSearchInput, setSessionSearchInput] = useState("");
   const [lessonPagination, setLessonPagination] = useState({
@@ -479,6 +481,7 @@ const LiveLessonsPage = () => {
         JSON.stringify({
           lessons: lessonListState,
           sessions: sessionListState,
+          lessonPageSizeDefault: LESSON_PAGE_SIZE,
         }),
       );
     }

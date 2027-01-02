@@ -5,6 +5,14 @@ import {
 } from "../../../utils/liveLessonQuestionDraft.js";
 import { LIVE_LESSON_SAMPLE_CSV } from "../liveLessonCsvTemplate";
 
+export {
+  LESSON_PAGE_SIZE,
+  defaultListState,
+  defaultLessonListState,
+  normalizeListState,
+  readListPreferences,
+} from "./liveLessonListState.js";
+
 export const emptyForm = {
   title: "",
   description: "",
@@ -15,22 +23,6 @@ export const emptyForm = {
   language: "en",
   slides: [],
 };
-export const defaultListState = {
-  view: "home",
-  classId: "",
-  subject: "",
-  page: 1,
-  pageSize: 25,
-  folderId: "",
-  search: "",
-  order: "recent",
-  dateFrom: "",
-  dateTo: "",
-  status: "",
-};
-const LIBRARY_VIEWS = ["home", "folder", "all", "unfiled", "search"];
-const LIBRARY_ORDERS = ["teaching", "az", "recent"];
-
 /**
  * The editor works on a complete question draft, so every input it shows has a value, and the kind's
  * unused fields are emptied at save instead of at every keystroke. A levelled slide imported from a
@@ -91,48 +83,9 @@ export const unlinkedLevelMessage = (slides = []) => {
   return `Slide ${index + 1} has a levelled question${variant.group ? ` for the group "${variant.group}"` : ""}, which this class does not have. Correct that group name in the CSV, or remove the levelled question.`;
 };
 
-export const normalizeListState = (saved = {}) => {
-  const preferences = saved && typeof saved === "object" ? saved : {};
-  return {
-    view: LIBRARY_VIEWS.includes(preferences.view) ? preferences.view : "home",
-    classId: typeof preferences.classId === "string" ? preferences.classId : "",
-    subject: typeof preferences.subject === "string" ? preferences.subject : "",
-    page:
-      Number.isInteger(Number(preferences.page)) && Number(preferences.page) > 0
-        ? Number(preferences.page)
-        : 1,
-    pageSize: [25, 50].includes(Number(preferences.pageSize))
-      ? Number(preferences.pageSize)
-      : 25,
-    folderId: typeof preferences.folderId === "string" ? preferences.folderId : "",
-    search: typeof preferences.search === "string" ? preferences.search : "",
-    order: LIBRARY_ORDERS.includes(preferences.order)
-      ? preferences.order
-      : "recent",
-    dateFrom:
-      typeof preferences.dateFrom === "string" ? preferences.dateFrom : "",
-    dateTo: typeof preferences.dateTo === "string" ? preferences.dateTo : "",
-    status: ["waiting", "live", "ended"].includes(preferences.status)
-      ? preferences.status
-      : "",
-  };
-};
-
 export const localDateTimeValue = (date) => {
   const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
   return localDate.toISOString().slice(0, 16);
-};
-
-export const readListPreferences = (key) => {
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(key) || "{}");
-    return {
-      lessons: normalizeListState(saved.lessons),
-      sessions: normalizeListState(saved.sessions),
-    };
-  } catch {
-    return { lessons: defaultListState, sessions: defaultListState };
-  }
 };
 
 export const downloadTemplate = () => {

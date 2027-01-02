@@ -137,24 +137,6 @@ const ImportEditorDialog = ({
                     : "Review and polish before saving"}
                 </h3>
               </div>
-              {editorMode === "edit" && (
-                <div className="live-slide-edit-actions">
-                  <button
-                    className="live-secondary-button"
-                    onClick={onAddSlide}
-                    disabled={form.slides.length >= 200}
-                  >
-                    <HiOutlinePlus /> Add slide
-                  </button>
-                  <button
-                    className="live-delete-slide"
-                    onClick={onDeleteSelectedSlide}
-                    disabled={form.slides.length <= 1}
-                  >
-                    <HiOutlineTrash /> Remove selected
-                  </button>
-                </div>
-              )}
             </div>
             <label className="live-edit-field">
               Lesson title
@@ -273,6 +255,24 @@ const ImportEditorDialog = ({
                   {slide.title || slide.type}
                 </button>
               ))}
+            </div>
+            <div className="live-slide-edit-actions">
+              {editorMode === "edit" && (
+                <button
+                  className="live-secondary-button"
+                  onClick={onAddSlide}
+                  disabled={form.slides.length >= 200}
+                >
+                  <HiOutlinePlus /> Add slide
+                </button>
+              )}
+              <button
+                className="live-delete-slide"
+                onClick={onDeleteSelectedSlide}
+                disabled={saving || form.slides.length <= 1}
+              >
+                <HiOutlineTrash /> Remove selected
+              </button>
             </div>
             <div className="live-preview-workspace">
               <LiveLessonSlide

@@ -708,6 +708,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
+  margin-bottom: 0.8rem;
 }
 .live-delete-slide {
   color: #9b5860;

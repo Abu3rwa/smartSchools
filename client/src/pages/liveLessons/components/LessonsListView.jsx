@@ -309,7 +309,7 @@ const LessonsListView = ({
     <PaginationBar
       rangeText={rangeText}
       pageSize={listState.pageSize}
-      pageSizeOptions={[25, 50]}
+      pageSizeOptions={[10, 25, 50]}
       onPageSizeChange={(pageSize) =>
         updateLessonList({ pageSize, page: 1 })
       }
