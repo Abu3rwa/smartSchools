@@ -6,7 +6,7 @@ import { skillpathError } from "../../skillpath/utils/skillpathErrors";
 import { classLabel } from "./utils/teachingScope";
 import "./skillpathTeacher.css";
 
-const Rule = ({ name, info, checked, disabled, onChange, t, children }) => (
+const Rule = ({ name, info, checked, disabled, onChange, t }) => (
   <div className="spt-rule">
     <label>
       <span>
@@ -18,37 +18,8 @@ const Rule = ({ name, info, checked, disabled, onChange, t, children }) => (
         <span>{t(checked ? "common.on" : "common.off")}</span>
       </span>
     </label>
-    {children}
   </div>
 );
-
-const Weight = ({ value, busy, onSave, t }) => {
-  const [text, setText] = useState(String(value));
-  useEffect(() => { setText(String(value)); }, [value]);
-  const number = Number(text);
-  const valid = text.trim() !== "" && Number.isFinite(number) && number >= 0 && number <= 5;
-  const save = () => {
-    if (valid && number !== value) onSave(number);
-    if (!valid) setText(String(value));
-  };
-  return (
-    <label className="spt-weight">{t("school.weight")}
-      <input
-        type="number"
-        className="spt-field"
-        min="0"
-        max="5"
-        step="0.5"
-        value={text}
-        disabled={busy}
-        aria-invalid={!valid}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={save}
-        onKeyDown={(event) => { if (event.key === "Enter") save(); }}
-      />
-    </label>
-  );
-};
 
 const SkillPathSchoolPage = () => {
   const { t, i18n } = useFeatureNamespaces(["skillpath"]);
@@ -97,7 +68,6 @@ const SkillPathSchoolPage = () => {
   }
 
   const { rules, classes } = data;
-  const counts = rules.countInStatus;
   const kept = !rules.leaderboardChosen && rules.leaderboardClasses.length > 0;
   return (
     <div className="spt-page spt-page--narrow" dir={i18n.dir()}>
@@ -156,16 +126,6 @@ const SkillPathSchoolPage = () => {
             t={t}
           />
         ))}
-        <Rule
-          name={t("school.countInStatus.name")}
-          info={t(counts.available ? "school.countInStatus.info" : "school.countInStatus.unavailable")}
-          checked={counts.available && counts.on}
-          disabled={busy || !counts.available}
-          onChange={(on) => change({ countInStatus: { on } })}
-          t={t}
-        >
-          {counts.available && counts.on ? <Weight value={counts.weight} busy={busy} onSave={(weight) => change({ countInStatus: { weight } })} t={t} /> : null}
-        </Rule>
       </section>
     </div>
   );

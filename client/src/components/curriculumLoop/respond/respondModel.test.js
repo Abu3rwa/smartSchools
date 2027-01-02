@@ -20,7 +20,6 @@ import {
     sendErrorKey,
     sendProblem,
     shareOut,
-    seenTexts,
     splitReady,
     toEntries,
     toQuestions,
@@ -43,21 +42,6 @@ test('ready questions fill the practice first, then the quick check', () => {
     const { practice, check } = splitReady({ questions: many(8), practiceTarget: 6, checkTarget: 4 });
     assert.deepEqual([practice.length, check.length], [6, 2]);
     assert.equal(missingCount({ practice, check, practiceTarget: 6, checkTarget: 4 }), 2);
-});
-
-test('questions met in SkillPath can be practised again but never land in the quick check', () => {
-    const seen = seenTexts(['q1', ' Q7 ', 'Q8']);
-    const { practice, check } = splitReady({ questions: many(10), practiceTarget: 5, checkTarget: 4, seen });
-    assert.deepEqual(texts(practice), ['Q1', 'Q2', 'Q3', 'Q4', 'Q5']);
-    assert.deepEqual(texts(check), ['Q6', 'Q9', 'Q10']);
-    assert.deepEqual(texts(splitReady({ questions: many(4), practiceTarget: 4, checkTarget: 0, seen, checkOnly: true }).practice), ['Q2', 'Q3', 'Q4']);
-
-    const ready = { tickedCount: 1, practice, check, wantsCheck: true, blocked: '', checkBlocked: '', seen };
-    assert.equal(sendProblem(ready), '');
-    const [known] = toEntries([choiceQuestion('Q8')], 'ready');
-    assert.equal(sendProblem({ ...ready, check: [known] }), 'seenInSkillpath');
-    assert.equal(sendProblem({ ...ready, practice: [known], check: [], wantsCheck: false }), '');
-    assert.equal(sendProblem({ ...ready, practice: [known], check: [], wantsCheck: false, checkOnly: true }), 'seenInSkillpath');
 });
 
 test('new questions are shared out, and extra ones become practice', () => {
@@ -178,10 +162,10 @@ test('a ready question becomes a worked example with its answer in words', () =>
     assert.equal(exampleText(null, t), '');
 });
 
-test('questions asked aloud leave the first new ones for the quiz, and take known and short ones first', () => {
-    const [known, reading, plain] = [choiceQuestion('Known'), { ...choiceQuestion('Reading'), passageText: 'A text' }, choiceQuestion('Plain')];
-    const aloud = (questions, seen) => texts(pickAloud({ questions, quizCount: 5, seen: seenTexts(seen || []) }));
-    assert.deepEqual(aloud([known, ...many(5), reading, plain], ['Known']), ['Known', 'Plain', 'Reading']);
+test('questions asked aloud leave the first ones for the quiz, and take short ones first', () => {
+    const [reading, plain] = [{ ...choiceQuestion('Reading'), passageText: 'A text' }, choiceQuestion('Plain')];
+    const aloud = (questions) => texts(pickAloud({ questions, quizCount: 5 }));
+    assert.deepEqual(aloud([...many(5), reading, plain]), ['Plain', 'Reading']);
     assert.deepEqual(aloud(many(12)), ['Q6', 'Q7', 'Q8', 'Q9']);
     // With only enough for the quiz, nothing is spent on asking aloud.
     assert.deepEqual(aloud(many(5)), []);

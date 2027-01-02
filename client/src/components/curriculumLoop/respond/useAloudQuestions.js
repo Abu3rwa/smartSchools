@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import curriculumLoopService from '../../../services/curriculumLoopService';
-import { defaultLanguage, pickAloud, seenTexts, toEntries } from './respondModel';
+import { defaultLanguage, pickAloud, toEntries } from './respondModel';
 
 const WRITE_COUNT = 4;
 const NOTHING = [];
@@ -29,8 +29,7 @@ const useAloudQuestions = ({ scope, studentIds, roundId = '' }) => {
                 if (cancelled) return;
                 setEntries(pickAloud({
                     questions: preview.readyQuestions,
-                    quizCount: preview.defaults.quizCount,
-                    seen: seenTexts(preview.seenInSkillpath)
+                    quizCount: preview.defaults.quizCount
                 }));
                 setLoaded({ attempt, preview, error: false });
             })

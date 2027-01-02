@@ -17,7 +17,7 @@ import {
     getSchoolAcademicExcellenceSettings
 } from '../academicExcellenceSettingsService.js';
 import { resolveTeachingStatusSettings } from '../../utils/teachingStatusSettings.js';
-import { countsSkillpath, explainScoreCell, prepareScoreSettings, scoreCell, summarizeStandardCells } from './decisions/scoreCell.js';
+import { explainScoreCell, prepareScoreSettings, scoreCell, summarizeStandardCells } from './decisions/scoreCell.js';
 import { loadSkillpathPractice, practiceFigures } from '../skillpath/practiceFigures.js';
 import { teachingStandardSummary } from './decisions/teachingDecisions.js';
 import { loadPassDates } from './supportPasses.js';
@@ -135,9 +135,7 @@ const publicScoreCell = (cell) => (cell
         newestDate: isoOrNull(cell.newestDate),
         ageDays: cell.ageDays,
         ageWeeks: cell.ageWeeks,
-        stale: cell.stale === true,
-        // Free practice the school chose to count, on top of the work above.
-        ...(cell.skillpath ? { skillpath: cell.skillpath } : {})
+        stale: cell.stale === true
     }
     : null);
 
@@ -347,15 +345,13 @@ export const createUnitResultsService = ({
         // The school rule drives counts and, later, support rounds; the
         // teacher's dropdown changes only the view. The view also lists every
         // source behind the cell, and why one was not used.
-        const practiceCounts = newScoring && countsSkillpath(scoreSettings);
-        const scoreRows = (rows, standardId, { practice = null, passedAt = null } = {}) => {
+        const scoreRows = (rows, standardId, { passedAt = null } = {}) => {
             const latestLive = latestLiveByStandard.get(standardId);
             const scoreOptions = {
                 standardId,
                 now,
                 classLatestLiveAt: latestLive ? new Date(latestLive) : null,
-                ...(passedAt ? { resetAt: passedAt } : {}),
-                ...(practiceCounts && practice ? { skillpath: practice } : {})
+                ...(passedAt ? { resetAt: passedAt } : {})
             };
             const rule = scoreCell(rows, scoreSettings, scoreOptions);
             const viewOptions = effectiveViewSources !== null
@@ -413,7 +409,7 @@ export const createUnitResultsService = ({
 
                 let teachingStatus;
                 if (newScoring) {
-                    const scored = studentRows.length > 0 ? scoreRows(studentRows, standard.id, { practice, passedAt }) : unscored;
+                    const scored = studentRows.length > 0 ? scoreRows(studentRows, standard.id, { passedAt }) : unscored;
                     ruleCellsByStandard.get(standard.id).push({ studentId: student.id, cell: scored.rule, rows: studentRows });
                     teachingStatus = scored.shown;
                 }
@@ -590,7 +586,6 @@ export const createUnitResultsService = ({
                     minSources: teachingSettings.basic.minSources,
                     staleWeeks: teachingSettings.basic.staleWeeks,
                     scoreDisplay: teachingSettings.basic.scoreDisplay,
-                    countsSkillpath: practiceCounts,
                     bands: {
                         notYetPercent: teachingSettings.advanced.notYetPercent,
                         meetsPercent: teachingSettings.basic.meetsPercent,

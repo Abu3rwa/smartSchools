@@ -17,11 +17,10 @@ import { isAssessmentResultVisible } from './assessment/resultVisibility.js';
 import { googleFormResultState } from './assessment/studentFormResult.js';
 import { collectUnitEvidence } from './curriculumLoop/evidence/collectUnitEvidence.js';
 import { resolveResultsPeriod } from './curriculumLoop/evidence/resultsPeriod.js';
-import { countsSkillpath, prepareScoreSettings, scoreCell } from './curriculumLoop/decisions/scoreCell.js';
+import { prepareScoreSettings, scoreCell } from './curriculumLoop/decisions/scoreCell.js';
 import { currentStatusFor, reportedLevelFor } from './curriculumLoop/decisions/standardLevelPolicy.js';
 import { loadPassDates } from './curriculumLoop/supportPasses.js';
 import { defaultViewSources, loadTeachingStatus } from './curriculumLoop/unitResultsService.js';
-import { loadSkillpathPractice } from './skillpath/practiceFigures.js';
 
 const TEST_SOURCES = ['standards_test', 'in_app_quiz'];
 const HANDED_IN = ['submitted', 'released'];
@@ -80,7 +79,6 @@ export const createStudentSkillsService = ({
     policyLoader = getEffectiveAssessmentPolicy,
     teachingStatusLoader = loadTeachingStatus,
     periodLoader = resolveResultsPeriod,
-    skillpathLoader = loadSkillpathPractice,
     passLoader = loadPassDates
 } = {}) => {
     /** The class's subjects that have skills, the ones with the most skill work first. */
@@ -283,15 +281,11 @@ export const createStudentSkillsService = ({
     const getReleasedStatuses = async ({ schoolId, studentIds: asked, now = new Date(), ...scope }) => {
         const studentIds = [...new Set(asked.map(toId))];
         if (studentIds.length === 0) return new Map();
-        const { standards, policy, workOf, settings, period } = await loadOwnWork({ schoolId, studentIds, now, ...scope });
+        const { standards, policy, workOf, settings } = await loadOwnWork({ schoolId, studentIds, now, ...scope });
         const newScoring = settings?.useNewScoring === true;
         const scoreSettings = newScoring ? prepareScoreSettings(settings) : null;
         const viewSources = defaultViewSources(settings);
         const rowsFor = (studentId, standardId) => workOf.get(toId(studentId))?.get(standardId) || [];
-        const workedIds = standards.map(toId).filter((id) => studentIds.some((studentId) => rowsFor(studentId, id).length > 0));
-        const practice = newScoring && countsSkillpath(scoreSettings)
-            ? await skillpathLoader({ schoolId, studentIds, standardIds: workedIds, includes: period.includes })
-            : new Map();
         // Only a pass whose own result the student may already see.
         const isShown = ({ sourceType, sourceId }, { studentId, standardId }) => rowsFor(studentId, standardId)
             .some((row) => row.sourceType === sourceType && toId(row.sourceId) === toId(sourceId));
@@ -315,8 +309,7 @@ export const createStudentSkillsService = ({
                     standardId: id,
                     now,
                     ...(passedAt ? { resetAt: passedAt } : {}),
-                    ...(viewSources !== null ? { viewSources } : {}),
-                    ...(practice.has(cell) ? { skillpath: practice.get(cell) } : {})
+                    ...(viewSources !== null ? { viewSources } : {})
                 }).status;
             }
             const { status, basis } = currentStatusFor({

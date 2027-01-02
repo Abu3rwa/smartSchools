@@ -6,7 +6,6 @@ import GameClassSetting from '../models/GameClassSetting.js';
 import GamePack from '../models/GamePack.js';
 import School from '../models/School.js';
 import { getSchoolOverview, patchSchoolRules } from '../controllers/skillpathSchoolController.js';
-import { getSchoolAcademicExcellenceSettings, updateSchoolAcademicExcellenceSettings } from '../services/academicExcellenceSettingsService.js';
 import { leaderboardIsOn } from '../services/skillpath/schoolRules.js';
 import { call, id } from './helpers/memoryDb.js';
 import { createSkillpathSchool } from './helpers/skillpathSchool.js';
@@ -40,10 +39,10 @@ test('each class shows who practised, how many standards have enough questions, 
     assert.deepEqual([five.students, five.practised, five.enough, five.standards, five.next], [3, 1, 1, 3, 'add_questions']);
 });
 
-test('the defaults: own grade on, class goal on, practice not counted', async () => {
+test('the defaults: own grade on, class goal on', async () => {
     setUp();
     const { rules } = await overview();
-    assert.deepEqual([rules.ownGradeOnly, rules.classGoal, rules.countInStatus.on, rules.countInStatus.weight, rules.countInStatus.available], [true, true, false, 0.5, false]);
+    assert.deepEqual([rules.ownGradeOnly, rules.classGoal, rules.countInStatus], [true, true, undefined]);
 });
 
 test('the leaderboard stays where it was, starts off for new classes, and the school can decide', async () => {
@@ -66,27 +65,4 @@ test('the leaderboard stays where it was, starts off for new classes, and the sc
     db.seedRaw(GameClassSetting, { _id: id(), school: ids.school, class: ids.three, leaderboardEnabled: false });
     ({ rules } = (await patch({ leaderboard: true })).body.data);
     assert.deepEqual(rules.leaderboardClasses, ['5-Z']);
-});
-
-test('the weight is one saved value, shared with Academic Excellence', async () => {
-    setUp({ useNewScoring: true });
-    const res = await patch({ countInStatus: { on: true } });
-    assert.deepEqual(res.body.data.rules.countInStatus, { available: true, on: true, weight: 0.5 });
-    await patch({ countInStatus: { weight: 1.5 } });
-    let settings = await getSchoolAcademicExcellenceSettings(ids.school);
-    assert.equal(settings.teachingStatus.advanced.sourceWeights.skillpath, 1.5);
-    await updateSchoolAcademicExcellenceSettings(ids.school, { teachingStatus: { advanced: { sourceWeights: { skillpath: 2 } } } }, { updatedBy: ids.adminUser });
-    assert.equal((await overview()).rules.countInStatus.weight, 2);
-    assert.equal((await patch({ countInStatus: { weight: 9 } })).statusCode, 400);
-    await patch({ countInStatus: { on: false } });
-    settings = await getSchoolAcademicExcellenceSettings(ids.school);
-    assert.equal(settings.teachingStatus.basic.sources.skillpath, false);
-    assert.equal(settings.teachingStatus.basic.sources.quiz, true);
-});
-
-test('without the new scoring, counting practice cannot be switched on', async () => {
-    setUp();
-    const res = await patch({ countInStatus: { on: true } });
-    assert.deepEqual([res.statusCode, res.body.code], [409, 'NEW_SCORING_OFF']);
-    assert.equal((await patch({ classGoal: 'yes' })).statusCode, 400);
 });

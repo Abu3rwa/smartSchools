@@ -24,7 +24,6 @@ import {
 } from '../utils/decisionQueue';
 import { outcomesOf, studentsAt, STEPS } from '../../../../../utils/supportSteps';
 import { oldResultDays } from '../../../../../utils/resultAge';
-import { practiceSentence } from '../utils/skillpathPractice';
 
 const RESPONSE_ICONS = {
   whole_class: HiOutlineRefresh,
@@ -53,7 +52,6 @@ const StandardDecisionCard = ({
   standard,
   summary,
   students = [],
-  practiceFor,
   t,
   cycle,
   lane = '',
@@ -123,13 +121,6 @@ const StandardDecisionCard = ({
     id: String(id),
     name: studentsById.get(String(id))?.name || String(id)
   }));
-  // Free practice beside the name helps choose between more practice and
-  // teaching it again.
-  const withPractice = (student) => {
-    const practice = practiceFor?.(student.id);
-    if (!practice || practice.answered === 0) return student.name;
-    return <>{student.name} <small className="unit-results-chip-practice">{t('unitResults.skillpath.inChip', { text: practiceSentence(practice, t) })}</small></>;
-  };
   const allStudentIds = (Array.isArray(students) ? students : []).map((student) => student.id);
 
   const openSupport = () => {
@@ -453,7 +444,7 @@ const StandardDecisionCard = ({
               </p>
               <ul className="unit-results-chips">
                 {notYetStudents.map((student) => (
-                  <li key={student.id} className="unit-results-chip not_yet">{withPractice(student)}</li>
+                  <li key={student.id} className="unit-results-chip not_yet">{student.name}</li>
                 ))}
               </ul>
               {onCopyStandardPrompt && (
@@ -477,7 +468,7 @@ const StandardDecisionCard = ({
               </p>
               <ul className="unit-results-chips">
                 {approachingStudents.map((student) => (
-                  <li key={student.id} className="unit-results-chip approaching">{withPractice(student)}</li>
+                  <li key={student.id} className="unit-results-chip approaching">{student.name}</li>
                 ))}
               </ul>
               <p className="unit-results-students-hint">{t('responses.students.approachingHint')}</p>

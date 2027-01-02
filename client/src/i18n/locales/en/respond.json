@@ -63,7 +63,6 @@
     "noAccountQuiz_other": "{{count}} students have no app account. Give them a paper quiz, then save it as a teacher check with “Count this on the report card”: {{names}}"
   },
   "question": {
-    "seenInSkillpath": "Your students already met some of the ready questions in SkillPath, so the quiz needs new ones. Add a few here.",
     "practice": "Questions",
     "check": "Quiz questions",
     "answer": "Answer:",
@@ -295,7 +294,6 @@
     "addQuestions": "Add questions first",
     "addCheckQuestions": "Add quiz questions first",
     "repeated": "The quiz repeats a question",
-    "seenInSkillpath": "The quiz has a question from SkillPath",
     "tooMany": "Too many questions",
     "chooseSkill": "Choose a skill",
     "loading": "Getting questions…",
@@ -317,7 +315,6 @@
     "RESPOND_INVALID_QUESTION": "One question cannot be marked. Open the questions and check their answers.",
     "RESPOND_WEAK_QUESTION": "One question shows a standard code, uses stock wording or asks nothing. Edit or remove it, then send again.",
     "RESPOND_REPEATED_QUESTION": "The quiz repeats a question these students already had. Change or remove it, then send again.",
-    "RESPOND_SEEN_IN_SKILLPATH": "Students already met one of the quiz questions in SkillPath. Change or remove it, then send again.",
     "RESPOND_TEACHING_SHOWS_CODE": "The explanation or example shows a standard code. Use plain words, then save again.",
     "RESPOND_LIVE_QUESTION": "One question is too long for a live lesson. Shorten it or remove it.",
     "RETEACH_CYCLE_UNKNOWN_STUDENT": "One of these students has left the class. Close this window and open it again.",

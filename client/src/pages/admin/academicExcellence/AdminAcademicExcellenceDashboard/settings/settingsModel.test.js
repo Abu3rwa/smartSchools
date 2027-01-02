@@ -31,12 +31,12 @@ const saved = () => ({
     useNewScoring: false,
     basic: {
       evidenceRule: "live_plus_assignment", minQuestions: 10, minSources: 2, teacherViewDropdown: { enabled: true, defaultSources: 2 },
-      staleWeeks: 4, scoreDisplay: "scale_0_4", sources: { ...Object.fromEntries(SOURCE_KEYS.map((key) => [key, true])), skillpath: false },
+      staleWeeks: 4, scoreDisplay: "scale_0_4", sources: Object.fromEntries(SOURCE_KEYS.map((key) => [key, true])),
       absentFromLive: "last_two_assignments", reportSources: Object.fromEntries(SOURCE_KEYS.map((key) => [key, key === "quiz"])),
       reportPeriod: "semester", meetsPercent: 75, standardsPeriod: "full_year",
     },
     advanced: {
-      notYetPercent: 50, exceedsPercent: 90, sourceWeights: { ...Object.fromEntries(SOURCE_KEYS.map((key) => [key, 1])), skillpath: 0.5 },
+      notYetPercent: 50, exceedsPercent: 90, sourceWeights: Object.fromEntries(SOURCE_KEYS.map((key) => [key, 1])),
       weightQuestionTypes: true, requireProducedAnswer: true, preChecks: "ignore", untaggedWarning: true, manualOverride: true,
       roundCloseRule: "everyone_meets", roundCloseSharePercent: 80, coverageMinPercent: 60, roundsBeforeFlag: 2, flagReminderDays: 3,
       escalateToCoordinator: false, escalateAfterDays: 7, aiPracticeReviewRequired: true, reportMissingWork: "left_out",
@@ -48,7 +48,7 @@ const saved = () => ({
 const edit = (settings, id, value) => writePath(settings, FIELDS[id].path, value);
 
 test("load: every setting the old page had reads its saved value", () => {
-  assert.equal(Object.keys(FIELDS).length, 68);
+  assert.equal(Object.keys(FIELDS).length, 66);
   for (const id of Object.keys(FIELDS)) assert.notEqual(fieldValue(saved(), id), undefined, id);
 });
 
@@ -226,18 +226,6 @@ test("every label, choice and note exists in English and Arabic", () => {
   assert.ok(UNUSED_FIELD_IDS.length === 13);
 });
 
-test("free practice waits for the new scoring, then for its own switch, and has no report switch", () => {
-  const off = saved();
-  assert.equal(disabledReason(off, "skillpathCounts"), "skillpathCounts");
-  assert.equal(disabledReason(off, "skillpathWeight"), "skillpathWeight");
-  const scoring = edit(off, "useNewScoring", true);
-  assert.equal(disabledReason(scoring, "skillpathCounts"), null);
-  assert.equal(disabledReason(scoring, "skillpathWeight"), "skillpathWeight");
-  const on = edit(scoring, "skillpathCounts", true);
-  assert.equal(disabledReason(on, "skillpathWeight"), null);
-  assert.equal(validateSettings(edit(on, "skillpathWeight", 5.5)).skillpathWeight.key, "range");
-  assert.deepEqual(validateSettings(edit(on, "skillpathWeight", 1.5)), {});
-  assert.deepEqual(buildUpdate(changedFields(scoring, on)), { teachingStatus: { basic: { sources: { skillpath: true } } } });
-  assert.equal(SOURCE_KEYS.includes("skillpath"), false);
-  assert.equal(Object.values(FIELDS).some((field) => field.path === "teachingStatus.basic.reportSources.skillpath"), false);
+test("free SkillPath practice has no setting: it never counts", () => {
+  assert.equal(Object.values(FIELDS).some((field) => field.path.includes("skillpath")), false);
 });

@@ -484,12 +484,6 @@
       "kept_many": "{{count}} classes that had it still show it.",
       "kept_other": "{{count}} classes that had it still show it."
     },
-    "countInStatus": {
-      "name": "Count free practice in teaching status",
-      "info": "Off to start with. If you turn it on, you set its weight. It never changes report levels.",
-      "unavailable": "Not available yet, because your school doesn’t use the new teaching status scoring. You can turn that on in Academic Excellence settings."
-    },
-    "weight": "Weight, from 0 to 5",
     "saved": "Saved"
   },
   "errors": {

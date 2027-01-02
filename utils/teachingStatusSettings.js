@@ -22,14 +22,6 @@ export const EVIDENCE_SOURCE_KEYS = Object.freeze([
     'quiz'
 ]);
 
-/**
- * Free SkillPath practice. It is not one of the sources above: it is off
- * until a school turns it on, it only ever adds its weight to a teaching
- * status that real work already gives, and it has no report-level switch.
- */
-export const SKILLPATH_SOURCE_KEY = 'skillpath';
-export const SKILLPATH_DEFAULT_WEIGHT = 0.5;
-
 export const EVIDENCE_RULES = Object.freeze(['live_plus_assignment', 'last_n_questions']);
 export const SCORE_DISPLAYS = Object.freeze(['scale_0_4', 'percent']);
 export const ABSENT_FROM_LIVE_RULES = Object.freeze(['last_two_assignments', 'early_read']);
@@ -50,7 +42,7 @@ export const DEFAULT_TEACHING_STATUS_BASIC = Object.freeze({
     teacherViewDropdown: Object.freeze({ enabled: true, defaultSources: 2 }),
     staleWeeks: 4,
     scoreDisplay: 'scale_0_4',
-    sources: Object.freeze({ ...allSources(true), [SKILLPATH_SOURCE_KEY]: false }),
+    sources: allSources(true),
     absentFromLive: 'last_two_assignments',
     reportSources: Object.freeze({ ...allSources(false), quiz: true }),
     reportPeriod: 'semester',
@@ -61,7 +53,7 @@ export const DEFAULT_TEACHING_STATUS_BASIC = Object.freeze({
 export const DEFAULT_TEACHING_STATUS_ADVANCED = Object.freeze({
     notYetPercent: 50,
     exceedsPercent: 90,
-    sourceWeights: Object.freeze({ ...allSources(1), [SKILLPATH_SOURCE_KEY]: SKILLPATH_DEFAULT_WEIGHT }),
+    sourceWeights: allSources(1),
     weightQuestionTypes: true,
     requireProducedAnswer: true,
     preChecks: 'ignore',
@@ -94,9 +86,7 @@ const NUMBER = (min, max) => ({ kind: 'number', min, max });
 const ENUM = (values) => ({ kind: 'enum', values });
 const BOOLEAN = { kind: 'boolean' };
 const SOURCE_FLAGS = { kind: 'sourceFlags' };
-const TEACHING_SOURCE_FLAGS = { kind: 'sourceFlags', withSkillpath: true };
-const SOURCE_WEIGHTS = { kind: 'sourceWeights', min: 0, max: 5, withSkillpath: true };
-const sourceKeysOf = (rule) => (rule.withSkillpath ? [...EVIDENCE_SOURCE_KEYS, SKILLPATH_SOURCE_KEY] : EVIDENCE_SOURCE_KEYS);
+const SOURCE_WEIGHTS = { kind: 'sourceWeights', min: 0, max: 5 };
 
 const BASIC_RULES = {
     evidenceRule: ENUM(EVIDENCE_RULES),
@@ -104,7 +94,7 @@ const BASIC_RULES = {
     minSources: INTEGER(1, 5),
     staleWeeks: INTEGER(1, 52),
     scoreDisplay: ENUM(SCORE_DISPLAYS),
-    sources: TEACHING_SOURCE_FLAGS,
+    sources: SOURCE_FLAGS,
     absentFromLive: ENUM(ABSENT_FROM_LIVE_RULES),
     reportSources: SOURCE_FLAGS,
     reportPeriod: ENUM(PERIODS),
@@ -162,7 +152,7 @@ const readValue = (rule, value) => {
 const readSourceMap = (rule, value, fallback) => {
     const source = isPlainObject(value) ? value : {};
     const result = {};
-    for (const key of sourceKeysOf(rule)) {
+    for (const key of EVIDENCE_SOURCE_KEYS) {
         if (rule.kind === 'sourceFlags') {
             result[key] = typeof source[key] === 'boolean' ? source[key] : fallback[key];
         } else {
@@ -291,7 +281,7 @@ const fail = (path, message) => {
 const validateSourceMap = (rule, value, path) => {
     if (!isPlainObject(value)) fail(path, 'Expected one value per evidence source');
     for (const [key, entry] of Object.entries(value)) {
-        if (!sourceKeysOf(rule).includes(key)) fail(`${path}.${key}`, `Unknown evidence source ${key}`);
+        if (!EVIDENCE_SOURCE_KEYS.includes(key)) fail(`${path}.${key}`, `Unknown evidence source ${key}`);
         if (rule.kind === 'sourceFlags' && typeof entry !== 'boolean') {
             fail(`${path}.${key}`, 'Each source must be switched on or off');
         }

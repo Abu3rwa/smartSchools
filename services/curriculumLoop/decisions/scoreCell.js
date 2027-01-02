@@ -18,18 +18,12 @@
  *      the number and the status always agree (65% -> 2.60).
  *   6. Below the floor with all the work there is, the cell is an early read.
  *   7. No answers at all: the cell is blank and not counted.
- *
- * Free SkillPath practice is different from all of this. When a school counts
- * it, it is added with its weight after the real evidence is chosen. It never
- * makes a status by itself, fills a missing question or piece of work, or
- * takes the place of a quiz or a lesson.
  */
 
 import {
     DEFAULT_TEACHING_STATUS_ADVANCED,
     DEFAULT_TEACHING_STATUS_BASIC,
-    EVIDENCE_SOURCE_KEYS,
-    SKILLPATH_SOURCE_KEY
+    EVIDENCE_SOURCE_KEYS
 } from '../../../utils/teachingStatusSettings.js';
 
 export const CELL_STATES = Object.freeze({
@@ -97,7 +91,6 @@ export const evidenceSourceKey = (row = {}) => {
     if (type === 'google_form') return 'google_form';
     if (type === 'teacher_check') return 'classwork';
     if (type === 'reading_lesson') return row.teachingOnly ? 'classwork' : 'in_app';
-    if (type === SKILLPATH_SOURCE_KEY) return SKILLPATH_SOURCE_KEY;
     const category = String(row.category || row.gradeType || row.assignmentType || '').trim().toLowerCase();
     if (ASSIGNMENT_CATEGORY_KEYS[category]) return ASSIGNMENT_CATEGORY_KEYS[category];
     if (type === 'gradebook_assessment') return 'quiz';
@@ -208,8 +201,7 @@ const assessmentKey = (row) => `${toId(row.sourceType)}:${toId(row.sourceId)}`;
 const countableRows = (rows, standardId, settings) => {
     const { basic, advanced } = settings;
     return (Array.isArray(rows) ? rows : []).filter((row) => {
-        // Practice is never chosen as evidence; see practiceTotals.
-        if (!row || row.sourceType === SKILLPATH_SOURCE_KEY) return false;
+        if (!row) return false;
         if (standardId && toId(row.standardId) !== toId(standardId)) return false;
         if (timeOf(row.date) === null) return false;
         if (row.pending === true || row.status === 'pending') return false;
@@ -294,36 +286,6 @@ const weightedTotals = (groups, settings) => groups.reduce((sum, group) => {
     };
 }, { correct: 0, possible: 0 });
 
-/** Does this school count free SkillPath practice in the teaching status? */
-export const countsSkillpath = (settings = {}) => settings.basic?.sources?.[SKILLPATH_SOURCE_KEY] === true
-    && (finite(settings.advanced?.sourceWeights?.[SKILLPATH_SOURCE_KEY]) ?? 0) > 0;
-
-/**
- * What free practice adds to the points: the newest first tries, never more
- * of them than the questions of the real evidence, times the weight. That
- * keeps the weight the only way practice can move a status, however much of
- * it a student does.
- */
-const practiceTotals = (practice, settings, { questionCount, resetTime }) => {
-    const none = { correct: 0, possible: 0, answered: 0, right: 0 };
-    if (!countsSkillpath(settings) || questionCount <= 0) return none;
-    const weight = finite(settings.advanced.sourceWeights[SKILLPATH_SOURCE_KEY]);
-    const answers = (Array.isArray(practice) ? practice : [])
-        .filter((answer) => timeOf(answer?.date) !== null && (resetTime === null || timeOf(answer.date) >= resetTime))
-        .sort((a, b) => timeOf(b.date) - timeOf(a.date))
-        .slice(0, Math.floor(questionCount));
-    if (answers.length === 0) return none;
-    const { correct, possible } = rowPoints({
-        questions: answers.map((answer) => ({ isCorrect: answer.correct === true, questionType: answer.questionType }))
-    }, { weightQuestionTypes: settings.advanced.weightQuestionTypes !== false });
-    return {
-        correct: correct * weight,
-        possible: possible * weight,
-        answered: answers.length,
-        right: answers.filter((answer) => answer.correct === true).length
-    };
-};
-
 /**
  * Score one student's cell for one standard.
  *
@@ -336,9 +298,6 @@ const practiceTotals = (practice, settings, { questionCount, resetTime }) => {
  *   resetAt             - date of a passed, valid re-check. Older rows drop.
  *   classLatestLiveAt   - date of the class's latest live lesson on this
  *                         standard, used for the absence rule.
- *   skillpath           - the student's free practice on this standard, as
- *                         { correct, date, questionType }. Counted only when
- *                         the school's settings say so.
  */
 export const scoreCell = (rows = [], resolvedSettings = {}, options = {}) => {
     const settings = withDefaults(resolvedSettings);
@@ -398,9 +357,7 @@ export const scoreCell = (rows = [], resolvedSettings = {}, options = {}) => {
     }
 
     const { questionCount } = totalsOf(chosen);
-    const evidence = weightedTotals(chosen, settings);
-    const practice = practiceTotals(options.skillpath, settings, { questionCount, resetTime });
-    const weighted = { correct: evidence.correct + practice.correct, possible: evidence.possible + practice.possible };
+    const weighted = weightedTotals(chosen, settings);
     const percent = weighted.possible > 0
         ? Math.round((weighted.correct / weighted.possible) * 10000) / 100
         : 0;
@@ -431,7 +388,6 @@ export const scoreCell = (rows = [], resolvedSettings = {}, options = {}) => {
         sourcesRequested: targetSources,
         sourcesAvailable: groups.length,
         sourceIds: chosen.map((group) => ({ sourceType: group.sourceType, sourceId: group.sourceId })),
-        ...(practice.answered > 0 ? { skillpath: { answered: practice.answered, right: practice.right } } : {}),
         absentFromLatestLive,
         newestDate: new Date(newestTime),
         ageDays,
@@ -514,7 +470,7 @@ export const explainScoreCell = (rows = [], resolvedSettings = {}, options = {})
 
     const groups = new Map();
     for (const row of Array.isArray(rows) ? rows : []) {
-        if (!row || row.sourceType === SKILLPATH_SOURCE_KEY) continue;
+        if (!row) continue;
         if (options.standardId && toId(row.standardId) !== toId(options.standardId)) continue;
         const excluded = exclusionReason(row, settings, resetTime);
         const key = `${assessmentKey(row)}|${excluded || ''}`;

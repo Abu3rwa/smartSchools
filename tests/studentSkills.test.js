@@ -29,7 +29,7 @@ const row = (standardId, sourceType, sourceId, percent, day, extra = {}) => ({
     date: new Date(`2026-11-${day}T08:00:00.000Z`), occasionDate: `2026-11-${day}`, ...extra
 });
 
-const build = ({ rows = [], assignments = [], entries = [], sessions = [], overrides = [], policy = {}, period = null, forms = {}, teachingStatus = {}, practice = new Map() } = {}) => {
+const build = ({ rows = [], assignments = [], entries = [], sessions = [], overrides = [], policy = {}, period = null, forms = {}, teachingStatus = {} } = {}) => {
     const calls = { evidence: [], filters: [] };
     const find = (rowsFound) => ({
         find: (filter) => {
@@ -58,7 +58,6 @@ const build = ({ rows = [], assignments = [], entries = [], sessions = [], overr
         },
         policyLoader: async () => ({ levelCount: 4, meetsPercent: 80, developingPercent: 50, ...policy }),
         teachingStatusLoader: async () => ({ basic: { standardsPeriod: 'semester' }, ...teachingStatus }),
-        skillpathLoader: async () => practice,
         periodLoader: async () => ({ includes: period }),
         passLoader: async () => new Map()
     });
@@ -197,12 +196,6 @@ test('with the new scoring, what to practise is what the teacher\'s grid shows',
     const settings = (value) => resolveTeachingStatusSettings({ useNewScoring: true, ...value });
     // Two questions are too few to call the third skill "Not yet".
     assert.deepEqual(await build({ ...work, teachingStatus: settings({}) }).needs(), { notYet: [id('11')], almost: [id('12')], met: [] });
-    // Free practice moves it only when the school counts it.
-    const answers = Array.from({ length: 20 }, () => ({ correct: true, date: new Date('2026-11-12'), questionType: 'multiple_choice' }));
-    const practice = new Map([[`${STUDENT}:${id('12')}`, answers]]);
-    assert.deepEqual((await build({ ...work, practice, teachingStatus: settings({}) }).needs()).almost, [id('12')]);
-    const counted = settings({ basic: { sources: { skillpath: true } } });
-    assert.deepEqual((await build({ ...work, practice, teachingStatus: counted }).needs()).almost, []);
 });
 
 test('only students can ask for their skill levels', async () => {

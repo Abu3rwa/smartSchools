@@ -189,7 +189,7 @@ const TeachingDrawerContent = ({
         language={language}
       />
 
-      {practiceOf(cell).answered > 0 && (
+      {mode === 'practice' && practiceOf(cell).answered > 0 && (
         <p className="ae-drawer-muted ae-drawer-practice">
           {t('unitResults.skillpath.column')}: {practiceSentence(practiceOf(cell), t)}
         </p>

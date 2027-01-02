@@ -6,12 +6,7 @@ import GamePack from '../../models/GamePack.js';
 import GameSchoolSetting from '../../models/GameSchoolSetting.js';
 import Standard from '../../models/Standard.js';
 import Student from '../../models/Student.js';
-import { SKILLPATH_SOURCE_KEY } from '../../utils/teachingStatusSettings.js';
 import { resolveSchoolAcademicYear } from '../../utils/academicYear.js';
-import {
-    getSchoolAcademicExcellenceSettings,
-    updateSchoolAcademicExcellenceSettings
-} from '../academicExcellenceSettingsService.js';
 import { fail } from './access.js';
 import { countByStandard, packIsForClass, uniqueQuestions } from './classPacks.js';
 import { ENOUGH_QUESTIONS } from './rules.js';
@@ -31,18 +26,9 @@ const nextStepFor = ({ questions, standards, enough, practised, students }) => {
     return NEXT_STEPS.NOTHING;
 };
 
-// The switch and the weight live in the Academic Excellence settings, so the
-// two pages can never show different values.
-const statusRuleOf = (settings) => ({
-    available: settings?.teachingStatus?.useNewScoring === true,
-    on: settings?.teachingStatus?.basic?.sources?.[SKILLPATH_SOURCE_KEY] === true,
-    weight: settings?.teachingStatus?.advanced?.sourceWeights?.[SKILLPATH_SOURCE_KEY]
-});
-
 export const schoolRulesView = async (req, classes) => {
-    const [rules, settings, classSettings] = await Promise.all([
+    const [rules, classSettings] = await Promise.all([
         loadSchoolRules(req.schoolId),
-        getSchoolAcademicExcellenceSettings(req.schoolId),
         GameClassSetting.find({ school: req.schoolId }).lean()
     ]);
     const settingBy = new Map(classSettings.map((row) => [id(row.class), row]));
@@ -52,8 +38,7 @@ export const schoolRulesView = async (req, classes) => {
         classGoal: rules.classGoal,
         leaderboard: onFor.length > 0,
         leaderboardChosen: rules.leaderboard !== null,
-        leaderboardClasses: onFor.map((classDoc) => classDoc.name),
-        countInStatus: statusRuleOf(settings)
+        leaderboardClasses: onFor.map((classDoc) => classDoc.name)
     };
 };
 
@@ -110,21 +95,6 @@ export const updateSchoolRules = async (req, body = {}) => {
         if (body[field] === undefined) continue;
         if (typeof body[field] !== 'boolean') fail(400, 'RULE_INVALID', 'Each rule is either on or off.');
         change[field] = body[field];
-    }
-    const { countInStatus } = body;
-    if (countInStatus !== undefined) {
-        const settings = await getSchoolAcademicExcellenceSettings(req.schoolId);
-        if (!statusRuleOf(settings).available) fail(409, 'NEW_SCORING_OFF', 'Turn on the new teaching status scoring first.');
-        const update = {};
-        if (typeof countInStatus.on === 'boolean') update.basic = { sources: { [SKILLPATH_SOURCE_KEY]: countInStatus.on } };
-        if (countInStatus.weight !== undefined) {
-            const weight = Number(countInStatus.weight);
-            if (!Number.isFinite(weight) || weight < 0 || weight > 5) fail(400, 'WEIGHT_INVALID', 'The weight goes from 0 to 5.');
-            update.advanced = { sourceWeights: { [SKILLPATH_SOURCE_KEY]: weight } };
-        }
-        if (Object.keys(update).length > 0) {
-            await updateSchoolAcademicExcellenceSettings(req.schoolId, { teachingStatus: update }, { updatedBy: req.user?._id || null });
-        }
     }
     if (Object.keys(change).length > 0) {
         await GameSchoolSetting.findOneAndUpdate(

@@ -3,7 +3,6 @@ import curriculumLoopService from '../../../services/curriculumLoopService';
 import {
     createKey,
     missingCount,
-    seenTexts,
     sendProblem,
     shareOut,
     splitReady,
@@ -23,7 +22,7 @@ const sizesFrom = ({ practiceCount, quizCount }, checkOnly) => (checkOnly
  * One practice being prepared for one skill: who gets it and which questions.
  * Nothing is saved until `send`. The send key stays the same for this window, so
  * a second try can never create a second practice. With `checkOnly` the questions
- * are a quiz, so none of them may be known from SkillPath.
+ * are a quiz.
  */
 const usePracticeDraft = ({ scope, students, wantsCheck, sizes = null, tickAll = false, roundId = '', purpose = '', checkOnly = false }) => {
     const [attempt, setAttempt] = useState(0);
@@ -46,7 +45,6 @@ const usePracticeDraft = ({ scope, students, wantsCheck, sizes = null, tickAll =
                     questions: preview.readyQuestions,
                     practiceTarget: practiceCount,
                     checkTarget: preview.checkLimitReached ? 0 : recheckCount,
-                    seen: seenTexts(preview.seenInSkillpath),
                     checkOnly
                 });
                 setChoices(purpose === 'quiz' ? toQuizChoices({ students, preview }) : toStudentChoices({ students, preview, tickAll }));
@@ -72,8 +70,6 @@ const usePracticeDraft = ({ scope, students, wantsCheck, sizes = null, tickAll =
         () => [...practice, ...check].map((entry) => entry.question.questionText),
         [practice, check]
     );
-
-    const seen = useMemo(() => seenTexts(preview?.seenInSkillpath), [preview]);
 
     const change = (apply) => (value) => {
         setChanged(true);
@@ -126,10 +122,8 @@ const usePracticeDraft = ({ scope, students, wantsCheck, sizes = null, tickAll =
         missing: missingCount({ practice, check, practiceTarget, checkTarget }),
         changed: changed || Boolean(blocked) || Boolean(checkBlocked),
         problem: sendProblem({
-            tickedCount: ticked.length, practice, check, wantsCheck: usesCheck, blocked, checkBlocked, seen, checkOnly
+            tickedCount: ticked.length, practice, check, wantsCheck: usesCheck, blocked, checkBlocked
         }),
-        // Too few new questions are left for the check, and SkillPath is why.
-        checkShortOfNew: seen.size > 0 && (checkOnly ? practice.length < practiceTarget : usesCheck && check.length < checkTarget),
         setPractice: change(setPractice),
         setCheck: change(setCheck),
         addToPractice,

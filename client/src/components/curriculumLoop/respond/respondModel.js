@@ -49,20 +49,11 @@ export const toEntries = (questions, source) => (questions || []).map(({ reason 
 
 export const toQuestions = (entries) => entries.map((entry) => entry.question);
 
-/** Questions these students already met in SkillPath, by their words. */
-export const seenTexts = (texts) => new Set((texts || []).map((text) => clean(text).toLowerCase()));
-const isSeen = (entry, seen) => seen.has(clean(entry.question.questionText).toLowerCase());
-
-/**
- * A quick check only shows new questions, so anything met in SkillPath can be
- * practised again but never lands in the check.
- */
-export const splitReady = ({ questions, practiceTarget, checkTarget, seen = new Set(), checkOnly = false }) => {
+export const splitReady = ({ questions, practiceTarget, checkTarget, checkOnly = false }) => {
     const entries = toEntries(questions, 'ready');
-    const usable = checkOnly ? entries.filter((entry) => !isSeen(entry, seen)) : entries;
     return {
-        practice: usable.slice(0, practiceTarget),
-        check: usable.slice(practiceTarget).filter((entry) => !isSeen(entry, seen)).slice(0, checkTarget)
+        practice: entries.slice(0, practiceTarget),
+        check: checkOnly ? [] : entries.slice(practiceTarget, practiceTarget + checkTarget)
     };
 };
 
@@ -265,13 +256,12 @@ const EASY_TO_ASK = ['short_answer', 'true_false', 'multiple_choice'];
 
 /**
  * Questions to ask aloud. The report quiz keeps the first new ones for itself, so
- * it is ready after Got it. Questions met in SkillPath cannot be in the quiz, so
- * they are asked first, then short ones without a reading text.
+ * it is ready after Got it. Short ones without a reading text are asked first.
  */
-export const pickAloud = ({ questions, quizCount, seen = new Set() }) => {
+export const pickAloud = ({ questions, quizCount }) => {
     const entries = toEntries(questions, 'ready');
-    const forQuiz = new Set(entries.filter((entry) => !isSeen(entry, seen)).slice(0, quizCount));
-    const rank = (entry) => (isSeen(entry, seen) ? 0 : 10) + (entry.question.passageText ? 5 : 0)
+    const forQuiz = new Set(entries.slice(0, quizCount));
+    const rank = (entry) => (entry.question.passageText ? 5 : 0)
         + (EASY_TO_ASK.includes(entry.question.questionType) ? 0 : 1);
     return entries.filter((entry) => !forQuiz.has(entry)).sort((a, b) => rank(a) - rank(b)).slice(0, ALOUD_COUNT);
 };
@@ -290,14 +280,13 @@ const hasRepeats = (practice, check) => {
 };
 
 /** Why Send is not possible yet, as a text key; empty when everything is ready. */
-export const sendProblem = ({ tickedCount, practice, check, wantsCheck, blocked, checkBlocked, seen = new Set(), checkOnly = false }) => {
+export const sendProblem = ({ tickedCount, practice, check, wantsCheck, blocked, checkBlocked }) => {
     if (tickedCount === 0) return 'chooseStudent';
     if (blocked) return blocked;
     if (wantsCheck && checkBlocked) return checkBlocked;
     if (practice.length === 0) return 'addQuestions';
     if (wantsCheck && check.length === 0) return 'addCheckQuestions';
     if (wantsCheck && hasRepeats(practice, check)) return 'repeated';
-    if ((checkOnly ? practice : wantsCheck ? check : []).some((entry) => isSeen(entry, seen))) return 'seenInSkillpath';
     if (practice.length > MAX_QUESTIONS || (wantsCheck && check.length > MAX_QUESTIONS)) return 'tooMany';
     return '';
 };
@@ -332,7 +321,6 @@ const KNOWN_ERRORS = [
     'RESPOND_INVALID_QUESTION',
     'RESPOND_WEAK_QUESTION',
     'RESPOND_REPEATED_QUESTION',
-    'RESPOND_SEEN_IN_SKILLPATH',
     'RESPOND_LIVE_QUESTION',
     'RESPOND_TEACHING_SHOWS_CODE',
     'RETEACH_CYCLE_UNKNOWN_STUDENT',

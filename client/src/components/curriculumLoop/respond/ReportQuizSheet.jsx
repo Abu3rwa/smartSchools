@@ -86,7 +86,6 @@ const ReportQuizSheet = ({ target, saved = '', cancelLabel = '', onClose, onSent
                         />
                     ) : null}
                     {leftOut > 0 && <p className="rs-hint">{t('quiz.leftOut', { count: leftOut })}</p>}
-                    {draft.checkShortOfNew && <p className="rs-hint" role="note">{t('question.seenInSkillpath')}</p>}
                     <QuestionsEditor
                         title={t('question.practice')}
                         entries={draft.practice}

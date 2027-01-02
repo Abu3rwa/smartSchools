@@ -1,7 +1,6 @@
 import { currentCellText, currentLevelOf, isAlmostThere } from './unitResultsPresentation.js';
 
-// Free SkillPath practice beside the status. It is never part of the status
-// here: the server says when a school counts it.
+// Free SkillPath practice has its own view. It is never part of a status.
 
 // A percent from a handful of answers says nothing, so it waits for five.
 export const FEWEST_ANSWERS = 5;
@@ -45,8 +44,3 @@ export const practiceSentence = (practice, t) => {
   const { done, how } = practiceLines(practice, t);
   return how ? t('unitResults.skillpath.joined', { done, how }) : done;
 };
-
-/** Whether the school counts it, in the words under the table. */
-export const practiceNoteKey = (teachingStatus) => (
-  teachingStatus?.countsSkillpath === true ? 'unitResults.skillpath.noteCounts' : 'unitResults.skillpath.note'
-);

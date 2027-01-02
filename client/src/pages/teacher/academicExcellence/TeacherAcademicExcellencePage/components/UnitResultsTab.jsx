@@ -55,7 +55,7 @@ import { withoutTarget } from '../utils/pageLink';
 import { buildSinceLastLook } from '../utils/sinceLastLook';
 import curriculumLoopService from '../../../../../services/curriculumLoopService';
 import { copyPromptText } from '../utils/standardPrompt';
-import { practiceOf, practiceTally } from '../utils/skillpathPractice';
+import { practiceTally } from '../utils/skillpathPractice';
 
 const ErrorState = ({ message, onRetry, t }) => (
   <div className="ae-state ae-state-error" role="alert">
@@ -267,10 +267,6 @@ const UnitResultsTab = ({
     () => ({ current: statusTally, reported: (list) => reportedTally(list, levelCount), practice: practiceTally })[levelMode],
     [levelMode, levelCount]
   );
-  const practiceByCell = useMemo(() => new Map((results?.cells || [])
-    .filter((cell) => cell.skillpath)
-    .map((cell) => [`${cell.studentId}:${cell.standardId}`, practiceOf(cell)])), [results?.cells]);
-
   const gridModel = useMemo(() => buildGridRows({
     students,
     standards: shownStandards,
@@ -1076,7 +1072,6 @@ const UnitResultsTab = ({
           narrow={narrow}
           cards={queueCards}
           students={students}
-          practiceFor={(studentId, standardId) => practiceByCell.get(`${studentId}:${standardId}`)}
           units={units || []}
           currentUnitKey={currentUnitKey}
           homeUnits={homeUnits}
