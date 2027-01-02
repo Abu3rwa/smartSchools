@@ -11,6 +11,7 @@ import useAppData from '../../hooks/useAppData';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import StudentHeader from './header/StudentHeader';
+import TeacherNav from './header/TeacherNav';
 import PageSkeleton from '../skeleton/PageSkeleton';
 import SubscriptionExpiredWall from '../SubscriptionExpiredWall';
 import SubscriptionExpiredBanner from '../SubscriptionExpiredBanner';
@@ -33,7 +34,9 @@ const MainLayout = () => {
     const isDesktop = useMediaQuery(theme.breakpoints.up('md'));
     const isRtl = i18n.dir() === 'rtl';
     const isStudent = user?.role === 'student';
-    const showSidebarForRole = Boolean(user) && !isStudent;
+    // Teachers have a top bar (and its own phone menu) instead of the sidebar.
+    const isTeacher = user?.role === 'teacher';
+    const showSidebarForRole = Boolean(user) && !isStudent && !isTeacher;
     const path = location.pathname.replace(/\/+$/, '') || '/';
     // The story and read-aloud screens have their own header, with My reading as the way back.
     const isReadingScreen = /^\/portal\/reading\/(view\/.+|[^/]+\/practice)$/.test(path);
@@ -57,7 +60,7 @@ const MainLayout = () => {
     }, [dispatch]);
 
     return (
-        <div className={`main-layout${isStudent ? ' student-layout' : ''}${hideHeader ? ' is-headerless' : ''} ${sidebarOpen && isDesktop && showSidebarForRole ? '' : 'sidebar-collapsed'}`}>
+        <div className={`main-layout${isStudent ? ' student-layout' : ''}${isTeacher ? ' topnav-layout' : ''}${hideHeader ? ' is-headerless' : ''} ${sidebarOpen && isDesktop && showSidebarForRole ? '' : 'sidebar-collapsed'}`}>
             <a href="#main-content" className="skip-link">{t('common:accessibility.skipToMainContent')}</a>
             {/* Desktop: Persistent sidebar */}
             {isDesktop && showSidebarForRole && <Sidebar />}
@@ -91,7 +94,8 @@ const MainLayout = () => {
                 {/* No z-index here: it would make a stacking context that traps
                     page-level fixed overlays (modals) under the sidebar. */}
                 <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-                    {!hideHeader && (isStudent ? <StudentHeader /> : <Header />)}
+                    {!hideHeader && isStudent && <StudentHeader />}
+                    {!isStudent && (isTeacher ? <TeacherNav /> : <Header />)}
                     <main id="main-content" className="page-content">
                         {shouldShowBanner && <SubscriptionExpiredBanner />}
                         {/* The menu and header stay while a page's code loads. */}

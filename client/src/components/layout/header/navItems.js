@@ -1,0 +1,900 @@
+// Every page in the staff menus and who sees it. The sidebar and the teacher's
+// top bar both read this list, so they can never disagree.
+import {
+  NavHome,
+  NavBell,
+  NavMail,
+  NavUsers,
+  NavBook,
+  NavChart,
+  NavChecklist,
+  NavCalendar,
+  NavCog,
+  NavSparkles,
+  NavChat,
+  NavInbox,
+  NavUserCircle,
+  NavIdCard,
+  NavClasses,
+  NavRepeat,
+  NavGrad,
+  NavTable,
+  NavDoc,
+  NavPencil,
+  NavPlusCircle,
+  NavDocChart,
+  NavDocCheck,
+  NavLayers,
+  NavBadgeCheck,
+  NavTrend,
+  NavNews,
+  NavPresentation,
+  NavMegaphone,
+  NavSliders,
+  NavClock,
+  NavSprout,
+  NavCheckCircle,
+  NavStar,
+  NavRefresh,
+  NavLifebuoy,
+  NavTag,
+  NavCash,
+  NavCalculator,
+  NavReceipt,
+  NavCurrency,
+  NavCard,
+  NavOffice,
+  NavTerminal,
+} from "../../icons/navIcons";
+import { PERMISSIONS } from "../../../constants/permissions";
+import { actsAsAdmin, hasRoleFor, isAdminOnly } from "../../../utils/adminAccess.js";
+
+export const NAV_ITEMS = [
+  {
+    path: "/portal/dashboard",
+    icon: NavHome,
+    labelKey: "dashboard",
+    section: "overview",
+  },
+  {
+    path: "/portal/notifications",
+    icon: NavBell,
+    labelKey: "notifications",
+    roles: ["admin", "teacher", "department_principal", "staff"],
+    section: "overview",
+  },
+  {
+    path: "/portal/messages",
+    icon: NavChat,
+    labelKey: "messages",
+    roles: ["admin", "teacher", "department_principal", "staff"],
+    section: "communication",
+    showsUnread: true,
+  },
+  {
+    path: "/portal/inbox",
+    icon: NavInbox,
+    labelKey: "inbox",
+    roles: ["admin", "teacher"],
+    feature: "inboxAssistant",
+    section: "communication",
+  },
+  {
+    path: "/portal/email-composer",
+    icon: NavMail,
+    labelKey: "emailComposer",
+    roles: ["admin", "teacher", "department_principal", "staff"],
+    permissions: [
+      PERMISSIONS.SEND_COMMUNICATION_EMAILS,
+      PERMISSIONS.SEND_NOTIFICATIONS,
+    ],
+    section: "communication",
+  },
+  // {
+  //   path: "/portal/my-schedule",
+  //   icon: NavCalendar,
+  //   labelKey: "mySchedule",
+  //   teacher: true,
+  //   section: "teaching",
+  // },
+  // {
+  //   path: "/portal/my-timetable",
+  //   icon: NavClock,
+  //   labelKey: "myTimetable",
+  //   teacher: true,
+  //   section: "teaching",
+  // },
+  {
+    path: "/portal/my-attendance",
+    icon: NavUserCircle,
+    labelKey: "myAttendance",
+    teacher: true,
+    section: "teaching",
+  },
+  {
+    path: "/portal/classes",
+    icon: NavClasses,
+    labelKey: "classes",
+    roles: ["admin", "department_principal", "teacher"],
+    section: "teaching",
+  },
+  {
+    path: "/portal/students",
+    icon: NavUsers,
+    labelKey: "students",
+    roles: ["admin", "department_principal", "teacher"],
+    section: "teaching",
+  },
+  {
+    path: "/portal/students/promotion-center",
+    icon: NavRepeat,
+    labelKey: "promotionCenter",
+    admin: true,
+    section: "assessment",
+  },
+  {
+    path: "/portal/lessons",
+    icon: NavDoc,
+    labelKey: "lessonPlans",
+    roles: ["admin", "department_principal", "teacher"],
+    permissions: [
+      PERMISSIONS.EDIT_LESSON_PLANS,
+      PERMISSIONS.REVIEW_LESSON_PLANS,
+    ],
+    section: "teaching",
+  },
+  {
+    path: "/portal/assignments",
+    icon: NavPencil,
+    labelKey: "assignments",
+    roles: ["admin", "department_principal", "teacher"],
+    section: "teaching",
+  },
+  {
+    path: "/portal/skillpath-studio",
+    icon: NavBadgeCheck,
+    labelKey: "skillpathStudio",
+    roles: ["admin", "teacher"],
+    section: "teaching",
+  },
+  {
+    path: "/portal/grades/entry",
+    icon: NavPlusCircle,
+    labelKey: "gradeEntry",
+    roles: ["admin", "teacher"],
+    section: "assessment",
+  },
+  {
+    path: "/portal/gradebook",
+    icon: NavTable,
+    labelKey: "gradebook",
+    roles: ["admin", "teacher", "department_principal"],
+    section: "assessment",
+  },
+  {
+    path: "/portal/parent-gradebook",
+    icon: NavGrad,
+    labelKey: "myGrades",
+    roles: ["parent"],
+    feature: "parentGradebook",
+    section: "assessment",
+  },
+  {
+    path: "/portal/sbr/reports",
+    icon: NavDocChart,
+    labelKey: "sbrReports",
+    roles: ["parent"],
+    permissions: [PERMISSIONS.VIEW_SBR_REPORTS],
+    section: "assessment",
+  },
+  {
+    path: "/portal/attendance-requests",
+    icon: NavInbox,
+    labelKey: "attendanceRequests",
+    roles: ["parent"],
+    section: "operations",
+  },
+  {
+    path: "/portal/parent/timetable",
+    icon: NavCalendar,
+    labelKey: "parentTimetable",
+    roles: ["parent"],
+    section: "operations",
+  },
+  {
+    path: "/portal/map-test-prep",
+    icon: NavGrad,
+    labelKey: "mapTestPrep",
+    roles: ["admin", "teacher"],
+    feature: "mapTestPrep",
+    section: "assessment",
+  },
+  {
+    path: "/portal/map-test-prep/student",
+    icon: NavGrad,
+    labelKey: "mapTestPrep",
+    roles: ["student"],
+    feature: "mapTestPrep",
+    section: "assessment",
+  },
+  {
+    path: "/portal/spelling",
+    icon: NavPencil,
+    labelKey: "spelling",
+    roles: ["admin", "department_principal", "teacher"],
+    section: "assessment",
+  },
+  {
+    path: "/portal/spelling/student",
+    icon: NavPencil,
+    labelKey: "spelling",
+    roles: ["student"],
+    section: "assessment",
+  },
+  {
+    path: "/portal/vocabulary",
+    icon: NavBook,
+    labelKey: "vocabulary",
+    roles: ["admin", "department_principal", "teacher"],
+    section: "assessment",
+  },
+  {
+    path: "/portal/vocabulary/student",
+    icon: NavBook,
+    labelKey: "vocabulary",
+    roles: ["student"],
+    section: "assessment",
+  },
+  {
+    path: "/portal/standards",
+    icon: NavBadgeCheck,
+    labelKey: "standards",
+    roles: ["admin", "teacher", "department_principal"],
+    feature: "standardsPractice",
+    end: true,
+    section: "assessment",
+  },
+  {
+    path: "/portal/grammar-assessments",
+    icon: NavChecklist,
+    labelKey: "grammarAssessments",
+    roles: ["admin", "teacher", "department_principal"],
+    feature: "standardsPractice",
+    section: "assessment",
+  },
+  {
+    path: "/portal/games-teacher",
+    icon: NavStar,
+    labelKey: "gamesTeacher",
+    roles: ["admin", "teacher"],
+    feature: "interactiveGames",
+    section: "assessment",
+  },
+  {
+    path: "/portal/curriculum",
+    icon: NavBook,
+    labelKey: "curriculumPlanning",
+    roles: ["admin", "teacher", "department_principal"],
+    permissions: [
+      PERMISSIONS.VIEW_CURRICULUM_MAPS,
+      PERMISSIONS.EDIT_CURRICULUM_MAPS,
+      PERMISSIONS.REVIEW_CURRICULUM_MAPS,
+      PERMISSIONS.PUBLISH_CURRICULUM_MAPS,
+      PERMISSIONS.CREATE_CURRICULUM_MAP,
+      PERMISSIONS.EDIT_OWN_CURRICULUM_MAP,
+      PERMISSIONS.EDIT_ANY_CURRICULUM_MAP,
+      PERMISSIONS.REVIEW_CURRICULUM_MAP,
+      PERMISSIONS.APPROVE_CURRICULUM_MAP,
+      PERMISSIONS.REJECT_CURRICULUM_MAP,
+      PERMISSIONS.EXPORT_CURRICULUM_MAP,
+      PERMISSIONS.PRINT_CURRICULUM_MAP,
+      PERMISSIONS.CONFIGURE_CURRICULUM_MAP_TEMPLATES,
+    ],
+    section: "teaching",
+  },
+  // {
+  //   path: "/portal/interventions",
+  //   icon: NavLifebuoy,
+  //   labelKey: "interventions",
+  //   roles: ["admin", "teacher", "department_principal"],
+  //   feature: "interventionTracking",
+  //   section: "support",
+  // },
+  {
+    path: "/portal/teacher-academic-excellence",
+    icon: NavSparkles,
+    labelKey: "academicExcellenceTeacher",
+    roles: ["admin", "teacher", "department_principal"],
+    feature: "curriculumLoop",
+    section: "insights",
+  },
+  {
+    path: "/portal/student-grouping",
+    icon: NavLayers,
+    labelKey: "studentGrouping",
+    roles: ["admin", "teacher", "department_principal"],
+    feature: "academicIntelligence",
+    section: "insights",
+  },
+  {
+    path: "/portal/admin-academic-excellence",
+    icon: NavTrend,
+    labelKey: "academicExcellenceAnalytics",
+    roles: ["admin", "department_principal"],
+    activeRoleOnly: true,
+    feature: "academicIntelligence",
+    section: "insights",
+  },
+  {
+    path: "/portal/newsletters",
+    icon: NavNews,
+    labelKey: "newsletters",
+    teacher: true,
+    feature: "newsletterCommunication",
+    section: "communication",
+  },
+  {
+    path: "/portal/live-lessons",
+    icon: NavPresentation,
+    labelKey: "liveLessons",
+    roles: ["admin", "department_principal", "teacher"],
+    liveLessons: true,
+    section: "teaching",
+  },
+  {
+    path: "/portal/live-lessons/join",
+    icon: NavPresentation,
+    labelKey: "liveLessons",
+    roles: ["student"],
+    liveLessons: true,
+    section: "assessment",
+  },
+  {
+    path: "/portal/newsletters/admin",
+    icon: NavDocCheck,
+    labelKey: "newslettersReview",
+    admin: true,
+    feature: "newsletterCommunication",
+    section: "communication",
+  },
+  {
+    path: "/portal/newsletters/history",
+    icon: NavNews,
+    labelKey: "newsletters",
+    roles: ["parent"],
+    feature: "newsletterCommunication",
+    section: "communication",
+  },
+  {
+    path: "/portal/parent/updates",
+    icon: NavMegaphone,
+    labelKey: "parentUpdates",
+    roles: ["parent"],
+    section: "communication",
+  },
+  {
+    path: "/portal/sbr/config",
+    icon: NavSliders,
+    labelKey: "sbrConfig",
+    roles: ["admin"],
+    permissions: [PERMISSIONS.MANAGE_SBR_SCALES],
+    section: "admin",
+  },
+  // {
+  //   path: "/portal/sbr",
+  //   icon: NavDocChart,
+  //   labelKey: "sbrReports",
+  //   roles: ["admin", "teacher", "parent"],
+  //   permissions: [
+  //     PERMISSIONS.GENERATE_SBR_REPORTS,
+  //     PERMISSIONS.VIEW_SBR_REPORTS,
+  //   ],
+  //   section: "assessment",
+  // },
+  // {
+  //   path: "/portal/schedules",
+  //   icon: HiOutlineCalendar,
+  //   labelKey: "scheduleManagement",
+  //   roles: ["admin"],
+  //   section: "operations",
+  // },
+  {
+    path: "/portal/timetable",
+    icon: NavClock,
+    labelKey: "timetable",
+    roles: ["admin", "teacher", "department_principal"],
+    section: "operations",
+  },
+  // {
+  //   path: "/portal/school-calendar",
+  //   icon: NavCalendar,
+  //   labelKey: "schoolCalendar",
+  //   roles: ["admin", "department_principal", "teacher"],
+  //   permissions: [PERMISSIONS.MANAGE_EVENTS],
+  //   section: "operations",
+  // },
+  // {
+  //   path: "/portal/attendance",
+  //   icon: NavUsers,
+  //   labelKey: "attendance",
+  //   roles: ["admin", "department_principal"],
+  //   section: "operations",
+  // },
+  // {
+  //   path: "/portal/attendance-requests",
+  //   icon: NavInbox,
+  //   labelKey: "attendanceRequests",
+  //   roles: ["admin", "department_principal", "teacher", "parent"],
+  //   section: "operations",
+  // },
+  // {
+  //   path: "/portal/review-attendance-requests",
+  //   icon: HiOutlineTicket,
+  //   labelKey: "attendanceTickets",
+  //   roles: ["admin", "department_principal"],
+  //   section: "operations",
+  // },
+  // {
+  //   path: "/portal/attendance-reminders",
+  //   icon: NavMegaphone,
+  //   labelKey: "attendanceReminders",
+  //   roles: ["admin"],
+  //   section: "operations",
+  // },
+  // {
+  //   path: "/portal/substitutions",
+  //   icon: HiOutlineUserPlus,
+  //   labelKey: "subRequests",
+  //   roles: ["admin", "department_principal", "teacher"],
+  //   section: "operations",
+  //   badgeCount: isTeacher ? pendingSubCount?.count || 0 : 0,
+  // },
+  {
+    path: "/portal/student-growth",
+    icon: NavSprout,
+    labelKey: "studentGrowth",
+    roles: ["admin", "department_principal", "teacher"],
+    section: "support",
+  },
+  {
+    path: "/portal/support",
+    icon: NavLifebuoy,
+    labelKey: "studentSupport",
+    roles: ["admin", "teacher"],
+    feature: "studentSupport",
+    section: "support",
+  },
+  {
+    path: "/portal/parent/support",
+    icon: NavLifebuoy,
+    labelKey: "studentSupport",
+    roles: ["parent"],
+    feature: "studentSupport",
+    section: "support",
+  },
+  {
+    path: "/portal/student/support",
+    icon: NavLifebuoy,
+    labelKey: "studentSupport",
+    roles: ["student"],
+    feature: "studentSupport",
+    section: "support",
+  },
+  {
+    path: "/portal/teachers",
+    icon: NavIdCard,
+    labelKey: "teachers",
+    roles: ["admin", "department_principal"],
+    section: "admin",
+  },
+  {
+    path: "/portal/subjects",
+    icon: NavTag,
+    labelKey: "subjects",
+    roles: ["Admin"],
+    section: "teaching",
+  },
+  {
+    path: "/portal/reading/texts",
+    icon: NavLayers,
+    labelKey: "reading",
+    roles: ["admin", "teacher"],
+    feature: "readingAssistant",
+    section: "teaching",
+  },
+  {
+    path: "/portal/writing/assignments",
+    icon: NavPencil,
+    labelKey: "writing",
+    roles: ["admin", "teacher"],
+    feature: "writingAssistant",
+    section: "teaching",
+  },
+  {
+    path: "/portal/writing/analysis",
+    icon: NavChart,
+    labelKey: "writingAnalysis",
+    roles: ["admin", "teacher"],
+    feature: "writingAssistant",
+    section: "teaching",
+  },
+  {
+    path: "/portal/tutor/students",
+    icon: NavChat,
+    labelKey: "tutorConversations",
+    roles: ["admin", "teacher"],
+    feature: "studentAiTutor",
+    section: "teaching",
+  },
+  {
+    path: "/portal/tutor/admin",
+    icon: NavSliders,
+    labelKey: "tutorControl",
+    roles: ["admin"],
+    feature: "studentAiTutor",
+    section: "admin",
+  },
+  {
+    path: "/portal/ai-credit",
+    icon: NavCard,
+    labelKey: "aiCreditDashboard",
+    roles: ["admin"],
+    section: "admin",
+  },
+  {
+    path: "/portal/spelling-analysis",
+    icon: NavSparkles,
+    labelKey: "spellingAnalysis",
+    roles: ["admin"],
+    feature: "spellingAnalysis",
+    section: "assessment",
+  },
+  {
+    path: "/portal/school-settings",
+    icon: NavOffice,
+    labelKey: "schoolSettings",
+    admin: true,
+    section: "admin",
+  },
+  {
+    path: "/portal/user-management",
+    icon: NavUsers,
+    labelKey: "userManagement",
+    roles: ["admin"],
+    permissions: ["manage_users", "manage_school_settings"],
+    section: "admin",
+  },
+  {
+    path: "/portal/settings/subscription",
+    icon: NavCard,
+    labelKey: "subscription",
+    admin: true,
+    section: "admin",
+  },
+  {
+    path: "/portal/api-docs",
+    icon: NavTerminal,
+    labelKey: "apiDocumentation",
+    admin: true,
+    feature: "apiAccess",
+    section: "admin",
+  },
+  {
+    path: "/portal/my-grades",
+    icon: NavGrad,
+    labelKey: "myGrades",
+    roles: ["student"],
+    section: "assessment",
+  },
+  {
+    path: "/portal/my-assignments",
+    icon: NavPencil,
+    labelKey: "myWork",
+    roles: ["student"],
+    section: "assessment",
+  },
+  {
+    path: "/portal/my-skills",
+    icon: NavChart,
+    labelKey: "mySkills",
+    roles: ["student"],
+    section: "assessment",
+  },
+  {
+    path: "/portal/games",
+    icon: NavStar,
+    labelKey: "games",
+    roles: ["student"],
+    feature: "interactiveGames",
+    section: "assessment",
+  },
+  {
+    path: "/portal/student-attendance",
+    icon: NavChecklist,
+    labelKey: "myAttendance",
+    roles: ["student"],
+    section: "operations",
+  },
+  {
+    path: "/portal/skillpath",
+    icon: NavStar,
+    labelKey: "skillpath",
+    roles: ["student"],
+    section: "assessment",
+  },
+  {
+    path: "/portal/my-results",
+    icon: NavCheckCircle,
+    labelKey: "sbResults",
+    roles: ["student"],
+    section: "assessment",
+  },
+  {
+    path: "/portal/reading",
+    icon: NavLayers,
+    labelKey: "reading",
+    roles: ["student"],
+    feature: "readingAssistant",
+    section: "teaching",
+  },
+  {
+    path: "/portal/writing",
+    icon: NavPencil,
+    labelKey: "myWriting",
+    roles: ["student"],
+    feature: "writingAssistant",
+    section: "teaching",
+  },
+  {
+    path: "/portal/tutor",
+    icon: NavSparkles,
+    labelKey: "aiTutor",
+    roles: ["student"],
+    feature: "studentAiTutor",
+    section: "teaching",
+  },
+  {
+    path: "/portal/revision",
+    icon: NavRefresh,
+    labelKey: "revisionPlans",
+    roles: ["admin"],
+    feature: "revisionPlanning",
+    section: "support",
+  },
+  {
+    path: "/portal/finance",
+    icon: NavCash,
+    labelKey: "financeDashboard",
+    roles: ["admin"],
+    permissions: [
+      PERMISSIONS.VIEW_FEE_STRUCTURES,
+      PERMISSIONS.VIEW_INVOICES,
+      PERMISSIONS.VIEW_FINANCE_REPORTS,
+    ],
+    section: "finance",
+    end: true,
+  },
+  {
+    path: "/portal/finance/fee-structures",
+    icon: NavCalculator,
+    labelKey: "feeStructures",
+    roles: ["admin"],
+    permissions: [
+      PERMISSIONS.MANAGE_FEE_STRUCTURES,
+      PERMISSIONS.VIEW_FEE_STRUCTURES,
+    ],
+    section: "finance",
+  },
+  {
+    path: "/portal/finance/discounts",
+    icon: NavReceipt,
+    labelKey: "discounts",
+    roles: ["admin"],
+    permissions: [PERMISSIONS.MANAGE_DISCOUNTS],
+    section: "finance",
+  },
+  {
+    path: "/portal/finance/invoices",
+    icon: NavCurrency,
+    labelKey: "invoices",
+    roles: ["admin", "department_principal"],
+    permissions: [PERMISSIONS.VIEW_INVOICES, PERMISSIONS.CREATE_INVOICES],
+    section: "finance",
+  },
+  {
+    path: "/portal/finance/payments",
+    icon: NavCard,
+    labelKey: "payments",
+    roles: ["admin"],
+    permissions: [PERMISSIONS.RECORD_PAYMENTS],
+    section: "finance",
+  },
+  {
+    path: "/portal/finance/reports",
+    icon: NavChart,
+    labelKey: "financeReports",
+    roles: ["admin", "department_principal"],
+    permissions: [PERMISSIONS.VIEW_FINANCE_REPORTS],
+    section: "finance",
+  },
+  {
+    path: "/portal/finance/session-billing",
+    icon: NavClock,
+    labelKey: "sessionBilling",
+    roles: ["admin"],
+    permissions: [PERMISSIONS.VIEW_FINANCE_REPORTS],
+    feature: "liveSessionBilling",
+    section: "tutoring",
+  },
+  {
+    path: "/portal/log-lesson-time",
+    icon: NavClock,
+    labelKey: "logLessonTime",
+    roles: ["teacher"],
+    permissions: [PERMISSIONS.LOG_SESSION_MINUTES],
+    feature: "liveSessionBilling",
+    section: "tutoring",
+  },
+  {
+    path: "/portal/lesson-account",
+    icon: NavCash,
+    labelKey: "lessonAccount",
+    roles: ["student", "parent"],
+    feature: "liveSessionBilling",
+    section: "tutoring",
+  },
+  /*
+  // ── HR & Staff Management ──    {
+    path: "/portal/hr",
+    icon: NavUserGroup,
+    labelKey: "hrDashboard",
+    roles: ["admin", "department_principal"],
+    permissions: [PERMISSIONS.VIEW_STAFF_PROFILES],
+    section: "hr",
+  },
+  {
+    path: "/portal/hr/staff",
+    icon: NavIdCard,
+    labelKey: "staffDirectory",
+    roles: ["admin", "department_principal"],
+    permissions: [PERMISSIONS.VIEW_STAFF_PROFILES],
+    section: "hr",
+  },
+  {
+    path: "/portal/hr/leave",
+    icon: NavCalendar,
+    labelKey: "leaveManagement",
+    roles: ["admin", "department_principal"],
+    permissions: [PERMISSIONS.APPROVE_LEAVE],
+    section: "hr",
+  },
+  {
+    path: "/portal/hr/leave-settings",
+    icon: NavSliders,
+    labelKey: "leaveSettings",
+    roles: ["admin"],
+    permissions: [PERMISSIONS.MANAGE_LEAVE_TYPES],
+    section: "hr",
+  },
+  {
+    path: "/portal/hr/certifications",
+    icon: NavGrad,
+    labelKey: "certifications",
+    roles: ["admin", "department_principal"],
+    permissions: [PERMISSIONS.VIEW_CERTIFICATIONS],
+    section: "hr",
+  },
+  {
+    path: "/portal/hr/reviews",
+    icon: NavChecklist,
+    labelKey: "performanceReviews",
+    roles: ["admin", "department_principal"],
+    permissions: [PERMISSIONS.MANAGE_PERFORMANCE_REVIEWS],
+    section: "hr",
+  },
+  {
+    path: "/portal/hr/pd",
+    icon: NavBook,
+    labelKey: "professionalDevelopment",
+    roles: ["admin", "department_principal"],
+    permissions: [PERMISSIONS.VIEW_PD_REPORTS],
+    section: "hr",
+  },
+  {
+    path: "/portal/hr/my",
+    icon: NavBriefcase,
+    labelKey: "myHRProfile",
+    roles: ["admin", "teacher", "department_principal", "staff"],
+    permissions: [PERMISSIONS.VIEW_OWN_HR_PROFILE],
+    section: "hr",
+  },
+  {
+    path: "/portal/hr/settings",
+    icon: NavCog,
+    labelKey: "hrSettings",
+    roles: ["admin"],
+    permissions: [PERMISSIONS.MANAGE_HR_SETTINGS],
+    section: "hr",
+  },
+  */
+  // ── PLP – Character Development ──
+  {
+    path: "/portal/plp",
+    icon: NavSparkles,
+    labelKey: "plp",
+    roles: ["student"],
+    section: "support",
+    end: true,
+  },
+  {
+    path: "/portal/settings",
+    icon: NavCog,
+    roles: ["admin", "teacher", "department_principal"],
+    labelKey: "settings",
+    section: "account",
+  },
+];
+
+export const isActiveNavItem = (item, pathname) =>
+  item.end
+    ? pathname === item.path
+    : pathname === item.path || pathname.startsWith(`${item.path}/`);
+
+export const visibleNavItems = (user, { liveLessonsEnabled }) => {
+  const isAdmin = user?.role === "admin";
+  const isTeacher = user?.role === "teacher";
+  const isStudent = user?.role === "student";
+
+  // Helper function to check if user has permission
+  const hasPermission = (permission) => {
+    if (!user) return false;
+    // Super admin and admin have all permissions
+    if (user.role === "super_admin" || user.role === "admin") return true;
+    // Check if user has the permission
+    return user.permissions?.includes(permission) ?? false;
+  };
+
+  return NAV_ITEMS.filter((item) => {
+    if (
+      item.liveLessons &&
+      !liveLessonsEnabled
+    ) {
+      return false;
+    }
+    if ((item.section || "overview") === "finance") {
+      return false;
+    }
+    // Administration belongs to the role the account acts as, never to an
+    // assigned role it has switched away from.
+    if ((item.section || "overview") === "admin" && !actsAsAdmin(user)) {
+      return false;
+    }
+
+    // Check role-based access first
+    let hasRoleAccess = true;
+    if (item.roles) {
+      if (isAdminOnly(item.roles)) {
+        hasRoleAccess = actsAsAdmin(user);
+      } else {
+        hasRoleAccess = hasRoleFor(user, item.roles, { activeRoleOnly: item.activeRoleOnly });
+      }
+    } else if (item.admin && !isAdmin) {
+      hasRoleAccess = false;
+    } else if (item.teacher && !isTeacher) {
+      hasRoleAccess = false;
+    } else if (item.student && !isStudent) {
+      hasRoleAccess = false;
+    }
+
+    // If permissions are specified, check if user has at least one
+    if (item.permissions && item.permissions.length > 0) {
+      const hasRequiredPermission = item.permissions.some((permission) =>
+        hasPermission(permission),
+      );
+      // User needs either role access OR permission access
+      return hasRoleAccess || hasRequiredPermission;
+    }
+
+    return hasRoleAccess;
+  });
+};

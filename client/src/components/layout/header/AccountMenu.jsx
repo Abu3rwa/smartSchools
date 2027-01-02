@@ -23,7 +23,7 @@ import {
 } from '../../../store/slices/authSlice';
 import { selectTheme, setTheme, selectLanguage, setLanguage } from '../../../store/slices/uiSlice';
 
-const AccountMenu = ({ anchorEl, open, onClose, isRtl, isDesktop, showAiCredit, onOpenShortcuts }) => {
+const AccountMenu = ({ anchorEl, open, onClose, isRtl, isDesktop, showAiCredit, onOpenShortcuts, links = [] }) => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
     const { t } = useTranslation(['layout.header', 'schoolSettings', 'aiCredit']);
@@ -98,6 +98,12 @@ const AccountMenu = ({ anchorEl, open, onClose, isRtl, isDesktop, showAiCredit, 
                     {t('aiCredit:chip.label')}
                 </MenuItem>
             )}
+            {links.map((link) => (
+                <MenuItem key={link.path} sx={itemSx} onClick={() => { onClose(); navigate(link.path); }}>
+                    <ListItemIcon sx={{ minWidth: 26 }} />
+                    {link.label}
+                </MenuItem>
+            ))}
             <MenuItem sx={itemSx} onClick={handleSettings}>
                 <ListItemIcon sx={{ minWidth: 26 }}><HiOutlineCog size={17} aria-hidden="true" /></ListItemIcon>
                 {t('layout.header:menu.settings')}

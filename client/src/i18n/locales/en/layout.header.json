@@ -47,5 +47,30 @@
     "work": "My work",
     "progress": "My progress",
     "learn": "Learn and practice"
+  },
+  "nav": {
+    "label": "Main menu",
+    "home": "Home",
+    "teach": "Teach",
+    "grades": "Grades",
+    "students": "Students",
+    "messages": "Messages",
+    "shortcuts": "Shortcuts",
+    "me": "Me",
+    "find": "Find a page",
+    "noResults": "No page matches that search",
+    "close": "Close menu",
+    "pin": "Add {{page}} to shortcuts",
+    "unpin": "Remove {{page}} from shortcuts",
+    "groups": {
+      "plan": "Plan",
+      "inClass": "In class",
+      "readingWriting": "Reading and writing",
+      "gradesLevels": "Grades and levels",
+      "tests": "Tests",
+      "myClasses": "My classes",
+      "helpGrowth": "Help and growth",
+      "readSend": "Read and send"
+    }
   }
 }

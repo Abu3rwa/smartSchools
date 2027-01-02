@@ -51,7 +51,7 @@ export const SHORTCUT_CANDIDATES = [
     },
     { path: '/portal/teachers', labelKey: 'teachers', roles: ['admin', 'department_principal'], section: 'admin' },
     { path: '/portal/subjects', labelKey: 'subjects', roles: ['admin'], section: 'teaching' },
-    { path: '/portal/reading/texts', labelKey: 'reading', roles: ['admin'], feature: 'readingAssistant', section: 'teaching' },
+    { path: '/portal/reading/texts', labelKey: 'reading', roles: ['admin', 'teacher'], feature: 'readingAssistant', section: 'teaching' },
     { path: '/portal/school-settings', labelKey: 'schoolSettings', roles: ['admin'], section: 'admin' },
     { path: '/portal/user-management', labelKey: 'userManagement', roles: ['admin'], section: 'admin' },
     { path: '/portal/settings/subscription', labelKey: 'subscription', roles: ['admin'], section: 'admin' },
@@ -86,5 +86,15 @@ export const SHORTCUT_CANDIDATES = [
         permissions: [PERMISSIONS.GENERATE_SBR_REPORTS],
         section: 'admin'
     },
-    { path: '/portal/settings', labelKey: 'settings', roles: ['admin', 'teacher', 'department_principal'], section: 'account' }
+    { path: '/portal/settings', labelKey: 'settings', roles: ['admin', 'teacher', 'department_principal'], section: 'account' },
+    { path: '/portal/inbox', labelKey: 'inbox', roles: ['teacher'], feature: 'inboxAssistant', section: 'communication' },
+    { path: '/portal/curriculum', labelKey: 'curriculumPlanning', roles: ['teacher'], section: 'teaching' },
+    { path: '/portal/skillpath-studio', labelKey: 'skillpathStudio', roles: ['teacher'], section: 'teaching' },
+    { path: '/portal/games-teacher', labelKey: 'gamesTeacher', roles: ['teacher'], feature: 'interactiveGames', section: 'assessment' },
+    { path: '/portal/writing/assignments', labelKey: 'writing', roles: ['teacher'], feature: 'writingAssistant', section: 'teaching' },
+    { path: '/portal/writing/analysis', labelKey: 'writingAnalysis', roles: ['teacher'], feature: 'writingAssistant', section: 'teaching' },
+    { path: '/portal/tutor/students', labelKey: 'tutorConversations', roles: ['teacher'], feature: 'studentAiTutor', section: 'teaching' },
+    { path: '/portal/support', labelKey: 'studentSupport', roles: ['teacher'], feature: 'studentSupport', section: 'support' },
+    { path: '/portal/teacher-academic-excellence', labelKey: 'academicExcellenceTeacher', roles: ['teacher'], feature: 'curriculumLoop', section: 'insights' },
+    { path: '/portal/my-attendance', labelKey: 'myAttendance', roles: ['teacher'], section: 'teaching' }
 ];

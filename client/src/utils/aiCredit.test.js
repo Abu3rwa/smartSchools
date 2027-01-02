@@ -75,7 +75,7 @@ test('credit routes live outside the Writing feature gate', () => {
 });
 
 test('only admins have the AI credit dashboard sidebar entry', () => {
-  const sidebar = readFileSync(new URL('../components/layout/Sidebar.jsx', import.meta.url), 'utf8');
+  const sidebar = readFileSync(new URL('../components/layout/header/navItems.js', import.meta.url), 'utf8');
   const entry = sidebar.match(/\{\s*path: "\/portal\/ai-credit",[^}]+\}/)?.[0];
   assert.ok(entry);
   assert.match(entry, /roles: \["admin"\]/);
