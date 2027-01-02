@@ -121,6 +121,16 @@ export function useReadingWorkspace() {
     }
   };
 
+  const updateEvidenceUse = async (id, evidenceUse) => {
+    try {
+      await readingService.updateAssignmentEvidenceUse(id, evidenceUse);
+      await refreshAssignments();
+      return { ok: true };
+    } catch (requestError) {
+      return { ok: false, message: requestError.response?.data?.message || '' };
+    }
+  };
+
   const loading = !initial.done || initial.year !== academicYear;
 
   return {
@@ -141,6 +151,7 @@ export function useReadingWorkspace() {
     refreshAssignments,
     removeAssignment,
     updatePublish,
+    updateEvidenceUse,
     canManage: (text) => user?.role === 'admin'
       || String(text?.createdBy?._id || text?.createdBy || '') === String(user?._id || ''),
     canRemoveAssignment: (assignment) => isAdmin

@@ -68,6 +68,7 @@ export const normalizeEvidenceTypeMode = (value) => {
 const DEFAULT_ACADEMIC_EXCELLENCE_EVIDENCE = Object.freeze({
     assignmentTypes: DEFAULT_EVIDENCE_TYPE_MODE,
     liveLessons: 'teaching_only',
+    readingLessons: true,
     gradebookMarks: false
 });
 
@@ -94,6 +95,7 @@ const normalizeEvidence = (input = {}) => {
         liveLessons: EVIDENCE_LIVE_LESSON_MODES.includes(source.liveLessons)
             ? source.liveLessons
             : DEFAULT_ACADEMIC_EXCELLENCE_EVIDENCE.liveLessons,
+        readingLessons: source.readingLessons !== false,
         gradebookMarks: source.gradebookMarks === true
     };
 };
@@ -131,6 +133,9 @@ export const validateEvidenceSettings = (input) => {
         fail('evidence.liveLessons', 'Live lesson evidence must be off, teaching_only or full');
     }
 
+    if (input.readingLessons !== undefined && typeof input.readingLessons !== 'boolean') {
+        fail('evidence.readingLessons', 'The reading lessons switch must be true or false');
+    }
     if (input.gradebookMarks !== undefined && typeof input.gradebookMarks !== 'boolean') {
         fail('evidence.gradebookMarks', 'The gradebook marks switch must be true or false');
     }

@@ -38,6 +38,7 @@ const simplifiedTextSchema = new mongoose.Schema(
         prompt: { type: String, trim: true },
         type: { type: String, enum: ["short_answer"], default: "short_answer" },
         order: { type: Number, default: 0 },
+        standardCode: { type: String, trim: true, uppercase: true, maxlength: 80, default: "" },
       },
     ],
     // Comprehension questions for quiz (fixed or generated)
@@ -48,6 +49,8 @@ const simplifiedTextSchema = new mongoose.Schema(
         options: [{ type: String, trim: true }],
         correctIndex: { type: Number, min: 0 },
         order: { type: Number, default: 0 },
+        // Optional. A code, not an id: the reading belongs to the school, not to one subject.
+        standardCode: { type: String, trim: true, uppercase: true, maxlength: 80, default: "" },
       },
     ],
     simplifiedVersions: [

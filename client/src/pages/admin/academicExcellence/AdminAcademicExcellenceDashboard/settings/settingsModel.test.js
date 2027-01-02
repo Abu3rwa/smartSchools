@@ -19,6 +19,7 @@ const saved = () => ({
   evidence: {
     assignmentTypes: { quiz: "year_level", test: "year_level", homework: "off", classwork: "teaching_only", project: "teaching_only" },
     liveLessons: "teaching_only",
+    readingLessons: true,
     gradebookMarks: false,
   },
   assessmentPolicy: {
@@ -47,7 +48,7 @@ const saved = () => ({
 const edit = (settings, id, value) => writePath(settings, FIELDS[id].path, value);
 
 test("load: every setting the old page had reads its saved value", () => {
-  assert.equal(Object.keys(FIELDS).length, 67);
+  assert.equal(Object.keys(FIELDS).length, 68);
   for (const id of Object.keys(FIELDS)) assert.notEqual(fieldValue(saved(), id), undefined, id);
 });
 
@@ -178,6 +179,12 @@ test("the summary groups work by how it counts", () => {
   assert.deepEqual(work.report, ["types.quiz", "types.test"]);
   assert.deepEqual(work.teachingOnly, ["types.classwork", "types.project", "liveLessons"]);
   assert.deepEqual(work.off, ["types.homework"]);
+});
+
+test("the reading switch can move report levels and stays out of the mode summary", () => {
+  assert.equal(FIELDS.readingLessons.setsReportLevel, true);
+  const work = countedWork(edit(saved(), "readingLessons", false));
+  assert.deepEqual(work, countedWork(saved()));
 });
 
 test("each setting belongs to the section that shows it", () => {

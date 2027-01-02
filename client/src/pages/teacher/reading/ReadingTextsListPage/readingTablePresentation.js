@@ -12,6 +12,10 @@ export const readingQuestionCounts = (text) => ({
   thinking: questionLength(text?.criticalThinkingQuestions),
 });
 
+/** Whether any marked question has a standard, so its answers can reach Academic Excellence. */
+export const readingHasStandards = (text) => (text?.comprehensionQuestions || [])
+  .some((question) => question?.standardCode);
+
 export const readingOwnerName = (text) => {
   const createdBy = text?.createdBy;
   if (!createdBy || typeof createdBy !== 'object') return '';

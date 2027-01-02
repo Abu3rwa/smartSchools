@@ -34,6 +34,7 @@ export const FIELDS = {
     }),
   ])),
   liveLessons: choice(`${EVIDENCE}.liveLessons`, ["full", "teaching_only", "off"], { optionsId: "countMode", setsReportLevel: true }),
+  readingLessons: toggle(`${EVIDENCE}.readingLessons`, { setsReportLevel: true }),
   gradebookMarks: toggle(`${EVIDENCE}.gradebookMarks`, { setsReportLevel: true }),
   ...sourceFields(BASIC, "sources", (path) => toggle(path)),
   ...sourceFields(BASIC, "reportSources", (path) => toggle(path, { unused: true })),

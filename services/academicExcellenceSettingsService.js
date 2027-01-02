@@ -112,6 +112,7 @@ const EVIDENCE_PATHS = [
     'assignmentTypes.classwork',
     'assignmentTypes.project',
     'liveLessons',
+    'readingLessons',
     'gradebookMarks'
 ];
 

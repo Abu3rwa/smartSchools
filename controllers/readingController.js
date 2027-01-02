@@ -158,13 +158,16 @@ export const getSimplifiedForCurrentStudent = asyncHandler(async (req, res) => {
 
   stripLockedQuestions(result);
 
-  const safeQuestions = (result.text.comprehensionQuestions || []).map((question) => {
-    const studentQuestion = { ...question };
-    delete studentQuestion.correctIndex;
-    return studentQuestion;
-  });
-  result.text.comprehensionQuestions = safeQuestions;
-  result.comprehensionQuestions = safeQuestions;
+  for (const field of ["comprehensionQuestions", "criticalThinkingQuestions"]) {
+    const safeQuestions = (result.text[field] || []).map((question) => {
+      const studentQuestion = { ...question };
+      delete studentQuestion.correctIndex;
+      delete studentQuestion.standardCode;
+      return studentQuestion;
+    });
+    result.text[field] = safeQuestions;
+    result[field] = safeQuestions;
+  }
   res.status(200).json({ success: true, data: result });
 });
 
@@ -550,7 +553,7 @@ export const evaluateCriticalThinkingAnswer = asyncHandler(async (req, res) => {
  * @access  Private (Teacher, Admin)
  */
 export const createAssignment = asyncHandler(async (req, res) => {
-  const { textId, classId, studentIds, dueDate, instructions, fluency, readingGate, isPublished, publishAt } = req.body;
+  const { textId, classId, studentIds, dueDate, instructions, fluency, readingGate, isPublished, publishAt, evidenceUse } = req.body;
   const effectiveAcademicYear = resolveAcademicYearForRequest(req);
   const schoolStartMonth = req.school?.settings?.academicYearStartMonth;
 
@@ -563,7 +566,7 @@ export const createAssignment = asyncHandler(async (req, res) => {
 
   const assignment = await readingAssistantService.createAssignment(
     req.schoolId,
-    { textId, classId, studentIds, dueDate, instructions, fluency, readingGate, isPublished, publishAt },
+    { textId, classId, studentIds, dueDate, instructions, fluency, readingGate, isPublished, publishAt, evidenceUse },
     req.user._id,
     effectiveAcademicYear,
     schoolStartMonth,
@@ -668,6 +671,22 @@ export const updateAssignmentPublish = asyncHandler(async (req, res) => {
     req.body || {}
   );
   res.status(200).json({ success: true, message: "Publishing updated", data });
+});
+
+/**
+ * @desc    Choose what an assignment's answers count for in Academic Excellence
+ * @route   PATCH /api/reading/assignments/:assignmentId/evidence-use
+ * @access  Private (Teacher who assigned it, Admin)
+ */
+export const updateAssignmentEvidenceUse = asyncHandler(async (req, res) => {
+  const data = await readingAssistantService.updateAssignmentEvidenceUse(
+    req.schoolId,
+    req.params.assignmentId,
+    req.user._id,
+    req.user.role === "admin",
+    req.body || {}
+  );
+  res.status(200).json({ success: true, message: "Assignment updated", data });
 });
 
 /**

@@ -62,6 +62,8 @@ export default function ReadingCsvImportPanel({ onImported, onClose }) {
   };
 
   const levels = reading?.levels || [];
+  const tagged = (reading?.questions || []).filter(({ standardCode }) => standardCode);
+  const codes = [...new Set(tagged.map(({ standardCode }) => standardCode))];
   const partsDiffer = new Set(levels.map(readAloudPartsOf)).size > 1;
 
   return (
@@ -114,6 +116,12 @@ export default function ReadingCsvImportPanel({ onImported, onClose }) {
                 ? t('reading:texts.levelList', { levels: levels.map(({ level }) => level).join(', ') })
                 : t('reading:texts.singleLevel')}
             </span>
+            {reading.questions.length > 0 && (
+              <span>
+                {t('reading:texts.standardCount', { total: tagged.length })}
+                {codes.length > 0 && <> · <bdi>{codes.join(', ')}</bdi></>}
+              </span>
+            )}
             {partsDiffer && <span>{t('reading:texts.levelPartsNote')}</span>}
           </div>
           <label>

@@ -308,6 +308,7 @@ test('Start here chips carry the short code, ratio and decision', () => {
 test('each evidence source maps to its own label, defaulting to gradebook', () => {
   assert.equal(sourceTypeLabelKey('standards_test'), 'hub.assessments.sourceTypes.standard_assignment');
   assert.equal(sourceTypeLabelKey('standards_practice'), 'hub.assessments.sourceTypes.standards_practice');
+  assert.equal(sourceTypeLabelKey('reading_lesson'), 'hub.assessments.sourceTypes.reading_lesson');
   assert.equal(sourceTypeLabelKey('google_form'), 'hub.assessments.sourceTypes.google_form');
   assert.equal(sourceTypeLabelKey('in_app_quiz'), 'hub.assessments.sourceTypes.in_app_quiz');
   assert.equal(sourceTypeLabelKey('live_lesson'), 'hub.assessments.sourceTypes.live_lesson');

@@ -164,3 +164,51 @@ test('a file with only one level imports as an ordinary reading', () => {
   assert.deepEqual(reading.levels, []);
   assert.equal(reading.originalText, 'Once.');
 });
+
+const tagged = (header, ...rows) => parseReadingCsv([header, ...rows].join('\n')).questions.map(({ standardCode }) => standardCode);
+
+test('a file without a standard column, or with empty cells, imports with no standards', () => {
+  assert.deepEqual(tagged(
+    'title,original_text,question_type,question,correct_answer', 'Story,Once.,true_false,Yes?,True',
+  ), ['']);
+  assert.deepEqual(tagged(
+    'title,original_text,question_type,question,correct_answer,standard', 'Story,Once.,true_false,Yes?,True,  ',
+  ), ['']);
+});
+
+test('each question type can carry one standard, in capitals, from either column name', () => {
+  for (const column of ['standard', 'standard_code']) {
+    assert.deepEqual(tagged(
+      `title,original_text,question_type,question,options,correct_answer,${column}`,
+      'Story,Once.,mcq,Which?,a|b,a, rl.5.1 ',
+      ',,true_false,Yes?,,True,RL.5.2',
+      ',,short_answer,Why?,,,rl.5.3',
+    ), ['RL.5.1', 'RL.5.2', 'RL.5.3']);
+  }
+});
+
+test('a standard on a row with no question names the row', () => {
+  assert.throws(() => parseReadingCsv([
+    'title,section_order,section_text,question_type,question,correct_answer,standard',
+    'Story,1,Once.,true_false,Yes?,True,RL.5.1',
+    ',2,Later.,,,,RL.5.2',
+  ].join('\n')), /Row 3: a standard needs a question/);
+});
+
+test('standards work in a file with levels and with empty section titles', () => {
+  const reading = parseReadingCsv([
+    'title,level,section_order,section_title,section_text,question_type,question,correct_answer,standard',
+    'Story,3,1,,The start.,true_false,Yes?,True,RL.3.1',
+    ',5,1,,The long start.,,,,',
+  ].join('\n'));
+  assert.equal(reading.levels.length, 2);
+  assert.deepEqual(reading.sections.map(({ title }) => title), ['']);
+  assert.deepEqual(reading.questions.map(({ standardCode }) => standardCode), ['RL.3.1']);
+});
+
+test('the templates offer the standard column and leave it empty', () => {
+  for (const csv of [buildReadingCsvTemplate(), buildLevelledReadingCsvTemplate()]) {
+    assert.match(csv.split('\r\n')[0], /,order,standard$/);
+    assert.ok(parseReadingCsv(csv).questions.every(({ standardCode }) => standardCode === ''));
+  }
+});

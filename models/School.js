@@ -505,6 +505,7 @@ const schoolSchema = new mongoose.Schema({
                     enum: ['off', 'teaching_only', 'full'],
                     default: 'teaching_only'
                 },
+                readingLessons: { type: Boolean, default: true },
                 gradebookMarks: { type: Boolean, default: false }
             },
             assessmentPolicy: {

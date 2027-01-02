@@ -41,7 +41,7 @@ const LINK_KEY_SOURCE_TYPE = {
 // never persisted and never feeds the evidence purpose; a stored link role is
 // the only thing that overrides it.
 export const deriveRoleFromType = ({ sourceType, purpose } = {}) => {
-    if (sourceType === 'live_lesson') return null;
+    if (sourceType === 'live_lesson' || sourceType === 'reading_lesson') return null;
     if (purpose === 'summative') return 'unit_test';
     if (purpose === 'formative') return 'quick_check';
     return null;

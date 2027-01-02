@@ -181,6 +181,7 @@ const questionLabel = (row, question, textByKey) => {
     const key = text(question?.questionKey);
     if (!key) return '';
     if (row.sourceType === 'standards_test') return key;
+    if (row.sourceType === 'reading_lesson') return text(question.questionText) || key;
     if (key.startsWith('text:')) return key.slice('text:'.length);
     return textByKey.get(`${toId(row.sourceId)}:${key}`) || key;
 };

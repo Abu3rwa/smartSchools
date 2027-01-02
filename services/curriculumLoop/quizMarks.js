@@ -29,6 +29,30 @@ const summarizeRows = (rows) => {
 };
 
 /**
+ * The same numbers for readings that count for the report level. The gradebook
+ * holds no marks for a reading, so they are added up from the evidence rows:
+ * the marked questions that have a standard. Returns null for any other work.
+ */
+export const readingMarks = (rows) => {
+    const byReading = new Map();
+    for (const row of rows) {
+        if (row.sourceType !== 'reading_lesson' || !(row.possible > 0)) continue;
+        const readingId = toId(row.sourceId);
+        const studentId = toId(row.studentId);
+        if (!byReading.has(readingId)) byReading.set(readingId, new Map());
+        const students = byReading.get(readingId);
+        const total = students.get(studentId) || { student: studentId, marks: 0, maxMarks: 0 };
+        total.marks += row.earned;
+        total.maxMarks += row.possible;
+        students.set(studentId, total);
+    }
+    return ({ sourceType, sourceId }) => {
+        const students = sourceType === 'reading_lesson' ? byReading.get(toId(sourceId)) : null;
+        return students ? summarizeRows([...students.values()]) : null;
+    };
+};
+
+/**
  * Average marks of the given quizzes, in one query for every class. Returns a
  * lookup that answers null for a quiz the gradebook has no marks for.
  */

@@ -59,8 +59,8 @@ export const buildReportPicture = ({ cells = [], sources = [], policy = null } =
         studentCount: students.size,
         standardCount: standards.size,
         quizCount: quizzes.length,
-        quizzes: quizzes.slice(0, QUIZ_LIMIT).map(({ sourceType, sourceId, title, date }) => ({
-            sourceType, sourceId, title, date: date || null
+        quizzes: quizzes.slice(0, QUIZ_LIMIT).map(({ sourceType, sourceId, title, date, marks }) => ({
+            sourceType, sourceId, title, date: date || null, ...(marks ? { marks } : {})
         })),
         teacherCheckCount: counting.length - quizzes.length,
         overrideCount,
@@ -80,10 +80,10 @@ export const levelsByStandard = ({ cells = [], standards = [], policy = null } =
 /** The picture as the browser gets it: marks added, source ids left out. */
 export const publicReport = (report, marksOf = () => null) => ({
     ...report,
-    quizzes: report.quizzes.map(({ sourceId, ...quiz }, index) => ({
+    quizzes: report.quizzes.map(({ sourceId, marks, ...quiz }, index) => ({
         key: `quiz-${index + 1}`,
         ...quiz,
-        ...(marksOf({ sourceId, ...quiz }) || {
+        ...(marks || marksOf({ sourceId, ...quiz }) || {
             studentCount: 0, averagePercent: null, averageMarks: null, maxMarks: null
         })
     }))

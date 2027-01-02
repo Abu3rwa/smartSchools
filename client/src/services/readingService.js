@@ -36,6 +36,10 @@ export const readingService = {
   updateAssignmentPublish: (assignmentId, body) =>
     api.patch(`/reading/assignments/${assignmentId}/publish`, body),
 
+  // Teacher: what an assignment's answers count for in Academic Excellence
+  updateAssignmentEvidenceUse: (assignmentId, evidenceUse) =>
+    api.patch(`/reading/assignments/${assignmentId}/evidence-use`, { evidenceUse }),
+
   // Student: get simplified text
   getSimplified: (textId, assignmentId, level = null) =>
     api.get(`/reading/simplify/${textId}`, {

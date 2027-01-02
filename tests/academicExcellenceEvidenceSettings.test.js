@@ -84,6 +84,7 @@ test('invalid evidence values are rejected with a clear path', () => {
         { input: { assignmentTypes: { quiz: 'yes' } }, path: 'evidence.assignmentTypes.quiz' },
         { input: { assignmentTypes: { test: 'always' } }, path: 'evidence.assignmentTypes.test' },
         { input: { gradebookMarks: 'on' }, path: 'evidence.gradebookMarks' },
+        { input: { readingLessons: 'teaching_only' }, path: 'evidence.readingLessons' },
         { input: { assignmentTypes: 'quiz' }, path: 'evidence.assignmentTypes' }
     ];
 
@@ -201,4 +202,17 @@ test('the effective evidence settings come from the school document or defaults'
     });
     const fallback = await getEffectiveEvidenceSettings('school-1');
     assert.deepEqual(fallback, DEFAULT_ACADEMIC_EXCELLENCE_EVIDENCE);
+});
+
+test('reading lessons are on unless the school switched them off', async () => {
+    assert.equal(normalizeEvidence({}).readingLessons, true);
+    assert.equal(normalizeEvidence({ readingLessons: 'no' }).readingLessons, true);
+    assert.equal(normalizeEvidence({ readingLessons: false }).readingLessons, false);
+    assert.equal(validateEvidenceSettings({ readingLessons: false }), true);
+
+    stubSchool({});
+    const updated = await updateSchoolAcademicExcellenceSettings('school-1', { evidence: { readingLessons: false } });
+    assert.equal(updated.evidence.readingLessons, false);
+    assert.equal(updated.evidence.liveLessons, 'teaching_only');
+    assert.deepEqual(updated.assessmentPolicyHistory[0].changes.map((change) => change.path.replace('evidence.', '')), ['readingLessons']);
 });

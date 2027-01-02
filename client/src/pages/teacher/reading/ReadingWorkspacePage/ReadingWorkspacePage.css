@@ -158,6 +158,7 @@
 .rw-strip dl { display: flex; flex-wrap: wrap; gap: 10px 28px; }
 .rw-strip dt { color: var(--text-muted); font-size: 13px; }
 .rw-strip dd { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rw-strip .rw-evidence { width: auto; max-width: 100%; font-size: 15px; font-weight: 600; }
 .rw-strip > p { flex-basis: 100%; }
 .rw-note { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--rw-tint); white-space: pre-wrap; }
 .rw-tabs { display: flex; gap: 20px; margin: 14px 0; border-bottom: 1px solid var(--border-color); }

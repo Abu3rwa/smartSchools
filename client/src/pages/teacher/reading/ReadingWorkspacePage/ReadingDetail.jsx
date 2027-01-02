@@ -7,7 +7,7 @@ import {
   readingQuestionCounts,
 } from "../ReadingTextsListPage/readingTablePresentation.js";
 import StudentWork from "./StudentWork.jsx";
-import { publishStateOf } from "./workspaceModel.js";
+import { EVIDENCE_USES, evidenceUseOf, publishStateOf } from "./workspaceModel.js";
 
 const FluencyReportPanel = lazy(() => import("../ReadingAssignmentsPage/FluencyReportPanel.jsx"));
 
@@ -69,7 +69,7 @@ function ReadingHeader({ row, canManage, assigning, editorLoading, onEdit, onSha
   );
 }
 
-function AssignmentStrip({ row, results, canChange, onRemove, onPublish, formatDate, formatDateTime }) {
+function AssignmentStrip({ row, results, canChange, onRemove, onPublish, onEvidenceUse, formatDate, formatDateTime }) {
   const { t } = useTranslation(["reading"]);
   const [busy, setBusy] = useState("");
   const { assignment, removed } = row;
@@ -101,6 +101,17 @@ function AssignmentStrip({ row, results, canChange, onRemove, onPublish, formatD
     }
   };
 
+  const evidenceUse = evidenceUseOf(assignment);
+  const changeEvidenceUse = async (next) => {
+    // Work handed in already moves with the choice, so reported levels can change.
+    if (done > 0 && !window.confirm(t(`reading:evidence.confirm.${next}`, { title }))) return;
+    setBusy("evidence");
+    const result = await onEvidenceUse(assignment._id, next);
+    setBusy("");
+    if (result.ok) toast.success(t("reading:evidence.saved"));
+    else toast.error(result.message || t("reading:evidence.failed"));
+  };
+
   const status = removed
     ? t("reading:workspace.removedShort")
     : publish === "scheduled"
@@ -130,6 +141,24 @@ function AssignmentStrip({ row, results, canChange, onRemove, onPublish, formatD
           <dt>{t("reading:workspace.status")}</dt>
           <dd>{status}</dd>
         </div>
+        <div>
+          <dt>{t("reading:evidence.label")}</dt>
+          <dd>
+            {canChange ? (
+              <select
+                className="rw-input rw-evidence"
+                aria-label={t("reading:evidence.label")}
+                value={evidenceUse}
+                disabled={Boolean(busy)}
+                onChange={(event) => changeEvidenceUse(event.target.value)}
+              >
+                {EVIDENCE_USES.map((use) => (
+                  <option key={use} value={use}>{t(`reading:evidence.${use}`)}</option>
+                ))}
+              </select>
+            ) : t(`reading:evidence.${evidenceUse}`)}
+          </dd>
+        </div>
       </dl>
       {!removed && canChange && (
         <div className="rw-actions">
@@ -151,7 +180,7 @@ function AssignmentStrip({ row, results, canChange, onRemove, onPublish, formatD
 }
 
 function AssignmentWork({
-  row, entry, canChange, view, studentId, ensureResults, loadResults, onRemove, onPublish,
+  row, entry, canChange, view, studentId, ensureResults, loadResults, onRemove, onPublish, onEvidenceUse,
   onTab, onStudent, onBusyChange, formatDate, formatTime, formatDateTime, formatDueDate,
 }) {
   const { t } = useTranslation(["reading"]);
@@ -173,6 +202,7 @@ function AssignmentWork({
         canChange={canChange}
         onRemove={onRemove}
         onPublish={onPublish}
+        onEvidenceUse={onEvidenceUse}
         formatDate={formatDueDate}
         formatDateTime={formatDateTime}
       />
